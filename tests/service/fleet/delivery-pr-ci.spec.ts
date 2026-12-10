@@ -10,6 +10,12 @@ const baseMerge = [
   "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'merge', '--no-ff', '-m', 'Merge side into feature/scripted-build', 'side'], check=True)",
 ];
 
+const secondCommit = [
+  "(pathlib.Path(repo) / 'SECOND.md').write_text('second commit\\n')",
+  "subprocess.run(['git', '-C', repo, 'add', '-A'], check=True)",
+  "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'commit', '-m', 'second'], check=True)",
+];
+
 function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600, extra: string[] = []) {
   return {
     name, entry: 'build', nodes: {
@@ -249,6 +255,96 @@ for (const method of ['rebase', 'squash'] as const) {
     expect((await pulls(forge, repo))[0]!.merged).toBe(true);
   });
 }
+
+for (const [history, extra] of [['linear', baseMerge], ['single-commit', secondCommit]] as const) {
+  test(`test_pr_ci_bounces_a_${history}_history_violation_immediately`, async ({ repository, issue, api, forge, runnerHosts }) => {
+    test.slow();
+    const repo = await repository();
+    const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+    const before = await host.originHead(repo.name, 'main');
+    expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history } })).status).toBe(200);
+    await createGraph(api, repo, 'default-delivery', 86400, [...extra]);
+    const { chunk } = await issue('history violation', { repository: repo });
+    expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+    const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces.length > 0);
+    expect(bounced.bounces[0]!.cause).toBe('conflict');
+    expect(bounced.landed).toBe(false);
+    const opened = (await pulls(forge, repo))[0]!;
+    expect(opened.merged).toBe(false);
+    const findings = bounced.artifacts.find((a) => a.name === 'delivery-findings');
+    expect(findings?.content).toContain(`${history} history requires a conforming head`);
+    expect(findings?.content).toContain(opened.html_url);
+    const commits = (await host.originLog(repo.name, opened.head.sha))!;
+    if (history === 'linear') expect(commits[0]!.parents).toHaveLength(2);
+    else expect(commits[0]!.parents[0]).not.toBe(before);
+    expect(await host.originHead(repo.name, 'main')).toBe(before);
+  });
+}
+
+test('test_pr_ci_escalates_linear_history_with_merge_only_settings', async ({ repository, issue, api, forge, runnerHosts }) => {
+  test.slow();
+  const repo = await repository();
+  const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+  const before = await host.originHead(repo.name, 'main');
+  expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'linear' } })).status).toBe(200);
+  await lever(forge, repo, 'rebase_merge_disallowed');
+  await lever(forge, repo, 'squash_merge_disallowed');
+  await createGraph(api, repo, 'default-delivery', 86400);
+  const { chunk } = await issue('merge only', { repository: repo });
+  expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+  const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
+  expect(escalated.escalation).not.toBeNull();
+  expect(escalated.escalation!.detail).toContain('strict history requires rebase or squash');
+  expect(escalated.landed).toBe(false);
+  expect((await pulls(forge, repo))[0]!.merged).toBe(false);
+  expect(await host.originHead(repo.name, 'main')).toBe(before);
+});
+
+test('test_pr_ci_rebases_a_behind_linear_head_even_when_merge_is_allowed', async ({ repository, issue, api, forge, runnerHosts }) => {
+  test.slow();
+  const repo = await repository();
+  const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+  expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'linear' } })).status).toBe(200);
+  await lever(forge, repo, 'checks_pending');
+  await createGraph(api, repo);
+  const { chunk } = await issue('linear behind', { repository: repo });
+  expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+  await drive(host, api, chunk.chunk_id, (s) => s.pending !== null);
+  const opened = (await pulls(forge, repo))[0]!;
+  const base = await host.originCommit(repo.name, 'main', 'BASE_MOVED.md', 'base moved\n', 'move base');
+  const comparison = await forge.call('GET', `/repos/${repo.owner}/${repo.name}/compare/${base}...${opened.head.sha}`);
+  expect(comparison.status).toBe(200);
+  expect(comparison.body.status).toBe('diverged');
+  expect(comparison.body.ahead_by).toBe(1);
+  expect(comparison.body.behind_by).toBe(1);
+  // The mock reports behind through a lever; the comparison above proves the underlying refs really diverged.
+  await lever(forge, repo, 'stale_branch');
+  const stale = await forge.call('GET', `/repos/${repo.owner}/${repo.name}/pulls/${opened.number}`);
+  expect(stale.status).toBe(200);
+  expect(stale.body.mergeable_state).toBe('behind');
+  expect(stale.body.head.sha).toBe(opened.head.sha);
+  expect((await forge.call('POST', '/_levers/ref_checks', {
+    repo: `${repo.owner}/${repo.name}`, ref: opened.head.sha, checks: [{ name: 'build', status: 'success' }],
+  })).status).toBe(200);
+  let rewritten = opened.head.sha;
+  await expect.poll(async () => {
+    rewritten = (await pulls(forge, repo))[0]!.head.sha;
+    return rewritten !== opened.head.sha;
+  }, { timeout: 60000 }).toBe(true);
+  expect((await host.originLog(repo.name, rewritten))![0]!.parents).toEqual([base]);
+  const pending = (await api.get<Wire.ChunkDetail>(`/api/chunks/${chunk.chunk_id}`)).body;
+  expect(pending.status).toBe('delivering');
+  await nextPoll(api, chunk.chunk_id, pending.pending!.next_poll_at);
+  expect((await pulls(forge, repo))[0]!.merged).toBe(false);
+  expect(await host.originHead(repo.name, 'main')).toBe(base);
+  await lever(forge, repo, 'checks_pending', 'DELETE');
+  const done = await drive(host, api, chunk.chunk_id, (s) => ['done', 'needs_human'].includes(s.status));
+  expect(done.status).toBe('done');
+  const landed = await host.originHead(repo.name, 'main');
+  expect((await host.originLog(repo.name, 'main'))![0]!.parents).toEqual([base]);
+  expect(done.landed_repos[0]!.commit_hash).toBe(landed);
+  expect((await pulls(forge, repo))[0]!.merged).toBe(true);
+});
 
 test('test_pr_ci_explains_each_exhausted_allowed_method', async ({ repository, issue, api, forge, runnerHosts }) => {
   test.slow();

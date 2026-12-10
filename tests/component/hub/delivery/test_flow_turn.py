@@ -19,6 +19,7 @@ from sqlalchemy import insert, select, update
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.flow_turn import BUILD_BOUND_SECONDS, TurnRunner
 from blizzard.hub.domain.actions.check_observations import missing_checks
@@ -403,7 +404,7 @@ def test_a_forge_call_after_the_cut_off_is_refused_before_it_is_sent() -> None:
         async def branch_rules(self, branch: str) -> BranchRules:
             raise AssertionError("not called")
 
-        async def compare(self, base: str, head: str) -> Comparison:
+        async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
             raise AssertionError("not called")
 
         async def commit_exists(self, revision: str) -> CommitPresence:
@@ -654,6 +655,23 @@ def test_a_resubmitted_visit_keeps_the_moment_its_first_turn_started(world: _Wor
 
 
 # --- the terms a visit lands by -----------------------------------------------------------------------------------
+
+
+def test_visit_uses_captured_history_after_repository_edit(world: _World) -> None:
+    visits: list[Visit] = []
+    world.hooked.hook = visits.append
+    chunk_id = world.at_step("test.hooked")
+    with world.hub.engine.begin() as conn:
+        conn.execute(
+            hub_scoped(
+                update(s.chunk_repository_targets)
+                .where(s.chunk_repository_targets.c.chunk_id == chunk_id)
+                .values(history="linear")
+            )
+        )
+        conn.execute(hub_scoped(update(s.repositories).values(history="single-commit")))
+    world.tick()
+    assert visits[-1].resolution.targets[0].history == RepositoryHistory.LINEAR
 
 
 def test_a_visit_built_after_an_edit_lands_by_the_terms_its_first_turn_took(world: _World) -> None:

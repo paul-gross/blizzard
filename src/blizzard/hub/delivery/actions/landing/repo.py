@@ -318,11 +318,14 @@ class RepoLanding:
             )
             raise ForgeEscalation(ActionEscalation(EscalationCause.FORGE_CONFIG, detail)) from exc
 
-    async def compare(self, base: str, head: str) -> Comparison | None:
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison | None:
         """The forge's ``base...head`` comparison; ``None`` when the forge refused it or does not know a
         revision."""
         try:
-            return await self.ask(self.forge.refs.compare(base, head))
+            call = (
+                self.forge.refs.compare(base, head, complete=True) if complete else self.forge.refs.compare(base, head)
+            )
+            return await self.ask(call)
         except (ForgeRejected, ForgeNotFound):
             return None
 

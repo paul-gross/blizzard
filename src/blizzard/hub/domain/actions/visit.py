@@ -7,7 +7,7 @@ or ``Node``, whose lists would make it mutable through them (``bzh:hub-action-pu
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from types import MappingProxyType
 
@@ -82,6 +82,7 @@ def resolve_visit(
     repositories: list[ConfiguredRepository],
     forges: Iterable[ConfiguredForge],
     branches: Mapping[str, str],
+    histories: Mapping[str, str] | None = None,
 ) -> VisitRepositories | VisitRefusal:
     """Resolve a visit's repositories, or name why it is refused: its ``action`` having no ``spec`` this hub runs,
     commits that never converged, a resolution that refused, or — only for an action that ``lands``, since only a
@@ -103,6 +104,13 @@ def resolve_visit(
         branches=branches,
         project=project.slug,
     )
+    if histories is not None:
+        resolution = replace(
+            resolution,
+            targets=tuple(
+                replace(target, history=histories.get(target.record, "any")) for target in resolution.targets
+            ),
+        )
     if resolution.outcome in _REFUSED_OUTCOMES:
         return VisitRefusal(resolution.outcome.value, resolution.detail, resolution)
     if spec.lands and (ambiguity := _ambiguity(resolution)) is not None:

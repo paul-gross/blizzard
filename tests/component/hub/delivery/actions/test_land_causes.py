@@ -735,6 +735,8 @@ def test_the_causes_are_the_closed_vocabulary_a_reader_parses() -> None:
         "merge-conflict",
         "unrebaseable",
         "method-refused",
+        "non-linear",
+        "multi-commit",
         "branch-rule/linear-history",
         "branch-rule/signatures",
         "branch-rule/review",
