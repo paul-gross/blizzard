@@ -210,10 +210,11 @@ describe('FleetRunDelta', () => {
   });
 
   describe('escalation takeover', () => {
+    let mounted: Awaited<ReturnType<typeof mount>>;
     const escalationOf = async (takeoverCommand: string, wrappedTakeoverCommand: string): Promise<HTMLElement> => {
-      const fixture = await mount({
+      const fixture = (mounted = await mount({
         vm: { ...VM, escalation: { nodeName: 'survey', takeoverCommand, wrappedTakeoverCommand } },
-      });
+      }));
       return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
         '[data-testid="gardening-run-delta-escalation"]',
       ) as HTMLElement;
@@ -224,6 +225,9 @@ describe('FleetRunDelta', () => {
 
       expect(esc.querySelector('[data-testid="takeover-command"]')?.textContent).toContain('blizzard runner takeover ch_1');
       expect(esc.querySelector('[data-testid="copy-takeover"]')).not.toBeNull();
+      esc.querySelector<HTMLElement>('[data-testid="takeover-command-raw-fallback"] [data-testid="accordion-section-head"]')!.click();
+      await mounted.whenStable();
+      await mounted.whenStable();
       expect(esc.querySelector('[data-testid="takeover-command-raw-fallback"]')?.textContent).toContain('cd /w && claude');
       expect(esc.textContent).toContain('Escalated at survey');
     });

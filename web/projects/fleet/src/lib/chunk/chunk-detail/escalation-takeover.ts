@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { createCopyFlash } from '../../core/clipboard/copy-flash';
+import { KitAccordionGroup } from '../../kit/kit-accordion-group';
+import { KitAccordionSection } from '../../kit/kit-accordion-section';
 import { KitButton } from '../../kit/kit-button';
 
 /**
@@ -21,7 +23,7 @@ import { KitButton } from '../../kit/kit-button';
 @Component({
   selector: 'fleet-chunk-detail-escalation-takeover',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitButton],
+  imports: [KitAccordionGroup, KitAccordionSection, KitButton],
   templateUrl: './escalation-takeover.html',
   styleUrl: './escalation-takeover.css',
 })

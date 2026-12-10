@@ -87,22 +87,24 @@ describe('ChunkArtifactSurvey', () => {
     expect(el.querySelector('[data-testid="artifact-survey-clean"]')?.textContent).toContain('clean sweep');
   });
 
-  it('starts on the structured view, with the raw JSON reachable behind the toggle', async () => {
+  it('starts on the structured view, with the raw JSON in a collapsed section beneath it', async () => {
     const { el, fixture } = await mount(FULL_SURVEY);
 
     expect(el.querySelector('[data-testid="artifact-survey-raw"]')).toBeNull();
     expect(el.querySelector('[data-testid="artifact-survey-candidates"]')).toBeTruthy();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="artifact-survey-raw-toggle"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="artifact-survey-raw-toggle"] [data-testid="accordion-section-head"]')?.click();
+    await fixture.whenStable();
     await fixture.whenStable();
 
     expect(el.querySelector('[data-testid="artifact-survey-raw"]')?.textContent).toBe(RAW);
-    expect(el.querySelector('[data-testid="artifact-survey-candidates"]')).toBeNull();
+    expect(el.querySelector('[data-testid="artifact-survey-candidates"]')).toBeTruthy();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="artifact-survey-raw-toggle"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="artifact-survey-raw-toggle"] [data-testid="accordion-section-head"]')?.click();
+    await fixture.whenStable();
     await fixture.whenStable();
 
-    expect(el.querySelector('[data-testid="artifact-survey-candidates"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="artifact-survey-raw"]')).toBeNull();
   });
 
   it('roots every handle under a custom testid, so two mounts never collide', async () => {

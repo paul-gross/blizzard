@@ -1,0 +1,2 @@
+:host { display: inline-flex; flex: none; }
+.mark { width: var(--urgency-mark-size, 1em); height: var(--urgency-mark-size, 1em); object-fit: contain; line-height: 1; }

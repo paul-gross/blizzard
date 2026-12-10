@@ -1,4 +1,4 @@
-import { isHexColor, legibleOnDark, projectColorValue, projectTint } from './kit-swatch-color';
+import { isHexColor, legibleInk, legibleOnDark, projectColorValue, projectTint } from './kit-swatch-color';
 
 function luminance(hex: string): number {
   const n = parseInt(hex.slice(1), 16);
@@ -73,5 +73,16 @@ describe('projectTint', () => {
     expect(projectTint(null)).toBeNull();
     expect(projectTint(undefined)).toBeNull();
     expect(projectTint('')).toBeNull();
+  });
+});
+
+describe('legibleInk', () => {
+  it('lifts a dark hex through legibleOnDark', () => {
+    expect(legibleInk('#000000')).toBe(legibleOnDark('#000000'));
+  });
+
+  it('resolves a palette name to its project color value', () => {
+    expect(legibleInk('red')).toBe(projectColorValue('red'));
+    expect(legibleInk('red')).toContain('--project-red');
   });
 });

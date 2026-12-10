@@ -92,20 +92,22 @@ describe('ChunkArtifactDelta', () => {
     expect(el.querySelector('[data-testid="artifact-delta-gone"]')).toBeNull();
   });
 
-  it('starts on the structured view, with the raw JSON reachable behind the toggle', async () => {
+  it('starts on the structured view, with the raw JSON in a collapsed section beneath it', async () => {
     const raw = JSON.stringify(FULL_DELTA);
     const { el, fixture } = await mount(FULL_DELTA, raw);
 
     expect(el.querySelector('[data-testid="artifact-delta-raw"]')).toBeNull();
     expect(el.querySelector('[data-testid="artifact-delta-added"]')).toBeTruthy();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="artifact-delta-raw-toggle"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="artifact-delta-raw-toggle"] [data-testid="accordion-section-head"]')?.click();
+    await fixture.whenStable();
     await fixture.whenStable();
 
     expect(el.querySelector('[data-testid="artifact-delta-raw"]')?.textContent).toBe(raw);
-    expect(el.querySelector('[data-testid="artifact-delta-added"]')).toBeNull();
+    expect(el.querySelector('[data-testid="artifact-delta-added"]')).toBeTruthy();
 
-    el.querySelector<HTMLButtonElement>('[data-testid="artifact-delta-raw-toggle"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="artifact-delta-raw-toggle"] [data-testid="accordion-section-head"]')?.click();
+    await fixture.whenStable();
     await fixture.whenStable();
 
     expect(el.querySelector('[data-testid="artifact-delta-raw"]')).toBeNull();

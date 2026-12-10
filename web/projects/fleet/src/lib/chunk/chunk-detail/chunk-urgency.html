@@ -1,16 +1,12 @@
 @if (selected(); as urgency) {
   @if (banner()) {
-    <div class="banner" [class.mobile]="bannerLayout() === 'mobile'" [style.--urgency-color]="urgencyColor(urgency.color)">
+    <div class="banner" [class.mobile]="bannerLayout() === 'mobile'" [style.--urgency-color]="legibleInk(urgency.color)">
       <span class="banner-label">{{ urgency.name }}</span>
-      @if (urgency.emoji; as mark) {
-        <span class="mark" aria-hidden="true">{{ mark }}</span>
-      } @else if (iconUrl(); as url) {
-        <img class="mark" [src]="url" alt="" />
-      }
+      <fleet-kit-urgency-mark [emoji]="urgency.emoji" [iconUrl]="iconUrl()" />
     </div>
   } @else {
     <span class="detail">
-      <span data-testid="chunk-urgency" [style.color]="urgencyColor(urgency.color)">{{ urgency.name }}@if (urgency.retired) { (retired) }</span>
+      <span data-testid="chunk-urgency" [style.color]="legibleInk(urgency.color)">{{ urgency.name }}@if (urgency.retired) { (retired) }</span>
       <span class="sep" aria-hidden="true">·</span>
     </span>
   }

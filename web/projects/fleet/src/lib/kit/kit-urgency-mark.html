@@ -1,0 +1,5 @@
+@if (emoji(); as mark) {
+  <span class="mark" aria-hidden="true">{{ mark }}</span>
+} @else if (iconUrl(); as url) {
+  <img class="mark" [src]="url" alt="" />
+}
