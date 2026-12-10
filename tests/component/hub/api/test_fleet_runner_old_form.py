@@ -2,8 +2,8 @@
 and its own ``GET /api/fleet/runners/{runner_id}`` read carry each binding's ``agents`` and each declining reason's
 ``lever``, and parse as the 0.5 release's own models; a 0.6 runner's carry neither.
 
-The 0.5 models are the release's (their deprecated fields are read through ``model_dump``), pinned in :mod:`tests.support.release_0_5_runner_wire`; both are deleted with the
-seam."""
+The 0.5 models are the release's (their deprecated fields are read through ``model_dump``), pinned in
+:mod:`tests.support.release_0_5_runner_wire`; both are deleted with the seam."""
 
 from __future__ import annotations
 
