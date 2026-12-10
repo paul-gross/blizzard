@@ -3,6 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 
 import { FLEET_CLOCK, formatAbsolute } from 'fleet/core';
@@ -18,7 +19,6 @@ import {
   prView,
   repositorySummary,
   type RequestClientStub,
-  settle,
   stubError,
   stubHubClient,
 } from 'fleet/testing';
@@ -102,8 +102,12 @@ describe('DeliveryPage', () => {
   async function open(url = '/delivery'): Promise<{ el: HTMLElement; harness: RouterTestingHarness }> {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
-    await settle(harness.fixture);
-    return { el: harness.fixture.nativeElement as HTMLElement, harness };
+    const el = harness.fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('[data-testid="delivery-skeleton"]')).toBeNull();
+    });
+    return { el, harness };
   }
 
   const listed = (el: HTMLElement) =>
@@ -118,8 +122,10 @@ describe('DeliveryPage', () => {
 
     expect(el.querySelectorAll('[data-testid="delivery-skeleton"] .skeleton-row').length).toBeGreaterThan(0);
     expect(el.querySelector('[data-testid="delivery-row"]')).toBeNull();
-    await settle(harness.fixture);
-    expect(el.querySelector('[data-testid="delivery-skeleton"]')).toBeNull();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('[data-testid="delivery-skeleton"]')).toBeNull();
+    });
   });
 
   it('lists the chunks delivering, newest first, over the divider, then the chunks delivered — and no chunk with no footprint', async () => {
@@ -138,6 +144,19 @@ describe('DeliveryPage', () => {
     const icon = row(el, IN_LINE).querySelector('[data-testid="delivery-lane-icon"]');
     expect(icon?.getAttribute('data-glyph')).toBe('paused');
     expect(icon?.getAttribute('title')).toBe('Paused');
+  });
+
+  it('shows a completed unlanded chunk as done above the not-landed divider', async () => {
+    configure(hubRoutes(undefined, {
+      'GET /api/chunks': () => ({ chunks: [
+        chunkSummary({ chunk_id: IN_LINE, graph_id: 'gr_1', status: 'done', terminal: true, landed: false, open_prs: [prView()], flow_places: [] }),
+      ], next_cursor: null, board_done_policy: null }),
+    }));
+    const { el } = await open();
+    expect(listed(el)).toEqual([IN_LINE, 'delivery-divider']);
+    const icon = row(el, IN_LINE).querySelector('[data-testid="delivery-lane-icon"]');
+    expect(icon?.getAttribute('title')).toBe('Done');
+    expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('No repository landing above, repository landed below');
   });
 
   it('draws a row\'s place in line, its bounce, its step and its links', async () => {
@@ -168,10 +187,12 @@ describe('DeliveryPage', () => {
       'GET /api/work-items': () => stubError(502, { detail: 'rate limited' }),
     }));
     const { el, harness } = await open();
-    await settle(harness.fixture);
     const hover = (chunkId: string) => row(el, chunkId).querySelector('.row-open')?.getAttribute('title');
 
-    expect(hover(IN_LINE)).toBe('rate limited');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(hover(IN_LINE)).toBe('rate limited');
+    });
     expect(hover(BOUNCED)).toBe(`failure\nchecks failed in lint\n${formatAbsolute(fixtureInstant(-600))}\nrate limited`);
   });
 
@@ -195,7 +216,7 @@ describe('DeliveryPage', () => {
     configure(hubRoutes(undefined, { 'GET /api/chunks': () => ({ chunks: [], next_cursor: null, board_done_policy: null }) }));
     const { el } = await open();
 
-    expect(el.querySelector('[data-testid="delivery-empty"]')?.textContent).toContain('Nothing delivering or delivered.');
+    expect(el.querySelector('[data-testid="delivery-empty"]')?.textContent).toContain('No delivery activity.');
     expect(el.querySelector('[data-testid="delivery-divider"]')).toBeNull();
   });
 
@@ -210,31 +231,36 @@ describe('DeliveryPage', () => {
   it('opens the drawer for a picked row through the URL, and closes it on a second pick or Escape', async () => {
     configure();
     const { el, harness } = await open();
+    const router = TestBed.inject(Router);
+    const waitForSelection = async (selected: boolean) => {
+      await vi.waitFor(() => {
+        harness.fixture.detectChanges();
+        expect(router.url).toBe(selected ? `/delivery?chunk=${IN_LINE}` : '/delivery');
+        expect(!!el.querySelector('[data-testid="delivery-drawer"]')).toBe(selected);
+        expect(row(el, IN_LINE).getAttribute('aria-current')).toBe(selected ? 'true' : null);
+      });
+    };
 
     row(el, IN_LINE).querySelector<HTMLElement>('[data-testid="delivery-row-open"]')!.click();
-    await settle(harness.fixture);
-    expect(TestBed.inject(Router).url).toBe(`/delivery?chunk=${IN_LINE}`);
-    expect(row(el, IN_LINE).getAttribute('aria-current')).toBe('true');
-    expect(el.querySelector('[data-testid="delivery-drawer"]')).not.toBeNull();
-
+    await waitForSelection(true);
     row(el, IN_LINE).querySelector<HTMLElement>('[data-testid="delivery-row-open"]')!.click();
-    await settle(harness.fixture);
-    expect(TestBed.inject(Router).url).toBe('/delivery');
-    expect(el.querySelector('[data-testid="delivery-drawer"]')).toBeNull();
+    await waitForSelection(false);
 
     await harness.navigateByUrl(`/delivery?chunk=${IN_LINE}`);
-    await settle(harness.fixture);
+    await waitForSelection(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await settle(harness.fixture);
-    expect(TestBed.inject(Router).url).toBe('/delivery');
+    await waitForSelection(false);
   });
 
   it('fills the drawer from the chunk\'s own detail: its repositories and history', async () => {
     configure();
-    const { el } = await open(`/delivery?chunk=${IN_LINE}`);
+    const { el, harness } = await open(`/delivery?chunk=${IN_LINE}`);
 
     const drawer = el.querySelector<HTMLElement>('[data-testid="delivery-drawer"]')!;
-    expect(drawer.querySelector('[data-testid="detail-id"]')).not.toBeNull();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(drawer.querySelector('[data-testid="detail-id"]')).not.toBeNull();
+    });
     const repos = [...drawer.querySelectorAll('[data-testid="delivery-drawer-repo"]')];
     expect(repos.map((repo) => repo.querySelector('.repo-state')?.textContent?.trim())).toEqual(['in line · 2nd']);
     const history = [...drawer.querySelectorAll('.history > [data-testid="delivery-history-entry"]')];

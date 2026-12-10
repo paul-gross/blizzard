@@ -24,12 +24,13 @@ from blizzard.hub.domain.observability.transcripts import TranscriptSlice
 from blizzard.hub.store.internal.egress_store import EgressStore
 from blizzard.hub.store.internal.hub_scoped_corpus import SweepCorpusReads
 from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
+from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore, drop_identities_stmt
 from tests.support.hub_event_rows import hub_events_of
 from tests.support.scaffolding import (
     SeedingTranscriptSegmentStore,
     add_tenant,
     count_queries,
+    count_rows_read,
     default_tenant,
     hub_level_connections,
     hub_store_connections,
@@ -220,6 +221,68 @@ def test_the_derivation_read_issues_the_same_queries_at_two_sizes(tmp_path: Path
     large = count_queries(engine, lambda: store.derivations(markers))
 
     assert small == large
+
+
+def test_drop_identity_read_is_bounded_by_segments_not_history(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    segments = SeedingTranscriptSegmentStore(hub_store_connections(engine))
+    ids = ["sg_a", "sg_b", "sg_c"]
+
+    def add_windows(start: int, end: int) -> None:
+        for segment_id in ids:
+            for turn in range(start, end):
+                segments.insert_accepted(
+                    TranscriptSlice(
+                        segment_id=segment_id,
+                        chunk_id="ch_1",
+                        node_id="nd_build",
+                        epoch=1,
+                        spawn_generation=2,
+                        runner_id="r1",
+                        turn_range_start=turn,
+                        turn_range_end=turn,
+                        final=False,
+                        normalizer_version="claude-code-jsonl/2",
+                        harness_version=None,
+                        record_truncated=False,
+                        turns_json="[]",
+                    ),
+                    byte_count=1,
+                    at=_T0,
+                )
+
+    def read() -> None:
+        scoped = hub_store_connections(engine)
+        with scoped.read("drop_identity_test") as conn:
+            conn.execute(drop_identities_stmt(scoped, [*ids, "sg_missing"])).all()
+
+    add_windows(0, 1)
+    assert count_rows_read(engine, read) == len(ids)
+    add_windows(1, 12)
+    assert count_rows_read(engine, read) == len(ids)
+
+
+def test_drop_segments_statement_count_is_flat_within_a_batch(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    for index in range(6):
+        _segment(engine, f"sg_{index}")
+    store = TranscriptEventStore(hub_store_connections(engine))
+    small = count_queries(engine, lambda: store.drop_segments(frozenset({"sg_0"}), at=_T0))
+    large = count_queries(engine, lambda: store.drop_segments(frozenset(f"sg_{i}" for i in range(1, 6)), at=_T0))
+    assert small == large
+
+
+def test_drop_segments_statement_count_across_batches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import blizzard.hub.store.internal.transcript_event_store as transcript_store
+
+    monkeypatch.setattr(transcript_store, "_DROP_SEGMENTS_BATCH_SIZE", 2)
+    engine = _engine(tmp_path)
+    for index in range(7):
+        _segment(engine, f"sg_{index}")
+    store = TranscriptEventStore(hub_store_connections(engine))
+    small = count_queries(engine, lambda: store.drop_segments(frozenset({"sg_0", "sg_1"}), at=_T0))
+    boundary = count_queries(engine, lambda: store.drop_segments(frozenset(f"sg_{i}" for i in range(2, 7)), at=_T0))
+    assert boundary == small + 8
 
 
 def test_the_backfill_reads_select_epochs_minted_in_the_window_and_their_markers_and_drops(tmp_path: Path) -> None:

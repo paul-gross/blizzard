@@ -30,12 +30,14 @@ from blizzard.hub.domain.delivery.flows import (
 )
 from blizzard.hub.domain.kernel.transactions import TransactionMisuse
 from blizzard.hub.store import schema as s
+from blizzard.hub.store.internal.flow_rows import withdraw_waiting
 from blizzard.hub.store.internal.flow_store import FlowStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     build_hub,
     capture_statements,
     chunk_unit,
+    count_queries,
     flow_unit,
     hub_scoped,
     hub_store_connections,
@@ -111,6 +113,112 @@ def _plant_turn(engine: Engine, submission_id: str, *, turn_id: str = "htn_1") -
         )
 
 
+def test_submit_and_visit_standing_batch_work(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def exercise(size: int) -> tuple[int, int]:
+        resources = [FlowResource(f"repo_{size}_{i}", "main") for i in reversed(range(size))]
+        submitted: list[Submission] = []
+        with chunk_unit(hub_store_connections(world.engine), f"ch_{size}") as unit:
+
+            def submit() -> None:
+                result = world.flows.submit(
+                    f"ch_{size}",
+                    node_id="nd_deliver",
+                    epoch=1,
+                    generation=0,
+                    resources=[*resources, resources[0]],
+                    at=_AT,
+                    transaction=unit,
+                )
+                assert result is not None
+                submitted.append(result)
+
+            writes = count_queries(world.engine, submit)
+        assert len(submitted[0].flows) == size
+        assert [flow.resource for flow in submitted[0].flows] == [resource.resource for resource in resources]
+        assert [(fact.kind, fact.flow_id) for fact in world.flows.facts_of(submitted[0].submission_id)] == [
+            ("submitted", flow.flow_id) for flow in submitted[0].flows
+        ]
+        reads = count_queries(
+            world.engine, lambda: world.flows.visit_standing(f"ch_{size}", node_id="nd_deliver", epoch=1)
+        )
+        standing = world.flows.visit_standing(f"ch_{size}", node_id="nd_deliver", epoch=1)
+        assert standing is not None and standing.ahead == (0,) * size
+        return writes, reads
+
+    small = exercise(2)
+    assert small == exercise(8)
+    from blizzard.foundation.store import batching
+
+    monkeypatch.setattr(batching, "BATCH_SIZE", 2)
+    boundary = exercise(5)
+    assert boundary == (small[0] + 2, small[1] + 2)
+
+
+def test_visit_standing_counts_only_earlier_open_submissions(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from blizzard.foundation.store import batching
+
+    monkeypatch.setattr(batching, "BATCH_SIZE", 2)
+    first = world.submit("ch_first", resources=[_MAIN, _OTHER])
+    world.submit("ch_extra", resources=[_MAIN])
+    closed = world.submit("ch_closed", resources=[_MAIN])
+    assert first is not None and closed is not None
+    world.close(closed, "completed")
+    target = world.submit("ch_target", resources=[_OTHER, _MAIN, FlowResource("repo_c", "main")])
+    assert target is not None
+    world.submit("ch_later", resources=[_MAIN])
+    standing = world.flows.visit_standing("ch_target", node_id="nd_deliver", epoch=1)
+    assert standing is not None
+    assert [flow.resource for flow in standing.submission.flows] == [
+        _MAIN.resource,
+        _OTHER.resource,
+        "repo:repo_c/main",
+    ]
+    assert standing.ahead == (2, 1, 0)
+
+
+def test_withdraw_waiting_batches_and_preserves_order(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def exercise(size: int) -> int:
+        submissions = [
+            world.submit(f"ch_withdraw_{size}_{i}", resources=[] if i == 0 else [_OTHER, _MAIN]) for i in range(size)
+        ]
+        assert all(submissions)
+        ids = [submission.submission_id for submission in submissions if submission is not None]
+        written: list[FlowFactWritten] = []
+
+        def withdraw() -> None:
+            with hub_store_connections(world.engine).write("test_withdraw") as conn:
+                written.extend(withdraw_waiting(conn, [*ids, ids[0]], outcome="stopped", at=_AT))
+
+        queries = count_queries(world.engine, withdraw)
+        assert [fact.submission_id for fact in written] == [sid for sid in ids[1:] for _ in range(2)]
+        assert [fact.flow_id for fact in written] == [
+            flow.flow_id
+            for submission in submissions
+            if submission is not None
+            for flow in sorted(submission.flows, key=lambda flow: flow.resource)
+        ]
+        for submission in submissions:
+            assert submission is not None
+            record = world.flows.submission_for_visit(submission.chunk_id, node_id="nd_deliver", epoch=1)
+            assert record is not None and record.closed == "stopped"
+            withdrawn = [fact for fact in world.flows.facts_of(submission.submission_id) if fact.kind == "withdrawn"]
+            assert [(fact.flow_id, fact.outcome) for fact in withdrawn] == [
+                (flow.flow_id, "stopped") for flow in sorted(submission.flows, key=lambda flow: flow.resource)
+            ]
+        before_replay = {sid: world.flows.facts_of(sid) for sid in ids}
+        with hub_store_connections(world.engine).write("test_repeat") as conn:
+            assert withdraw_waiting(conn, ids, outcome="stopped", at=_AT) == ()
+        assert {sid: world.flows.facts_of(sid) for sid in ids} == before_replay
+        return queries
+
+    small = exercise(2)
+    assert small == exercise(8)
+    from blizzard.foundation.store import batching
+
+    monkeypatch.setattr(batching, "BATCH_SIZE", 2)
+    assert exercise(5) == small + 6
+
+
 def test_active_overviews_agree_with_domain_rule(world: _World, flows: FlowStore) -> None:
     since = _AT + timedelta(hours=1)
     held = world.submit("ch_held", resources=[FlowResource("repo_a", "held")])
@@ -120,7 +228,7 @@ def test_active_overviews_agree_with_domain_rule(world: _World, flows: FlowStore
     world.close(recent, "completed", at=since)
     world.close(stale, "completed", at=_AT)
     with hub_store_connections(world.engine).write("test_empty_flow") as conn:
-        empty = flows._flow_for(conn, FlowResource("repo_a", "empty"), at=_AT)  # pyright: ignore[reportPrivateUsage]  # Exercise a flow before its first fact.
+        (empty,) = flows._flows_for(conn, [FlowResource("repo_a", "empty")], at=_AT)  # pyright: ignore[reportPrivateUsage]  # Exercise a flow before its first fact.
 
     all_flows = flows.flow_overviews()
     assert any(o.flow == empty and o.newest_at is None for o in all_flows)

@@ -157,8 +157,13 @@ describe('a row\'s stage', () => {
   });
 
   it('reads a turn the hub judged landed as landed, though it left no landed repository', () => {
-    const row = only(inputs([chunk('ch_1', { open_prs: [domainPr()] })], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
-    expect(row.stage).toBe(3);
+    const list = deliveryList(inputs([
+      chunk('ch_1'),
+      chunk('ch_2', { status: 'done', terminal: true, open_prs: [domainPr()] }),
+      chunk('ch_3', { landed: true }),
+    ], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
+    expect(list.delivering.map((row) => [row.chunk.chunkId, row.stage])).toEqual([['ch_1', 3], ['ch_2', 0]]);
+    expect(list.delivered.map((row) => row.chunk.chunkId)).toEqual(['ch_3']);
   });
 
   it('lists no row for a chunk with no footprint and no bounce', () => {
@@ -339,9 +344,11 @@ describe('a row\'s line, links, step and icon', () => {
     expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()] })])).step).toBeNull();
   });
 
-  it('keeps a human-waiting chunk\'s own icon, draws any other in flight as running, and a landed one as done', () => {
+  it('keeps terminal and human-waiting icons, draws other in-flight chunks as running, and landed ones as done', () => {
     expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: 'needs_human' });
     expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: 'running' });
+    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'done' });
+    expect(only(inputs([chunk('ch_1', { status: 'stopped', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'stopped' });
     expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: 'done' });
   });
 

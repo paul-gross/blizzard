@@ -34,7 +34,7 @@ from blizzard.hub.store.internal.newest_fact import newest_retired_select
 
 # Resolves scope ids on the caller's connection.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
-from blizzard.hub.store.internal.scope_store import scope_id_of
+from blizzard.hub.store.internal.scope_store import scope_id_of, scope_ids_of
 from blizzard.hub.store.schema import routine_lifecycle_facts, routine_scopes, routines, scopes
 from blizzard.hub.store.scoped import ScopedConnections, ScopedStatements, statements_of
 from blizzard.hub.store.transactions import connection_in, create_in_unit
@@ -162,16 +162,32 @@ def set_linked_scopes(
     compare-and-set and the change."""
     move_revision(conn, routine, from_revision)
     stmts = statements_of(conn)
-    kept = stmts.select(scopes, scopes.c.scope_id).where(
-        scopes.c.project_id == routine.project_id, scopes.c.slug.in_(list(linked))
+    existing = set(
+        conn.execute(
+            stmts.select(routine_scopes, routine_scopes.c.scope_id).where(
+                routine_scopes.c.routine_id == routine.routine_id
+            )
+        ).scalars()
     )
-    conn.execute(
-        stmts.delete(routine_scopes).where(
-            routine_scopes.c.routine_id == routine.routine_id, routine_scopes.c.scope_id.not_in(kept)
+    resolved = scope_ids_of(conn, linked, routine.project_id)
+    desired = set(resolved.values())
+    for batch in id_batches(sorted(existing - desired)):
+        conn.execute(
+            stmts.delete(routine_scopes).where(
+                routine_scopes.c.routine_id == routine.routine_id, routine_scopes.c.scope_id.in_(batch)
+            )
         )
+    additions = desired - existing
+    rows: list[dict[str, object]] = [
+        {"routine_id": routine.routine_id, "scope_id": scope_id, "linked_at": change.recorded_at}
+        for scope_id in sorted(additions)
+    ]
+    rows.extend(
+        {"routine_id": routine.routine_id, "scope_id": None, "linked_at": change.recorded_at}
+        for _ in set(linked) - resolved.keys()
     )
-    for slug in linked:
-        link_scope(conn, routine, slug, at=change.recorded_at)
+    for batch in id_batches(rows):
+        conn.execute(stmts.insert(routine_scopes), list(batch))
     append_change(conn, change)
 
 

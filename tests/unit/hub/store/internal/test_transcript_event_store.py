@@ -29,8 +29,10 @@ from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.factory_fields import TranscriptSliceFields
 from tests.support.scaffolding import (
     SeedingTranscriptSegmentStore,
+    add_tenant,
     hub_store_connections,
     migrated_hub_at,
+    scoped_connections,
     seed_chunk,
     seed_graph,
 )
@@ -665,6 +667,22 @@ def test_drop_segments_writes_one_drop_fact_per_segment_from_its_first_record(tm
     assert [(r.segment_id, r.chunk_id, r.epoch, r.spawn_generation, r.dropped_at) for r in rows] == [
         ("sg_1", "ch_1", 2, 3, dropped_at)
     ]
+
+
+def test_drop_identity_ignores_an_earlier_range_in_another_tenant(tmp_path: Path) -> None:
+    engine = _migrated_engine(tmp_path)
+    own = hub_store_connections(engine)
+    other = scoped_connections(engine, add_tenant(engine, "other"))
+    SeedingTranscriptSegmentStore(own).insert_accepted(
+        _segment_record(turn_range_start=5, turn_range_end=5, epoch=2), byte_count=10, at=_NOW
+    )
+    SeedingTranscriptSegmentStore(other).insert_accepted(
+        _segment_record(turn_range_start=0, turn_range_end=0, epoch=9), byte_count=10, at=_NOW
+    )
+
+    TranscriptEventStore(own).drop_segments(frozenset({"sg_1"}), at=_NOW)
+
+    assert [(row.segment_id, row.epoch) for row in _drop_rows(engine)] == [("sg_1", 2)]
 
 
 def test_drop_segments_appends_a_new_fact_when_a_segment_is_dropped_again(tmp_path: Path) -> None:
