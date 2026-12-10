@@ -611,14 +611,19 @@ def _join_runner(
     # writes the id — a stale one only under --allow-readd. A configured id differing from the joined runner's
     # reaches here only by a re-add.
     now = clock.now()
-    with (
-        _store_root(config, clock, {"admissions": RunnerAdmissions, "tokens": HubTokens}) as opened,
-        click_exception_on(ConfigError),
-    ):
-        tokens = cast(HubTokens, opened["tokens"])
-        sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
-        admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
-        admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed)
+    try:
+        with _store_root(config, clock, {"admissions": RunnerAdmissions, "tokens": HubTokens}) as opened:
+            tokens = cast(HubTokens, opened["tokens"])
+            sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
+            admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
+            admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed)
+    except ConfigError as exc:
+        if not joined.added:
+            raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(
+            f"{exc}; the hub added runner {joined.runner_id} but its token was not sealed here — retire it with "
+            f"`blizzard hub runner retire {joined.runner_id} --hub-url {config.hub_url}`, then re-run `{rerun.again()}`"
+        ) from exc
     if entry.id != joined.runner_id:
         with click_exception_on(ConfigError):
             write_runner_id(config.layout, entry.name, joined.runner_id, strict=config.strict)
