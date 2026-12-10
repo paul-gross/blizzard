@@ -87,6 +87,7 @@ describe('KitChipGroup', () => {
     await fixture.whenStable();
     expect(options[1].getAttribute('aria-selected')).toBe('true');
     options[0].click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null]);
   });
   it('starts empty in explicit mode and selects the null option on keyboard activation', async () => {
@@ -98,6 +99,7 @@ describe('KitChipGroup', () => {
     expect(options[0].getAttribute('aria-selected')).toBe('false');
     options[0].focus();
     options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null]);
   });
 
@@ -114,7 +116,11 @@ describe('KitChipGroup', () => {
     expect(options[1].getAttribute('aria-selected')).toBe('true');
     expect(fixture.componentInstance.changes).toEqual([]);
     options[0].click();
+    await fixture.whenStable();
+    fixture.componentInstance.value.set(null);
+    await fixture.whenStable();
     options[1].click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null, 'b']);
   });
 
