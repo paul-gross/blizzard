@@ -526,7 +526,7 @@ function runProject(project, specs) {
   const result = spawnSync(
     'npx',
     ['ng', 'test', project, '--browsers=ChromiumHeadless', '--watch=false', ...specs.map((spec) => `--include=${spec}`)],
-    { stdio: 'inherit', shell: process.platform === 'win32' },
+    { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, SHELL_SWEEP_ISOLATE: '1' } },
   );
   return result.status === 0;
 }

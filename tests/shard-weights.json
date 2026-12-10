@@ -106686,6 +106686,10 @@
         }
       }
     },
+    "web-shell-sweep": {
+      "fallback": 1,
+      "missing": "no timing evidence yet"
+    },
     "image-smoke": {
       "fallback": 89,
       "entries": {

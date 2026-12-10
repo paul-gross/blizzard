@@ -82,6 +82,7 @@ SUITES: tuple[Suite, ...] = (
     Suite("crash-sweep-full", "cases", "pytest", ("upper-tiers.yml:crash-sweep",)),
     Suite("ui", "cases", "playwright", ("upper-tiers.yml:ui",)),
     Suite("journey", "cases", "playwright", ("upper-tiers.yml:journey",)),
+    Suite("web-shell-sweep", "unit", "unit", ("upper-tiers.yml:shell-sweep",), "*shell sweep (web:shell-sweep)"),
     Suite("image-smoke", "unit", "unit", ("upper-tiers.yml:image-smoke",), "*hub image smoke (blizzard:image-smoke)"),
     Suite(
         "compose-smoke", "unit", "unit", ("upper-tiers.yml:compose-smoke",), "*compose smoke (blizzard:compose-smoke)"
