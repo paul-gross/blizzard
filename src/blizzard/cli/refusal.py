@@ -15,3 +15,11 @@ def refusal_of(resp: Response) -> ProblemReading:
         return read_problem(resp.json())
     except ValueError:
         return _EMPTY
+
+
+def missing_route(resp: Response) -> bool:
+    """A plain 404 from a peer predating a route, not a typed or legacy-coded refusal."""
+    if resp.status_code != 404:
+        return False
+    reading = refusal_of(resp)
+    return reading.type is None and reading.legacy_code is None
