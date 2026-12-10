@@ -219,8 +219,9 @@ segment, stepping a pass, checking the host's invariants, and a route held behin
 dispatch on `type`; a refusal with no type, or one a verb does not know, is shown in the runner's own words.
 
 Domain `422` refusals use problem media with a string detail; FastAPI request-validation `422` responses remain
-distinct, sanitized validation bodies, not problems. The deprecated legacy refusal discrimination and the runner's
-absent-`type` old-hub fallback are retired, apart from the 0.5 runner claim seam above.
+distinct, sanitized validation bodies, not problems. The deprecated legacy claim refusal fields and the runner's
+absent-`type` old-hub fallback are retired, apart from the 0.5 runner claim seam above. The CLI retains its separate
+older-daemon refusal fallbacks.
 
 ## What a tag publishes
 
