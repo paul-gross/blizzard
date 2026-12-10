@@ -87,6 +87,7 @@ describe('KitChipGroup', () => {
     await fixture.whenStable();
     expect(options[1].getAttribute('aria-selected')).toBe('true');
     options[0].click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null]);
   });
   it('starts empty in explicit mode and selects the null option on keyboard activation', async () => {
@@ -98,6 +99,7 @@ describe('KitChipGroup', () => {
     expect(options[0].getAttribute('aria-selected')).toBe('false');
     options[0].focus();
     options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null]);
   });
 
@@ -114,8 +116,38 @@ describe('KitChipGroup', () => {
     expect(options[1].getAttribute('aria-selected')).toBe('true');
     expect(fixture.componentInstance.changes).toEqual([]);
     options[0].click();
+    await fixture.whenStable();
+    fixture.componentInstance.value.set(null);
+    await fixture.whenStable();
     options[1].click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.changes).toEqual([null, 'b']);
   });
 
+  it('emits a person\'s selection exactly once', async () => {
+    await TestBed.configureTestingModule({ imports: [Host], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.accept = true;
+    await fixture.whenStable();
+    const options = fixture.nativeElement.querySelectorAll('[role=option]') as NodeListOf<HTMLElement>;
+    options[1].click();
+    await fixture.whenStable();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.changes).toEqual(['a']);
+    expect(options[1].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('emits nothing when the consumer changes the value', async () => {
+    await TestBed.configureTestingModule({ imports: [Host], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    fixture.componentInstance.value.set('a');
+    await fixture.whenStable();
+    fixture.componentInstance.value.set(null);
+    fixture.componentInstance.hasSelection.set(false);
+    await fixture.whenStable();
+    const options = fixture.nativeElement.querySelectorAll('[role=option]') as NodeListOf<HTMLElement>;
+    expect(options[0].getAttribute('aria-selected')).toBe('false');
+    expect(fixture.componentInstance.changes).toEqual([]);
+  });
 });

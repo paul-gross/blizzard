@@ -7,6 +7,9 @@
   height: var(--kit-glyph-size, 12px);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: var(--kit-glyph-stroke, 1.5);
   stroke-linejoin: round;
+}
+.round {
+  stroke-linecap: round;
 }

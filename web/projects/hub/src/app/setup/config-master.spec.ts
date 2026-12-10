@@ -63,6 +63,7 @@ describe('ConfigMaster', () => {
     expect(el.querySelector('[data-testid="t-row-winter"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="t-projected"]')).not.toBeNull();
     el.querySelector<HTMLElement>('[data-testid="config-filter-retired"]')!.click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.chosen).toEqual(['retired']);
   });
 

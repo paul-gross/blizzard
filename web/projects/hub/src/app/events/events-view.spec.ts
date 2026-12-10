@@ -1,7 +1,9 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { openUnknown } from 'fleet/core';
 import { eventLogEntry } from './event-log.builders';
+import type { EventSeverity } from './event-log.domain';
 import { EventsView } from './events-view';
 
 describe('EventsView', () => {
@@ -42,5 +44,19 @@ describe('EventsView', () => {
   it.each(['loading', 'error', 'empty'])('renders the %s state', async (state) => {
     const fixture = await render(state);
     expect((fixture.nativeElement as HTMLElement).querySelector(`[data-testid="events-${state}"]`)).not.toBeNull();
+  });
+
+  it('renders one kit glyph per severity, named for it', async () => {
+    const fixture = TestBed.createComponent(EventsView);
+    const severities: EventSeverity[] = ['info', 'warning', 'critical', openUnknown('mystery')];
+    fixture.componentRef.setInput('events', severities.map((severity, id) => eventLogEntry({
+      id, kind: 'k', severity, recordedAt: '2026-07-16T00:00:00Z',
+    })));
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('hosts', []);
+    await fixture.whenStable();
+    const glyphs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="events-row"] fleet-kit-glyph')];
+    expect(glyphs.map((g) => g.getAttribute('data-glyph'))).toEqual(['info', 'warning', 'critical', 'unknown']);
+    expect(glyphs.map((g) => g.getAttribute('title'))).toEqual(['info', 'warning', 'critical', 'mystery']);
   });
 });

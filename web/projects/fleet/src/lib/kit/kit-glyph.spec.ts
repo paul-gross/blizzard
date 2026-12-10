@@ -50,4 +50,11 @@ describe('KitGlyph', () => {
     expect(el.querySelector('svg')?.getAttribute('role')).toBe('img');
     expect(el.querySelector('svg')?.getAttribute('aria-label')).toBe('Paused by runner');
   });
+
+  it.each(['info', 'warning', 'critical', 'unknown'] as const)('draws %s with round caps', async (glyph) => {
+    const el = await render(glyph);
+
+    expect(el.querySelector('fleet-kit-glyph')?.getAttribute('data-glyph')).toBe(glyph);
+    expect(el.querySelector('svg g.round path')).not.toBeNull();
+  });
 });
