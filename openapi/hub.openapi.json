@@ -44431,7 +44431,7 @@
     },
     "/api/config/schema/{kind}": {
       "get": {
-        "description": "The JSON Schema of a record kind's document entry at `version` \u2014 2, the default, or 3, which adds\n`credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that\nversion, and 422 `config_version_retired` for any other version. The `repositories` schema lists, under\n`x-blizzard-landing-policies`, every landing policy with the capabilities its forge must offer (`requires`) and\nthe ones it uses when offered (`uses`); that key is deprecated in favour of `GET /api/config/landing-policies` and\n`ForgeDetail.landing_policies`.",
+        "description": "The JSON Schema of a record kind's document entry at `version` \u2014 2, the default, or 3, which adds\n`credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that\nversion, and 422 `config_version_retired` for any other version.",
         "operationId": "get_schema_api_config_schema__kind__get",
         "parameters": [
           {

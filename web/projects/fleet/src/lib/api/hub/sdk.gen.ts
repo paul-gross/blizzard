@@ -891,10 +891,7 @@ export const listLandingPoliciesApiConfigLandingPoliciesGet = <ThrowOnError exte
  *
  * The JSON Schema of a record kind's document entry at `version` — 2, the default, or 3, which adds
  * `credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that
- * version, and 422 `config_version_retired` for any other version. The `repositories` schema lists, under
- * `x-blizzard-landing-policies`, every landing policy with the capabilities its forge must offer (`requires`) and
- * the ones it uses when offered (`uses`); that key is deprecated in favour of `GET /api/config/landing-policies` and
- * `ForgeDetail.landing_policies`.
+ * version, and 422 `config_version_retired` for any other version.
  */
 export const getSchemaApiConfigSchemaKindGet = <ThrowOnError extends boolean = false>(options: Options<GetSchemaApiConfigSchemaKindGetData, ThrowOnError>): RequestResult<GetSchemaApiConfigSchemaKindGetResponses, GetSchemaApiConfigSchemaKindGetErrors, ThrowOnError> => (options.client ?? client).get<GetSchemaApiConfigSchemaKindGetResponses, GetSchemaApiConfigSchemaKindGetErrors, ThrowOnError>({ url: '/api/config/schema/{kind}', ...options });
 

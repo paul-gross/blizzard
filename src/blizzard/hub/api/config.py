@@ -320,11 +320,6 @@ def _view(
     )
 
 
-#: The schema extension listing each landing policy with the forge capabilities it requires and the ones it uses.
-#: Deprecated in favour of ``GET /api/config/landing-policies`` and ``ForgeDetail.landing_policies``.
-LANDING_POLICIES_KEY = "x-blizzard-landing-policies"
-
-
 @router.get("/landing-policies", response_model=list[LandingPolicyNeedsView], dependencies=[_VIEW])
 def list_landing_policies() -> list[LandingPolicyNeedsView]:
     """Every landing policy with the forge capabilities it requires and the ones it uses, each sorted."""
@@ -338,10 +333,7 @@ def list_landing_policies() -> list[LandingPolicyNeedsView]:
 def get_schema(kind: str, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION) -> dict[str, object]:
     """The JSON Schema of a record kind's document entry at `version` — 2, the default, or 3, which adds
     `credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that
-    version, and 422 `config_version_retired` for any other version. The `repositories` schema lists, under
-    `x-blizzard-landing-policies`, every landing policy with the capabilities its forge must offer (`requires`) and
-    the ones it uses when offered (`uses`); that key is deprecated in favour of `GET /api/config/landing-policies` and
-    `ForgeDetail.landing_policies`."""
+    version, and 422 `config_version_retired` for any other version."""
     if version not in DOCUMENT_VERSIONS:
         raise _version_retired(["query", "version"], version)
     model = _SCHEMAS[version].get(kind)
@@ -349,13 +341,7 @@ def get_schema(kind: str, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSIO
         raise ProblemHTTPException(
             partial(problems_admin.config_schema_not_found_problem, f"no document schema for {kind!r}")
         )
-    schema = model.model_json_schema()
-    if kind == "repositories":
-        schema[LANDING_POLICIES_KEY] = [
-            {"policy": policy.value, "requires": sorted(needs.requires), "uses": sorted(needs.uses)}
-            for policy, needs in POLICY_CAPABILITIES.items()
-        ]
-    return schema
+    return model.model_json_schema()
 
 
 @router.get("/changes", response_model=ConfigChangesPage, dependencies=[_VIEW])

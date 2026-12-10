@@ -1,6 +1,6 @@
 """A repository's landing policy and a project's landing order through the hub's doors: the repository routes take and
 answer ``landing_policy`` and ``park_timeout_hours`` — an unknown policy refused, ``null`` clearing the timeout alone —
-the schema lists each policy with what it requires and the forge detail what it offers; a project's ``landing-order``
+the policy route lists each policy with what it requires and the forge detail what it offers; a project's ``landing-order``
 writes rank its links, a repeated one writing no fact, and refuse a repository it does not link; and the
 configuration document carries both, an exported document applying back without a write."""
 
@@ -124,14 +124,11 @@ def test_a_timeout_on_a_repository_that_does_not_park_is_refused(hub: HubHarness
     assert _refusal(refused)[0] == "park_timeout_hours"
 
 
-def test_the_repository_schema_lists_every_policy_with_what_it_requires(hub: HubHarness) -> None:
-    schema = _ok(hub.client.get("/api/config/schema/repositories"))
+@pytest.mark.parametrize("version", [2, 3])
+def test_the_repository_schema_has_no_landing_policies_extension(hub: HubHarness, version: int) -> None:
+    schema = _ok(hub.client.get("/api/config/schema/repositories", params={"version": version}))
 
-    listed = {entry["policy"]: entry for entry in schema["x-blizzard-landing-policies"]}
-    assert set(listed) == {policy.value for policy in LandingPolicy}
-    needs = POLICY_CAPABILITIES[LandingPolicy.MERGE_ON_CHECKS]
-    assert listed["merge-on-checks"]["requires"] == sorted(needs.requires)
-    assert listed["merge-on-checks"]["uses"] == sorted(needs.uses)
+    assert "x-blizzard-landing-policies" not in schema
 
 
 def test_the_forge_detail_carries_what_it_offers(hub: HubHarness) -> None:
