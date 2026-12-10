@@ -178,23 +178,21 @@ TENANT_HEADER = "X-Blizzard-Tenant"
 type _Refusal = Callable[[str, httpx2.Response], HubClientError | None]
 
 
-_CLAIM_MODELS = {
-    route_wire.CLAIM_TERMINAL: route_wire.RouteClaimTerminalProblem,
-    route_wire.CLAIM_NOT_READY: route_wire.RouteClaimNotReadyProblem,
-    route_wire.CLAIM_DEPENDENCY: route_wire.RouteClaimDependencyProblem,
-    route_wire.CLAIM_INCOMPATIBLE: route_wire.RouteClaimIncompatibleProblem,
-    route_wire.CLAIM_CONFLICT: route_wire.RouteClaimConflictProblem,
-    route_wire.CLAIM_PAUSED: route_wire.RouteClaimPausedProblem,
-    route_wire.CLAIM_RUNNER_RETIRED: route_wire.ClaimRunnerRetiredProblem,
-    route_wire.CLAIM_RUNNER_UNREGISTERED: route_wire.ClaimRunnerUnregisteredProblem,
-    route_wire.CLAIM_RUNNER_VERSION_REFUSED: route_wire.ClaimRunnerVersionRefusedProblem,
-}
-
-
 def _claim_refusal(body: dict[str, Any], chunk_id: str) -> RouteClaimOutcome | None:
     """Decode only a recognized, canonical problem, never infer a refusal from its fields."""
+    claim_models = {
+        route_wire.CLAIM_TERMINAL: route_wire.RouteClaimTerminalProblem,
+        route_wire.CLAIM_NOT_READY: route_wire.RouteClaimNotReadyProblem,
+        route_wire.CLAIM_DEPENDENCY: route_wire.RouteClaimDependencyProblem,
+        route_wire.CLAIM_INCOMPATIBLE: route_wire.RouteClaimIncompatibleProblem,
+        route_wire.CLAIM_CONFLICT: route_wire.RouteClaimConflictProblem,
+        route_wire.CLAIM_PAUSED: route_wire.RouteClaimPausedProblem,
+        route_wire.CLAIM_RUNNER_RETIRED: route_wire.ClaimRunnerRetiredProblem,
+        route_wire.CLAIM_RUNNER_UNREGISTERED: route_wire.ClaimRunnerUnregisteredProblem,
+        route_wire.CLAIM_RUNNER_VERSION_REFUSED: route_wire.ClaimRunnerVersionRefusedProblem,
+    }
     _, kind = problem.type_of(body)
-    model = _CLAIM_MODELS.get(kind) if isinstance(kind, str) else None
+    model = claim_models.get(kind) if isinstance(kind, str) else None
     if model is None:
         return None
     wire = model.model_validate(body)
