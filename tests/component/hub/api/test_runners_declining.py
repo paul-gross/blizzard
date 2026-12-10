@@ -119,9 +119,9 @@ def test_both_views_serve_the_reasons(tmp_path: Path) -> None:
 
     view = runners_api.declining_views(held)
 
-    assert [(d.model_dump()["lever"], d.detail, d.subscription, d.until) for d in view] == [
-        ("floor", "exhausted", "anthropic", "2026-10-22T14:00:00+00:00"),
-        ("pace", "7d 86% spent, 71% elapsed", None, None),
+    assert [(d.lever_kind, d.detail, d.subscription, d.until) for d in view] == [
+        (DeclaredLever.FLOOR, "exhausted", "anthropic", "2026-10-22T14:00:00+00:00"),
+        (DeclaredLever.PACE, "7d 86% spent, 71% elapsed", None, None),
     ]
 
 
@@ -134,7 +134,7 @@ def test_a_hub_that_predates_the_field_parses_a_registration_carrying_it() -> No
     assert not hasattr(parsed, "declining")
 
 
-def test_both_views_serve_the_lever_kind_beside_the_unchanged_lever(tmp_path: Path) -> None:
+def test_both_views_serve_the_lever_kind_and_no_lever(tmp_path: Path) -> None:
     hub = _hub(tmp_path)
     _register(hub, (_FLOOR, _PACE))
     held = hub.default_adapter(IReadRunnerRegistry).get_runner(_RUNNER)
@@ -142,10 +142,8 @@ def test_both_views_serve_the_lever_kind_beside_the_unchanged_lever(tmp_path: Pa
 
     view = runners_api.declining_views(held)
 
-    assert [(d.model_dump()["lever"], d.lever_kind) for d in view] == [
-        ("floor", DeclaredLever.FLOOR),
-        ("pace", DeclaredLever.PACE),
-    ]
+    assert [d.lever_kind for d in view] == [DeclaredLever.FLOOR, DeclaredLever.PACE]
+    assert all("lever" not in d.model_dump() for d in view)
 
 
 def test_a_lever_outside_the_vocabulary_is_accepted_and_served_as_its_raw_value(tmp_path: Path) -> None:
@@ -156,6 +154,5 @@ def test_a_lever_outside_the_vocabulary_is_accepted_and_served_as_its_raw_value(
 
     (view,) = runners_api.declining_views(held)
 
-    assert view.model_dump()["lever"] == "from-a-newer-runner"
     assert view.lever_kind == Unrecognized("from-a-newer-runner")
     assert view.model_dump(mode="json")["lever_kind"] == "from-a-newer-runner"

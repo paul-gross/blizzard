@@ -73,7 +73,7 @@ async function detail(mockHub: MockHub, host: RunnerHost, chunkId: string) {
 async function declining(mockHub: MockHub, host: RunnerHost, name: string): Promise<string[]> {
   const response = await mockHub.fleetOf(host, name).get(`/api/fleet/runners/${host.runners[name]!.id}`);
   expect(response.status).toBe(200);
-  return (response.body as { declining: { lever: string }[] }).declining.map((reason) => reason.lever);
+  return (response.body as { declining: { lever_kind: string }[] }).declining.map((reason) => reason.lever_kind);
 }
 
 async function sampled(clock: Clock, host: RunnerHost, slug: string, pct: number): Promise<void> {

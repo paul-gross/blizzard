@@ -22,7 +22,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import collaborator, dto
-from blizzard.hub.api import chunk_events, node_steps, problems
+from blizzard.hub.api import chunk_events, node_steps, problems, runner_old_form
 from blizzard.hub.api import chunk_statuses as chunk_statuses_api
 from blizzard.hub.api import chunks as chunks_api
 from blizzard.hub.api import questions as questions_api
@@ -1424,7 +1424,7 @@ def register_runner(
     standing = runners_api.hosts_of(hosts, [registration])
     host = None if registration.host_id is None else standing.get(registration.host_id)
     flags = flag_bindings(registered.bindings, registered.subscription, host)
-    return RunnerRegistrationResponse(
+    response = RunnerRegistrationResponse(
         runner_id=runner_id,
         runner_name=registered.name,
         first_registration=registered.first,
@@ -1433,7 +1433,7 @@ def register_runner(
         projects=runners_api.served_views(
             registered.projects, runners_api.served_projects(projects, registered.projects)
         ),
-        bindings=runners_api.binding_views(registered.bindings, flags, request.agents),
+        bindings=runners_api.binding_views(registered.bindings, flags),
         subscription=registered.subscription,
         subscription_unrostered=flags.subscription_unrostered,
         hub_version=registered.version.hub_version,
@@ -1441,6 +1441,9 @@ def register_runner(
         unenforceable_gates=runners_api.unenforceable_views(
             request.gates, executors.executors_by_node_name() if request.gates else {}
         ),
+    )
+    return runner_old_form.registration_response(
+        response, reported_version=registered.version.reported_version, agents=request.agents
     )
 
 
@@ -1492,7 +1495,7 @@ def get_runner(
     clock: runners_api.Clock,
     projects: runners_api.Projects,
     hosts: runners_api.Hosts,
-) -> RunnerView:
+) -> object:
     """The calling runner's own declarative state — its pull read; 403 when retired or when the path
     names another runner, 409 before its first registration."""
     fleet.assert_owns(runner_id)
@@ -1503,9 +1506,10 @@ def get_runner(
         registration.refuse_if_never_connected()
     except RunnerNeverConnected as exc:
         raise ProblemHTTPException(partial(problems.runner_not_registered_problem, exc)) from exc
-    return runners_api.runner_view(
+    view = runners_api.runner_view(
         service.own_liveness(registration),
         now=clock.now(),
         projects=runners_api.served_projects(projects, registration.served),
         hosts=runners_api.hosts_of(hosts, [registration]),
     )
+    return runner_old_form.runner_view_response(view, registration)

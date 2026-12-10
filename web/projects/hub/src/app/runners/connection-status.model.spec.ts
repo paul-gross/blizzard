@@ -110,14 +110,12 @@ describe('runnerStateBadges', () => {
 
   describe('when a throttle says no', () => {
     const floor: RunnerDeclining = {
-      lever: 'floor',
       lever_kind: 'floor',
       detail: 'exhausted',
       subscription: 'anthropic',
       until: NOW,
     };
     const pace: RunnerDeclining = {
-      lever: 'pace',
       lever_kind: 'pace',
       detail: '7d 86% spent, 71% elapsed',
       subscription: null,
@@ -131,7 +129,7 @@ describe('runnerStateBadges', () => {
 
     it('words a lever, or one this board has no name for, in the generic form', () => {
       expect(labels(row({ declining: [pace] }))).toEqual(['declining — pace: 7d 86% spent, 71% elapsed']);
-      expect(labels(row({ declining: [{ ...pace, lever: 'from-a-newer-runner', lever_kind: { kind: 'unknown', raw: 'from-a-newer-runner' }, detail: 'd' }] }))).toEqual([
+      expect(labels(row({ declining: [{ ...pace, lever_kind: { kind: 'unknown', raw: 'from-a-newer-runner' }, detail: 'd' }] }))).toEqual([
         'declining — from-a-newer-runner: d',
       ]);
     });

@@ -83,7 +83,6 @@ export function toRunnerCapability(wire: RunnerCapability): RunnerCapabilityFact
 
 export function toRunnerDeclining(wire: RunnerDecliningView): RunnerDeclining {
   return {
-    lever: wire.lever,
     lever_kind: levers(wire.lever_kind),
     detail: wire.detail,
     subscription: wire.subscription ?? null,
@@ -114,8 +113,8 @@ export function toHubRunner(wire: RunnerRegistryView): HubRunner {
     env_capacity: wire.env_capacity ?? null,
     bindings: wire.bindings == null
       ? null
-      : wire.bindings.map(({ project, workspace_id, agents, workspace_unreported }) => ({
-          project, workspace_id, agents, workspace_unreported: workspace_unreported ?? false,
+      : wire.bindings.map(({ project, workspace_id, workspace_unreported }) => ({
+          project, workspace_id, workspace_unreported: workspace_unreported ?? false,
         })),
     projects: (wire.projects ?? []).map(toServedProject),
     capabilities: (wire.capabilities ?? []).map(toRunnerCapability),

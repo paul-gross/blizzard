@@ -25219,13 +25219,8 @@
         "type": "object"
       },
       "RunnerBindingView": {
-        "description": "A runner's binding as the hub holds it. ``workspace_unreported`` is derived on read: the runner's host has not\nreported the workspace, so the hub offers the runner no work through the binding. ``agents`` is deprecated, removed\nin 0.6: it repeats the runner's shared count, ``0`` where the runner sent none, and no client reads it.",
+        "description": "A runner's binding as the hub holds it. ``workspace_unreported`` is derived on read: the runner's host has not\nreported the workspace, so the hub offers the runner no work through the binding.",
         "properties": {
-          "agents": {
-            "deprecated": true,
-            "title": "Agents",
-            "type": "integer"
-          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -25243,7 +25238,6 @@
         "required": [
           "project",
           "workspace_id",
-          "agents",
           "workspace_unreported"
         ],
         "title": "RunnerBindingView",
@@ -25488,15 +25482,10 @@
         "type": "object"
       },
       "RunnerDecliningView": {
-        "description": "One throttle a runner reported as saying no, as the hub holds it: the response-side shape of the registration\nrequest's ``declining`` member. ``lever`` is deprecated: it repeats ``lever_kind``'s value, read ``lever_kind``.",
+        "description": "One throttle a runner reported as saying no, as the hub holds it: the response-side shape of the registration\nrequest's ``declining`` member.",
         "properties": {
           "detail": {
             "title": "Detail",
-            "type": "string"
-          },
-          "lever": {
-            "deprecated": true,
-            "title": "Lever",
             "type": "string"
           },
           "lever_kind": {
@@ -25527,7 +25516,6 @@
           }
         },
         "required": [
-          "lever",
           "lever_kind",
           "detail",
           "subscription",

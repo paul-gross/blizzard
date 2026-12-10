@@ -15347,16 +15347,9 @@ export type RunnerBinding = {
  * RunnerBindingView
  *
  * A runner's binding as the hub holds it. ``workspace_unreported`` is derived on read: the runner's host has not
- * reported the workspace, so the hub offers the runner no work through the binding. ``agents`` is deprecated, removed
- * in 0.6: it repeats the runner's shared count, ``0`` where the runner sent none, and no client reads it.
+ * reported the workspace, so the hub offers the runner no work through the binding.
  */
 export type RunnerBindingView = {
-    /**
-     * Agents
-     *
-     * @deprecated
-     */
-    agents: number;
     /**
      * Project
      */
@@ -15508,19 +15501,13 @@ export type RunnerDeclining = {
  * RunnerDecliningView
  *
  * One throttle a runner reported as saying no, as the hub holds it: the response-side shape of the registration
- * request's ``declining`` member. ``lever`` is deprecated: it repeats ``lever_kind``'s value, read ``lever_kind``.
+ * request's ``declining`` member.
  */
 export type RunnerDecliningView = {
     /**
      * Detail
      */
     detail: string;
-    /**
-     * Lever
-     *
-     * @deprecated
-     */
-    lever: string;
     lever_kind: DeclaredLever;
     /**
      * Subscription

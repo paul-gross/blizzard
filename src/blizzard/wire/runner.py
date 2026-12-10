@@ -70,12 +70,10 @@ class RunnerBinding(BaseModel):
 
 class RunnerBindingView(WireModel):
     """A runner's binding as the hub holds it. ``workspace_unreported`` is derived on read: the runner's host has not
-    reported the workspace, so the hub offers the runner no work through the binding. ``agents`` is deprecated, removed
-    in 0.6: it repeats the runner's shared count, ``0`` where the runner sent none, and no client reads it."""
+    reported the workspace, so the hub offers the runner no work through the binding."""
 
     project: str
     workspace_id: str
-    agents: int = Field(deprecated=True)
     workspace_unreported: bool = False
 
 
@@ -93,9 +91,8 @@ class RunnerDeclining(BaseModel):
 
 class RunnerDecliningView(WireModel):
     """One throttle a runner reported as saying no, as the hub holds it: the response-side shape of the registration
-    request's ``declining`` member. ``lever`` is deprecated: it repeats ``lever_kind``'s value, read ``lever_kind``."""
+    request's ``declining`` member."""
 
-    lever: str = Field(deprecated=True)
     lever_kind: Annotated[DeclaredLever | Unrecognized, OPEN]
     detail: str
     subscription: str | None = None

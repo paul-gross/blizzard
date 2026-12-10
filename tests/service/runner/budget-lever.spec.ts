@@ -42,7 +42,7 @@ test('test_a_runner_at_its_budget_waits_for_its_spend_to_age_out_then_carries_on
   const host = await pricedHost(runnerHosts, false);
   const runner = host.runners[RUNNER]!;
   const fleet = mockHub.fleetOf(host, RUNNER);
-  const declining = async () => ((await fleet.get(`/api/fleet/runners/${runner.runnerId}`)).body.declining as { lever: string }[]).map((entry) => entry.lever);
+  const declining = async () => ((await fleet.get(`/api/fleet/runners/${runner.runnerId}`)).body.declining as { lever_kind: string }[]).map((entry) => entry.lever_kind);
 
   // The sampled subscription the runner spends.
   await host.stepHost();
@@ -75,7 +75,7 @@ test('a live budget edit admits waiting work on the next passes', async ({ mockH
   const host = await pricedHost(runnerHosts, false);
   const runner = host.runners[RUNNER]!;
   const fleet = mockHub.fleetOf(host, RUNNER);
-  const declining = async () => ((await fleet.get(`/api/fleet/runners/${runner.runnerId}`)).body.declining as { lever: string }[]).map((entry) => entry.lever);
+  const declining = async () => ((await fleet.get(`/api/fleet/runners/${runner.runnerId}`)).body.declining as { lever_kind: string }[]).map((entry) => entry.lever_kind);
   await host.stepHost();
   const first = (await mockHub.seed.chunk(pricedChunk({ review: false }))).body.chunk_id;
   const spent = await stepUntil(host, async () => (await runner.leases()).body.items.find((item) => item.chunk_id === first), (lease) => lease !== undefined, { stallPasses: PASSES });
@@ -135,6 +135,6 @@ test('a live budget edit agrees across host, hub and claim enforcement', async (
     expect(local?.declining).toEqual(declined ? ['budget'] : []);
     expect(local?.levers.find((lever) => lever.name === 'budget')?.reading).toBe(`$7.00 of $${budget.toFixed(2)} over the trailing 24h`);
     const hub = (await fleet.get(`/api/fleet/runners/${runner.id}`)).body;
-    expect((hub.declining as { lever: string }[]).map((item) => item.lever)).toEqual(declined ? ['budget'] : []);
+    expect((hub.declining as { lever_kind: string }[]).map((item) => item.lever_kind)).toEqual(declined ? ['budget'] : []);
   }
 });
