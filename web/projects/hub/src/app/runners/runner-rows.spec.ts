@@ -21,6 +21,7 @@ class TestHost {
   private readonly folded = injectRunnerRows(() => this.showRetired());
   readonly rows = this.folded.rows;
   readonly state = this.folded.state;
+  readonly chunksState = this.folded.chunksState;
 }
 
 describe('injectRunnerRows subscription freshness fold', () => {
@@ -152,15 +153,20 @@ describe('injectRunnerRows retired runners', () => {
 /** The `GET /api/hosts` handler a state case answers with. */
 type HostsRoute = NonNullable<Parameters<typeof stubHubClient>[0]['GET /api/hosts']>;
 
+type ChunksRoute = NonNullable<Parameters<typeof stubHubClient>[0]['GET /api/chunks']>;
+
 describe('injectRunnerRows state', () => {
   let stub: RequestClientStub;
   let releaseHosts: () => void;
 
-  async function configure(hosts: HostsRoute) {
+  async function configure(
+    hosts: HostsRoute,
+    chunks: ChunksRoute = () => ({ chunks: [], next_cursor: null, board_done_policy: null }),
+  ) {
     stub = stubHubClient({
       'GET /api/runners': () => ({ runners: [] }),
       'GET /api/hosts': hosts,
-      'GET /api/chunks': () => ({ chunks: [], next_cursor: null, board_done_policy: null }),
+      'GET /api/chunks': chunks,
     });
     await TestBed.configureTestingModule({
       imports: [TestHost],
@@ -196,5 +202,29 @@ describe('injectRunnerRows state', () => {
     await settle(fixture);
 
     expect(fixture.componentInstance.state()).toBe('error');
+  });
+
+  it('reads the chunks read as loading, then ready, then error', async () => {
+    let releaseChunks!: () => void;
+    const held = new Promise<void>((resolve) => (releaseChunks = resolve));
+    await configure(() => ({ hosts: [] }), async () => {
+      await held;
+      return { chunks: [], next_cursor: null, board_done_policy: null };
+    });
+    const fixture = TestBed.createComponent(TestHost);
+    await settle(fixture);
+    expect(fixture.componentInstance.chunksState()).toBe('loading');
+
+    releaseChunks();
+    await settle(fixture);
+    expect(fixture.componentInstance.chunksState()).toBe('ready');
+  });
+
+  it('reads a failed chunks read as an error', async () => {
+    await configure(() => ({ hosts: [] }), () => stubError(500, { detail: 'boom' }));
+    const fixture = TestBed.createComponent(TestHost);
+    await settle(fixture);
+
+    expect(fixture.componentInstance.chunksState()).toBe('error');
   });
 });

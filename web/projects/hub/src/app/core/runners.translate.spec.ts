@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runnerRegistryView } from 'fleet/testing';
 import { servingProjectRunners } from './runners.domain';
-import { fromGlanceConnection, toGlanceRunner, toHubRunner, toProjectRunner } from './runners.translate';
+import { toGlanceRunner, toHubRunner, toProjectRunner } from './runners.translate';
 
 describe('project runner projection', () => {
   it('uses online and the hub claimability judgment, not paused flags', () => {
@@ -64,7 +64,8 @@ describe('glance runner projection', () => {
   it('keeps hub liveness judgments and preserves unknown connection values', () => {
     expect(toGlanceRunner(runnerRegistryView({ runner_id: 'r', online: true, retired: false, connection: 'online' })))
       .toEqual({ runner_id: 'r', online: true, retired: false, connection: 'online' });
-    expect(fromGlanceConnection('new-connection')).toEqual({ kind: 'unknown', raw: 'new-connection' });
+    expect(toGlanceRunner(runnerRegistryView({ runner_id: 'r', online: true, retired: false, connection: 'new-connection' as never })).connection)
+      .toEqual({ kind: 'unknown', raw: 'new-connection' });
 
   });
 });
