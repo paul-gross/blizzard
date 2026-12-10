@@ -85,7 +85,7 @@ from blizzard.runner.api.host_records import writes as host_record_writes_router
 from blizzard.runner.api.host_runners import router as host_runners_router
 from blizzard.runner.api.host_runners import writes as host_runner_writes_router
 from blizzard.runner.api.host_settings import router as host_settings_router
-from blizzard.runner.api.hub_proxy import UpstreamRefusal, relay_upstream_refusal
+from blizzard.runner.api.hub_proxy import HubProxies, UpstreamRefusal, relay_upstream_refusal
 from blizzard.runner.api.hub_token import router as hub_token_router
 from blizzard.runner.api.invariants import router as host_invariants_router
 from blizzard.runner.api.invocation_usage import router as invocation_usage_router
@@ -117,6 +117,7 @@ from blizzard.runner.api.wiring import (
 from blizzard.runner.api.work_items import router as work_items_router
 from blizzard.runner.api.workspace_prompt import router as workspace_prompt_router
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
+from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.composition import (
     HostProcess,
     RegistryOverrides,
@@ -125,9 +126,10 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration, worker_shell_refusal
 from blizzard.runner.config_table import ConfigError
+from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import ICurrentHarnessRegistry
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
 from blizzard.runner.hosting.model import (
@@ -153,25 +155,36 @@ from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
     IIdentityOnContact,
 )
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.operator_requests import IReadAttachmentRepository, IReadRequeueRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
 from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
 from blizzard.runner.selftest.service import SelfTestService
+from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.exclusion import is_excluded
 from blizzard.runner.tracing.platform import identity_stamp
+from blizzard.runner.tracing.receiving import TelemetryReceiver
+from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.service import TranscriptService
+from blizzard.runner.usage.repository import IReadUsageRepository
 from blizzard.wire.components import RUNNER_SCHEMA_COMPONENTS
 from blizzard.wire.flags import FlagOffProblem
 from blizzard.wire.floor import RunnerSpendsSubscriptionProblem
@@ -831,6 +844,39 @@ _SERVED: tuple[Any, ...] = (
     LeaseLivenessService,
     LeaseSessionService,
     SelfTestService,
+    IReadChunkLeaseRepository,
+    LeaseLivenessService | None,
+    LeaseSessionService | None,
+    IReadTakeoverRepository,
+    IReadTokenRepository,
+    AskService | None,
+    IReadAskRepository | None,
+    IReadEnvironmentRepository | None,
+    IHubAuthMode,
+    FederationSettings | None,
+    SessionSecret,
+    IClock,
+    ICurrentRunnerIdentity,
+    HubProxies,
+    IReadAttachmentRepository,
+    IReadEnvironmentRepository,
+    IReadGraphArtifactRepository | None,
+    TelemetryReceiver,
+    RunnerSettingsReader | None,
+    RunnerStepper | None,
+    IRunnerBinding | None,
+    RunnerSettingsAuthoring | None,
+    IReadUsageRepository,
+    IHarnessSelfTestRegistry,
+    RunnerStatusService | None,
+    PauseService | None,
+    RunnerFloorClearService | None,
+    IReadIdentifiedBindings,
+    IReadAskRepository,
+    IReadOutboundRepository,
+    IReadRequeueRepository,
+    LeaseTraceReplay,
+    IReadEscalationRepository,
 )
 
 

@@ -104,6 +104,16 @@ def unresolved_runner_app_dependencies(
     return problems
 
 
+def unserved_runner_dependencies(dependencies: list[RouteDependency], served: Collection[object]) -> list[str]:
+    """Each ``/runners/{id}`` route dependency whose exact key is not among ``served``, the keys a runner builds as it
+    is wired: a route's ``X | None`` is its own key, so ``X`` standing in ``served`` does not cover it."""
+    return [
+        f"{each.route}: {_name(each.dependency)} is not wired with the runner"
+        for each in dependencies
+        if each.runner and each.dependency not in served
+    ]
+
+
 def unanswered_host_free_dependencies(
     dependencies: list[RouteDependency], process: OwnedChild, runner: OwnedChild
 ) -> list[str]:

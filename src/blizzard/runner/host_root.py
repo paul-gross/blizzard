@@ -217,7 +217,7 @@ def register_host_infrastructure(
     process.register_host_infrastructure(registry)
     subscriptions.register_host_infrastructure(registry)
     tracing.register_host_infrastructure(registry)
-    hosting.register_host_infrastructure(registry)
+    hosting.register_host_infrastructure(registry, store_hosts=store_hosts)
     hub_client = hub.register_host_infrastructure(registry, registered=registered)
     if hub_client is not None:
         hosting.register_host_hub_port(registry, hub_client)
