@@ -49,6 +49,7 @@ def _mint_graph(hub: HubHarness, name: str = "alpha", headers: dict[str, str] | 
 
 
 class _RoutineBody(TypedDict, total=False):
+    slug: str
     name: str
     graph_name: str
     default_scope_slug: str

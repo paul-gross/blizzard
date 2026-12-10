@@ -14668,9 +14668,8 @@ export type RoutineBaselineView = {
 /**
  * RoutineCreateRequest
  *
- * ``slug`` is the routine's lineage and handle, ``name`` its display name; at least one is stated, and with
- * one missing the request resolves to the same value for both. A request stating only ``name`` is deprecated and
- * will be removed in 0.6; state ``slug``.
+ * ``slug`` is the routine's lineage and handle and is required; ``name`` is its display name, and an omitted one
+ * takes the slug.
  */
 export type RoutineCreateRequest = {
     /**
@@ -14704,7 +14703,7 @@ export type RoutineCreateRequest = {
     /**
      * Slug
      */
-    slug?: string | null;
+    slug: string;
 };
 
 /**
@@ -14825,7 +14824,7 @@ export type RoutineEntry = {
     /**
      * Slug
      */
-    slug?: string | null;
+    slug: string;
 };
 
 /**

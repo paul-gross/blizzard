@@ -52,6 +52,7 @@ def _mint_graph(hub: HubHarness, definition_yaml: str = _GRAPH_A) -> None:
 
 
 class _RoutineBodyFields(TypedDict, total=False):
+    slug: str
     name: str
     default_scope_slug: str
     default_model: list[str]
