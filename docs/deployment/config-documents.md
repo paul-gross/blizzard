@@ -47,6 +47,7 @@ repositories:
     base_branch: master
     credential: deploy
     landing_policy: merge-on-checks
+    history: linear
 projects:
   - slug: blizzard
     name: Blizzard
@@ -127,6 +128,8 @@ unknown policy, or one the repository's forge cannot honour, is refused `422` at
 `allow_no_ci` defaults to false on creation; explicitly set it to true only for a repository intentionally without CI.
 An omitted field on an existing record leaves its setting alone. See
 [delivery policy](./delivery-policy.md#checks-and-missing-ci) for the grace period and recovery of an in-flight visit.
+An entry may also set `history` to `any`, `linear`, or `single-commit`; omitted on creation it defaults to `any`.
+[Required history](./delivery-policy.md#required-history) explains what each requires and when it applies.
 
 A work source or repository entry names its forge with `forge`, an id or a slug; the forge carries the API and web
 origins, so an entry carrying `forge_api_url`, `api_base`, or `web_base` is refused as an unknown field.
@@ -233,19 +236,25 @@ The response lists `outcomes`, each with a `kind`, `key`, `op` and the changed f
 
 ## Export
 
-`config export` prints every active forge, work source, repository, scope, routine, and cadence with every field, every
-live urgency in order with its icon's bytes, the `urgency_order`, and the `settings` naming the default (a routine with
-both its `slug` and `name`), and every active secret name, as a document that applies back as a no-op. `--format` is
-`yaml` (the default) or `json`. Retired records are left out, because applying one would enable it again. Each work
-source and repository is written with its `slug` and `name`, each repository with its `landing_policy`, `allow_no_ci`,
+`config export` prints every active forge, work source, repository, scope, routine, and cadence, every live urgency in
+order with its icon's bytes, the `urgency_order`, and the `settings` naming the default (a routine with both its `slug`
+and `name`), and every active secret name, as a document that applies back as a no-op. `--format` is `yaml` (the
+default) or `json`. Retired records are left out, because applying one would enable it again. Each work source and
+repository is written with its `slug` and `name`, each repository with its `landing_policy`, `allow_no_ci`, `history`,
 and any `park_timeout_hours`, and each project's `color`, `sources` and `repositories` as slugs. A project that ranks a
 repository also gets its `landing_order`; one that ranks nothing gets none. A project with a link that names its own
 base branch gets its `repository_branches`; one whose links all inherit gets none. The built-in `hub` work source is
 never exported.
 
-An export is a version-3 document, from the CLI and from `GET /api/config/export` alike; any other `--version`, or
-`?version=`, is refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an
-unreferenced active forge is exported. An export applies back unchanged.
+The CLI reads `GET /api/config/export/full`, which includes repository `history`, and falls back to
+`GET /api/config/export` when an older hub does not offer the full endpoint. The legacy endpoint omits `history` even on
+a new hub, preserving compatibility with older clients. Applying that document to an existing repository leaves its
+history alone; creating a repository from it gives the default `any`, so it is not a lossless backup of history. Use the
+full endpoint or a current CLI against a current hub to preserve the setting.
+
+An export is a version-3 document, from the CLI and from both HTTP endpoints; any other `--version`, or `?version=`, is
+refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an unreferenced
+active forge is exported. An export applies back unchanged.
 
 An export writes every active credential, ordered by slug, and each work source and repository names its credential by
 slug. A retired credential a live record names is written too, so the document applies, re-enabling it.
