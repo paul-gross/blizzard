@@ -3,7 +3,6 @@ placement in its list, and the success line naming where it landed."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
@@ -18,25 +17,23 @@ OPEN_EDGE = "-"
 
 _FORMS = "--front, --after, --before, --between or --gap"
 
-_EXTRA_ARGUMENTS = re.compile(r"^Got unexpected extra arguments? \((?P<tokens>.*)\)$")
-
 _REMOVED_POSITION = (
     "A numeric POSITION is no longer accepted. Name the place with {forms} instead: POSITION 0 becomes --front, "
     "and any other index N becomes --after the chunk at index N-1 of the list with CHUNK_ID left out."
 )
 
 
-class MoveCommand(FleetCommand):
-    """A ``move`` verb: a numeric positional, once the legacy absolute index, is refused with its replacement."""
+def _refuse_position(ctx: click.Context, param: click.Parameter, value: tuple[str, ...]) -> None:
+    """Refuse whatever stands after CHUNK_ID: the legacy absolute index, or any stray positional."""
+    if value:
+        raise click.UsageError(_REMOVED_POSITION.format(forms=_FORMS), ctx=ctx)
 
-    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
-        try:
-            return super().parse_args(ctx, args)
-        except click.UsageError as exc:
-            extra = _EXTRA_ARGUMENTS.match(exc.message)
-            if extra and any(token.lstrip("+-").isdecimal() for token in extra["tokens"].split()):
-                raise click.UsageError(_REMOVED_POSITION.format(forms=_FORMS), ctx=ctx) from exc
-            raise
+
+class _RemovedPosition(click.Argument):
+    """The retired POSITION slot, kept only to refuse it with its replacement; it renders nowhere."""
+
+    def make_metavar(self, ctx: click.Context) -> str:
+        return ""
 
 
 class _RankedListEntry(Protocol):
@@ -49,8 +46,20 @@ class _Order(Protocol):
     def entries(self) -> Sequence[_RankedListEntry]: ...
 
 
+class MoveCommand(FleetCommand):
+    """A ``move`` verb: a negative index, which click reads as an option, is refused with the same replacement."""
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        try:
+            return super().parse_args(ctx, args)
+        except click.NoSuchOption as exc:
+            if exc.option_name.lstrip("-").isdecimal():
+                raise click.UsageError(_REMOVED_POSITION.format(forms=_FORMS), ctx=ctx) from exc
+            raise
+
+
 def placement_options[F: Callable[..., Any]](func: F) -> F:
-    """The five placement forms, as options of a ``move`` verb."""
+    """The five placement forms, as options of a ``move`` verb, after a slot that refuses the retired POSITION."""
     options = (
         click.option("--front", is_flag=True, help="Place CHUNK_ID at the front."),
         click.option("--after", metavar="CHUNK", help="Place CHUNK_ID right after CHUNK."),
@@ -70,6 +79,9 @@ def placement_options[F: Callable[..., Any]](func: F) -> F:
             "Refused, with nothing moved, when they are no longer neighbours.",
         ),
     )
+    func = click.argument(
+        "removed_position", nargs=-1, cls=_RemovedPosition, expose_value=False, callback=_refuse_position
+    )(func)
     for option in reversed(options):
         func = option(func)
     return func

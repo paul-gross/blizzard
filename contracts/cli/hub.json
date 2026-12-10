@@ -1128,6 +1128,17 @@
               "type": "text"
             },
             {
+              "hidden": false,
+              "kind": "argument",
+              "name": "removed_position",
+              "opts": [
+                "removed_position"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -9305,6 +9316,17 @@
               "name": "gap",
               "opts": [
                 "--gap"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "hidden": false,
+              "kind": "argument",
+              "name": "removed_position",
+              "opts": [
+                "removed_position"
               ],
               "required": false,
               "secondary_opts": [],
