@@ -71,7 +71,6 @@ export interface ServedProject {
 export interface RunnerBinding {
   readonly project: string;
   readonly workspace_id: string;
-  readonly agents: number;
   readonly workspace_unreported: boolean;
 }
 
@@ -87,7 +86,6 @@ export interface RunnerCapabilityFact {
 
 /** One reason a throttle holds a runner back, as the runner reported it. */
 export interface RunnerDeclining {
-  readonly lever: string;
   readonly lever_kind: DeclaredLeverKind;
   readonly detail: string;
   readonly subscription: string | null;

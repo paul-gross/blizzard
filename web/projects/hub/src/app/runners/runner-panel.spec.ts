@@ -266,8 +266,8 @@ describe('RunnerPanel host cards', () => {
         agents: 3,
         projects: [{ entry: 'default', project_id: 'pj_default', slug: 'default', name: 'Default', claimable: true, color: null }],
         bindings: [
-          runnerBindingView({ project: 'default', workspace_id: 'ws-1', agents: 2 }),
-          runnerBindingView({ project: 'default', workspace_id: 'ws-9', agents: 1, workspace_unreported: true }),
+          runnerBindingView({ project: 'default', workspace_id: 'ws-1' }),
+          runnerBindingView({ project: 'default', workspace_id: 'ws-9', workspace_unreported: true }),
         ],
       }),
       runner('rB', { runner_name: 'bravo', host_id: 'h1' }),

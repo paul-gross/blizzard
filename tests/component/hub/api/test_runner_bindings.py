@@ -225,7 +225,7 @@ def test_the_runners_read_marks_nothing_claimable_for_a_runner_that_never_connec
     assert _claimable(world) == {"default": False}
 
 
-def test_the_declared_agents_are_stored_and_read_back_on_every_runner_view(tmp_path: Path) -> None:
+def test_the_declared_agents_are_read_back_on_every_runner_view_and_on_no_binding(tmp_path: Path) -> None:
     world = BindingWorld(tmp_path)
 
     world.register(bindings=bindings_of(("default", "ws-a")), agents=3)
@@ -236,16 +236,7 @@ def test_the_declared_agents_are_stored_and_read_back_on_every_runner_view(tmp_p
     )
     own = world.hub.client.get(f"/api/fleet/runners/{world.runner_id}", headers=bearer(world.token)).json()
     assert [view["agents"] for view in (detail, listed, own)] == [3, 3, 3]
-    assert [view["bindings"][0]["agents"] for view in (detail, listed, own)] == [3, 3, 3]
-
-
-def test_a_binding_view_reads_zero_agents_when_the_runner_sent_no_count(tmp_path: Path) -> None:
-    world = BindingWorld(tmp_path)
-
-    world.register(bindings=bindings_of(("default", "ws-a")))
-
-    detail = world.hub.client.get(f"/api/runners/{world.runner_id}").json()
-    assert detail["bindings"][0]["agents"] == 0
+    assert ["agents" in view["bindings"][0] for view in (detail, listed, own)] == [False, False, False]
 
 
 def test_a_runner_still_sending_binding_agents_and_a_peek_project_is_served_as_if_it_did_not(tmp_path: Path) -> None:
@@ -255,7 +246,7 @@ def test_a_runner_still_sending_binding_agents_and_a_peek_project_is_served_as_i
 
     answer = world.register(bindings=stale, agents=2)
 
-    assert [b["agents"] for b in answer["bindings"]] == [2, 2]
+    assert ["agents" in b for b in answer["bindings"]] == [False, False]
     assert world.peek(project="second", projects=["default"]) == [world.chunks["default"]]
 
 

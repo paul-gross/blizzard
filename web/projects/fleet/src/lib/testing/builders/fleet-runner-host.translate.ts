@@ -70,7 +70,7 @@ export function hostRegistryView(overrides: Pick<HostRegistryView, 'host_id'> & 
 export function runnerBindingView(
   overrides: Pick<RunnerBindingView, 'project' | 'workspace_id'> & Partial<RunnerBindingView>,
 ): RunnerBindingView {
-  return { agents: 1, workspace_unreported: false, ...overrides };
+  return { workspace_unreported: false, ...overrides };
 }
 
 /** One subscription's usage sample on a runner, with no windows and no miss, at whatever slug the caller names. */

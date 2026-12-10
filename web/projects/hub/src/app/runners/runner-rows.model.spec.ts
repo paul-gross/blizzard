@@ -130,7 +130,7 @@ describe('versionStandingBadge', () => {
 
 describe('decliningLabel', () => {
   const reason = (lever_kind: RunnerDeclining['lever_kind'], extra: Partial<RunnerDeclining> = {}): RunnerDeclining =>
-    ({ lever: typeof lever_kind === 'string' ? lever_kind : lever_kind.raw, lever_kind, detail: 'at 95%', until: null, subscription: null, ...extra });
+    ({ lever_kind, detail: 'at 95%', until: null, subscription: null, ...extra });
 
   it('words the floor from the subscription it waits on and when it resets', () => {
     const label = decliningLabel(reason('floor', { subscription: 'max', until: '2026-07-16T13:00:00.000Z' }), NOW);
@@ -142,6 +142,6 @@ describe('decliningLabel', () => {
   });
 
   it('words a lever outside the generated vocabulary from lever_kind verbatim', () => {
-    expect(decliningLabel(reason({ kind: 'unknown', raw: 'some_future_lever' }, { lever: 'stale' }), NOW)).toBe('declining — some_future_lever: at 95%');
+    expect(decliningLabel(reason({ kind: 'unknown', raw: 'some_future_lever' }), NOW)).toBe('declining — some_future_lever: at 95%');
   });
 });

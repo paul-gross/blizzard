@@ -285,14 +285,12 @@ def test_status_marks_a_blocked_chunk_naming_the_prerequisite() -> None:
 
 
 _FLOOR = {
-    "lever": "floor",
     "lever_kind": "floor",
     "detail": "exhausted",
     "subscription": "anthropic",
     "until": "2026-10-22T14:00:00Z",
 }
 _PACE = {
-    "lever": "pace",
     "lever_kind": "pace",
     "detail": "7d 86% spent, 71% elapsed",
     "subscription": None,
