@@ -15,13 +15,11 @@ export interface ProjectRunnerAssignment {
   readonly claimable: boolean;
 }
 
-export type GlanceConnection = Open<'never_connected' | 'online' | 'offline'>;
-
 export interface GlanceRunner {
   readonly runner_id: string;
   readonly online: boolean;
   readonly retired: boolean;
-  readonly connection: GlanceConnection;
+  readonly connection: HostConnection;
 }
 
 /** Live runners whose hub-resolved assignment can claim work for this project. */

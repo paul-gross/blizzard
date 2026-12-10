@@ -1,6 +1,6 @@
 import { computed } from '@angular/core';
 
-import { injectNowSignal, asyncStateOf } from 'fleet/core';
+import { injectNowSignal, asyncState, asyncStateOf } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { foldRunnerRows, lensRunners, type RunnerRow } from './runner-rows.model';
 import { foldHostCards, type HostCard } from './host-rows.model';
@@ -69,9 +69,7 @@ export function injectRunnerRows(includeRetired: () => boolean = () => false): {
     asyncStateOf([runnersQuery, hostsQuery], rows().length === 0 && cards().length === 0),
   );
 
-  const chunksState = computed<KitAsyncStateValue>(() =>
-    chunksQuery.data() !== undefined ? 'ready' : chunksQuery.isError() ? 'error' : 'loading',
-  );
+  const chunksState = computed<KitAsyncStateValue>(() => asyncState(chunksQuery, false));
 
   return { rows, cards, state, chunksState, chunksError: chunksQuery.isError };
 }

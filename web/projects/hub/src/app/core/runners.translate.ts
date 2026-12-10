@@ -14,7 +14,6 @@ import { hostConnection, openLookup, openUnknown } from 'fleet/shell';
 import type {
   DeclaredLeverKind,
   HubRunner,
-  GlanceConnection,
   GlanceRunner,
   ProjectRunner,
   RunnerCapabilityFact,
@@ -132,18 +131,6 @@ export function toHubRunner(wire: RunnerRegistryView): HubRunner {
   };
 }
 
-export function fromGlanceConnection(value: string): GlanceConnection {
-  switch (value) {
-    case 'never_connected':
-    case 'online':
-    case 'offline':
-      return value;
-    default:
-      return openUnknown(value);
-  }
-}
-
 export function toGlanceRunner(runner: RunnerRegistryView): GlanceRunner {
-  return { runner_id: runner.runner_id, online: runner.online, retired: runner.retired, connection: fromGlanceConnection(runner.connection) };
-
+  return { runner_id: runner.runner_id, online: runner.online, retired: runner.retired, connection: hostConnection(runner.connection) };
 }
