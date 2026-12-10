@@ -11,6 +11,7 @@ export {
   DONE_LANE,
   columnCount,
   type Lane,
+  HUMAN_COLUMN,
   LANE_COLUMNS,
   type LaneCounts,
   LANES,

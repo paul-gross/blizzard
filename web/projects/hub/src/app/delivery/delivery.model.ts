@@ -1,6 +1,6 @@
 import { type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
-import { ageMs, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
+import { ageMs, HUMAN_COLUMN, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
 
 import { ordinal, placeInLine } from '../core/flow-place.model';
@@ -82,7 +82,7 @@ export interface DeliveryIcon {
 }
 
 /** The lanes that wait on a human — an in-flight chunk there keeps its own icon. */
-const HUMAN_LANES: ReadonlySet<string> = new Set(['needs', 'waiting']);
+const HUMAN_LANES: ReadonlySet<string> = new Set(HUMAN_COLUMN.lanes);
 
 /** An in-flight chunk's icon: its own lane when terminal or waiting on a human, else the running lane's spinner. */
 function inFlightIcon(chunk: DeliveryChunk): DeliveryIcon {

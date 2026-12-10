@@ -129,7 +129,7 @@ export interface ChunkCardHolder {
 
 /** A chunk's blocked marking: what it names, and the blocker's own status beside it. */
 export interface ChunkCardBlocked {
-  /** The one unmet prerequisite's compact ref, or the count once more than one is unmet . */
+  /** The one unmet prerequisite's compact ref, or the count once more than one is unmet. */
   readonly label: string;
   /** Whether {@link label} is a count rather than a ref. */
   readonly counted: boolean;

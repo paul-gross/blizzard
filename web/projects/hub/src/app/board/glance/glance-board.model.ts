@@ -1,7 +1,7 @@
 import { type ChunkCardBlocked, workLines } from 'fleet/chunk-card';
 import {
   DONE_LANE,
-  LANE_COLUMNS,
+  HUMAN_COLUMN,
   UNKNOWN_LANE,
   domainChunkLane,
   compactRef,
@@ -158,9 +158,6 @@ export function glanceListGroups(
   };
 }
 
-/** The lanes the human-attention column holds — what the "needs you" vital counts. */
-const HUMAN_LANES = LANE_COLUMNS.find((column) => column.key === 'needs')?.lanes ?? [];
-
 /** A vital the mobile list can be narrowed to. */
 export type GlanceFilter = 'needs' | 'running' | 'ready' | 'done';
 
@@ -168,7 +165,7 @@ export type GlanceFilter = 'needs' | 'running' | 'ready' | 'done';
 export function filterGlanceRows(list: GlanceListGroups, filter: GlanceFilter | null): readonly GlanceRow[] {
   switch (filter) {
     case 'needs':
-      return list.live.filter((row) => HUMAN_LANES.includes(row.lane));
+      return list.live.filter((row) => HUMAN_COLUMN.lanes.includes(row.lane));
     case 'running':
       return list.live.filter((row) => row.lane === 'running');
     case 'ready':

@@ -42,11 +42,14 @@ export interface LaneColumn {
   readonly lanes: readonly string[];
 }
 
+/** The column holding the lanes that want a person: NEEDS HUMAN and WAIT/HUMAN. */
+export const HUMAN_COLUMN: LaneColumn = { key: 'needs', label: 'HUMAN ATTENTION', headerLabel: 'Human', lanes: ['needs', 'waiting'] };
+
 /** The board's columns, left → right: {@link LANES} with WAIT/HUMAN folded into the human column. */
 export const LANE_COLUMNS: readonly LaneColumn[] = [
   { key: 'notready', label: 'BACKLOG', headerLabel: 'Backlog', lanes: ['notready'] },
   { key: 'ready', label: 'READY', headerLabel: 'Ready', lanes: ['ready'] },
-  { key: 'needs', label: 'HUMAN ATTENTION', headerLabel: 'Human', lanes: ['needs', 'waiting'] },
+  HUMAN_COLUMN,
   { key: 'running', label: 'RUNNING', headerLabel: 'Running', lanes: ['running'] },
   { key: 'done', label: 'DONE', headerLabel: 'Done', lanes: ['done'] },
 ];
