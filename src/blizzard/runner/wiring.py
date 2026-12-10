@@ -178,9 +178,8 @@ def host_settings_seeder(
     settings: IWriteHostSettings,
     reader: HostSettingsReader,
     records: HostRecordSeed,
-    options: HostRuntimeOptions,
 ) -> HostSettingsSeeder:
-    return HostSettingsSeeder(config, settings, reader, records.seed, options.environ)
+    return HostSettingsSeeder(config, settings, reader, records.seed)
 
 
 def hosted_runner_seeder(

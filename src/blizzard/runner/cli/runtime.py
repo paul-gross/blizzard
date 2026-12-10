@@ -1099,12 +1099,9 @@ def seed_host(seeder: HostSettingsSeeder) -> HostConfig:
     """Seed the host's record and records through ``seeder``, after the store guard has passed and before any runner
     is built; returns the host configuration they resolve to."""
     try:
-        seeded = seeder.seed()
+        return seeder.seed()
     except SeedRefused as exc:
         raise click.ClickException(f"host: {exc.message}") from exc
-    if seeded.warning is not None:
-        click.echo(f"warning: {seeded.warning}")
-    return seeded.config
 
 
 def seed_runners(
