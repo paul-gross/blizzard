@@ -3,10 +3,12 @@
 Deliver bounced this chunk back instead of landing it, so you are arriving at this node again. It reported one of two
 causes. `conflict` means a repo's change, its update or its candidate merge conflicts with the base, or carries a head
 the repository's landing method or a linear-history rule cannot land (the findings name `unrebaseable` or
-`branch-rule/linear-history`). `failure` is any other cause, or a refusal explained as `branch-rule/linear-history`.
-Read `blizzard runner artifact get delivery-findings --node deliver --content`: each repo's section opens with
-`` Cause: `<slug>` `` and the forge's answer. Act per repo:
+`branch-rule/linear-history`, `non-linear`, or `multi-commit`). `failure` is any other cause, or a refusal explained as
+`branch-rule/linear-history`. Read `blizzard runner artifact get delivery-findings --node deliver --content`: each
+repo's section opens with `` Cause: `<slug>` `` and the forge's answer. Act per repo:
 
+- `non-linear`, `multi-commit`: shape the consolidated chunk-owned delta on the fetched effective base to the captured
+  history requirement below.
 - `merge-conflict`: the rebase below. `unrebaseable`, `branch-rule/linear-history`: rebase, dropping every merge commit.
 - `check-failed`, `foreign-head`: as below.
 - `check-inherited`: the base is red, which this change cannot fix. If its check has since turned green, retry it on the

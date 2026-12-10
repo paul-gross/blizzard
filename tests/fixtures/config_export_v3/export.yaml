@@ -89,7 +89,6 @@ repositories:
   base_branch: main
   credential: gh
   landing_policy: park
-  history: any
   allow_no_ci: true
   park_timeout_hours: 12
 - slug: tools
@@ -100,7 +99,6 @@ repositories:
   base_branch: main
   credential: ops
   landing_policy: merge-on-checks
-  history: any
   allow_no_ci: false
   park_timeout_hours: null
 scopes:

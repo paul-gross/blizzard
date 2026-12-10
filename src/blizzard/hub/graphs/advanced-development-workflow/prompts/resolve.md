@@ -12,12 +12,22 @@ a repo.
 
 ### 1. Merge conflict or unlandable head
 
-`merge-conflict`, `unrebaseable`, `branch-rule/linear-history`. Bring the branch up to date with the base, untouched.
-Method, by the findings' `Allowed merge methods` and the workspace's delivery conventions:
+`merge-conflict`, `unrebaseable`, `branch-rule/linear-history`, `non-linear`, `multi-commit`. Consult each repo's
+current findings and fetched forge state; skip already-landed repos. Fetch the recorded effective base and the declared
+branch. Before rewriting, use the newest per-environment `git_commit` declaration to verify chunk ownership and the
+expected remote tip. If either is uncertain, stop and ask; never overwrite or adopt another chunk's work.
 
-- `merge` allowed and no convention requires a rebased branch: merge the base in (`Merge <base> into <branch>`), push.
-- Otherwise — always for the last two causes — rebase the chunk's own commits onto the base, dropping merge commits;
-  `git push --force-with-lease` to the chunk's own branch only.
+Consolidate the chunk-owned delta on the fetched effective base and shape it to the captured `history` requirement. If
+it is missing or unrecognized, stop and ask a person; never infer it permits a rewrite or merge. Only the preamble's
+explicit old-peer compatibility default of `any` is an `any` requirement: `linear` drops merge commits; `single-commit`
+preserves the net change in exactly one conventional commit. For `any`, merge the base in only if allowed by the
+findings and workspace delivery conventions; otherwise rebase. For `linear` or `single-commit` never merge in the base
+even if the forge offers it. For `unrebaseable` or `branch-rule/linear-history`, rebase and drop merge commits
+regardless of allowed methods.
+
+Push only the chunk's declared branch using the verified fetched remote SHA as an explicit lease:
+`git push --force-with-lease=refs/heads/<branch>:<expected-remote-sha> origin HEAD:refs/heads/<branch>`. If it fails,
+fetch and reassess; do not overwrite an unexpected tip. Check the shaped result before declaring it.
 
 Track whether any hunk required a **semantic choice**.
 
@@ -30,8 +40,8 @@ capture which check failed and why in the `resolve-report`; your findings route 
 
 `foreign-head`: `delivery-findings/foreign-head` (`--node deliver`) names a commit on the PR head beyond the submitted
 one and its base merges. Never select `resolved` over it: the commit has not been through verify, review, or
-pre-release. Read what it changed. If it belongs to the change, adopt it — fetch, declare the head as the repo's tip,
-and select `substantive` so it earns verification. If it does not belong, select `broken`.
+pre-release. Read what it changed. Do not adopt or overwrite the foreign commit. Ask a person and select `broken` until
+ownership is resolved.
 
 ### 4. Flaky or intermittent CI check
 
@@ -53,7 +63,8 @@ repo's PR still open reads mergeable, or has only checks still running, and no c
 
 If anything you did moved a repo's branch, push it and re-declare the new tip:
 `blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>` (`--env <id>` if the chunk holds more
-than one environment). Declare even when you changed nothing — an undeclared repo never reaches delivery.
+than one environment). Re-declare every still-deliverable repo even when you changed nothing, including a no-op rebase
+or no-code reconciliation; skip already-landed repos.
 
 Submit what you found, which case it was, and what you did per repo as the node's `resolve-report` asset before you
 declare done: run `blizzard runner artifact create --name resolve-report` with the content on stdin.

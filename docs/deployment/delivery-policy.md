@@ -17,6 +17,23 @@ for creating and deleting refs and merging into a branch. Configuration refuses 
 are missing; a missing capability discovered during delivery escalates. Consult the forge capabilities before selecting
 the policy.
 
+## Required history
+
+Set `blizzard hub repo edit <repository> --history linear` (or `--history single-commit`) to opt in; `--history any`
+removes the requirement. A configuration document may set the same `history` field. `any` is the default and places no
+additional history constraint. `linear` forbids merge commits among the head's commits not on the base; `single-commit`
+requires exactly one such commit, with no merge commit.
+
+The hub enforces these requirements on an unmerged pull request under `merge-on-checks`, not on `fast-forward` or
+`park`, nor retroactively on an already merged pull request. Strict history requires the forge to allow rebase merge or
+squash; if neither is allowed, delivery escalates for a person to adjust the repository settings. The hub updates a
+behind branch by rebase and only lands with rebase merge or squash. It waits when it cannot establish a complete
+comparison or the base moves during the check, rather than treating incomplete evidence as conforming.
+
+The requirement is captured with each chunk's repository target, not with each delivery visit. Editing it does not
+change a target already captured, even after a retry or restart; an uncaptured target takes the current setting at claim
+or first delivery ([repositories](./repositories.md#how-delivery-uses-a-record)).
+
 ## Automatic pull request landing
 
 On GitHub, `merge-on-checks` chooses among the repository's allowed merge methods: merge commit first, then rebase
@@ -56,6 +73,8 @@ acts on that cause; some only a person can clear, and the agent asks one.
 | Cause                                              | Meaning                                                                                                      | The hub                                                                                                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `merge-conflict`                                   | The change, its update, or its candidate merge conflicts with the base.                                      | Ends the attempt through `conflict`.                                                                                     |
+| `non-linear`                                       | The head contains a merge commit forbidden by the captured history requirement.                              | Ends the attempt through `conflict`; rebase the work and declare its new tip.                                            |
+| `multi-commit`                                     | A `single-commit` target has more than one head-only commit.                                                 | Ends the attempt through `conflict`; consolidate the work and declare its new tip.                                       |
 | `unrebaseable`                                     | The landing method cannot land the head; names the branch's merge commits when it read them all.             | Ends the attempt through `conflict`.                                                                                     |
 | `branch-rule/linear-history`                       | A linear-history rule refused a branch carrying merge commits, or whose commits could not be read in full.   | Ends the attempt through `conflict`; through `failure` when the refusal named no rule and the branch's rules explain it. |
 | `branch-rule/signatures`, `branch-rule/other`      | A signature rule, or another or unrecognised protection rule, refused the merge.                             | Ends the attempt through `failure`; a protected branch under `fast-forward` escalates `branch-protected`.                |

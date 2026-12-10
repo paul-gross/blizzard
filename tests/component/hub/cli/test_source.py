@@ -248,10 +248,14 @@ def test_an_exported_document_applies_back_as_all_unchanged(client: TestClient, 
     path = tmp_path / "cfg.yaml"
     path.write_text(_APPLY_YAML)
     assert _config(["apply", str(path)]).exit_code == 0
+    slug = client.get("/api/config/export").json()["repositories"][0]["slug"]
+    assert client.patch(f"/api/repositories/{slug}", json={"history": "linear"}).status_code == 200
     before = _changes_count()
     for fmt, suffix in (("yaml", "yaml"), ("json", "json")):
         exported = _config(["export", "--format", fmt])
         assert exported.exit_code == 0, exported.output
+        if fmt == "json":
+            assert json.loads(exported.stdout)["repositories"][0]["history"] == "linear"
         out = tmp_path / f"out.{suffix}"
         out.write_text(exported.stdout)
         replay = _config(["apply", str(out)])

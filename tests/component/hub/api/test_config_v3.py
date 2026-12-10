@@ -10,9 +10,10 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
+from pydantic import BaseModel
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, CredentialEntry
+from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV2, ConfigDocumentV3, CredentialEntry
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -128,7 +129,7 @@ def test_a_document_declaring_a_credential_and_its_referrers_applies_in_one_unit
 def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHarness) -> None:
     assert _apply(hub, _document()).status_code == 200
 
-    exported = hub.client.get("/api/config/export", params={"version": 3})
+    exported = hub.client.get("/api/config/export/full", params={"version": 3})
 
     assert exported.status_code == 200, exported.text
     document = exported.json()
@@ -138,6 +139,25 @@ def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHa
     again = _apply(hub, {k: v for k, v in document.items() if k != "version"})
     assert again.status_code == 200, again.text
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
+
+
+@pytest.mark.parametrize(("version", "legacy"), [(2, ConfigDocumentV2), (3, ConfigDocumentV3)])
+def test_legacy_export_and_lossless_export(hub: HubHarness, version: int, legacy: type[BaseModel]) -> None:
+    document = _document()
+    document["repositories"] = [{**_REPO, "history": "linear"}]
+    assert _apply(hub, document).status_code == 200
+
+    old = hub.client.get("/api/config/export", params={"version": version})
+    assert old.status_code == 200, old.text
+    legacy.model_validate(old.json())
+    assert "history" not in old.json()["repositories"][0]
+
+    full = hub.client.get("/api/config/export/full", params={"version": version})
+    assert full.status_code == 200, full.text
+    assert full.json()["repositories"][0]["history"] == "linear"
+    again = hub.client.post("/api/config/apply", json=full.json())
+    assert again.status_code == 200, again.text
+    assert all(outcome["op"] == "unchanged" for outcome in again.json()["outcomes"])
 
 
 def test_an_app_installation_credential_entry_round_trips_through_export(hub: HubHarness) -> None:

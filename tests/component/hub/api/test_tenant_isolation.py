@@ -236,6 +236,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/config/apply"): _own(),
     ("GET", "/api/config/changes"): _LIST,
     ("GET", "/api/config/export"): _LIST,
+    ("GET", "/api/config/export/full"): _LIST,
     ("GET", "/api/config/landing-policies"): _Probe(
         "global", reason="each landing policy's capability needs, from the code"
     ),

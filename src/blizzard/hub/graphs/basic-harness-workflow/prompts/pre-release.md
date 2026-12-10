@@ -5,6 +5,27 @@ integration disturbed the validated work. Entry may follow review, a crash, or a
 branches stand. Fetch first in every repo — the worktree's base-branch view is stale since environment acquisition —
 then check what each branch carries and whether it already sits on the current base.
 
+## Shape and protect the delivery branch
+
+Fetch the recorded effective base and each declared branch. Use the newest per-environment `git_commit` declaration to
+identify the chunk-owned work and declared branch, and compare it with the fetched remote tip before any rewrite or
+reattachment. Verify that tip belongs to this chunk and is the expected tip; if ownership or the expected tip cannot be
+established, stop and ask a person. Never overwrite or adopt another chunk's work. On a delivery bounce, consult current
+per-repo findings and fetched forge state; skip repositories already landed.
+
+After consolidating all of this chunk's work for a repo, shape its net delta on the fetched effective base **before**
+checks and declaration, according to the repository's captured `history` requirement. If the requirement is missing or
+unrecognized, stop and ask a person; never infer it permits a rewrite or merge. Only the preamble's explicit old-peer
+compatibility default of `any` is an `any` requirement. For `linear`, drop merge commits while preserving the chunk's
+changes. For `single-commit`, preserve the entire net change in exactly one conventional commit on that base. For `any`,
+retain the normal rebase. Never merge the base into a branch under `linear` or `single-commit`, even if the forge offers
+merge. Resolve conflicts faithfully and report semantic choices.
+
+Push only the chunk's declared branch, with the verified fetched remote SHA as an explicit lease:
+`git push --force-with-lease=refs/heads/<branch>:<expected-remote-sha> origin HEAD:refs/heads/<branch>`. If the lease
+fails, fetch and reassess ownership and state; never force over an unexpected tip. Re-declare every still-deliverable
+repo's tip, including a no-op rebase or no-code reconciliation, but do not re-declare already-landed repos.
+
 ## Re-attach first
 
 Whatever state a repo carrying the change arrives in — a detached HEAD, the base branch, no upstream — put it back on
@@ -20,10 +41,10 @@ exactly one branch (the declared one) holding all its work, in one environment �
 delivery refuses a repo arriving with two branches, so an un-rolled-up change-set fails there rather than landing half
 of itself. An already-rebased-and-pushed repo needs no second rebase, but still needs its tip declared.
 
-Resolve every conflict inside the rebase — never abandon it for a merge, never skip a commit. Keep each resolution
-minimal and faithful to both sides' intent, and note every file a resolution touched. The one exception: a commit that
-repaired a base failure another chunk already landed the same fix for rebases to an empty diff — drop it and report it
-as a success, not a lost or skipped commit.
+Resolve every conflict inside the rebase — never abandon it for a merge, never discard a chunk-owned change. Keep each
+resolution minimal and faithful to both sides' intent, and note every file a resolution touched. The one exception: a
+commit that repaired a base failure another chunk already landed the same fix for rebases to an empty diff — drop it and
+report it as a success, not a lost or skipped commit.
 
 ## Verify the rebased result
 
@@ -34,8 +55,9 @@ beyond what that read settles is declared in the triage, not re-verified here.
 
 ## Push and declare
 
-Push each rewritten branch to the declared branch on origin by name — `git push --force-with-lease origin HEAD:<branch>`
-— never a bare `--force`, never relying on the local branch's name. Then declare every repo you touched, every time:
+Push each rewritten branch to the declared branch on origin by name —
+`git push --force-with-lease=refs/heads/<branch>:<expected-remote-sha> origin HEAD:refs/heads/<branch>` — never a bare
+`--force`, never relying on the local branch's name. Then declare every still-deliverable repo, every time:
 `blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>`. `<repo>` is the repo's name in the
 environment's repo manifest — never an `owner/name` slug, a path, or a URL; `<sha>` is the full sha, never abbreviated;
 add `--env <id>` when the chunk holds more than one environment.

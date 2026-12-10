@@ -314,7 +314,7 @@ nodes:
           description: Every repo's PR merged cleanly into its base branch; routed to record-findings before the chunk closes with a retrospective.
           to: record-findings
         conflict:
-          description: A repo's change needs its branch reworked — the change, its update or its candidate merge conflicting with the base (merge-conflict), a head the repository's landing method cannot land (unrebaseable), or a linear-history rule refusing a branch that carries merge commits, or whose commits could not be read in full (branch-rule/linear-history) — routed immediately, without waiting out poll_timeout; sent to resolve to bring the branch up to date with the base, by the repository's allowed merge methods, without discarding the validated verify/review/pre-release spine. Each repo's delivery-findings section names its cause.
+          description: A repo's change needs its branch reworked — the change, its update or its candidate merge conflicting with the base (merge-conflict), a head the repository's landing method cannot land (unrebaseable), a captured history requirement violated by merge commits (non-linear) or multiple commits (multi-commit), or a linear-history rule refusing a branch that carries merge commits, or whose commits could not be read in full (branch-rule/linear-history) — routed immediately, without waiting out poll_timeout; sent to resolve to bring the branch up to date with the base, respecting the captured history requirement and the repository's allowed merge methods, without discarding the validated verify/review/pre-release spine. Each repo's delivery-findings section names its cause.
           to: resolve
           prompt_addendum: ./prompts/resolve.from-deliver.md
         failure:

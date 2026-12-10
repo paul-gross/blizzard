@@ -944,6 +944,10 @@ export type ChunkRepositoryTargetView = {
      */
     captured_at: string | null;
     /**
+     * History
+     */
+    history: string;
+    /**
      * Inherited
      */
     inherited: boolean;
