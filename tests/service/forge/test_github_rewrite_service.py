@@ -102,6 +102,10 @@ def test_adapter_settings_and_rebase_evidence(tmp_path: Path) -> None:
 
                 plan = prepare(await evidence(root), (await evidence(source),), await evidence(base))
                 assert plan is not None
+                comparison = await forge.compare(base, source)
+                assert comparison.ahead == 1
+                assert comparison.behind == 1
+                assert [(commit.revision, commit.parents) for commit in comparison.commits] == [(source, (root,))]
                 pull = await forge.open_change("feature", "main", "feature", "body")
                 with pytest.raises(ForgeRejected) as stale:
                     await forge.update_from_base(pull.number, "0" * 40, UpdateMethod.REBASE)
@@ -112,6 +116,10 @@ def test_adapter_settings_and_rebase_evidence(tmp_path: Path) -> None:
                 assert head is not None and head != source
                 assert await forge.branch_tip("main") == base
                 assert proves(plan, (await evidence(head),))
+                rebased = await forge.compare(base, head)
+                assert rebased.ahead == 1
+                assert rebased.behind == 0
+                assert [(commit.revision, commit.parents) for commit in rebased.commits] == [(head, (base,))]
             finally:
                 forge.close()
                 await asyncio.sleep(0)

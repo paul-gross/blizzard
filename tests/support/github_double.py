@@ -267,7 +267,7 @@ class _Adapter:
 
         return self._double.answer("branch_rules", self._repo, default, branch=branch)
 
-    async def compare(self, base: str, head: str) -> Comparison:
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
         def default() -> Comparison:
             found = self._state.compares.get((base, head))
             if found is None:

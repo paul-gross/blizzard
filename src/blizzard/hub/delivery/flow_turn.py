@@ -391,6 +391,7 @@ class TurnRunner:
         chunk, graph, node, epoch = at.chunk, at.graph, at.node, at.epoch
         artifacts = self._artifacts.load_artifacts(chunk.chunk_id)
         project = read_landing_project(chunk.project_id, projects=self._projects, links=self._links)
+        targets = self._targets.effective(TargetChunk(chunk.chunk_id, chunk.project_id))
         resolved = resolve_visit(
             artifacts,
             action=node.action,
@@ -399,7 +400,8 @@ class TurnRunner:
             minted_at=chunk.minted_at,
             repositories=self._repositories.list_all(include_retired=True),
             forges=self._forge_records.list_all(include_retired=True),
-            branches=branches(self._targets.effective(TargetChunk(chunk.chunk_id, chunk.project_id))),
+            branches=branches(targets),
+            histories={key: target.history for key, target in targets.items()},
         )
         if isinstance(resolved, VisitRefusal):
             self._router.refuse(

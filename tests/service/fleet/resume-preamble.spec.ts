@@ -72,11 +72,13 @@ async function scenario(fixtures: {
 }, replace: boolean): Promise<{ first: string; second: string }> {
   const { api, forge, issue, repository, runnerHosts } = fixtures;
   const target = await repository();
+  const other = await repository();
   expect((await api.patch(`/api/repositories/${target.name}`, { data: { history: 'linear' } })).status).toBe(200);
+  expect((await api.patch(`/api/repositories/${other.name}`, { data: { history: 'single-commit' } })).status).toBe(200);
   expect((await api.post('/api/graphs', { data: { definition_yaml: graph(target.name) } })).status).toBe(201);
-  const host = await runnerHosts.create({ runnerRepositories: { [target.name]: target.origin! }, runnerConfig: {
+  const host = await runnerHosts.create({ runnerRepositories: { [target.name]: target.origin!, [other.name]: other.origin! }, runnerConfig: {
     workspace: [{ id: 'workspace-local', root: '${workspace}', provider: 'basic', base_branch: 'main', prompt: WORKSPACE_PROMPT,
-      repo: [{ name: target.name, url: `file://${new URL(forge.url).host}${target.origin!}` }] }],
+      repo: [target, other].map((repo) => ({ name: repo.name, url: `file://${new URL(forge.url).host}${repo.origin!}` })) }],
     runner: [{ name: 'runner-local', runner_prompt: RUNNER_PROMPT }],
   } });
   const runner = host.runners['runner-local']!;
@@ -93,6 +95,7 @@ async function scenario(fixtures: {
     (leases) => leases.some((lease) => lease.node_name === 'review'), { stallPasses: 80, progress: leaseProgress });
   expect(reviews.filter((lease) => lease.node_name === 'build')).toHaveLength(1);
   expect((await api.patch(`/api/repositories/${target.name}`, { data: { history: 'single-commit' } })).status).toBe(200);
+  expect((await api.patch(`/api/repositories/${other.name}`, { data: { history: 'linear' } })).status).toBe(200);
   if (replace) {
     expect((await host.api.replaceWorkspacePrompt(workspaceId, { prompt: REPLACEMENT_PROMPT })).body)
       .toMatchObject({ prompt: REPLACEMENT_PROMPT, source: 'config' });
@@ -119,8 +122,12 @@ async function scenario(fixtures: {
   expect(spawns[1]).toContain(`| lease id | \`${builds[1]!.lease_id}\` |`);
   expect(spawns[1]).not.toContain(builds[0]!.lease_id);
   for (const spawn of spawns) {
+    expect(spawn).toContain(`| repository ${target.owner}/${target.name} base | \`main\` |`);
     expect(spawn).toContain(`| repository ${target.owner}/${target.name} history | \`linear\` |`);
     expect(spawn).not.toContain(`| repository ${target.owner}/${target.name} history | \`single-commit\` |`);
+    expect(spawn).toContain(`| repository ${other.owner}/${other.name} base | \`main\` |`);
+    expect(spawn).toContain(`| repository ${other.owner}/${other.name} history | \`single-commit\` |`);
+    expect(spawn).not.toContain(`| repository ${other.owner}/${other.name} history | \`linear\` |`);
   }
   return { first: spawns[0]!, second: spawns[1]! };
 }

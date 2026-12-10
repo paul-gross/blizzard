@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from blizzard.foundation.escalation_causes import EscalationCause
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.delivery.actions.landing.checks import (
     BOUNCE,
     CI_WATCH_STATES,
@@ -26,6 +27,8 @@ from blizzard.hub.delivery.actions.landing.checks import (
 )
 from blizzard.hub.delivery.actions.landing.findings import FAILED, FOREIGN, REFUSED_RECORD, WAIT, DeliveryCause
 from blizzard.hub.delivery.actions.landing.head_gate import gate_head
+from blizzard.hub.delivery.actions.landing.history import Shape, shape
+from blizzard.hub.delivery.actions.landing.history import methods as history_methods
 from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
     Admitted,
@@ -371,7 +374,17 @@ class PullRequest:
             raise MergeDidNotLand(f"could not read landing options: {exc}") from exc
         refusals: list[str] = []
         refusal: ForgeRejected | ForgeNotFound
-        for method in options.methods:
+        methods = options.methods
+        if self.target.record.history != RepositoryHistory.ANY:
+            methods = history_methods(methods)
+            if not methods:
+                raise ForgeEscalation(
+                    ActionEscalation(
+                        EscalationCause.FORGE_CONFIG,
+                        f"{self}: strict history requires rebase or squash; allowed methods: {options.describe()}",
+                    )
+                )
+        for method in methods:
             capability = OPERATION_CAPABILITY[f"merge.{method}"]
             if capability not in self.target.forge.offered:
                 raise ForgeEscalation(
@@ -530,6 +543,58 @@ async def _with_methods(pull: PullRequest, state: RepoState) -> RepoState:
 async def _routed(pull: PullRequest) -> RepoState:
     repo, run = pull.target, pull.target.run
     head_sha = pull.head_sha
+    history_base: str | None = None
+    if not pull.merged and repo.record.history not in RepositoryHistory:
+        return Waiting(f"{pull}: unknown history requirement {repo.record.history!r}", DeliveryCause.MERGE_UNDECIDED)
+    if not pull.merged and repo.record.history != RepositoryHistory.ANY:
+        try:
+            history_base = await repo.base_tip()
+            comparison = await repo.compare(history_base, head_sha, complete=True)
+        except ForgeUnavailable as exc:
+            run.hold(exc)
+            return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
+        except (ForgeRejected, ForgeNotFound, LandedRevisionUnknown) as exc:
+            return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
+        if comparison is None:
+            return Waiting(f"{pull}: incomplete history evidence", DeliveryCause.MERGE_UNDECIDED)
+        count = comparison.ahead
+        merges = tuple(commit.revision for commit in comparison.commits if len(commit.parents) > 1)
+        decision = shape(repo.record.history, comparison)
+        if decision is Shape.INCOMPLETE:
+            return Waiting(f"{pull}: incomplete history evidence", DeliveryCause.MERGE_UNDECIDED)
+        try:
+            strict_options = await repo.ask(repo.forge.changes.landing_options())
+        except ForgeUnavailable as exc:
+            run.hold(exc)
+            return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
+        except (ForgeRejected, ForgeNotFound) as exc:
+            return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
+        if decision in {Shape.MULTI_COMMIT, Shape.NON_LINEAR}:
+            cause = DeliveryCause(decision.value)
+            observed = (
+                f"{count} head-only commits"
+                if decision is Shape.MULTI_COMMIT
+                else f"{len(merges)} merge commit{'s' if len(merges) != 1 else ''}"
+            )
+            allowed = strict_options.describe()
+            return Conflict(
+                f"{pull}: {repo.record.history} history requires a conforming head; found {observed} "
+                f"(allowed merge methods: {allowed})",
+                cause,
+                {
+                    "history": str(repo.record.history),
+                    "commit_count": count,
+                    "merge_commits": merges,
+                    "allowed_methods": allowed,
+                },
+            )
+        if not history_methods(strict_options.methods):
+            return NeedsPerson(
+                ActionEscalation(
+                    EscalationCause.FORGE_CONFIG,
+                    f"{pull}: strict history requires rebase or squash; allowed methods: {strict_options.describe()}",
+                )
+            )
     # Options are read only for a head the forge says it cannot rebase, so an ordinary poll costs no extra read.
     # A dirty change bounces as dirty; the forge reads it as not rebaseable too.
     unrebaseable = pull.change.rebaseable is False and pull.mergeability is not Mergeability.CONFLICTING
@@ -538,7 +603,10 @@ async def _routed(pull: PullRequest) -> RepoState:
         pull.mergeability,
         merged=pull.merged,
         landed_revision=pull.change.merged_revision,
-        unlandable=options is not None and options.cannot_land(pull.change),
+        unlandable=options is not None
+        and (
+            replace(options, methods=history_methods(options.methods)) if history_base is not None else options
+        ).cannot_land(pull.change),
     )
     verdict = await read_verdict(repo, head_sha) if route.reads_verdict else None
     route = replace(route, verdict=verdict)
@@ -577,11 +645,14 @@ async def _routed(pull: PullRequest) -> RepoState:
             options = await repo.ask(repo.forge.changes.landing_options())
             if not options.methods:
                 return _no_methods(pull)
-            if options.update_method is UpdateMethod.REBASE:
+            update_method = UpdateMethod.REBASE if history_base is not None else options.update_method
+            if update_method is UpdateMethod.REBASE:
                 base = await repo.base_tip()
+                if history_base is not None and base != history_base:
+                    return Waiting(f"{pull}: base moved during history check", DeliveryCause.BEHIND_BASE)
                 if not await record_intent(repo, pull.number, head_sha, base):
                     return Conflict(f"{pull} cannot safely prove a rebase onto {base}", DeliveryCause.MERGE_CONFLICT)
-            update = await pull.update_from_base(head_sha, options.update_method)
+            update = await pull.update_from_base(head_sha, update_method)
         except LandedRevisionUnknown as exc:
             return Waiting(str(exc), DeliveryCause.BEHIND_BASE)
         except ForgeUnavailable as exc:
@@ -606,7 +677,7 @@ async def _routed(pull: PullRequest) -> RepoState:
         cause = DeliveryCause.CHECKS_PENDING if state in CI_WATCH_STATES else DeliveryCause.MERGE_UNDECIDED
         return Waiting(f"{pull} is {state}", cause, findings)
     # A green verdict, or an empty read the policy admits, at a mergeable or blocked head — eligible.
-    return Ready(_merge_at(pull, head_sha), findings)
+    return Ready(_merge_at(pull, head_sha, history_base), findings)
 
 
 async def _failed(pull: PullRequest, verdict: Verdict, checks: list[dict[str, Any]]) -> RepoState:
@@ -626,11 +697,16 @@ def _no_methods(pull: PullRequest) -> Failure:
 _Landing = Landed | Waiting | NeedsPerson | Conflict | Failure
 
 
-def _merge_at(pull: PullRequest, head_sha: str) -> Callable[[], Awaitable[_Landing]]:
+def _merge_at(pull: PullRequest, head_sha: str, history_base: str | None = None) -> Callable[[], Awaitable[_Landing]]:
     async def land() -> _Landing:
         """Merge the change's CURRENT head, which a self-heal update may have advanced past the submitted commit."""
         try:
+            if history_base is not None and await pull.target.base_tip() != history_base:
+                return Waiting(f"{pull}: base moved during history check", DeliveryCause.MERGE_UNDECIDED)
             return Landed(await pull.merge(head_sha))
+        except ForgeUnavailable as exc:
+            pull.target.run.hold(exc)
+            return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
         except HeadUnrebaseable as exc:
             # The read that let it through raced the forge's own answer: the same bounce the poll gives.
             return await unrebaseable_bounce(pull, exc.options.describe())

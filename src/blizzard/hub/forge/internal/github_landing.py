@@ -84,6 +84,11 @@ _PAGE_MAX = 10
 #: GitHub's cap on a comparison's file list; a list this long may be cut short.
 _COMPARE_FILES_MAX = 300
 
+
+def _comparison_commits(payload: dict[str, Any]) -> tuple[CommitSummary, ...]:
+    return tuple(CommitSummary(c["sha"], tuple(p["sha"] for p in c["parents"])) for c in payload["commits"])
+
+
 #: How each refusal is worded by GitHub and the mock, matched by prefix since both append detail.
 _STALE_PREFIXES = ("update is not a fast forward",)
 _PROTECTED_PREFIXES = (
@@ -280,16 +285,16 @@ class GitHubLanding:
             required_checks=tuple(dict.fromkeys(required)),
         )
 
-    async def compare(self, base: str, head: str) -> Comparison:
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
         fixed = is_object_id(base) and is_object_id(head)
         if fixed and (kept := self._comparisons.get(f"{base}...{head}")) is not None:
             return kept
-        comparison = await self._compare(base, head)
-        if fixed:
+        comparison = await self._compare(base, head, complete=complete)
+        if fixed and not comparison.commits_truncated:
             self._comparisons.put(f"{base}...{head}", comparison)
         return comparison
 
-    async def _compare(self, base: str, head: str) -> Comparison:
+    async def _compare(self, base: str, head: str, *, complete: bool) -> Comparison:
         payload = await self._answered(
             await self._send("GET", f"{self._repo}/compare/{base}...{head}"), ForgeObject.REVISION, _COMPARE
         )
@@ -297,14 +302,14 @@ class GitHubLanding:
             status = ComparisonStatus(payload["status"])
             ahead, behind = int(payload["ahead_by"]), int(payload["behind_by"])
             total = int(payload.get("total_commits", ahead))
-            commits = tuple(
-                CommitSummary(c["sha"], tuple(p["sha"] for p in c.get("parents") or ())) for c in payload["commits"]
-            )
+            commits = _comparison_commits(payload)
             files = tuple(_file_change(f) for f in payload.get("files") or ())
             base_commit: dict[str, Any] = payload.get("merge_base_commit") or {}
             merge_base: str | None = base_commit.get("sha")
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ForgeUnavailable(f"unreadable comparison {base}...{head}: {exc}") from exc
+        if complete and len(commits) == 250 and len(commits) < total and is_object_id(base) and is_object_id(head):
+            commits = await self._comparison_pages(base, head, status, ahead, behind, total)
         return Comparison(
             status=status,
             ahead=ahead,
@@ -315,6 +320,35 @@ class GitHubLanding:
             files=files,
             files_truncated=len(files) >= _COMPARE_FILES_MAX,
         )
+
+    async def _comparison_pages(
+        self, base: str, head: str, status: ComparisonStatus, ahead: int, behind: int, total: int
+    ) -> tuple[CommitSummary, ...]:
+        commits: list[CommitSummary] = []
+        for page in range(1, _PAGE_MAX + 1):
+            payload = await self._read(
+                "GET",
+                f"{self._repo}/compare/{base}...{head}?per_page={_PAGE_SIZE}&page={page}",
+                ForgeObject.REVISION,
+                _COMPARE,
+            )
+            try:
+                if (
+                    ComparisonStatus(payload["status"]) != status
+                    or int(payload["ahead_by"]) != ahead
+                    or int(payload["behind_by"]) != behind
+                    or int(payload.get("total_commits", ahead)) != total
+                ):
+                    raise ValueError("comparison changed between pages")
+                batch = _comparison_commits(payload)
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                raise ForgeUnavailable(f"unreadable comparison {base}...{head}: {exc}") from exc
+            commits.extend(batch)
+            if len({commit.revision for commit in commits}) != len(commits) or len(commits) > total:
+                raise ForgeUnavailable(f"unreadable comparison {base}...{head}: inconsistent pages")
+            if len(batch) < _PAGE_SIZE or len(commits) == total:
+                break
+        return tuple(commits)
 
     async def commit_exists(self, revision: str) -> CommitPresence:
         response = await self._send("GET", f"{self._repo}/commits/{revision}")

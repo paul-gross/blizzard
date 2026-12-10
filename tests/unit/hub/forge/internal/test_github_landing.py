@@ -195,7 +195,7 @@ def test_a_check_run_list_holding_something_other_than_runs_is_unavailable() -> 
 
 
 def test_a_comparison_carries_what_the_head_gate_and_base_merge_read() -> None:
-    payload = {
+    payload: dict[str, Any] = {
         "status": "ahead",
         "ahead_by": 2,
         "behind_by": 0,
@@ -252,6 +252,55 @@ def test_a_comparison_shorter_than_its_total_or_at_the_file_cap_says_so() -> Non
 
     assert comparison.status is ComparisonStatus.DIVERGED
     assert comparison.commits_truncated and comparison.files_truncated
+
+
+def test_immutable_comparison_reads_all_commit_pages_and_keeps_first_page_files() -> None:
+    base, head = "a" * 40, "b" * 40
+    commits = [{"sha": str(n), "parents": [{"sha": str(n - 1)}]} for n in range(251)]
+    common: dict[str, Any] = {"status": "ahead", "ahead_by": 251, "behind_by": 0, "total_commits": 251}
+    first = {**common, "commits": commits[:250], "files": [{"filename": "x", "status": "modified"}]}
+    pages = [{**common, "commits": commits[start : start + 100]} for start in (0, 100, 200)]
+    harness = Harness({("GET", f"{REPO}/compare/{base}...{head}"): [reply(200, p) for p in [first, *pages]]})
+
+    comparison = harness.run(lambda forge: forge.compare(base, head, complete=True))
+
+    assert not comparison.commits_truncated
+    assert len(comparison.commits) == 251
+    assert comparison.commits[-1].parents == ("249",)
+    assert comparison.files[0].path == "x"
+    assert [r.url.params.get("page") for r in harness.recorded.requests] == [None, "1", "2", "3"]
+
+
+def test_ordinary_comparison_does_not_spend_additional_page_requests() -> None:
+    base, head = "a" * 40, "b" * 40
+    payload: dict[str, Any] = {
+        "status": "ahead",
+        "ahead_by": 251,
+        "behind_by": 0,
+        "total_commits": 251,
+        "commits": [{"sha": str(n), "parents": []} for n in range(250)],
+    }
+    harness = Harness({("GET", f"{REPO}/compare/{base}...{head}"): [reply(200, payload)]})
+
+    comparison = harness.run(lambda forge: forge.compare(base, head))
+
+    assert comparison.commits_truncated
+    assert len(harness.recorded.requests) == 1
+
+
+def test_comparison_rejects_unreadable_parent_evidence_on_a_later_page() -> None:
+    base, head = "a" * 40, "b" * 40
+    commits: list[dict[str, Any]] = [{"sha": str(n), "parents": []} for n in range(250)]
+    common: dict[str, Any] = {"status": "ahead", "ahead_by": 251, "behind_by": 0, "total_commits": 251}
+    pages = [
+        {**common, "commits": commits},
+        {**common, "commits": commits[:100]},
+        {**common, "commits": [{"sha": "missing-parents"}]},
+    ]
+    harness = Harness({("GET", f"{REPO}/compare/{base}...{head}"): [reply(200, p) for p in pages]})
+
+    with pytest.raises(ForgeUnavailable):
+        harness.run(lambda forge: forge.compare(base, head, complete=True))
 
 
 def test_a_branch_tip_is_its_refs_object_sha() -> None:

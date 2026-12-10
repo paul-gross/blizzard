@@ -319,9 +319,9 @@ class RefsHandle:
         _admit(self.offered, "branch_rules", self.gate, self.cut_off)
         return await self.gate.spending(self.adapter.branch_rules(branch))
 
-    async def compare(self, base: str, head: str) -> Comparison:
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
         _admit(self.offered, "compare", self.gate, self.cut_off)
-        return await self.gate.spending(self.adapter.compare(base, head))
+        return await self.gate.spending(self.adapter.compare(base, head, complete=complete))
 
     async def commit_exists(self, revision: str) -> CommitPresence:
         _admit(self.offered, "commit_exists", self.gate, self.cut_off)

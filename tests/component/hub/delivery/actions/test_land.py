@@ -19,6 +19,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.hub_event_types import HubEventType
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.delivery.actions.land import Land
 from blizzard.hub.delivery.hub_node import HubNodeRouter
 from blizzard.hub.domain.actions.declarations import GitCommits
@@ -29,6 +30,7 @@ from blizzard.hub.domain.actions.effects import (
     MissingCapability,
     Pass,
 )
+from blizzard.hub.domain.actions.visit import Visit
 from blizzard.hub.domain.chunk.model import WorkItemAuthor, decide_close_enqueue
 from blizzard.hub.domain.chunk.no_code import no_code_marker
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
@@ -1074,6 +1076,142 @@ def test_a_rate_limited_head_gate_compare_waits_until_the_limit_lifts() -> None:
 
 def _commit(sha: str, *parents: str) -> CommitSummary:
     return CommitSummary(sha, parents)
+
+
+def _history_visit(history: RepositoryHistory | str) -> Visit:
+    visit = _visit()
+    target = replace(visit.resolution.targets[0], history=history)
+    return replace(visit, resolution=replace(visit.resolution, targets=(target,)))
+
+
+@pytest.mark.parametrize(
+    ("history", "commits", "cause"),
+    [
+        (RepositoryHistory.LINEAR, (_commit("m", "a", "b"),), "non-linear"),
+        (RepositoryHistory.SINGLE_COMMIT, (_commit("a", "base"), _commit("b", "a")), "multi-commit"),
+        (RepositoryHistory.SINGLE_COMMIT, (_commit("m", "a", "b"),), "non-linear"),
+    ],
+)
+def test_history_conflicts_before_checks_or_update(
+    history: RepositoryHistory, commits: tuple[CommitSummary, ...], cause: str
+) -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND,
+        compares={("base-tip", _SUBMITTED): comparison(commits=commits)},
+    )
+    answer, sink = _land(double, _history_visit(history))
+    assert answer.choice == "conflict"
+    findings = sink.markers()["delivery-findings"]
+    assert f"Cause: `{cause}`" in findings
+    observed = f"{len(commits)} head-only commits" if cause == "multi-commit" else "1 merge commit"
+    assert str(history) in findings and f"found {observed}" in findings
+    assert "Allowed merge methods:" in findings
+    assert not double.named("update_from_base")
+    assert not double.named("checks")
+
+
+def test_incomplete_history_waits_without_mutation() -> None:
+    double = _forge(compares={("base-tip", _SUBMITTED): comparison(commits_truncated=True)})
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge")
+    assert not double.named("update_from_base")
+
+
+def test_unknown_history_waits_without_rewriting() -> None:
+    double = _forge(mergeability=Mergeability.BEHIND)
+    answer, _ = _land(double, _history_visit("future-policy"))
+    assert answer.choice == "pending"
+    assert not double.named("update_from_base") and not double.named("merge")
+
+
+def test_history_violation_waits_if_actual_methods_cannot_be_read() -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "a", "b"),))},
+        replies={"landing_options": [ForgeRejected("settings unavailable")]},
+    )
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge") and not double.named("update_from_base")
+
+
+def test_strict_history_prefers_rebase_over_merge_and_squash() -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={
+            "landing_options": [
+                LandingOptions((MergeMethod.MERGE, MergeMethod.SQUASH, MergeMethod.REBASE), UpdateMethod.MERGE)
+            ]
+        },
+    )
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "landed"
+    assert double.named("merge")[0][1]["method"] is MergeMethod.REBASE
+
+
+def test_strict_history_refuses_merge_only_configuration() -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={"landing_options": [LandingOptions((MergeMethod.MERGE,), UpdateMethod.MERGE)]},
+    )
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.escalation is not None and answer.escalation.cause is EscalationCause.FORGE_CONFIG
+    assert not double.named("merge")
+
+
+def test_strict_unrebaseable_uses_effective_method_but_reports_actual_options() -> None:
+    double = _forge(
+        rebaseable=False,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={
+            "landing_options": [
+                LandingOptions((MergeMethod.MERGE, MergeMethod.SQUASH, MergeMethod.REBASE), UpdateMethod.MERGE)
+            ]
+        },
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "conflict"
+    assert "merge, squash, rebase" in sink.markers()["delivery-findings"]
+    assert not double.named("merge")
+
+
+def test_strict_behind_uses_rebase_with_durable_intent_even_if_native_update_is_merge() -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "old"),), merge_base="old")},
+        replies={"landing_options": [LandingOptions((MergeMethod.MERGE, MergeMethod.SQUASH), UpdateMethod.MERGE)]},
+    )
+    commits = {
+        "old": CommitEvidence("old", "old-tree", (), "a", "a@x", "date", "old"),
+        "base-tip": CommitEvidence("base-tip", "base-tree", ("old",), "b", "b@x", "date", "base"),
+        _SUBMITTED: CommitEvidence(_SUBMITTED, "work-tree", ("old",), "a", "a@x", "date", "work"),
+    }
+    trees = {
+        "old-tree": (),
+        "base-tree": (TreeEntry("base", "100644", "blob", "base-blob"),),
+        "work-tree": (TreeEntry("work", "100644", "blob", "work-blob"),),
+    }
+
+    def commit_evidence(revision: str) -> CommitEvidence:
+        return commits[revision]
+
+    def tree_evidence(revision: str) -> tuple[TreeEntry, ...]:
+        return trees[revision]
+
+    def blob_evidence(revision: str) -> bytes:
+        return revision.encode()
+
+    double.repos[_WIDGET].replies.update(
+        {
+            "commit_evidence": [commit_evidence],
+            "tree_evidence": [tree_evidence],
+            "blob_evidence": [blob_evidence],
+        }
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert any(name.startswith("rewrite-intent/") for name in sink.markers())
+    assert double.named("update_from_base")
 
 
 def _file(name: str, blob: str) -> FileChange:
