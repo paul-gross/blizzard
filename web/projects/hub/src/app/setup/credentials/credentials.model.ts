@@ -1,7 +1,7 @@
 import { type CredentialChange, type CredentialChoice, type CredentialCheckScope, type CredentialDraft, type CredentialForgeBindings, liveCredentials } from './credential.domain';
 import { type CredentialEditBaseline, toEditRequest } from './credential.translate';
 import type { ConfigFieldView } from '../config-field-tree.model';
-import { type ForgeChoice } from '../forges/forge.domain';
+import type { ForgeChoice } from '../forges/forge.domain';
 import { forgeOptions } from '../forges/forges.model';
 import { errorMessage, openWord } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
