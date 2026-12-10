@@ -1,7 +1,8 @@
-import { settingDrafts, type CredentialBinding, type CredentialChange, type CredentialDraft, type CredentialForgeBindings } from './credential.domain';
+import { type CredentialChange, type CredentialChoice, type CredentialCheckScope, type CredentialDraft, type CredentialForgeBindings, liveCredentials } from './credential.domain';
 import { type CredentialEditBaseline, toEditRequest } from './credential.translate';
 import type { ConfigFieldView } from '../config-field-tree.model';
-import type { ForgeChoice } from '../repositories/repository.domain';
+import { type ForgeChoice } from '../forges/forge.domain';
+import { forgeOptions } from '../forges/forges.model';
 import { errorMessage, openWord } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 import type { Credential, CredentialCheck, CredentialCheckOperation, CredentialCheckTarget, CredentialCheckUse, CredentialDocument, CredentialListItem } from './credential.domain';
@@ -13,7 +14,6 @@ import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model'
 import { recordLink } from '../config-links.model';
 import type { ConfigBadgeVm, ConfigRowVm } from '../config-record-list';
 import type { ConfigRecordVm } from '../config-record-panel';
-import type { CredentialChoice } from '../repositories/repository.domain';
 
 export function credentialBadges(credential: Credential): readonly ConfigBadgeVm[] {
   return credential.retired ? [{ label: 'retired', tone: lifecycleTone(true) }] : [];
@@ -65,7 +65,7 @@ export function credentialRecordVm(credential: CredentialDocument | undefined): 
     ],
     note: credential.retired ? 'Retired — no record may newly name it.' : null,
     links: {
-      links: credential.referrers.map((ref) => recordLink({ kind: ref.kind, key: ref.key, label: ref.label })),
+      links: credential.referrers.map(recordLink),
       emptyText: 'No repositories or work sources use this credential.',
     },
     hasHistory: true,
@@ -75,8 +75,7 @@ export function credentialRecordVm(credential: CredentialDocument | undefined): 
 /** The credential choices a repository or work source form offers: each enabled credential, keyed by its
  * forge, so the select offers only the picked forge's credentials and a forge change clears the pick. */
 export function credentialOptions(credentials: readonly CredentialChoice[]): readonly ConfigFieldOption[] {
-  return credentials
-    .filter((credential) => !credential.retired)
+  return liveCredentials(credentials)
     .map((credential) => ({ value: credential.id, label: `${credential.slug} · ${credential.binding}`, kind: credential.forgeId }));
 }
 
@@ -180,7 +179,7 @@ export function credentialCheckVm(check: CredentialCheck): CredentialCheckVm {
 export function credentialCheckTarget(
   canEdit: boolean,
   credentialId: string | null | undefined,
-  use?: { readonly field: 'repositories' | 'work_sources'; readonly id: string | null | undefined },
+  use?: { readonly field: keyof CredentialCheckScope; readonly id: string | null | undefined },
 ): CredentialCheckTarget | null {
   if (!canEdit || !credentialId) return null;
   if (!use) return { credentialId, scope: {} };
@@ -203,42 +202,31 @@ export function checkFailure(failed: boolean, error: unknown, current: boolean):
 }
 
 
+/** The credential fields as detail and create both show them; create fills its forge and binding options. */
+export const CREDENTIAL_FIELD_VIEWS: readonly ConfigFieldView<CredentialDraft>[] = [
+  { key: 'slug', label: 'Slug', kind: 'text' },
+  { key: 'name', label: 'Name', kind: 'text' },
+  { key: 'forge', label: 'Forge', kind: 'select', createOnly: true },
+  { key: 'binding', label: 'Binding', kind: 'select', createOnly: true, filterBy: 'forge' },
+  { key: 'secret', label: 'Secret', kind: 'text' },
+];
+
 /** Create-field presentation, with bindings filtered by the selected forge. */
 export function credentialCreateFields(forges: readonly ForgeChoice[], bindings: readonly CredentialForgeBindings[]): readonly ConfigFieldView<CredentialDraft>[] {
-  return [
-    { key: 'slug', label: 'Slug', kind: 'text' },
-    { key: 'name', label: 'Name', kind: 'text' },
-    { key: 'forge', label: 'Forge', kind: 'select', createOnly: true, options: forges.filter((f) => !f.retired).map((f) => ({ value: f.id, label: f.slug })) },
-    { key: 'binding', label: 'Binding', kind: 'select', createOnly: true, filterBy: 'forge', options: bindings.flatMap((f) => f.bindings.map((name) => ({ value: name, label: name, kind: f.forgeId }))) },
-    { key: 'secret', label: 'Secret', kind: 'text' },
-  ];
+  return CREDENTIAL_FIELD_VIEWS.map((field) => {
+    switch (field.key) {
+      case 'forge':
+        return { ...field, options: forgeOptions(forges) };
+      case 'binding':
+        return { ...field, options: bindings.flatMap((f) => f.bindings.map((name) => ({ value: name, label: name, kind: f.forgeId }))) };
+      default:
+        return field;
+    }
+  });
 }
 
 export function credentialSettingsUnavailable(baseline: CredentialEditBaseline | null): boolean {
   return baseline !== null && !baseline.bindings.some((binding) => binding.name === baseline.draft.binding);
-}
-
-export function createSettingsUnavailable(draft: CredentialDraft, bindings: readonly CredentialBinding[]): boolean {
-  return !!draft.binding && !bindings.some((binding) => binding.name === draft.binding);
-}
-
-export function removedCreateSettings(draft: CredentialDraft, bindings: readonly CredentialBinding[]): readonly string[] {
-  const binding = bindings.find((item) => item.name === draft.binding);
-  if (!binding) return [];
-  return draft.settings.filter((setting) => setting.binding === draft.binding && setting.text.trim() !== '' && !binding.settings.some((item) => item.key === setting.key)).map((setting) => setting.key);
-}
-
-/** Re-sync a create draft's settings to the bindings: keep entered text, adopt each setting's current type, add new ones. */
-export function withSyncedSettings(draft: CredentialDraft, bindings: readonly CredentialBinding[]): CredentialDraft {
-  const definitions = settingDrafts(bindings);
-  const settings = draft.settings.map((setting) => {
-    const current = definitions.find((item) => item.binding === setting.binding && item.key === setting.key);
-    return current ? { ...setting, type: current.type } : setting;
-  });
-  for (const definition of definitions) {
-    if (!settings.some((setting) => setting.binding === definition.binding && setting.key === definition.key)) settings.push(definition);
-  }
-  return { ...draft, settings };
 }
 
 /** The displayed diff uses the exact same request judgment as save. */

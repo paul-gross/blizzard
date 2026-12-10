@@ -4,10 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import {
+  CREDENTIAL_FIELD_VIEWS,
   credentialCreateFields,
-  createSettingsUnavailable,
-  removedCreateSettings,
-  withSyncedSettings,
   checkFailure,
   checkHeading,
   checkOutcomeTone,
@@ -154,34 +152,22 @@ describe('credential picker', () => {
 });
 
 describe('credential create choices', () => {
-  it('identifies unavailable schemas and entered settings removed from the selected binding', () => {
-    const type = { kind: 'unknown' as const, raw: 'text' };
-    const bindings = [{ name: 'token', forgeKind: 'github', settings: [{ key: 'kept', type }] }];
-    const draft = { ...EMPTY_CREDENTIAL_DRAFT, binding: 'token', settings: [
-      { binding: 'token', key: 'kept', type, text: 'value' },
-      { binding: 'token', key: 'removed', type, text: 'value' },
-      { binding: 'token', key: 'empty', type, text: '  ' },
-      { binding: 'other', key: 'other', type, text: 'value' },
-    ] };
-    expect(createSettingsUnavailable(draft, bindings)).toBe(false);
-    expect(removedCreateSettings(draft, bindings)).toEqual(['removed']);
-    expect(createSettingsUnavailable(draft, [])).toBe(true);
-    expect(removedCreateSettings(draft, [])).toEqual([]);
-    expect(createSettingsUnavailable({ ...draft, binding: '' }, [])).toBe(false);
-    expect(removedCreateSettings(draft, [{ ...bindings[0], settings: [...bindings[0].settings, { key: 'removed', type }] }])).toEqual([]);
-    expect(removedCreateSettings({ ...draft, binding: 'other' }, [{ name: 'other', forgeKind: 'gitlab', settings: [] }])).toEqual(['other']);
-  });
-
   it('offers active forges and associates binding choices with their forge', () => {
     const fields = credentialCreateFields(
-      [{ id: 'a', slug: 'alpha', name: 'Alpha', retired: false }, { id: 'b', slug: 'old', name: 'Old', retired: true }],
+      [{ id: 'a', slug: 'alpha', name: 'Alpha', kind: 'github', retired: false }, { id: 'b', slug: 'old', name: 'Old', kind: 'github', retired: true }],
       [{ forgeId: 'a', bindings: ['token', 'app'] }, { forgeId: 'b', bindings: ['token'] }],
     );
-    expect(fields.find((field) => field.key === 'forge')?.options).toEqual([{ value: 'a', label: 'alpha' }]);
+    expect(fields.find((field) => field.key === 'forge')?.options).toEqual([{ value: 'a', label: 'alpha · Alpha', kind: 'github' }]);
     expect(fields.find((field) => field.key === 'binding')?.options).toEqual([
       { value: 'token', label: 'token', kind: 'a' }, { value: 'app', label: 'app', kind: 'a' },
       { value: 'token', label: 'token', kind: 'b' },
     ]);
+  });
+
+  it('shares its field declarations with the detail form, filling only the options', () => {
+    const fields = credentialCreateFields([], []);
+    expect(fields.map((field) => ({ ...field, options: undefined }))).toEqual(CREDENTIAL_FIELD_VIEWS.map((field) => ({ ...field, options: undefined })));
+    expect(CREDENTIAL_FIELD_VIEWS.map((field) => field.key)).toEqual(['slug', 'name', 'forge', 'binding', 'secret']);
   });
 
   it('preserves a compatible binding and clears an incompatible one without losing setting drafts', () => {
@@ -189,23 +175,6 @@ describe('credential create choices', () => {
     const choices = [{ forgeId: 'b', bindings: ['token'] }, { forgeId: 'c', bindings: ['app'] }];
     expect(withForge(draft, 'b', choices)).toMatchObject({ forge: 'b', binding: 'token', settings: draft.settings });
     expect(withForge(draft, 'c', choices)).toMatchObject({ forge: 'c', binding: '', settings: draft.settings });
-  });
-
-  it('re-syncs create-draft settings to the bindings, keeping entered text', () => {
-    const str = { kind: 'unknown', raw: 'string' } as const;
-    const int = { kind: 'positive-integer' } as const;
-    const draft = { ...EMPTY_CREDENTIAL_DRAFT, binding: 'token', settings: [
-      { binding: 'token', key: 'host', type: str, text: 'example.com' },
-      { binding: 'gone', key: 'old', type: str, text: 'kept' },
-    ] };
-    const bindings = [{ name: 'token', forgeKind: 'github', settings: [{ key: 'host', type: int }, { key: 'port', type: str }] }];
-    expect(withSyncedSettings(draft, bindings).settings).toEqual([
-      { binding: 'token', key: 'host', type: int, text: 'example.com' },
-      { binding: 'gone', key: 'old', type: str, text: 'kept' },
-      { binding: 'token', key: 'port', type: str, text: '' },
-    ]);
-    expect(withSyncedSettings(draft, bindings).binding).toBe('token');
-    expect(withSyncedSettings({ ...draft, settings: [] }, []).settings).toEqual([]);
   });
 });
 

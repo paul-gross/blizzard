@@ -2,6 +2,9 @@ import type { Urgency } from 'fleet/core';
 import type { KitChipOption } from 'fleet/kit/chips';
 import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model';
 import type { CliHint } from '../config-cli.model';
+import type { ConfigFieldView } from '../config-field-tree.model';
+import { URGENCY_ICON_MAX_BYTES, type UrgencyDraft } from './urgency.domain';
+import { URGENCY_COLORS } from './urgency.translate';
 
 /** Keep the hub's live ordering; retired records follow the live set. */
 export function visibleUrgencies(records: readonly Urgency[], filter: LifecycleFilter): readonly Urgency[] {
@@ -40,4 +43,12 @@ export const URGENCY_LIST_CLI_HINTS: readonly CliHint[] = [
   { label: 'Create:', command: 'blizzard hub urgency create <slug>' },
   { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency <slug>' },
   { label: 'Move first:', command: 'blizzard hub urgency position <slug> --first' },
+];
+
+/** The urgency fields as the create and edit surfaces show them. */
+export const URGENCY_FIELDS: readonly ConfigFieldView<UrgencyDraft>[] = [
+  { key: 'slug', label: 'Slug', kind: 'text', createOnly: true },
+  { key: 'name', label: 'Name', kind: 'text' },
+  { key: 'color', label: 'Color', kind: 'color', options: URGENCY_COLORS.map((value) => ({ value, label: value })) },
+  { key: 'mark', label: 'Mark', kind: 'mark', maxImageBytes: URGENCY_ICON_MAX_BYTES, markImageSource: 'data' },
 ];

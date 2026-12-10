@@ -1,6 +1,7 @@
 import { type Credential, type CredentialBinding, settingDrafts } from './credential.domain';
 import type { CredentialBindingView, CredentialCheckView } from 'fleet/hub-api';
-import { fromCredentialBinding, fromCredentialCheck, toCreateRequest, toDraft, toEditBaseline, toEditRequest } from './credential.translate';
+import { credentialSummary } from 'fleet/testing';
+import { fromCredentialBinding, fromCredentialSummary, fromCredentialCheck, toCreateRequest, toDraft, toEditBaseline, toEditRequest } from './credential.translate';
 import { credentialCheckVm } from './credentials.model';
 
 const bindings: readonly CredentialBinding[] = [
@@ -11,6 +12,11 @@ const record: Credential = { id: 'id', slug: 'slug', name: 'name', forgeId: 'for
 const text = (draft: ReturnType<typeof toDraft>, key: string, value: string) => ({ ...draft, settings: draft.settings.map((entry) => entry.binding === 'token' && entry.key === key ? { ...entry, text: value } : entry) });
 
 describe('credential translation', () => {
+  it('reads a credential summary into every domain field', () => {
+    expect(fromCredentialSummary(credentialSummary())).toMatchObject({
+      id: 'cred_g', slug: 'gh-main', forgeId: 'frg_g', binding: 'github.token', retired: false,
+    });
+  });
   it('translates known and unforeseen check vocabularies, retaining raw values for display', () => {
     const operation = { operation: 'read', outcome: 'proven' as const, detail: null, diagnostic: null };
     const wire: CredentialCheckView = {

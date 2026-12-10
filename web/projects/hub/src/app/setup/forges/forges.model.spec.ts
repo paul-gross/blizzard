@@ -1,5 +1,5 @@
 import { lifecycleTone } from '../../core/lifecycle-tone';
-import { forge, forgeRecord } from '../../forge/forge.builders';
+import { forge, forgeRecord } from './forge.builders';
 import { budgetFacts, FORGE_FIELD_VIEWS, forgeOptions, forgeRecordVm, forgeRows } from './forges.model';
 
 const GITHUB = forge();

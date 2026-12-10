@@ -12,7 +12,6 @@ import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { ProjectLens } from '../../core/project-lens';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
 import { detailCliCommand } from '../config-cli.model';
-import type { ConfigFieldView } from '../config-field-tree.model';
 import { CredentialForm } from './credential-form';
 import { EMPTY_CREDENTIAL_DRAFT, type CredentialDraft } from './credential.domain';
 import { credentialRules } from './credential.form';
@@ -23,7 +22,7 @@ import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { CredentialCheck } from './credential-check';
-import { credentialCheckTarget, credentialRecordVm, credentialEditChanges, credentialSettingsUnavailable } from './credentials.model';
+import { CREDENTIAL_FIELD_VIEWS, credentialCheckTarget, credentialRecordVm, credentialEditChanges, credentialSettingsUnavailable } from './credentials.model';
 import { injectCredentialLifecycleMutation } from './credentials.mutations';
 import { injectCredentialQuery, injectCredentialsQuery } from './credentials.query';
 
@@ -51,12 +50,7 @@ export class CredentialDetail {
   private readonly service = injectCredentialService();
   private readonly lifecycleMutation = injectCredentialLifecycleMutation();
   private readonly bindings = computed(() => this.credentialsQuery.data()?.bindings ?? []);
-  protected readonly fields: readonly ConfigFieldView<CredentialDraft>[] = [
-    { key: 'slug', label: 'Slug', kind: 'text' }, { key: 'name', label: 'Name', kind: 'text' },
-    { key: 'forge', label: 'Forge', kind: 'select', createOnly: true },
-    { key: 'binding', label: 'Binding', kind: 'select', createOnly: true },
-    { key: 'secret', label: 'Secret', kind: 'text' },
-  ];
+  protected readonly fields = CREDENTIAL_FIELD_VIEWS;
   protected readonly vm = computed(() => credentialRecordVm(this.credentialQuery.data()));
   protected readonly state = computed<KitAsyncStateValue>(() => restingAsyncState(this.key() === null, this.credentialQuery, this.vm() === null));
   protected readonly lastChange = computed(() => lastChange(this.historyQuery.data()));

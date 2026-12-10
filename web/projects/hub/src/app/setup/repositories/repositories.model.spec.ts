@@ -11,7 +11,9 @@ import {
   repositoryRecordVm,
   repositoryRows,
 } from './repositories.model';
-import { credentialChoice, forgeChoice, policyHonour, repository } from './repository.builders';
+import { credentialChoice } from '../credentials/credential.builders';
+import { forgeChoice } from '../forges/forge.builders';
+import { policyHonour, repository } from './repository.builders';
 import { EMPTY_REPOSITORY_DRAFT, type LandingPolicy, type Repository } from './repository.domain';
 
 const BLIZZARD = repository();
@@ -163,7 +165,7 @@ describe('repositoryFieldViews', () => {
   const field = (key: string) => fields.find((view) => view.key === key);
 
   it('fills the forge, credential and policy choices, live ones only', () => {
-    expect(field('forge')?.options).toEqual([{ value: 'frg_github', label: 'github · GitHub' }]);
+    expect(field('forge')?.options).toEqual([{ value: 'frg_github', label: 'github · GitHub', kind: 'github' }]);
     expect(field('credential')?.options).toEqual([{ value: 'cred_1', label: 'gh-blizzard · github.token', kind: 'frg_github' }]);
     expect(field('landingPolicy')?.options?.[1]).toEqual({ value: 'park', label: 'park — forge lacks merge-poll', disabled: true });
   });

@@ -1,3 +1,4 @@
+import { URGENCY_FIELDS } from './urgencies.model';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { KitButton, KitErrorLine, type KitAsyncStateValue } from 'fleet/kit';
 import { KitDialog } from 'fleet/kit/dialog';
@@ -10,7 +11,6 @@ import type { UrgencyRetireSnapshot } from './urgency-detail.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import type { LastChangeVm, RevisionRowVm } from '../../core/config-history/config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from '../config-record-panel';
-import { URGENCY_FIELDS } from './urgency.form';
 
 @Component({ selector: 'app-urgency-detail-view', changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ConfigFieldTreeDialog, ConfigRecordPanel, KitButton, KitDialog, KitErrorLine, KitSelect],

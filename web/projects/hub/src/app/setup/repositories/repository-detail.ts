@@ -27,7 +27,7 @@ import { repositoryRules } from './repository.form';
 import { injectRepositoryService } from './repository.service';
 import { toEditBaseline } from './repository.translate';
 import { injectCredentialChoicesQuery } from '../credentials/credentials.query';
-import { injectForgeChoicesQuery, injectForgeHonourQuery } from '../forges/forges.query';
+import { injectForgeListQuery, injectForgeHonourQuery } from '../forges/forges.query';
 
 /**
  * The selected repository's detail — the right-hand child of `/setup/repositories`,
@@ -73,7 +73,7 @@ export class RepositoryDetail {
   private readonly service = injectRepositoryService();
   private readonly lifecycleMutation = injectRepositoryLifecycleMutation();
 
-  private readonly forgesQuery = injectForgeChoicesQuery(() => false);
+  private readonly forgesQuery = injectForgeListQuery(() => false);
   private readonly credentialsQuery = injectCredentialChoicesQuery(() => false);
   private readonly landingPoliciesQuery = injectLandingPolicyChoicesQuery();
   /** What the open edit started from, captured from one read; `null` while no edit is open. */

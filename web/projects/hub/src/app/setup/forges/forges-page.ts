@@ -12,9 +12,9 @@ import { injectChildRouteParam, injectQueryFilters } from '../../core/route-stat
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { includeRetired, LIFECYCLE_FILTER_PARAM, lifecycleEmptyText, lifecycleFilterParam, parseLifecycleFilter } from '../config-filter.model';
 import { ConfigMaster } from '../config-master';
-import { EMPTY_FORGE_DRAFT, type ForgeDraft } from '../../forge/forge.domain';
-import { forgeCreateRules } from '../../forge/forge.form';
-import { injectForgeService } from '../../forge/forge.service';
+import { EMPTY_FORGE_DRAFT, type ForgeDraft } from './forge.domain';
+import { forgeCreateRules } from './forge.form';
+import { injectForgeService } from './forge.service';
 import { FORGE_FIELD_VIEWS, forgeRows } from './forges.model';
 import { injectForgeListQuery } from './forges.query';
 

@@ -1,4 +1,5 @@
 import { openLookup, openUnknown } from 'fleet/core';
+import type { ConfigRecordRef } from '../../core/config-history/config-history.domain';
 import type { EditBaseline, RefusalMap } from 'fleet/forms';
 import type {
   CredentialBindingView,
@@ -16,7 +17,7 @@ export function fromCredentialSummary(wire: CredentialSummary): Credential {
   return { id: wire.credential_id, slug: wire.slug, name: wire.name, forgeId: wire.forge_id, forgeSlug: wire.forge_slug, forgeName: wire.forge_name, binding: wire.binding, secretName: wire.secret_name, settings: { ...wire.settings }, authority: wire.authority, retired: wire.retired, revision: wire.revision, createdBy: wire.created_by, createdByName: wire.created_by_name, createdAt: wire.created_at };
 }
 export function fromCredentialListItem(wire: WireListItem): CredentialListItem { return { ...fromCredentialSummary(wire), referrerCount: wire.referrer_count }; }
-export function fromCredentialDocument(wire: WireDocument): CredentialDocument { return { ...fromCredentialSummary(wire), referrers: wire.referrers.map((ref) => ({ kind: ref.kind, key: ref.key, label: ref.label })) }; }
+export function fromCredentialDocument(wire: WireDocument): CredentialDocument { return { ...fromCredentialSummary(wire), referrers: wire.referrers.map((ref): ConfigRecordRef => ({ kind: ref.kind, key: ref.key, label: ref.label })) }; }
 export function fromCredentialBinding(wire: CredentialBindingView): CredentialBinding {
   return { name: wire.name, forgeKind: wire.forge_kind, settings: wire.settings.map((setting) => {
     const type: CredentialSettingKind = setting.kind === 'choice' ? { kind: 'choice', choices: [...setting.choices] } : setting.kind === 'positive-integer' ? { kind: 'positive-integer' } : openUnknown(setting.kind);

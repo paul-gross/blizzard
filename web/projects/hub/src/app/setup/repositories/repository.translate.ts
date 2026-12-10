@@ -1,8 +1,6 @@
 import { openUnknown, openWord } from 'fleet/core';
 import type { EditBaseline, RefusalMap } from 'fleet/forms';
 import type {
-  CredentialSummary,
-  ForgeSummary,
   hubApi,
   RepositoryCreateRequest,
   RepositoryPatchRequest,
@@ -10,9 +8,7 @@ import type {
 } from 'fleet/hub-api';
 
 import {
-  type CredentialChoice,
   draftParks,
-  type ForgeChoice,
   KNOWN_LANDING_POLICIES,
   type KnownLandingPolicy,
   type LandingPolicy,
@@ -46,22 +42,6 @@ export function fromRepositorySummary(wire: RepositorySummary): Repository {
     revision: wire.revision,
     createdBy: wire.created_by,
     createdByName: wire.created_by_name,
-  };
-}
-
-/** A forge as a repository form's choice. */
-export function fromForgeSummary(wire: ForgeSummary): ForgeChoice {
-  return { id: wire.forge_id, slug: wire.slug, name: wire.name, retired: wire.retired ?? false };
-}
-
-/** A credential as a repository form's choice. */
-export function fromCredentialSummary(wire: CredentialSummary): CredentialChoice {
-  return {
-    id: wire.credential_id,
-    slug: wire.slug,
-    binding: wire.binding,
-    forgeId: wire.forge_id,
-    retired: wire.retired ?? false,
   };
 }
 

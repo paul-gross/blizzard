@@ -1,4 +1,4 @@
-import type { Forge } from '../../forge/forge.domain';
+import type { Forge } from '../forges/forge.domain';
 import type { Credential } from '../credentials/credential.domain';
 import type { Repository } from '../repositories/repository.domain';
 import type { Secret } from '../secrets/secret.domain';

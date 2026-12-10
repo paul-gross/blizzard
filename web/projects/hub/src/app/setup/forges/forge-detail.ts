@@ -17,11 +17,11 @@ import { lastChange, revisionRows } from '../../core/config-history/config-histo
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
-import { EMPTY_FORGE_DRAFT, type ForgeDraft } from '../../forge/forge.domain';
-import { forgeEditRules } from '../../forge/forge.form';
-import { injectForgeService } from '../../forge/forge.service';
-import { toForgeEditBaseline } from '../../forge/forge.translate';
-import { injectForgeLifecycleMutation } from '../../forge/forges.mutations';
+import { EMPTY_FORGE_DRAFT, type ForgeDraft } from './forge.domain';
+import { forgeEditRules } from './forge.form';
+import { injectForgeService } from './forge.service';
+import { toForgeEditBaseline } from './forge.translate';
+import { injectForgeLifecycleMutation } from './forges.mutations';
 import { FORGE_FIELD_VIEWS, forgeRecordVm } from './forges.model';
 import { injectForgeRecordQuery } from './forges.query';
 

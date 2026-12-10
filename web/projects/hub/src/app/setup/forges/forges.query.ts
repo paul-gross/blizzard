@@ -1,10 +1,10 @@
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import { getForgeApiForgesForgeGet, listForgesApiForgesGet, type ForgeDetail, type ForgeSummary } from 'fleet/hub-api';
 import { hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
-import type { Forge, ForgeRecord } from '../../forge/forge.domain';
-import { fromForgeDetail, fromForgeSummary } from '../../forge/forge.translate';
-import type { ForgeChoice, LandingPolicyHonour } from '../repositories/repository.domain';
-import { fromForgeSummary as fromForgeChoice, fromPolicyHonour } from '../repositories/repository.translate';
+import type { Forge, ForgeRecord } from './forge.domain';
+import { fromForgeDetail, fromForgeSummary } from './forge.translate';
+import type { LandingPolicyHonour } from '../repositories/repository.domain';
+import { fromPolicyHonour } from '../repositories/repository.translate';
 
 const NOUN = 'forges';
 
@@ -31,7 +31,7 @@ function forgeOptionsFor(forge: string | null) {
   };
 }
 
-/** The forges as the domain holds them, sharing the list cache with forge choices. */
+/** The forges as the domain holds them, serving the forge selects too. */
 export function injectForgeListQuery(includeRetired: () => boolean) {
   return injectQuery(() => ({
     ...forgesOptions(includeRetired()),
@@ -44,14 +44,6 @@ export function injectForgeRecordQuery(key: () => string | null) {
   return injectQuery(() => ({
     ...forgeOptionsFor(key()),
     select: (wire: ForgeDetail): ForgeRecord => fromForgeDetail(wire),
-  }));
-}
-
-/** The shared list read as the forges a repository form may offer. */
-export function injectForgeChoicesQuery(includeRetired: () => boolean) {
-  return injectQuery(() => ({
-    ...forgesOptions(includeRetired()),
-    select: (forges: ForgeSummary[]): readonly ForgeChoice[] => forges.map(fromForgeChoice),
   }));
 }
 

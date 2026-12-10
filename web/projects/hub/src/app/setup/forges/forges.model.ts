@@ -5,7 +5,7 @@ import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model'
 import { factText, recordLink } from '../config-links.model';
 import type { ConfigBadgeVm, ConfigRowVm } from '../config-record-list';
 import type { ConfigRecordVm } from '../config-record-panel';
-import type { Forge, ForgeBudget, ForgeDraft, ForgeRecord } from '../../forge/forge.domain';
+import { type Forge, type ForgeBudget, type ForgeChoice, type ForgeDraft, type ForgeRecord, liveForges } from './forge.domain';
 
 /** How the forge form draws its fields — presentation only; the rules and the translator own the rest. */
 export const FORGE_FIELD_VIEWS: readonly ConfigFieldView<ForgeDraft>[] = [
@@ -63,12 +63,12 @@ export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | 
   };
 }
 
-/** Only enabled forges are offered. A source's provider must match the forge's kind. */
+/** Only live forges are offered. A source's provider must match the forge's kind. */
 export function forgeOptions(
-  forges: readonly Forge[],
+  forges: readonly ForgeChoice[],
   provider?: string,
 ): readonly { value: string; label: string; kind: string }[] {
-  return forges
-    .filter((forge) => !forge.retired && (provider === undefined || forge.kind === provider))
+  return liveForges(forges)
+    .filter((forge) => provider === undefined || forge.kind === provider)
     .map((forge) => ({ value: forge.id, label: `${forge.slug} · ${forge.name}`, kind: forge.kind }));
 }

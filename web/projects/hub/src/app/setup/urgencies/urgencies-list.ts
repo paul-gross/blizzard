@@ -9,9 +9,8 @@ import { LIFECYCLE_FILTER_OPTIONS, type LifecycleFilter } from '../config-filter
 import { type FieldTree } from '@angular/forms/signals';
 import { ConfigCliHints } from '../config-cli-hints';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
-import { URGENCY_LIST_CLI_HINTS } from './urgencies.model';
+import { URGENCY_FIELDS, URGENCY_LIST_CLI_HINTS } from './urgencies.model';
 import type { UrgencyDraft } from './urgency.domain';
-import { URGENCY_FIELDS } from './urgency.form';
 
 @Component({
   selector: 'app-urgencies-list', changeDetection: ChangeDetectionStrategy.OnPush,

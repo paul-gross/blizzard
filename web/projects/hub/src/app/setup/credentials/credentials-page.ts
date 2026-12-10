@@ -10,13 +10,13 @@ import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { ProjectLens } from '../../core/project-lens';
 import { injectChildRouteParam, injectQueryFilters } from '../../core/route-state';
 import { CredentialForm } from './credential-form';
-import { EMPTY_CREDENTIAL_DRAFT, type CredentialDraft, settingDrafts, withForge } from './credential.domain';
+import { createSettingsUnavailable, EMPTY_CREDENTIAL_DRAFT, type CredentialDraft, removedCreateSettings, settingDrafts, withForge, withSyncedSettings } from './credential.domain';
 import { credentialRules } from './credential.form';
 import { injectCredentialService } from './credential.service';
 import { includeRetired, LIFECYCLE_FILTER_PARAM, lifecycleEmptyText, lifecycleFilterParam, parseLifecycleFilter } from '../config-filter.model';
 import { ConfigMaster } from '../config-master';
-import { injectForgeChoicesQuery } from '../forges/forges.query';
-import { credentialRows, credentialCreateFields, createSettingsUnavailable, removedCreateSettings, withSyncedSettings } from './credentials.model';
+import { injectForgeListQuery } from '../forges/forges.query';
+import { credentialRows, credentialCreateFields } from './credentials.model';
 import { injectCredentialsQuery } from './credentials.query';
 
 /**
@@ -36,7 +36,7 @@ export class CredentialsPage {
   private readonly filters = injectQueryFilters();
   private readonly meQuery = injectMeQuery();
   private readonly credentialsQuery = injectCredentialsQuery(() => includeRetired(this.lifecycle()));
-  private readonly forgesQuery = injectForgeChoicesQuery(() => false);
+  private readonly forgesQuery = injectForgeListQuery(() => false);
   private readonly service = injectCredentialService();
   private readonly bindings = computed(() => this.credentialsQuery.data()?.bindings ?? []);
   private readonly forgeBindings = computed(() => this.credentialsQuery.data()?.forgeBindings ?? []);

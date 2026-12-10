@@ -1,5 +1,7 @@
 import { type Open, readWholeNumber, type Unknown } from 'fleet/core';
 
+import type { ConfigRecordRef } from '../../core/config-history/config-history.domain';
+
 export type CredentialSettingKind = { readonly kind: 'choice'; readonly choices: readonly string[] } | { readonly kind: 'positive-integer' } | Unknown;
 export interface CredentialSettingDefinition { readonly key: string; readonly type: CredentialSettingKind }
 export interface CredentialBinding { readonly name: string; readonly forgeKind: string; readonly settings: readonly CredentialSettingDefinition[] }
@@ -13,9 +15,16 @@ export interface Credential {
   readonly authority: string; readonly retired: boolean; readonly revision: number; readonly createdBy: string;
   readonly createdByName: string | null; readonly createdAt: string;
 }
+/** The slice of a credential a select offers; it belongs to one forge. */
+export type CredentialChoice = Pick<Credential, 'id' | 'slug' | 'binding' | 'forgeId' | 'retired'>;
+
+/** The credentials a form may still pick: the live ones. */
+export function liveCredentials<C extends CredentialChoice>(credentials: readonly C[]): readonly C[] {
+  return credentials.filter((credential) => !credential.retired);
+}
+
 export interface CredentialListItem extends Credential { readonly referrerCount: number }
-export interface CredentialReference { readonly kind: string; readonly key: string; readonly label: string }
-export interface CredentialDocument extends Credential { readonly referrers: readonly CredentialReference[] }
+export interface CredentialDocument extends Credential { readonly referrers: readonly ConfigRecordRef[] }
 export interface CredentialCheckScope { readonly repositories?: string[] | null; readonly work_sources?: string[] | null }
 export interface CredentialCheckTarget { readonly credentialId: string; readonly scope: CredentialCheckScope }
 export type CredentialCheckOutcome = Open<'proven' | 'granted' | 'unproven' | 'refused' | 'unsupported'>;
@@ -31,3 +40,28 @@ export function settingDrafts(bindings: readonly CredentialBinding[]): readonly 
 
 /** A presentation row for the proposed credential edit. */
 export interface CredentialChange { field: string; old: unknown; new: unknown; old_label: string | null; new_label: string | null }
+
+/** Whether the create draft names a binding the hub no longer offers, so its settings cannot be read. */
+export function createSettingsUnavailable(draft: CredentialDraft, bindings: readonly CredentialBinding[]): boolean {
+  return !!draft.binding && !bindings.some((binding) => binding.name === draft.binding);
+}
+
+/** The keys of settings the draft holds text for that the draft's binding no longer defines. */
+export function removedCreateSettings(draft: CredentialDraft, bindings: readonly CredentialBinding[]): readonly string[] {
+  const binding = bindings.find((item) => item.name === draft.binding);
+  if (!binding) return [];
+  return draft.settings.filter((setting) => setting.binding === draft.binding && setting.text.trim() !== '' && !binding.settings.some((item) => item.key === setting.key)).map((setting) => setting.key);
+}
+
+/** Re-sync a create draft's settings to the bindings: keep entered text, adopt each setting's current type, add new ones. */
+export function withSyncedSettings(draft: CredentialDraft, bindings: readonly CredentialBinding[]): CredentialDraft {
+  const definitions = settingDrafts(bindings);
+  const settings = draft.settings.map((setting) => {
+    const current = definitions.find((item) => item.binding === setting.binding && item.key === setting.key);
+    return current ? { ...setting, type: current.type } : setting;
+  });
+  for (const definition of definitions) {
+    if (!settings.some((setting) => setting.binding === definition.binding && setting.key === definition.key)) settings.push(definition);
+  }
+  return { ...draft, settings };
+}

@@ -45,23 +45,6 @@ export interface Repository {
   readonly createdByName: string | null;
 }
 
-/** A forge the repository form may offer. */
-export interface ForgeChoice {
-  readonly id: string;
-  readonly slug: string;
-  readonly name: string;
-  readonly retired: boolean;
-}
-
-/** A credential the repository form may offer; it belongs to one forge. */
-export interface CredentialChoice {
-  readonly id: string;
-  readonly slug: string;
-  readonly binding: string;
-  readonly forgeId: string;
-  readonly retired: boolean;
-}
-
 /** Whether a forge can honour a landing policy, and what it lacks when it cannot. */
 export interface LandingPolicyHonour {
   readonly policy: LandingPolicy;
@@ -86,16 +69,6 @@ export function honourFor(
 ): LandingPolicyHonour | undefined {
   const key = openWord(policy);
   return honour.find((entry) => openWord(entry.policy) === key);
-}
-
-/** The forges a form may still pick: the live ones. */
-export function liveForges(forges: readonly ForgeChoice[]): readonly ForgeChoice[] {
-  return forges.filter((forge) => !forge.retired);
-}
-
-/** The credentials a form may still pick: the live ones. */
-export function liveCredentials(credentials: readonly CredentialChoice[]): readonly CredentialChoice[] {
-  return credentials.filter((credential) => !credential.retired);
 }
 
 /** What the repository form edits: text as typed, choices by id or key. */

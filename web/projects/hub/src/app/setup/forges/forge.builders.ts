@@ -1,5 +1,5 @@
 // The forge domain builders specs build their inputs from — domain literals only, no wire, no Angular.
-import type { Forge, ForgeRecord } from './forge.domain';
+import type { Forge, ForgeChoice, ForgeRecord } from './forge.domain';
 
 /** An enabled GitHub forge at its second revision, deriving its web origin from its API base. */
 export function forge(overrides: Partial<Forge> = {}): Forge {
@@ -29,4 +29,9 @@ export function forgeRecord(overrides: Partial<ForgeRecord> = {}): ForgeRecord {
     workSources: [],
     ...overrides,
   };
+}
+
+/** A live GitHub forge choice. */
+export function forgeChoice(overrides: Partial<ForgeChoice> = {}): ForgeChoice {
+  return { id: 'frg_github', slug: 'github', name: 'GitHub', kind: 'github', retired: false, ...overrides };
 }
