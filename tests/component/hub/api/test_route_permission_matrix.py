@@ -50,6 +50,7 @@ def _seed_fixture(hub: HubHarness) -> dict[str, str]:
     routine = hub.client.post(
         "/api/routines",
         json={
+            "slug": "matrix-routine",
             "name": "matrix-routine",
             "graph_name": "default-delivery",
             "default_scope_slug": "matrix",

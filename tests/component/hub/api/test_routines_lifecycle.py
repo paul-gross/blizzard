@@ -10,6 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, TypedDict, Unpack
 
+import pytest
+
 from blizzard.auth_core import Role
 from tests.support.scaffolding import HubHarness, build_hub, seed_session, seed_user
 
@@ -59,6 +61,7 @@ class _RoutineBodyFields(TypedDict, total=False):
 
 def _create(hub: HubHarness, **overrides: Unpack[_RoutineBodyFields]) -> dict[str, Any]:
     body: dict[str, object] = {
+        "slug": "nightly",
         "name": "nightly",
         "graph_name": "alpha",
         "default_scope_slug": "blizzard",
@@ -123,7 +126,7 @@ def test_edit_to_a_retired_default_scope_is_not_refused_and_the_scope_stays_reti
 
     resp = hub.client.patch(
         f"/api/routines/{routine['routine_id']}",
-        json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "old-scope"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "old-scope"},
     )
 
     assert resp.status_code == 200, resp.text
@@ -138,7 +141,7 @@ def test_create_naming_an_existing_name_is_refused_rather_than_duplicating(tmp_p
 
     resp = hub.client.post(
         "/api/routines",
-        json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
     )
 
     assert resp.status_code == 422, resp.text
@@ -149,7 +152,7 @@ def test_create_naming_an_existing_name_is_refused_rather_than_duplicating(tmp_p
 def test_two_routines_may_share_a_display_name_under_different_slugs(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _mint_graph(hub)
-    base = {"name": "Nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"}
+    base = {"slug": "Nightly", "name": "Nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"}
 
     assert hub.client.post("/api/routines", json={**base, "slug": "one"}).status_code == 201
     assert hub.client.post("/api/routines", json={**base, "slug": "two"}).status_code == 201
@@ -164,7 +167,7 @@ def test_a_retired_routines_slug_still_refuses_a_create(tmp_path: Path) -> None:
 
     resp = hub.client.post(
         "/api/routines",
-        json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
     )
 
     assert resp.status_code == 422, resp.text
@@ -172,26 +175,30 @@ def test_a_retired_routines_slug_still_refuses_a_create(tmp_path: Path) -> None:
     assert len(hub.client.get("/api/routines", params={"include_retired": "true"}).json()) == 1
 
 
-def test_create_stating_neither_slug_nor_name_is_refused_at_the_slug(tmp_path: Path) -> None:
+@pytest.mark.parametrize("path", ["/api/routines", "/api/projects/default/routines"])
+def test_create_without_a_slug_is_refused_at_the_slug(tmp_path: Path, path: str) -> None:
     hub = build_hub(tmp_path)
     _mint_graph(hub)
 
-    resp = hub.client.post("/api/routines", json={"graph_name": "alpha", "default_scope_slug": "fresh"})
+    for body in (
+        {"graph_name": "alpha", "default_scope_slug": "fresh"},
+        {"name": "by-name", "graph_name": "alpha", "default_scope_slug": "fresh"},
+    ):
+        resp = hub.client.post(path, json=body)
 
-    assert resp.status_code == 422, resp.text
-    assert resp.headers["content-type"].startswith("application/problem+json")
-    assert resp.json()["detail"][0]["loc"] == ["body", "slug"]
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["detail"][0]["loc"] == ["body", "slug"]
     assert hub.client.get("/api/routines", params={"include_retired": "true"}).json() == []
     assert "fresh" not in [s["slug"] for s in hub.client.get("/api/scopes").json()]
 
 
-def test_create_by_slug_only_or_name_only_still_succeeds(tmp_path: Path) -> None:
+def test_create_by_slug_alone_or_with_a_name_succeeds(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _mint_graph(hub)
     base = {"graph_name": "alpha", "default_scope_slug": "blizzard"}
 
     assert hub.client.post("/api/routines", json={**base, "slug": "by-slug"}).status_code == 201
-    assert hub.client.post("/api/routines", json={**base, "name": "by-name"}).status_code == 201
+    assert hub.client.post("/api/routines", json={**base, "slug": "both", "name": "Both"}).status_code == 201
 
 
 def test_create_naming_an_unresolved_graph_is_refused_naming_it(tmp_path: Path) -> None:
@@ -199,7 +206,7 @@ def test_create_naming_an_unresolved_graph_is_refused_naming_it(tmp_path: Path) 
 
     resp = hub.client.post(
         "/api/routines",
-        json={"name": "nightly", "graph_name": "ghost", "default_scope_slug": "blizzard"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "ghost", "default_scope_slug": "blizzard"},
     )
 
     assert resp.status_code == 422, resp.text
@@ -212,7 +219,7 @@ def test_create_rejects_a_malformed_default_scope_slug_naming_it(tmp_path: Path)
 
     resp = hub.client.post(
         "/api/routines",
-        json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "Not A Slug"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "Not A Slug"},
     )
 
     assert resp.status_code == 422, resp.text
@@ -242,6 +249,7 @@ def test_edit_changes_graph_default_scope_and_model_effort_defaults(tmp_path: Pa
     resp = hub.client.patch(
         f"/api/routines/{routine['routine_id']}",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "beta",
             "default_scope_slug": "other-scope",
@@ -268,6 +276,7 @@ def test_create_and_edit_carry_a_harnesses_default(tmp_path: Path) -> None:
     resp = hub.client.patch(
         f"/api/routines/{routine['routine_id']}",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "beta",
             "default_scope_slug": "blizzard",
@@ -286,6 +295,7 @@ def test_create_with_a_duplicate_harnesses_entry_is_422(tmp_path: Path) -> None:
     resp = hub.client.post(
         "/api/routines",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "alpha",
             "default_scope_slug": "blizzard",
@@ -303,7 +313,7 @@ def test_edit_naming_an_unresolved_graph_is_refused_naming_it(tmp_path: Path) ->
 
     resp = hub.client.patch(
         f"/api/routines/{routine['routine_id']}",
-        json={"name": "nightly", "graph_name": "ghost", "default_scope_slug": "blizzard"},
+        json={"slug": "nightly", "name": "nightly", "graph_name": "ghost", "default_scope_slug": "blizzard"},
     )
 
     assert resp.status_code == 422, resp.text
@@ -314,7 +324,7 @@ def test_edit_unknown_routine_is_404(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     resp = hub.client.patch(
         "/api/routines/rtn_ghost",
-        json={"name": "x", "graph_name": "alpha", "default_scope_slug": "blizzard"},
+        json={"slug": "x", "name": "x", "graph_name": "alpha", "default_scope_slug": "blizzard"},
     )
     assert resp.status_code == 404
 
@@ -344,8 +354,8 @@ def test_show_returns_the_whole_record(tmp_path: Path) -> None:
 def test_list_returns_every_routine(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _mint_graph(hub)
-    _create(hub, name="a")
-    _create(hub, name="b")
+    _create(hub, slug="a", name="a")
+    _create(hub, slug="b", name="b")
 
     names = {row["name"] for row in hub.client.get("/api/routines").json()}
 
@@ -510,6 +520,7 @@ def test_guest_reads_scopes_but_is_refused_link_and_unlink(tmp_path: Path) -> No
     routine_id = hub.client.post(
         "/api/routines",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "alpha",
             "default_scope_slug": "blizzard",

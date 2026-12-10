@@ -22,7 +22,11 @@ def _calls(graph_name: str) -> list[tuple[str, str, dict[str, object] | None]]:
         ("GET", "/api/scopes/blizzard/routines", None),
         ("POST", "/api/scopes/blizzard/retire", {}),
         ("POST", "/api/scopes/blizzard/enable", {}),
-        ("POST", "/api/routines", {"name": "nightly", "graph_name": graph_name, "default_scope_slug": "blizzard"}),
+        (
+            "POST",
+            "/api/routines",
+            {"slug": "nightly", "name": "nightly", "graph_name": graph_name, "default_scope_slug": "blizzard"},
+        ),
         ("POST", "/api/garden-proposals", {"class": "c", "title": "t", "body": "b", "findings": []}),
     ]
 

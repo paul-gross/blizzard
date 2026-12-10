@@ -213,6 +213,7 @@ def _create_routine(hub: HubHarness, name: str, default_scope_slug: str = "blizz
     resp = hub.client.post(
         "/api/routines",
         json={
+            "slug": name,
             "name": name,
             "graph_name": "alpha",
             "default_scope_slug": default_scope_slug,

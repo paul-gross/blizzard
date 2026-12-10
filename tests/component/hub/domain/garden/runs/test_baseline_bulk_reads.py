@@ -78,6 +78,7 @@ def seed_swept_routine(
     created = hub.client.post(
         "/api/routines",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "alpha",
             "default_scope_slug": "scope-0",

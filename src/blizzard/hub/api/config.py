@@ -501,10 +501,7 @@ def _entries(document: ConfigDocumentV2 | ConfigDocumentV3) -> DocumentEntries:
     ]
     routines: list[DeclaredRoutine] = []
     for routine in document.routines:
-        # A name-only entry is the older form keyed by the name as the handle: it never touches the display name.
         not_edits: set[str] = {"scopes", "project", "default_urgency"}
-        if "slug" not in routine.model_fields_set:
-            not_edits.add("name")
         stated = {name: getattr(routine, name) for name in routine.model_fields_set if name not in not_edits}
         routines.append(
             DeclaredRoutine(

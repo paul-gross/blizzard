@@ -47,6 +47,7 @@ def _mint_graph(hub: HubHarness, definition_yaml: str = _GRAPH) -> None:
 
 def _create_routine(hub: HubHarness, *, name: str = "nightly") -> _RoutineView:
     body: dict[str, object] = {
+        "slug": name,
         "name": name,
         "graph_name": "alpha",
         "default_scope_slug": "blizzard",
@@ -267,6 +268,7 @@ def test_a_retired_routine_stays_editable(tmp_path: Path) -> None:
     resp = hub.client.patch(
         f"/api/routines/{routine['routine_id']}",
         json={
+            "slug": routine["name"],
             "name": routine["name"],
             "graph_name": "alpha",
             "default_scope_slug": "blizzard",
