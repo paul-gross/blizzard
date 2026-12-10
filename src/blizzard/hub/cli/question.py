@@ -43,7 +43,6 @@ def question_list(cli: CliContext, project: str | None) -> None:
 @question_group.command("answer", cls=FleetCommand)
 @click.argument("question_id")
 @click.argument("answer_text")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def question_answer(cli: CliContext, question_id: str, answer_text: str) -> None:
     """Answer an open question; the waiting chunk's runner then resumes its session.
 

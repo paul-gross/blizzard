@@ -50,7 +50,6 @@ def decision_list(cli: CliContext, project: str | None) -> None:
 @decision_group.command("resolve", cls=FleetCommand)
 @click.argument("decision_id")
 @click.argument("choice")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @click.option("--note", default=None, help="A note binding every later session on the chunk, as an answer does.")
 def decision_resolve(cli: CliContext, decision_id: str, choice: str, note: str | None) -> None:
     """Resolve an open decision by picking CHOICE; the chunk then moves on along that choice.

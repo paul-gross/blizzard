@@ -398,7 +398,6 @@ def chunk_demote(cli: CliContext, chunk_id: str, after: str | None) -> None:
 
 @chunk_group.command("pause", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_pause(cli: CliContext, chunk_id: str) -> None:
     """Pause CHUNK — hold it where it stands until resumed.
 
@@ -421,7 +420,6 @@ def chunk_pause(cli: CliContext, chunk_id: str) -> None:
 
 @chunk_group.command("resume", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_resume(cli: CliContext, chunk_id: str) -> None:
     """Resume a paused CHUNK — clear the pause.
 
@@ -464,7 +462,6 @@ def chunk_detach(cli: CliContext, chunk_id: str) -> None:
 @chunk_group.command("depend", cls=FleetCommand)
 @click.argument("chunk_id")
 @click.argument("prerequisite_chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_depend(cli: CliContext, chunk_id: str, prerequisite_chunk_id: str) -> None:
     """Declare that CHUNK_ID depends on PREREQUISITE_CHUNK_ID.
 
@@ -505,7 +502,6 @@ def chunk_depend(cli: CliContext, chunk_id: str, prerequisite_chunk_id: str) -> 
 @chunk_group.command("release-dependency", cls=FleetCommand)
 @click.argument("chunk_id")
 @click.argument("prerequisite_chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_release_dependency(cli: CliContext, chunk_id: str, prerequisite_chunk_id: str) -> None:
     """Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID.
 
@@ -553,7 +549,6 @@ def chunk_requeue(cli: CliContext, chunk_id: str, note: str | None) -> None:
 
 @chunk_group.command("stop", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_stop(cli: CliContext, chunk_id: str) -> None:
     """Terminally abandon CHUNK — the operator's last-resort verb.
 
@@ -575,7 +570,6 @@ def chunk_stop(cli: CliContext, chunk_id: str) -> None:
 
 @chunk_group.command("done", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def chunk_done(cli: CliContext, chunk_id: str) -> None:
     """Mark CHUNK done from any status, including ``stopped``.
 
@@ -608,7 +602,6 @@ def chunk_done(cli: CliContext, chunk_id: str) -> None:
     help="Node name to force CHUNK onto, on --to-graph's graph when one is given and CHUNK's own "
     "otherwise. Omit for its current node's name, or that graph's entry node if CHUNK has never moved.",
 )
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @click.option("--note", default=None, help="A note binding every later session on the chunk, as an answer does.")
 def chunk_restart(cli: CliContext, chunk_id: str, to_graph: str | None, node: str | None, note: str | None) -> None:
     """Force CHUNK onto a node now, on a freshly minted session.
@@ -688,7 +681,6 @@ def chunk_group_cmd(cli: CliContext, chunk_id: str, merge_ids: tuple[str, ...]) 
 
 @chunk_group.command("delete", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @click.option("--yes", is_flag=True, default=False, help="Skip the confirmation prompt.")
 def chunk_delete(cli: CliContext, chunk_id: str, yes: bool) -> None:
     """Delete CHUNK, withdrawing every open hub item it holds.

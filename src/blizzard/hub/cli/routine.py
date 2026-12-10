@@ -289,7 +289,6 @@ def _resolve_routine_id(cli: CliContext, name: str, project: str | None) -> str:
 
 @routine_group.command("retire", cls=FleetCommand)
 @click.argument("name")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @project_option(required_by_hub=True)
 def routine_retire(cli: CliContext, name: str, project: str | None) -> None:
     """Retire routine NAME (its slug) — a reversible brake; in-flight runs are untouched."""
@@ -298,7 +297,6 @@ def routine_retire(cli: CliContext, name: str, project: str | None) -> None:
 
 @routine_group.command("enable", cls=FleetCommand)
 @click.argument("name")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @project_option(required_by_hub=True)
 def routine_enable(cli: CliContext, name: str, project: str | None) -> None:
     """Re-enable a retired routine NAME (its slug)."""

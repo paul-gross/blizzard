@@ -69,10 +69,7 @@ def test_a_repository_and_a_work_source_naming_a_secret_no_credential_acts_for_c
 
     assert applied.status_code == 200, applied.text
     assert applied.headers["Deprecation"] == "true"
-    assert [(w["field"], w["forge_slug"]) for w in applied.json()["warnings"]] == [
-        ("secret", "enterprise"),
-        ("secret_name", "enterprise"),
-    ]
+    assert "warnings" not in applied.json()
     (credential,) = _credentials(hub)
     assert [(e["record"], e["field"], e["forge_slug"], e["credential_id"]) for e in _old_field_events(hub)] == [
         ("work source issues", "secret", "enterprise", credential["credential_id"]),
@@ -136,7 +133,6 @@ def test_reapplying_the_document_settles_unchanged_and_creates_no_other_credenti
     again = _apply(hub, document)
 
     assert again.status_code == 200, again.text
-    assert again.json()["warnings"] == []
     assert "Deprecation" not in again.headers
     assert _old_field_events(hub) == recorded
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
@@ -190,9 +186,5 @@ def test_a_dry_run_writes_nothing_and_answers_the_real_apply_s_outcomes(hub: Hub
     assert shape(dry.json()["outcomes"]) == shape(real.json()["outcomes"])
     assert dry.headers["Deprecation"] == real.headers["Deprecation"] == "true"
 
-    def answered(warnings: list[dict[str, str]]) -> list[tuple[str, str, str]]:
-        return [(w["field"], w["forge_slug"], w["message"]) for w in warnings]
-
-    assert answered(dry.json()["warnings"]) == answered(real.json()["warnings"])
     assert len(_old_field_events(hub)) == 2
     assert [d["field"] for d in real.json()["outcomes"][2]["diff"]][-1] == "credential"

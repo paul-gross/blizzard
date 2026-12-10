@@ -261,8 +261,8 @@ def test_stop_posts_to_the_chunk_and_reports_stopped() -> None:
     assert "stopped ch_42" in result.output
 
 
-def test_a_deprecated_by_is_accepted_warned_of_and_not_sent() -> None:
-    """``--by`` still parses, so an older script keeps working, but it warns and names no actor in the body."""
+def test_by_is_no_option_of_a_verb_and_nothing_is_sent() -> None:
+    """The hub records the signed-in caller, so ``--by`` is refused as an unknown option and no request is made."""
     calls: list[object] = []
 
     def fake_post(url: str, *, json: object, timeout: float) -> _FakeResponse:
@@ -274,9 +274,9 @@ def test_a_deprecated_by_is_accepted_warned_of_and_not_sent() -> None:
         hub_group, ["chunk", "stop", "ch_42", "--by", "mallory"], env={"BZ_HUB_URL": "http://hub.local:8421"}
     )
 
-    assert result.exit_code == 0, result.output
-    assert calls == [{}]
-    assert "deprecated" in result.output.lower()
+    assert result.exit_code == 2, result.output
+    assert "No such option" in result.output
+    assert calls == []
 
 
 def test_stop_maps_a_conflict_with_the_servers_detail() -> None:

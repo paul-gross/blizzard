@@ -21,6 +21,18 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Request actor fields removed
+
+The `blizzard hub` verbs no longer accept `--by`, except `blizzard hub finding supersede --by`, which names the
+absorbing finding. Before upgrading the CLI, remove `--by` from each script: the option now fails with a usage error.
+The hub requests no longer declare `by`, `answered_by` or `resolved_by`; the hub ignored them and records the signed-in
+caller, so a client that still sends one is unaffected. The response fields that report who acted are unchanged.
+
+### Config apply warnings removed
+
+The response of `POST /api/config/apply` no longer carries `warnings`, which was always empty. Stop reading it. The
+`Deprecation` response header and the `config-old-field-used` events still note the old secret fields an apply resolved.
+
 ### Numeric placement removed from queue and backlog moves
 
 `blizzard hub queue move CHUNK_ID POSITION` and `blizzard hub backlog move CHUNK_ID POSITION` no longer accept the

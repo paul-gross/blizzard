@@ -691,12 +691,11 @@ def _apply(
     if not dry_run and any(o.kind is RecordKind.URGENCY_ORDER and o.op is not None for o in applied.outcomes):
         # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
         applying.events.publish_queue_changed()
+    # The apply has committed, or — a dry run — answers what it would without recording. The old fields it resolved
+    # are noted on the event log and the response headers; the body carries no warnings.
+    warnings.applied(response, applied.old_fields, dry_run=dry_run)
     return ConfigApplyResponse(
-        dry_run=dry_run,
-        apply_id=applied.apply_id,
-        outcomes=[_outcome(o) for o in applied.outcomes],
-        # The apply has committed, or — a dry run — answers what it would without recording.
-        warnings=warnings.applied(response, applied.old_fields, dry_run=dry_run),
+        dry_run=dry_run, apply_id=applied.apply_id, outcomes=[_outcome(o) for o in applied.outcomes]
     )
 
 

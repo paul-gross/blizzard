@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from blizzard.wire.base import WireModel
-from blizzard.wire.forge import DEPRECATED_FIELD
 from blizzard.wire.problem import ProblemDetails
 
 
@@ -39,9 +38,6 @@ class ScopeEditRequest(BaseModel):
 
 class ScopeLifecycleRequest(BaseModel):
     """Retire or re-enable a scope — the lifecycle fact and the change row both record the authenticated caller."""
-
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
 
 
 class ScopeView(WireModel):

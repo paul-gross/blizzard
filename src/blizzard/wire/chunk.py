@@ -22,7 +22,6 @@ from blizzard.foundation.work_items import WorkItemPriority
 from blizzard.wire.base import WireModel
 from blizzard.wire.decision import DecisionView
 from blizzard.wire.flow import ChunkFlowPlaceView, FlowFactView
-from blizzard.wire.forge import DEPRECATED_FIELD
 from blizzard.wire.problem import ProblemDetails, ProblemMembers
 from blizzard.wire.question import QuestionView
 from blizzard.wire.urgency import UrgencyRef
@@ -100,9 +99,6 @@ class ChunkIngestResponse(WireModel):
 
 class ChunkDeleteRequest(BaseModel):
     """Delete a chunk — records who deleted it."""
-
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
 
 
 class ChunkDeleteResponse(BaseModel):
@@ -509,15 +505,9 @@ class PendingView(WireModel):
 class ChunkPauseRequest(BaseModel):
     """Set or clear a chunk's operator pause brake — records who flipped it."""
 
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
-
 
 class ChunkStopRequest(BaseModel):
     """Terminally abandon a chunk — records who stopped it."""
-
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
 
 
 class ChunkPlacementRequest(BaseModel):
@@ -533,9 +523,6 @@ class ChunkPlacementRequest(BaseModel):
 class ChunkCompleteRequest(BaseModel):
     """Manually complete a chunk, from any non-``done`` status — records who completed it."""
 
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
-
 
 class ChunkRestartRequest(BaseModel):
     """Force a chunk onto a node now, on a freshly minted session (#370, #371). ``to_graph`` — a graph
@@ -545,8 +532,6 @@ class ChunkRestartRequest(BaseModel):
 
     node: str | None = None
     to_graph: str | None = None
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
     #: A note binding every later session on the chunk; a blank note is no note.
     note: str | None = None
 
@@ -827,8 +812,6 @@ class ChunkDependencyDeclareRequest(BaseModel):
     declared it."""
 
     prerequisite_chunk_id: str
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
 
 
 class ChunkDependencyReleaseRequest(BaseModel):
@@ -836,8 +819,6 @@ class ChunkDependencyReleaseRequest(BaseModel):
     addressed by the ordered pair rather than a minted edge id. Records who released it."""
 
     prerequisite_chunk_id: str
-    #: Deprecated and ignored: the hub records the authenticated caller.
-    by: str = Field(default="operator", json_schema_extra=DEPRECATED_FIELD)
 
 
 class ChunkDependencyEdgeView(WireModel):
