@@ -46,9 +46,9 @@ const blockedList = glanceListGroups([
   boardChunk({ chunk_id: 'ch_unblocked', graph_id: 'gr_1', status: 'ready', laneStatus: 'ready' }),
 ], [], [], [], [], new Map(), new Map(), new Map());
 export const Blocked: Story = { args: { list: blockedList, vitals: glanceVitals([], blockedList) } };
-const longBlockerList = { ...empty, ready: [{ ...blockedList.ready[0], blocked: { label: 'a-very-long-blocker-reference-that-exceeds-a-phone-width', title: 'a-very-long-blocker-reference-that-exceeds-a-phone-width' } }] };
+const longBlockerList = { ...empty, ready: [{ ...blockedList.ready[0], blocked: { label: 'a-very-long-blocker-reference-that-exceeds-a-phone-width', title: 'a-very-long-blocker-reference-that-exceeds-a-phone-width', counted: false, state: 'running' } }] };
 export const LongBlocker: Story = { args: { list: longBlockerList, vitals: glanceVitals([], longBlockerList) } };
-const emptyBlockerList = { ...empty, ready: [{ ...blockedList.ready[0], blocked: { label: '', title: '' } }] };
+const emptyBlockerList = { ...empty, ready: [{ ...blockedList.ready[0], blocked: { label: '', title: '', counted: false, state: null } }] };
 export const EmptyBlocker: Story = { args: { list: emptyBlockerList, vitals: glanceVitals([], emptyBlockerList) } };
 
 const urgencyProviders = applicationConfig({ providers: [provideTanStackQuery(new QueryClient()), { provide: TenantContext, useValue: { current: signal(null) } }] });
