@@ -263,8 +263,21 @@ class ReportTest:
     results: tuple[dict[str, object], ...]
 
 
+def _anchored_root(root_dir: Path, tests_dir: Path) -> Path:
+    """The report's rootDir re-anchored under ``tests_dir``.
+
+    A report written on another machine (a CI runner) carries that machine's absolute rootDir, which says nothing
+    about where the tests folder sits here; its path from the tests folder's own name down is the same on every machine.
+    """
+    if root_dir.is_relative_to(tests_dir) or tests_dir.name not in root_dir.parts:
+        return root_dir
+    parts = root_dir.parts
+    below = parts[len(parts) - parts[::-1].index(tests_dir.name) :]
+    return tests_dir.joinpath(*below)
+
+
 def report_tests(report: Mapping[str, object], tests_dir: Path = TESTS_DIR) -> list[ReportTest]:
-    root_dir = Path(cast(dict[str, str], report["config"])["rootDir"])
+    root_dir = _anchored_root(Path(cast(dict[str, str], report["config"])["rootDir"]), tests_dir)
     tests: list[ReportTest] = []
     seen: dict[str, int] = {}
 

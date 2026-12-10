@@ -28,6 +28,7 @@ from tests.support.shard_weights import (
     plan_playwright,
     playwright_list_lines,
     refresh,
+    report_tests,
     unclassified_jobs,
 )
 
@@ -148,6 +149,16 @@ def _playwright_report(tests_dir: Path) -> dict[str, object]:
             }
         ],
     }
+
+
+def test_a_report_from_another_machine_keys_its_tests_as_a_local_one_does(tmp_path: Path) -> None:
+    local = _playwright_report(tmp_path / "tests")
+    foreign = _playwright_report(Path("/home/runner/work/blizzard/blizzard/blizzard/tests"))
+
+    keys = {test.identity for test in report_tests(foreign, tmp_path / "tests")}
+
+    assert keys == {test.identity for test in report_tests(local, tmp_path / "tests")}
+    assert not any(".." in key for key in keys)
 
 
 def _evidence(tmp_path: Path) -> Path:
