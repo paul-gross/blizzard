@@ -31,7 +31,6 @@ test('live agents and name edits reach the next registration and local capacity'
   expect(local.bindings.map((binding) => binding.agents)).toEqual(capacities.bindings.map((binding) => binding.agents));
   expect(capacities.bindings.length).toBeGreaterThan(0);
   expect(capacities.bindings.every((binding) => binding.agents === 3)).toBe(true);
-  expect((view.body.bindings as { agents: number }[]).every((binding) => binding.agents === 3)).toBe(true);
   // The first held worker remains in place while the newly available slot admits another.
   await seededLeaseWithWorker(mockHub, host, workerCheckpoint);
   expect((await runner.status()).body.capacities.used).toBe(2);
@@ -69,7 +68,7 @@ test('test_the_hub_reads_back_a_runners_bindings_and_subscription_beside_its_reg
     workspace_id: string;
     env_capacity: number;
     projects: { entry: string }[];
-    bindings: { project: string; workspace_id: string; agents: number }[];
+    bindings: { project: string; workspace_id: string }[];
     agents: number;
     subscription: string | null;
     subscription_unrostered: boolean;
@@ -78,9 +77,9 @@ test('test_the_hub_reads_back_a_runners_bindings_and_subscription_beside_its_reg
   expect(runner.workspace_id).toBe(WORKSPACE);
   expect(runner.env_capacity).toBe(4);
   expect(runner.projects.map((project) => project.entry)).toEqual(['default', 'web']);
-  expect(runner.bindings.map((binding) => [binding.project, binding.workspace_id, binding.agents])).toEqual([
-    ['default', WORKSPACE, 2],
-    ['web', WORKSPACE, 2],
+  expect(runner.bindings.map((binding) => [binding.project, binding.workspace_id])).toEqual([
+    ['default', WORKSPACE],
+    ['web', WORKSPACE],
   ]);
   expect(runner.agents).toBe(2);
   expect([runner.subscription, runner.subscription_unrostered]).toEqual(['anthropic', false]);

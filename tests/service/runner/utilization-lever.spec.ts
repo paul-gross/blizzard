@@ -45,7 +45,7 @@ async function leasesOn(host: RunnerHost, chunkId: string, node: string) {
 async function levers(mockHub: MockHub, host: RunnerHost): Promise<string[]> {
   const view = await mockHub.fleetOf(host, RUNNER).get(`/api/fleet/runners/${host.runners[RUNNER]!.id}`);
   expect(view.status).toBe(200);
-  return (view.body as { declining: { lever: string }[] }).declining.map((reason) => reason.lever);
+  return (view.body as { declining: { lever_kind: string }[] }).declining.map((reason) => reason.lever_kind);
 }
 
 async function chunkNode(mockHub: MockHub, host: RunnerHost, chunkId: string): Promise<string> {

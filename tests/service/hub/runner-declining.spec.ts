@@ -15,7 +15,7 @@ test('test_a_hub_shows_the_reasons_a_runner_reports_and_nothing_from_one_that_pr
     expect(registered.status).toBe(201);
   };
   /** The reasons the operator registry shows the runner declining on. */
-  const held = async (): Promise<{ lever: string; subscription: string | null; until: string | null }[]> => {
+  const held = async (): Promise<{ lever_kind: string; subscription: string | null; until: string | null }[]> => {
     const registry = await api.get(`/api/runners/${runner.runnerId}`);
     expect(registry.status).toBe(200);
     return registry.body.declining;
@@ -25,13 +25,13 @@ test('test_a_hub_shows_the_reasons_a_runner_reports_and_nothing_from_one_that_pr
   expect(await held()).toEqual([]);
 
   await register({ declining: [FLOOR, PACE] });
-  expect((await held()).map((reason) => [reason.lever, reason.subscription, reason.until])).toEqual([
+  expect((await held()).map((reason) => [reason.lever_kind, reason.subscription, reason.until])).toEqual([
     ['floor', 'anthropic', '2026-10-22T14:00:00+00:00'],
     ['pace', null, null],
   ]);
 
   await register({ declining: [PACE] });
-  expect((await held()).map((reason) => reason.lever)).toEqual(['pace']);
+  expect((await held()).map((reason) => reason.lever_kind)).toEqual(['pace']);
 
   await register();
   expect(await held()).toEqual([]);

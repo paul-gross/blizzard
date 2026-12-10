@@ -68,7 +68,7 @@ test('test_a_host_with_a_token_reports_itself_and_records_its_identity', async (
   for (const runner of Object.values(host.runners)) {
     await host.step(runner.name);
     const own = (await mockHub.runner(tokenFor(host.dir, `BZ_HUB_TOKEN_${runner.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`), runner.id)).body;
-    expect(own.bindings).toEqual([{ project: 'default', workspace_id: 'workspace-local', agents: 1, workspace_unreported: false }]);
+    expect(own.bindings).toEqual([{ project: 'default', workspace_id: 'workspace-local', workspace_unreported: false }]);
     expect(own.subscription).toBe('anthropic');
     expect(own.subscription_unrostered).toBe(false);
   }
