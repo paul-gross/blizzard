@@ -28,3 +28,31 @@ surface = "wire"
 where = "RunnerDecliningView.lever"
 reason = "response property stopped being required"
 because = "0.5's runner parses this view in its own read, fetch_runner_paused, requiring a declining lever (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230); src/blizzard/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on that route, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with a declining throttle: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:87) but the hub serves the board, so a reload brings the new release's board."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "RoutineCreateRequest.slug"
+reason = "request property became required"
+because = "v0.5.0:src/blizzard/hub/cli/routine.py:120 sends `slug` on every routine create, and the board ships no routine create (it only reads routines), so no 0.5 client sends a name-only create."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "RoutineCreateRequest.slug"
+reason = "request property dropped nullability"
+because = "v0.5.0:src/blizzard/hub/cli/routine.py:120 sends `slug` on every routine create, and the board ships no routine create (it only reads routines), so no 0.5 client sends a name-only create."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "RoutineEntry.slug"
+reason = "request property became required"
+because = "v0.5.0:src/blizzard/hub/api/config.py:822-823 exports every entry with its `slug`, the CLI's `config apply` passes the operator's file through without a model (v0.5.0:src/blizzard/hub/cli/config.py:151-160), and the name-only entry form was deprecated for removal in 0.6 by changes/0.5.0/deprecate-routine-name-as-slug.md."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "RoutineEntry.slug"
+reason = "request property dropped nullability"
+because = "v0.5.0:src/blizzard/hub/api/config.py:822-823 exports every entry with its `slug`, the CLI's `config apply` passes the operator's file through without a model (v0.5.0:src/blizzard/hub/cli/config.py:151-160), and the name-only entry form was deprecated for removal in 0.6 by changes/0.5.0/deprecate-routine-name-as-slug.md."
