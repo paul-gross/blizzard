@@ -9,6 +9,7 @@ import {
   type KitAsyncStateValue,
   type KitFact,
   KitFactList,
+  KitSectionHead,
   KitSwatch,
 } from 'fleet/kit';
 
@@ -25,7 +26,7 @@ import type { HostRunnerRow } from './host-runner-row.model';
 @Component({
   selector: 'app-host-runner-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitSwatch, RouterLink],
+  imports: [GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitSectionHead, KitSwatch, RouterLink],
   templateUrl: './host-runner-row.html',
   styleUrl: './host-runner-row.css',
 })

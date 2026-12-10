@@ -23,13 +23,15 @@
           [testid]="'projects-table-row-' + row.key"
         >
           <span class="top">
-            <span
-              class="light"
-              [style.background]="lightColor(row)"
+            <fleet-kit-beacon
+              shape="dot"
+              [active]="true"
+              blink="hold"
+              [tone]="projectLightTone(row)"
               role="img"
               [attr.aria-label]="lightLabel(row)"
               [attr.data-testid]="'projects-table-light-' + row.key"
-            ></span>
+            />
             <fleet-kit-swatch class="swatch" [color]="row.color" [attr.title]="row.color" />
             <span class="title">{{ row.name }}</span>
           </span>

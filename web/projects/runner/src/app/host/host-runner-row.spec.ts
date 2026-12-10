@@ -141,7 +141,7 @@ describe('HostRunnerRowView', () => {
     const el = await render(ROW({ held: [], state: [], heldPending: true }));
 
     expect(el.querySelector('[data-testid="host-runner-no-chunks"]')).toBeNull();
-    expect(el.querySelector('.held-hd')?.textContent?.trim()).toBe('Held chunks');
+    expect(el.querySelector('.held fleet-kit-section-head')?.textContent?.trim()).toBe('Held chunks');
     expect(el.querySelector('.held')?.textContent).toContain('LOADING');
   });
 

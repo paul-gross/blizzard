@@ -93,13 +93,6 @@
 .held fleet-kit-async-state {
   display: block;
 }
-.held-hd {
-  margin-bottom: 4px;
-  color: var(--label);
-  font-size: var(--fs-label);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
 .claims {
   display: flex;
   flex-direction: column;

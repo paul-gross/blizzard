@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { compactRef } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitSwatch, toneColor } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitBeacon, KitSwatch, type Tone } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 
 import { type ProjectRowVm, projectLightTone } from './projects.model';
@@ -13,7 +13,7 @@ import { type ProjectRowVm, projectLightTone } from './projects.model';
 @Component({
   selector: 'app-projects-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch],
+  imports: [KitAsyncState, KitBadge, KitBeacon, KitSelectList, KitSelectRow, KitSwatch],
   templateUrl: './projects-table.html',
   styleUrl: './projects-table.css',
 })
@@ -29,9 +29,9 @@ export class ProjectsTable {
     return row.needs !== null ? 'missing wiring' : 'not yet judged';
   }
 
-  /** The light's color, from the tone its row's wiring earns. */
-  protected lightColor(row: ProjectRowVm): string {
-    return toneColor(projectLightTone(row));
+  /** The light's tone, from its row's wiring, behind a method so the template calls it bound. */
+  protected projectLightTone(row: ProjectRowVm): Tone {
+    return projectLightTone(row);
   }
 
   /** The short form of the row's id, behind a method so the template calls it bound. */
