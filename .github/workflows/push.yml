@@ -9,7 +9,7 @@
 # it: neither needs the gate's result, and waiting on it put both on the run's longest path. Only
 # `dev-image` publishes, and it waits on every proof; a red run's wheel is never a dogfood build.
 #
-# The rest of the suite (ui, journey, the two smokes) is the pull request's gate, `full_suite` in
+# The rest of the suite (ui, journey, the shell sweep, the two smokes) is the pull request's gate, `full_suite` in
 # upper-tiers.yml, and the `edge` channel is not held behind it. `master` is protected, so every
 # commit here came through a pull request — the whole suite, or on a `hotfix/` pull request the
 # lint-class checks alone, whose skipped tiers next run on a later pull request or release tag.

@@ -391,99 +391,363 @@
  *     only `transform`, on a layer its bar clips.
  */
 
-const { spawnSync } = require('node:child_process');
-const { readdirSync } = require('node:fs');
-const { join, relative, sep } = require('node:path');
+const { spawnSync } = require("node:child_process");
+const { readdirSync } = require("node:fs");
+const { join, relative, sep } = require("node:path");
 
 const SWEEPS = [
-  { project: 'hub', spec: 'projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/app-nav-menu.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/side-nav.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/mobile-titlebar.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/chunk/chunk-page-layout.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/chunk/chunk-artifacts-tab-layout.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/glance/glance-view.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/shell/nav/app-header.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/app-panel-mobile.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/app-panel-layout.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/rail/hub-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/runners/runner-view.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/runners/host-detail.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/runners/runner-instance-detail.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/runners/fleet-page.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/awaiting-human/chunk-awaiting-human.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/core/identity/session-recovery-view.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/shell/nav/app-nav.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/host/host-page.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/chunk/chunk-page-runner-layout.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/events/events-scroll.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/hover-tint.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-dock.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/new-hub-item/new-hub-item.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/questions-gates.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-detail.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-diagram.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/routines/routine-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/settings/members/members-list.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/settings/hub-settings/hub-setting-field.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/settings/account/account-view.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-skeleton.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-link-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/garden-runs.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/findings/finding-fact-timeline.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/findings/finding-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/routines/gardening-routines-page.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-dialog.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/core/kit-swatch.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tabs.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-accordion-section.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select-list.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select-row.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-combobox.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/runs/gardening-run-dialog.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/proposals/gardening-proposals-page.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/proposals/gardening-proposal-pass-dialog.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/proposals/gardening-proposal-accept-dialog.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/findings/gardening-findings-triage.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/findings/triage/gardening-finding-triage-dialog.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/gardening-page-grids.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/findings/gardening-findings-filters.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-card/board-card-rows.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-card/board-card-cost.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-card/board-card-selected.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-shell/board-column.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-list/board-list.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/board-shell/board-shell.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/core/chunk-detail-header/chunk-detail-header.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/chunk-dock/chunk-delivery.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/delivery/delivery-layout.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/machine-detail-header.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-artifact-structured.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-explorer-list.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-session-table.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-detail-header.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-master-detail.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/transcripts/chunk-transcripts-provenance.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/shell/mobile-chrome/mobile-tab-bar.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-timeline-provenance.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-timeline-forensics.shell-sweep.spec.ts' },
-  { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/chunk-detail-view-provenance.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/core/auth/tenant-picker.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/chip-pointer.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/garden/gardening-page.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/board/tracks/step-drawer-view.shell-sweep.spec.ts' },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/shell/nav/app-nav-menu.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/shell/nav/side-nav.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/shell/nav/mobile-titlebar.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/chunk/chunk-page-layout.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/chunk/chunk-artifacts-tab-layout.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/glance/glance-view.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/shell/nav/app-header.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/app-panel-mobile.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/app-panel-layout.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/rail/hub-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/runners/runner-view.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/runners/host-detail.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/runners/runner-instance-detail.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/runners/fleet-page.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/chunk/awaiting-human/chunk-awaiting-human.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/core/identity/session-recovery-view.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/shell/nav/app-nav.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/host/host-page.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/chunk/chunk-page-runner-layout.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/events/events-scroll.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/hover-tint.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-dock.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/new-hub-item/new-hub-item.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/questions-gates.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/graphs/graph-detail.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/graphs/graph-diagram.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/routines/routine-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/settings/members/members-list.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/settings/hub-settings/hub-setting-field.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/settings/account/account-view.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-skeleton.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/projects/project-link-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/garden-runs.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/findings/finding-fact-timeline.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/findings/finding-panel.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/routines/gardening-routines-page.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/core/kit-swatch.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-select.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-tabs.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-accordion-section.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-select-list.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-select-row.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-combobox.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/runs/gardening-run-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/proposals/gardening-proposals-page.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/proposals/gardening-proposal-pass-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/proposals/gardening-proposal-accept-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/findings/gardening-findings-triage.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/findings/triage/gardening-finding-triage-dialog.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/gardening-page-grids.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/findings/gardening-findings-filters.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-card/board-card-rows.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-card/board-card-cost.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-card/board-card-selected.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-shell/board-column.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-list/board-list.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/board-shell/board-shell.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/core/chunk-detail-header/chunk-detail-header.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/chunk-dock/chunk-delivery.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/delivery/delivery-layout.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/chunk-dock/machine-detail-header.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/chunk/chunk-detail/chunk-artifact-structured.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/graphs/graph-explorer-list.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/graphs/graph-session-table.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/graphs/graph-detail-header.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/kit/kit-master-detail.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/transcripts/chunk-transcripts-provenance.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/shell/mobile-chrome/mobile-tab-bar.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/chunk/chunk-detail/chunk-timeline-provenance.shell-sweep.spec.ts",
+  },
+  {
+    project: "fleet",
+    spec: "projects/fleet/src/lib/chunk/chunk-detail/chunk-timeline-forensics.shell-sweep.spec.ts",
+  },
+  {
+    project: "runner",
+    spec: "projects/runner/src/app/board/chunk-dock/chunk-detail-view-provenance.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/core/auth/tenant-picker.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/setup/projects/chip-pointer.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/garden/gardening-page.shell-sweep.spec.ts",
+  },
+  {
+    project: "hub",
+    spec: "projects/hub/src/app/board/tracks/step-drawer-view.shell-sweep.spec.ts",
+  },
 ];
 
 /** Every `*.shell-sweep.spec.ts` under `projects/`, repo-relative and POSIX-separated.
@@ -493,10 +757,15 @@ const SWEEPS = [
 function specsOnDisk(dir, found = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === '__screenshots__') continue;
+      if (entry.name === "node_modules" || entry.name === "__screenshots__")
+        continue;
       specsOnDisk(join(dir, entry.name), found);
-    } else if (entry.name.endsWith('.shell-sweep.spec.ts')) {
-      found.push(relative(__dirname + '/..', join(dir, entry.name)).split(sep).join('/'));
+    } else if (entry.name.endsWith(".shell-sweep.spec.ts")) {
+      found.push(
+        relative(__dirname + "/..", join(dir, entry.name))
+          .split(sep)
+          .join("/"),
+      );
     }
   }
   return found;
@@ -508,13 +777,17 @@ function specsOnDisk(dir, found = []) {
  * exactly as long as nobody notices. A roster entry with no file is the same failure
  * read from the other end. Both fail here, before any browser starts. */
 function checkRoster() {
-  const onDisk = new Set(specsOnDisk(join(__dirname, '..', 'projects')));
+  const onDisk = new Set(specsOnDisk(join(__dirname, "..", "projects")));
   const registered = new Set(SWEEPS.map((s) => s.spec));
   const unregistered = [...onDisk].filter((s) => !registered.has(s)).sort();
   const dangling = [...registered].filter((s) => !onDisk.has(s)).sort();
 
-  for (const spec of unregistered) console.error(`shell-sweep: ${spec} is on disk but not in SWEEPS — nothing runs it.`);
-  for (const spec of dangling) console.error(`shell-sweep: ${spec} is in SWEEPS but not on disk.`);
+  for (const spec of unregistered)
+    console.error(
+      `shell-sweep: ${spec} is on disk but not in SWEEPS — nothing runs it.`,
+    );
+  for (const spec of dangling)
+    console.error(`shell-sweep: ${spec} is in SWEEPS but not on disk.`);
   return unregistered.length === 0 && dangling.length === 0;
 }
 
@@ -524,9 +797,16 @@ function checkRoster() {
 function runProject(project, specs) {
   console.log(`\nshell-sweep: ${project} (${specs.length} specs)\n`);
   const result = spawnSync(
-    'npx',
-    ['ng', 'test', project, '--browsers=ChromiumHeadless', '--watch=false', ...specs.map((spec) => `--include=${spec}`)],
-    { stdio: 'inherit', shell: process.platform === 'win32' },
+    "npx",
+    [
+      "ng",
+      "test",
+      project,
+      "--browsers=ChromiumHeadless",
+      "--watch=false",
+      ...specs.map((spec) => `--include=${spec}`),
+    ],
+    { stdio: "inherit", shell: process.platform === "win32" },
   );
   return result.status === 0;
 }
@@ -543,22 +823,29 @@ function byProject() {
 
 function main() {
   if (!checkRoster()) {
-    console.error('\nshell-sweep: FAILED — roster and disk disagree (see above)\n');
+    console.error(
+      "\nshell-sweep: FAILED — roster and disk disagree (see above)\n",
+    );
     process.exitCode = 1;
     return;
   }
 
   // Every project runs even after another fails, so one run reports every red project.
-  const results = [...byProject()].map(([project, specs]) => ({ project, ok: runProject(project, specs) }));
+  const results = [...byProject()].map(([project, specs]) => ({
+    project,
+    ok: runProject(project, specs),
+  }));
   const failed = results.filter((r) => !r.ok);
 
   if (failed.length > 0) {
-    console.error(`\nshell-sweep: FAILED — ${failed.map((f) => f.project).join(', ')}\n`);
+    console.error(
+      `\nshell-sweep: FAILED — ${failed.map((f) => f.project).join(", ")}\n`,
+    );
     process.exitCode = 1;
     return;
   }
 
-  console.log('\nshell-sweep: all specs clean.\n');
+  console.log("\nshell-sweep: all specs clean.\n");
 }
 
 main();

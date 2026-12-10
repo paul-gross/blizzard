@@ -217,14 +217,15 @@ shard 1 ran 134s against 76–98s; with 115 coarsely weighted tests, rounding an
 [`.github/workflows/upper-tiers.yml`](../.github/workflows/upper-tiers.yml) is reusable (`workflow_call`) and runs the
 service tier (`blizzard:service-test`) and the kill-9 crash sweep (`blizzard:crash-sweep`) over a two-repo checkout of
 `blizzard` + `blizzard-mock`; `pr.yml`, `push.yml` and `release.yml` all call it. Three inputs choose the shape. With
-`full_suite: true` it also runs the UI tier (`blizzard:ui`), the acceptance journey (`blizzard:journey`), and the hub
-image and reference compose smokes (`blizzard:image-smoke`, `blizzard:compose-smoke`) as parallel jobs;
-`crash_sweep_ci: "1"` runs the sweep's bounded profile and an empty value the full one. `pr.yml` and `release.yml` pass
-`full_suite: true` and the full sweep; `push.yml` keeps the service tier and the bounded sweep, since the `edge` channel
-is not held behind the full suite. `lint_only: true`, which only `pr.yml` sets, on the hotfix lane below, skips every
-tier. The two smokes build their own wheel and need only docker, compose v2, node and uv, not the mock. A leading
-`mock-ref` job resolves the mock once, and every tier checks out that commit. The resolution — which mock tag or branch
-a tag run, a release-line pull request, and a `master` run each prove against, and when it fails — is owned by
+`full_suite: true` it also runs the UI tier (`blizzard:ui`), the acceptance journey (`blizzard:journey`), the
+real-browser shell sweep (`web:shell-sweep`), and the hub image and reference compose smokes (`blizzard:image-smoke`,
+`blizzard:compose-smoke`) as parallel jobs; `crash_sweep_ci: "1"` runs the sweep's bounded profile and an empty value
+the full one. `pr.yml` and `release.yml` pass `full_suite: true` and the full sweep; `push.yml` keeps the service tier
+and the bounded sweep, since the `edge` channel is not held behind the full suite. `lint_only: true`, which only
+`pr.yml` sets, on the hotfix lane below, skips every tier. The two smokes build their own wheel and need only docker,
+compose v2, node and uv, not the mock; the shell sweep needs only node and Chromium. A leading `mock-ref` job resolves
+the mock once, and every tier checks out that commit. The resolution — which mock tag or branch a tag run, a
+release-line pull request, and a `master` run each prove against, and when it fails — is owned by
 [`.github/actions/resolve-mock-ref/`](../.github/actions/resolve-mock-ref/action.yml) and its script, which
 `release.yml`'s tier jobs resolve through too. The tiers are winter-free: their runners use the built-in `basic`
 provider over a fixture of bare `file://` origins, minted with no winter source. Every checkout in a job that runs tests
@@ -236,14 +237,14 @@ revision is more than 30 days old report as skips in `uv run pytest -n auto`; se
 
 Locally the mock-backed tiers need the sibling `blizzard-mock` worktree provisioned (`winter provision <env>`). One task
 reproduces the unconditional pull-request tiers: `mise run gate-full` (`blizzard:gate-full`) runs the merge gate, then
-`service-test`, the full `crash-sweep`, `ui`, `journey`, `image-smoke` and `compose-smoke` serially, since the smokes
-bind fixed ports. A red tier does not stop the later ones; it ends with a per-tier verdict and exits non-zero on any
-red. Run the conditional checks separately when applicable: `mise run store-baseline` for store revisions and
-`mise run rehearsal` for a release cut (both need `gh` and Postgres).
+`service-test`, the full `crash-sweep`, `ui`, `journey`, `image-smoke`, `compose-smoke` and `web-shell-sweep` serially,
+since the smokes bind fixed ports. A red tier does not stop the later ones; it ends with a per-tier verdict and exits
+non-zero on any red. Run the conditional checks separately when applicable: `mise run store-baseline` for store
+revisions and `mise run rehearsal` for a release cut (both need `gh` and Postgres).
 
 Individual commands include `mise run service-test` (`BLIZZARD_SERVICE=1 uv run pytest -n auto tests/service/`) and
-`mise run crash-sweep-ci` for the bounded profile `push.yml` runs. The `ui`, `journey`, `image-smoke` and
-`compose-smoke` tasks can also run alone.
+`mise run crash-sweep-ci` for the bounded profile `push.yml` runs. The `ui`, `journey`, `image-smoke`, `compose-smoke`
+and `web-shell-sweep` tasks can also run alone.
 
 The service tier's Playwright half requires the pinned `otelcol-contrib` for its collector trace tests. Run it locally
 with
@@ -398,12 +399,12 @@ Locally, set `BLIZZARD_UOW_POSTGRES_URL` to a Postgres server whose user may cre
 
 [`.github/workflows/pr.yml`](../.github/workflows/pr.yml) (PR to `master` or `release/**`) runs the gate plus the whole
 suite as parallel real gate jobs, except on the hotfix lane below: the service tier, the full crash sweep, ui, the
-journey and the two smokes, and on a release cut the upgrade rehearsal. A pull request into a release branch also runs
-`line-provenance`, which has [`scripts/check-line-provenance.sh`](../scripts/check-line-provenance.sh) fail any commit
-the pull request adds that is not a cherry-pick of a commit on `master`, a `Line-only:` commit, or a `Release-Cut:`
-commit. A push to a release branch runs nothing: `push.yml` is `master`'s alone. A pull request that changes a store's
-`versions/` directory also runs the store baseline proof. Two workflows run on a schedule and never on a pull request or
-a `master` push: `isolation-cross-check` weekly, and `postgres-uow-concurrency` daily.
+journey, the shell sweep and the two smokes, and on a release cut the upgrade rehearsal. A pull request into a release
+branch also runs `line-provenance`, which has [`scripts/check-line-provenance.sh`](../scripts/check-line-provenance.sh)
+fail any commit the pull request adds that is not a cherry-pick of a commit on `master`, a `Line-only:` commit, or a
+`Release-Cut:` commit. A push to a release branch runs nothing: `push.yml` is `master`'s alone. A pull request that
+changes a store's `versions/` directory also runs the store baseline proof. Two workflows run on a schedule and never on
+a pull request or a `master` push: `isolation-cross-check` weekly, and `postgres-uow-concurrency` daily.
 
 A pull request into `master` from a `hotfix/` branch of this repository — never a fork — is the operator's fast lane.
 `pr.yml` sets `gate.yml` and `upper-tiers.yml`'s `lint_only` input, so of their jobs only
@@ -452,8 +453,8 @@ no candidate to borrow from, so it runs the full suite; a candidate never borrow
 `actions: read`, with `contents: read` and nothing else. `wheel` checks out full history so `check-version-tag.sh` can
 hold the commit to `origin/release/X.Y`. Unless the proof is borrowed, the run executes the full suite — gate, the
 `compat` backstop, and `upper-tiers` called with `full_suite: true` and the **full** crash sweep (service tier, crash
-sweep, ui, journey and the two smokes) — builds the wheel once in `wheel`, rehearses the upgrade to it on an `-rc.` tag
-alone, proves the store baseline on a candidate or patch tag, then runs three jobs. `flag-lifecycle`
+sweep, ui, journey, the shell sweep and the two smokes) — builds the wheel once in `wheel`, rehearses the upgrade to it
+on an `-rc.` tag alone, proves the store baseline on a candidate or patch tag, then runs three jobs. `flag-lifecycle`
 (`release / flag lifecycle`) runs `blizzard-flag-lifecycle tag` with full history before any build, on every tag — a
 stable tag's borrowed-proof run included, which skips `gate` — and `build` waits on it. `compat`
 (`release / compatibility against supported releases`) runs `blizzard-compat --tag <version>` before any build: it
