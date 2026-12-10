@@ -30,6 +30,7 @@ from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_free_runner import store_less_host_free
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
@@ -144,9 +145,9 @@ def test_invocation_usage_is_chunk_filtered_paged_and_attributed(tmp_path: Path)
 def _hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
     """A served host root over one runner ``rn_one`` that has recorded one invocation of ``ch_1``."""
     monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-one")
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
+    seal_runner_token(tmp_path, db_url, _RUNNER, "tok-one")
     HostLayout(tmp_path).config_path.write_text(
         f'db_url = "{db_url}"\nhub_url = "http://127.0.0.1:9"\nhost_token = "tok-host"\n\n'
         '[[workspace]]\nid = "workspace-local"\n\n'

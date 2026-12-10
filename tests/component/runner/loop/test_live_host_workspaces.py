@@ -104,12 +104,9 @@ def providers(monkeypatch: pytest.MonkeyPatch) -> _Providers:
     return built
 
 
-def _host(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers, *, top: str = "", runner: str = ""
-) -> Generator[_Host]:
+def _host(tmp_path: Path, providers: _Providers, *, top: str = "", runner: str = "") -> Generator[_Host]:
     with seeded_host(
         tmp_path,
-        monkeypatch,
         top=top,
         workspace=f'root = "{tmp_path / "home"}"',
         runner=runner,
@@ -120,7 +117,7 @@ def _host(
 
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers) -> Generator[_Host]:
-    yield from _host(tmp_path, monkeypatch, providers)
+    yield from _host(tmp_path, providers)
 
 
 def _edit(service: HostRecordService, key: str, **sets: object) -> None:
@@ -283,7 +280,7 @@ def test_a_workspace_retired_before_boot_is_retired_before_any_runner_opens(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
     migrated_store_at(f"sqlite:///{tmp_path / 'runner.db'}")  # a boot reconciles only a store at head
-    for host in _host(tmp_path, monkeypatch, providers):
+    for host in _host(tmp_path, providers):
         service = host.records(RecordKind.WORKSPACE)
         service.create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
         _retire(service, "ws-b")
@@ -301,7 +298,7 @@ def test_a_workspace_retired_before_boot_is_retired_before_any_runner_opens(
 def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_binding_claims_and_the_held_chunk_finishes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
-    for host in _host(tmp_path, monkeypatch, providers, top=f'[[workspace]]\nid = "ws-b"\nroot = "{tmp_path / "b"}"'):
+    for host in _host(tmp_path, providers, top=f'[[workspace]]\nid = "ws-b"\nroot = "{tmp_path / "b"}"'):
         runner = host_runners(host.process)[0]
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
@@ -385,7 +382,7 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
     runner = 'subscription = "team"\n[runner.throttle.pace]\n'
-    for host in _host(tmp_path, monkeypatch, providers, top=_SUBSCRIPTION, runner=runner):
+    for host in _host(tmp_path, providers, top=_SUBSCRIPTION, runner=runner):
         ctx = host.context()
         assert ctx.config.subscription == "team" and [s.slug for s in ctx.subscriptions] == ["team"]
         # Unsampled, its pace says no.
@@ -426,7 +423,7 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
 def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
-    for host in _host(tmp_path, monkeypatch, providers, top=_SUBSCRIPTION):
+    for host in _host(tmp_path, providers, top=_SUBSCRIPTION):
         old_tick = host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current()
         old_subscriptions = host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions()
         _retire(host.records(RecordKind.SUBSCRIPTION), "team")

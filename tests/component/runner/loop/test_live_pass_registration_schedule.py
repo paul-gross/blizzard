@@ -23,6 +23,7 @@ from tests.support.composed_host import build_host_process, host_runners, runner
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
@@ -30,7 +31,6 @@ from tests.support.runner_fakes import make_store
 def test_live_schedule_hours_gates_and_subscription_reach_consumers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(
         tmp_path,
@@ -43,6 +43,7 @@ provider = "other"
     )
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )

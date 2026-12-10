@@ -36,7 +36,7 @@ from tests.support.composed_host import build_host_process, host_runners, runner
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at, runner_store_errors
 from tests.support.runner_mint import new_mint
@@ -53,11 +53,11 @@ from tests.support.status_settings import fixed_status_settings
 def test_legacy_seed_is_durable_and_canonical_edits_override_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy: str, canonical: str, value: str, edited: str
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner=legacy + "\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -98,11 +98,11 @@ def test_legacy_seed_is_durable_and_canonical_edits_override_it(
 
 
 def test_live_settings_rebuild_and_failed_prompt_retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -151,11 +151,11 @@ def test_live_settings_rebuild_and_failed_prompt_retry(tmp_path: Path, monkeypat
 def test_snapshot_resolution_failure_reports_revision_and_recovers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -195,11 +195,11 @@ def test_snapshot_resolution_failure_reports_revision_and_recovers(
 def test_recovery_read_failure_keeps_context_and_set_atomic(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -248,7 +248,6 @@ def test_recovery_read_failure_keeps_context_and_set_atomic(
 def test_disabled_session_recovers_when_binary_becomes_available(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, initial: str | None
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     binary = tmp_path / "opencode"
     if initial is not None:
         binary.write_text(f"#!/bin/sh\necho {initial}\n")
@@ -261,6 +260,7 @@ def test_disabled_session_recovers_when_binary_becomes_available(
     )
     host = load_host_config(tmp_path)
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     base = make_store(url, TEST_RUNNER_ID)
     now = datetime.now(UTC)
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -307,7 +307,6 @@ def test_disabled_session_recovers_when_binary_becomes_available(
 
 
 def test_ready_startup_reads_once_even_with_recursive_recovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     binary = tmp_path / "opencode"
     binary.write_text("#!/bin/sh\necho 2.1.0\n")
     binary.chmod(0o755)
@@ -319,6 +318,7 @@ def test_ready_startup_reads_once_even_with_recursive_recovery(tmp_path: Path, m
     )
     host = load_host_config(tmp_path)
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     base = make_store(url, TEST_RUNNER_ID)
     now = datetime.now(UTC)
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -355,7 +355,6 @@ def test_ready_startup_reads_once_even_with_recursive_recovery(tmp_path: Path, m
 def test_changed_harness_key_shares_one_lease_read_with_reattachment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     binary = tmp_path / "opencode"
     binary.write_text("#!/bin/sh\necho 2.1.0\n")
     binary.chmod(0o755)
@@ -367,6 +366,7 @@ def test_changed_harness_key_shares_one_lease_read_with_reattachment(
     )
     host = load_host_config(tmp_path)
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     base = make_store(url, TEST_RUNNER_ID)
     now = datetime.now(UTC)
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -426,7 +426,6 @@ def test_changed_harness_key_shares_one_lease_read_with_reattachment(
 def test_recovery_retry_preserves_enabled_opencode_version_hold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     opencode = tmp_path / "opencode"
     opencode.write_text("#!/bin/sh\necho 2.1.0\n")
     opencode.chmod(0o755)
@@ -440,6 +439,7 @@ def test_recovery_retry_preserves_enabled_opencode_version_hold(
     )
     host = load_host_config(tmp_path)
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     base = make_store(url, TEST_RUNNER_ID)
     now = datetime.now(UTC)
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -499,7 +499,6 @@ def test_recovery_retry_preserves_enabled_opencode_version_hold(
 def test_recovery_retries_unchanged_binary_version_after_transient_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, initial: str, persistent: bool, separate_chooser: bool
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     binary, answer, calls = tmp_path / "opencode", tmp_path / "version", tmp_path / "calls"
     answer.write_text(initial)
     binary.write_text(f"#!/bin/sh\necho x >> '{calls}'\ncat '{answer}'\n")
@@ -522,6 +521,7 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
     )
     host = load_host_config(tmp_path)
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     base = make_store(url, TEST_RUNNER_ID)
     now = datetime.now(UTC)
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -599,11 +599,11 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
 def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebuild(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -666,11 +666,11 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
 def test_stored_launch_settings_reach_replacement_harness_without_mutating_old_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -704,13 +704,13 @@ def test_stored_launch_settings_reach_replacement_harness_without_mutating_old_s
 def test_registration_not_a_read_seeds_and_a_later_start_preserves_unset_after_file_edit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     entry = host.runners[0]
     assert entry.own is not None
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     ready, halted = seed_runners(host, clock=SystemClock())
     assert ready and not halted and ready[0].config.agents == 3
     settings = RunnerSettingsStore(base.connections, SystemClock())
@@ -762,11 +762,11 @@ def test_registration_not_a_read_seeds_and_a_later_start_preserves_unset_after_f
 def test_an_invalid_initial_seed_is_refused_and_an_unserved_subscription_is_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner='agents = "invalid"\n')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -787,13 +787,13 @@ def test_an_invalid_initial_seed_is_refused_and_an_unserved_subscription_is_not(
 def test_seed_validates_related_authored_settings_as_one_configuration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(
         tmp_path, top=f'db_url = "{url}"', runner="[runner.throttle.budget]\nusd = 5\nwindow_hours = 12\n"
     )
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -808,8 +808,6 @@ def test_seed_validates_related_authored_settings_as_one_configuration(
 def test_stored_worker_profiles_may_diverge_without_changing_host_tools(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "test-one")
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_TWO", "test-two")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     (tmp_path / "blizzard-host.toml").write_text(
         f'db_url = "{url}"\nhost_token = "host-token"\n'
@@ -823,6 +821,7 @@ def test_stored_worker_profiles_may_diverge_without_changing_host_tools(
     for entry in host.runners:
         assert entry.id is not None
         base = make_store(url, entry.id)
+        seal_runner_token(tmp_path, url, entry.id, f"test-{entry.name}")
         RunnerIdentityStore(base.connections).record_runner_identity(
             RunnerIdentity(entry.id, entry.name, datetime.now(UTC))
         )
@@ -853,11 +852,11 @@ def _hosted(url: str) -> HostHostedRunnerStore:
 def test_an_upgraded_store_is_hosted_from_its_file_once_and_runs_as_before(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -879,11 +878,11 @@ def test_an_upgraded_store_is_hosted_from_its_file_once_and_runs_as_before(
 def test_a_retired_runners_file_entry_is_warned_about_and_not_started(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     hosted = _hosted(url)
     hosted.host([TEST_RUNNER_ID], HostingFact(actor=SEED, door=SEED, at=datetime.now(UTC)))
     hosted.append_fact(
@@ -903,11 +902,11 @@ def test_a_retired_runners_file_entry_is_warned_about_and_not_started(
 def test_a_hosted_runner_the_file_never_names_is_seeded_from_its_stored_entries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     store = make_store(url, "rn_store_only")
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     with host_hub_tokens(tmp_path, url) as tokens:
         tokens.seal_if_absent("rn_store_only", SecretValue("store-only-token"))
     now = datetime.now(UTC)

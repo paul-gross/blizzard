@@ -185,7 +185,6 @@ def test_a_token_that_cannot_move_conflicts(carries_runner: bool, offered: str, 
             offered=offered,
             held_here=held_here,
             source_variable="SRC",
-            variable="DST",
             runner_name="r",
             runner_id="rn_1",
         )
@@ -200,7 +199,6 @@ def test_a_token_that_can_move_passes(carries_runner: bool, offered: str, held_h
         offered=offered,
         held_here=held_here,
         source_variable="SRC",
-        variable="DST",
         runner_name="r",
         runner_id="rn_1",
     )

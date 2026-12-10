@@ -37,7 +37,7 @@ from blizzard.runner.stores import HostStores
 from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.runner_sign_in import SignIn, ungated
@@ -65,12 +65,12 @@ class _PresentedTokenHub:
         return TokenIdentity(runner_id=runner_id, runner_name="r-one")
 
 
-def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HostConfig:
-    """A host of one runner holding a token and one halted for holding none."""
+def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, token: str = _OLD) -> HostConfig:
+    """A host of one runner holding ``token`` and one halted for holding none."""
     monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", _OLD)
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
+    seal_runner_token(tmp_path, db_url, _RUNNER, token)
     HostLayout(tmp_path).config_path.write_text(
         f'db_url = "{db_url}"\nhub_url = "http://127.0.0.1:9"\nhost_token = "tok-host"\n\n[[workspace]]\nid = "workspace-local"\n\n'
         f'[[runner]]\nid = "{_RUNNER}"\nname = "r-one"\nprojects = []\n\n'
@@ -115,9 +115,7 @@ def _put(client: TestClient, runner_id: str, token: str) -> int:
 def test_a_replaced_token_is_taken_up_at_the_next_identity_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: IdentityState
 ) -> None:
-    config = _host(tmp_path, monkeypatch)
-    if before is IdentityState.REFUSED:
-        monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-refused")
+    config = _host(tmp_path, monkeypatch, "tok-refused" if before is IdentityState.REFUSED else _OLD)
     with _served(config) as (client, runner):
         _check(runner)
         assert runner.identity_verdict.verdict().state is before
@@ -150,8 +148,7 @@ def test_a_lost_key_leaves_the_runner_refusing_until_its_token_is_set(
 def test_the_route_refuses_unknown_retired_blank_and_never_echoes_or_logs_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    config = _host(tmp_path, monkeypatch)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-retired")
+    config = _host(tmp_path, monkeypatch, "tok-retired")
     with _served(config) as (client, runner), capture_logs() as logs:
         responses = [client.put("/api/host/runners/rn_nobody/token", json={"token": _NEW})]
         assert (responses[-1].status_code, responses[-1].json()["code"]) == (404, "runner_unknown")
@@ -203,7 +200,7 @@ def test_one_resolved_instance_serves_the_host_the_route_and_every_runner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = _host(tmp_path, monkeypatch)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_HALTED", _OLD)
+    seal_runner_token(tmp_path, config.db_url, _HALTED, _OLD)
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     opened = open_host(config, ready)

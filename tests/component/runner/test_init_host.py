@@ -35,6 +35,7 @@ from blizzard.runner.store.wiring import build_host_stores, runner_admission_sto
 from tests.support.config_inputs import STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
 from tests.support.runner_settings_store import runner_settings_store
@@ -94,12 +95,10 @@ def test_a_kept_runner_gets_its_id_and_identity_row_from_the_hubs_answer(
 ) -> None:
     root = tmp_path / "host"
     assert _init(fake_init_hub, root).exit_code == 0
-    layout = HostLayout(root)
-    layout.config_path.write_text(layout.config_path.read_text().replace('id = "rn_init1"\n', ""))
     with closing(sqlite3.connect(sqlite_store_file(load_runner_config(root).db_url))) as conn, conn:
         conn.execute("DELETE FROM runner_identity")
 
-    result = _init(fake_init_hub, root)  # the token in .env is known: the runner is kept, nothing is added
+    result = _init(fake_init_hub, root)  # the sealed token is known: the runner is kept, nothing is added
 
     assert result.exit_code == 0, result.output
     assert len(fake_init_hub.admin.added) == 1
@@ -139,9 +138,10 @@ def test_init_with_the_host_file_cleared_and_no_token_stops_naming_the_runner_th
 ) -> None:
     root = tmp_path / "host"
     assert _init(fake_init_hub, root).exit_code == 0
-    store = sqlite_store_file(load_runner_config(root).db_url)
+    db_url = load_runner_config(root).db_url
+    store = sqlite_store_file(db_url)
     HostLayout(root).config_path.unlink()
-    (root / ".env").write_text("")
+    drop_sealed_tokens(db_url)
     before = store.read_bytes()
 
     refused = _init(fake_init_hub, root)
@@ -199,7 +199,7 @@ def test_init_with_a_configured_id_and_no_token_over_an_empty_store_refuses_addi
     layout = HostLayout(root)
     with closing(sqlite3.connect(sqlite_store_file(load_runner_config(root).db_url))) as conn, conn:
         conn.execute("DELETE FROM runner_identity")
-    (root / ".env").write_text("")
+    drop_sealed_tokens(load_runner_config(root).db_url)
     before = (layout.config_path.read_bytes(), (root / ".env").read_bytes())
 
     refused = _init(fake_init_hub, root)
@@ -282,15 +282,15 @@ def test_init_holding_another_runners_token_with_a_readd_that_set_nothing_aside_
     assert _identity_rows(root) == [("rn_init1", "runner-local")]
 
 
-def test_init_re_run_after_a_crash_between_the_token_and_the_id_completes_the_id_under_a_readd(
+def test_init_re_run_after_a_crash_between_the_sealed_rows_and_the_id_completes_the_id_under_a_readd(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
+    """A re-add seals the new runner's token beside its identity row, then writes its id: a crash between the two
+    leaves the stale id, which the rerun replaces through the runner the store names."""
     root = tmp_path / "host"
     assert _init(fake_init_hub, root).exit_code == 0
     layout = HostLayout(root)
     layout.config_path.write_text(layout.config_path.read_text().replace('id = "rn_init1"', 'id = "rn_stale"'))
-    with closing(sqlite3.connect(sqlite_store_file(load_runner_config(root).db_url))) as conn, conn:
-        conn.execute("DELETE FROM runner_identity")  # the store the re-add set aside, migrated fresh
 
     rerun = _init(fake_init_hub, root, "--allow-readd")
 
@@ -375,7 +375,7 @@ def test_init_keeps_the_host_a_process_environment_host_token_names_and_writes_n
     assert result.exit_code == 0, result.output
     assert len(fake_init_hub.admin.hosts) == 1
     assert fake_init_hub.admin.held == {held.host_id: ["rn_init1"]}
-    assert HOST_TOKEN_VARIABLE not in _env(root)
+    assert not (root / ENV_FILENAME).exists()
     assert f"host enrolled ({held.host_id})" in result.output and "keeps its token" in result.output
 
 

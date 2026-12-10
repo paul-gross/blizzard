@@ -20,6 +20,7 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.runtime import Runtime, SetAsideStore, sqlite_store_file
 from blizzard.runner.store import wiring as store_wiring
 from tests.support.config_inputs import load_host_config
+from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 
 _HUB = "http://hub.test:8421"
@@ -39,9 +40,10 @@ def test_a_readd_setting_the_store_aside_after_a_root_read_it_records_the_identi
 ) -> None:
     root = tmp_path / "host"
     assert _init(fake_init_hub, root).exit_code == 0
-    store = sqlite_store_file(load_host_config(root).db_url)
+    db_url = load_host_config(root).db_url
+    store = sqlite_store_file(db_url)
     HostLayout(root).config_path.unlink()
-    (root / ".env").write_text("")
+    drop_sealed_tokens(db_url)
     events: list[str] = []
     original_open = store_wiring.open_engine
     original_reset = Runtime.reset_store

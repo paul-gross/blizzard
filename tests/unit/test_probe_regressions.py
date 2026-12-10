@@ -54,14 +54,13 @@ def test_runner_probe_registers_fresh_identity_before_init(tmp_path: Path, monke
     def init(command: list[str], *, env: dict[str, str], check: bool, capture_output: bool) -> None:
         assert command[3:5] == ["runner", "init"]
         assert check and capture_output
-        assert "BZ_HOST_TOKEN" not in env and "BZ_HUB_TOKEN_RUNNER_LOCAL" not in env
+        assert "BZ_HOST_TOKEN" not in env
         root = Path(command[5])
         config = tomllib.loads((root / "blizzard-host.toml").read_text())
         name: str = config["runner"][0]["name"]
         assert name != "runner-local" and name not in names
         names.append(name)
-        token_key = "BZ_HUB_TOKEN_" + name.upper().replace("-", "_")
-        (root / ".env").write_text(f"BZ_HOST_TOKEN=host-token\n{token_key}=runner-token\n")
+        (root / ".env").write_text("BZ_HOST_TOKEN=host-token\n")
 
     monkeypatch.setattr(subprocess, "run", init)
     for index in range(2):
@@ -70,7 +69,6 @@ def test_runner_probe_registers_fresh_identity_before_init(tmp_path: Path, monke
         env = {
             "BZ_HUB_URL": "http://localhost:1234",
             "BZ_HOST_TOKEN": "standing",
-            "BZ_HUB_TOKEN_RUNNER_LOCAL": "standing",
             "BZ_WORKSPACE_ROOT": "/ws",
             "BZ_WORKSPACE_ENVS": "e1, e2",
         }
@@ -81,9 +79,7 @@ def test_runner_probe_registers_fresh_identity_before_init(tmp_path: Path, monke
         assert config["workspace"] == [
             {"id": "workspace-local", "provider": "winter", "root": "/ws", "envs": ["e1", "e2"]}
         ]
-        assert (root / ".env").read_text() == (
-            f"BZ_HOST_TOKEN=host-token\nBZ_HUB_TOKEN_{names[-1].upper().replace('-', '_')}=runner-token\n"
-        )
+        assert (root / ".env").read_text() == "BZ_HOST_TOKEN=host-token\n"
 
 
 @pytest.mark.parametrize("name", ["fresh", "resume", "judge", "nudge"])

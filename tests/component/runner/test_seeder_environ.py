@@ -1,4 +1,5 @@
-"""A hosted runner is seeded from the environment its host was handed, not the process's (component tier)."""
+"""A hosted runner is seeded over its sealed token alone: neither the environment its host was handed nor the
+directory's ``.env`` gives it one (component tier)."""
 
 from __future__ import annotations
 
@@ -13,36 +14,52 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_seeding import HostedRunnerSeeder
 from blizzard.runner.hosting.model import HaltedRunner
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
-from tests.support.host_files import write_minimal_host
+from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.hub_tokens import opened_hub_token, seal_runner_token
 from tests.support.runner_fakes import make_store
+
+_VARIABLE = "BZ_HUB_TOKEN_RUNNER_LOCAL"
 
 
 def _seeded(root: Path, environ: dict[str, str]) -> BuiltRunner | HaltedRunner:
-    url = f"sqlite:///{root / 'runner.db'}"
-    write_minimal_host(root, top=f'db_url = "{url}"\nhub_url = "http://127.0.0.1:9"')
-    config = HostConfig.load(root, flag_registry=FLAG_REGISTRY, strict=STRICT, defer_tool_agreement=True)
-    make_store(url)
     with host_command_root(
-        config, clock=SystemClock(), environ=environ, collaborators={"seeder": HostedRunnerSeeder}
+        _config(root), clock=SystemClock(), environ=environ, collaborators={"seeder": HostedRunnerSeeder}
     ) as opened:
-        (projection,) = cast(HostedRunnerSeeder, opened["seeder"]).seed(config.runners, lambda _line: None)
+        (projection,) = cast(HostedRunnerSeeder, opened["seeder"]).seed(_config(root).runners, lambda _line: None)
     return projection
 
 
-def test_the_hosts_environ_supplies_the_runners_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "process-token")
-
-    projection = _seeded(tmp_path, {"BZ_HUB_TOKEN_RUNNER_LOCAL": "host-token"})
-
-    assert isinstance(projection, BuiltRunner)
-    assert projection.config.hub_token == "host-token"
+def _config(root: Path) -> HostConfig:
+    return HostConfig.load(root, flag_registry=FLAG_REGISTRY, strict=STRICT, defer_tool_agreement=True)
 
 
-def test_the_hosts_environ_supplies_the_leftover_token_hint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("BZ_HUB_TOKEN", raising=False)
-    monkeypatch.delenv("BZ_HUB_TOKEN_RUNNER_LOCAL", raising=False)
+def _host(root: Path) -> str:
+    url = f"sqlite:///{root / 'runner.db'}"
+    write_minimal_host(root, top=f'db_url = "{url}"\nhub_url = "http://127.0.0.1:9"')
+    make_store(url)
+    return url
 
-    projection = _seeded(tmp_path, {"BZ_HUB_TOKEN": "leftover"})
+
+def test_a_runner_holding_no_sealed_token_halts_naming_token_set_while_its_variable_is_set_everywhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = _host(tmp_path)
+    (tmp_path / ".env").write_text(f"{_VARIABLE}=dotenv-token\n")
+    monkeypatch.setenv(_VARIABLE, "process-token")
+
+    projection = _seeded(tmp_path, {_VARIABLE: "host-token"})
 
     assert isinstance(projection, HaltedRunner)
-    assert any("BZ_HUB_TOKEN is set in the environment" in error for error in projection.errors)
+    assert any("has no hub token: set it with `blizzard runner token set --runner" in e for e in projection.errors)
+    assert not any(_VARIABLE in error for error in projection.errors)
+    assert not opened_hub_token(tmp_path, url, TEST_RUNNER_ID, environ={}).value
+
+
+def test_a_runner_presents_its_sealed_token_over_its_variable(tmp_path: Path) -> None:
+    url = _host(tmp_path)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "sealed-token", environ={})
+
+    projection = _seeded(tmp_path, {_VARIABLE: "host-token"})
+
+    assert isinstance(projection, BuiltRunner)
+    assert projection.config.hub_token == "sealed-token"

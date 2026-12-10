@@ -8,8 +8,6 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
-
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.composition import HostProcess, RegistryOverrides
@@ -19,13 +17,13 @@ from tests.support.composed_host import config_of, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
 
 
 @contextmanager
 def seeded_host(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     *,
     top: str = "",
     workspace: str = "",
@@ -35,7 +33,6 @@ def seeded_host(
 ) -> Generator[tuple[HostProcess, HostedApp]]:
     """The host at ``tmp_path``, its runner registered and its file's records seeded, and its hosted app, its graph's
     registrations replaced by ``overrides``; the other keyword arguments are :func:`write_minimal_host`'s."""
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\n{top}', workspace=workspace, runner=runner, projects=projects)
     store = make_store(url, TEST_RUNNER_ID)
@@ -43,6 +40,7 @@ def seeded_host(
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     config = seed_host(config, {}, clock=SystemClock())
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted

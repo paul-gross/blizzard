@@ -255,14 +255,12 @@ def refuse_token_conflict(
     offered: str,
     held_here: str,
     source_variable: str,
-    variable: str,
     runner_name: str,
     runner_id: str,
 ) -> None:
     """Raises :class:`TokenConflict` when the runner's token cannot move. ``carries_runner`` is whether the source
     brings the runner's ``[[runner]]``; ``offered`` is the token the source holds — its sealed row, else its ``.env``
-    line under ``source_variable`` — and ``held_here`` the one this host holds, its sealed row else its ``.env`` line
-    under ``variable``."""
+    line under ``source_variable`` — and ``held_here`` the one this host holds sealed."""
     if carries_runner and not offered:
         raise TokenConflict(
             f"the source holds no sealed hub token and its .env no {source_variable} for runner {runner_name}, so "
@@ -270,11 +268,11 @@ def refuse_token_conflict(
         )
     if not carries_runner and not held_here:
         raise TokenConflict(
-            f"an archive store carries no token, and this host holds no sealed hub token and its .env no {variable} "
-            f"for runner {runner_name}"
+            f"an archive store carries no token, and this host holds no sealed hub token for runner {runner_name}: "
+            f"set it with `blizzard runner token set --runner {runner_name}`, then re-run"
         )
     if offered and held_here and held_here != offered:
         raise TokenConflict(
             f"this host already holds a different hub token for runner {runner_name} ({runner_id}): set it with "
-            f"`blizzard runner token set --runner {runner_name}`, or remove its {variable} line from .env, then re-run"
+            f"`blizzard runner token set --runner {runner_name}`, then re-run"
         )

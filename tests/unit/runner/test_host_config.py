@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner import config as runner_config
 from blizzard.runner.config import ConfigError
@@ -30,8 +30,9 @@ from blizzard.runner.settings.ports import SettingsSnapshot
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
+from tests.support.hub_tokens import projected_holding
 
-_TOKEN = {"BZ_HUB_TOKEN_R_ONE": "tok-one"}
+_TOKEN = "tok-one"
 
 
 def test_settings_values_cover_registry_and_parser_defaults(tmp_path: Path) -> None:
@@ -145,8 +146,8 @@ def _refusal(tmp_path: Path, text: str) -> str:
     return str(raised.value)
 
 
-def _built(config: HostConfig, environ: dict[str, str]) -> BuiltRunner:
-    (built,) = config.projections(environ)
+def _built(config: HostConfig, token: str) -> BuiltRunner:
+    (built,) = projected_holding(config, token)
     assert isinstance(built, BuiltRunner), built
     return built
 
@@ -174,7 +175,6 @@ def test_a_valid_file_projects_each_key_to_its_runner_field(tmp_path: Path) -> N
     )
     assert (projected.transcripts_ship, projected.transcript_record_max_bytes) == (True, 1000)
     assert projected.worker_stdout_retention_days == 3
-    assert projected.token_env == "BZ_HUB_TOKEN_R_ONE"
     assert projected.hub_token == "tok-one"
     assert projected.projects == ("blizzard", "other")
     assert (projected.home_workspace.id, projected.home_workspace.root, projected.home_workspace.envs) == (
@@ -240,43 +240,14 @@ def test_a_scaffold_round_trips_through_load(tmp_path: Path) -> None:
     assert [s.slug for s in reloaded.subscriptions] == ["anthropic"]
     assert reloaded.hub_url == "https://hub.example"
     assert reloaded.to_toml() == text
-    (halted,) = reloaded.projections({})
+    (halted,) = reloaded.projections()
     assert isinstance(halted, HaltedRunner)
     no_id, no_token = halted.errors
     assert no_id == "has no id"
     assert no_token.startswith(f"has no hub token: set it with `blizzard runner token set --runner {entry.name}`")
-    assert f"{hub_token_variable(entry.name)}, a [hub_tokens] entry, or {hub_token_variable(entry.name)} in .env" in (
-        no_token
-    )
+    assert "BZ_HUB_TOKEN" not in no_token
+    assert "[hub_tokens]" not in no_token
     assert "`blizzard hub runner enroll <id>`" in no_token
-
-
-@pytest.mark.usefixtures("clean_seeds")
-@pytest.mark.parametrize("held_in", ["environment", "dotenv"])
-def test_a_runner_with_only_an_unsuffixed_hub_token_halts_naming_the_rename(tmp_path: Path, held_in: str) -> None:
-    root = tmp_path / "host"
-    reloaded = load_host_config(_write(root, HostConfig.scaffold(root).to_toml()))
-    variable = hub_token_variable(reloaded.sole_runner().name)
-    environ = {"BZ_HUB_TOKEN": "tok"} if held_in == "environment" else {}
-    if held_in == "dotenv":
-        (root / ".env").write_text("BZ_HUB_TOKEN=tok\n")
-
-    (halted,) = reloaded.projections(environ)
-
-    assert isinstance(halted, HaltedRunner)
-    assert f"rename it to {variable}" in halted.errors[-1]
-    assert "BZ_HUB_TOKEN is set in " in halted.errors[-1]
-
-
-@pytest.mark.usefixtures("clean_seeds")
-def test_a_runner_with_no_hub_token_at_all_names_no_rename(tmp_path: Path) -> None:
-    root = tmp_path / "host"
-    reloaded = load_host_config(_write(root, HostConfig.scaffold(root).to_toml()))
-
-    (halted,) = reloaded.projections({})
-
-    assert isinstance(halted, HaltedRunner)
-    assert "rename it" not in halted.errors[-1]
 
 
 @pytest.mark.usefixtures("clean_seeds")
@@ -323,10 +294,6 @@ def test_a_scaffold_seeds_its_runner_from_the_environment_and_declares_no_worksp
         ('[[workspace]]\nroot = "/r"\n', ["[[workspace]] #1"]),
         ('[[workspace]]\nid = "w"\nprovider = "nope"\n', ["[[workspace]] 'w'", "provider"]),
         (
-            '[[runner]]\nname = "a-b"\nprojects = []\n[[runner]]\nname = "a_b"\nprojects = []\n',
-            ["token variable 'BZ_HUB_TOKEN_A_B'"],
-        ),
-        (
             '[[runner]]\nname = "a"\nid = "x"\nprojects = []\n[[runner]]\nname = "b"\nid = "x"\nprojects = []\n',
             ["the id 'x'"],
         ),
@@ -334,7 +301,7 @@ def test_a_scaffold_seeds_its_runner_from_the_environment_and_declares_no_worksp
         ('[[runner]]\nid = "x"\nprojects = []\n', ["[[runner]] #1 has no name"]),
         ('port = "abc"\n', ["port"]),
         ("public_url = 5\n", ["public_url"]),
-        ('hub_tokens = "tok"\n', ["[hub_tokens] must be a table"]),
+        ('[hub_tokens]\nr-one = "tok"\n', ["'hub_tokens' has no home under a host", "blizzard runner token set"]),
     ],
 )
 def test_a_host_error_refuses_the_file_naming_its_entry(tmp_path: Path, text: str, names: list[str]) -> None:
@@ -381,9 +348,8 @@ def test_a_host_error_names_every_offending_entry_at_once(tmp_path: Path) -> Non
 def test_a_runner_error_halts_that_runner_and_leaves_its_sibling_intact(tmp_path: Path) -> None:
     broken = load_host_config(_write(tmp_path / "host", _runner("")))
     healthy = load_host_config(_write(tmp_path / "h2", _runner('id = "rn_2"').replace('"r-one"', '"r-two"')))
-    environ = {**_TOKEN, "BZ_HUB_TOKEN_R_TWO": "tok-two"}
-    (alone,) = healthy.projections(environ)
-    halted, sibling = replace(healthy, runners=broken.runners + healthy.runners).projections(environ)
+    (alone,) = projected_holding(healthy, _TOKEN)
+    halted, sibling = projected_holding(replace(healthy, runners=broken.runners + healthy.runners), _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert (halted.name, halted.id) == ("r-one", None)
     assert any("has no id" in error for error in halted.errors)
@@ -392,7 +358,7 @@ def test_a_runner_error_halts_that_runner_and_leaves_its_sibling_intact(tmp_path
 
 def test_a_subscription_the_host_does_not_serve_halts_nothing_and_resolves_as_naming_none(tmp_path: Path) -> None:
     config = load_host_config(_write(tmp_path / "host", _runner('id = "rn_1"\nsubscription = "missing"')))
-    (built,) = config.projections(_TOKEN)
+    (built,) = projected_holding(config, _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert built.config.subscriptions == ()
     assert any("missing" in error for error in config.binding_problems(config.runners[0]))
@@ -424,7 +390,7 @@ def test_each_runner_error_halts_only_that_runner(tmp_path: Path, body: str, err
         'agents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n',
         "" if "projects" in body else 'agents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n',
     )
-    (halted,) = load_host_config(_write(tmp_path / "host", text)).projections(_TOKEN)
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "host", text)), _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert any(error in message for message in halted.errors), halted.errors
 
@@ -444,14 +410,14 @@ def test_a_binding_or_subscription_the_host_does_not_serve_halts_no_runner(
         "" if "projects" in body else 'agents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n',
     )
     config = load_host_config(_write(tmp_path / "host", text))
-    (built,) = config.projections(_TOKEN)
+    (built,) = projected_holding(config, _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert any(error in message for message in config.binding_problems(config.runners[0]))
 
 
 def test_a_runner_with_no_projects_key_is_a_runner_error_and_an_empty_list_serves_none(tmp_path: Path) -> None:
     absent = _runner("").replace('agents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n', "")
-    (halted,) = load_host_config(_write(tmp_path / "a", absent)).projections(_TOKEN)
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "a", absent)), _TOKEN)
     assert isinstance(halted, HaltedRunner) and any("has no projects" in e for e in halted.errors)
     empty = absent.replace('name = "r-one"\n', 'name = "r-one"\nid = "x"\nprojects = []\n')
     built = _built(load_host_config(_write(tmp_path / "b", empty)), _TOKEN)
@@ -531,9 +497,8 @@ def test_an_uninitialised_directory_is_refused(tmp_path: Path) -> None:
         load_host_config(tmp_path)
 
 
-def test_token_precedence_follows_the_specs_order_and_names_normalise(tmp_path: Path) -> None:
-    variable = hub_token_variable("r-claude.2")
-    assert variable == "BZ_HUB_TOKEN_R_CLAUDE_2"
+def test_token_precedence_follows_the_specs_order(tmp_path: Path) -> None:
+    variable = HOST_TOKEN_VARIABLE
     dotenv = f"{variable}=from-dotenv\n"
     assert resolve_token(variable, environ={variable: "env"}, from_file="file", dotenv_text=dotenv) == ResolvedToken(
         "env", TokenSource.ENVIRONMENT
@@ -543,18 +508,6 @@ def test_token_precedence_follows_the_specs_order_and_names_normalise(tmp_path: 
     )
     assert resolve_token(variable, environ={}, dotenv_text=dotenv) == ResolvedToken("from-dotenv", TokenSource.DOTENV)
     assert resolve_token(variable, environ={}).source is TokenSource.NONE
-    assert resolve_token("BZ_HUB_TOKEN", environ={}, dotenv_text="BZ_HUB_TOKEN=x\n").value == "x"
-
-
-def test_each_runner_resolves_its_own_token_and_never_the_unsuffixed_one(tmp_path: Path) -> None:
-    root = _write(tmp_path / "host", '[hub_tokens]\nr-one = "from-file"\n' + _runner('id = "x"'))
-    config = load_host_config(root)
-    assert _built(config, {}).config.hub_token == "from-file"
-    assert _built(config, {"BZ_HUB_TOKEN_R_ONE": "env"}).config.hub_token == "env"
-    (root / ".env").write_text("BZ_HUB_TOKEN_R_ONE=dot\n")
-    plain = load_host_config(_write(tmp_path / "plain", _runner('id = "x"')))
-    (halted,) = plain.projections({"BZ_HUB_TOKEN": "unsuffixed"})
-    assert isinstance(halted, HaltedRunner) and any("no hub token" in e for e in halted.errors)
 
 
 def test_the_host_token_resolves_in_the_same_order(tmp_path: Path) -> None:
@@ -572,14 +525,15 @@ def test_the_host_token_resolves_in_the_same_order(tmp_path: Path) -> None:
     ],
     ids=["opened", "unreadable", "absent"],
 )
-def test_a_runner_projects_over_its_stored_token_and_never_its_deprecated_sources(
-    tmp_path: Path, stored: StoredToken, built: bool, token: str
+def test_a_runner_projects_over_its_stored_token_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stored: StoredToken, built: bool, token: str
 ) -> None:
-    root = _write(tmp_path / "host", '[hub_tokens]\nr-one = "deprecated"\n' + _runner('id = "x"'))
+    root = _write(tmp_path / "host", _runner('id = "x"'))
     (root / ".env").write_text("BZ_HUB_TOKEN_R_ONE=deprecated\n")
+    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "deprecated")
     config = load_host_config(root)
 
-    projection = config.project(config.runners[0], stored, {"BZ_HUB_TOKEN_R_ONE": "deprecated"})
+    projection = config.project(config.runners[0], stored)
 
     assert isinstance(projection, BuiltRunner) is built
     if isinstance(projection, BuiltRunner):
@@ -596,9 +550,6 @@ def test_a_credential_file_others_can_read_earns_a_warning_and_a_private_one_doe
     private = _write(tmp_path / "private", text)
     private.joinpath("blizzard-host.toml").chmod(0o600)
     assert load_host_config(private).warnings == ()
-    tokens = _write(tmp_path / "tokens", '[hub_tokens]\nr-one = "t"\n' + _runner('id = "x"'))
-    tokens.joinpath("blizzard-host.toml").chmod(0o640)
-    assert len(load_host_config(tokens).warnings) == 1
     plain = _write(tmp_path / "plain", _runner('id = "x"'))
     plain.joinpath("blizzard-host.toml").chmod(0o644)
     assert load_host_config(plain).warnings == ()
@@ -621,7 +572,7 @@ def test_tracing_transcripts_and_worker_stdout_are_host_tables(tmp_path: Path) -
 
 
 def test_a_hub_token_never_appears_in_the_repr_of_a_host_or_runner_config() -> None:
-    host = HostConfig(root=Path("/h"), db_url="sqlite://", hub_tokens=(("r-one", "tok-secret-host"),))
+    host = HostConfig(root=Path("/h"), db_url="sqlite://", host_token=ResolvedToken("tok-secret-host"))
     runner = runner_config.RunnerConfig(root=Path("/h"), db_url="sqlite://", hub_token="tok-secret-runner")
 
     assert "tok-secret-host" not in repr(host)

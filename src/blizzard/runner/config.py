@@ -16,7 +16,6 @@ from urllib.parse import urlsplit
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.flags import FlagRegistry, FlagResolution, HeldKey
 from blizzard.foundation.roles import domain_model
-from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.untyped import as_list, as_table
 from blizzard.runner.auth.roles import RolePolicy
@@ -959,11 +958,6 @@ class RunnerConfig:
         """The redirect URIs this runner presents to the hub's IdP authorize endpoint — one
         per declared origin, derived from :attr:`public_origins`, never independently configured."""
         return self.public_origins.callback_uris(CALLBACK_PATH)
-
-    @property
-    def token_env(self) -> str:
-        """The variable carrying this runner's hub token, derived from its name."""
-        return hub_token_variable(self.name)
 
     @property
     def data_dir(self) -> Path:

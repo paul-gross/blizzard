@@ -28,6 +28,7 @@ from blizzard.runner.listeners import AdoptedTcp, Listeners, Uds
 from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.composed_host import build_host_process, config_of, host_get, host_runners
 from tests.support.host_files import host_config_of
+from tests.support.hub_tokens import projected_holding
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
 
@@ -155,7 +156,7 @@ def test_a_host_composed_on_a_bound_port_zero_derives_every_runner_url_from_the_
     with bound_tcp(_HOST, 0) as sock:
         port = bound_port(sock)
         host_config = dataclasses.replace(host_config_of(config), port=port)
-        (projection,) = host_config.projections({"BZ_HUB_TOKEN_RUNNER_LOCAL": "token"})
+        (projection,) = projected_holding(host_config, "token")
         assert isinstance(projection, BuiltRunner)
         built = BuiltRunner(projection.id or FIXTURE_RUNNER_ID, projection.config)
         host = build_host_process(host_config, [built], tcp_socket=sock)

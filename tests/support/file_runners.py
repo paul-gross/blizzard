@@ -1,27 +1,26 @@
 """A second ``[[runner]]`` on a registered host, as a host from before its runners were store records holds one: minted
-at the hub under the host's token, its token in ``.env`` and its entry in the host file, its identity left for the next
-``init`` to record."""
+at the hub under the host's token, its token sealed in the host store and its entry in the host file, its identity left
+for the next ``init`` to record."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
 
-from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.runner.host_config import SCAFFOLD_SUBSCRIPTION, runner_toml, scaffold_runner
 from blizzard.runner.host_file import append_runner
 from blizzard.runner.hub.client import IHostRunnerAdder, IssuedIdentity
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from tests.support.config_inputs import load_host_config
+from tests.support.hub_tokens import seal_runner_token
 
 
 def add_file_runner(hub: IHostRunnerAdder, root: Path, name: str, *, project: str = "default") -> str:
-    """Mint ``name`` through ``hub`` and write it to the host at ``root`` as a ``[[runner]]`` with its token in
-    ``.env``; its hub id."""
+    """Mint ``name`` through ``hub`` and write it to the host at ``root`` as a ``[[runner]]`` with its token sealed
+    in the host store; its hub id."""
     config = load_host_config(root)
     issued = hub.add_runner(name, projects=(project,))
     assert isinstance(issued, IssuedIdentity), issued
-    HubTokenFile.of(root, hub_token_variable(name)).write(issued.token)
+    seal_runner_token(root, config.db_url, issued.runner_id, issued.token)
     declared = {subscription.slug for subscription in config.subscriptions}
     entry = scaffold_runner(
         root,

@@ -11,18 +11,6 @@
         "name": "BZ_HOST_TOKEN",
         "name_rule": null,
         "replaced_by": null
-      },
-      {
-        "deprecated": true,
-        "holds": "one runner's hub token, by runner name, imported into the host store by the next start",
-        "name": "BZ_HUB_TOKEN_<NAME>",
-        "name_rule": {
-          "prefix": "BZ_HUB_TOKEN_",
-          "replace_pattern": "[^A-Z0-9]",
-          "replacement": "_",
-          "upper_case": true
-        },
-        "replaced_by": "sealed runner hub token records"
       }
     ]
   },
@@ -1822,7 +1810,7 @@
   ],
   "paths": [
     {
-      "holds": "the host token, and runner hub tokens the next start imports into the host store",
+      "holds": "the host token",
       "mode": "0600",
       "path": ".env",
       "written_by": [
@@ -1862,6 +1850,7 @@
       "written_by": [
         "host",
         "ingest",
+        "init",
         "tick",
         "token"
       ]

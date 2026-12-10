@@ -26,13 +26,9 @@ from blizzard.foundation.config_keys import (
     EnvFile,
     EnvVariable,
     Lifetime,
-    VariableNameRule,
 )
 from blizzard.foundation.runner_token_names import (
     HOST_TOKEN_VARIABLE,
-    HUB_TOKEN_VARIABLE_PREFIX,
-    NAME_REPLACE_PATTERN,
-    NAME_REPLACEMENT,
 )
 from blizzard.foundation.trace_export.config import TRACING_KEYS
 from blizzard.runner.config import (
@@ -292,7 +288,7 @@ HOST_REGISTRY = ConfigRegistry(
         DurablePath(HOST_CONFIG_FILENAME, "the host's configuration"),
         DurablePath(
             ENV_FILENAME,
-            "the host token, and runner hub tokens the next start imports into the host store",
+            "the host token",
             written_by=("host", "ingest", "init"),
             mode=ENV_FILE_MODE,
         ),
@@ -301,7 +297,7 @@ HOST_REGISTRY = ConfigRegistry(
         DurablePath(
             f"{DATA_DIRNAME}/{SECRET_KEYS_DIRNAME}",
             "the host key's generations, when no key variable is set",
-            written_by=("host", "ingest", "tick", "token"),
+            written_by=("host", "ingest", "init", "tick", "token"),
             mode=0o700,
         ),
         DurablePath(f"{DATA_DIRNAME}/{HOST_LOCK_FILENAME}", "the lock that keeps one host process on the directory"),
@@ -343,16 +339,7 @@ HOST_REGISTRY = ConfigRegistry(
         ENV_FILENAME,
         ENV_FILE_MODE,
         atomic=True,
-        variables=(
-            EnvVariable(HOST_TOKEN_VARIABLE, "the host's one host token"),
-            EnvVariable(
-                f"{HUB_TOKEN_VARIABLE_PREFIX}<NAME>",
-                "one runner's hub token, by runner name, imported into the host store by the next start",
-                VariableNameRule(HUB_TOKEN_VARIABLE_PREFIX, True, NAME_REPLACE_PATTERN, NAME_REPLACEMENT),
-                deprecated=True,
-                replaced_by=SEALED_HUB_TOKEN_RECORDS,
-            ),
-        ),
+        variables=(EnvVariable(HOST_TOKEN_VARIABLE, "the host's one host token"),),
     ),
 )
 

@@ -86,7 +86,7 @@ class _Admission:
             self._hosted.held[runner_id] = [HostedRunnerFact(runner_id, _AT, HostedRunnerOp.ADDED, OPERATOR, "api")]
             _NAMED[runner_id] = admission.identity.runner_name
 
-    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact) -> None:
+    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact, token: SealedValue | None = None) -> None:
         raise NotImplementedError
 
 

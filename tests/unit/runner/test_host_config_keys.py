@@ -38,20 +38,21 @@ from tests.support.config_inputs import FLAG_REGISTRY, load_host_config
 from tests.support.config_key_documents import document_carrying_every_key
 from tests.support.harness_sections import claude_code, opencode
 from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
 from tests.support.runner_fakes import NO_TRACING
 
-_TOKEN = {"BZ_HUB_TOKEN_RUNNER_LOCAL": "tok"}
+_TOKEN = "tok"
 
 
 def _config(root: Path, **kwargs: Any) -> RunnerConfig:
     write_minimal_host(root, **kwargs)
-    return load_host_config(root).runner_config(_TOKEN)
+    return load_host_config(root).runner_config()
 
 
 def _refused_runner(root: Path, **kwargs: Any) -> str:
     """The runner errors a host file with these keys leaves its one runner halted by."""
     write_minimal_host(root, **kwargs)
-    (halted,) = load_host_config(root).projections(_TOKEN)
+    (halted,) = projected_holding(load_host_config(root), _TOKEN)
     assert isinstance(halted, HaltedRunner), "the file was accepted"
     return "; ".join(halted.errors)
 
@@ -68,7 +69,7 @@ def _round_tripped(root: Path) -> RunnerConfig:
     names the autonomy posture, so where it came from is the one thing a round trip is allowed to change."""
     loaded = load_host_config(root)
     (root / "blizzard-host.toml").write_text(loaded.to_toml())
-    return replace(load_host_config(root).runner_config(_TOKEN), autonomy_source="")
+    return replace(load_host_config(root).runner_config(), autonomy_source="")
 
 
 def test_every_knob_defaults_when_its_key_is_absent(tmp_path: Path) -> None:
@@ -354,7 +355,7 @@ def test_an_undeclared_host_key_read_names_the_key_and_the_host_registry(
 
 def test_a_host_file_carrying_an_undeclared_key_loads_when_read_leniently(tmp_path: Path) -> None:
     write_minimal_host(tmp_path, top="undeclared_probe = 1\n[flags]\nprobe = true\n")
-    assert load_host_config(tmp_path, strict=False).runner_config(_TOKEN).name == "runner-local"
+    assert load_host_config(tmp_path, strict=False).runner_config().name == "runner-local"
 
 
 def _subscription_top(base: str) -> str:

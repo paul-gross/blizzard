@@ -1,5 +1,5 @@
-"""``blizzard runner init``'s hub step — keep the runner a held token names, or add one and write
-its token, and stop with nothing added wherever adding could undo an operator's act or mint a runner
+"""``blizzard runner init``'s hub step — keep the runner a sealed token names, or add one and seal
+its token in the host store, and stop with nothing added wherever adding could undo an operator's act or mint a runner
 at the wrong hub. Driven in-process against the autouse ``fake_init_hub``."""
 
 from __future__ import annotations
@@ -17,20 +17,23 @@ from click.testing import Result
 from blizzard.cli.main import blizzard
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
+from blizzard.runner.host_file import write_runner_id
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.client import (
     HostAddRefusalReason,
     HostAddRefused,
     HubClientError,
+    IssuedIdentity,
     TokenRefusal,
 )
 from blizzard.runner.hub.internal.token_file import HubTokenFile
+from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, StoredToken
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import sqlite_store_file
+from tests.support.config_inputs import init_host
 from tests.support.host_files import load_runner_config
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import drop_sealed_tokens, opened_hub_token, seal_runner_token
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
-from tests.support.runner_join import DEFAULT_TOKEN_ENV
 from tests.support.session_store_fakes import InMemorySessionStore
 
 _HUB = "http://hub.test:8421"
@@ -52,17 +55,14 @@ def _joined(tmp_path: Path, fake_init_hub: FakeInitHub) -> tuple[Path, bytes]:
     return root, (root / ENV_FILENAME).read_bytes()
 
 
-def test_a_runner_verb_reads_the_token_file_and_the_environment_overrides_it(
-    fake_init_hub: FakeInitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _sealed(root: Path, runner_id: str = "rn_init1") -> StoredToken:
+    """``runner_id``'s stored-token outcome in the host store at ``root``."""
+    return opened_hub_token(root, load_runner_config(root).db_url, runner_id, environ=os.environ)
+
+
+def test_init_adds_the_runner_seals_its_token_in_the_host_store_and_writes_none_to_env(
+    tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
-    root = tmp_path / "runner"
-    assert _init(fake_init_hub, root).exit_code == 0
-    assert load_runner_config(root).hub_token == "init-token-1"
-    monkeypatch.setenv(DEFAULT_TOKEN_ENV, "from-env")
-    assert load_runner_config(root).hub_token == "from-env"
-
-
-def test_init_adds_the_runner_under_its_name_and_writes_its_token(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     root = tmp_path / "runner"
     result = _init(fake_init_hub, root)
     assert result.exit_code == 0, result.output
@@ -70,72 +70,58 @@ def test_init_adds_the_runner_under_its_name_and_writes_its_token(tmp_path: Path
     # The host is registered under the operator's credential first, then the runner joins under it.
     assert [(c.hub_url, c.runner_token, c.operator_token) for c in fake_init_hub.calls] == [(_HUB, "", None)] * 2
     env = root / ENV_FILENAME
-    assert env.read_text() == f"{HOST_TOKEN_VARIABLE}=init-host-token-1\n{DEFAULT_TOKEN_ENV}=init-token-1\n"
+    assert env.read_text() == f"{HOST_TOKEN_VARIABLE}=init-host-token-1\n"
+    assert "BZ_HUB_TOKEN_" not in env.read_text()
     assert stat.S_IMODE(env.stat().st_mode) == 0o600
-    assert "rn_init1" in result.output
+    assert _sealed(root) == StoredToken.opened("init-token-1", FIRST_REVISION)
+    assert "rn_init1" in result.output and "sealed in the host store" in result.output
 
 
-def test_init_reuses_a_token_the_hub_accepts_and_adds_nothing(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
+def test_init_reuses_a_sealed_token_the_hub_accepts_and_adds_nothing(
+    tmp_path: Path, fake_init_hub: FakeInitHub
+) -> None:
     root, env_bytes = _joined(tmp_path, fake_init_hub)
     result = _init(fake_init_hub, root)
     assert result.exit_code == 0, result.output
     assert len(fake_init_hub.admin.added) == 1
     assert fake_init_hub.calls[-1].runner_token == "init-token-1"
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
+    assert _sealed(root).value == "init-token-1"
 
 
-def test_init_over_a_token_added_under_another_name_than_the_scaffolded_one_adds_a_second_runner(
-    tmp_path: Path, fake_init_hub: FakeInitHub
+def test_init_never_reads_a_runner_token_from_the_environment_or_env(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`hub runner add edge` prints BZ_HUB_TOKEN_EDGE, but a fresh init scaffolds `runner-local` and looks for
-    BZ_HUB_TOKEN_RUNNER_LOCAL: the token under the other variable is not found."""
-    issued = fake_init_hub.admin.add_runner("edge")
-    root = tmp_path / "runner"
-    root.mkdir()
-    (root / ENV_FILENAME).write_text(f"BZ_HUB_TOKEN_EDGE={issued.token}\n")
-    result = _init(fake_init_hub, root)
-    assert result.exit_code == 0, result.output
-    assert [added.runner_name for added in fake_init_hub.admin.added] == ["edge", "runner-local"]
-
-
-def test_init_over_a_token_added_as_the_scaffolded_name_keeps_it_and_scaffolds_the_full_host_file(
-    tmp_path: Path, fake_init_hub: FakeInitHub
-) -> None:
-    """`hub runner add runner-local` prints the variable a fresh init looks for: init keeps the runner, writes its
-    id, and scaffolds the bindings a hand-written host file would lack."""
+    """A token an operator minted elsewhere and left as ``BZ_HUB_TOKEN_<NAME>`` is no source: init adds a runner of
+    its own and seals that one's token."""
     issued = fake_init_hub.admin.add_runner("runner-local")
     root = tmp_path / "runner"
     root.mkdir()
-    (root / ENV_FILENAME).write_text(f"{DEFAULT_TOKEN_ENV}={issued.token}\n")
+    (root / ENV_FILENAME).write_text(f"BZ_HUB_TOKEN_RUNNER_LOCAL={issued.token}\n")
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", issued.token)
     result = _init(fake_init_hub, root)
     assert result.exit_code == 0, result.output
-    assert len(fake_init_hub.admin.added) == 1
-    config = HostLayout(root).config_path.read_text()
-    assert f'id = "{issued.runner_id}"' in config
-    assert "projects = [" in config
+    assert [added.runner_id for added in fake_init_hub.admin.added] == [issued.runner_id, "rn_init2"]
+    assert fake_init_hub.calls[-1].runner_token == ""
+    assert _sealed(root, "rn_init2").value == "init-token-2"
 
 
-def test_init_keeping_a_hand_written_token_makes_its_file_owner_only_bytes_unchanged(
+def test_init_keeps_a_runner_whose_token_is_sealed_under_its_configured_id_adopting_it(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
-    """An operator adds the runner elsewhere and pastes its token line under the default umask; the host init
-    registers adopts it, and the host token written beside it leaves the file owner-only."""
-    issued = fake_init_hub.admin.add_runner("anna-laptop")
+    """An operator adds the runner elsewhere and seals its token with `runner token set`: the host init registers
+    adopts it, and init keeps it."""
+    issued = fake_init_hub.admin.add_runner("runner-local")
     root = tmp_path / "runner"
-    root.mkdir()
-    env = root / ENV_FILENAME
-    env.write_text(f"OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318\n{DEFAULT_TOKEN_ENV}={issued.token}\n")
-    env.chmod(0o644)
+    config = init_host(root, hub_url=_HUB)
+    write_runner_id(config.layout, config.sole_runner().name, issued.runner_id, strict=config.strict)
+    seal_runner_token(root, config.db_url, issued.runner_id, issued.token)
     result = _init(fake_init_hub, root)
     assert result.exit_code == 0, result.output
     assert "keeps its token" in result.output
-    assert stat.S_IMODE(env.stat().st_mode) == 0o600
-    assert env.read_text() == (
-        f"OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318\n{DEFAULT_TOKEN_ENV}={issued.token}\n"
-        f"{HOST_TOKEN_VARIABLE}=init-host-token-1\n"
-    )
     assert len(fake_init_hub.admin.added) == 1
     assert fake_init_hub.admin.adopted == [(issued.runner_id,)]
+    assert (root / ENV_FILENAME).read_text() == f"{HOST_TOKEN_VARIABLE}=init-host-token-1\n"
 
 
 def test_init_that_cannot_restrict_a_kept_token_file_warns_naming_it(
@@ -154,41 +140,32 @@ def test_init_that_cannot_restrict_a_kept_token_file_warns_naming_it(
     assert f"chmod 600 {root / ENV_FILENAME}" in result.output
 
 
-def test_init_with_a_wiped_store_and_a_current_token_adds_nothing(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
+def test_init_over_a_wiped_store_stops_naming_the_configured_runner_and_token_set(
+    tmp_path: Path, fake_init_hub: FakeInitHub
+) -> None:
+    """The runner's token lived in the store: a wiped store leaves the configured runner holding none."""
     root, _ = _joined(tmp_path, fake_init_hub)
     for path in load_runner_config(root).data_dir.iterdir():
-        path.unlink()
+        if path.is_file():
+            path.unlink()
     result = _init(fake_init_hub, root)
-    assert result.exit_code == 0, result.output
+    assert result.exit_code != 0
+    assert "configured as rn_init1 but holds no token" in result.output
+    assert "blizzard runner token set --runner runner-local" in result.output
     assert len(fake_init_hub.admin.added) == 1
 
 
-def test_init_after_a_hub_reset_re_adds_the_runner_with_allow_readd(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
-    root, _ = _joined(tmp_path, fake_init_hub)
-    fake_init_hub.admin.added.clear()  # the hub's data is reset; the runtime dir survives
-    result = _init(fake_init_hub, root, "--allow-readd")
-    assert result.exit_code == 0, result.output
-    assert [i.runner_id for i in fake_init_hub.admin.added] == ["rn_init1"]
-    assert (root / ENV_FILENAME).read_text() == (
-        f"OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318\n{HOST_TOKEN_VARIABLE}=init-host-token-1\n"
-        f"{DEFAULT_TOKEN_ENV}=init-token-1\n"
-    )
-
-
-def test_init_after_a_hub_reset_with_a_sealed_token_stops_naming_token_set(
+def test_init_after_a_hub_reset_re_adds_the_runner_with_allow_readd_sealing_its_new_token(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
-    """A re-added runner's token written to ``.env`` would go unread beside its row, which only ``token set``
-    replaces."""
     root, env_bytes = _joined(tmp_path, fake_init_hub)
-    with host_hub_tokens(root, load_runner_config(root).db_url) as tokens:
-        tokens.replace("rn_init1", "init-token-1", verdict=None)
-    fake_init_hub.admin.added.clear()
+    fake_init_hub.admin.added.clear()  # the hub's data is reset; the runtime dir survives
+    fake_init_hub.admin.issued = IssuedIdentity(runner_id="rn_new", runner_name="runner-local", token="new-token")
     result = _init(fake_init_hub, root, "--allow-readd")
-    assert result.exit_code != 0
-    assert "blizzard runner token set --runner runner-local" in result.output
-    assert "remove it there" not in result.output
-    assert fake_init_hub.admin.added == []
+    assert result.exit_code == 0, result.output
+    assert [i.runner_id for i in fake_init_hub.admin.added] == ["rn_new"]
+    assert _sealed(root, "rn_new").value == "new-token"
+    assert 'id = "rn_new"' in HostLayout(root).config_path.read_text()
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
 
 
@@ -225,26 +202,21 @@ def test_init_stops_on_a_revoked_token_or_a_retired_runner_naming_each_verb_and_
     assert result.exit_code != 0
     assert all(verb in result.output for verb in verbs)
     assert result.output.find(verbs[0]) <= result.output.find(verbs[-1])
-    assert f"put it in {root / ENV_FILENAME} as {DEFAULT_TOKEN_ENV}" in result.output
+    assert "set it with `blizzard runner token set --runner runner-local`" in result.output
     assert "re-run init" not in result.output
     assert len(fake_init_hub.admin.added) == 1
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
 
 
-@pytest.mark.parametrize("reason", [RunnerTokenRefusalReason.REVOKED, RunnerTokenRefusalReason.RETIRED])
-def test_init_stopping_on_a_token_the_environment_supplies_says_to_replace_the_variable(
-    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch, reason: RunnerTokenRefusalReason
+def test_init_rerun_ignores_a_runner_token_variable_and_keeps_its_sealed_token(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A new token written to ``.env`` would go unread while the variable is set."""
     root, env_bytes = _joined(tmp_path, fake_init_hub)
-    monkeypatch.setenv(DEFAULT_TOKEN_ENV, "revoked-in-env")
-    fake_init_hub.identity = FakeTokenIdentityReader(TokenRefusal(reason=reason, runner_id="rn_init1"))
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "stale-from-env")
     result = _init(fake_init_hub, root)
-    assert result.exit_code != 0
-    assert fake_init_hub.calls[-1].runner_token == "revoked-in-env"
-    assert f"replace it where init found it (${DEFAULT_TOKEN_ENV}), which overrides {root / ENV_FILENAME}" in (
-        result.output
-    )
+    assert result.exit_code == 0, result.output
+    assert fake_init_hub.calls[-1].runner_token == "init-token-1"
+    assert len(fake_init_hub.admin.added) == 1
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
 
 
@@ -277,22 +249,15 @@ def test_init_whose_runner_add_cannot_reach_the_hub_keeps_the_host_and_writes_no
     assert (root / ENV_FILENAME).read_text() == f"{HOST_TOKEN_VARIABLE}=init-host-token-1\n"
 
 
-def test_init_that_cannot_write_an_added_runners_token_fails_naming_the_runner_to_retire(
+def test_init_whose_host_key_cannot_seal_refuses_before_anything_is_added(
     tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    write = HubTokenFile.write
-
-    def unwritable(self: HubTokenFile, token: str) -> None:
-        if self.token_env == HOST_TOKEN_VARIABLE:
-            write(self, token)
-            return
-        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(self.path))
-
-    monkeypatch.setattr(HubTokenFile, "write", unwritable)
+    monkeypatch.setenv("BZ_HOST_SECRET_KEY", "not-a-key")
     result = _init(fake_init_hub, tmp_path / "runner")
     assert result.exit_code != 0
-    assert [i.runner_id for i in fake_init_hub.admin.added] == ["rn_init1"]
-    assert f"retire it with `blizzard hub runner retire rn_init1 --hub-url {_HUB}`" in result.output
+    assert "BZ_HOST_SECRET_KEY" in result.output
+    assert fake_init_hub.admin.hosts == []
+    assert fake_init_hub.admin.added == []
 
 
 def test_init_against_a_hub_requiring_sign_in_says_to_log_in(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
@@ -326,32 +291,33 @@ def test_init_refuses_an_existing_config_naming_another_hub(tmp_path: Path, fake
     assert load_runner_config(root).hub_url == _HUB
 
 
-def test_init_stops_when_the_environment_overrides_a_token_it_must_replace(
-    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root, env_bytes = _joined(tmp_path, fake_init_hub)
-    monkeypatch.setenv(DEFAULT_TOKEN_ENV, "stale-from-env")
-    result = _init(fake_init_hub, root, "--allow-readd")
-    assert result.exit_code != 0
-    assert DEFAULT_TOKEN_ENV in result.output
-    assert len(fake_init_hub.admin.added) == 1
-    assert (root / ENV_FILENAME).read_bytes() == env_bytes
-
-
-def test_init_adds_a_renamed_runner_under_its_name_and_writes_its_token_under_the_variable_that_name_derives(
+def test_init_rerun_after_a_crash_before_the_id_write_keeps_the_runner_and_writes_its_id(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
-    root = tmp_path / "runner"
-    assert _init(fake_init_hub, root).exit_code == 0
+    """The identity row, hosting and sealed token land before the host file's id: a rerun finds the token through
+    the runner the store names and completes the join."""
+    root, _ = _joined(tmp_path, fake_init_hub)
     config = HostLayout(root).config_path
-    config.write_text(config.read_text().replace('name = "runner-local"', 'name = "r-claude"'))
-    (root / ENV_FILENAME).unlink()
-    result = _init(fake_init_hub, root, "--allow-readd")  # the store still names the runner the old name had added
+    config.write_text(config.read_text().replace('id = "rn_init1"\n', ""))
+    result = _init(fake_init_hub, root)
     assert result.exit_code == 0, result.output
-    assert fake_init_hub.admin.added[-1].runner_name == "r-claude"
-    assert (root / ENV_FILENAME).read_text() == (
-        f"{HOST_TOKEN_VARIABLE}=init-host-token-2\nBZ_HUB_TOKEN_R_CLAUDE=init-token-2\n"
-    )
+    assert len(fake_init_hub.admin.added) == 1
+    assert 'id = "rn_init1"' in config.read_text()
+
+
+def test_init_rerun_over_a_stale_configured_id_rewrites_it_only_with_allow_readd(
+    tmp_path: Path, fake_init_hub: FakeInitHub
+) -> None:
+    root, _ = _joined(tmp_path, fake_init_hub)
+    config = HostLayout(root).config_path
+    config.write_text(config.read_text().replace('id = "rn_init1"', 'id = "rn_stale"'))
+    refused = _init(fake_init_hub, root)
+    assert refused.exit_code != 0
+    assert "configured as rn_stale, but its token belongs to runner rn_init1" in refused.output
+    result = _init(fake_init_hub, root, "--allow-readd")
+    assert result.exit_code == 0, result.output
+    assert len(fake_init_hub.admin.added) == 1
+    assert 'id = "rn_init1"' in config.read_text()
 
 
 def _store_file(root: Path) -> Path:
@@ -378,6 +344,7 @@ def test_init_re_adding_after_a_hub_reset_sets_the_old_store_aside_keeping_it(
     assert "set the old store aside as" in result.output
     assert _identity_ids(aside[0]) == ["rn_init1"]  # the old runner's identity row stays with its store
     assert _identity_ids(database) == ["rn_init1"]  # the fresh store holds the runner just added
+    assert _sealed(root).value == "init-token-1"  # and its token, sealed beside it
 
 
 def test_init_keeping_its_token_keeps_the_store(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
@@ -396,7 +363,7 @@ def test_init_with_no_token_over_a_store_naming_a_runner_stops_naming_it_and_the
 ) -> None:
     root, _ = _joined(tmp_path, fake_init_hub)
     database = _store_file(root)
-    (root / ENV_FILENAME).write_text("")
+    drop_sealed_tokens(load_runner_config(root).db_url)
 
     result = _init(fake_init_hub, root)
 

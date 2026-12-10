@@ -6,7 +6,6 @@ regenerated document, or a document deleted from the tree, turns this red."""
 from __future__ import annotations
 
 import json
-import re
 import stat
 from pathlib import Path
 from typing import Any
@@ -15,7 +14,7 @@ import click
 import pytest
 
 from blizzard.foundation.config_keys import OPEN_TABLE, ConfigRegistry
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
 from blizzard.runner.cli import runner
 from blizzard.runner.config_keys import HOST_REGISTRY, SEALED_HUB_TOKEN_RECORDS
@@ -100,15 +99,6 @@ def test_a_token_file_write_has_the_env_sections_name_and_mode(tmp_path: Path) -
     assert env["atomic"] is True
 
 
-def test_the_documents_name_rule_derives_what_hub_token_variable_does() -> None:
-    variable = next(v for v in _host()["env"]["variables"] if v["name_rule"])
-    rule = variable["name_rule"]
-    assert variable["name"] == rule["prefix"] + "<NAME>"
-    for name in ("r-claude", "a.b c_d", "MiXed9-x"):
-        derived = rule["prefix"] + re.sub(rule["replace_pattern"], rule["replacement"], name.upper())
-        assert derived == hub_token_variable(name)
-
-
 def test_a_fixed_variable_has_no_name_rule_and_the_hub_declares_no_env() -> None:
     assert next(v for v in _host()["env"]["variables"] if v["name"] == HOST_TOKEN_VARIABLE)["name_rule"] is None
     assert document_from_registry(HUB_REGISTRY)["env"] is None
@@ -118,7 +108,6 @@ def test_a_fixed_variable_has_no_name_rule_and_the_hub_declares_no_env() -> None
 _ENV_WRITER_MODULES: dict[str, set[str]] = {
     "runner/cli/runtime.py": {"init", "host"},
     "runner/transfer/ingest.py": {"ingest"},
-    "runner/hub/bootstrap.py": {"init"},
     "runner/hub/host_bootstrap.py": {"host"},
 }
 #: Ingest writes no ``.env`` line here; it removes the moving runner's line from the source's.

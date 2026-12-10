@@ -91,7 +91,7 @@ from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import runner_threads
 from tests.support.runner_fakes import make_store, migrated_store_at, runner_store_errors
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
@@ -235,10 +235,10 @@ def _boot(root: Path) -> tuple[HostConfig, HostProcess, HostedApp]:
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_World]:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'data' / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(make_store(url, TEST_RUNNER_ID).connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, "runner-local", _NOW)
     )
@@ -291,10 +291,10 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
 def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'data' / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\nhub_url = "http://127.0.0.1:9"\nhost_token = "tok-host"')
     migrated_store_at(url)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     _, host, hosted = _boot(tmp_path)
     try:
         resolver = host.infrastructure.resolver
@@ -372,23 +372,23 @@ def test_starting_a_runner_from_the_tick_opens_no_engine(world: _World, monkeypa
     assert opened == []
 
 
-def test_a_runner_started_from_the_tick_imports_its_token_through_the_hosts_own_sealer(
+def test_a_runner_started_from_the_tick_reads_its_token_through_the_hosts_own_tokens(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     world.add()
-    sealers: list[object] = []
-    import_hub_token = host_seeding.import_hub_token
+    readers: list[object] = []
+    stored_token = host_seeding._stored_token  # pyright: ignore[reportPrivateUsage]
 
-    def recording(tokens: Any, *args: Any) -> Any:
-        sealers.append(tokens)
-        return import_hub_token(tokens, *args)
+    def recording(entry: Any, tokens: Any, warn: Any) -> Any:
+        readers.append(tokens)
+        return stored_token(entry, tokens, warn)
 
-    monkeypatch.setattr(host_seeding, "import_hub_token", recording)
+    monkeypatch.setattr(host_seeding, "_stored_token", recording)
 
     world.host_pass()
 
-    assert sealers == [host_get(world.host, HubTokens)]
-    assert sealers == [world.host.infrastructure.resolver.get(HubTokens)]
+    assert readers == [host_get(world.host, HubTokens)]
+    assert readers == [world.host.infrastructure.resolver.get(HubTokens)]
 
 
 def test_a_restart_runs_every_hosted_runner(world: _World) -> None:

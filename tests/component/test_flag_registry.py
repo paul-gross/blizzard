@@ -23,6 +23,7 @@ from tests.support.flag_registry import (
     _fixture,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.scaffolding import build_hub
 
@@ -62,7 +63,7 @@ def test_a_host_over_the_packaged_registry_answers_an_empty_map_and_keeps_its_he
     write_minimal_host(tmp_path)
     config = load_host_config(tmp_path, port=0)
     migrated_store_at(config.db_url)
-    built = [p for p in config.projections(_TOKEN) if isinstance(p, BuiltRunner)]
+    built = [p for p in projected_holding(config, _TOKEN) if isinstance(p, BuiltRunner)]
     opened = open_host(config, built)
     hosted = build_hosted_app(config.host_view(), opened)
     try:
@@ -81,7 +82,7 @@ def test_a_host_answers_its_runner_flags_and_warns_once_per_ignored_key(
     write_minimal_host(tmp_path, top=flags)
     config = load_host_config(tmp_path, port=0, flag_registry=_fixture())
     migrated_store_at(config.db_url)
-    built = [p for p in config.projections(_TOKEN) if isinstance(p, BuiltRunner)]
+    built = [p for p in projected_holding(config, _TOKEN) if isinstance(p, BuiltRunner)]
     opened = open_host(config, built)
     host = opened.host
     hosted = build_hosted_app(config.host_view(), opened)

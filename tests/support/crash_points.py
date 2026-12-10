@@ -31,7 +31,6 @@ _INSTRUMENTED_MODULES = (
     "blizzard.runner.lifecycle.host_lane_drain",
     "blizzard.runner.transfer.ingest",
     "blizzard.runner.hosting.service",
-    "blizzard.runner.hub.token_seed",
     "blizzard.runner.throttle.release",
     "blizzard.hub.delivery.flow_driver",
     "blizzard.hub.delivery.flow_turn",

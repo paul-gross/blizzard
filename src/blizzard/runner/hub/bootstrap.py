@@ -17,7 +17,7 @@ token the hub knows over a store naming another runner, which the runner refuses
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
@@ -48,8 +48,6 @@ class BootstrapStop(StrEnum):
     TOKEN_NOT_RECEIVED = "token_not_received"
     #: The hub refused the held token for a reason this build does not know; ``reason`` carries it raw.
     TOKEN_REFUSED = "token_refused"
-    #: A replacement token would go unread: the process environment supplies the held one.
-    TOKEN_OVERRIDDEN = "token_overridden"
     #: No token is held, but the store belongs to runner ``runner_id``, and adding another was not allowed.
     STORE_NAMES_A_RUNNER = "store_names_a_runner"
     #: The held token's runner, ``held``, belongs to another tenant than the one named.
@@ -87,19 +85,10 @@ class BootstrapStopped(Exception):
         self.reason = reason
 
 
-class TokenNotWritten(Exception):
-    """The hub added runner ``runner_id``, but its token could not be written."""
-
-    def __init__(self, runner_id: str, cause: OSError) -> None:
-        super().__init__(f"runner {runner_id} was added, but its token was not written: {cause}")
-        self.runner_id = runner_id
-        self.cause = cause
-
-
 @domain_model
 @dataclass(frozen=True)
 class HeldToken:
-    """The bearer token the runner holds, and whether the process environment supplies it — then it
+    """The bearer token the host holds, and whether the process environment supplies it — then it
     overrides the token file, and a token written there would go unread."""
 
     token: str
@@ -110,13 +99,15 @@ class HeldToken:
 @dataclass(frozen=True)
 class JoinedRunner:
     """The runner the joined runtime holds a current token for, whether joining added it, and its
-    tenant as far as joining learned it: a kept runner's from the hub, an added one's as named."""
+    tenant as far as joining learned it: a kept runner's from the hub, an added one's as named. An added runner
+    carries the token the hub issued it, for the caller to keep; a kept one carries none."""
 
     runner_id: str
     runner_name: str
     added: bool
     tenant_id: str | None = None
     tenant_name: str | None = None
+    issued_token: str = field(default="", repr=False)
 
     def identity_at(self, registered_at: datetime) -> RunnerIdentity:
         """The identity row this runner's join records, registered at ``registered_at``."""
@@ -132,7 +123,6 @@ class JoinedRunner:
 def kept_identity(
     answer: TokenIdentity | TokenRefusal,
     *,
-    held: HeldToken,
     allow_readd: bool,
     tenant_id: str | None = None,
     configured_id: str | None = None,
@@ -154,8 +144,6 @@ def kept_identity(
     if answer.reason is RunnerTokenRefusalReason.UNKNOWN:
         if not allow_readd:
             raise BootstrapStopped(BootstrapStop.UNKNOWN_TOKEN)
-        if held.from_process_env:
-            raise BootstrapStopped(BootstrapStop.TOKEN_OVERRIDDEN)
         return None
     if answer.reason is RunnerTokenRefusalReason.REVOKED:
         raise BootstrapStopped(BootstrapStop.REVOKED_TOKEN, runner_id=answer.runner_id)
@@ -166,9 +154,7 @@ def kept_identity(
     raise BootstrapStopped(BootstrapStop.TOKEN_NOT_RECEIVED)
 
 
-def refuse_tokenless(
-    held: HeldToken | None, configured_id: str | None, stored: str | None, *, allow_readd: bool
-) -> None:
+def refuse_tokenless(held: str | None, configured_id: str | None, stored: str | None, *, allow_readd: bool) -> None:
     """Raise :class:`BootstrapStopped` when a tokenless runner would be added in place of the ``stored`` runner its
     store names, else the ``configured_id``. Holding a token, or a re-add asked for, stops nothing."""
     if held is not None or allow_readd:
@@ -187,7 +173,7 @@ def refuse_unplaced(joined: JoinedRunner, host_runner_ids: tuple[str, ...]) -> N
 
 
 class ITokenWriter(Protocol):
-    """Where an added runner's token is kept for the runner to present."""
+    """Where an added host's token is kept for the host to present."""
 
     def write(self, token: str) -> None:
         """Replace the held token. Raises ``OSError`` when it cannot."""
@@ -220,37 +206,32 @@ class IRunnerStoreAside(IStoreSetAside, Protocol):
 
 class RunnerBootstrap:
     """Joins one runner to its hub: the identity read under the runner's own token, the store set
-    aside when a runner is added in place of the one it belonged to, the add under the host's
-    credential, and the new token written straight after the add."""
+    aside when a runner is added in place of the one it belonged to, and the add under the host's
+    credential, whose issued token the joined runner carries for the caller to seal."""
 
-    def __init__(
-        self, identity: ITokenIdentityReader, admin: IRunnerAdder, tokens: ITokenWriter, store: IRunnerStoreAside
-    ) -> None:
+    def __init__(self, identity: ITokenIdentityReader, admin: IRunnerAdder, store: IRunnerStoreAside) -> None:
         self._identity = identity
         self._admin = admin
-        self._tokens = tokens
         self._store = store
 
     def join(
         self,
         name: str,
         *,
-        held: HeldToken | None,
+        held: str | None,
         allow_readd: bool,
         tenant_id: str | None = None,
         projects: tuple[str, ...] | None = None,
         configured_id: str | None = None,
     ) -> JoinedRunner:
-        """Keep the runner ``held`` names, or add one under ``name`` in its host's tenant, serving
-        the projects ``projects`` names, else the tenant's only one — and write its token. A kept
+        """Keep the runner the ``held`` token names, or add one under ``name`` in its host's tenant, serving
+        the projects ``projects`` names, else the tenant's only one, carrying its issued token. A kept
         runner other than ``configured_id``, or whose tenant is not ``tenant_id``, stops; a kept runner keeps the
         declaration the hub holds for it. An unreachable hub, a server error, or a refused add raises
         :class:`~blizzard.runner.hub.client.HubClientError` with nothing added."""
         if held is not None:
             answer = self._identity.identity()
-            kept = kept_identity(
-                answer, held=held, allow_readd=allow_readd, tenant_id=tenant_id, configured_id=configured_id
-            )
+            kept = kept_identity(answer, allow_readd=allow_readd, tenant_id=tenant_id, configured_id=configured_id)
             if kept is not None:
                 return JoinedRunner(
                     runner_id=kept.runner_id,
@@ -266,11 +247,13 @@ class RunnerBootstrap:
             if stored is not None:
                 self._set_aside()
         issued = self._admin.add_runner(name, projects=projects)
-        try:
-            self._tokens.write(issued.token)
-        except OSError as exc:
-            raise TokenNotWritten(issued.runner_id, exc) from exc
-        return JoinedRunner(runner_id=issued.runner_id, runner_name=issued.runner_name, added=True, tenant_id=tenant_id)
+        return JoinedRunner(
+            runner_id=issued.runner_id,
+            runner_name=issued.runner_name,
+            added=True,
+            tenant_id=tenant_id,
+            issued_token=issued.token,
+        )
 
     def _set_aside(self) -> None:
         """Set the store aside for this runner's re-add — a no-op once this init already set it aside, and refused

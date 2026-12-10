@@ -26,7 +26,6 @@ from blizzard.runner.host_root import open_standalone_runner
 from blizzard.runner.host_seeding import HostedRunnerSeeder, SeedRefused
 from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import IReadHostRoster
-from blizzard.runner.hub.token_seed import RUNNER_SEEDED
 from blizzard.runner.loop_wiring import tick_once
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.store.runner_bound import RunnerLeaseRecords
@@ -129,7 +128,7 @@ def _seeded(config: HostConfig, entry: RunnerEntry, host: _HostOfOne) -> BuiltRu
     recorded_host_of(host.reads)
     host.file_runners.host(click.echo)
     try:
-        projections = host.seeder.seed(host.entries.active(), click.echo, RUNNER_SEEDED.reached)
+        projections = host.seeder.seed(host.entries.active(), click.echo)
     except SeedRefused as exc:
         raise click.ClickException(exc.message) from exc
     halted = [item for item in projections if isinstance(item, HaltedRunner)]

@@ -17,7 +17,6 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
-from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.secrets.sealing import ISecretCipher, SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.migrations import MigrationConnectionError, MigrationRefused, MigrationRunner
@@ -570,12 +569,12 @@ class RunnerIngest:
             f"--runner {entry.name} {root}`, run as the source's service runs; nothing was changed"
         )
 
-    def _held_here(self, runner: IRunnerBoundStores, entry: RunnerDeclaration, variable: str) -> str:
-        """The token this host holds for the runner: its sealed row opened under this host's key, else its ``.env``
-        line. A row that does not open refuses the ingest."""
+    def _held_here(self, runner: IRunnerBoundStores, entry: RunnerDeclaration) -> str:
+        """The token this host holds for the runner: its sealed row opened under this host's key, ``""`` when it
+        holds none. A row that does not open refuses the ingest."""
         row = runner.sealed_hub_token(self.host.db_url)
         if row is None:
-            return self.tokens.held(self.host.root, variable)
+            return ""
         stored = open_token(self.ciphers.cipher(self.host.root), row)
         if stored.state is StoredTokenState.UNREADABLE:
             raise TokenConflict(
@@ -611,13 +610,11 @@ class RunnerIngest:
             renamed=plan.workspace_ids or {},
             runner_name=entry.name,
         )
-        variable = hub_token_variable(entry.name)
         refuse_token_conflict(
             carries_runner=plan.runner_table is not None,
             offered=offered,
-            held_here=self._held_here(self.stores.for_runner(runner_id), entry, variable),
+            held_here=self._held_here(self.stores.for_runner(runner_id), entry),
             source_variable=source.token_variable(entry.name),
-            variable=variable,
             runner_name=entry.name,
             runner_id=runner_id,
         )

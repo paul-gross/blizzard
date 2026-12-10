@@ -143,9 +143,9 @@ class IRunnerAdmission(Protocol):
         token (inserted only where none is held)."""
         ...
 
-    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact) -> None:
+    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact, token: SealedValue | None = None) -> None:
         """Write a joined runner's identity row and, unless the store already holds it, its hosted row and ``added``
-        fact."""
+        fact, with ``token`` as its sealed hub token's first row unless it holds one, in one transaction."""
         ...
 
 

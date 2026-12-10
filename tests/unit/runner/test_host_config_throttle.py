@@ -22,8 +22,9 @@ from blizzard.runner.throttle.settings import (
 )
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
 
-_TOKEN = {"BZ_HUB_TOKEN_RUNNER_LOCAL": "tok"}
+_TOKEN = "tok"
 _SUBSCRIPTION = '[[subscription]]\nslug = "plan"\nname = "Plan"\nprovider = "{provider}"\n'
 
 _EVERY_LEVER = """
@@ -64,7 +65,7 @@ _SETTINGS_RELEASING = dataclasses.replace(
 
 def _projected(root: Path, runner: str, *, provider: str = "anthropic") -> BuiltRunner | HaltedRunner:
     write_minimal_host(root, top=_SUBSCRIPTION.format(provider=provider), runner=runner)
-    (projection,) = load_host_config(root).projections(_TOKEN)
+    (projection,) = projected_holding(load_host_config(root), _TOKEN)
     return projection
 
 
@@ -103,7 +104,7 @@ def test_rendering_a_runner_and_loading_it_keeps_its_levers(tmp_path: Path) -> N
     rendered = load_host_config(tmp_path / "a").to_toml()
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "blizzard-host.toml").write_text(rendered)
-    (built,) = load_host_config(tmp_path / "b").projections(_TOKEN)
+    (built,) = projected_holding(load_host_config(tmp_path / "b"), _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert built.config.throttle == _SETTINGS
 
@@ -116,7 +117,7 @@ def test_signed_leads_round_trip(tmp_path: Path, lead: int) -> None:
     rendered = load_host_config(tmp_path / "a").to_toml()
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "blizzard-host.toml").write_text(rendered)
-    (built,) = load_host_config(tmp_path / "b").projections(_TOKEN)
+    (built,) = projected_holding(load_host_config(tmp_path / "b"), _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert built.config.throttle == ThrottleSettings(pace=PaceSettings(None, lead, (TaperStep(50, lead),)))
 
@@ -189,7 +190,7 @@ def test_a_mistake_halts_that_runner_alone(tmp_path: Path) -> None:
             '[[runner]]\nid = "rn_other"\nname = "other"\nprojects = []\n'
         ),
     )
-    halted, other = load_host_config(tmp_path).projections({**_TOKEN, "BZ_HUB_TOKEN_OTHER": "tok"})
+    halted, other = projected_holding(load_host_config(tmp_path), _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert isinstance(other, BuiltRunner)
 
@@ -271,7 +272,7 @@ def test_rendering_a_runner_and_loading_it_keeps_its_choices(tmp_path: Path) -> 
     rendered = load_host_config(tmp_path / "a").to_toml()
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "blizzard-host.toml").write_text(rendered)
-    (built,) = load_host_config(tmp_path / "b").projections(_TOKEN)
+    (built,) = projected_holding(load_host_config(tmp_path / "b"), _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert built.config.throttle == _SETTINGS_RELEASING
 
@@ -281,6 +282,6 @@ def test_a_choice_alone_survives_rendering(tmp_path: Path) -> None:
     rendered = load_host_config(tmp_path / "a").to_toml()
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "blizzard-host.toml").write_text(rendered)
-    (built,) = load_host_config(tmp_path / "b").projections(_TOKEN)
+    (built,) = projected_holding(load_host_config(tmp_path / "b"), _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert built.config.throttle == ThrottleSettings(on_decline=HoldOrRelease.RELEASE)

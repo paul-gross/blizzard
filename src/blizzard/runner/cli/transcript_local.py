@@ -70,7 +70,7 @@ def _selected(host: HostConfig, runner: str | None, roster: IReadHostRoster, *, 
         entry = resolve_runner(host, runner, roster)
         if (errors := host.runner_problems(entry)) or entry.own is None:
             raise HostConfigError(tuple(f"runner {entry.name}: {error}" for error in errors))
-    config = host.config_for_runner(entry, entry.own, host.token_for(entry).value)
+    config = host.config_for_runner(entry, entry.own, "")
     if config.runner_id is None:
         raise click.ClickException(
             f"runner {config.name} has not joined its hub and has no id, so it has no transcript lane to touch; "

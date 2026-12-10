@@ -35,7 +35,6 @@ from tests.support.config_inputs import (
     load_hub_config,
 )
 from tests.support.flag_registry import (
-    _TOKEN,  # pyright: ignore[reportPrivateUsage]
     _fixture,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.host_files import write_minimal_host
@@ -363,7 +362,7 @@ def test_a_host_lays_its_flags_onto_every_runner(tmp_path: Path) -> None:
     write_minimal_host(tmp_path, top="[flags]\nrunner-thing = false\n")
     host = load_host_config(tmp_path)
     assert dict(host.flags) == {"runner-thing": False}
-    assert dict(host.runner_config(_TOKEN).flags) == {"runner-thing": False}
+    assert dict(host.runner_config().flags) == {"runner-thing": False}
 
 
 @pytest.mark.parametrize("top", ['[flags]\nrunner-thing = "yes"\n', "flags = 1\n"])
