@@ -7,6 +7,8 @@ import importlib.util
 import json
 import subprocess
 import sys
+import threading
+import time
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -702,6 +704,38 @@ def test_an_expired_budget_interrupts_the_mutation_loop(monkeypatch: pytest.Monk
     assert timers[0].cancelled
 
 
+def _blocked_thread_wchan_is_readable() -> bool:
+    """Whether a blocked thread's wait channel names a kernel symbol; a restricted kernel reads `0`.
+
+    A running thread's own wchan reads `0` even where the channel is readable, so the probe reads a
+    thread parked on an event instead of the calling one."""
+    if not sys.platform.startswith("linux"):
+        return False
+    parked, release = threading.Event(), threading.Event()
+    tid: list[int] = []
+
+    def park() -> None:
+        tid.append(threading.get_native_id())
+        parked.set()
+        release.wait()
+
+    thread = threading.Thread(target=park, daemon=True)
+    thread.start()
+    try:
+        parked.wait(5)
+        time.sleep(0.05)  # let the thread reach its blocking wait
+        channel = Path(f"/proc/self/task/{tid[0]}/wchan").read_text().strip()
+    except OSError:
+        return False
+    finally:
+        release.set()
+        thread.join(5)
+    return channel not in ("", "0")
+
+
+@pytest.mark.skipif(
+    not _blocked_thread_wchan_is_readable(), reason="requires a readable Linux /proc wchan for a blocked thread"
+)
 def test_budget_interrupt_reaches_a_waiting_mutation_loop() -> None:
     # Isolate the real SIGINT and bound the entire child, including its startup and cleanup.
     # Linux's wait channel independently confirms the main thread is inside the signal wait.

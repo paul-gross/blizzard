@@ -6,6 +6,7 @@ import type { MockChunkSpec } from './client/mock';
 import type { ChunkDetail, ChunkFlowPlaceView, ChunkStatus, FlowPlaceState } from './client/wire/hub/types.gen';
 import type { MockHub } from './mock-world';
 import type { RunnerHost } from './runner-host';
+import { testDeadline } from './test-budget';
 import type { WorkerCheckpoint } from './worker-checkpoint';
 
 // Waits on a stepped runner host: every wait is a pass of the host, never a clock.
@@ -27,6 +28,12 @@ export interface StepWait<T> {
    * and only the test's timeout ends it.
    */
   progress?: (state: T) => unknown;
+  /**
+   * The wall-clock instant, in epoch milliseconds, after which a wait whose only sign of life is a worker at work fails
+   * with its own stall error; default the running test's timeout less a margin, and none outside a test or where the
+   * test has no timeout. A failure deadline, never a wait condition: the wait still succeeds only on `reached`.
+   */
+  workerDeadline?: number;
 }
 
 /** Whether a worker of the host is spawning or running: it moves in its own process, at its own speed, not by passes. */
@@ -42,11 +49,12 @@ async function workerAtWork(host: RunnerHost): Promise<boolean> {
  * Steps the host's sole runner until `reached` holds, failing only after `stallPasses` consecutive passes in which the
  * `progress` of the read state did not change and no worker was at work, with the last state it saw. A worker shows no
  * progress until it is done and takes longer on a loaded machine, so no count of passes bounds it: while one is at work
- * the wait ends only with the test's timeout. A read that shows each step of the way resets the count, while one that
+ * the passes it spans spend no budget, and only the wall-clock `workerDeadline` ends the wait, with a stall error
+ * rather than the test's bare timeout. A read that shows each step of the way resets the count, while one that
  * changes only once `reached` holds, such as a bare status, is no better than a total count.
  */
 export async function stepUntil<T>(host: RunnerHost, read: () => Promise<T>, reached: (state: T) => boolean, wait: StepWait<NoInfer<T>> = {}): Promise<T> {
-  const { stallPasses = STALL_PASSES, progress = (state: T) => state } = wait;
+  const { stallPasses = STALL_PASSES, progress = (state: T) => state, workerDeadline = testDeadline() } = wait;
   let state = await read();
   let seen = JSON.stringify(progress(state));
   for (let stalled = 0; !reached(state); ) {
@@ -54,7 +62,12 @@ export async function stepUntil<T>(host: RunnerHost, read: () => Promise<T>, rea
     expect((await host.step()).outcome).toBe('completed');
     state = await read();
     const now = JSON.stringify(progress(state));
-    stalled = now !== seen || (await workerAtWork(host)) ? 0 : stalled + 1;
+    const changed = now !== seen;
+    const working = changed ? false : await workerAtWork(host);
+    if (working && workerDeadline !== undefined && Date.now() > workerDeadline) {
+      throw new Error(`a worker at work for the wait's whole deadline with no progress; last state ${JSON.stringify(state)}\n${host.logTail()}`);
+    }
+    stalled = changed || working ? 0 : stalled + 1;
     seen = now;
   }
   return state;
