@@ -9445,6 +9445,18 @@
               "type": "boolean"
             },
             {
+              "help": "Required commit history shape; defaults to any.",
+              "hidden": false,
+              "kind": "option",
+              "name": "history",
+              "opts": [
+                "--history"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "choice"
+            },
+            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -9619,6 +9631,18 @@
                 "--no-allow-no-ci"
               ],
               "type": "boolean"
+            },
+            {
+              "help": "Required commit history shape; defaults to any.",
+              "hidden": false,
+              "kind": "option",
+              "name": "history",
+              "opts": [
+                "--history"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "choice"
             },
             {
               "help": "Clear a field; repeatable. Clearing park-timeout sets it back to its default.",

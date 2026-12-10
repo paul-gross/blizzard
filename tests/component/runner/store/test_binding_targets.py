@@ -99,6 +99,13 @@ def test_a_binding_reads_back_the_targets_it_was_prepared_at_by_slug(tmp_path: P
     assert store.held_targets("ch_1") == (api, web)
 
 
+def test_held_targets_retain_history_even_when_unrecognized(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    target = WorktreeTarget("repo_api", "api", "acme", "api", "main", False, history="future-rule")
+    _bind(store, "e1", [target], at=0)
+    assert store.held_targets("ch_1") == (target,)
+
+
 def test_the_newest_held_binding_answers_and_a_released_one_answers_nothing(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _bind(store, "e1", [_target("api", "rust-rewrite")], at=0)

@@ -1,4 +1,4 @@
-import { chunkProgress, expect, leaseProgress, stepUntil, test, type HubApi, type Repository, type RunnerHosts } from '../../harness/fixtures';
+import { chunkProgress, expect, leaseProgress, stepUntil, test, type ForgeApi, type HubApi, type Repository, type RunnerHosts } from '../../harness/fixtures';
 
 const RUNNER_PROMPT = [
   'LAYER-ONE-BLIZZARD-FRAMING-SENTINEL',
@@ -65,16 +65,18 @@ test.use({ isolation: 'fresh-tenant' });
 
 async function scenario(fixtures: {
   api: HubApi;
+  forge: ForgeApi;
   issue: (title: string, options?: { repository?: Repository }) => Promise<{ chunk: { chunk_id: string } }>;
   repository: (name?: string) => Promise<Repository>;
   runnerHosts: RunnerHosts;
 }, replace: boolean): Promise<{ first: string; second: string }> {
-  const { api, issue, repository, runnerHosts } = fixtures;
+  const { api, forge, issue, repository, runnerHosts } = fixtures;
   const target = await repository();
+  expect((await api.patch(`/api/repositories/${target.name}`, { data: { history: 'linear' } })).status).toBe(200);
   expect((await api.post('/api/graphs', { data: { definition_yaml: graph(target.name) } })).status).toBe(201);
-  const host = await runnerHosts.create({ runnerConfig: {
+  const host = await runnerHosts.create({ runnerRepositories: { [target.name]: target.origin! }, runnerConfig: {
     workspace: [{ id: 'workspace-local', root: '${workspace}', provider: 'basic', base_branch: 'main', prompt: WORKSPACE_PROMPT,
-      repo: [{ name: target.name, url: target.origin }] }],
+      repo: [{ name: target.name, url: `file://${new URL(forge.url).host}${target.origin!}` }] }],
     runner: [{ name: 'runner-local', runner_prompt: RUNNER_PROMPT }],
   } });
   const runner = host.runners['runner-local']!;
@@ -87,10 +89,11 @@ async function scenario(fixtures: {
   const id = chunk.chunk_id;
   expect((await api.post(`/api/chunks/${id}/promote`)).status).toBe(202);
 
+  const reviews = await stepUntil(host, async () => (await runner.leasesForChunk(id)).body.items,
+    (leases) => leases.some((lease) => lease.node_name === 'review'), { stallPasses: 80, progress: leaseProgress });
+  expect(reviews.filter((lease) => lease.node_name === 'build')).toHaveLength(1);
+  expect((await api.patch(`/api/repositories/${target.name}`, { data: { history: 'single-commit' } })).status).toBe(200);
   if (replace) {
-    const reviews = await stepUntil(host, async () => (await runner.leasesForChunk(id)).body.items,
-      (leases) => leases.some((lease) => lease.node_name === 'review'), { stallPasses: 80, progress: leaseProgress });
-    expect(reviews.filter((lease) => lease.node_name === 'build')).toHaveLength(1);
     expect((await host.api.replaceWorkspacePrompt(workspaceId, { prompt: REPLACEMENT_PROMPT })).body)
       .toMatchObject({ prompt: REPLACEMENT_PROMPT, source: 'config' });
     // The record's new prompt reaches a spawn once the host's own pass has taken the record up.
@@ -115,12 +118,16 @@ async function scenario(fixtures: {
   expect(spawns[0]).toContain(`| lease id | \`${builds[0]!.lease_id}\` |`);
   expect(spawns[1]).toContain(`| lease id | \`${builds[1]!.lease_id}\` |`);
   expect(spawns[1]).not.toContain(builds[0]!.lease_id);
+  for (const spawn of spawns) {
+    expect(spawn).toContain(`| repository ${target.owner}/${target.name} history | \`linear\` |`);
+    expect(spawn).not.toContain(`| repository ${target.owner}/${target.name} history | \`single-commit\` |`);
+  }
   return { first: spawns[0]!, second: spawns[1]! };
 }
 
-test('test_resumed_node_entry_elides_unchanged_standing_layers', async ({ api, issue, repository, runnerHosts }) => {
+test('test_resumed_node_entry_elides_unchanged_standing_layers', async ({ api, forge, issue, repository, runnerHosts }) => {
   test.slow();
-  const { first, second } = await scenario({ api, issue, repository, runnerHosts }, false);
+  const { first, second } = await scenario({ api, forge, issue, repository, runnerHosts }, false);
   expect(first).toContain(RUNNER_PROMPT);
   expect(first).toContain(WORKSPACE_PROMPT);
   expect(first).not.toContain('standing instructions are unchanged since your previous turn');
@@ -132,9 +139,9 @@ test('test_resumed_node_entry_elides_unchanged_standing_layers', async ({ api, i
   expect(second.length).toBeLessThan(first.length);
 });
 
-test('test_resumed_node_entry_announces_a_replaced_workspace_prompt', async ({ api, issue, repository, runnerHosts }) => {
+test('test_resumed_node_entry_announces_a_replaced_workspace_prompt', async ({ api, forge, issue, repository, runnerHosts }) => {
   test.slow();
-  const { first, second } = await scenario({ api, issue, repository, runnerHosts }, true);
+  const { first, second } = await scenario({ api, forge, issue, repository, runnerHosts }, true);
   expect(first).toContain(WORKSPACE_PROMPT);
   expect(second).toMatch(/^# Your standing instructions have been updated/);
   expect(second).toContain(REPLACEMENT_PROMPT);

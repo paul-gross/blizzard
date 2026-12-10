@@ -33,6 +33,12 @@ _PARK_TIMEOUT = click.option(
     help="How long a parked change may wait, in hours; only a parked repository takes one.",
 )
 _ALLOW_NO_CI = click.option("--allow-no-ci/--no-allow-no-ci", default=None, help="Allow landing when CI is absent.")
+_HISTORY = click.option(
+    "--history",
+    type=click.Choice(["any", "linear", "single-commit"]),
+    default=None,
+    help="Required commit history shape; defaults to any.",
+)
 _IF_MATCH = click.option(
     "--if-match",
     "if_match",
@@ -74,6 +80,7 @@ def repo_group() -> None:
 @_POLICY
 @_PARK_TIMEOUT
 @_ALLOW_NO_CI
+@_HISTORY
 def repo_create(
     cli: CliContext,
     slug: str,
@@ -86,6 +93,7 @@ def repo_create(
     policy: str | None,
     park_timeout: int | None,
     allow_no_ci: bool | None,
+    history: str | None,
 ) -> None:
     """Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the
     credential --credential names.
@@ -104,6 +112,7 @@ def repo_create(
         **({} if credential is None else {"credential": credential}),
         **_landing(policy, park_timeout),
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
+        **({} if history is None else {"history": history}),
     }
     resp = cli.post("/api/repositories", "POST /repositories", json_body=body, door=True)
     raw, out = cli.decode(resp, _REPOSITORY, "POST /repositories")
@@ -142,6 +151,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
         f"forge {body.forge_slug}  {body.owner}/{body.repo}",
         f"base_branch {body.base_branch}  credential {body.credential_slug}",
         f"policy {body.landing_policy}{_timeout(body)}  allow no CI {body.allow_no_ci}",
+        f"history {body.history}",
         f"created {body.created_at} by {body.created_by}",
     )
 
@@ -158,6 +168,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
 @_POLICY
 @_PARK_TIMEOUT
 @_ALLOW_NO_CI
+@_HISTORY
 @click.option(
     "--clear",
     "clear",
@@ -179,6 +190,7 @@ def repo_edit(
     policy: str | None,
     park_timeout: int | None,
     allow_no_ci: bool | None,
+    history: str | None,
     clear: tuple[str, ...],
     if_match: int | None,
 ) -> None:
@@ -197,6 +209,7 @@ def repo_edit(
         "credential": credential,
         **_landing(policy, park_timeout),
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
+        "history": history,
     }
     body: dict[str, Any] = {k: v for k, v in given.items() if v is not None}
     for field in clear:

@@ -40,6 +40,7 @@ _REPO = {
     "base_branch": "main",
     "credential": "deploy",
     "landing_policy": "merge-on-checks",
+    "history": "any",
     "allow_no_ci": False,
     "park_timeout_hours": None,
 }

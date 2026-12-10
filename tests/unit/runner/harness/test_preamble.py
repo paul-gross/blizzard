@@ -119,11 +119,13 @@ def test_the_table_names_each_targeted_repositorys_integration_branch_after_the_
         runner_id="runner-local",
         chunk_id="ch_1",
         node="build",
-        repository_bases=[("acme/api", "rust-rewrite"), ("acme/web", "main")],
+        repository_bases=[("acme/api", "rust-rewrite", "linear"), ("acme/web", "main", "any")],
     )
 
     assert preamble.table == (
-        f"{_TABLE}\n| repository acme/api base | `rust-rewrite` |\n| repository acme/web base | `main` |"
+        f"{_TABLE}\n| repository acme/api base | `rust-rewrite` |\n"
+        "| repository acme/api history | `linear` |\n| repository acme/web base | `main` |\n"
+        "| repository acme/web history | `any` |"
     )
 
 

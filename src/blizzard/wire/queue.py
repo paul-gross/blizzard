@@ -28,6 +28,7 @@ class RepositoryTarget(WireModel):
     repo: str
     base_branch: str
     inherited: bool
+    history: str = "any"
 
 
 class QueuePeekEntry(WireModel):

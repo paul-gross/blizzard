@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261211_0900_credential_references_required",
+  "head_revision": "20261212_0900_merge_history_credentials",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -1337,6 +1337,12 @@
           "deprecated": null,
           "nullable": false,
           "server_default": false,
+          "type": "String"
+        },
+        "history": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
           "type": "String"
         },
         "id": {
@@ -7111,6 +7117,12 @@
           "deprecated": null,
           "nullable": false,
           "server_default": false,
+          "type": "String"
+        },
+        "history": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
           "type": "String"
         },
         "landing_policy": {

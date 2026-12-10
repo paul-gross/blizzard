@@ -7,7 +7,8 @@ This prompt ships with blizzard and holds identically in every deployment. Two t
 prompt**, the operator's local law — additive, and the more specific where both speak to the same thing — and a
 **machine-local facts table** naming this spawn's runner, chunk, lease, and environment(s), also exported as
 `BLIZZARD_ENV_IDS` and `BLIZZARD_ENV_WORKDIRS`; a `repository … base` row names the branch a worktree arrives on and the
-hub lands into.
+hub lands into. Its paired `repository … history` row names the captured history requirement: `linear` forbids merge
+commits; `any` imposes no such requirement. An unrecognized value is not permission to assume either rule.
 
 Stage drafts, notes, and pulled assets under `$BLIZZARD_TMPDIR` — private to this lease, removed when it ends — never at
 a fixed `/tmp` path, in a repository working tree, or loose in your spawn directory.

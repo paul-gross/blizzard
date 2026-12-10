@@ -1651,6 +1651,11 @@
             ],
             "title": "Captured At"
           },
+          "history": {
+            "default": "any",
+            "title": "History",
+            "type": "string"
+          },
           "inherited": {
             "title": "Inherited",
             "type": "boolean"
@@ -1669,6 +1674,7 @@
           "repository_slug",
           "base_branch",
           "inherited",
+          "history",
           "captured_at"
         ],
         "title": "ChunkRepositoryTargetView",

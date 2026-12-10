@@ -32,6 +32,7 @@ class BranchTarget:
     base_branch: str
     inherited: bool
     captured_at: datetime | None = None
+    history: str = "any"
 
     def captured(self, at: datetime) -> BranchTarget:
         """This target as the chunk captures it at ``at``."""
@@ -52,7 +53,10 @@ def live_targets(
         if record is None or record.retired_at is not None:
             continue
         targets[link.repository_id] = BranchTarget(
-            link.repository_id, link.effective_base_branch(record), inherited=link.base_branch is None
+            link.repository_id,
+            link.effective_base_branch(record),
+            inherited=link.base_branch is None,
+            history=record.fields.history,
         )
     return targets
 
@@ -67,13 +71,22 @@ def names_override(targets: Targets) -> bool:
     return any(not target.inherited for target in targets.values())
 
 
-def prepared_at(targets: Targets, prepared: Mapping[str, str] | None) -> bool:
+def prepared_at(targets: Targets, prepared: Mapping[str, str | tuple[str, str]] | None) -> bool:
     """Whether environments ``prepared`` at these branches, by repository id, stand at ``targets``: the same branch
     for the same repositories. ``None`` is a runner that names no targets, which stands at them only when none is an
     override — it prepares every repository at its workspace's own branch."""
     if prepared is None:
         return not names_override(targets)
-    return branches(targets) == dict(prepared)
+    if set(targets) != set(prepared):
+        return False
+    return all(
+        (
+            target.base_branch == prepared[key]
+            if isinstance(prepared[key], str)
+            else (target.base_branch, target.history) == prepared[key]
+        )
+        for key, target in targets.items()
+    )
 
 
 def unoffered_without_targets(targets: Mapping[str, Targets]) -> frozenset[str]:
@@ -183,7 +196,12 @@ class ChunkTargetCapture:
         self._targets = targets
 
     def capture_prepared(
-        self, chunk: TargetChunk, prepared: Mapping[str, str] | None, *, at: datetime, transaction: LockedTransaction
+        self,
+        chunk: TargetChunk,
+        prepared: Mapping[str, str | tuple[str, str]] | None,
+        *,
+        at: datetime,
+        transaction: LockedTransaction,
     ) -> dict[RepositoryId, BranchTarget] | None:
         """A claim's capture: read the chunk's effective targets once in ``transaction``, which locks the chunk, and
         capture exactly those when environments ``prepared`` stand at them (:func:`prepared_at`). Answers the targets

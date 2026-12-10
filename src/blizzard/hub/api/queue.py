@@ -629,6 +629,7 @@ class QueueViewAssembler:
                 repo=record.fields.repo,
                 base_branch=target.base_branch,
                 inherited=target.inherited,
+                history=target.history,
             )
             for target, record in with_records(targets, records)
         ]
