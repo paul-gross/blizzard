@@ -30,6 +30,9 @@ index `N` with `--after` the chunk at index `N - 1` of that list. `--before`, `-
 `--gap LEFT RIGHT` are also available. The `POST /api/queue/position` and `POST /api/backlog/position` routes are
 unchanged.
 
+The hub↔runner floor rises to 0.5, the first line that shipped the deprecation: a hub no longer accepts runners of 0.4
+or earlier, so upgrade every runner to 0.5 or later before upgrading the hub past this change.
+
 ### Environment demand and check directories
 
 Back up the hub store and configuration, then run `blizzard hub migrate` with the new release before starting the hub.
