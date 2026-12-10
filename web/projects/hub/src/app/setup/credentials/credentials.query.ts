@@ -6,9 +6,8 @@ import {
   listCredentialsApiCredentialsGet,
 } from 'fleet/hub-api';
 import { hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
-import type { CredentialChoice } from '../repositories/repository.domain';
-import { fromCredentialSummary } from '../repositories/repository.translate';
-import { fromCredentialBinding, fromCredentialDocument, fromCredentialListItem, fromForgeBindings } from './credential.translate';
+import type { CredentialChoice } from './credential.domain';
+import { fromCredentialBinding, fromCredentialDocument, fromCredentialListItem, fromCredentialSummary, fromForgeBindings } from './credential.translate';
 
 const NOUN = 'credentials';
 

@@ -1,13 +1,11 @@
 import { readRefusal } from 'fleet/core';
 import type { hubApi } from 'fleet/hub-api';
-import { credentialSummary, forgeDetail, repositorySummary } from 'fleet/testing';
+import { repositorySummary } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
 import { repository, repositoryDraft } from './repository.builders';
 import { PARK_TIMEOUT_MESSAGE } from './repository.domain';
 import {
-  fromCredentialSummary,
-  fromForgeSummary,
   fromLandingPolicyName,
   fromLandingPolicyNeeds,
   fromPolicyHonour,
@@ -65,21 +63,7 @@ describe('fromRepositorySummary', () => {
   });
 });
 
-describe('choice translators', () => {
-  it('reads a forge choice', () => {
-    expect(fromForgeSummary(forgeDetail({ retired: true }))).toEqual({ id: 'frg_g', slug: 'github', name: 'GitHub', retired: true });
-  });
-
-  it('reads a credential choice', () => {
-    expect(fromCredentialSummary(credentialSummary())).toEqual({
-      id: 'cred_g',
-      slug: 'gh-main',
-      binding: 'github.token',
-      forgeId: 'frg_g',
-      retired: false,
-    });
-  });
-
+describe('landing-policy translators', () => {
   it('reads the landing-policy list in order, an unlisted policy raw', () => {
     const needs = [
       { policy: 'park', requires: ['merge-poll'], uses: [] },

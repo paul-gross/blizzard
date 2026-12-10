@@ -6,16 +6,16 @@ import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model'
 import { credentialLinks, factText, recordKindLabel, recordRoute } from '../config-links.model';
 import type { ConfigBadgeVm, ConfigRowVm } from '../config-record-list';
 import type { ConfigLinkVm, ConfigRecordVm } from '../config-record-panel';
+import type { CredentialChoice } from '../credentials/credential.domain';
+import { credentialOptions } from '../credentials/credentials.model';
+import type { ForgeChoice } from '../forges/forge.domain';
+import { forgeOptions } from '../forges/forges.model';
 import {
-  type CredentialChoice,
-  type ForgeChoice,
   honourFor,
   KNOWN_LANDING_POLICIES,
   type KnownLandingPolicy,
   type LandingPolicy,
   type LandingPolicyHonour,
-  liveCredentials,
-  liveForges,
   nameRepeatsSlug,
   parks,
   type Repository,
@@ -51,21 +51,6 @@ export function landingPolicyOptions(
       ? { value, label }
       : { value, label: `${label} — forge lacks ${entry.missing.join(', ')}`, disabled: true };
   });
-}
-
-/** The forge choices: each live forge. */
-function forgeOptions(forges: readonly ForgeChoice[]): readonly ConfigFieldOption[] {
-  return liveForges(forges).map((forge) => ({ value: forge.id, label: `${forge.slug} · ${forge.name}` }));
-}
-
-/** The credential choices: each live credential, keyed by its forge, so the select offers only the picked
- * forge's credentials and a forge change clears the pick. */
-function credentialOptions(credentials: readonly CredentialChoice[]): readonly ConfigFieldOption[] {
-  return liveCredentials(credentials).map((credential) => ({
-    value: credential.id,
-    label: `${credential.slug} · ${credential.binding}`,
-    kind: credential.forgeId,
-  }));
 }
 
 /** The repository form's fields with its forge, credential and landing-policy choices filled in. */

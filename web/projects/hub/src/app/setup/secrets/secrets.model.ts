@@ -5,7 +5,6 @@ import { recordLink } from '../config-links.model';
 import type { ConfigBadgeVm, ConfigRowVm } from '../config-record-list';
 import type { ConfigRecordVm } from '../config-record-panel';
 import type { Secret, SecretCreateDraft, SecretReplaceDraft } from './secret.domain';
-import { secretReferenceRefs } from './secret.translate';
 
 /** A secret's badges — retired, or unused when nothing live refers to it. */
 export function secretBadges(secret: Secret): readonly ConfigBadgeVm[] {
@@ -45,7 +44,7 @@ export function secretRecordVm(secret: Secret | undefined): ConfigRecordVm | nul
     revision: secret.revision,
     note: null,
     links: {
-      links: secretReferenceRefs(secret).map(recordLink),
+      links: secret.references.map(recordLink),
       emptyText: 'Nothing refers to this secret.',
     },
     hasHistory: true,

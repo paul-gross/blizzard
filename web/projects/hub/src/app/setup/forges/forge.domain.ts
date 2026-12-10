@@ -26,6 +26,14 @@ export interface Forge {
   readonly retired: boolean;
 }
 
+/** The slice of a forge a select offers. */
+export type ForgeChoice = Pick<Forge, 'id' | 'slug' | 'name' | 'kind' | 'retired'>;
+
+/** The forges a form may still pick: the live ones. */
+export function liveForges<F extends ForgeChoice>(forges: readonly F[]): readonly F[] {
+  return forges.filter((forge) => !forge.retired);
+}
+
 /** One rate-limit reading of a forge. */
 export interface ForgeBudget {
   readonly bucket: string;

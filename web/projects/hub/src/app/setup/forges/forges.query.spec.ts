@@ -4,12 +4,11 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { forgeDetail, settle, type RequestClientStub, stubHubClient } from 'fleet/testing';
 
 import { hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
-import { injectForgeChoicesQuery, injectForgeHonourQuery, injectForgeListQuery, injectForgeRecordQuery } from './forges.query';
+import { injectForgeHonourQuery, injectForgeListQuery, injectForgeRecordQuery } from './forges.query';
 
 @Component({ selector: 'app-test-forge-query-host', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
 class ForgeQueryHost {
   readonly list = injectForgeListQuery(() => false);
-  readonly choices = injectForgeChoicesQuery(() => false);
   readonly record = injectForgeRecordQuery(() => 'frg_g');
   readonly honour = injectForgeHonourQuery(() => 'frg_g');
 }
@@ -30,7 +29,6 @@ describe('forge query projections', () => {
     await settle(fixture);
 
     expect(fixture.componentInstance.list.data()).toMatchObject([{ id: 'frg_g', apiBase: 'https://api.github.com' }]);
-    expect(fixture.componentInstance.choices.data()).toEqual([{ id: 'frg_g', slug: 'github', name: 'GitHub', retired: false }]);
     expect(fixture.componentInstance.record.data()).toMatchObject({ id: 'frg_g', webOrigin: 'https://github.com' });
     expect(fixture.componentInstance.honour.data()).toEqual([{ policy: { kind: 'unknown', raw: 'future_policy' }, honoured: false, missing: ['checks'] }]);
     expect(client.getQueryData(hubConfigListKey('forges', false))).toEqual([wire]);

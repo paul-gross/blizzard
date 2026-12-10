@@ -4,7 +4,7 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { vi } from 'vitest';
 
 import { forgeDetail, type RequestClientStub, stubError, stubHubClient } from 'fleet/testing';
-import { hubConfigListKey } from '../core/query-keys';
+import { hubConfigListKey } from '../../core/query-keys';
 import { forge } from './forge.builders';
 import { EMPTY_FORGE_DRAFT } from './forge.domain';
 import { injectForgeService } from './forge.service';

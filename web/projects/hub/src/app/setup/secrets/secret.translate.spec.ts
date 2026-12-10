@@ -5,7 +5,6 @@ import { secret } from './secret.builders';
 import {
   fromSecretView,
   SECRET_REFUSALS,
-  secretReferenceRefs,
   toCreateRequest,
   toReplaceBaseline,
 } from './secret.translate';
@@ -20,12 +19,6 @@ describe('fromSecretView', () => {
     expect(read).toMatchObject({ name: 'tok', revision: 2, retired: false, replacedBy: 'pgross' });
     expect(read.references).toEqual([{ kind: 'repository', key: 'r', label: null }]);
     expect(Object.keys(read)).not.toContain('value');
-  });
-});
-
-describe('secretReferenceRefs', () => {
-  it('hands the referring records back as record refs', () => {
-    expect(secretReferenceRefs(secret())[0]).toEqual({ kind: 'work_source', key: 'blizzard', label: null });
   });
 });
 

@@ -2,7 +2,6 @@
 import { type EditBaseline, type RefusalMap } from 'fleet/forms';
 import { type SecretCreateRequestWritable, type SecretView } from 'fleet/hub-api';
 
-import type { ConfigRecordRef } from '../../core/config-history/config-history.domain';
 import type { Secret, SecretCreateDraft, SecretReplaceDraft } from './secret.domain';
 import { EMPTY_SECRET_REPLACE_DRAFT } from './secret.domain';
 
@@ -21,11 +20,6 @@ export function fromSecretView(wire: SecretView): Secret {
 
 /** The record kind the change history and the CLI change verb name a secret by. */
 export const SECRET_RECORD_KIND = 'secret';
-
-/** The links a secret's referring records are shown as. */
-export function secretReferenceRefs(secret: Secret): readonly ConfigRecordRef[] {
-  return secret.references.map((ref) => ({ kind: ref.kind, key: ref.key, label: ref.label }));
-}
 
 /** What a value replacement starts from: the secret's name, the revision it was read at, and a blank draft. */
 export function toReplaceBaseline(secret: Secret): EditBaseline<SecretReplaceDraft> {

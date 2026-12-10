@@ -950,7 +950,6 @@ const FLEET_LAYERS = {
  * `architecture/frontend-structure/placement.md`, which carries no hub table. */
 const HUB_LAYERS = {
   core: [],
-  forge: [],
   board: ['runners'],
   delivery: [],
   demo: [],
@@ -958,7 +957,7 @@ const HUB_LAYERS = {
   graphs: [],
   login: [],
   runners: [],
-  setup: ['forge'],
+  setup: [],
   settings: [],
   'garden/core': [],
   'garden/proposals': ['garden/core'],
@@ -982,7 +981,6 @@ const HUB_LAYERS = {
     'delivery',
     'demo',
     'events',
-    'forge',
     'garden',
     'garden/cadences',
     'garden/findings',

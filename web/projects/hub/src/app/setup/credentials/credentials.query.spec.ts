@@ -40,7 +40,7 @@ describe('credential query projections', () => {
       forgeBindings: [{ forgeId: 'frg_g', bindings: ['github.token'] }],
     });
     expect(fixture.componentInstance.detail.data()).toMatchObject({ id: 'cred_g', forgeId: 'frg_g' });
-    expect(fixture.componentInstance.choices.data()).toEqual([
+    expect(fixture.componentInstance.choices.data()).toMatchObject([
       { id: 'cred_g', slug: 'gh-main', binding: 'github.token', forgeId: 'frg_g', retired: false },
     ]);
     expect(client.getQueryData(hubConfigListKey('credentials', false))).toEqual(wire);

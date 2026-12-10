@@ -27,7 +27,7 @@ import { repositoryRules } from './repository.form';
 import { injectRepositoryService } from './repository.service';
 import { ProjectLens } from '../../core/project-lens';
 import { injectCredentialChoicesQuery } from '../credentials/credentials.query';
-import { injectForgeChoicesQuery, injectForgeHonourQuery } from '../forges/forges.query';
+import { injectForgeListQuery, injectForgeHonourQuery } from '../forges/forges.query';
 
 /**
  * `/setup/repositories` — the repository list beside a `<router-outlet>` holding the
@@ -91,7 +91,7 @@ export class RepositoriesPage {
 
   private readonly meQuery = injectMeQuery();
   private readonly service = injectRepositoryService();
-  private readonly forgesQuery = injectForgeChoicesQuery(() => false);
+  private readonly forgesQuery = injectForgeListQuery(() => false);
   private readonly credentialsQuery = injectCredentialChoicesQuery(() => false);
   private readonly landingPoliciesQuery = injectLandingPolicyChoicesQuery();
   protected readonly createOpen = signal(false);
