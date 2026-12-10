@@ -41,7 +41,7 @@ place afresh; do not resend the same form.
 
 Every refusal of an option form is shown in the hub's own words, followed by the placement operation and that the
 options need a hub that serves it. The suffix appears on a current hub's refusal too, a stale gap included, so it does
-not mean your hub is too old. Against a hub without the placement routes, use the deprecated numeric form below.
+not mean your hub is too old. Against a hub without the placement routes, upgrade the hub.
 
 ## Routes
 
@@ -70,8 +70,8 @@ Each answers with the list's whole order, every chunk with its position. Each re
 The `POST /api/queue/position` and `POST /api/backlog/position` routes still take `after_chunk_id`, `null` for the
 front, and answer as before.
 
-## The deprecated numeric form
+## The removed numeric form
 
-`queue move CHUNK_ID POSITION` and `backlog move CHUNK_ID POSITION` still move the chunk to that index and now warn that
-`POSITION` is deprecated. The index counts the list with `CHUNK_ID` left out. Replace `POSITION 0` with `--front`, and
-any other index `N` with `--after` the chunk at index `N - 1` of the list with `CHUNK_ID` left out.
+`queue move CHUNK_ID POSITION` and `backlog move CHUNK_ID POSITION` no longer exist: a numeric `POSITION` is refused
+with exit code 2 before anything is sent. The index counted the list with `CHUNK_ID` left out. Replace `POSITION 0` with
+`--front`, and any other index `N` with `--after` the chunk at index `N - 1` of the list with `CHUNK_ID` left out.

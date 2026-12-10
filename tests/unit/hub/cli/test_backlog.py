@@ -89,56 +89,6 @@ def test_backlog_set_surfaces_a_refusal_of_a_chunk_that_turned_ready() -> None:
     assert "not in the not_ready list" in result.output
 
 
-def test_backlog_move_drains_pages_and_anchors_across_them() -> None:
-    calls: list[tuple[str, object]] = []
-
-    def fake_get(url: str, *, timeout: float, params: dict[str, str] | None = None) -> FakeResponse:
-        assert params is not None
-        calls.append((url, None))
-        if params.get("cursor") == "cur_2":
-            return _page(["ch_c", "ch_d"], start=2)
-        return _page(["ch_a", "ch_b"], next_cursor="cur_2")
-
-    def fake_post(url: str, *, json: object, timeout: float) -> FakeResponse:
-        calls.append((url, json))
-        return _page(["ch_b", "ch_c", "ch_d", "ch_a"])
-
-    result = bind_stubs(get=fake_get, post=fake_post).runner.invoke(hub_group, ["backlog", "move", "ch_a", "3"])
-
-    assert result.exit_code == 0, result.output
-    assert calls[-1] == (
-        "http://127.0.0.1:8421/api/backlog/position",
-        {"chunk_id": "ch_a", "after_chunk_id": "ch_d"},
-    )
-    assert all("/api/queue" not in url for url, _ in calls)
-    assert "moved ch_a to position 3" in result.output
-
-
-def test_backlog_move_to_front_sends_null_anchor() -> None:
-    calls: list[tuple[str, object]] = []
-
-    def fake_post(url: str, *, json: object, timeout: float) -> FakeResponse:
-        calls.append((url, json))
-        return _page(["ch_c", "ch_a", "ch_b"])
-
-    bound = bind_stubs(get=_fixed_get(["ch_a", "ch_b", "ch_c"]), post=fake_post)
-    result = bound.runner.invoke(hub_group, ["backlog", "move", "ch_c", "0"])
-
-    assert result.exit_code == 0, result.output
-    assert calls == [("http://127.0.0.1:8421/api/backlog/position", {"chunk_id": "ch_c", "after_chunk_id": None})]
-
-
-def test_backlog_move_surfaces_a_refusal_when_the_chunk_became_ready() -> None:
-    def fake_post(url: str, *, json: object, timeout: float) -> FakeResponse:
-        return FakeResponse(409, {"detail": "chunk ch_a is not in the not_ready list (it is ready)"})
-
-    bound = bind_stubs(get=_fixed_get(["ch_a", "ch_b"]), post=fake_post)
-    result = bound.runner.invoke(hub_group, ["backlog", "move", "ch_a", "1"])
-
-    assert result.exit_code != 0
-    assert "not in the not_ready list" in result.output
-
-
 def _placement_stub(
     order: list[str], answer: FakeResponse | None = None
 ) -> tuple[Callable[..., FakeResponse], list[tuple[str, object]]]:
@@ -206,13 +156,15 @@ def test_backlog_move_reports_reversed_bounds_in_the_hubs_words() -> None:
     assert len(calls) == 1
 
 
-def test_backlog_move_numeric_position_warns_deprecated() -> None:
+@pytest.mark.parametrize("position", ["0", "3"])
+def test_backlog_move_refuses_a_numeric_position_with_its_replacement_before_any_request(position: str) -> None:
     fake_post, calls = _placement_stub(["ch_a", "ch_b"])
 
     result = bind_stubs(get=_fixed_get(["ch_a", "ch_b"]), post=fake_post).runner.invoke(
-        hub_group, ["backlog", "move", "ch_b", "0"]
+        hub_group, ["backlog", "move", "ch_b", position]
     )
 
-    assert result.exit_code == 0, result.output
-    assert "deprecated" in result.output
-    assert calls == [("http://127.0.0.1:8421/api/backlog/position", {"chunk_id": "ch_b", "after_chunk_id": None})]
+    assert result.exit_code == 2
+    assert "A numeric POSITION is no longer accepted" in result.output
+    assert "POSITION 0 becomes --front" in result.output
+    assert calls == []

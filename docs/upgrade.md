@@ -21,6 +21,18 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Numeric placement removed from queue and backlog moves
+
+`blizzard hub queue move CHUNK_ID POSITION` and `blizzard hub backlog move CHUNK_ID POSITION` no longer accept the
+numeric `POSITION`; it is refused with guidance before any request is sent. Before upgrading the CLI, change each script
+that passes one. The index counted the list with `CHUNK_ID` left out: replace `POSITION 0` with `--front`, and any other
+index `N` with `--after` the chunk at index `N - 1` of that list. `--before`, `--between AFTER BEFORE` and
+`--gap LEFT RIGHT` are also available. The `POST /api/queue/position` and `POST /api/backlog/position` routes are
+unchanged.
+
+The hub↔runner floor rises to 0.5, the first line that shipped the deprecation: a hub no longer accepts runners of 0.4
+or earlier, so upgrade every runner to 0.5 or later before upgrading the hub past this change.
+
 ### Environment demand and check directories
 
 Back up the hub store and configuration, then run `blizzard hub migrate` with the new release before starting the hub.

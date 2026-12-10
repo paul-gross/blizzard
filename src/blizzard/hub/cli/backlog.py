@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
-from blizzard.hub.cli.placement import POSITION_DEPRECATION, place, placement_of, placement_options
+from blizzard.hub.cli.placement import MoveCommand, place, placement_of, placement_options
 from blizzard.hub.cli.project_option import project_option, project_query
 from blizzard.hub.cli.views import Listing, urgency_label
 from blizzard.wire.queue import BacklogPageView, BacklogPeekEntry, BacklogPeekResponse
@@ -64,14 +64,12 @@ def backlog_set(cli: CliContext, chunk_ids: tuple[str, ...]) -> None:
     cli.show_lines(raw, f"backlog order set ({len(order.entries)} not-ready chunk(s))")
 
 
-@backlog_group.command("move", cls=FleetCommand)
+@backlog_group.command("move", cls=MoveCommand)
 @click.argument("chunk_id")
-@click.argument("position", type=int, required=False, deprecated=POSITION_DEPRECATION)
 @placement_options
 def backlog_move(
     cli: CliContext,
     chunk_id: str,
-    position: int | None,
     front: bool,
     after: str | None,
     before: str | None,
@@ -80,23 +78,8 @@ def backlog_move(
 ) -> None:
     """Move CHUNK_ID to the place one form names in the backlog, whole list counted.
 
-    Name exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).
+    Name exactly one: --front, --after, --before, --between or --gap.
     No other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is
     not in the backlog, a ready chunk included."""
-    placement = placement_of(position, front, after, before, between, gap)
-    if placement is not None:
-        place(cli, "/api/backlog/placement", chunk_id, placement, _ORDER)
-        return
-    assert position is not None
-    pairs = cli.get_all("/api/backlog", "GET /backlog", page=_PAGE, rows=lambda p: p.entries, key="entries")
-    rest = [entry.chunk_id for _, entry in pairs if entry.chunk_id != chunk_id]
-    index = min(max(position, 0), len(rest))
-    after_chunk_id = rest[index - 1] if index > 0 else None
-    resp = cli.post(
-        "/api/backlog/position",
-        "POST /backlog/position",
-        json_body={"chunk_id": chunk_id, "after_chunk_id": after_chunk_id},
-    )
-    _, order = cli.decode(resp, _ORDER, "POST /backlog/position")
-    landed = next(entry.position for entry in order.entries if entry.chunk_id == chunk_id)
-    cli.finish(resp, f"moved {chunk_id} to position {landed}", "POST /backlog/position", answer=_ORDER)
+    placement = placement_of(front, after, before, between, gap)
+    place(cli, "/api/backlog/placement", chunk_id, placement, _ORDER)
