@@ -164,10 +164,11 @@ setup/teardown dependency projects its units need.
 
 ### Measurement record
 
-The committed inventory was seeded from local evidence, then refreshed from the CI timings of a green `master` push run
-with `mise run shard-weights-refresh -- --run <id>`. Before that refresh the gate's pytest shards ran from 519 s to 748 s
-of pytest wall time, 228 s apart. The isolation cross-check legs and the rehearsal legs stay `missing` until a run
-measures them.
+The committed inventory was seeded from local evidence, then refreshed from the CI timings of green `master` push run
+48425632492 with `mise run shard-weights-refresh -- --run 48425632492`, covering the gate pytest, service pytest and
+service Playwright shards. Before that refresh the gate's pytest shards ran from 519 s to 748 s of pytest wall time,
+228 s apart; the post-refresh spread is measured by the next push run. The isolation cross-check legs and the rehearsal
+legs stay `missing` until a run measures them.
 
 Local figures were taken on a 20-core machine shared with other feature environments, under varying load. **Local
 seconds are not comparable to CI seconds**: compare the spread within one side, not absolute values across sides. CI
