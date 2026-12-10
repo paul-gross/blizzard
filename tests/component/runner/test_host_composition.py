@@ -446,13 +446,14 @@ def _host_graph_instances(host: HostProcess, recorded: RecordingRegistry) -> dic
     return found
 
 
-#: What the walk stops at: the host's live runner set and its entries, and any child scope, are the runners; a child scope is whatever holds a resolver.
+#: What the walk stops at: the host's live runner set and its entries — the runners; a child scope, the host's own
+#: ``infrastructure`` type, is where the runners live, so it is a boundary too.
 _RUNNER_BOUNDARY = (HostRunnerRoster, HostRunnerSet, RunnerProcess)
 
 
-def _reachable_runner_owned(instances: dict[str, object]) -> list[str]:
+def _reachable_runner_owned(instances: dict[str, object], scope: type) -> list[str]:
     """The paths from the host's process-lifetime ``instances`` to a runner-owned object, never walking through the
-    host's runners."""
+    host's runners or a ``scope`` — the type of a child scope."""
     found: list[str] = []
     seen: set[int] = set()
 
@@ -463,7 +464,7 @@ def _reachable_runner_owned(instances: dict[str, object]) -> list[str]:
         if isinstance(value, _RUNNER_OWNED):
             found.append(path)
             return
-        if isinstance(value, _RUNNER_BOUNDARY) or hasattr(value, "resolver"):
+        if isinstance(value, (*_RUNNER_BOUNDARY, scope)):
             return
         if isinstance(value, (list, tuple, set, frozenset)):
             for index, item in enumerate(cast("Iterable[object]", value)):
@@ -498,8 +499,8 @@ def test_no_runner_owned_object_is_reachable_from_the_host_except_through_its_ru
     try:
         assert len(host_runners(host)) == 1
         instances = _host_graph_instances(host, recorded[0])
-        assert len(instances) > 10
-        assert _reachable_runner_owned(instances) == []
+        assert str(HostRunnerRoster) in instances
+        assert _reachable_runner_owned(instances, type(host.infrastructure)) == []
     finally:
         host.close()
 
@@ -514,7 +515,7 @@ def test_the_host_reach_walk_reports_a_runner_owned_object_a_process_registratio
     host = _host(_config(tmp_path), "rn_a", extend=plant)
     try:
         instances = _host_graph_instances(host, recorded[0])
-        assert _reachable_runner_owned(instances) == [f"{_PlantedHolder}.pool"]
+        assert _reachable_runner_owned(instances, type(host.infrastructure)) == [f"{_PlantedHolder}.pool"]
         holder = host.infrastructure.resolver.get(_PlantedHolder)
         holder.pool.shutdown()
     finally:
