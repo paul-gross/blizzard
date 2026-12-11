@@ -129,7 +129,7 @@ def test_a_gate_decision_is_open_until_resolved_or_transitioned() -> None:
 
 
 def test_an_open_escalation_matches_the_event_filters_as_its_critical_runnerless_row() -> None:
-    escalation = EscalationOpen(chunk_id="chk_a", recorded_at=_at(5), takeover_command="")
+    escalation = EscalationOpen(escalation_id=1, chunk_id="chk_a", recorded_at=_at(5), takeover_command="")
 
     assert escalation.matches()
     assert escalation.matches(severity=EventLogSeverity.CRITICAL, chunk_id="chk_a", since=_at(5))

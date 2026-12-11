@@ -11,7 +11,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import ChunkFacts, CloseEnqueueDecision, EscalationOpen
+from blizzard.hub.domain.chunk.model import ChunkFacts, CloseEnqueueDecision, EscalationFact, EscalationOpen
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.projects.model import ProjectId
@@ -38,12 +38,20 @@ class EscalationWrite:
     close_skipped: tuple[int, ...] = ()
 
 
+def _stored_id(escalation: EscalationFact) -> int:
+    """The row id of an escalation read from the store — ``None`` only on a fact built without one."""
+    if escalation.id is None:
+        raise ValueError("an open escalation read from the store carries its row id")
+    return escalation.id
+
+
 def open_escalations(candidates: Iterable[str], facts: Mapping[str, ChunkFacts]) -> list[EscalationOpen]:
     """The open escalation of each of ``candidates`` that holds one, in ``candidates``' order, each decided by
     :meth:`ChunkFacts.open_escalation` — the rule's one implementation, never a second derivation from raw rows. A
     candidate absent from ``facts`` (ephemeral or unknown) holds none."""
     return [
         EscalationOpen(
+            escalation_id=_stored_id(open_),
             chunk_id=chunk_id,
             recorded_at=open_.recorded_at,
             takeover_command=open_.takeover_command,

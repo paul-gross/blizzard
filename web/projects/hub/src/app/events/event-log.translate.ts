@@ -21,7 +21,7 @@ export function toEventLogSeverity(severity: KnownEventSeverity): hubApi.EventLo
   return WIRE_SEVERITY[severity];
 }
 
-/** An event-log row as the domain holds it, every field the projected-event fingerprint hashes kept as served. */
+/** An event-log row as the domain holds it. */
 export function fromEventView(wire: EventView): EventLogEntry {
   return {
     id: wire.id,

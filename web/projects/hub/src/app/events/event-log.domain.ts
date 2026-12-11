@@ -18,8 +18,8 @@ export function narrowEventSeverity(value: string): KnownEventSeverity | null {
 }
 
 /**
- * One event-log entry. A negative `id` marks an entry the hub projects rather than stores (an escalation); its
- * identity is the fingerprint over the raw text of its fields, so every hashed field is kept exactly as served.
+ * One event-log entry. A negative `id` marks an entry the hub projects rather than stores (an escalation); the id is
+ * the escalation's own, negated, stable while it stays open.
  */
 export interface EventLogEntry {
   readonly id: number;

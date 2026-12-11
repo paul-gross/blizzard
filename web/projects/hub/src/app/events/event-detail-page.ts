@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectRunnerHostNames } from 'fleet/core';
 import { KitBackBar } from 'fleet/kit';
@@ -30,15 +30,11 @@ export class EventDetailPage {
   private readonly hostsQuery = injectHostFactsQuery();
   protected readonly hostMemberships = computed(() => this.hostsQuery.data() ?? []);
   protected readonly viewport = inject(ViewportService);
-  private readonly resolved = resource({
-    params: () => ({
-      events: this.query.data() ?? [], id: this.id(), at: this.filters.read('at'), kind: this.filters.read('kind'),
-      chunk: this.filters.read('eventChunk'), fingerprint: this.filters.read('fingerprint'),
-    }),
-    loader: ({ params }) => findEvent(params.events, params.id, params.at, params.kind, params.chunk, params.fingerprint),
-  });
-  protected readonly event = computed(() => this.resolved.value() ?? null);
-  protected readonly state = computed(() => detailState(this.query, this.resolved.isLoading(), this.event()));
+  protected readonly event = computed(() => findEvent(
+    this.query.data() ?? [], this.id(), this.filters.read('at'), this.filters.read('kind'),
+    this.filters.read('eventChunk'),
+  ));
+  protected readonly state = computed(() => detailState(this.query, this.event()));
   protected readonly backParams = computed(() => ({
     severity: this.filters.read('severity'), runner: this.filters.read('runner'), chunk: this.filters.read('chunk'),
   }));

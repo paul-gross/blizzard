@@ -766,8 +766,10 @@ class LoggedActivity:
 class EscalationOpen:
     """One fleet-wide **open** escalation — the input :class:`EventFeed` folds into the
     unified event feed. Carries its own ``chunk_id``, since the read it
-    comes from spans every chunk at once."""
+    comes from spans every chunk at once. ``escalation_id`` is the stored escalation row's own id, which
+    keeps the projected event's id stable while the escalation stays open."""
 
+    escalation_id: int
     chunk_id: str
     recorded_at: datetime
     takeover_command: str
@@ -815,16 +817,16 @@ class EventFeed:
 
     @classmethod
     def of(cls, events: list[OperationalEvent], escalations: list[EscalationOpen]) -> EventFeed:
-        projected = [cls._projected(i, esc) for i, esc in enumerate(escalations)]
+        projected = [cls._projected(esc) for esc in escalations]
         merged = [*events, *projected]
         return cls(sorted(merged, key=lambda e: (e.recorded_at, e.id), reverse=True))
 
     @staticmethod
-    def _projected(index: int, esc: EscalationOpen) -> OperationalEvent:
-        """One open escalation as a synthetic row carrying a **negative** ``id`` — it is
-        not an ``event_log`` row."""
+    def _projected(esc: EscalationOpen) -> OperationalEvent:
+        """One open escalation as a synthetic row carrying a **negative** ``id`` — the escalation's own stored id,
+        negated, so it is stable while the escalation is open and never an ``event_log`` row's."""
         return OperationalEvent(
-            id=-(index + 1),
+            id=-esc.escalation_id,
             recorded_at=esc.recorded_at,
             severity=EVENT_LOG_SEVERITY[_EVENT_NEEDS_HUMAN],
             kind=_EVENT_NEEDS_HUMAN,

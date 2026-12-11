@@ -345,14 +345,14 @@ def test_event_feed_sorts_by_recency_across_severities() -> None:
             detail=None,
         ),
     ]
-    escalations = [EscalationOpen(chunk_id="ch_z", recorded_at=_at(8), takeover_command="cd z")]
+    escalations = [EscalationOpen(escalation_id=4, chunk_id="ch_z", recorded_at=_at(8), takeover_command="cd z")]
     feed = EventFeed.of(events, escalations).rows
     # Newest first whatever the severity: warn-new t9, projected needs-human t8, crit-old t2, info-old t1.
     assert [e.message if e.kind == "k" else e.kind for e in feed] == ["warn-new", "needs-human", "crit-old", "info-old"]
     assert [e.severity for e in feed] == ["warning", "critical", "critical", "info"]
     # The projected escalation carries a negative synthetic id.
     projected = next(e for e in feed if e.kind == "needs-human")
-    assert projected.id < 0
+    assert projected.id == -4
     # It names its chunk and, naming no runner, carries `runner_id=None` rather than `""`.
     assert projected.chunk_id == "ch_z"
     assert projected.runner_id is None
@@ -363,11 +363,14 @@ def test_event_feed_escalation_message_does_not_overclaim_resume() -> None:
     neither a runner-composed resume command nor a hub-authored prose field may leak
     into the message; the two-branch wording keys only on whether the raw field is set."""
     runner_composed = EscalationOpen(
-        chunk_id="ch_a", recorded_at=_at(1), takeover_command="cd /ws/e1 && claude --resume sess-a"
+        escalation_id=1, chunk_id="ch_a", recorded_at=_at(1), takeover_command="cd /ws/e1 && claude --resume sess-a"
     )
-    hub_authored_empty = EscalationOpen(chunk_id="ch_b", recorded_at=_at(2), takeover_command="")
+    hub_authored_empty = EscalationOpen(escalation_id=2, chunk_id="ch_b", recorded_at=_at(2), takeover_command="")
     hub_authored_prose = EscalationOpen(
-        chunk_id="ch_c", recorded_at=_at(3), takeover_command="cross-graph target `x` names no enabled graph — …"
+        escalation_id=3,
+        chunk_id="ch_c",
+        recorded_at=_at(3),
+        takeover_command="cross-graph target `x` names no enabled graph — …",
     )
 
     feed = EventFeed.of([], [runner_composed, hub_authored_empty, hub_authored_prose]).rows

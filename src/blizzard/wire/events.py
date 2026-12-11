@@ -2,7 +2,8 @@
 
 A typed record of the operationally-significant things that happen to
 runners and workers, with the currently-open escalations projected into the same feed as
-one more event kind. A projected escalation row carries a **negative** ``id``.
+one more event kind. A projected escalation row carries a **negative** ``id``: its escalation's own stored id, negated,
+stable for as long as the escalation is open.
 """
 
 from __future__ import annotations
