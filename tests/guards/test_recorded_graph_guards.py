@@ -1,7 +1,8 @@
 """The container-only gates over every recorded graph (``bzh:dependency-injection``): no provider takes a service bag, a
 locator or a lifecycle owner; every parameter is a registered key or classified; no source hand-builds what a graph
-owns; no adapter is built twice in one graph; the edge registrar defines no provider and registers only edge providers; and an area's own edit
-keeps its graph through an unchanged root passing every gate. Each gate fails its planted case."""
+owns; no adapter is built twice in one graph; the edge registrar defines no provider and registers only edge
+providers; and an area's own edit keeps its graph through an unchanged root passing every gate. Each gate fails its
+planted case."""
 
 from __future__ import annotations
 
