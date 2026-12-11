@@ -1,24 +1,26 @@
-# Resolve — entry from a deliver bounce
+Skip already-landed repos. Route each remaining repo by its `Cause: <slug>` in `delivery-findings`, using the
+accompanying forge response and links rather than the overall outcome.
 
-Each repository's section of `delivery-findings` opens with a line `` Cause: `<slug>` ``, followed by the forge's own
-answer and links. Act on each repository's cause, not on the outcome name alone:
+- `held`: Leave this repo alone; another repo determined the outcome.
+- `merge-conflict`: Update against base under case 1.
+- `behind-base`: Inspect live state. Use case 1 if still behind, let deliver retry if cleared, otherwise ask.
+- `unrebaseable`, `branch-rule/linear-history`: Use case 1: rebase owned commits without merge commits regardless of
+  offered methods.
+- `non-linear`, `multi-commit`: Use case 1 to reshape the consolidated owned delta on fetched effective base to the
+  captured history.
+- `check-failed`: Use case 2 unless the failure looks intermittent (case 4).
+- `check-inherited`: Retry on head if the base check has recovered; otherwise ask.
+- `checks-pending`, `branch-rule/required-check`: Investigate missing or unfinished checks and re-trigger where
+  permitted; otherwise ask. These are not failures; never choose `broken` for them.
+- `foreign-head`: Use case 3.
+- `forge-silent`, `land-error`, `merge-undecided`: Use case 5. Inspect live state and let deliver retry only if cleared;
+  otherwise ask.
+- `branch-rule/signatures`: If workspace signing is available, re-sign owned commits, push and re-declare, subject to
+  the history and ownership checks for every rewrite and declaration. Otherwise ask.
+- `branch-rule/review`, `branch-rule/other`, `method-refused`: Ask a human to intervene on repo settings or rules.
+- `credential`: Ask for human help with the unknown or retired credential or secret.
+- `visit-refused`: If repo commits failed to converge, re-declare each surviving still-deliverable pointer; otherwise
+  ask.
 
-| Cause                                                       | Action                                                                                                                                                                |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `merge-conflict`                                            | Case 1: bring the branch up to date with the base.                                                                                                                    |
-| `unrebaseable`, `branch-rule/linear-history`                | Case 1 by rebase: rebase the chunk's own commits onto the base, dropping every merge commit, whatever methods are allowed.                                            |
-| `non-linear`, `multi-commit`                                | Case 1: shape the consolidated chunk-owned delta on the fetched effective base to the captured history requirement.                                                   |
-| `check-failed`                                              | Case 2, or case 4 if it looks intermittent.                                                                                                                           |
-| `check-inherited`                                           | The base is red, which this change cannot fix: if its check has since turned green, retry it on the head; else ask a person.                                          |
-| `foreign-head`                                              | Case 3.                                                                                                                                                               |
-| `checks-pending`, `branch-rule/required-check`              | Nothing failed — never select `broken` for this. Find out why the checks never finished or never reported, re-trigger them where the forge allows, else ask a person. |
-| `branch-rule/signatures`                                    | Re-sign the chunk's commits where the workspace signs commits, push, and re-declare the tip; else ask a person.                                                       |
-| `branch-rule/review`, `branch-rule/other`, `method-refused` | Only a person can change the repository's rules or settings: ask one.                                                                                                 |
-| `credential`                                                | A credential or secret is unknown or retired: ask a person.                                                                                                           |
-| `visit-refused`                                             | If the repositories' commits never converged, re-declare every tip; else ask a person.                                                                                |
-| `forge-silent`, `land-error`, `merge-undecided`             | Case 5: re-read the state now; if it has cleared, deliver retries; else ask a person.                                                                                 |
-| `behind-base`                                               | Re-read the state now; if the branch is still behind, case 1; if it has cleared, deliver retries; else ask a person.                                                  |
-| `held`                                                      | Nothing to do in that repository: another repository decided the outcome.                                                                                             |
-
-Ask a person with `blizzard runner ask`, naming the repository, the cause, and the forge's answer; carry their reply
-into the `resolve-report`. A cause asked about and still unresolved is never `resolved`.
+Give `blizzard runner ask` the repo, cause and forge response. Include the answer in `resolve-report`; never mark an
+outstanding question `resolved`.
