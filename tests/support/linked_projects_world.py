@@ -13,6 +13,8 @@ N = 4
 
 #: The forge every source and repository here is on.
 GITHUB = {"slug": "github", "kind": "github", "api_base": "https://api.github.com"}
+#: The credential every source and repository here acts with.
+CREDENTIAL = {"slug": "gh", "forge": "github", "binding": "github.token", "secret": "gh"}
 
 
 def source_doc(slug: str) -> dict[str, object]:
@@ -21,7 +23,7 @@ def source_doc(slug: str) -> dict[str, object]:
         "provider": "github",
         "locator": f"acme/{slug}",
         "forge": "github",
-        "secret": "gh",
+        "credential": "gh",
         "annotate": False,
     }
 
@@ -33,12 +35,14 @@ def repository_doc(slug: str) -> dict[str, object]:
         "owner": "acme",
         "repo": slug,
         "base_branch": "master",
-        "secret_name": "gh",
+        "credential": "gh",
     }
 
 
 def apply_config(hub: HubHarness, document: dict[str, object]) -> list[str]:
-    applied = hub.client.post("/api/config/apply", json={"version": 2, "forges": [GITHUB], **document})
+    applied = hub.client.post(
+        "/api/config/apply", json={"version": 3, "forges": [GITHUB], "credentials": [CREDENTIAL], **document}
+    )
     assert applied.status_code == 200, applied.text
     return [outcome["op"] for outcome in applied.json()["outcomes"]]
 

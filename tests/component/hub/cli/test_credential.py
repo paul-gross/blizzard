@@ -1,5 +1,5 @@
-"""``blizzard hub credential``, ``--credential`` on ``repo`` and ``source``, and the old-field warnings ``config apply``
-prints (component tier) — a real ``build_hosted_app`` the commands' requests are routed into, headers included, so
+"""``blizzard hub credential``, ``--credential`` on ``repo`` and ``source``, and the refusal ``config apply`` prints for
+a record naming its secret rather than its credential (component tier) — a real ``build_hosted_app`` the commands' requests are routed into, headers included, so
 the recorded door is the CLI's own."""
 
 from __future__ import annotations
@@ -122,7 +122,6 @@ def test_retire_refuses_while_named_then_retires_and_enables(client: TestClient)
     _seed()
     repo = _cli("repo", ["create", "blizzard", *_REPO, "--credential", "gh"])
     assert repo.exit_code == 0, repo.output
-    assert "warning" not in repo.stderr
 
     refused = _cred(["retire", "gh"])
     assert refused.exit_code != 0
@@ -138,64 +137,66 @@ def test_retire_refuses_while_named_then_retires_and_enables(client: TestClient)
     assert [(c["op"], c["door"]) for c in raw] == [("enable", "cli"), ("retire", "cli"), ("create", "cli")]
 
 
-def test_repo_names_its_credential_and_an_old_secret_warns_on_stderr(client: TestClient) -> None:
+def test_repo_names_its_credential_and_takes_no_secret(client: TestClient) -> None:
     _seed()
 
     named = _cli("repo", ["create", "blizzard", *_REPO, "--credential", "gh"])
-    old = _cli("repo", ["create", "other", *_REPO[:5], "other", *_REPO[6:], "--secret", "gh-test", "--json"])
+    old = _cli("repo", ["create", "other", *_REPO[:5], "other", *_REPO[6:], "--secret", "gh-test"])
     neither = _cli("repo", ["create", "third", *_REPO[:5], "third", *_REPO[6:]])
 
     assert named.exit_code == 0, named.output
     assert "credential gh" in _cli("repo", ["get", "blizzard"]).output
-    assert old.exit_code == 0, old.output
-    assert "warning: " in old.stderr
-    assert json.loads(old.stdout)["credential_slug"] == "gh"
+    assert old.exit_code == 2
+    assert "No such option" in old.output
+    assert client.get("/api/repositories/other").status_code == 404
     assert neither.exit_code != 0
     assert client.get("/api/repositories/third").status_code == 404
 
 
-def test_config_apply_answers_the_body_alone_and_prints_no_warning_for_an_old_field(
-    client: TestClient, tmp_path: Path
+@pytest.mark.parametrize(
+    ("kind", "record"),
+    [
+        (
+            "repositories",
+            {
+                "slug": "blizzard",
+                "forge": "forge-invalid",
+                "owner": "paul-gross",
+                "repo": "blizzard",
+                "base_branch": "master",
+                "secret_name": "gh-test",
+            },
+        ),
+        (
+            "work_sources",
+            {
+                "slug": "issues",
+                "forge": "forge-invalid",
+                "provider": "github",
+                "locator": "paul-gross/blizzard",
+                "secret": "gh-test",
+            },
+        ),
+    ],
+)
+def test_config_apply_refuses_a_record_naming_its_secret_rather_than_its_credential(
+    client: TestClient, tmp_path: Path, kind: str, record: dict[str, Any]
 ) -> None:
     _seed()
     document = tmp_path / "doc.json"
-    document.write_text(
-        json.dumps(
-            {
-                "version": 2,
-                "repositories": [
-                    {
-                        "slug": "blizzard",
-                        "forge": "forge-invalid",
-                        "owner": "paul-gross",
-                        "repo": "blizzard",
-                        "base_branch": "master",
-                        "secret_name": "gh-test",
-                    }
-                ],
-                "work_sources": [
-                    {
-                        "slug": "issues",
-                        "forge": "forge-invalid",
-                        "provider": "github",
-                        "locator": "paul-gross/blizzard",
-                        "secret": "gh-test",
-                    }
-                ],
-            }
-        )
-    )
+    document.write_text(json.dumps({"version": 3, kind: [record]}))
 
-    applied = _cli("config", ["apply", str(document), "--json"])
+    refused = _cli("config", ["apply", str(document)])
 
-    assert applied.exit_code == 0, applied.output
-    assert "warning: " not in applied.stderr
-    assert "warnings" not in json.loads(applied.stdout)
+    assert refused.exit_code != 0
+    field = "secret_name" if kind == "repositories" else "secret"
+    assert f"{kind}.0.{field}" in refused.output
+    assert client.get(f"/api/{kind.replace('_', '-')}/{record['slug']}").status_code == 404
 
 
 def test_repo_and_source_edit_take_a_credential(client: TestClient) -> None:
     _seed()
-    assert _cli("repo", ["create", "blizzard", *_REPO, "--secret", "gh-test"]).exit_code == 0
+    assert _cli("repo", ["create", "blizzard", *_REPO, "--credential", "gh"]).exit_code == 0
     source = _cli(
         "source",
         [
@@ -212,7 +213,6 @@ def test_repo_and_source_edit_take_a_credential(client: TestClient) -> None:
         ],
     )
     assert source.exit_code == 0, source.output
-    assert "warning" not in source.stderr
     assert "credential gh" in _cli("source", ["get", "issues"]).output
 
     edited = _cli("repo", ["edit", "blizzard", "--credential", "gh", "--base-branch", "main"])

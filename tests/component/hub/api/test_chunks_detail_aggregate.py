@@ -240,13 +240,20 @@ def test_a_repository_on_an_unhandled_forge_has_no_github_shaped_branch_link(
     assert _branch_urls(hub, chunk_id) == {"acme/widget": None}
 
 
+def _gadget_on_the_fixture_forge(hub: HubHarness) -> dict[str, str]:
+    """The repository ``acme/gadget`` on the fixture forge, acting with the credential the hub's seeded ``acme/widget``
+    already acts with there."""
+    gadget = fixture_repository("gadget", ensure_fixture_forge(hub.client, "http://forge.fixture"), owner="acme")
+    return {**gadget, "credential": hub.client.get("/api/repositories/acme-widget").json()["credential_slug"]}
+
+
 def test_a_commit_in_a_repository_its_project_does_not_link_or_no_record_names_has_no_branch_link(
     tmp_path: Path,
 ) -> None:
     hub = build_hub(tmp_path)
     create_repositories(
         hub.client,
-        [fixture_repository("gadget", ensure_fixture_forge(hub.client, "http://forge.fixture"), owner="acme")],
+        [_gadget_on_the_fixture_forge(hub)],
         project=None,
     )
     commits = [
@@ -271,7 +278,7 @@ def test_the_commit_link_binding_resolves_a_landed_name_through_the_chunks_linke
     hub = build_hub(tmp_path)
     create_repositories(
         hub.client,
-        [fixture_repository("gadget", ensure_fixture_forge(hub.client, "http://forge.fixture"), owner="acme")],
+        [_gadget_on_the_fixture_forge(hub)],
         project=None,
     )
     chunk_id, _ = _pass_build(hub, [_BUILD_ARTIFACT])

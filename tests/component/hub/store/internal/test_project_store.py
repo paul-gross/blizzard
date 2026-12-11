@@ -16,10 +16,10 @@ from blizzard.foundation.project_colors import ProjectColor
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeOp, ConfigChange, RecordKind
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.errors import ConfigRevisionConflict
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
-from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceDraft, WorkSourceId
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.model import Project, ProjectEdit, ProjectId, ProjectSlug, ProjectSlugTaken
@@ -51,6 +51,7 @@ from tests.support.scaffolding import (
     scoped_connections,
     seed_forge,
     seed_project,
+    seed_token_credential,
 )
 
 _T0 = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)
@@ -66,7 +67,6 @@ class _World:
         self.clock = FixedClock(_T0)
         self.tenant = default_tenant(self.engine)
         self.default = self.projects().get(ProjectId(default_project(self.engine)))
-        self.config().create_secret(SecretName.parse("forge-token"), "tok", OP)
 
     def conns(self, tenant: TenantId | None = None) -> ScopedConnections:
         return scoped_connections(self.engine, tenant if tenant is not None else self.tenant)
@@ -96,12 +96,23 @@ class _World:
         return list(reversed(page))
 
     def source(self, name: str) -> ConfiguredWorkSource:
-        draft = WorkSourceDraft(provider="github", locator=f"acme/{name}", annotate=False, secret="forge-token")
-        return self.config().create_work_source_naming(name, None, draft, _on_github(self.engine), OP).record
+        draft = WorkSourceDraft(provider="github", locator=f"acme/{name}", annotate=False, secret=None)
+        forge = _on_github(self.engine)
+        config = self.config()
+        return config.create_work_source_naming(
+            name, None, draft, forge, OP, credential=self._credential(config, forge)
+        )
 
     def repository(self, name: str) -> ConfiguredRepository:
-        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name="forge-token")
-        return self.config().create_repository_naming(name, None, draft, _on_github(self.engine), OP).record
+        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name=None)
+        forge = _on_github(self.engine)
+        config = self.config()
+        return config.create_repository_naming(name, None, draft, forge, OP, credential=self._credential(config, forge))
+
+    def _credential(self, config: ConfigAuthoring, forge: ForgeChoice) -> CredentialChoice:
+        assert forge.named is not None
+        named = seed_token_credential(self.engine, config, forge.named.forge_id, "forge-token")
+        return CredentialChoice(credential=named.slug, named=named)
 
 
 @pytest.fixture

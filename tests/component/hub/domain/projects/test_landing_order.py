@@ -15,9 +15,9 @@ from sqlalchemy import Engine, func
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
-from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.model import Project
 from blizzard.hub.domain.projects.order import LandingOrderConflict, PositionFact, RepositoryNotLinked
@@ -37,6 +37,7 @@ from tests.support.scaffolding import (
     hub_store_connections,
     scoped_connections,
     seed_forge,
+    seed_token_credential,
 )
 
 _T0 = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
@@ -52,7 +53,6 @@ class _World:
         self.conns: ScopedConnections = scoped_connections(self.engine, default_tenant(self.engine))
         keys = hub_key_provider({}, data_dir=tmp_path / "data")
         self.config: ConfigAuthoring = config_authoring(self.engine, keys=keys, clock=FixedClock(_T0))
-        self.config.create_secret(SecretName.parse("forge-token"), "tok", OP)
         self.links = ProjectLinkStore(self.conns)
         self.positions = ProjectPositionStore(self.conns, links=self.links)
         self.authoring = ProjectAuthoring(
@@ -68,8 +68,12 @@ class _World:
             self.authoring.link_repository(self.project, self.repos[name], OP)
 
     def _repository(self, name: str) -> ConfiguredRepository:
-        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name="forge-token")
-        return self.config.create_repository_naming(name, None, draft, _on_github(self.engine), OP).record
+        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name=None)
+        forge = _on_github(self.engine)
+        assert forge.named is not None
+        named = seed_token_credential(self.engine, self.config, forge.named.forge_id, "forge-token")
+        credential = CredentialChoice(credential=named.slug, named=named)
+        return self.config.create_repository_naming(name, None, draft, forge, OP, credential=credential)
 
     def order(self) -> list[tuple[str, float | None]]:
         return [(link.slug, link.position) for link in self.positions.landing_links(self.project.project_id).links]

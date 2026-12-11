@@ -25,8 +25,6 @@ class RepositorySummary(WireModel):
     owner: str
     repo: str
     base_branch: str
-    #: The secret of the credential the repository acts with — deprecated; read ``credential_id``.
-    secret_name: str = Field(json_schema_extra=DEPRECATED_FIELD)
     #: How the repository's changes land; a policy this build does not know is passed through as it reads.
     landing_policy: str
     allow_no_ci: bool = False
@@ -37,23 +35,27 @@ class RepositorySummary(WireModel):
     created_by: str
     created_by_name: str | None = None
     retired: bool = False
-    #: The credential the record acts with, by id, slug and name — ``None`` while it names none.
-    credential_id: str | None = None
-    credential_slug: str | None = None
-    credential_name: str | None = None
-    #: One entry per old field the write leaned on; empty on a read.
-    warnings: list[OldFieldWarning] = []
+    #: The credential the repository acts with, by id, slug and name.
+    credential_id: str
+    credential_slug: str
+    credential_name: str
+    #: Always empty.
+    warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 
 #: The address field a repository's forge now carries.
 REPOSITORY_MOVED_FIELDS = ("forge_api_url",)
+#: The secret field a repository's credential now carries.
+REPOSITORY_CREDENTIAL_FIELDS = ("secret_name",)
 
 
 class RepositoryCreateRequest(MovedFieldsRequest):
     """The ``POST /api/repositories`` body: every field of a repository's document entry, with ``forge`` — a forge's id
-    or slug — naming the forge it is on. A body naming no forge is refused."""
+    or slug — naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no
+    credential is refused."""
 
     moved_fields = REPOSITORY_MOVED_FIELDS
+    credential_fields = REPOSITORY_CREDENTIAL_FIELDS
 
     slug: str
     name: str | None = None
@@ -61,11 +63,8 @@ class RepositoryCreateRequest(MovedFieldsRequest):
     owner: str
     repo: str
     base_branch: str
-    #: The credential the repository acts with, by id or slug — this or ``secret_name`` is needed.
+    #: The credential the repository acts with, by id or slug.
     credential: str | None = None
-    #: Deprecated: a secret, resolved to the ``github.token`` credential reading it on the forge — send
-    #: ``credential``.
-    secret_name: str | None = Field(default=None, json_schema_extra=DEPRECATED_FIELD)
     landing_policy: LandingPolicy = LandingPolicy.MERGE_ON_CHECKS
     allow_no_ci: bool = False
     park_timeout_hours: int | None = None
@@ -78,6 +77,7 @@ class RepositoryPatchRequest(MovedFieldsRequest):
     it."""
 
     moved_fields = REPOSITORY_MOVED_FIELDS
+    credential_fields = REPOSITORY_CREDENTIAL_FIELDS
 
     slug: str | None = None
     name: str | None = None
@@ -88,8 +88,6 @@ class RepositoryPatchRequest(MovedFieldsRequest):
     #: Re-points the repository at a credential, by id or slug; an explicit ``null`` is refused, since a repository
     #: needs a credential.
     credential: str | None = None
-    #: Deprecated: a secret, resolved as on create — send ``credential``.
-    secret_name: str | None = Field(default=None, json_schema_extra=DEPRECATED_FIELD)
     landing_policy: LandingPolicy | None = None
     allow_no_ci: bool | None = None
     park_timeout_hours: int | None = None

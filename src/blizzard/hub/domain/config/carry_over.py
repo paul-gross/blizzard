@@ -30,10 +30,10 @@ from blizzard.hub.domain.config.apply import REPOSITORIES_SECTION, WORK_SOURCES_
 from blizzard.hub.domain.config.changes import ChangeContext, ConfigChange, Door, RecordKind
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credential_resolution import (
-    OLD_FIELD_BINDING,
-    held_for_old_field,
+    TOKEN_BINDING,
+    held_token_credential,
     new_credential_slug,
-    old_field_draft,
+    token_credential_draft,
 )
 from blizzard.hub.domain.config.credentials import ConfiguredCredential, binding_named
 from blizzard.hub.domain.config.errors import ConfigFieldError
@@ -264,7 +264,7 @@ class _ImportCredentials:
         key = (forge_id, secret_name)
         if key in self._planned:
             return self._planned[key][0].credential_id
-        held = held_for_old_field(forge_id, secret_name, self._held)
+        held = held_token_credential(forge_id, secret_name, self._held)
         if held is not None:
             if held.retired:
                 raise LegacyImportRefused(
@@ -273,8 +273,8 @@ class _ImportCredentials:
             return held.credential_id
         slug = new_credential_slug(secret_name, self._taken)
         self._taken.add(slug)
-        draft = old_field_draft(forge_id, secret_name, slug=slug)
-        self._planned[key] = ConfiguredCredential.new(draft, binding_named(OLD_FIELD_BINDING), self._ctx, at=self._at)
+        draft = token_credential_draft(forge_id, secret_name, slug=slug)
+        self._planned[key] = ConfiguredCredential.new(draft, binding_named(TOKEN_BINDING), self._ctx, at=self._at)
         return self._planned[key][0].credential_id
 
 

@@ -16,13 +16,13 @@ from blizzard.hub.domain.garden.scopes import IReadScopeRepository
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
-from tests.support.scaffolding import HubHarness, build_hub, ensure_fixture_forge
+from tests.support.scaffolding import HubHarness, build_hub, ensure_fixture_credential, ensure_fixture_forge
 
 _SOURCE = {
     "slug": "demo",
     "provider": "github",
     "locator": "acme/demo",
-    "secret": "gh",
+    "credential": "github-token",
     "annotate": True,
     "forge": "github",
 }
@@ -33,7 +33,7 @@ _REPO = {
     "owner": "acme",
     "repo": "blizzard",
     "base_branch": "master",
-    "secret_name": "gh",
+    "credential": "github-token",
 }
 _GRAPH = """
 name: alpha
@@ -55,13 +55,13 @@ _WEB = {"slug": "web", "name": "Web", "sources": ["demo"], "repositories": ["bli
 @pytest.fixture
 def hub(tmp_path: Path) -> HubHarness:
     hub = build_hub(tmp_path, repositories=(), link=False)
-    assert hub.client.post("/api/secrets", json={"name": "gh", "value": "v"}).status_code == 201
     ensure_fixture_forge(hub.client, "https://api.github.com")
+    ensure_fixture_credential(hub.client, "github")
     return hub
 
 
 def _apply(hub: HubHarness, document: dict[str, object], *, dry_run: bool = False) -> httpx2.Response:
-    return hub.client.post("/api/config/apply", params={"dry_run": dry_run}, json={"version": 2, **document})
+    return hub.client.post("/api/config/apply", params={"dry_run": dry_run}, json={"version": 3, **document})
 
 
 def _rows(applied: httpx2.Response) -> list[tuple[str, str, str]]:
@@ -117,7 +117,6 @@ def test_a_projects_entry_creates_the_project_and_its_links_with_the_apply_id(hu
     apply_id = applied.json()["apply_id"]
     written = [c for c in _changes(hub) if c["apply_id"] == apply_id]
     assert {(c["record_kind"], c["door"]) for c in written} == {
-        ("credential", "apply"),
         ("work_source", "apply"),
         ("repository", "apply"),
         ("project", "apply"),

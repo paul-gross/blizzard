@@ -7,13 +7,13 @@ always as ``Door.APPLY`` — the door is never read from the request (``bzh:conf
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, Any
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -23,7 +23,6 @@ from blizzard.hub.api import problems, problems_admin
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import RequestTenant, require, tenant_bound
 from blizzard.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
-from blizzard.hub.api.forge_warnings import OldFieldWarnings, Warnings
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from blizzard.hub.api.urgency_refs import urgency_slug
@@ -37,14 +36,12 @@ from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
 from blizzard.hub.domain.config.apply import ApplyEntryRefused, EntryOutcome
 from blizzard.hub.domain.config.changes import ConfigChange, IReadConfigChanges, RecordKind
 from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credential_resolution import ExportedCredentials
-from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialEdit, IReadCredentialRepository
+from blizzard.hub.domain.config.credentials import CredentialEdit, IReadCredentialRepository
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId, IReadForgeRepository
+from blizzard.hub.domain.config.forges import ForgeEdit, ForgeFields, ForgeId, IReadForgeRepository
 from blizzard.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY, POLICY_CAPABILITIES, landing_sort_key
 from blizzard.hub.domain.config.repositories import (
-    ConfiguredRepository,
     IReadRepositoryRecordRepository,
     RepositoryDraft,
     RepositoryEdit,
@@ -52,7 +49,6 @@ from blizzard.hub.domain.config.repositories import (
 )
 from blizzard.hub.domain.config.secrets import ISecretCatalog
 from blizzard.hub.domain.config.work_sources import (
-    ConfiguredWorkSource,
     IReadWorkSourceRepository,
     WorkSourceDraft,
     WorkSourceEdit,
@@ -87,20 +83,17 @@ from blizzard.wire.config import (
     ConfigApplyResponse,
     ConfigChangesPage,
     ConfigChangeView,
-    ConfigDocumentV2,
     ConfigDocumentV3,
     CredentialEntry,
     FieldChangeView,
     ForgeEntry,
     LandingPolicyNeedsView,
     ProjectDocument,
-    RepositoryEntry,
     RepositoryEntryV3,
     RoutineEntry,
     ScopeEntry,
     SettingsEntry,
     UrgencyEntry,
-    WorkSourceEntry,
     WorkSourceEntryV3,
 )
 from blizzard.wire.routine import RoutineDocument
@@ -190,35 +183,22 @@ def _export_reads(
     return _ExportReads(records, secrets, routines, routine_scopes, cadences, scopes, links, urgencies)
 
 
-#: The document version a hub exports and serves schemas for when a read names none.
-DOCUMENT_VERSION = 2
-#: The document version that declares credentials, and names one on each work source and repository.
-CREDENTIALS_VERSION = 3
-#: Every document version a hub applies, exports and serves schemas for.
-DOCUMENT_VERSIONS = (DOCUMENT_VERSION, CREDENTIALS_VERSION)
-#: The code a document version outside :data:`DOCUMENT_VERSIONS` is refused under.
+#: The one document version a hub applies, exports and serves schemas for.
+DOCUMENT_VERSION = 3
+#: The code a document version other than :data:`DOCUMENT_VERSION` is refused under.
 VERSION_RETIRED = "config_version_retired"
 
-_V2_SCHEMAS: dict[str, type[BaseModel]] = {
+#: Each record kind's document entry schema.
+_SCHEMAS: dict[str, type[BaseModel]] = {
     "forges": ForgeEntry,
-    "work-sources": WorkSourceEntry,
-    "repositories": RepositoryEntry,
+    "credentials": CredentialEntry,
+    "work-sources": WorkSourceEntryV3,
+    "repositories": RepositoryEntryV3,
     "scopes": ScopeDocument,
     "routines": RoutineDocument,
     "cadences": CadenceDocument,
     "urgencies": UrgencyEntry,
     "settings": SettingsEntry,
-}
-
-#: Each document version's entry schema by record kind.
-_SCHEMAS: dict[int, dict[str, type[BaseModel]]] = {
-    DOCUMENT_VERSION: _V2_SCHEMAS,
-    CREDENTIALS_VERSION: {
-        **_V2_SCHEMAS,
-        "credentials": CredentialEntry,
-        "work-sources": WorkSourceEntryV3,
-        "repositories": RepositoryEntryV3,
-    },
 }
 
 
@@ -233,10 +213,10 @@ _CREDENTIAL_KEYED = (RecordKind.CREDENTIAL,)
 def _version_retired(loc: list[str], version: object) -> HTTPException:
     """422 on ``loc`` for a document version this hub does not read."""
     if version is None:
-        msg = f"a document must name version {DOCUMENT_VERSION} or {CREDENTIALS_VERSION}"
+        msg = f"a document must name version {DOCUMENT_VERSION}"
     else:
         stated = version if isinstance(version, int) else repr(version)
-        msg = f"version {stated} is not read; send a version {DOCUMENT_VERSION} or {CREDENTIALS_VERSION} document"
+        msg = f"version {stated} is not read; send a version {DOCUMENT_VERSION} document"
     return _invalid([{"loc": loc, "msg": msg, "type": VERSION_RETIRED}])
 
 
@@ -331,12 +311,11 @@ def list_landing_policies() -> list[LandingPolicyNeedsView]:
 
 @router.get("/schema/{kind}", dependencies=[_VIEW])
 def get_schema(kind: str, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION) -> dict[str, object]:
-    """The JSON Schema of a record kind's document entry at `version` — 2, the default, or 3, which adds
-    `credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that
-    version, and 422 `config_version_retired` for any other version."""
-    if version not in DOCUMENT_VERSIONS:
+    """The JSON Schema of a record kind's version-3 document entry; 404 for a kind with none, and 422
+    `config_version_retired` for any other `version`."""
+    if version != DOCUMENT_VERSION:
         raise _version_retired(["query", "version"], version)
-    model = _SCHEMAS[version].get(kind)
+    model = _SCHEMAS.get(kind)
     if model is None:
         raise ProblemHTTPException(
             partial(problems_admin.config_schema_not_found_problem, f"no document schema for {kind!r}")
@@ -403,7 +382,7 @@ def _key_of(kind: RecordKind | None, key: str | None, records: _KeyedRecords) ->
     return key
 
 
-def _entries(document: ConfigDocumentV2 | ConfigDocumentV3) -> DocumentEntries:
+def _entries(document: ConfigDocumentV3) -> DocumentEntries:
     """The domain's entries from a validated document: each entry's create fields, a sparse edit of only the
     fields the entry states (``model_fields_set``), and the forge and credential it names."""
     sources: list[DeclaredWorkSource] = []
@@ -419,7 +398,7 @@ def _entries(document: ConfigDocumentV2 | ConfigDocumentV3) -> DocumentEntries:
                     provider=entry.provider,
                     locator=entry.locator,
                     annotate=entry.annotate,
-                    secret=entry.secret if isinstance(entry, WorkSourceEntry) else None,
+                    secret=None,
                 ),
                 edit=WorkSourceEdit(**stated),
                 forge=ForgeChoice(forge=reference),
@@ -442,7 +421,7 @@ def _entries(document: ConfigDocumentV2 | ConfigDocumentV3) -> DocumentEntries:
                     owner=repo.owner,
                     repo=repo.repo,
                     base_branch=repo.base_branch,
-                    secret_name=repo.secret_name if isinstance(repo, RepositoryEntry) else None,
+                    secret_name=None,
                     landing_policy=policy or DEFAULT_LANDING_POLICY,
                     allow_no_ci=repo.allow_no_ci,
                     park_timeout_hours=repo.park_timeout_hours,
@@ -452,27 +431,23 @@ def _entries(document: ConfigDocumentV2 | ConfigDocumentV3) -> DocumentEntries:
                 credential=credential,
             )
         )
-    credentials = (
-        tuple(
-            DeclaredCredential(
-                slug=entry.slug,
-                name=entry.name,
-                forge=entry.forge,
-                binding=entry.binding,
-                secret=entry.secret,
-                settings=entry.settings,
-                edit=CredentialEdit(
-                    **{
-                        _CREDENTIAL_EDIT_FIELDS[name]: getattr(entry, name)
-                        for name in entry.model_fields_set
-                        if name in _CREDENTIAL_EDIT_FIELDS
-                    }
-                ),
-            )
-            for entry in document.credentials
+    credentials = tuple(
+        DeclaredCredential(
+            slug=entry.slug,
+            name=entry.name,
+            forge=entry.forge,
+            binding=entry.binding,
+            secret=entry.secret,
+            settings=entry.settings,
+            edit=CredentialEdit(
+                **{
+                    _CREDENTIAL_EDIT_FIELDS[name]: getattr(entry, name)
+                    for name in entry.model_fields_set
+                    if name in _CREDENTIAL_EDIT_FIELDS
+                }
+            ),
         )
-        if isinstance(document, ConfigDocumentV3)
-        else ()
+        for entry in document.credentials
     )
     scopes = [
         DeclaredScope(
@@ -550,7 +525,7 @@ def _declared_cadence(entry: CadenceEntry) -> DeclaredCadence:
     )
 
 
-def _urgency_sections(document: ConfigDocumentV2 | ConfigDocumentV3) -> UrgencySections:
+def _urgency_sections(document: ConfigDocumentV3) -> UrgencySections:
     """The urgency sections as the document states them: each entry's fields it states, the order when stated, and
     the default when the settings state one."""
     urgencies: list[UrgencyDeclaration] = []
@@ -629,7 +604,7 @@ def _refusal(exc: ApplyEntryRefused) -> HTTPException:
     return ProblemHTTPException(partial(problems.config_apply_conflict_problem, f"{exc.section}[{exc.index}]: {cause}"))
 
 
-def _document(body: bytes, content_type: str | None) -> ConfigDocumentV2 | ConfigDocumentV3:
+def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3:
     codec = codec_for_media_type(content_type or "")
     if codec is None:
         raise ProblemHTTPException(
@@ -645,12 +620,10 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV2 | Confi
             [{"loc": ["body"], "msg": exc.problem, "type": "value_error", "line": exc.line, "column": exc.column}]
         ) from exc
     version = mapping.get("version")
-    if version not in DOCUMENT_VERSIONS:
+    if version != DOCUMENT_VERSION:
         raise _version_retired(["body", "version"], version)
     try:
-        if version == CREDENTIALS_VERSION:
-            return ConfigDocumentV3.model_validate(mapping)
-        return ConfigDocumentV2.model_validate(mapping)
+        return ConfigDocumentV3.model_validate(mapping)
     except ValidationError as exc:
         raise _invalid(
             [{"loc": ["body", *e["loc"]], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
@@ -658,11 +631,9 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV2 | Confi
 
 
 def _apply(
-    document: ConfigDocumentV2 | ConfigDocumentV3,
+    document: ConfigDocumentV3,
     identity: ResolvedIdentity,
     applying: _Applying,
-    response: Response,
-    warnings: OldFieldWarnings,
     *,
     dry_run: bool,
 ) -> ConfigApplyResponse:
@@ -677,9 +648,6 @@ def _apply(
     if not dry_run and any(o.kind is RecordKind.URGENCY_ORDER and o.op is not None for o in applied.outcomes):
         # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
         applying.events.publish_queue_changed()
-    # The apply has committed, or — a dry run — answers what it would without recording. The old fields it resolved
-    # are noted on the event log and the response headers; the body carries no warnings.
-    warnings.applied(response, applied.old_fields, dry_run=dry_run)
     return ConfigApplyResponse(
         dry_run=dry_run, apply_id=applied.apply_id, outcomes=[_outcome(o) for o in applied.outcomes]
     )
@@ -688,21 +656,7 @@ def _apply(
 _APPLY_BODY = {
     "required": True,
     "content": {
-        media_type: {
-            "schema": {
-                "oneOf": [
-                    {"$ref": "#/components/schemas/ConfigDocumentV2"},
-                    {"$ref": "#/components/schemas/ConfigDocumentV3"},
-                ],
-                "discriminator": {
-                    "propertyName": "version",
-                    "mapping": {
-                        "2": "#/components/schemas/ConfigDocumentV2",
-                        "3": "#/components/schemas/ConfigDocumentV3",
-                    },
-                },
-            }
-        }
+        media_type: {"schema": {"$ref": "#/components/schemas/ConfigDocumentV3"}}
         for media_type in ("application/yaml", "application/json", "application/toml")
     },
 }
@@ -713,31 +667,29 @@ async def apply_config(
     request: Request,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
     applying: Annotated[_Applying, Depends(_applying)],
-    response: Response,
-    warnings: Warnings,
     dry_run: bool = False,
 ) -> ConfigApplyResponse:
-    """Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.
+    """Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any
+    other version, a missing one included.
 
     A dry run rolls the transaction back; a refusal leaves the store unchanged.
     See the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md)."""
     document = _document(await request.body(), request.headers.get("content-type"))
-    return await run_in_threadpool(_apply, document, identity, applying, response, warnings, dry_run=dry_run)
+    return await run_in_threadpool(_apply, document, identity, applying, dry_run=dry_run)
 
 
-@router.get("/export", response_model=ConfigDocumentV2 | ConfigDocumentV3, dependencies=[_VIEW])
+@router.get("/export", response_model=ConfigDocumentV3, dependencies=[_VIEW])
 def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
-) -> ConfigDocumentV2 | ConfigDocumentV3:
+) -> ConfigDocumentV3:
     """Every project with its standing links, every live urgency — an icon as its media type and base64 bytes — in
     order with the tenant's default, every active forge, every active, non-built-in work source and
     repository, and every active scope, routine (its linked scope set included), and cadence named in its project by
-    slug, with every field, and every active secret name, as a document of `version` — 2, the default, or 3 — that
-    applies back as a no-op. Version 3 adds every active credential, and names the credential each work source and
-    repository acts with by slug; one acting with none but by its old secret field names the credential that field
-    resolves to — and, when none exists yet, declares the one an apply of the document creates. Retired records are
-    left out, since applying one would enable it. 422 `config_version_retired` for any other `version`."""
-    if version not in DOCUMENT_VERSIONS:
+    slug, with every field, every active secret name, and every active credential — and each retired one a work source
+    or repository names, so the document applies — as a version-3 document that applies back as a no-op. Each work
+    source and repository names the credential it acts with by slug. Retired records are left out, since applying one
+    would enable it. 422 `config_version_retired` for any `version` but 3."""
+    if version != DOCUMENT_VERSION:
         raise _version_retired(["query", "version"], version)
     records = reads.records
     retired = reads.secrets.retired_names()
@@ -752,7 +704,11 @@ def export_config(
     )
     sources = records.source_records.list_all(include_retired=False)
     repositories = records.repositories.list_all(include_retired=False)
-    held_credentials = records.credentials.list_all(include_retired=True) if version == CREDENTIALS_VERSION else []
+    held_credentials = records.credentials.list_all(include_retired=True)
+    credential_slugs = {c.credential_id: c.slug for c in held_credentials}
+    named_credentials = {
+        credential_id for r in (*sources, *repositories) if (credential_id := r.fields.credential_id) is not None
+    }
     forges = records.forge_records.get_many(
         list(
             {r.fields.forge_id for r in sources}
@@ -768,7 +724,7 @@ def export_config(
     live_urgencies = reads.urgencies.ordered()
     icons = reads.urgencies.icons()
     urgencies = reads.urgencies.by_id()
-    exported = ConfigDocumentV2(
+    return ConfigDocumentV3(
         version=DOCUMENT_VERSION,
         urgencies=[
             UrgencyEntry(
@@ -827,88 +783,18 @@ def export_config(
             ForgeEntry(slug=f.slug, name=f.name, kind=f.kind, api_base=f.fields.api_base, web_base=f.fields.web_base)
             for f in records.forge_records.list_all(include_retired=False)
         ],
-        work_sources=[
-            WorkSourceEntry(
-                slug=r.slug,
-                name=r.name,
-                provider=r.fields.provider,
-                locator=r.fields.locator,
-                forge=forges[r.fields.forge_id].slug,
-                annotate=r.fields.annotate,
-                secret=r.fields.secret,
+        credentials=[
+            CredentialEntry(
+                slug=c.slug,
+                name=c.name,
+                forge=forges[c.fields.forge_id].slug,
+                binding=c.fields.binding,
+                secret=c.fields.secret_name,
+                settings=dict(c.fields.settings),
             )
-            for r in sources
+            for c in sorted(held_credentials, key=lambda c: c.slug)
+            if not c.retired or c.credential_id in named_credentials
         ],
-        repositories=[
-            RepositoryEntry(
-                slug=r.slug,
-                name=r.name,
-                forge=forges[r.fields.forge_id].slug,
-                owner=r.fields.owner,
-                repo=r.fields.repo,
-                base_branch=r.fields.base_branch,
-                secret_name=r.fields.secret_name,
-                landing_policy=r.fields.landing_policy,
-                allow_no_ci=r.fields.allow_no_ci,
-                park_timeout_hours=r.fields.park_timeout_hours,
-            )
-            for r in repositories
-        ],
-    )
-    if version == CREDENTIALS_VERSION:
-        return _export_v3(exported, sources, repositories, held_credentials, forges, records.credentials)
-    return exported
-
-
-def _export_v3(
-    exported: ConfigDocumentV2,
-    sources: Sequence[ConfiguredWorkSource],
-    repositories: Sequence[ConfiguredRepository],
-    held: Sequence[ConfiguredCredential],
-    forges: Mapping[ForgeId, ConfiguredForge],
-    credentials: IReadCredentialRepository,
-) -> ConfigDocumentV3:
-    """``exported`` as a version-3 document: every section but its work sources and repositories, then the live
-    credentials — and each retired one a referrer names, so the document applies — work sources and repositories, each
-    referrer naming its credential by slug."""
-    named = ExportedCredentials(held, credentials.held_slugs)
-    source_credentials = [
-        named.slug_if_any(r.fields.forge_id, r.fields.credential_id, r.fields.secret) for r in sources
-    ]
-    repository_credentials = [
-        named.slug_of(r.fields.forge_id, r.fields.credential_id, r.fields.secret_name) for r in repositories
-    ]
-    declared = [
-        CredentialEntry(
-            slug=c.slug,
-            name=c.name,
-            forge=forges[c.fields.forge_id].slug,
-            binding=c.fields.binding,
-            secret=c.fields.secret_name,
-            settings=dict(c.fields.settings),
-        )
-        for c in held
-        if not c.retired or c.credential_id in named.named
-    ] + [
-        CredentialEntry(
-            slug=d.slug,
-            name=d.name or d.slug,
-            forge=forges[d.forge_id].slug,
-            binding=d.binding,
-            secret=d.secret_name,
-            settings=dict(d.settings),
-        )
-        for d in named.drafts
-    ]
-    shared: dict[str, Any] = {
-        name: getattr(exported, name)
-        for name in ConfigDocumentV2.model_fields
-        if name not in ("version", "work_sources", "repositories")
-    }
-    return ConfigDocumentV3(
-        version=CREDENTIALS_VERSION,
-        **shared,
-        credentials=sorted(declared, key=lambda entry: entry.slug),
         work_sources=[
             WorkSourceEntryV3(
                 slug=r.slug,
@@ -917,9 +803,9 @@ def _export_v3(
                 locator=r.fields.locator,
                 forge=forges[r.fields.forge_id].slug,
                 annotate=r.fields.annotate,
-                credential=credential,
+                credential=None if r.fields.credential_id is None else credential_slugs[r.fields.credential_id],
             )
-            for r, credential in zip(sources, source_credentials, strict=True)
+            for r in sources
         ],
         repositories=[
             RepositoryEntryV3(
@@ -929,14 +815,20 @@ def _export_v3(
                 owner=r.fields.owner,
                 repo=r.fields.repo,
                 base_branch=r.fields.base_branch,
-                credential=credential,
+                credential=_acting_slug(r.fields.credential_id, credential_slugs),
                 landing_policy=r.fields.landing_policy,
                 allow_no_ci=r.fields.allow_no_ci,
                 park_timeout_hours=r.fields.park_timeout_hours,
             )
-            for r, credential in zip(repositories, repository_credentials, strict=True)
+            for r in repositories
         ],
     )
+
+
+def _acting_slug(credential_id: CredentialId | None, slugs: Mapping[CredentialId, str]) -> str:
+    """The slug of the credential a repository acts with, of ``slugs``."""
+    assert credential_id is not None
+    return slugs[credential_id]
 
 
 def _landing_order(links: list[RepositoryLink], slugs: Mapping[RepositoryId, str]) -> list[str] | None:

@@ -70,15 +70,20 @@ def create(
     """Create and link the source in ``app``'s only open tenant, returning its id."""
     if client.get("/api/secrets/gh").status_code == 404:
         assert client.post("/api/secrets", json={"name": "gh", "value": "tok-a"}).status_code == 201
+    forge = ensure_fixture_forge(client, forge_url)
+    credential = f"{forge}-gh"
+    if client.get(f"/api/credentials/{credential}").status_code == 404:
+        body = {"slug": credential, "forge": forge, "binding": "github.token", "secret": "gh"}
+        assert client.post("/api/credentials", json=body).status_code == 201
     created = client.post(
         "/api/work-sources",
         json={
             "slug": slug,
             "provider": "github",
             "locator": locator,
-            "forge": ensure_fixture_forge(client, forge_url),
+            "forge": forge,
             "annotate": annotate,
-            "secret": "gh",
+            "credential": credential,
         },
     )
     assert created.status_code == 201, created.text

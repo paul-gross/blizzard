@@ -31,6 +31,7 @@ from blizzard.hub.domain.config.changes import (
     RecordKind,
     RecordState,
 )
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ConfiguredForge, ForgeFields, ForgeId, forge_lock
@@ -47,7 +48,14 @@ from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.schema import config_changes, repositories
-from tests.support.scaffolding import OP, config_authoring, hub_store_connections, keyed_unit, migrated_hub_at
+from tests.support.scaffolding import (
+    OP,
+    config_authoring,
+    hub_store_connections,
+    keyed_unit,
+    migrated_hub_at,
+    seed_token_credential,
+)
 
 _NOW = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
 #: Offers every capability.
@@ -142,11 +150,12 @@ def test_a_create_on_a_forge_lacking_the_policys_requirements_is_refused_writing
 
 
 def test_a_door_create_naming_a_lacking_forge_is_refused(world: _World) -> None:
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="gh")
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name=None)
+    named = seed_token_credential(world.engine, world.authoring, _LACKING, "gh")
+    credential = CredentialChoice(credential=named.slug, named=named)
+    forge = ForgeChoice(forge="lacking", named=world.forges[_LACKING])
     with pytest.raises(ForgeCapabilityMissing) as refused:
-        world.authoring.create_repository_naming(
-            "demo", None, draft, ForgeChoice(forge="lacking", named=world.forges[_LACKING]), _CLI
-        )
+        world.authoring.create_repository_naming("demo", None, draft, forge, _CLI, credential=credential)
     _assert_names_what_is_missing(refused.value)
     assert world.repository_rows() == 0
 

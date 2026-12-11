@@ -69,7 +69,6 @@ describe('repositoryRecordVm', () => {
       { kind: 'forge', recordKind: 'forge', key: 'frg_github', name: 'github', route: ['/setup', 'forges', 'frg_github'], detail: 'GitHub' },
       { kind: 'credential', recordKind: 'credential', key: 'cred_1', name: 'gh-blizzard', route: ['/setup', 'credentials', 'cred_1'] },
     ]);
-    expect(repositoryRecordVm(repository({ credential: null }))?.links?.links.map((l) => l.kind)).toEqual(['forge']);
     expect(vm.hasHistory).toBe(true);
   });
 

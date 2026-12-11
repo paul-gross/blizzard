@@ -14,6 +14,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind, RecordRef
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.forge_resolution import FieldMovedToForge, ForgeChoice, ForgeRequired, MovedField
 from blizzard.hub.domain.config.forges import (
     GITHUB_API_BASE,
@@ -36,7 +37,13 @@ from blizzard.hub.store.internal.config_change_store import ConfigChangeStore
 from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from tests.support.scaffolding import OP, config_authoring, hub_store_connections, migrated_hub_at
+from tests.support.scaffolding import (
+    OP,
+    config_authoring,
+    hub_store_connections,
+    migrated_hub_at,
+    seed_token_credential,
+)
 
 _NOW = datetime(2026, 10, 25, 12, 0, 0, tzinfo=UTC)
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
@@ -58,6 +65,10 @@ class _World:
         self.keys = hub_key_provider({}, data_dir=tmp_path / "data")
         self.authoring: ConfigAuthoring = config_authoring(self.engine, keys=self.keys, clock=FixedClock(_NOW))
         self.authoring.create_secret(SecretName.parse("gh"), "tok", OP)
+
+    def credential(self, forge: ConfiguredForge) -> CredentialChoice:
+        named = seed_token_credential(self.engine, self.authoring, forge.forge_id, "gh")
+        return CredentialChoice(credential=named.slug, named=named)
 
     def ghe(self) -> ConfiguredForge:
         return self.authoring.create_forge("ghe", "Acme GHE", "github", ForgeFields(_GHE, None), _CLI)
@@ -148,8 +159,8 @@ def test_an_address_field_is_refused_naming_the_forge_holding_its_origin_and_wri
 def test_an_address_field_on_an_edit_is_refused_naming_the_records_forge(world: _World) -> None:
     forge = world.ghe()
     source = world.authoring.create_work_source_naming(
-        "demo", None, _SOURCE, ForgeChoice(forge="ghe", named=forge), _CLI
-    ).record
+        "demo", None, _SOURCE, ForgeChoice(forge="ghe", named=forge), _CLI, credential=world.credential(forge)
+    )
     choice = ForgeChoice(moved=(MovedField("api_base", GITHUB_API_BASE),))
     with pytest.raises(FieldMovedToForge, match="forge ghe"):
         world.authoring.edit_work_source_naming(source, WorkSourceEdit(annotate=True), choice, _CLI)
@@ -170,8 +181,8 @@ def test_a_repository_edit_names_its_forge_by_id_in_the_change_log(world: _World
 def test_a_work_source_naming_its_forge_needs_one_of_its_providers_kind(world: _World) -> None:
     forge = world.ghe()
     source = world.authoring.create_work_source_naming(
-        "demo", None, _SOURCE, ForgeChoice(forge="ghe", named=forge), _CLI
-    ).record
+        "demo", None, _SOURCE, ForgeChoice(forge="ghe", named=forge), _CLI, credential=world.credential(forge)
+    )
     assert source.fields.forge_id == forge.forge_id
     with pytest.raises(ForgeUnavailable, match="forge nope is unknown"):
         world.authoring.create_work_source_naming("other", None, _SOURCE, ForgeChoice(forge="nope"), _CLI)

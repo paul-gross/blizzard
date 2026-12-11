@@ -17,6 +17,7 @@ from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordKind, RecordRef
 from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
 from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable, credential_lock
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
@@ -49,7 +50,7 @@ from blizzard.hub.domain.config.work_sources import (
     WorkSourceId,
     WorkSourceSecretUnavailable,
 )
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
+from blizzard.hub.domain.kernel.locks import LockKey
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 
 _AT = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
@@ -110,7 +111,6 @@ class _World:
     declared: list[list[LockKey]] = field(default_factory=list[list[LockKey]])
     token: object = None
     credentials: dict[str, ConfiguredCredential] = field(default_factory=lambda: {_CRED.credential_id: _CRED})
-    authority_holder: ConfiguredCredential | None = None
 
     @contextmanager
     def begin(self) -> Generator[Transaction]:
@@ -140,17 +140,6 @@ class _World:
         if all(str(key).startswith("cred_") for key in ids):
             return {key: self.credentials[key] for key in ids if key in self.credentials}
         return {} if self.secret is None else {"tok": self.secret}
-
-    def get_by_authority(
-        self, forge_id: ForgeId, authority: str, *, transaction: Transaction | None = None
-    ) -> ConfiguredCredential | None:
-        if transaction is not None:
-            self._in_unit("authority", transaction)
-        return self.authority_holder
-
-    def held_slugs(self, *, transaction: Transaction | None = None) -> frozenset[str]:
-        self._in_unit("slugs", transaction)
-        return frozenset({"deploy"})
 
     def naming_credential(self, credential_id: CredentialId, *, transaction: Transaction | None = None) -> list[Any]:
         self._in_unit("naming", transaction)
@@ -310,32 +299,39 @@ def test_a_credential_secret_edit_mirrors_its_referrers_in_its_own_unit_after_it
     assert world.events == ["lock", "read", "read", "write", "naming", "naming"]
 
 
-def test_an_old_field_resolves_and_creates_its_credential_inside_the_referrer_s_one_unit() -> None:
+def test_a_door_s_repository_create_naming_a_credential_judges_and_writes_in_one_unit_holding_its_key() -> None:
     world = _World()
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="tok")
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name=None)
 
     written = _authoring(world).create_repository_naming(
-        "demo", None, draft, ForgeChoice(forge=_GHE, named=_FORGE), _CTX
+        "demo",
+        None,
+        draft,
+        ForgeChoice(forge=_GHE, named=_FORGE),
+        _CTX,
+        credential=CredentialChoice(credential="deploy", named=_CRED),
     )
 
-    (declared,) = world.declared
-    (planned,) = [key for key in declared if key.namespace is LockNamespace.CREDENTIAL]
-    assert declared == sorted([*_NAMED, planned])
-    assert world.events == ["lock", "authority", "slugs", "read", "read", "write", "read", "read", "read", "write"]
-    (use,) = written.old_fields
-    assert (use.field, use.credential.credential_id, use.credential.slug) == ("secret_name", planned.key, "tok")
-    assert written.record.fields.credential_id == planned.key
+    assert world.declared == [sorted([*_NAMED, _CRED_KEY])]
+    assert world.events == ["lock", "read", "read", "read", "write"]
+    assert (written.fields.credential_id, written.fields.secret_name) == (_CRED.credential_id, "tok")
 
 
-def test_an_old_field_naming_a_retired_credential_is_refused_before_any_write() -> None:
-    world = _World(authority_holder=_RETIRED_CRED)
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="tok")
+def test_a_door_s_create_naming_a_retired_credential_is_refused_before_any_unit() -> None:
+    world = _World()
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name=None)
 
     with pytest.raises(CredentialUnavailable, match="credential deploy is retired"):
-        _authoring(world).create_repository_naming("demo", None, draft, ForgeChoice(forge=_GHE, named=_FORGE), _CTX)
+        _authoring(world).create_repository_naming(
+            "demo",
+            None,
+            draft,
+            ForgeChoice(forge=_GHE, named=_FORGE),
+            _CTX,
+            credential=CredentialChoice(credential="deploy", named=_RETIRED_CRED),
+        )
 
-    assert world.declared == [sorted([*_NAMED, _CRED_KEY])]
-    assert world.events == ["lock", "authority"]
+    assert (world.declared, world.events) == ([], [])
 
 
 def test_a_forge_an_enabled_record_names_is_refused_its_retire_under_the_forge_s_key() -> None:

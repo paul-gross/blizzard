@@ -210,13 +210,21 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     t.keep("secret", _ok(c.post("/api/secrets", json={"name": f"{label}-secret", "value": "v"}), 201)["name"])
     # A secret no credential reads yet, for a credential created in the tenant's own name.
     t.keep("spare_secret", _ok(c.post("/api/secrets", json={"name": f"{label}-spare", "value": "v"}), 201)["name"])
+    forge = ensure_fixture_forge(c, "https://forge.example")
+    credential_body = {
+        "slug": f"{label}-credential",
+        "forge": forge,
+        "binding": "github.token",
+        "secret": f"{label}-secret",
+    }
+    credential_id = _ok(c.post("/api/credentials", json=credential_body), 201)["credential_id"]
     repository = {
         "slug": f"{label}-repo",
-        "forge": ensure_fixture_forge(c, "https://forge.example"),
+        "forge": forge,
         "owner": "acme",
         "repo": f"{label}-repo",
         "base_branch": "main",
-        "secret_name": f"{label}-secret",
+        "credential": credential_id,
     }
     created_repository = _ok(c.post("/api/repositories", json=repository), 201)
     t.keep("repository", created_repository["repository_id"])
@@ -243,14 +251,12 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
         "provider": "github",
         "locator": f"acme/{label}",
         "forge": created_repository["forge_slug"],
-        "secret": f"{label}-secret",
+        "credential": credential_id,
     }
     t.keep("source", _ok(c.post("/api/work-sources", json=source), 201)["work_source_id"])
-    # The repository's secret resolved to a credential, renamed so that no tenant's slug repeats across them.
-    credential_id = created_repository["credential_id"]
-    renamed = _ok(c.patch(f"/api/credentials/{credential_id}", json={"slug": f"{label}-credential"}), 200)
+    # The credential the repository and the source act with, slugged so that no tenant's slug repeats across them.
     t.keep("credential", credential_id)
-    t.markers.add(renamed["slug"])
+    t.markers.add(f"{label}-credential")
     FindingStore(scoped_connections(hub.engine, harness.tenant)).add(
         t.keep("finding_id", f"fin_{label}"),
         project_id=default_project(hub.engine, harness.tenant),

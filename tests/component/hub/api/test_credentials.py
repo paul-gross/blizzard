@@ -1,6 +1,6 @@
 """Credential record routes, and repositories and work sources naming a credential, over a tenant-scoped hub
-(component tier): the six verbs, each refusal of both refusal tables with its status and code, every row of the
-old-field table with what it answers, a body written before ``credential`` existed, and the capability gate."""
+(component tier): the six verbs, each refusal of both refusal tables with its status and code, a retired secret
+field refused as moved to the credential, and the capability gate."""
 
 from __future__ import annotations
 
@@ -21,8 +21,6 @@ from blizzard.wire.credential import (
     CredentialsListView,
     CredentialSummary,
 )
-from blizzard.wire.repository import RepositorySummary
-from blizzard.wire.work_source import WorkSourceSummary
 from tests.support.scaffolding import (
     FIXTURE_FORGE_SECRET,
     HubHarness,
@@ -73,18 +71,6 @@ def _code(response: httpx2.Response) -> tuple[int, str]:
     if isinstance(problem["detail"], list):
         return response.status_code, cast(str, problem["detail"][0]["type"])
     return response.status_code, cast(str, problem["type"]).removeprefix("urn:blizzard:problem:")
-
-
-def _old_field_events(hub: HubHarness) -> list[dict[str, Any]]:
-    with hub.engine.connect() as conn:
-        rows = conn.execute(
-            hub_scoped(
-                sa.select(s.event_log.c.severity, s.event_log.c.detail)
-                .where(s.event_log.c.kind == "config-old-field-used")
-                .order_by(s.event_log.c.id)
-            )
-        ).all()
-    return [{"severity": severity, **json.loads(detail)} for severity, detail in rows]
 
 
 def test_the_list_counts_each_credential_s_enabled_referrers_and_names_every_binding(hub: HubHarness) -> None:
@@ -188,10 +174,6 @@ def test_each_referrer_refusal_answers_its_status_and_code(hub: HubHarness) -> N
         422,
         "credential_forge_mismatch",
     )
-    assert _code(post("/api/repositories", json=_repository(credential="deploy", secret_name="third-token"))) == (
-        422,
-        "credential_conflict",
-    )
     neither = post("/api/repositories", json=_repository())
     assert (_code(neither), neither.json()["detail"][0]["loc"]) == ((422, "value_error"), ["body", "credential"])
     assert _code(post("/api/work-sources", json=_source(credential="elsewhere"))) == (
@@ -209,49 +191,57 @@ def test_each_referrer_refusal_answers_its_status_and_code(hub: HubHarness) -> N
     assert parked.status_code == 201, parked.text
     moved = hub.client.patch("/api/repositories/demo", json={"forge": "other"})
     assert _code(moved) == (422, "credential_forge_mismatch")
-    repointed = hub.client.patch("/api/repositories/demo", json={"secret_name": _SPARE})
-    assert (repointed.status_code, repointed.json()["credential_slug"]) == (200, "deploy"), repointed.text
+    assert hub.client.get("/api/repositories/demo").json()["credential_slug"] == "fine"
 
 
-def test_the_old_field_table_answers_a_deprecation_only_when_an_old_field_resolves(hub: HubHarness) -> None:
-    deploy = _credential(hub)
+@pytest.mark.parametrize(
+    ("path", "body", "field"),
+    [
+        ("/api/repositories", _repository(secret_name=_SPARE), "secret_name"),
+        ("/api/repositories", _repository(credential="deploy", secret_name=_SPARE), "secret_name"),
+        ("/api/work-sources", _source(secret=_SPARE), "secret"),
+        ("/api/work-sources", _source(credential="deploy", secret=_SPARE), "secret"),
+    ],
+    ids=["repository", "repository_with_credential", "work_source", "work_source_with_credential"],
+)
+def test_a_create_naming_a_secret_field_is_refused_as_moved_to_the_credential(
+    hub: HubHarness, path: str, body: dict[str, object], field: str
+) -> None:
+    _credential(hub)
 
-    named = hub.client.post("/api/repositories", json=_repository(credential="deploy"))
-    agreeing = hub.client.post(
-        "/api/repositories", json=_repository(slug="agreeing", repo="agreeing", credential="deploy", secret_name=_SPARE)
+    refused = hub.client.post(path, json=body)
+
+    assert (_code(refused), refused.json()["detail"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
+    assert hub.client.get(path).status_code == 200
+    assert hub.client.get(f"{path}/{body['slug']}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "field"),
+    [
+        ("/api/repositories", _repository(credential="deploy"), "secret_name"),
+        ("/api/work-sources", _source(credential="deploy"), "secret"),
+    ],
+    ids=["repository", "work_source"],
+)
+def test_an_edit_naming_a_secret_field_is_refused_as_moved_to_the_credential(
+    hub: HubHarness, path: str, body: dict[str, object], field: str
+) -> None:
+    _credential(hub)
+    created = hub.client.post(path, json=body)
+    assert created.status_code == 201, created.text
+    record = f"{path}/{body['slug']}"
+
+    refused = hub.client.patch(record, json={field: "third-token"})
+
+    assert (_code(refused), refused.json()["detail"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
+    after = hub.client.get(record).json()
+    assert (after["revision"], after["credential_slug"], after["warnings"]) == (
+        created.json()["revision"],
+        "deploy",
+        [],
     )
-    unchanged = hub.client.patch("/api/repositories/demo", json={"secret_name": _SPARE})
-    for row in (named, agreeing, unchanged):
-        assert row.status_code in (200, 201), row.text
-        assert "Deprecation" not in row.headers
-        assert (row.json()["warnings"], row.json()["credential_id"]) == ([], deploy["credential_id"])
-    assert _old_field_events(hub) == []
-
-    resolved = hub.client.post(
-        "/api/repositories", json=_repository(slug="legacy", repo="legacy", secret_name=FIXTURE_FORGE_SECRET)
-    )
-    assert resolved.status_code == 201, resolved.text
-    assert resolved.headers["Deprecation"] == "true"
-    body = RepositorySummary.model_validate(resolved.json())
-    assert (body.credential_slug, body.secret_name) == (FIXTURE_FORGE_SECRET, FIXTURE_FORGE_SECRET)
-    (warning,) = body.warnings
-    assert (warning.field, warning.forge_slug) == ("secret_name", "ghe")
-    assert f"credential {FIXTURE_FORGE_SECRET}" in warning.message
-    (event,) = _old_field_events(hub)
-    assert (event["severity"], event["field"], event["record"], event["credential_id"]) == (
-        "warning",
-        "secret_name",
-        "repository legacy",
-        body.credential_id,
-    )
-    assert hub.client.get("/api/repositories/legacy").json()["warnings"] == []
-
-    source = hub.client.post("/api/work-sources", json=_source(secret=_SPARE))
-    assert source.status_code == 201, source.text
-    assert source.headers["Deprecation"] == "true"
-    parsed = WorkSourceSummary.model_validate(source.json())
-    assert (parsed.credential_id, [w.field for w in parsed.warnings]) == (deploy["credential_id"], ["secret"])
-    assert [e["record"] for e in _old_field_events(hub)] == ["repository legacy", "work source issues"]
+    assert field not in after
 
 
 @pytest.mark.parametrize(
@@ -280,18 +270,6 @@ def test_a_patch_leaves_an_omitted_credential_sets_a_named_one_and_refuses_an_ex
     assert (after["revision"], after["credential_slug"]) == (revision, "deploy2")
 
 
-def test_a_body_written_before_credential_validates_and_its_response_parses(hub: HubHarness) -> None:
-    created = hub.client.post("/api/repositories", json=_repository(secret_name=FIXTURE_FORGE_SECRET))
-    assert created.status_code == 201, created.text
-    summary = RepositorySummary.model_validate(created.json())
-    assert summary.secret_name == FIXTURE_FORGE_SECRET
-    edited = hub.client.patch("/api/repositories/demo", json={"base_branch": "trunk"})
-    assert (edited.status_code, edited.json()["base_branch"]) == (200, "trunk")
-    source = hub.client.post("/api/work-sources", json=_source(secret=FIXTURE_FORGE_SECRET))
-    assert source.status_code == 201, source.text
-    assert WorkSourceSummary.model_validate(source.json()).credential_id == summary.credential_id
-
-
 def test_a_secret_edit_on_a_credential_is_written_to_its_referrers(hub: HubHarness) -> None:
     _credential(hub)
     assert hub.client.post("/api/repositories", json=_repository(credential="deploy")).status_code == 201
@@ -299,8 +277,9 @@ def test_a_secret_edit_on_a_credential_is_written_to_its_referrers(hub: HubHarne
 
     assert hub.client.patch("/api/credentials/deploy", json={"secret": "third-token"}).status_code == 200
 
-    assert hub.client.get("/api/repositories/demo").json()["secret_name"] == "third-token"
-    assert hub.client.get("/api/work-sources/issues").json()["secret"] == "third-token"
+    assert hub.client.get("/api/credentials/deploy").json()["secret_name"] == "third-token"
+    assert hub.client.get("/api/repositories/demo").json()["credential_slug"] == "deploy"
+    assert hub.client.get("/api/work-sources/issues").json()["credential_slug"] == "deploy"
     referrers = hub.client.get("/api/credentials/deploy").json()["referrers"]
     assert [(r["kind"], r["label"]) for r in referrers] == [("repository", "demo"), ("work_source", "issues")]
 

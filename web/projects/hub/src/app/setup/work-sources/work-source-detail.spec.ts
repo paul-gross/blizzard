@@ -27,7 +27,6 @@ const JIRA = workSourceSummary({
   name: 'Acme Jira',
   provider: 'github',
   locator: 'ACME',
-  secret: 'jira-token',
   edit: false,
   revision: 3,
   created_at: '2026-10-01T00:00:00Z',

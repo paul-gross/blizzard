@@ -87,6 +87,14 @@ def _rename(app: FastAPI, source_id: str, slug: str) -> None:
     tenant_adapter_of(app, ConfigAuthoring).edit_work_source(record, WorkSourceEdit(slug=slug), OP)
 
 
+def _retire_credential_and_secret(client: TestClient, source_id: str) -> None:
+    """Retire the credential source ``source_id`` acts with, then the secret ``gh`` that credential reads."""
+    source = client.get(f"/api/work-sources/{source_id}")
+    assert source.status_code == 200, source.text
+    retire_credential(client, source.json()["credential_slug"])
+    assert client.post("/api/secrets/gh/retire").status_code == 200
+
+
 def _bound(app: FastAPI) -> IWorkAnnotator:
     return annotator_of(_sources(app), _id(app, "widget"))
 
@@ -231,8 +239,7 @@ def test_a_retired_source_whose_secret_is_retired_reads_as_absent_not_as_an_erro
     client, app = hub
     source_id = create(client, app, forge[1])
     assert client.post(f"/api/work-sources/{source_id}/retire").status_code == 200
-    retire_credential(client, "gh")
-    assert client.post("/api/secrets/gh/retire").status_code == 200
+    _retire_credential_and_secret(client, source_id)
 
     assert _sources(app).get(source_id) is None
     assert _sources(app).closer(source_id) is None
@@ -256,8 +263,7 @@ def test_board_reads_a_retired_source_without_its_secret_and_renames_on_the_next
     after = client.get(f"/api/chunks/{chunk_id}").json()["work_refs"][0]
     assert after["label"] == "widget-core#1"
     assert client.post(f"/api/work-sources/{source_id}/retire").status_code == 200
-    retire_credential(client, "gh")
-    assert client.post("/api/secrets/gh/retire").status_code == 200
+    _retire_credential_and_secret(client, source_id)
     assert _sources(app).get(source_id) is None
 
     def labels() -> None:
@@ -490,8 +496,7 @@ def test_bindings_read_a_retired_source_that_no_longer_builds_as_absent(
     client, app = hub
     source_id = create(client, app, forge[1], annotate=True)
     assert client.post(f"/api/work-sources/{source_id}/retire").status_code == 200
-    retire_credential(client, "gh")
-    assert client.post("/api/secrets/gh/retire").status_code == 200
+    _retire_credential_and_secret(client, source_id)
 
     _assert_bindings_match(_sources(app), [source_id])
 

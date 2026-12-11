@@ -4106,71 +4106,17 @@ export type ConfigDocumentInvalidProblem = {
 };
 
 /**
- * ConfigDocumentV2
+ * ConfigDocumentV3
  *
- * A declarative configuration document, version 2 — the version a hub exports by default. Each entry is the
+ * A declarative configuration document, version 3 — the one version a hub applies and exports. Each entry is the
  * kind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that
  * name them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order
  * after the projects and before the scopes, and scopes before routines, so an entry may name a forge, a project, an
  * urgency or a scope the same document declares; ``secrets`` lists secret names that must already be active.
- * ``GET /api/config/export`` writes every field of every entry, ``projects`` first, and names every project by its
- * slug.
- */
-export type ConfigDocumentV2 = {
-    /**
-     * Cadences
-     */
-    cadences?: Array<CadenceEntry>;
-    /**
-     * Forges
-     */
-    forges?: Array<ForgeEntry>;
-    /**
-     * Projects
-     */
-    projects?: Array<ProjectDocument>;
-    /**
-     * Repositories
-     */
-    repositories?: Array<RepositoryEntry>;
-    /**
-     * Routines
-     */
-    routines?: Array<RoutineEntry>;
-    /**
-     * Scopes
-     */
-    scopes?: Array<ScopeEntry>;
-    /**
-     * Secrets
-     */
-    secrets?: Array<string>;
-    settings?: SettingsEntry | null;
-    /**
-     * Urgencies
-     */
-    urgencies?: Array<UrgencyEntry>;
-    /**
-     * Urgency Order
-     */
-    urgency_order?: Array<string> | null;
-    /**
-     * Version
-     */
-    version: 2;
-    /**
-     * Work Sources
-     */
-    work_sources?: Array<WorkSourceEntry>;
-};
-
-/**
- * ConfigDocumentV3
- *
- * A declarative configuration document, version 3: version 2's sections, with ``credentials`` reconciled after
- * ``forges`` and the ``secrets`` check and before the work sources and repositories, whose entries name their
- * credential as ``credential`` where version 2's name a secret. A declared credential is never retired by its
- * absence; one whose secret moves takes every record acting with it along.
+ * ``credentials`` reconcile after ``forges`` and the ``secrets`` check and before the work sources and repositories,
+ * whose entries name the credential they act with as ``credential``. A declared credential is never retired by its
+ * absence; one whose secret moves takes every record acting with it along. ``GET /api/config/export`` writes every
+ * field of every entry, ``projects`` first, and names every project by its slug.
  */
 export type ConfigDocumentV3 = {
     /**
@@ -12558,8 +12504,7 @@ export type ObservedFindingView = {
 /**
  * OldFieldWarning
  *
- * A warning a write answers about an old field it leaned on — ``field``, the forge of the record written, by id
- * and slug, and a ``message`` naming what the field resolved to.
+ * A warning entry of a record write's ``warnings`` — never answered now; kept only for the list's item shape.
  */
 export type OldFieldWarning = {
     /**
@@ -14099,7 +14044,8 @@ export type RepositoryCoordinateTakenProblem = {
  * RepositoryCreateRequest
  *
  * The ``POST /api/repositories`` body: every field of a repository's document entry, with ``forge`` — a forge's id
- * or slug — naming the forge it is on. A body naming no forge is refused.
+ * or slug — naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no
+ * credential is refused.
  */
 export type RepositoryCreateRequest = {
     /**
@@ -14135,57 +14081,6 @@ export type RepositoryCreateRequest = {
      * Repo
      */
     repo: string;
-    /**
-     * Secret Name
-     *
-     * @deprecated
-     */
-    secret_name?: string | null;
-    /**
-     * Slug
-     */
-    slug: string;
-};
-
-/**
- * RepositoryEntry
- *
- * A version-2 repository entry, naming its forge instead of an address.
- */
-export type RepositoryEntry = {
-    /**
-     * Allow No Ci
-     */
-    allow_no_ci?: boolean;
-    /**
-     * Base Branch
-     */
-    base_branch: string;
-    /**
-     * Forge
-     */
-    forge: string;
-    landing_policy?: LandingPolicyName | null;
-    /**
-     * Name
-     */
-    name?: string | null;
-    /**
-     * Owner
-     */
-    owner: string;
-    /**
-     * Park Timeout Hours
-     */
-    park_timeout_hours?: number | null;
-    /**
-     * Repo
-     */
-    repo: string;
-    /**
-     * Secret Name
-     */
-    secret_name: string;
     /**
      * Slug
      */
@@ -14383,12 +14278,6 @@ export type RepositoryPatchRequest = {
      */
     repo?: string | null;
     /**
-     * Secret Name
-     *
-     * @deprecated
-     */
-    secret_name?: string | null;
-    /**
      * Slug
      */
     slug?: string | null;
@@ -14453,15 +14342,15 @@ export type RepositorySummary = {
     /**
      * Credential Id
      */
-    credential_id: string | null;
+    credential_id: string;
     /**
      * Credential Name
      */
-    credential_name: string | null;
+    credential_name: string;
     /**
      * Credential Slug
      */
-    credential_slug: string | null;
+    credential_slug: string;
     /**
      * Forge Id
      */
@@ -14507,17 +14396,13 @@ export type RepositorySummary = {
      */
     revision: number;
     /**
-     * Secret Name
-     *
-     * @deprecated
-     */
-    secret_name: string;
-    /**
      * Slug
      */
     slug: string;
     /**
      * Warnings
+     *
+     * @deprecated
      */
     warnings: Array<OldFieldWarning>;
 };
@@ -20777,7 +20662,8 @@ export type WorkRefView = {
  * WorkSourceCreateRequest
  *
  * The ``POST /api/work-sources`` body: every field of a work source's document entry, with ``forge`` — a forge's id
- * or slug — naming the forge it is on. A body naming no forge is refused.
+ * or slug — naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no
+ * credential is refused.
  */
 export type WorkSourceCreateRequest = {
     /**
@@ -20805,48 +20691,6 @@ export type WorkSourceCreateRequest = {
      */
     provider: string;
     /**
-     * Secret
-     *
-     * @deprecated
-     */
-    secret?: string | null;
-    /**
-     * Slug
-     */
-    slug: string;
-};
-
-/**
- * WorkSourceEntry
- *
- * A version-2 work source entry, naming its forge instead of addresses.
- */
-export type WorkSourceEntry = {
-    /**
-     * Annotate
-     */
-    annotate?: boolean;
-    /**
-     * Forge
-     */
-    forge: string;
-    /**
-     * Locator
-     */
-    locator: string;
-    /**
-     * Name
-     */
-    name?: string | null;
-    /**
-     * Provider
-     */
-    provider: string;
-    /**
-     * Secret
-     */
-    secret?: string | null;
-    /**
      * Slug
      */
     slug: string;
@@ -20855,8 +20699,8 @@ export type WorkSourceEntry = {
 /**
  * WorkSourceEntryV3
  *
- * A version-3 work source entry: it names its forge, and the credential it acts with by id or slug — ``null``, or
- * omitted, for none on a create, and the stored one on an edit.
+ * A version-3 work source entry: it names its forge, and the credential it acts with by id or slug — needed on a
+ * create, and the stored one when omitted on an edit.
  */
 export type WorkSourceEntryV3 = {
     /**
@@ -20980,8 +20824,8 @@ export type WorkSourceNotFoundProblem = {
  * WorkSourcePatchRequest
  *
  * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
- * field but ``secret``, which it clears. ``forge`` re-points the source at a forge by id or slug. A slug that changes
- * keeps resolving to the source until another claims it.
+ * field. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source
+ * until another claims it.
  */
 export type WorkSourcePatchRequest = {
     /**
@@ -21008,12 +20852,6 @@ export type WorkSourcePatchRequest = {
      * Provider
      */
     provider?: string | null;
-    /**
-     * Secret
-     *
-     * @deprecated
-     */
-    secret?: string | null;
     /**
      * Slug
      */
@@ -21127,17 +20965,13 @@ export type WorkSourceSummary = {
      */
     revision: number | null;
     /**
-     * Secret
-     *
-     * @deprecated
-     */
-    secret: string | null;
-    /**
      * Slug
      */
     slug: string | null;
     /**
      * Warnings
+     *
+     * @deprecated
      */
     warnings: Array<OldFieldWarning>;
     /**
@@ -25708,11 +25542,7 @@ export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponses = {
 export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponse = GetWorkItemsApiChunksChunkIdWorkItemsGetResponses[keyof GetWorkItemsApiChunksChunkIdWorkItemsGetResponses];
 
 export type ApplyConfigApiConfigApplyPostData = {
-    body: ({
-        version: 2;
-    } & ConfigDocumentV2) | ({
-        version: 3;
-    } & ConfigDocumentV3);
+    body: ConfigDocumentV3;
     path?: never;
     query?: {
         /**
@@ -25878,11 +25708,9 @@ export type ExportConfigApiConfigExportGetError = ExportConfigApiConfigExportGet
 
 export type ExportConfigApiConfigExportGetResponses = {
     /**
-     * Response Export Config Api Config Export Get
-     *
      * Successful Response
      */
-    200: ConfigDocumentV2 | ConfigDocumentV3;
+    200: ConfigDocumentV3;
 };
 
 export type ExportConfigApiConfigExportGetResponse = ExportConfigApiConfigExportGetResponses[keyof ExportConfigApiConfigExportGetResponses];

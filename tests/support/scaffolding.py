@@ -100,7 +100,13 @@ from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.capabilities import IForgeOffers
 from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
+from blizzard.hub.domain.config.credential_resolution import (
+    CredentialChoice,
+    held_token_credential,
+    new_credential_slug,
+    token_credential_draft,
+)
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, IReadCredentialRepository
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import (
     GITHUB_API_BASE,
@@ -108,13 +114,12 @@ from blizzard.hub.domain.config.forges import (
     ForgeKindOffers,
     canonical_origin,
     forge_for_origin,
-    forge_lock,
     origin_identity,
     suffixed_slug,
 )
 from blizzard.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY
 from blizzard.hub.domain.config.repositories import RepositoryDraft
-from blizzard.hub.domain.config.secrets import SecretAlreadyExists, SecretName, secret_lock
+from blizzard.hub.domain.config.secrets import SecretAlreadyExists, SecretName
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
 from blizzard.hub.domain.delivery.flows import Submission, flow_lock
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_WARN
@@ -575,8 +580,7 @@ def seed_project(engine: Engine, slug: str, *, tenant: TenantId | None = None, a
 
 
 def retire_credential(target: HubHarness | TenantHarness | TestClient, slug: str) -> None:
-    """Retire the credential ``slug`` names — the one a door's old secret field resolved to — so the secret it reads
-    may retire too. A client of a hosted hub names its one open tenant."""
+    """Retire the credential ``slug`` names, so the secret it reads may retire too. A client of a hosted hub names its one open tenant."""
     if isinstance(target, TestClient):
         app = cast(FastAPI, target.app)
         process: HubProcess = app.state.hub_process
@@ -1968,15 +1972,34 @@ def seed_repositories(
             name = f"{name}-{re.sub('[^a-z0-9]+', '-', urlparse(fields.api_base).netloc.lower()).strip('-')}"
             if RepositoryRecordStore(hub_store_connections(engine)).resolve(name) is not None:
                 continue
-        with contextlib.suppress(SecretAlreadyExists):
-            authoring.create_secret(SecretName.parse(fields.secret_name), "fixture-token", OP)
         forge = forges.get(seed_forge(engine, fields.api_base))
         assert forge is not None
+        credential = seed_token_credential(engine, authoring, forge.forge_id, fields.secret_name)
         authoring.create_repository_naming(
-            name, None, fields.draft(), ForgeChoice(forge=forge.forge_id, named=forge), OP
+            name,
+            None,
+            fields.draft(),
+            ForgeChoice(forge=forge.forge_id, named=forge),
+            OP,
+            credential=CredentialChoice(credential=credential.credential_id, named=credential),
         )
         if link:
             link_project(engine, repository=name)
+
+
+def seed_token_credential(
+    engine: Engine, authoring: ConfigAuthoring, forge_id: ForgeId, secret_name: str
+) -> ConfiguredCredential:
+    """The ``github.token`` credential reading ``secret_name`` on ``forge_id`` — created, with the secret, when none
+    acts as that authority — slugged as the legacy import slugs one."""
+    with contextlib.suppress(SecretAlreadyExists):
+        authoring.create_secret(SecretName.parse(secret_name), "fixture-token", OP)
+    credentials = CredentialRecordStore(hub_store_connections(engine))
+    held = held_token_credential(forge_id, secret_name, credentials.list_all(include_retired=True))
+    if held is not None:
+        return held
+    slug = new_credential_slug(secret_name, credentials.held_slugs())
+    return authoring.create_credential(token_credential_draft(forge_id, secret_name, slug=slug), OP)
 
 
 def seed_fake_work_sources(engine: Engine, names: Iterable[str], *, tmp_path: Path, link: bool = True) -> None:
@@ -1996,17 +2019,18 @@ def seed_fake_work_sources(engine: Engine, names: Iterable[str], *, tmp_path: Pa
     for name in names:
         if stores.resolve(name) is not None:
             continue
-        with contextlib.suppress(SecretAlreadyExists):
-            authoring.create_secret(SecretName.parse(FIXTURE_FORGE_SECRET), "fixture-token", OP)
+        forge_id = seed_forge(engine)
+        credential = seed_token_credential(engine, authoring, forge_id, FIXTURE_FORGE_SECRET)
         fields = WorkSourceFields(
             provider="github",
             locator=f"fixture/{name}",
-            forge_id=seed_forge(engine),
+            forge_id=forge_id,
             annotate=False,
             secret=FIXTURE_FORGE_SECRET,
+            credential_id=credential.credential_id,
         )
         record, change = ConfiguredWorkSource.new(name, None, fields, OP, at=at, work_source_id=WorkSourceId(name))
-        with keyed_unit(engine, [forge_lock(fields.forge_id), secret_lock(FIXTURE_FORGE_SECRET)]) as unit:
+        with keyed_unit(engine, sorted(record.locks())) as unit:
             stores.create(record, change=change, transaction=unit)
         if link:
             link_project(engine, source=name)
@@ -2230,15 +2254,21 @@ def ensure_fixture_forge(hub: httpx2.Client, api_base: str) -> str:
     return slug
 
 
+def fixture_credential(forge: str) -> str:
+    """The slug of the ``github.token`` credential reading :data:`FIXTURE_FORGE_SECRET` on the fixture forge ``forge``
+    names, which :func:`ensure_fixture_credential` creates."""
+    return f"{forge}-token"
+
+
 def fixture_work_source(slug: str, locator: str, forge: str, *, annotate: bool = False) -> RecordBody:
-    """A GitHub-shaped source body on the fixture forge ``forge`` names, naming :data:`FIXTURE_FORGE_SECRET`."""
+    """A GitHub-shaped source body on the fixture forge ``forge`` names, acting with its :func:`fixture_credential`."""
     return {
         "slug": slug,
         "provider": "github",
         "locator": locator,
         "forge": forge,
         "annotate": annotate,
-        "secret": FIXTURE_FORGE_SECRET,
+        "credential": fixture_credential(forge),
     }
 
 
@@ -2248,15 +2278,26 @@ def ensure_fixture_secret(hub: httpx2.Client) -> None:
     assert secret.status_code in (201, 409), secret.text
 
 
+def ensure_fixture_credential(hub: httpx2.Client, forge: str) -> str:
+    """Create the fixture forge ``forge``'s :func:`fixture_credential`, and the secret it reads, unless an earlier
+    seeding already did; its slug."""
+    ensure_fixture_secret(hub)
+    slug = fixture_credential(forge)
+    body = {"slug": slug, "forge": forge, "binding": "github.token", "secret": FIXTURE_FORGE_SECRET}
+    created = hub.post("/api/credentials", json=body)
+    assert created.status_code in (201, 409), created.text
+    return slug
+
+
 def fixture_repository(name: str, forge: str, *, owner: str, base_branch: str = "main") -> RecordBody:
-    """A repository record body on the fixture forge ``forge`` names, naming :data:`FIXTURE_FORGE_SECRET`."""
+    """A repository record body on the fixture forge ``forge`` names, acting with its :func:`fixture_credential`."""
     return {
         "slug": name,
         "forge": forge,
         "owner": owner,
         "repo": name,
         "base_branch": base_branch,
-        "secret_name": FIXTURE_FORGE_SECRET,
+        "credential": fixture_credential(forge),
     }
 
 
@@ -2271,10 +2312,11 @@ def fixture_repositories(sources: Sequence[RecordBody], forge: str) -> list[Reco
 def create_repositories(
     hub: httpx2.Client, repositories: Sequence[RecordBody], *, project: str | None = "default"
 ) -> None:
-    """Create repository ``repositories`` — and the secret they name — through a running hub's own
+    """Create repository ``repositories`` — and the fixture credential each names — through a running hub's own
     API and link each to ``project`` (a slug; ``None`` links none), so a deliver node of that project's
     chunks resolves their commits against them."""
-    ensure_fixture_secret(hub)
+    for forge in sorted({repository["forge"] for repository in repositories}):
+        ensure_fixture_credential(hub, forge)
     for repository in repositories:
         created = hub.post("/api/repositories", json=repository)
         assert created.status_code == 201, created.text
@@ -2284,14 +2326,15 @@ def create_repositories(
 
 
 def create_work_sources(hub: httpx2.Client, sources: Sequence[RecordBody]) -> None:
-    """Create ``sources``, and the secret they name, through a running hub's own API, each linked to the
+    """Create ``sources``, and the fixture credential each names, through a running hub's own API, each linked to the
     hub's only project.
 
     Every upper-tier fixture that stands a real hub up and then ingests seeds its sources
     through this once the hub answers, or its own ingests fail."""
     if not sources:
         return
-    ensure_fixture_secret(hub)
+    for forge in sorted({source["forge"] for source in sources}):
+        ensure_fixture_credential(hub, forge)
     projects = hub.get("/api/projects")
     assert projects.status_code == 200, projects.text
     (project,) = projects.json()["projects"]

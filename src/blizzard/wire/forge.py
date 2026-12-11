@@ -20,8 +20,7 @@ DEPRECATED_FIELD: JsonDict = {"deprecated": True}
 
 
 class OldFieldWarning(WireModel):
-    """A warning a write answers about an old field it leaned on — ``field``, the forge of the record written, by id
-    and slug, and a ``message`` naming what the field resolved to."""
+    """A warning entry of a record write's ``warnings`` — never answered now; kept only for the list's item shape."""
 
     field: str
     forge_id: str
@@ -31,30 +30,42 @@ class OldFieldWarning(WireModel):
 
 class MovedFieldsRequest(BaseModel):
     """A request body that records which of ``moved_fields`` — the address fields the forge now carries — it was sent,
-    with the values sent, as ``moved``, so the domain can refuse them naming the forge. None of them is part of the
-    body's schema, and every other undeclared field is refused as ever."""
+    with the values sent, as ``moved``, and which of ``credential_fields`` — the secret fields a credential now
+    carries — as ``moved_to_credential``, so the domain can refuse each naming where it went. None of them is part of
+    the body's schema, and every other undeclared field is refused as ever."""
 
     model_config = ConfigDict(extra="forbid")
 
     moved_fields: ClassVar[tuple[str, ...]] = ()
+    credential_fields: ClassVar[tuple[str, ...]] = ()
     _moved: tuple[tuple[str, object], ...] = PrivateAttr(default=())
+    _moved_to_credential: tuple[str, ...] = PrivateAttr(default=())
 
     @model_validator(mode="wrap")
     @classmethod
     def _record_moved(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
         moved: tuple[tuple[str, object], ...] = ()
+        to_credential: tuple[str, ...] = ()
         if isinstance(data, dict):
             body = cast(dict[str, object], data)
             moved = tuple((name, body[name]) for name in cls.moved_fields if name in body)
-            data = {key: value for key, value in body.items() if key not in cls.moved_fields}
+            to_credential = tuple(name for name in cls.credential_fields if name in body)
+            recorded = {*cls.moved_fields, *cls.credential_fields}
+            data = {key: value for key, value in body.items() if key not in recorded}
         model = handler(data)
         model._moved = moved
+        model._moved_to_credential = to_credential
         return model
 
     @property
     def moved(self) -> tuple[tuple[str, object], ...]:
         """Each moved field the body carried, in the order ``moved_fields`` lists them, with the value sent."""
         return self._moved
+
+    @property
+    def moved_to_credential(self) -> tuple[str, ...]:
+        """Each of ``credential_fields`` the body carried, in the order it lists them."""
+        return self._moved_to_credential
 
 
 class ForgeCreateRequest(BaseModel):

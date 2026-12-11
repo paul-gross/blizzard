@@ -173,6 +173,8 @@ def test_an_active_repository_refuses_its_secret_s_retire_and_shows_under_used_b
     assert _cli(["create", "gh-test"], stdin=f"{_SENTINEL}\n").exit_code == 0
     forge = {"slug": "github", "kind": "github", "api_base": "https://api.github.com"}
     assert client.post("/api/forges", json=forge).status_code == 201
+    credential = {"slug": "gh-test", "forge": "github", "binding": "github.token", "secret": "gh-test"}
+    assert client.post("/api/credentials", json=credential).status_code == 201
     created = client.post(
         "/api/repositories",
         json={
@@ -181,7 +183,7 @@ def test_an_active_repository_refuses_its_secret_s_retire_and_shows_under_used_b
             "owner": "acme",
             "repo": "blizzard",
             "base_branch": "master",
-            "secret_name": "gh-test",
+            "credential": "gh-test",
         },
     )
     assert created.status_code == 201, created.text

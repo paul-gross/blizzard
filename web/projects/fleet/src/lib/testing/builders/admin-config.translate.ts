@@ -69,7 +69,6 @@ export function workSourceSummary(overrides: Partial<WorkSourceSummary> = {}): W
     forge_id: null,
     forge_name: null,
     forge_slug: null,
-    secret: null,
     annotate: false,
     edit: true,
     built_in: false,
@@ -86,7 +85,7 @@ export function workSourceSummary(overrides: Partial<WorkSourceSummary> = {}): W
   };
 }
 
-/** A live repository on a GitHub forge at its first revision. */
+/** A live repository on a GitHub forge, acting with the `gh-main` credential, at its first revision. */
 export function repositorySummary(overrides: Partial<RepositorySummary> = {}): RepositorySummary {
   return {
     repository_id: 'repo_c',
@@ -101,16 +100,15 @@ export function repositorySummary(overrides: Partial<RepositorySummary> = {}): R
     landing_policy: 'merge',
     allow_no_ci: false,
     park_timeout_hours: null,
-    secret_name: 'gh-token',
     retired: false,
     revision: 1,
     created_at: fixtureInstant(-30 * 24 * 3600),
     created_by: 'usr_1',
     created_by_name: null,
     warnings: [],
-    credential_id: null,
-    credential_slug: null,
-    credential_name: null,
+    credential_id: 'cred_g',
+    credential_slug: 'gh-main',
+    credential_name: 'gh-main',
     ...overrides,
   };
 }

@@ -135,8 +135,8 @@ class RepositoryFields:
 @domain_model
 @dataclass(frozen=True)
 class RepositoryDraft:
-    """A repository's fields before its forge and credential are resolved — every field but the forge, with the old
-    ``secret_name`` field ``None`` when the write sent none."""
+    """A repository's fields before its forge and credential are resolved — every field but the forge, with
+    ``secret_name`` the secret its credential reads, ``None`` until the credential is decided."""
 
     owner: str
     repo: str

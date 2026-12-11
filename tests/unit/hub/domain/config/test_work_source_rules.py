@@ -19,7 +19,6 @@ from blizzard.hub.domain.config.work_sources import (
     WorkSourceName,
     WorkSourceSlug,
     diff,
-    may_act_without_credential,
     merge,
     validate_fields,
 )
@@ -135,11 +134,6 @@ def test_a_cleared_credential_clears_the_credential_and_its_mirrored_secret() ->
     linked = replace(_FIELDS, credential_id=CredentialId("crd_deploy"))
     merged = merge(linked, WorkSourceEdit(credential_id=None, secret=None))
     assert (merged.credential_id, merged.secret) == (None, None)
-
-
-def test_only_a_provider_needing_no_credential_may_act_without_one() -> None:
-    assert not may_act_without_credential("github")
-    assert may_act_without_credential("anonymous")
 
 
 @pytest.mark.parametrize("field", ["provider", "locator", "annotate"])

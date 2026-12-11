@@ -24,7 +24,14 @@ from blizzard.hub.cli.project_option import project_option, project_query
 from blizzard.hub.domain.projects.model import IReadProjectRepository
 from blizzard.hub.domain.projects.order import LandingOrderConflict
 from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from tests.support.scaffolding import HubHarness, build_hub, default_project, ensure_fixture_forge, seed_project
+from tests.support.scaffolding import (
+    HubHarness,
+    build_hub,
+    default_project,
+    ensure_fixture_credential,
+    ensure_fixture_forge,
+    seed_project,
+)
 from tests.support.worker_http import Bound, bind_stubs
 
 _HUB_URL = "http://testserver"
@@ -37,8 +44,8 @@ def _ok(response: httpx2.Response, status: int = 201) -> None:
 
 
 def _seed_records(client: TestClient) -> None:
-    """A secret, the work source ``acme`` and the repository ``acme-repo`` that name it."""
-    _ok(client.post("/api/secrets", json={"name": "token", "value": "v"}))
+    """The work source ``acme`` and the repository ``acme-repo``, each acting with its forge's fixture credential."""
+    forge = ensure_fixture_forge(client, "https://api.github.com")
     _ok(
         client.post(
             "/api/work-sources",
@@ -46,18 +53,18 @@ def _seed_records(client: TestClient) -> None:
                 "slug": "acme",
                 "provider": "github",
                 "locator": "a/w",
-                "secret": "token",
-                "forge": ensure_fixture_forge(client, "https://api.github.com"),
+                "credential": ensure_fixture_credential(client, forge),
+                "forge": forge,
             },
         )
     )
     repository = {
         "slug": "acme-repo",
-        "forge": ensure_fixture_forge(client, "https://forge.example"),
+        "forge": (forge := ensure_fixture_forge(client, "https://forge.example")),
         "owner": "acme",
         "repo": "widgets",
         "base_branch": "main",
-        "secret_name": "token",
+        "credential": ensure_fixture_credential(client, forge),
     }
     _ok(client.post("/api/repositories", json=repository))
 
@@ -311,11 +318,11 @@ def test_a_hex_color_is_stated_on_create_and_edit_and_a_malformed_one_is_refused
 def _seed_second_repository(client: TestClient) -> None:
     repository = {
         "slug": "acme-lib",
-        "forge": ensure_fixture_forge(client, "https://forge.example"),
+        "forge": (forge := ensure_fixture_forge(client, "https://forge.example")),
         "owner": "acme",
         "repo": "lib",
         "base_branch": "main",
-        "secret_name": "token",
+        "credential": ensure_fixture_credential(client, forge),
     }
     _ok(client.post("/api/repositories", json=repository))
 

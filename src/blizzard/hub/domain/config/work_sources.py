@@ -45,11 +45,6 @@ KNOWN_WORK_SOURCE_PROVIDERS = {"github"}
 PROVIDERS_NEEDING_CREDENTIAL = frozenset({"github"})
 
 
-def may_act_without_credential(provider: str) -> bool:
-    """Whether a work source of ``provider`` may read its tracker with no credential, so a write may clear it."""
-    return provider not in PROVIDERS_NEEDING_CREDENTIAL
-
-
 #: The credential bindings each provider can act with; a provider absent here acts with none.
 PROVIDER_BINDINGS: Mapping[str, frozenset[str]] = {"github": frozenset({"github.token", "github.app-installation"})}
 
@@ -159,8 +154,8 @@ class WorkSourceFields:
 @domain_model
 @dataclass(frozen=True)
 class WorkSourceDraft:
-    """A work source's fields before its forge and credential are resolved — every field but the forge, with the old
-    ``secret`` field ``None`` when the write sent none."""
+    """A work source's fields before its forge and credential are resolved — every field but the forge, with
+    ``secret`` the secret its credential reads, ``None`` until the credential is decided."""
 
     provider: str
     locator: str

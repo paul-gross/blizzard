@@ -44,11 +44,13 @@ _REPOSITORY = RepositorySummary(
     owner="o",
     repo="r",
     base_branch="main",
-    secret_name="s",
     landing_policy="merge-on-checks",
     revision=1,
     created_at="t0",
     created_by="operator",
+    credential_id="cr_1",
+    credential_slug="s",
+    credential_name="s",
 ).model_dump(mode="json")
 _SOURCE = WorkSourceSummary(
     work_source_id="ws_1",
@@ -75,13 +77,13 @@ _CREATES: list[tuple[list[str], dict[str, object]]] = [
             "r",
             "--base-branch",
             "main",
-            "--secret",
+            "--credential",
             "s",
         ],
         _REPOSITORY,
     ),
     (
-        ["source", "create", "alpha", "--provider", "github", "--locator", "o/r", "--secret", "s"],
+        ["source", "create", "alpha", "--provider", "github", "--locator", "o/r", "--credential", "s"],
         _SOURCE,
     ),
 ]

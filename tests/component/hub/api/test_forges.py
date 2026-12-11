@@ -14,11 +14,11 @@ from blizzard.auth_core import Role
 from blizzard.hub.cli import hub as hub_group
 from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgets
 from tests.support.scaffolding import (
-    FIXTURE_FORGE_SECRET,
     HubHarness,
     build_hub,
     count_queries,
-    ensure_fixture_secret,
+    ensure_fixture_credential,
+    fixture_credential,
     retire_credential,
     seed_session,
     seed_user,
@@ -28,9 +28,7 @@ from tests.support.worker_http import bind_stubs
 
 @pytest.fixture
 def hub(tmp_path: Path) -> HubHarness:
-    harness = build_hub(tmp_path, repositories=(), link=False)
-    ensure_fixture_secret(harness.client)
-    return harness
+    return build_hub(tmp_path, repositories=(), link=False)
 
 
 def _create(hub: HubHarness, slug: str = "ghe", api_base: str = "https://ghe.example/api/v3") -> dict[str, Any]:
@@ -81,7 +79,7 @@ def test_coded_fields_collisions_and_retirement_refs(hub: HubHarness) -> None:
             "owner": "acme",
             "repo": "demo",
             "base_branch": "main",
-            "secret_name": FIXTURE_FORGE_SECRET,
+            "credential": ensure_fixture_credential(hub.client, "ghe"),
         },
     ).json()
     source = hub.client.post(
@@ -91,7 +89,7 @@ def test_coded_fields_collisions_and_retirement_refs(hub: HubHarness) -> None:
             "forge": "ghe",
             "provider": "github",
             "locator": "acme/issues",
-            "secret": FIXTURE_FORGE_SECRET,
+            "credential": ensure_fixture_credential(hub.client, "ghe"),
         },
     )
     assert source.status_code == 201, source.text
@@ -108,7 +106,7 @@ def test_coded_fields_collisions_and_retirement_refs(hub: HubHarness) -> None:
     assert referrers[1:] == detail["repositories"] + detail["work_sources"]
     assert hub.client.post("/api/repositories/demo/retire").status_code == 200
     assert hub.client.post("/api/work-sources/issues/retire").status_code == 200
-    retire_credential(hub, FIXTURE_FORGE_SECRET)
+    retire_credential(hub, fixture_credential("ghe"))
     assert hub.client.post("/api/forges/ghe/retire").json()["retired"] is True
     assert hub.client.get("/api/forges").json()["forges"] == []
     assert (
@@ -129,11 +127,12 @@ def test_forge_diff_labels_are_current_and_missing_ids_remain_null(hub: HubHarne
             "owner": "acme",
             "repo": "demo",
             "base_branch": "main",
-            "secret_name": FIXTURE_FORGE_SECRET,
+            "credential": ensure_fixture_credential(hub.client, "ghe"),
         },
     )
     assert repository.status_code == 201, repository.text
-    moved = hub.client.patch("/api/repositories/demo", json={"forge": "other", "secret_name": FIXTURE_FORGE_SECRET})
+    other = ensure_fixture_credential(hub.client, "other")
+    moved = hub.client.patch("/api/repositories/demo", json={"forge": "other", "credential": other})
     assert moved.status_code == 200, moved.text
     assert hub.client.patch("/api/forges/other", json={"slug": "renamed", "name": "Second Forge"}).status_code == 200
     changes = hub.client.get("/api/config/changes", params={"record_kind": "repository"}).json()["changes"]
@@ -232,7 +231,7 @@ def test_a_null_forge_is_422_on_forge_and_changes_nothing(hub: HubHarness) -> No
             "owner": "acme",
             "repo": "demo",
             "base_branch": "main",
-            "secret_name": FIXTURE_FORGE_SECRET,
+            "credential": ensure_fixture_credential(hub.client, "ghe"),
         },
     ).json()
     source = hub.client.post(
@@ -242,7 +241,7 @@ def test_a_null_forge_is_422_on_forge_and_changes_nothing(hub: HubHarness) -> No
             "forge": "ghe",
             "provider": "github",
             "locator": "acme/issues",
-            "secret": FIXTURE_FORGE_SECRET,
+            "credential": ensure_fixture_credential(hub.client, "ghe"),
         },
     ).json()
 
@@ -251,4 +250,4 @@ def test_a_null_forge_is_422_on_forge_and_changes_nothing(hub: HubHarness) -> No
 
         assert refused.status_code == 422, refused.text
         assert [(d["loc"], d["msg"]) for d in refused.json()["detail"]] == [(["body", "forge"], "must not be null")]
-        assert hub.client.get(url).json() == {**held, "warnings": []}
+        assert hub.client.get(url).json() == held

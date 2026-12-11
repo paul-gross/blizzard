@@ -20,7 +20,7 @@ export interface RepositoryForgeRef {
 /** The credential a repository acts with. */
 export interface RepositoryCredentialRef {
   readonly id: string;
-  readonly slug: string | null;
+  readonly slug: string;
 }
 
 /** A repository, as the board reads it. */
@@ -31,7 +31,7 @@ export interface Repository {
   /** The display label; it takes the slug when none is given. */
   readonly name: string;
   readonly forge: RepositoryForgeRef;
-  readonly credential: RepositoryCredentialRef | null;
+  readonly credential: RepositoryCredentialRef;
   readonly owner: string;
   readonly repo: string;
   readonly baseBranch: string;

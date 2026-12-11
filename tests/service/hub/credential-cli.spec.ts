@@ -1,8 +1,8 @@
 import { expect, test } from '../../harness/fixtures';
 
-// The real `blizzard` binary drives a credential through every verb against a running hub, and a repository created
-// with only the old `--secret` still lands, warning on stderr. Each test writes the tenant's configuration, so each owns
-// its tenant.
+// The real `blizzard` binary drives a credential through every verb against a running hub, a repository created naming
+// one acts with it, and `--secret` is no option of `repo create`. Each test writes the tenant's configuration, so each
+// owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
 
 const SECRET = 'credential-cli-token';
@@ -43,17 +43,29 @@ test('test_each_credential_verb_round_trips_a_credential_and_the_change_log_list
   ]);
 });
 
-test('test_a_repo_created_with_only_the_old_secret_warns_on_stderr_and_exits_0', async ({ api, cli, forge }) => {
+test('test_a_repo_created_naming_a_credential_acts_with_it_and_the_old_secret_option_is_gone', async ({ api, cli, forge }) => {
   expect((await api.post('/api/secrets', { data: { name: SECRET, value: 'fixture-token' } })).status).toBe(201);
   expect((await cli(['hub', 'forge', 'create', 'cred-forge', '--kind', 'github', '--api-base', forge.url])).code).toBe(0);
+  expect((await cli([
+    'hub', 'credential', 'create', 'gh', '--forge', 'cred-forge', '--binding', 'github.token', '--secret', SECRET,
+  ])).code).toBe(0);
 
-  const created = await cli([
+  const refused = await cli([
     'hub', 'repo', 'create', 'old-field', '--forge', 'cred-forge', '--owner', 'blizzard', '--repo', 'old-field',
     '--base-branch', 'main', '--secret', SECRET,
   ]);
+  expect(refused.code).not.toBe(0);
+  expect(refused.stderr).toContain('No such option');
+  expect((await api.get('/api/repositories/old-field')).status).toBe(404);
 
+  const created = await cli([
+    'hub', 'repo', 'create', 'named', '--forge', 'cred-forge', '--owner', 'blizzard', '--repo', 'named',
+    '--base-branch', 'main', '--credential', 'gh',
+  ]);
   expect(created.code, created.stderr).toBe(0);
-  expect(created.stderr).toContain('warning: ');
-  expect(created.stdout).toContain('repository old-field created at revision 1');
-  expect((await api.get('/api/repositories/old-field')).body.credential_slug).not.toBeNull();
+  expect(created.stderr).toBe('');
+  expect(created.stdout).toContain('repository named created at revision 1');
+  const shown = (await api.get('/api/repositories/named')).body;
+  expect(shown.credential_slug).toBe('gh');
+  expect(shown).not.toHaveProperty('secret_name');
 });

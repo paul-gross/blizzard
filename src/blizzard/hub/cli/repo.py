@@ -71,12 +71,6 @@ def repo_group() -> None:
 @click.option(
     "--credential", "credential", default=None, help="The credential the repository acts with, by id or slug."
 )
-@click.option(
-    "--secret",
-    "secret",
-    default=None,
-    help="Deprecated: the stored secret holding the forge token, resolved to its credential — give --credential.",
-)
 @_POLICY
 @_PARK_TIMEOUT
 @_ALLOW_NO_CI
@@ -89,17 +83,17 @@ def repo_create(
     repo: str,
     base_branch: str,
     credential: str | None,
-    secret: str | None,
     policy: str | None,
     park_timeout: int | None,
     allow_no_ci: bool | None,
 ) -> None:
-    """Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names.
+    """Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the
+    credential --credential names.
 
-    Needs --credential or the deprecated --secret; both must name the same credential. Refused when no --forge names
-    the forge, when SLUG is another repository's current slug, when the forge, owner
-    and repo are already taken — a retired repository keeps its claim — when the secret is missing or retired, or
-    when the forge cannot honour --policy. The hub resolves a chunk's commits against the record on its next deliver."""
+    Refused when no --forge names the forge or no --credential the credential, when SLUG is another repository's
+    current slug, when the forge, owner and repo are already taken — a retired repository keeps its claim — when the
+    credential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a
+    chunk's commits against the record on its next deliver."""
     body = {
         "slug": slug,
         **({} if name is None else {"name": name}),
@@ -108,13 +102,11 @@ def repo_create(
         "repo": repo,
         "base_branch": base_branch,
         **({} if credential is None else {"credential": credential}),
-        **({} if secret is None else {"secret_name": secret}),
         **_landing(policy, park_timeout),
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
     }
     resp = cli.post("/api/repositories", "POST /repositories", json_body=body, door=True)
     raw, out = cli.decode(resp, _REPOSITORY, "POST /repositories")
-    cli.warn(raw)
     cli.show_lines(raw, f"repository {out.slug} created at revision 1 — id {out.repository_id}")
 
 
@@ -148,7 +140,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
         f"{body.slug}  {body.name}  revision {body.revision}  {_state(body)}",
         f"id {body.repository_id}",
         f"forge {body.forge_slug}  {body.owner}/{body.repo}",
-        f"base_branch {body.base_branch}  credential {body.credential_slug or '-'}  secret {body.secret_name}",
+        f"base_branch {body.base_branch}  credential {body.credential_slug}",
         f"policy {body.landing_policy}{_timeout(body)}  allow no CI {body.allow_no_ci}",
         f"created {body.created_at} by {body.created_by}",
     )
@@ -163,7 +155,6 @@ def repo_show(cli: CliContext, repository: str) -> None:
 @click.option("--repo", "repo", default=None, help="The new repository name on the forge.")
 @click.option("--base-branch", "base_branch", default=None, help="The new base branch.")
 @click.option("--credential", "credential", default=None, help="The credential to act with, by id or slug.")
-@click.option("--secret", "secret", default=None, help="Deprecated: the new forge-token secret — give --credential.")
 @_POLICY
 @_PARK_TIMEOUT
 @_ALLOW_NO_CI
@@ -185,7 +176,6 @@ def repo_edit(
     repo: str | None,
     base_branch: str | None,
     credential: str | None,
-    secret: str | None,
     policy: str | None,
     park_timeout: int | None,
     allow_no_ci: bool | None,
@@ -205,7 +195,6 @@ def repo_edit(
         "repo": repo,
         "base_branch": base_branch,
         "credential": credential,
-        "secret_name": secret,
         **_landing(policy, park_timeout),
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
     }
@@ -225,7 +214,6 @@ def repo_edit(
         door=True,
     )
     raw, out = cli.decode(resp, _REPOSITORY, "PATCH /repositories/{repository}")
-    cli.warn(raw)
     cli.show_lines(raw, f"repository {out.slug} is at revision {out.revision}")
 
 
@@ -256,7 +244,7 @@ def repo_retire(cli: CliContext, repository: str, if_match: int | None) -> None:
 @click.argument("repository")
 @_IF_MATCH
 def repo_enable(cli: CliContext, repository: str, if_match: int | None) -> None:
-    """Re-enable a retired REPOSITORY. Refused while its secret is retired."""
+    """Re-enable a retired REPOSITORY. Refused while its credential's secret is retired."""
     _set_lifecycle(cli, repository, "enable", if_match)
 
 

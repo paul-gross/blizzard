@@ -68,14 +68,14 @@ describe('errorMessage', () => {
           type: 'value_error',
         },
         {
-          loc: ['body', 'secret_name'],
-          msg: 'unknown secret',
+          loc: ['body', 'credential'],
+          msg: 'credential gh is unknown',
           type: 'value_error',
         },
       ],
     };
     expect(errorMessage(error, 'failed')).toBe(
-      'owner: must not be blank; secret_name: unknown secret',
+      'owner: must not be blank; credential: credential gh is unknown',
     );
   });
 

@@ -1,9 +1,10 @@
 """A version-3 configuration document (component tier, wired hub app): it declares credentials and names one on each
-work source and repository, applies in one unit beside version 2, exports back to itself, and serves its own schemas;
+work source and repository, applies in one unit, exports back to itself, and serves its own schemas;
 each refusal of a credential entry or of a referrer naming one leaves the store unchanged."""
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 from typing import Any
 
@@ -116,7 +117,7 @@ def test_a_document_declaring_a_credential_and_its_referrers_applies_in_one_unit
     repository = hub.client.get("/api/repositories/code").json()
     source = hub.client.get("/api/work-sources/issues").json()
     assert repository["credential_id"] == source["credential_id"] == credential["credential_id"]
-    assert (repository["secret_name"], source["secret"]) == ("gh", "gh")
+    assert repository["credential_slug"] == source["credential_slug"] == "deploy"
     assert {(r["kind"], r["label"]) for r in credential["referrers"]} == {
         ("repository", "code"),
         ("work_source", "issues"),
@@ -239,9 +240,10 @@ def test_a_credential_entry_moving_its_secret_moves_every_record_acting_with_it(
         ("credential", "edit"),
         ("repository", "edit"),
     ]
-    assert hub.client.get("/api/repositories/code").json()["secret_name"] == "ops"
-    assert hub.client.get("/api/work-sources/issues").json()["secret"] == "ops"
-    assert _credential(hub)["authority"] == "secret/ops"
+    credential = _credential(hub)
+    assert credential["authority"] == "secret/ops"
+    assert hub.client.get("/api/repositories/code").json()["credential_id"] == credential["credential_id"]
+    assert hub.client.get("/api/work-sources/issues").json()["credential_id"] == credential["credential_id"]
     exported = hub.client.get("/api/config/export", params={"version": 3}).json()
     again = _apply(hub, {k: v for k, v in exported.items() if k != "version"})
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
@@ -255,7 +257,8 @@ def test_a_credential_secret_move_reaches_a_declared_work_source_that_names_no_c
 
     assert stated.status_code == 200, stated.text
     moved = hub.client.get("/api/work-sources/issues").json()
-    assert (moved["secret"], moved["credential_id"]) == ("ops", _credential(hub)["credential_id"])
+    credential = _credential(hub)
+    assert (credential["authority"], moved["credential_id"]) == ("secret/ops", credential["credential_id"])
     again = _apply(hub, {"work_sources": [{**source, "annotate": True}]})
     assert again.status_code == 200, again.text
 
@@ -281,62 +284,15 @@ def test_a_credential_entry_taking_an_authority_another_credential_holds_is_refu
     assert (detail["loc"], detail["type"]) == (["body", "credentials", 0, "secret"], "credential_authority_taken")
 
 
-def test_a_version_3_export_declares_the_credential_a_referrer_s_old_field_would_resolve_to(hub: HubHarness) -> None:
-    repository = {k: v for k, v in _REPO.items() if k != "credential"}
-    carried = {"version": 2, "forges": [_FORGE], "repositories": [{**repository, "secret_name": "gh"}]}
-    assert hub.client.post("/api/config/apply", json=carried).status_code == 200
-    with hub.engine.begin() as conn:
-        conn.execute(hub_scoped(sa.update(s.repositories).values(credential_id=None)))
-        conn.execute(hub_scoped(sa.delete(s.credentials)))
-    assert hub.client.get("/api/credentials").json()["credentials"] == []
-
-    exported = hub.client.get("/api/config/export", params={"version": 3}).json()
-
-    (declared,) = exported["credentials"]
-    assert CredentialEntry.model_validate(declared).model_dump() == {
-        "slug": "gh",
-        "name": "gh",
-        "forge": "enterprise",
-        "binding": "github.token",
-        "secret": "gh",
-        "settings": {},
-    }
-    assert [r["credential"] for r in exported["repositories"]] == ["gh"]
-    assert hub.client.get("/api/credentials").json()["credentials"] == []
-    applied = _apply(hub, {k: v for k, v in exported.items() if k != "version"})
-    assert applied.status_code == 200, applied.text
-    assert hub.client.get("/api/repositories/code").json()["credential_id"] == _credential(hub, "gh")["credential_id"]
-
-
-def test_a_version_3_export_declares_a_retired_credential_a_referrer_s_old_field_resolves_to(
-    hub: HubHarness,
-) -> None:
-    repository = {k: v for k, v in _REPO.items() if k != "credential"}
-    carried = {"version": 2, "forges": [_FORGE], "repositories": [{**repository, "secret_name": "gh"}]}
-    assert hub.client.post("/api/config/apply", json=carried).status_code == 200
-    with hub.engine.begin() as conn:
-        conn.execute(hub_scoped(sa.update(s.repositories).values(credential_id=None)))
-    assert hub.client.post("/api/credentials/gh/retire").status_code == 200
-
-    exported = hub.client.get("/api/config/export", params={"version": 3}).json()
-
-    assert [c["slug"] for c in exported["credentials"]] == ["gh"]
-    assert [r["credential"] for r in exported["repositories"]] == ["gh"]
-    applied = _apply(hub, {k: v for k, v in exported.items() if k != "version"})
-    assert applied.status_code == 200, applied.text
-    assert _credential(hub, "gh")["retired"] is False
-
-
-def test_the_credentials_schema_is_served_at_version_3_only(hub: HubHarness) -> None:
+def test_the_credentials_schema_is_served_at_version_3_and_every_other_version_is_retired(hub: HubHarness) -> None:
     served = hub.client.get("/api/config/schema/credentials", params={"version": 3})
     assert served.status_code == 200
     assert served.json() == CredentialEntry.model_json_schema()
     assert "credential" in hub.client.get("/api/config/schema/repositories", params={"version": 3}).json()["required"]
 
-    assert hub.client.get("/api/config/schema/credentials", params={"version": 2}).status_code == 404
-    assert hub.client.get("/api/config/schema/credentials").status_code == 404
-    for path in ("/api/config/schema/credentials", "/api/config/export"):
-        refused = hub.client.get(path, params={"version": 4})
+    assert hub.client.get("/api/config/schema/credentials").json() == served.json()
+    for path, version in itertools.product(("/api/config/schema/credentials", "/api/config/export"), (2, 4)):
+        refused = hub.client.get(path, params={"version": version})
         assert refused.status_code == 422
         (detail,) = refused.json()["detail"]
         assert (detail["loc"], detail["type"]) == (["query", "version"], "config_version_retired")

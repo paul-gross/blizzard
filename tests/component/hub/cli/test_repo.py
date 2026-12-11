@@ -51,10 +51,19 @@ def _seed_forge() -> None:
     assert created.exit_code == 0, created.output
 
 
+def _seed_credential() -> None:
+    """The secret ``gh-test`` and the ``github.token`` credential ``gh`` on ``forge-invalid`` that reads it."""
+    assert _cli("secret", ["create", "gh-test"], stdin=_SENTINEL).exit_code == 0
+    created = _cli(
+        "credential", ["create", "gh", "--forge", "forge-invalid", "--binding", "github.token", "--secret", "gh-test"]
+    )
+    assert created.exit_code == 0, created.output
+
+
 def _seed() -> None:
     _seed_forge()
-    assert _cli("secret", ["create", "gh-test"], stdin=_SENTINEL).exit_code == 0
-    created = _repo(["create", "blizzard", *_COORDINATE, "--base-branch", "master", "--secret", "gh-test"])
+    _seed_credential()
+    created = _repo(["create", "blizzard", *_COORDINATE, "--base-branch", "master", "--credential", "gh"])
     assert created.exit_code == 0, created.output
     assert "revision 1" in created.output
 
@@ -72,7 +81,7 @@ def test_create_list_and_show_with_and_without_json(client: TestClient) -> None:
     assert _repo(["get", listed[0]["repository_id"]]).exit_code == 0
     shown = _repo(["get", "blizzard"])
     assert "revision 1" in shown.output
-    assert "secret gh-test" in shown.output
+    assert "credential gh" in shown.output
     assert json.loads(_repo(["get", "blizzard", "--json"]).stdout) == client.get("/api/repositories/blizzard").json()
     assert _repo(["get", "nope"]).exit_code != 0
 
@@ -91,15 +100,17 @@ def test_forge_cli_create_edit_show_and_lifecycle(client: TestClient) -> None:
     assert "enabled" in _cli("forge", ["enable", "ghe"]).output
 
 
-def test_create_refuses_a_taken_coordinate_and_a_missing_secret(client: TestClient) -> None:
+def test_create_refuses_a_taken_coordinate_and_an_unknown_credential(client: TestClient) -> None:
     _seed()
 
-    clash = _repo(["create", "other", *_COORDINATE, "--base-branch", "master", "--secret", "gh-test"])
+    clash = _repo(["create", "other", *_COORDINATE, "--base-branch", "master", "--credential", "gh"])
     assert clash.exit_code != 0
     assert "repository blizzard" in clash.output
-    missing = _repo(["create", "other", *_COORDINATE[:-1], "other", "--base-branch", "master", "--secret", "missing"])
+    missing = _repo(
+        ["create", "other", *_COORDINATE[:-1], "other", "--base-branch", "master", "--credential", "missing"]
+    )
     assert missing.exit_code != 0
-    assert "secret_name" in missing.output
+    assert "credential" in missing.output
 
 
 def test_edit_moves_the_revision_and_refuses_a_stale_if_match(client: TestClient) -> None:
@@ -119,11 +130,11 @@ def test_retire_enable_and_the_change_log(client: TestClient) -> None:
     assert "retired" in _repo(["retire", "blizzard"]).output
     assert "blizzard" not in _repo(["list"]).output
     assert "blizzard" in _repo(["list", "--include-retired"]).output
-    retire_credential(client, "gh-test")
+    retire_credential(client, "gh")
     assert _cli("secret", ["retire", "gh-test"]).exit_code == 0
     refused = _repo(["enable", "blizzard"])
     assert refused.exit_code != 0
-    assert "secret_name" in refused.output
+    assert "secret gh-test is retired" in refused.output
 
     raw = json.loads(_cli("config", ["changes", "--json", "--kind", "repository", "--all"]).stdout)["changes"]
     assert [(c["op"], c["door"]) for c in raw] == [("retire", "cli"), ("edit", "cli"), ("create", "cli")]
@@ -137,8 +148,8 @@ def test_retire_enable_and_the_change_log(client: TestClient) -> None:
 
 def test_create_names_its_forge_by_forge_and_the_hub_refuses_one_naming_none(client: TestClient) -> None:
     _seed_forge()
-    assert _cli("secret", ["create", "gh-test"], stdin=_SENTINEL).exit_code == 0
-    named = ["--owner", "paul-gross", "--repo", "other", "--base-branch", "master", "--secret", "gh-test"]
+    _seed_credential()
+    named = ["--owner", "paul-gross", "--repo", "other", "--base-branch", "master", "--credential", "gh"]
     by_forge = _repo(["create", "other", "--forge", "forge-invalid", *named])
     assert by_forge.exit_code == 0, by_forge.output
     assert client.get("/api/repositories/other").json()["forge_slug"] == "forge-invalid"
@@ -188,7 +199,7 @@ def test_edit_refuses_an_unknown_policy_a_timeout_off_park_and_a_value_beside_it
 
 def test_create_takes_a_policy_and_clearing_the_timeout_on_edit_is_accepted(client: TestClient) -> None:
     _seed_forge()
-    assert _cli("secret", ["create", "gh-test"], stdin=_SENTINEL).exit_code == 0
+    _seed_credential()
     created = _repo(
         [
             "create",
@@ -196,8 +207,8 @@ def test_create_takes_a_policy_and_clearing_the_timeout_on_edit_is_accepted(clie
             *_COORDINATE,
             "--base-branch",
             "master",
-            "--secret",
-            "gh-test",
+            "--credential",
+            "gh",
             "--policy",
             "merge-on-checks",
         ]

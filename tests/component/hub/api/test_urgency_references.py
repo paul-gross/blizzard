@@ -78,7 +78,7 @@ def _changes(hub: HubHarness, kind: str) -> list[dict[str, Any]]:
 
 
 def _apply(hub: HubHarness, document: dict[str, object]) -> httpx2.Response:
-    return hub.client.post("/api/config/apply", json={"version": 2, **document})
+    return hub.client.post("/api/config/apply", json={"version": 3, **document})
 
 
 def test_a_routine_takes_its_default_by_id_or_slug_reads_it_by_slug_and_clears_it_with_null(hub: HubHarness) -> None:

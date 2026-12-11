@@ -258,17 +258,18 @@ def _linked_hub(tmp_path: Path, *, depth: int) -> HubHarness:
     assert hub.client.post("/api/secrets", json={"name": "gh", "value": "v"}).status_code == 201
     forges = [{"slug": "github", "kind": "github", "api_base": "https://api.github.com"}]
     sources = [
-        {"slug": s, "provider": "github", "locator": f"acme/{s}", "forge": "github", "secret": "gh"}
+        {"slug": s, "provider": "github", "locator": f"acme/{s}", "forge": "github", "credential": "gh"}
         for s in ("s0", "s1")
     ]
+    credentials = [{"slug": "gh", "forge": "github", "binding": "github.token", "secret": "gh"}]
     both = [{"slug": p, "name": p, "sources": ["s0", "s1"]} for p in ("p0", "p1")]
     without = [both[0], {"slug": "p1", "sources": ["s1"]}]
     for document in [
-        {"forges": forges, "work_sources": sources, "projects": both},
+        {"forges": forges, "credentials": credentials, "work_sources": sources, "projects": both},
         *[{"projects": without}, {"projects": both}] * depth,
     ]:
-        assert hub.client.post("/api/config/apply", json={"version": 2, **document}).status_code == 200
-    assert hub.client.post("/api/config/apply", json={"version": 2, "projects": without}).status_code == 200
+        assert hub.client.post("/api/config/apply", json={"version": 3, **document}).status_code == 200
+    assert hub.client.post("/api/config/apply", json={"version": 3, "projects": without}).status_code == 200
     return hub
 
 

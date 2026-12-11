@@ -251,18 +251,6 @@ describe('RepositoryDetail', () => {
     expect(patches[0].body).toEqual({ name: 'Core two' });
   });
 
-  it('marks the credential required, and refuses a save without one on its field', async () => {
-    record = { ...CORE, credential_id: null, credential_slug: null, credential_name: null };
-    const { harness } = await open('/setup/repositories/repo_c');
-    await startEdit(harness);
-    const credential = [...document.querySelectorAll('fleet-kit-field')].find((f) => f.textContent?.includes('Credential'))!;
-    expect(credential.querySelector('.req')).not.toBeNull();
-    await type(harness, 'admin-repository-edit-field-name', 'Core two');
-    await save(harness);
-    expect(credential.textContent).toContain('Required');
-    expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')).toHaveLength(0);
-  });
-
   it('keys the history read by the id', async () => {
     await open('/setup/repositories/repo_c');
     const reads = stub.forRoute('/api/config/changes', 'GET');
@@ -317,12 +305,5 @@ describe('RepositoryDetail', () => {
     testid(harness.routeNativeElement as HTMLElement, 'credential-check-run')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/checks', 'POST').map((request) => request.body)).toEqual([{ repositories: ['repo_c'] }]);
-  });
-
-  it('offers no Check action for a repository naming no credential', async () => {
-    record = { ...CORE, credential_id: null, credential_slug: null, credential_name: null };
-    const { harness } = await open('/setup/repositories/repo_c');
-    expect(testid(harness.routeNativeElement as HTMLElement, 'admin-repository-detail')).not.toBeNull();
-    expect(testid(harness.routeNativeElement as HTMLElement, 'credential-check-run')).toBeNull();
   });
 });
