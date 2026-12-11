@@ -60,6 +60,12 @@ class IReadChunkFactsRepository(Protocol):
         ``transaction`` when one is given (``bzh:transaction-participation``)."""
         ...
 
+    def delivering_chunk_ids(self) -> list[str]:
+        """The ids of the non-ephemeral chunks that derive ``delivering`` — exactly the keys
+        :meth:`load_live_statuses` maps to :attr:`ChunkStatus.DELIVERING`, sorted (``bzh:live-set-read``). The
+        candidates narrow in the store query to the chunks standing at a hub step, and only those are derived."""
+        ...
+
     def status_counts(self, *, project: ProjectId | None = None) -> dict[ChunkStatus, int]:
         """How many non-ephemeral chunks derive each :class:`ChunkStatus` — every status keyed,
         zero-filled; the same set ``list_all`` returns, or ``project``'s chunks of it

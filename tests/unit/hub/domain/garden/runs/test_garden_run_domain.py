@@ -135,6 +135,9 @@ class _FakeChunkFacts:
     def load_live_statuses(self, *, transaction: object = None) -> dict[str, ChunkStatus]:
         return {chunk_id: f.status() for chunk_id, f in self.facts.items()}
 
+    def delivering_chunk_ids(self) -> list[str]:
+        return sorted(chunk_id for chunk_id, f in self.facts.items() if f.status() is ChunkStatus.DELIVERING)
+
     def status_counts(self, *, project: ProjectId | None = None) -> dict[ChunkStatus, int]:
         raise NotImplementedError
 

@@ -3023,6 +3023,7 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         [w.chunk_ready_1, w.chunk_ready_2]
     ),
     (IReadChunkFactsRepository, "load_live_statuses"): lambda w: w.read.facts.load_live_statuses(),
+    (IReadChunkFactsRepository, "delivering_chunk_ids"): lambda w: w.read.facts.delivering_chunk_ids(),
     (IReadChunkFactsRepository, "status_counts"): lambda w: (
         w.read.facts.status_counts(),
         w.read.facts.status_counts(project=w.project_id),

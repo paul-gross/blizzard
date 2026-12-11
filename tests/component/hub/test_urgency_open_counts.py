@@ -101,7 +101,7 @@ def _hub(tmp_path: Path) -> HubHarness:
     return hub
 
 
-def _derived(hub: HubHarness) -> dict[str, int]:
+def _derived(hub: HubHarness) -> dict[UrgencyId, int]:
     facts = hub.default_adapter(IReadChunkFactsRepository).load_all_facts()
     counts = {_URGENT: 0, _OTHER: 0}
     store = hub_store_connections(hub.engine)

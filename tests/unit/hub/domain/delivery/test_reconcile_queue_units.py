@@ -98,8 +98,8 @@ class _World:
     def get_many(self, ids: Sequence[str]) -> dict[str, Any]:
         return {}
 
-    def load_live_statuses(self) -> dict[str, Any]:
-        return {}
+    def delivering_chunk_ids(self) -> list[str]:
+        return []
 
     def load_facts_for(self, chunk_ids: Sequence[str]) -> dict[str, Any]:
         return {}
