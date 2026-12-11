@@ -8,7 +8,6 @@ import { page } from 'vitest/browser';
 
 import { EventsPage } from './events-page';
 import { EventDetailPage } from './event-detail-page';
-import { eventLogEntry } from './event-log.builders';
 import { HUB_PROJECT_FILTER } from '../core/project-filter';
 
 /**
