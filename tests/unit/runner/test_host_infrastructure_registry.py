@@ -25,6 +25,8 @@ from blizzard.runner.hosting.model import (
 )
 from blizzard.runner.hosting.reconcile import (
     HostRunnerRoster,
+    HostRunnerSet,
+    HostRunnerSets,
     LiveRunner,
 )
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
@@ -195,6 +197,29 @@ def test_borrowed_root_has_own_runner_set_and_does_not_close_existing_set(tmp_pa
         assert child is not None
         child.close()
     finally:
+        first.close()
+        host.close()
+
+
+def test_each_root_binds_a_set_the_registered_factory_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    opened: list[HostRunnerSet[Any, Any, Any]] = []
+    open_set = HostRunnerSets.open
+
+    def recording(self: HostRunnerSets) -> HostRunnerSet[Any, Any, Any]:
+        opened.append(open_set(self))
+        return opened[-1]
+
+    monkeypatch.setattr(HostRunnerSets, "open", recording)
+    host = build_host_of_one(config, host_config, clock=SystemClock())
+    first = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, eager=())
+    try:
+        assert opened == [first.runners, second.runners]
+        assert first.runners is host.infrastructure.resolver.get(HostRunnerSet[Any, Any, Any])
+    finally:
+        second.close()
         first.close()
         host.close()
 

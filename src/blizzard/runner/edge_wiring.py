@@ -1,6 +1,7 @@
-"""The runner's edge registrations: the providers that read a built runner, its compose options or the host's config,
-build a client, a thread pool or harnesses, or join two areas — the host's roster, each runner
-child's edges, the served app's services, and the factories and absent declarations of the host's runner reconcile."""
+"""The runner's edge registrations: the registrar of the providers that read a built runner, its compose options or the
+host's config, build a client, a thread pool or harnesses, or join two areas — the host's roster, each runner
+child's edges, the served app's services, and the factories and absent declarations of the host's runner reconcile.
+It defines no provider: they are defined in ``runner/composition.py`` and ``runner/loop_wiring.py``."""
 
 from __future__ import annotations
 
@@ -50,6 +51,7 @@ from blizzard.runner.composition import (
     open_spawner_executor,
     proxy_identity_check,
     proxy_token_identity,
+    registered_host_pass_stepper,
     runner_apply_target,
     runner_attachments,
     runner_attempt_records,
@@ -66,6 +68,7 @@ from blizzard.runner.composition import (
     runner_lease_service,
     runner_own_config,
     runner_process,
+    runner_reconcile,
     runner_replay_tracing,
     runner_requeue,
     runner_retirements,
@@ -73,6 +76,7 @@ from blizzard.runner.composition import (
     runner_settings_authoring,
     runner_settings_reader,
     runner_settings_seed,
+    runner_store_binding,
     runner_takeover,
     runner_trace_settings,
     runner_trace_status,
@@ -85,28 +89,16 @@ from blizzard.runner.composition import (
     served_runners,
     system_hub_retry_clock,
 )
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_pass import host_pass_stepper
-from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.ports import (
-    IHostedRunnerSource,
-    IReadHostedRunnerRepository,
-)
 from blizzard.runner.hosting.reconcile import (
     HostRunnerReconcile,
     HostRunnerRoster,
-    HostRunnerSet,
     RunnerStartFailures,
 )
-from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.identity import IIdentityOnContact
-from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
-from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import (
     RunnerStepper,
     loop_context_factory,
@@ -116,7 +108,6 @@ from blizzard.runner.loop_wiring import (
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 
@@ -124,39 +115,6 @@ from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"
 #: What answers a resolution of the running host's runner service on a host with no hub client of its own.
 HOSTED_RUNNER_SERVICE_ABSENT = "hosted runner service"
-
-
-def runner_reconcile(
-    roster: IReadHostedRunnerRepository,
-    tokens: IWriteHubTokenRepository,
-    tick_in_force: HostTickInForce[SubscriptionDeclaration],
-    runners: HostRunnerSet[Any, Any, Any],
-    source: IHostedRunnerSource[BuiltRunner],
-    failures: RunnerStartFailures,
-) -> HostRunnerReconcile[Any, Any, Any]:
-    def report() -> None:
-        # The tick in force is read at each report: the host holds its own only after this reconcile may be built.
-        tick_in_force.current().report()
-
-    return HostRunnerReconcile(roster, tokens, report, runners, source, failures)
-
-
-def registered_host_pass_stepper(
-    tick_in_force: HostTickInForce[SubscriptionDeclaration],
-    clock: IClock,
-    settings: HostSettingsInForce | None,
-    records: HostRecordsReconcile | None,
-    retirements: RetirementNotices,
-    reconcile: HostRunnerReconcile[Any, Any, Any] | None,
-) -> HostPassStepper:
-    return host_pass_stepper(
-        tick_in_force,
-        clock=clock,
-        settings=settings,
-        records=records,
-        retirements=retirements,
-        reconcile=reconcile.run if reconcile is not None else None,
-    )
 
 
 def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered: bool) -> None:
@@ -282,11 +240,6 @@ def register_runner_app_edges(registry: Registry) -> None:
     host read takes of it."""
     registry.factory(hub_proxies, lifetime=Lifetime.RUNNER)
     registry.factory(served_runner_view, lifetime=Lifetime.RUNNER)
-
-
-def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
-    """The runner a child's stores are bound to: its hosted row's id, never the host file's."""
-    return RunnerStoreBinding(built.id)
 
 
 def register_runner_edges(registry: Registry) -> None:

@@ -333,6 +333,9 @@ def _types_in(annotation: object) -> Iterable[type]:
         return
     if isinstance(annotation, type):
         yield annotation
+    origin = get_origin(annotation)
+    if isinstance(origin, type):
+        yield origin
     for argument in get_args(annotation):
         yield from _types_in(argument)
 
@@ -576,7 +579,10 @@ def adapter_instance_violations(registry: RecordingRegistry) -> list[str]:
 def _built_class(entry: Registration) -> type | None:
     if entry.kind is Kind.SERVICE:
         return cast("type", entry.source)
-    return entry.key if isinstance(entry.key, type) else None
+    if isinstance(entry.key, type):
+        return entry.key
+    origin = get_origin(entry.key)
+    return origin if isinstance(origin, type) and origin is not UnionType else None
 
 
 #: Value objects, refusals and null objects, built wherever wanted (``TranscriptCaps``, ``StoreScope``,
@@ -800,6 +806,8 @@ def _absolute(module: str, package: bool, node: ast.ImportFrom) -> str:
 
 def _target(expr: ast.expr, bindings: Mapping[str, str]) -> str | None:
     parts: list[str] = []
+    while isinstance(expr, ast.Subscript):
+        expr = expr.value
     while isinstance(expr, ast.Attribute):
         parts.append(expr.attr)
         expr = expr.value
@@ -844,8 +852,13 @@ _UNSUPPLIED = "unsupplied_"
 _RUNNER_EDGE_PACKAGES = frozenset({"api"})
 
 
+#: The modules an edge provider may be defined in: the runner's composition and its loop wiring.
+EDGE_PROVIDER_HOMES = frozenset({"blizzard.runner.composition", "blizzard.runner.loop_wiring"})
+
+
 def edge_admission_violations(registry: RecordingRegistry) -> list[str]:
-    """Each constructed registration ``registry`` records — the edge registrar's — whose provider reads no shared runner
+    """Each constructed registration ``registry`` records — the edge registrar's — defined outside
+    :data:`EDGE_PROVIDER_HOMES`, an ``unsupplied`` declaration aside, or whose provider reads no shared runner
     vocabulary (a type of a top-level runner module or of the served app's edge package), builds no system resource
     from nothing, and joins no two runner areas, but reads or builds exactly one area's: such a service belongs in that
     area's wiring. An ``unsupplied`` declaration builds nothing, so it is judged by the key it owns."""
@@ -853,8 +866,13 @@ def edge_admission_violations(registry: RecordingRegistry) -> list[str]:
     for entry in registry.entries:
         if entry.kind not in _CONSTRUCTED:
             continue
+        unsupplied = _name(entry.source).startswith(_UNSUPPLIED)
+        if not unsupplied and entry.source.__module__ not in EDGE_PROVIDER_HOMES:
+            problems.append(
+                f"{_name(entry.source)} is defined in {entry.source.__module__}, outside the provider homes"
+            )
         parameters = list(_parameters(entry.source))
-        if not parameters and not _name(entry.source).startswith(_UNSUPPLIED):
+        if not parameters and not unsupplied:
             continue
         named = [
             *(each for parameter in parameters for each in _named_types(parameter.annotation)),
