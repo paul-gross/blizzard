@@ -162,6 +162,9 @@ class FixedPidAdapter:
     def observed_model(self, lines: Sequence[str]) -> str | None:
         return None
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        return None
+
     def sum_transcript_usage(
         self,
         lines: Sequence[str],

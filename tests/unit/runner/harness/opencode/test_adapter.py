@@ -644,6 +644,13 @@ def test_resolve_effort_of_none_is_none(spawn_executor: Executor) -> None:
     assert _adapter(spawn_executor).resolve_effort(None) is None
 
 
+def test_the_launched_effort_is_the_stamped_variant_whatever_the_model(spawn_executor: Executor) -> None:
+    adapter = _adapter(spawn_executor)
+    assert adapter.launched_effort("openai/gpt-5.6", "max") == "max"
+    assert adapter.launched_effort(None, "high") == "high"
+    assert adapter.launched_effort(None, None) is None and adapter.launched_effort(None, "") is None
+
+
 def test_resolve_compaction_window(spawn_executor: Executor) -> None:
     # No numeric translation is ever invented, regardless of the value's shape.
     adapter = _adapter(spawn_executor)

@@ -1149,6 +1149,11 @@ class OpenCodeAdapter:
             stamps.extend(_instants_of(decoded))
         return max(stamps) if stamps else None
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        del model
+        # Every invocation kind passes the stamped effort as `--variant` when one is set.
+        return effort or None
+
     def observed_model(self, lines: Sequence[str]) -> str | None:
         observed: tuple[str, str] | None = None
         for line in lines:

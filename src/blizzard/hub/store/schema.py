@@ -2148,6 +2148,9 @@ usage_facts = Table(
     Column("estimated_cost_usd", Float(), nullable=True),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_usage_facts_tenant_id"), nullable=False),
+    # The effort the invocation was launched at, in its harness's own name — nullable and
+    # un-backfilled; NULL declares unknown, never a value.
+    Column("effort", String, nullable=True),
 )
 Index("ix_usage_facts_tenant_chunk_id", usage_facts.c.tenant_id, usage_facts.c.chunk_id)
 # (tenant_id, node_id) for one tenant's per-node grouping.

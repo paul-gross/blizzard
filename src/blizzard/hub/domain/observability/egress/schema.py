@@ -157,6 +157,7 @@ _INVOCATIONS: tuple[tuple[str, ColumnType, bool, str], ...] = (
     ("model", _S, False, "As reported"),
     ("harness_id", _S, True, "As reported"),
     ("harness_version", _S, True, "As reported"),
+    ("effort", _S, True, "The effort the invocation was launched at, in its harness's own name; null when unknown"),
     ("input_tokens", _I, False, "As reported"),
     ("output_tokens", _I, False, "As reported"),
     ("cache_read_tokens", _I, False, "As reported"),

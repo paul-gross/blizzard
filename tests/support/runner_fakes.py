@@ -1662,6 +1662,10 @@ class FakeHarness:
         self.observed_model_calls.append(tuple(lines))
         return self._observed_model
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        del model
+        return effort or None
+
     def sum_transcript_usage(
         self,
         lines: Sequence[str],

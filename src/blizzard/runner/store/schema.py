@@ -720,6 +720,9 @@ usage_facts = Table(
     Column("cost_is_share", Boolean, nullable=False, server_default=false()),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
+    # The effort the invocation was launched at, in its harness's own name — nullable and
+    # un-backfilled; NULL declares unknown, never a value.
+    Column("effort", String, nullable=True),
     info={"scope": "runner"},
 )
 

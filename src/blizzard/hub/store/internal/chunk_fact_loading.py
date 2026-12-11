@@ -359,6 +359,7 @@ def _load_batch(
                     harness_version=u.harness_version,
                     estimated_cost_usd=u.estimated_cost_usd,
                     runner_id=u.runner_id,
+                    effort=u.effort,
                 )
             )
 

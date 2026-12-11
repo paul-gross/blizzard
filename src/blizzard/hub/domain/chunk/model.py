@@ -719,6 +719,8 @@ class UsageFact:
     estimated_cost_usd: float | None = None
     #: The runner that ran the invocation — ``None`` when the row recorded none.
     runner_id: str | None = None
+    #: The effort the invocation was launched at, in its harness's own name — ``None`` when unknown.
+    effort: str | None = None
 
     def cost_partial(self) -> bool:
         """Whether this row lacks both ``cost_usd`` and ``estimated_cost_usd``: :class:`UsageTotal`'s per-row test."""
