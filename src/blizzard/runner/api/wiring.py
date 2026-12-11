@@ -174,9 +174,9 @@ def standing_worker_lease(
     return WorkerLease(lease=reference, active=False)
 
 
-def require_bound(binding: IRunnerBinding | None) -> None:
-    """Refuse with a ``503`` when ``binding`` is bound to no runner; no binding checks nothing."""
-    if binding is not None and binding.runner_id is None:
+def require_bound(binding: IRunnerBinding) -> None:
+    """Refuse with a ``503`` when ``binding`` is bound to no runner."""
+    if binding.runner_id is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="runner store is bound to no runner id — the host binds it from its configured id at startup",

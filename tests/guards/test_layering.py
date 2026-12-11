@@ -3588,7 +3588,6 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "node_steps": frozenset(),
     "process": frozenset(),
     "route_paths": frozenset(),
-    "store_label": frozenset(),
     "events": frozenset(),
     "environments": frozenset({"process"}),
     "harness": frozenset({"config_table", "environments", "node_steps", "process"}),

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService, IReadAskRepository, IWriteAskRepository, ask_service
+from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository, ask_service
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import (
@@ -82,30 +82,6 @@ def register_runner_store_ports(
     registry.alias(port(IWriteRequeueRepository), requeue)
     registry.alias(port(IReadOverloadRepository), overload)
     registry.alias(port(IWriteOverloadRepository), overload)
-
-
-def served_asks(asks: AskService) -> AskService | None:
-    return asks
-
-
-def served_lease_liveness(liveness: LeaseLivenessService) -> LeaseLivenessService | None:
-    return liveness
-
-
-def served_lease_sessions(sessions: LeaseSessionService) -> LeaseSessionService | None:
-    return sessions
-
-
-def served_ask_reads(asks: IReadAskRepository) -> IReadAskRepository | None:
-    return asks
-
-
-def register_served(registry: Registry) -> None:
-    """Each runner child's asks, lease liveness and sessions as the served app reads them."""
-    registry.factory(served_asks, lifetime=Lifetime.RUNNER)
-    registry.factory(served_lease_liveness, lifetime=Lifetime.RUNNER)
-    registry.factory(served_lease_sessions, lifetime=Lifetime.RUNNER)
-    registry.factory(served_ask_reads, lifetime=Lifetime.RUNNER)
 
 
 def register_host_free(registry: Registry) -> None:

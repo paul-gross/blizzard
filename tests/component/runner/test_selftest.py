@@ -275,8 +275,8 @@ def test_unknown_harness_is_rejected_naming_the_configured_ones(tmp_path: Path, 
     assert "claude_code" in resp.json()["detail"]
 
 
-def test_unknown_harness_on_the_store_free_app_names_no_configured_harnesses(tmp_path: Path) -> None:
-    # No `harness` bound at all (the store-free app shape) — the registry is empty,
+def test_unknown_harness_on_the_host_free_app_names_no_configured_harnesses(tmp_path: Path) -> None:
+    # No `harness` bound at all (the host-free app shape) — the registry is empty,
     # so even the one real name is unknown, and the message says so honestly.
     client = runner_client(create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://")))
 

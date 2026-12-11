@@ -118,7 +118,7 @@ def unanswered_host_free_dependencies(
     dependencies: list[RouteDependency], process: OwnedChild, runner: OwnedChild
 ) -> list[str]:
     """Each runner-app route dependency the host-free graph neither resolves nor refuses as absent, where its route
-    resolves it: a ``/runners/{id}`` route's from ``runner``, a store-less host-free runner child, every other route's
+    resolves it: a ``/runners/{id}`` route's from ``runner``, a host-free runner child, every other route's
     from ``process``. Any other refusal answers ``500``, not the absent service's ``503``."""
     problems: list[str] = []
     for each in dependencies:

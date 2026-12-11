@@ -173,9 +173,6 @@ def _is_route_edge_dishka(name: str) -> bool:
     return name == _ROUTE_EDGE_DISHKA or name.startswith(f"{_ROUTE_EDGE_DISHKA}.")
 
 
-#: The store-refusal label every runner area's wiring may import.
-_RUNNER_STORE_LABEL = "blizzard.runner.store_label"
-
 #: What a domain area's wiring may import beyond the domain itself: the foundation and the tenancy vocabulary.
 _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzard.hub.tenancy")
 
@@ -277,7 +274,7 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                         "blizzard.runner.process.probe",
                     }
                 )
-                and name not in {_INTERFACE, _RUNNER_STORE_LABEL}
+                and name != _INTERFACE
                 and not (relative == Path("runner/process/wiring.py") and name == "blizzard.foundation.clock")
                 and name != own_area
                 and not name.startswith(f"{own_area}.")
@@ -587,7 +584,7 @@ def _built_class(entry: Registration) -> type | None:
 
 #: Value objects, refusals and null objects, built wherever wanted (``TranscriptCaps``, ``StoreScope``,
 #: ``ConfigError``, ``DisabledPlatformTracing``), the stateless system clock, and the config-key tables each config
-#: module declares; ``EventBroker`` has a store-free ``create_app`` fallback.
+#: module declares; ``EventBroker`` has a host-free ``create_app`` fallback.
 REPEATABLE_CONSTRUCTIONS = frozenset(
     {
         "TranscriptCaps",

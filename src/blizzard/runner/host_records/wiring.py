@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.registry.interface import Ref, Registry, port
 from blizzard.runner.host_records.ports import (
     IReadHostSubscriptionRecords,
     IReadHostWorkspaceRecords,
@@ -21,17 +21,3 @@ def register_host_store_ports(
     registry.alias(port(IWriteHostWorkspaceRecords), workspaces)
     registry.alias(port(IReadHostSubscriptionRecords), subscriptions)
     registry.alias(port(IWriteHostSubscriptionRecords), subscriptions)
-
-
-def host_maybe_workspace_records(records: IReadHostWorkspaceRecords) -> IReadHostWorkspaceRecords | None:
-    return records
-
-
-def host_maybe_subscription_records(records: IReadHostSubscriptionRecords) -> IReadHostSubscriptionRecords | None:
-    return records
-
-
-def register_served(registry: Registry) -> None:
-    """The host's workspace and subscription records as the served app reads them."""
-    registry.factory(host_maybe_workspace_records, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_subscription_records, lifetime=Lifetime.PROCESS)

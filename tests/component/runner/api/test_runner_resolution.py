@@ -17,8 +17,8 @@ from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
 
 
 @inject_sync
-def _probe(binding: FromDishka[IRunnerBinding | None]) -> dict[str, str | None]:
-    return {"bound": binding.runner_id if binding is not None else None}
+def _probe(binding: FromDishka[IRunnerBinding]) -> dict[str, str | None]:
+    return {"bound": binding.runner_id}
 
 
 def test_a_runner_route_resolves_from_the_child_the_app_opens_for_its_runner(tmp_path: Path) -> None:

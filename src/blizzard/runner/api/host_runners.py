@@ -55,7 +55,7 @@ def list_runners(
     failures: FromDishka[RunnerStartFailures | None],
     hosted: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
-    stored: FromDishka[IReadHostedRunnerRepository | None],
+    stored: FromDishka[IReadHostedRunnerRepository],
 ) -> HostRunnerListResponse:
     """Every runner the host holds — a served one with its brake, bindings and agents in use, a halted one with its
     reasons, one whose latest start failed with its step and error, and one added and not started yet. A served
@@ -92,7 +92,7 @@ def list_runners(
 
 
 def held_runner_ids(
-    held: ServedRunnerViews, hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository | None
+    held: ServedRunnerViews, hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository
 ) -> frozenset[str]:
     """Every runner the host holds: served, halted, or hosted in its store and not started yet."""
     ids = {served.runner_id for served, _ in held.served}
@@ -101,13 +101,11 @@ def held_runner_ids(
     return frozenset(ids)
 
 
-def _active(
-    hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository | None
-) -> tuple[tuple[str, str], ...]:
+def _active(hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository) -> tuple[tuple[str, str], ...]:
     """Each active hosted runner, (id, name)."""
     if hosted is not None:
         return hosted.active()
-    return tuple((runner_id, runner_id) for runner_id in stored.active()) if stored is not None else ()
+    return tuple((runner_id, runner_id) for runner_id in stored.active())
 
 
 def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunnerView:
@@ -119,7 +117,7 @@ def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunner
     state, halted_reasons = served_runner_state(view.verdict.verdict() if view.verdict is not None else None)
     service = view.status
     if service is None:
-        # A store-free runner: listed, with nothing of its brake or capacity to read.
+        # A runner built without a status service: listed, with nothing of its brake or capacity to read.
         return HostRunnerView(
             runner_id=served.runner_id,
             name=served.name,
@@ -220,7 +218,7 @@ def retire_runner(
     session: Annotated[RunnerSession, Depends(require_superuser)],
     service: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
-    stored: FromDishka[IReadHostedRunnerRepository | None],
+    stored: FromDishka[IReadHostedRunnerRepository],
 ) -> HostRunnerRetiredView | JSONResponse:
     """Retire one of this host's runners at its hub — with ``force``, releasing the chunks it holds — then record it
     retired; the host drains it at its next tick. Retirement is final: a retired runner's retire writes nothing."""

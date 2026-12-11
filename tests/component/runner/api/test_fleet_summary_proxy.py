@@ -147,7 +147,7 @@ def test_proxy_503_when_the_runner_is_not_wired_to_a_hub(tmp_path: Path) -> None
 _UNWIRED = {"detail": "runner not wired to a hub — start via `blizzard runner host`"}
 
 
-def test_proxy_503_names_the_unwired_hub_on_a_store_less_app(tmp_path: Path) -> None:
+def test_proxy_503_names_the_unwired_hub_on_a_host_free_app(tmp_path: Path) -> None:
     response = _runner_app(tmp_path, hub_url=None).get("/api/fleet-summary")
 
     assert (response.status_code, response.json()) == (503, _UNWIRED)

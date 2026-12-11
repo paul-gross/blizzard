@@ -229,7 +229,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease(tmp_path: Path) ->
 
 
 def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> None:
-    """An empty ``hub_url`` (store-free / unwired hub) is 503 — but only after auth, so an
+    """An empty ``hub_url`` (unwired hub) is 503 — but only after auth, so an
     unauthorized caller never learns the hub-wiring state."""
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)

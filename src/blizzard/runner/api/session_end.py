@@ -11,7 +11,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from blizzard.runner.api.lease_scope import read_lease
-from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.session import LeaseSessionService
 
@@ -30,11 +29,9 @@ class SessionEndResponse(BaseModel):
 def session_end(
     lease_id: str,
     lease_record: FromDishka[IReadChunkLeaseRepository],
-    sessions: FromDishka[LeaseSessionService | None],
+    sessions: FromDishka[LeaseSessionService],
 ) -> SessionEndResponse:
     """Record a lease's session-end, stamped with the injected clock."""
     lease = read_lease(lease_id, lease_record)
-    if sessions is None:
-        raise not_wired("lease session service")
     sessions.record_session_end(lease)
     return SessionEndResponse(recorded=True, lease_id=lease_id)

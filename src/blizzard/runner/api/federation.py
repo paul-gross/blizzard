@@ -352,11 +352,11 @@ def login(
 @dataclass(frozen=True)
 class _TokenChecks:
     """What the callback verifies a federation token against and mints its session with: the hub's signing keys, the
-    cache refusing a replayed token — ``None`` on an app built without one — the federation settings — ``None`` on an
+    cache refusing a replayed token, the federation settings — ``None`` on an
     app offering no sign-in — the session secret, the clock, and the proxies whose forwarded headers are trusted."""
 
     jwks: IJwksCache
-    jti_cache: IJtiCache | None
+    jti_cache: IJtiCache
     federation: FederationSettings | None
     secret: SessionSecret
     clock: IClock
@@ -366,7 +366,7 @@ class _TokenChecks:
 @inject_sync
 def _token_checks(
     jwks: FromDishka[IJwksCache],
-    jti_cache: FromDishka[IJtiCache | None],
+    jti_cache: FromDishka[IJtiCache],
     federation: FromDishka[FederationSettings | None],
     secret: FromDishka[SessionSecret],
     clock: FromDishka[IClock],
@@ -384,8 +384,6 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
 
     settings = federation_settings(checks.federation)
     jwks = checks.jwks
-    if checks.jti_cache is None:
-        raise not_wired("JTI cache")
     jti_cache = checks.jti_cache
     clock = checks.clock
     client = settings.client_id()

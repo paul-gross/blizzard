@@ -40,7 +40,7 @@ def test_ready_probe_false_on_unmigrated_store(daemon: Daemon, tmp_path: Path) -
     assert body["store_reachable"] is True
 
 
-def test_ready_probe_false_when_store_free(daemon: Daemon) -> None:
+def test_ready_probe_false_without_a_readiness_service(daemon: Daemon) -> None:
     # The export/unit app builds without a readiness service wired; the probe is honest.
     app = daemon.build_app()
     with TestClient(app) as client:
@@ -54,6 +54,7 @@ def test_ready_probe_false_when_store_free(daemon: Daemon) -> None:
         "detail": "readiness service not wired (store-free app)",
     }
     if daemon.name == "runner":
+        expected["detail"] = "readiness service not wired (host-free app)"
         expected["runners"] = [{"name": "runner-local", "runner_id": "runner-local", "state": "serving"}]
     assert response.json() == expected
 
@@ -66,16 +67,16 @@ class _AtRevision:
         return StoreStatus(reachable=True, revision=self._revision)
 
 
-def _store_free_config(tmp_path: Path) -> RunnerConfig:
+def _host_free_config(tmp_path: Path) -> RunnerConfig:
     return RunnerConfig(root=tmp_path, db_url="sqlite://", name="runner-local")
 
 
-def test_a_store_free_app_lists_its_halted_runners_beside_the_one_it_serves(tmp_path: Path) -> None:
+def test_a_host_free_app_lists_its_halted_runners_beside_the_one_it_serves(tmp_path: Path) -> None:
     halted = HaltedRunner(name="broken", id="rn_broken", errors=("no subscription",))
-    app = create_runner_app(_store_free_config(tmp_path), halted=(halted,))
+    app = create_runner_app(_host_free_config(tmp_path), halted=(halted,))
     with TestClient(app) as client:
         body = client.get("/api/ready").json()
-    assert (body["ready"], body["detail"]) == (False, "readiness service not wired (store-free app)")
+    assert (body["ready"], body["detail"]) == (False, "readiness service not wired (host-free app)")
     assert body["runners"] == [
         {"name": "runner-local", "runner_id": "runner-local", "state": "serving"},
         {"name": "broken", "runner_id": "rn_broken", "state": "halted"},
@@ -84,7 +85,7 @@ def test_a_store_free_app_lists_its_halted_runners_beside_the_one_it_serves(tmp_
 
 def test_an_app_built_without_a_host_root_answers_with_the_readiness_it_is_handed(tmp_path: Path) -> None:
     readiness = ReadinessService(_AtRevision("head"), expected_revision="head")
-    app = create_runner_app(_store_free_config(tmp_path), services={ReadinessService | None: readiness})
+    app = create_runner_app(_host_free_config(tmp_path), services={ReadinessService | None: readiness})
     with TestClient(app) as client:
         body = client.get("/api/ready").json()
     assert (body["ready"], body["store_reachable"], body["store_revision"]) == (True, True, "head")

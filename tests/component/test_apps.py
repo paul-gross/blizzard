@@ -1,6 +1,6 @@
 """App-boot smoke for both daemons (unit tier).
 
-Each daemon's FastAPI app boots without a store, serves ``/api/health``, and
+Each daemon's FastAPI app boots with no deployment behind it, serves ``/api/health``, and
 serves the embedded frontend placeholder at ``/`` through the SPA mount seam.
 """
 

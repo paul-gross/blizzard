@@ -1278,10 +1278,9 @@ def host_free_selftests(
     clock: IClock,
     monotonic_clock: IMonotonicClock,
     tool_profile: ToolProfileHolder,
-    results: IWriteSelfTestResultRepository | None,
+    results: IWriteSelfTestResultRepository,
 ) -> SelfTestService:
-    """The adapter-drift canary, built whether or not the child has stores — only its results need them, and stay
-    unrecorded without."""
+    """The adapter-drift canary of a host-free runner child, recording its results in the child's store."""
     return selftest_service(children, process, clock, monotonic_clock, tool_profile, results)
 
 
@@ -1294,7 +1293,7 @@ def served_runner_view(
     config: ServedRunnerConfig,
     verdict: ICurrentIdentityVerdict | None,
     status: RunnerStatusService | None,
-    environments: IReadEnvironmentRepository | None,
+    environments: IReadEnvironmentRepository,
 ) -> ServedRunnerView:
     return ServedRunnerView(config.config, verdict, status, environments)
 
@@ -1408,10 +1407,10 @@ def selftest_service(
     clock: IClock,
     monotonic_clock: IMonotonicClock,
     tool_profile: IToolProfile,
-    results: IWriteSelfTestResultRepository | None,
+    results: IWriteSelfTestResultRepository,
 ) -> SelfTestService:
-    """The adapter-drift canary, its scratch ``git`` launched under ``tool_profile``; without stores it records no
-    durable outcome."""
+    """The adapter-drift canary, its scratch ``git`` launched under ``tool_profile``, recording its results in
+    ``results``."""
     return SelfTestService(
         scratch_git=SubprocessScratchGit(children, tool_profile),
         process=process,

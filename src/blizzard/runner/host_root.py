@@ -190,17 +190,6 @@ def register_served_areas(registry: Registry) -> None:
     """Register each area's keys the served app reads over the host's."""
     hub.register_served(registry)
     status.register_served(registry)
-    register_store_served_areas(registry)
-
-
-def register_store_served_areas(registry: Registry) -> None:
-    """Register the keys the served app reads over each store-backed area's stores, on any graph holding them."""
-    usage.register_served(registry)
-    host_records.register_served(registry)
-    hosting.register_served(registry)
-    lifecycle.register_served(registry)
-    environments.register_served(registry)
-    leases.register_served(registry)
 
 
 def register_host_infrastructure(
@@ -717,11 +706,10 @@ def host_free_registered() -> RecordingRegistry:
     register_handed_engine(registry)
     edge_wiring.register_host_free_stores(registry)
     register_host_store_graph(registry)
-    stores = register_runner_store_graph(registry)
+    register_runner_store_graph(registry)
     leases.register_runner_services(registry)
     throttle.register_runner_services(registry)
-    register_store_served_areas(registry)
-    harness.register_host_free(registry, stores.selftest_results)
+    harness.register_host_free(registry)
     return registry
 
 

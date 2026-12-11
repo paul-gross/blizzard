@@ -59,15 +59,6 @@ def register_runner_store_ports(
     registry.alias(port(IWriteTakeoverRepository), takeover)
 
 
-def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IReadGraphArtifactRepository | None:
-    return graph_artifacts
-
-
-def register_served(registry: Registry) -> None:
-    """The host's graph artifacts as the served app reads them."""
-    registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
-
-
 def register_host_free(registry: Registry) -> None:
     """Declare each runner child's commit-declaration and takeover services unsupplied, for the host-free graph."""
     registry.factory(

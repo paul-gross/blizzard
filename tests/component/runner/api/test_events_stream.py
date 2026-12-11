@@ -83,7 +83,7 @@ async def test_stream_endpoint_returns_an_sse_response() -> None:
 
 async def test_stream_endpoint_degrades_cleanly_with_no_broker() -> None:
     """Every composer with no stream to feed (``blizzard runner
-    tick``, the store-free/export app) resolves no broker — the route
+    tick``, the host-free/export app) resolves no broker — the route
     still opens cleanly rather than 500ing."""
     response = await _stream(_request(None))
     assert response.status_code == 200

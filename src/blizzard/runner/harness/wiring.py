@@ -501,15 +501,14 @@ def registry_self_test_harnesses(harnesses: IHarnessRegistry) -> IHarnessSelfTes
     return harnesses
 
 
-def register_host_free(registry: Registry, results: Ref[IWriteSelfTestResultRepository]) -> None:
+def register_host_free(registry: Registry) -> None:
     """Each runner child's harnesses on the graph an app built without a host root serves from: a registry knowing
-    none, no health cache, and the self-test results ``results`` names."""
+    none and no health cache."""
     registry.factory(no_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(registry_known_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(registry_current_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(registry_self_test_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(IReadHarnessHealth, label=HARNESS_HEALTH_ABSENT), lifetime=Lifetime.RUNNER)
-    registry.optional(port(IWriteSelfTestResultRepository), results, lifetime=Lifetime.RUNNER)
 
 
 #: What answers a resolution of a host-free runner child's harness health.

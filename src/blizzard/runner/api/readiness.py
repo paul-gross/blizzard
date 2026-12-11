@@ -50,7 +50,7 @@ def ready(runners: FromDishka[ServedRunners], service: FromDishka[ReadinessServi
             store_reachable=False,
             store_revision=None,
             expected_revision=None,
-            detail="readiness service not wired (store-free app)",
+            detail="readiness service not wired (host-free app)",
             runners=listed,
         )
     r = service.evaluate()

@@ -43,7 +43,6 @@ from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import _SERVED, create_app, create_app_for_export  # pyright: ignore[reportPrivateUsage]
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
     HostReadiness,
@@ -52,13 +51,11 @@ from blizzard.runner.composition import (
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HOST_EAGER, RUNNER_EAGER
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
@@ -66,7 +63,6 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettin
 from blizzard.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import (
     HostRunnerReconcile,
     HostRunnerRoster,
@@ -83,10 +79,9 @@ from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
@@ -125,8 +120,6 @@ from blizzard.runner.usage.external_usage_sample import (
     SampledSubscription,
 )
 from blizzard.runner.usage.repository import (
-    IReadExternalUsageRepository,
-    IReadHostLaneRepository,
     IReadUsageRepository,
     IWriteHostLaneMarkRepository,
 )
@@ -192,8 +185,6 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     ResumeMarking: Kind.FACTORY,
     RunnerProcess: Kind.FACTORY,
     SelfTestService: Kind.FACTORY,
-    PauseService | None: Kind.OPTIONAL,
-    RunnerFloorClearService | None: Kind.OPTIONAL,
     IHarnessKnownRegistry: Kind.FACTORY,
     ICurrentHarnessRegistry: Kind.FACTORY,
     IHarnessSelfTestRegistry: Kind.FACTORY,
@@ -215,12 +206,7 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
     HubProxies: Kind.FACTORY,
     ICurrentIdentityVerdict | None: Kind.FACTORY,
     RunnerStatusService | None: Kind.FACTORY,
-    IReadEnvironmentRepository | None: Kind.FACTORY,
     ServedRunnerView: Kind.FACTORY,
-    AskService | None: Kind.FACTORY,
-    LeaseLivenessService | None: Kind.FACTORY,
-    LeaseSessionService | None: Kind.FACTORY,
-    IReadAskRepository | None: Kind.FACTORY,
 }
 
 
@@ -231,12 +217,6 @@ _HOST_APP_EDGES: dict[object, Kind] = {
     HostServedWorkspaces: Kind.FACTORY,
     HostDeclaredSubscriptions: Kind.FACTORY,
     HubTokens | None: Kind.FACTORY,
-    IReadHostLaneRepository | None: Kind.FACTORY,
-    IReadHostWorkspaceRecords | None: Kind.FACTORY,
-    IReadHostSubscriptionRecords | None: Kind.FACTORY,
-    IReadExternalUsageRepository | None: Kind.FACTORY,
-    IReadHostedRunnerRepository | None: Kind.FACTORY,
-    IReadGraphArtifactRepository | None: Kind.FACTORY,
 }
 
 
@@ -251,7 +231,6 @@ _APP_SERVICES: tuple[object, ...] = (
     HubOrigin,
     SessionSecret,
     FederationSettings | None,
-    IJtiCache | None,
 )
 
 
@@ -504,7 +483,7 @@ def test_every_runner_app_routes_container_dependencies_resolve_where_the_route_
     assert {(each.route, each.dependency) for each in _host_routes} >= {
         ("POST /api/host/subscriptions/{slug}/floor/clear", SubscriptionFloorClearService),
         ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", IReadUsageRepository),
-        ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", cast("type[Any]", IRunnerBinding | None)),
+        ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", IRunnerBinding),
     }
     assert {each.route for each in _host_routes} >= _SETTINGS_AND_WORKSPACE_ROUTES
     assert unresolved_runner_app_dependencies(_host_routes, _served.process, _served.runner) == []
@@ -649,8 +628,8 @@ def test_a_host_free_runner_lends_its_flags_and_its_store_services_and_refuses_i
 ) -> None:
     runner = _host_free.runner.resolver
     assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
-    for optional in (PauseService, RunnerFloorClearService):
-        assert isinstance(runner.get(cast("type[Any]", optional | None)), optional)
+    for service in (PauseService, RunnerFloorClearService):
+        assert isinstance(runner.get(service), service)
     assert isinstance(runner.get(SelfTestService), SelfTestService)
     assert runner.get(IHarnessKnownRegistry).known_harnesses == ()
     assert runner.get(IHarnessSelfTestRegistry) is runner.get(IHarnessKnownRegistry)

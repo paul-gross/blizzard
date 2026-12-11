@@ -267,8 +267,8 @@ def test_record_writes_need_a_superuser_while_the_prompt_stays_on_the_human_lane
         assert [row["actor"] for row in rows][:2] == ["alice", "alice"]
 
 
-def test_an_app_without_the_hosts_store_refuses_every_record_write(tmp_path: Path) -> None:
-    """The store-free app (OpenAPI export, unit boot) refuses a write rather than pretend."""
+def test_a_host_free_app_refuses_every_record_write(tmp_path: Path) -> None:
+    """The host-free app (OpenAPI export, unit boot) refuses a write rather than pretend."""
     config = RunnerConfig(root=tmp_path, db_url="sqlite://", workspaces=one_workspace(prompt="STATIC"))
     with TestClient(create_runner_app(config)) as client:
         assert client.put(f"{_WORKSPACES}/{TEST_WORKSPACE_ID}/prompt", json={"prompt": "x"}).status_code == 503

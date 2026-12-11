@@ -166,7 +166,7 @@ def _oauth_hub_client() -> httpx2.Client:
 
 def _oauth_app() -> TestClient:
     config = RunnerConfig(
-        root=Path("/tmp/runner-gating-guard"),  # store-free app: a gated route 401s before any store read
+        root=Path("/tmp/runner-gating-guard"),  # host-free app: a gated route 401s before any store read
         db_url="sqlite://",
         name="runner-guard",
         hub_url="http://hub.example",
