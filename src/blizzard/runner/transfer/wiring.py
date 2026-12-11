@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
-from blizzard.foundation.registry.interface import Ref, Registry, port
-from blizzard.runner.transfer.host_files import IHostFiles
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.runner.transfer.host_files import IHostFiles, IHostStoreFiles
 from blizzard.runner.transfer.ingest import IIngestStores
 from blizzard.runner.transfer.internal.host_files import HostFiles
 from blizzard.runner.transfer.rows import IReadHostIngestRepository, IWriteHostIngestRepository
 from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
-#: The host-disk adapter of an ingest's file operations, over the store-file lookup, store URL, set-aside and host hold
-#: its edge injects.
-host_files: Callable[..., IHostFiles] = HostFiles
+
+def register_host_files(registry: Registry) -> None:
+    """Declare an ingest's file operations on the host's disk, over the store-file operations the verb lends."""
+    registry.context(port(IHostStoreFiles), lifetime=Lifetime.COMMAND)
+    files = registry.service(HostFiles, lifetime=Lifetime.COMMAND)
+    registry.alias(port(IHostFiles), files)
 
 
 def register_host_store_ports(

@@ -22,7 +22,12 @@ from blizzard.runner.environments.workspaces import (
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records.model import HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
-from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
+from blizzard.runner.host_records.service import (
+    HostRecordService,
+    HostRecordServices,
+    SubscriptionRecordService,
+    WorkspaceRecordService,
+)
 from blizzard.runner.host_settings_reader import HostRecordValidation, HostSettingsReader, HostSettingsSnapshot
 from blizzard.runner.hub.client import HostReport, HostReportedWorkspace, IHostReportSource
 from blizzard.runner.hub.client import SubscriptionDeclaration as HubSubscriptionDeclaration
@@ -415,6 +420,16 @@ def build_host_record_services(
             RecordKind.SUBSCRIPTION: HostRecordService(RecordKind.SUBSCRIPTION, subscriptions, validation, clock),
         }
     )
+
+
+def workspace_record_service(services: HostRecordServices) -> WorkspaceRecordService:
+    """The workspace kind's service, the one ``services`` holds."""
+    return WorkspaceRecordService(services[RecordKind.WORKSPACE])
+
+
+def subscription_record_service(services: HostRecordServices) -> SubscriptionRecordService:
+    """The subscription kind's service, the one ``services`` holds."""
+    return SubscriptionRecordService(services[RecordKind.SUBSCRIPTION])
 
 
 def host_report(

@@ -21,13 +21,15 @@ from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_records.service import HostRecordServices
+from blizzard.runner.host_records.service import SubscriptionRecordService, WorkspaceRecordService
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     build_host_record_services,
     host_records_reconcile,
     host_report_source,
     host_workspaces,
+    subscription_record_service,
+    workspace_record_service,
 )
 from blizzard.runner.host_seeding import (
     HostedRunnerSeeder,
@@ -52,7 +54,6 @@ from blizzard.runner.runner_ingest import (
     IngestOptions,
     SeededHereRecords,
     host_ciphers,
-    ingest_host_files,
     runner_ingest,
     source_hosts,
 )
@@ -134,6 +135,8 @@ def register_host_settings(registry: Registry) -> None:
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
     registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
+    registry.factory(workspace_record_service, lifetime=Lifetime.PROCESS)
+    registry.factory(subscription_record_service, lifetime=Lifetime.PROCESS)
     register_host_record_seed(registry)
     register_host_file_runners(registry)
 
@@ -165,7 +168,8 @@ def register_settings_in_force_absent(registry: Registry, *, records_reconcile: 
 
 def register_host_settings_absent(registry: Registry) -> None:
     """Declare the host-free graph's host settings: the record services absent, the record in force ``None``."""
-    registry.absent(port(HostRecordServices), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_ABSENT)
+    registry.absent(port(WorkspaceRecordService), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_ABSENT)
+    registry.absent(port(SubscriptionRecordService), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_ABSENT)
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
 
 
@@ -242,7 +246,6 @@ def register_runner_ingest(registry: Registry, tokens: Ref[ITokenFiles]) -> None
         registry.context(port(key), lifetime=Lifetime.COMMAND)
     registry.factory(source_hosts, lifetime=Lifetime.COMMAND)
     registry.factory(host_ciphers, lifetime=Lifetime.COMMAND)
-    registry.factory(ingest_host_files, lifetime=Lifetime.COMMAND)
     registry.service(SeededHereRecords, lifetime=Lifetime.COMMAND)
     registry.alias(port(ITokenFiles), tokens)
     registry.factory(runner_ingest, lifetime=Lifetime.COMMAND)

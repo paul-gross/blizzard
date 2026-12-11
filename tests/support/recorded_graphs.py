@@ -54,6 +54,7 @@ from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
+from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 
@@ -243,6 +244,7 @@ STORE_FILE_GRAPHS: tuple[RecordedGraph, ...] = (
                 supply(port(HostConfig), object()),
                 supply(port(IHostRecordReader), object()),
                 supply(port(IngestOptions), object()),
+                supply(port(IHostStoreFiles), object()),
                 supply(port(IClock), object()),
             )
         ),

@@ -1,16 +1,27 @@
 """Subscription sampling: the host's infrastructure, and a probing command's selector."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
 from blizzard.runner.subscriptions.internal.subscription_bindings import subscription_bindings
 from blizzard.runner.subscriptions.internal.subscription_sampler_factory import SamplerSelector
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient, OwnedUsageClient
-from blizzard.runner.subscriptions.internal.usage_http_client import UsageClientSource as UsageClientSource
+from blizzard.runner.subscriptions.internal.usage_http_client import (
+    IUsageClientFactory,
+    LazyUsageHttpClient,
+    OwnedUsageClient,
+)
 from blizzard.runner.subscriptions.one_shot_process import IOneShotProcess
 from blizzard.runner.subscriptions.subscription_sampler import ISamplerSelector
+
+
+@dataclass(frozen=True)
+class UsageClientSource:
+    """Builds the HTTP client a probing command owns and closes with its container."""
+
+    open: IUsageClientFactory
 
 
 def open_usage_http_client() -> Iterator[LazyUsageHttpClient]:
