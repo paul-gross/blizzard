@@ -92,8 +92,14 @@ class RunnerRegistryStore:
         with self._store.read("is_retired") as conn:
             return self._lifecycle(conn, runner_id)[0]
 
-    def list_runners(self, *, include_retired: bool = False, host_id: str | None = None) -> list[RunnerRegistration]:
-        with self._store.read("list_runners") as conn:
+    def list_runners(
+        self,
+        *,
+        include_retired: bool = False,
+        host_id: str | None = None,
+        transaction: ReadTransaction | None = None,
+    ) -> list[RunnerRegistration]:
+        with connection_in(self._store, transaction, "list_runners") as conn:
             query = self._store.select(s.runner_registrations)
             if host_id is not None:
                 query = query.where(s.runner_registrations.c.host_id == host_id)
@@ -102,12 +108,14 @@ class RunnerRegistryStore:
             ).all()
             return self._hydrate(conn, rows, include_retired=include_retired)
 
-    def runners_under(self, host_ids: Iterable[str]) -> dict[str, list[RunnerRegistration]]:
+    def runners_under(
+        self, host_ids: Iterable[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[RunnerRegistration]]:
         ids = list(dict.fromkeys(host_ids))
         if not ids:
             return {}
         registrations = s.runner_registrations
-        with self._store.read("runners_under") as conn:
+        with connection_in(self._store, transaction, "runners_under") as conn:
             rows = [
                 row
                 for batch in id_batches(ids)

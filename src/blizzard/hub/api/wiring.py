@@ -21,6 +21,7 @@ from blizzard.hub.api.flow_places import FlowLineReads
 from blizzard.hub.api.garden_formats import GardenFormats
 from blizzard.hub.api.queue import QueueViewAssembler
 from blizzard.hub.api.runners import RunnerReads
+from blizzard.hub.api.subscriptions import SubscriptionLoader
 from blizzard.hub.api.version_window import HubVersionWindow
 from blizzard.hub.delivery.flow_turn import TurnRunner
 from blizzard.hub.domain.cadence.sweep import MintAnnouncement
@@ -38,6 +39,7 @@ _TENANT_SERVICES: tuple[type[Any], ...] = (
     ChunkDetailLoader,
     QueueViewAssembler,
     RunnerReads,
+    SubscriptionLoader,
 )
 
 #: Every tenant key the edge declares, for the store-free graph to declare absent.

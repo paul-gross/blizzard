@@ -17,7 +17,7 @@ from sqlalchemy import Connection, CursorResult, Row
 
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.store.batching import id_batches
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.host import (
     Host,
     HostAddition,
@@ -84,8 +84,8 @@ class HostRegistryStore:
             lifecycle = self._lifecycle_many(conn, [row.host_id for row in rows])
             return {row.host_id: self._host(row, lifecycle[row.host_id]) for row in rows}
 
-    def list_hosts(self, *, include_retired: bool = False) -> list[Host]:
-        with self._store.read("list_hosts") as conn:
+    def list_hosts(self, *, include_retired: bool = False, transaction: ReadTransaction | None = None) -> list[Host]:
+        with connection_in(self._store, transaction, "list_hosts") as conn:
             rows = conn.execute(self._store.select(s.hosts).order_by(s.hosts.c.added_at, s.hosts.c.host_id)).all()
             lifecycle = self._lifecycle_many(conn, [row.host_id for row in rows])
             return [
@@ -107,8 +107,8 @@ class HostRegistryStore:
             ).scalar_one_or_none()
             return int(seq) if seq is not None else 0
 
-    def usage_of(self, host_ids: Sequence[str]) -> dict[str, HostUsage]:
-        with self._store.read("host_usage_of") as conn:
+    def usage_of(self, host_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, HostUsage]:
+        with connection_in(self._store, transaction, "host_usage_of") as conn:
             return read_host_usage(self._store, conn, host_ids)
 
     # --- writes -------------------------------------------------------------
