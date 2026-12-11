@@ -11,7 +11,7 @@ The downgrade adds ``secret_name`` back and fills it from each record's credenti
 ``repositories.secret_name`` to NOT NULL — ``work_sources.secret_name`` stays nullable, as it was — restores its
 foreign key onto ``secrets``, drops the foreign key onto ``credentials``, and makes ``credential_id`` nullable again.
 Revision ID: 20261211_0900_credential_references_required
-Revises: 20261206_0900_chunk_demand
+Revises: 20261210_0900_usage_effort
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "20261211_0900_credential_references_required"
-down_revision: str | None = "20261206_0900_chunk_demand"
+down_revision: str | None = "20261210_0900_usage_effort"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

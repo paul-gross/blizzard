@@ -19,7 +19,7 @@ from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 
-_PARENT = "20261206_0900_chunk_demand"
+_PARENT = "20261210_0900_usage_effort"
 _REVISION = "20261211_0900_credential_references_required"
 _MODULE = importlib.import_module(f"blizzard.hub.store.migrations.versions.{_REVISION}")
 _TENANT = "ten_a"

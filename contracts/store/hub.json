@@ -10140,6 +10140,12 @@
           "server_default": false,
           "type": "Float"
         },
+        "effort": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "epoch": {
           "deprecated": null,
           "nullable": false,
