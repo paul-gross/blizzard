@@ -3243,6 +3243,7 @@ _in_memory_egress_writer_conforms: type[IEgressWriter] = InMemoryEgressWriter
 _DRAINABLE_SOURCE = "wsrc_github"
 _DRAINABLE_FORGE = "frg_drainable_github"
 _DRAINABLE_CREDENTIAL = "cred_drainable_github"
+#: The secret the credential reads; the history stores no value for it, so no hub key need open one.
 _DRAINABLE_SECRET = "drainable-token"
 
 
@@ -3271,19 +3272,6 @@ def seed_drainable_history(
                 "revision": 1,
                 "created_at": at,
                 "created_by": "seed",
-            },
-        ),
-        (
-            schema.secrets,
-            {
-                "name": _DRAINABLE_SECRET,
-                "ciphertext": "c",
-                "nonce": "n",
-                "key_id": "k",
-                "revision": 1,
-                "replaced_at": at,
-                "replaced_by": "seed",
-                "created_at": at,
             },
         ),
         (
