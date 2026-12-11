@@ -1735,7 +1735,7 @@ def test_base_held_work_under_a_foreign_head_is_not_no_code() -> None:
     assert sink.landings() == []
 
 
-def _moved_base(double, repo: str = _WIDGET) -> None:
+def _moved_base(double: GitHubDouble, repo: str = _WIDGET) -> None:
     """``main`` holds the declared commit and has since taken an ordinary single-parent commit."""
     state = double.repos[repo]
     state.heads["main"] = "moved"

@@ -31,8 +31,8 @@ from tests.support.land_action_doubles import (
 )
 
 
-def _fast_visit(**kwargs):
-    visit = _visit(**kwargs)
+def _fast_visit(branches: dict[str, str] | None = None) -> Visit:
+    visit = _visit(branches=branches)
     targets = tuple(replace(target, landing_policy=LandingPolicy.FAST_FORWARD) for target in visit.resolution.targets)
     return replace(visit, resolution=replace(visit.resolution, targets=targets))
 
