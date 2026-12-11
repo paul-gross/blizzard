@@ -550,7 +550,7 @@
               "type": "text"
             },
             {
-              "help": "Narrow to one effort level.",
+              "help": "Narrow to one effort level, in the harness's own name; unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
               "hidden": false,
               "kind": "option",
               "name": "effort",
@@ -887,7 +887,7 @@
               "type": "text"
             },
             {
-              "help": "Narrow to one effort level.",
+              "help": "Narrow to one effort level, in the harness's own name; unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
               "hidden": false,
               "kind": "option",
               "name": "effort",
@@ -941,6 +941,18 @@
               "name": "ndjson",
               "opts": [
                 "--ndjson"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Fold the rows of every version of a graph into one row per graph name, or per graph and node name (the node and graph datasets only).",
+              "hidden": false,
+              "kind": "option",
+              "name": "by_name",
+              "opts": [
+                "--by-name"
               ],
               "required": false,
               "secondary_opts": [],

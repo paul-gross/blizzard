@@ -116,6 +116,7 @@ class ExportedInvocation:
     model: str
     harness_id: str | None
     harness_version: str | None
+    effort: str | None
     input_tokens: int
     output_tokens: int
     cache_read_tokens: int
@@ -221,6 +222,7 @@ def invocation_row(
         model=fact.model,
         harness_id=fact.harness_id,
         harness_version=fact.harness_version,
+        effort=fact.effort,
         input_tokens=fact.input_tokens,
         output_tokens=fact.output_tokens,
         cache_read_tokens=fact.cache_read_tokens,

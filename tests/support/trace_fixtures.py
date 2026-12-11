@@ -242,7 +242,7 @@ def scenarios() -> dict[str, StepFacts]:
         "repinned": _repinned(),
         "cost-mixed": make_facts(
             usage=(
-                usage(epoch=1, at_seconds=11, cost_usd=0.5),
+                usage(epoch=1, at_seconds=11, cost_usd=0.5, effort="high"),
                 usage(epoch=1, at_seconds=12, cost_usd=None, estimated_cost_usd=0.25),
                 usage(epoch=1, at_seconds=13, cost_usd=None),
                 usage(epoch=2, at_seconds=60, cost_usd=1.0, estimated_cost_usd=0.5),

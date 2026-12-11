@@ -106,7 +106,8 @@ class UsageRecorder:
             invocation_end=self.clock.now(),
         )
         if judge_sample is not None:
-            self.record_sample(lease, generation=generation, sample=judge_sample)
+            effort = harness.launched_effort(requested, lease.resolved_effort)
+            self.record_sample(lease, generation=generation, sample=replace(judge_sample, effort=effort))
 
     def record_sample(self, lease: Lease, *, generation: int, sample: UsageSample) -> None:
         """Make one already-parsed sample durable against this lease's generation, stamped
@@ -172,6 +173,7 @@ class UsageRecorder:
         judge = self.invocation_boundaries.boundary(lease.lease_id, generation, "judge")
         start = boundary.opened_at if boundary is not None else None
         end = min(self.clock.now(), judge.opened_at) if judge is not None else self.clock.now()
+        effort = harness.launched_effort(requested, lease.resolved_effort)
         sample = (
             harness.parse_usage(
                 output, kind, model=model, transcript_lines=lines, invocation_start=start, invocation_end=end
@@ -180,16 +182,17 @@ class UsageRecorder:
             else None
         )
         if sample is not None:
-            return sample
+            return replace(sample, effort=effort)
         if not lines:
             # A fresh read: nothing was observed of these lines, so the adapter derives it.
             lines = self.worker_transcript_lines(lease, bindings, generation=generation)
             observed = None
         if not lines:
             return None
-        return harness.sum_transcript_usage(
+        summed = harness.sum_transcript_usage(
             lines, kind, model=model, invocation_start=start, invocation_end=end, observed=observed
         )
+        return replace(summed, effort=effort)
 
     def worker_transcript_lines(self, lease: Lease, bindings: list[EnvBinding], *, generation: int) -> list[str]:
         """This generation's own worker-starting-to-judge-or-tail transcript range,

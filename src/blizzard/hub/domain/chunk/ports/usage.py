@@ -40,6 +40,7 @@ class IWriteChunkUsageRepository(IReadChunkUsageRepository, Protocol):
         model: str,
         harness_id: str | None = None,
         harness_version: str | None = None,
+        effort: str | None = None,
         input_tokens: int,
         output_tokens: int,
         cache_read_tokens: int,
@@ -55,6 +56,6 @@ class IWriteChunkUsageRepository(IReadChunkUsageRepository, Protocol):
         Deliberately **not** epoch-fenced: called for every landed usage fact regardless
         of whether ``epoch`` is the chunk's latest, since it is real spend either way.
         Idempotency rides the caller's own applied-seq high-water mark. ``harness_id``/
-        ``harness_version``/``estimated_cost_usd`` are recorded, never derived — each
+        ``harness_version``/``effort``/``estimated_cost_usd`` are recorded, never derived — each
         ``None`` when the caller had none to report (see ``docs/deployment/spend.md``)."""
         ...

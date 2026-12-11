@@ -401,7 +401,11 @@ export type AnalyticsCountsResponse = {
  *
  * One grouping key's step-duration rollup — ``key`` is a node id or a graph id. A duration
  * is hub-observed wall-clock time, not runner-measured, so time a step spends parked counts
- * toward it. Provenance filters: see ``docs/deployment/analytics.md``.
+ * toward it. Provenance filters: see ``docs/deployment/analytics.md``. ``graph_name`` and
+ * ``node_name`` name what the row sums, null where the id no longer resolves and ``node_name``
+ * always null on a graph row. Under ``by_name`` the row rolls up every minted id sharing the name,
+ * ``key`` is ``<graph_name>/<node_name>`` for a node and ``graph_name`` for a graph, and
+ * ``avg_seconds`` is the summed seconds over the summed steps.
  */
 export type AnalyticsDurationView = {
     /**
@@ -413,9 +417,17 @@ export type AnalyticsDurationView = {
      */
     completed_steps: number;
     /**
+     * Graph Name
+     */
+    graph_name: string | null;
+    /**
      * Key
      */
     key: string;
+    /**
+     * Node Name
+     */
+    node_name: string | null;
     /**
      * Total Seconds
      */
@@ -538,7 +550,9 @@ export type AnalyticsEventsResponse = {
  * One node's judged-choice distribution and attempt-failure count, kept separate: a judged
  * failure is a choice, while an attempt failure is an attempt ended by a strictly newer lease.
  * A still-open final attempt counts as neither, nor does a kick-back. The two counts' differing
- * time windows are in ``docs/deployment/analytics.md``.
+ * time windows are in ``docs/deployment/analytics.md``. ``graph_name`` and ``node_name`` name the
+ * node and its graph, null where the node id no longer resolves. Under ``by_name`` the row sums
+ * every minted id sharing the name pair, and ``node_id`` is ``<graph_name>/<node_name>``.
  */
 export type AnalyticsOutcomeView = {
     /**
@@ -552,9 +566,17 @@ export type AnalyticsOutcomeView = {
         [key: string]: number;
     };
     /**
+     * Graph Name
+     */
+    graph_name: string | null;
+    /**
      * Node Id
      */
     node_id: string;
+    /**
+     * Node Name
+     */
+    node_name: string | null;
 };
 
 /**
@@ -22417,6 +22439,10 @@ export type DurationsByGraphApiAnalyticsDurationsGraphsGetData = {
     path?: never;
     query?: {
         /**
+         * By Name
+         */
+        by_name?: boolean;
+        /**
          * Graph Id
          */
         graph_id?: string | null;
@@ -22440,6 +22466,10 @@ export type DurationsByGraphApiAnalyticsDurationsGraphsGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */
@@ -22499,6 +22529,10 @@ export type DurationsByNodeApiAnalyticsDurationsNodesGetData = {
     path?: never;
     query?: {
         /**
+         * By Name
+         */
+        by_name?: boolean;
+        /**
          * Graph Id
          */
         graph_id?: string | null;
@@ -22522,6 +22556,10 @@ export type DurationsByNodeApiAnalyticsDurationsNodesGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */
@@ -22801,6 +22839,10 @@ export type OutcomesByNodeApiAnalyticsOutcomesNodesGetData = {
     path?: never;
     query?: {
         /**
+         * By Name
+         */
+        by_name?: boolean;
+        /**
          * Graph Id
          */
         graph_id?: string | null;
@@ -22824,6 +22866,10 @@ export type OutcomesByNodeApiAnalyticsOutcomesNodesGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */
@@ -22964,6 +23010,10 @@ export type SpendByChunkApiAnalyticsSpendChunksGetData = {
          */
         model?: string | null;
         /**
+         * Effort
+         */
+        effort?: string | null;
+        /**
          * Source
          */
         source?: string | null;
@@ -23045,6 +23095,10 @@ export type StreamChunkSpendApiAnalyticsSpendChunksNdjsonGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */
@@ -23132,6 +23186,10 @@ export type SpendByGraphApiAnalyticsSpendGraphsGetData = {
          */
         model?: string | null;
         /**
+         * Effort
+         */
+        effort?: string | null;
+        /**
          * Source
          */
         source?: string | null;
@@ -23213,6 +23271,10 @@ export type SpendByModelApiAnalyticsSpendModelsGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */
@@ -23299,6 +23361,10 @@ export type SpendByNodeApiAnalyticsSpendNodesGetData = {
          * Model
          */
         model?: string | null;
+        /**
+         * Effort
+         */
+        effort?: string | null;
         /**
          * Source
          */

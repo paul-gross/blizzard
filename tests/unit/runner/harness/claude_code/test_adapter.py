@@ -599,6 +599,27 @@ def test_the_suites_worker_identity_strip_list_covers_every_var_the_adapter_can_
     assert (spawn_injected | judge_injected) - set(DAEMON_ENV["unset"]) == set()
 
 
+@pytest.mark.parametrize("effort", ["high", None, ""])
+def test_the_launched_effort_is_the_effort_flag_the_launch_sends(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, spawn_executor: Executor, effort: str | None
+) -> None:
+    captured: dict[str, list[str]] = {}
+    monkeypatch.setattr(subprocess, "Popen", _fake_popen_capturing(captured))
+    adapter = _adapter(spawn_executor, binary="claude")
+    adapter.judge(
+        "/ws",
+        "sid",
+        "assess",
+        str(tmp_path / "judge.json"),
+        model="opus",
+        effort=effort,
+        session_settings=adapter.launch_settings(model="opus", effort=effort),
+    )
+    cmd = captured["cmd"]
+    sent = cmd[cmd.index("--effort") + 1] if "--effort" in cmd else None
+    assert adapter.launched_effort("opus", effort) == sent
+
+
 def test_worker_judge_and_resumes_keep_a_model_different_from_the_ambient_default(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, spawn_executor: Executor
 ) -> None:

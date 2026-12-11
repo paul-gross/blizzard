@@ -28,10 +28,9 @@ hub never stopped — and requires admin and above (`analytics:admin`) since it 
 `blizzard hub analytics events` reads the raw per-occurrence rows, `analytics summary` canned counts — thin wrappers
 over the `/api/analytics` routes, gated on the same `transcript:read` as the segment routes. `summary`'s seven
 operational datasets (durations and spend by node and graph, spend by model, spend by chunk, outcomes by node) take the
-shared four filters plus `--model`, `--harness-id` and `--harness-version` — they group over transitions and usage
-facts, not the event projection, and only a usage fact records those three — and the same `transcript:read` gate,
-strictly narrower than the board's `fleet:view` gate over the same spend numbers. `--effort` stays events-only:
-`usage_facts` carries no effort, so an operational dataset refuses it. `spend-models` groups spend by the model each
+shared four filters plus `--model`, `--harness-id`, `--harness-version` and `--effort` — they group over transitions and
+usage facts, not the event projection, and a usage fact records all four — and the same `transcript:read` gate, strictly
+narrower than the board's `fleet:view` gate over the same spend numbers. `spend-models` groups spend by the model each
 usage fact recorded, one row per model, key ascending; it neither pages nor streams.
 
 `events` outputs a human table, `--json` (the raw single-page envelope with its `next_cursor`), or `--ndjson` (streaming
@@ -50,10 +49,10 @@ inapplicable flag is refused with a does-not-apply error, never silently dropped
 Every dataset shares `--graph`, `--source` (a work source's id or slug, or `hub`), `--since`, `--until`;
 `--extractor-version` defaults to the sweep's current version — an older one reads that version's rows alone, since
 mixing would double-count — and the event projection adds `--kind`, `--tool`, `--subject-prefix`, `--node`.
-`--harness-id`, `--harness-version` and `--model` narrow the counts and the operational datasets alike
-([how](#interpreting-the-numbers)); `--effort` narrows the counts alone. `--since`/`--until` are read in the operator's
-local wall clock and converted to UTC before the wire — a bare 10:00 means the operator's 10am, whatever timezone the
-hub runs in. A time ending `Z` or `±hh:mm` is that instant instead.
+`--harness-id`, `--harness-version`, `--model` and `--effort` narrow the counts and the operational datasets alike
+([how](#interpreting-the-numbers)). `--since`/`--until` are read in the operator's local wall clock and converted to UTC
+before the wire — a bare 10:00 means the operator's 10am, whatever timezone the hub runs in. A time ending `Z` or
+`±hh:mm` is that instant instead.
 
 Every analytics read takes `?project=<id|slug>` to read one project's chunks; without it, it reads the whole tenant
 ([projects.md](./projects.md#--project-on-the-cli)).
@@ -74,6 +73,10 @@ and their cost grows with history; `counts/files?limit=N` is the one read that b
   unfiltered total; an attempt with no usage fact — a crash before the first report, any hub-executed step — matches no
   filter; and a harness id or version recorded as unknown matches no value. Outcomes' failure half narrows only which
   attempts it counts: a failed attempt's node is still inferred from the chunk's whole movement history.
+- A usage fact records the effort its own invocation was launched at, so a worker and its judge can differ, in the
+  harness's own name after `[effort.aliases]`. Nothing is normalised across harnesses, so hold `--harness-id` fixed when
+  comparing effort levels. An effort recorded as unknown — none was sent, or the fact predates effort recording —
+  matches no `--effort` value.
 - Outcomes reports a judged-choice distribution and a retry-consuming attempt-failure count separately, never one
   blended failure rate; a delivery kick-back counts as neither, its routing transition sharing the bounce's epoch.
 - Outcomes' two counts window on different instants — the judging transition versus the failed attempt's lease mint — so
@@ -85,8 +88,8 @@ and their cost grows with history; `counts/files?limit=N` is the one read that b
   parked-gate versus delayed-flush directions.
 - Per-node and per-graph groupings return one envelope with no cursor; `node_id` and `graph_id` are per-graph-version
   ids, so the envelope-size ceiling grows with every mint while the received size does not — only keys with activity are
-  emitted. Each node row names its graph and node and each graph row its graph, so a reader sees what an id is without a
-  second lookup; the names are null where an id no longer resolves.
+  emitted. Each node row of durations, spend and outcomes names its graph and node and each graph row its graph, so a
+  reader sees what an id is without a second lookup; the names are null where an id no longer resolves.
 
 ## Export costs
 
@@ -116,9 +119,13 @@ A chunk that is not a routine run 404s, the same refusal `blizzard runner garden
 credential in its child environment either, is a pure client of the runner's local API authorized by the spawn-injected
 lease identity, and shares [openapi/runner.openapi.json](../../openapi/runner.openapi.json) as its endpoint-shape home.
 
-The node and graph verbs also take `--by-name` (the `by_name` query param, on the operator routes too). Ids split across
-mints, so one node's use is spread over a row per mint; the flag folds them into one row per name. A node's `key` is
-`<graph_name>/<node_name>`, since node names repeat across graphs, and a graph's is its `graph_name`; a row with no
+The node and graph verbs also take `--by-name` (the `by_name` query param, on the operator routes too), and so does
+`blizzard hub analytics summary` for `counts-nodes`, `spend-nodes`, `spend-graphs`, `durations-nodes`,
+`durations-graphs` and `outcomes-nodes`; any other dataset refuses it. Ids split across mints, so one node's use is
+spread over a row per mint; the flag folds them into one row per name. A node's `key` is `<graph_name>/<node_name>`,
+since node names repeat across graphs, and a graph's is its `graph_name`; an outcome row's `node_id` takes the same
+`<graph_name>/<node_name>` form. A folded duration's `avg_seconds` is its summed seconds over its summed steps, never an
+average of the per-mint averages, and a folded outcome sums each choice and the attempt failures. A row with no
 resolvable name passes through under its id. A new runner against an older hub gets per-id rows with null names, since
 the hub ignores the param; an older runner against a newer hub never sends it and drops the names.
 

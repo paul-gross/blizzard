@@ -487,6 +487,9 @@ class _HangingAdapter:
     def observed_model(self, lines: Sequence[str]) -> str | None:
         raise AssertionError("unreachable — spawn never returns")
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        raise AssertionError("unreachable — spawn never returns")
+
     def classify_usage_limit(self, output: str, lines: Sequence[str], now: datetime) -> UsageLimit | None:
         raise AssertionError("unreachable — spawn never returns")
 

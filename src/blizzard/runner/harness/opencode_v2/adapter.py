@@ -577,6 +577,12 @@ class OpenCodeTwoAdapter:
             total += amount
         return total
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        """The variant the launch's own model reference carries: none when no model resolves, since the effort
+        rides only inside that reference."""
+        reference = self._reference(model, effort or None)
+        return None if reference is None else reference.variant
+
     def observed_model(self, lines: Sequence[str]) -> str | None:
         """The model the newest root step in the records ran."""
         for root, step in reversed(_transcript_steps(lines)):

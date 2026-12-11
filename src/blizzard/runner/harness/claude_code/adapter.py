@@ -721,6 +721,11 @@ class ClaudeCodeAdapter:
             cost_usd=None,
         )
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        del model
+        # Every invocation kind passes the stamped effort as `--effort` when one is set.
+        return effort or None
+
     def observed_model(self, lines: Sequence[str]) -> str | None:
         # The last assistant record's own `message.model` — `None` when no record ever
         # names one. Skipped rather than read as observed: a synthetic `isApiErrorMessage`

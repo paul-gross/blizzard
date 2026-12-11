@@ -650,7 +650,7 @@
         "type": "object"
       },
       "AnalyticsDurationView": {
-        "description": "One grouping key's step-duration rollup \u2014 ``key`` is a node id or a graph id. A duration\nis hub-observed wall-clock time, not runner-measured, so time a step spends parked counts\ntoward it. Provenance filters: see ``docs/deployment/analytics.md``.",
+        "description": "One grouping key's step-duration rollup \u2014 ``key`` is a node id or a graph id. A duration\nis hub-observed wall-clock time, not runner-measured, so time a step spends parked counts\ntoward it. Provenance filters: see ``docs/deployment/analytics.md``. ``graph_name`` and\n``node_name`` name what the row sums, null where the id no longer resolves and ``node_name``\nalways null on a graph row. Under ``by_name`` the row rolls up every minted id sharing the name,\n``key`` is ``<graph_name>/<node_name>`` for a node and ``graph_name`` for a graph, and\n``avg_seconds`` is the summed seconds over the summed steps.",
         "properties": {
           "avg_seconds": {
             "title": "Avg Seconds",
@@ -660,9 +660,31 @@
             "title": "Completed Steps",
             "type": "integer"
           },
+          "graph_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Name"
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "node_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Name"
           },
           "total_seconds": {
             "title": "Total Seconds",
@@ -673,7 +695,9 @@
           "key",
           "completed_steps",
           "total_seconds",
-          "avg_seconds"
+          "avg_seconds",
+          "graph_name",
+          "node_name"
         ],
         "title": "AnalyticsDurationView",
         "type": "object"
@@ -876,7 +900,7 @@
         "type": "object"
       },
       "AnalyticsOutcomeView": {
-        "description": "One node's judged-choice distribution and attempt-failure count, kept separate: a judged\nfailure is a choice, while an attempt failure is an attempt ended by a strictly newer lease.\nA still-open final attempt counts as neither, nor does a kick-back. The two counts' differing\ntime windows are in ``docs/deployment/analytics.md``.",
+        "description": "One node's judged-choice distribution and attempt-failure count, kept separate: a judged\nfailure is a choice, while an attempt failure is an attempt ended by a strictly newer lease.\nA still-open final attempt counts as neither, nor does a kick-back. The two counts' differing\ntime windows are in ``docs/deployment/analytics.md``. ``graph_name`` and ``node_name`` name the\nnode and its graph, null where the node id no longer resolves. Under ``by_name`` the row sums\nevery minted id sharing the name pair, and ``node_id`` is ``<graph_name>/<node_name>``.",
         "properties": {
           "attempt_failures": {
             "title": "Attempt Failures",
@@ -889,15 +913,39 @@
             "title": "Choice Counts",
             "type": "object"
           },
+          "graph_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Name"
+          },
           "node_id": {
             "title": "Node Id",
             "type": "string"
+          },
+          "node_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Name"
           }
         },
         "required": [
           "node_id",
           "choice_counts",
-          "attempt_failures"
+          "attempt_failures",
+          "graph_name",
+          "node_name"
         ],
         "title": "AnalyticsOutcomeView",
         "type": "object"
@@ -36028,9 +36076,19 @@
     },
     "/api/analytics/durations/graphs": {
       "get": {
-        "description": "The same rollup grouped by the graph the step happened in \u2014 the transition's\nown ``graph_id``, never the chunk's current pin. Complete history unless filtered, so the read's cost grows with\nthe history it covers.",
+        "description": "The same rollup grouped by the graph the step happened in \u2014 the transition's\nown ``graph_id``, never the chunk's current pin. Complete history unless filtered, so the read's cost grows with\nthe history it covers. ``by_name`` folds the per-mint rows into one per graph name.",
         "operationId": "durations_by_graph_api_analytics_durations_graphs_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "by_name",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "By Name",
+              "type": "boolean"
+            }
+          },
           {
             "in": "query",
             "name": "graph_id",
@@ -36127,6 +36185,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {
@@ -36257,9 +36331,19 @@
     },
     "/api/analytics/durations/nodes": {
       "get": {
-        "description": "Completed-step duration rollups grouped by node \u2014 see\n``AnalyticsDurationView`` for the wall-clock semantics. Complete history unless filtered, so the read's cost\ngrows with the history it covers.",
+        "description": "Completed-step duration rollups grouped by node \u2014 see\n``AnalyticsDurationView`` for the wall-clock semantics. Complete history unless filtered, so the read's cost\ngrows with the history it covers. ``by_name`` folds the per-mint rows into one per\n``<graph_name>/<node_name>``.",
         "operationId": "durations_by_node_api_analytics_durations_nodes_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "by_name",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "By Name",
+              "type": "boolean"
+            }
+          },
           {
             "in": "query",
             "name": "graph_id",
@@ -36356,6 +36440,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {
@@ -37178,9 +37278,19 @@
     },
     "/api/analytics/outcomes/nodes": {
       "get": {
-        "description": "Judged-choice distribution and attempt-failure counts grouped by node \u2014\na judged failure edge and a retry-consuming attempt failure reported separately,\nnever blended into one rate. A delivery kick-back (``chunk_bounces``) counts as\nneither. Complete history unless filtered, so the read's cost grows with the history it covers.",
+        "description": "Judged-choice distribution and attempt-failure counts grouped by node \u2014\na judged failure edge and a retry-consuming attempt failure reported separately,\nnever blended into one rate. A delivery kick-back (``chunk_bounces``) counts as\nneither. Complete history unless filtered, so the read's cost grows with the history it covers.\n``by_name`` folds the per-mint rows into one per ``<graph_name>/<node_name>``.",
         "operationId": "outcomes_by_node_api_analytics_outcomes_nodes_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "by_name",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "By Name",
+              "type": "boolean"
+            }
+          },
           {
             "in": "query",
             "name": "graph_id",
@@ -37277,6 +37387,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {
@@ -37645,6 +37771,22 @@
           },
           {
             "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
+            }
+          },
+          {
+            "in": "query",
             "name": "source",
             "required": false,
             "schema": {
@@ -37877,6 +38019,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {
@@ -38127,6 +38285,22 @@
           },
           {
             "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
+            }
+          },
+          {
+            "in": "query",
             "name": "source",
             "required": false,
             "schema": {
@@ -38352,6 +38526,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {
@@ -38591,6 +38781,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort"
             }
           },
           {

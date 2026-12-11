@@ -10,19 +10,23 @@ its high-water mark.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Thread
 from typing import Any
 
 import pytest
 
+from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.usage import IWriteChunkUsageRepository
 from blizzard.hub.domain.execution.facts import FactIngestResult, FactIngestService, PushedFact
 from blizzard.hub.domain.kernel.high_water import HighWaterConflict
+from blizzard.hub.domain.observability.egress.repository import UsagePosition
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
 from blizzard.hub.store.transactions import HubTransactions
+from tests.support.egress_world import egress_store
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -489,6 +493,33 @@ def test_a_fact_without_the_estimate_key_behaves_exactly_as_today(tmp_path: Path
     assert detail["usage"][0]["estimated_cost_usd"] is None
     assert detail["cost"]["estimated_cost_usd"] is None
     assert detail["cost"]["cost_partial"] is False
+
+
+def test_the_effort_lands_as_sent_and_a_fact_without_the_key_reads_null(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, node_id = _claim(hub)
+    report_lease(hub, chunk_id, epoch=1, seq=1)
+    sent = _usage_payload(node_id, epoch=1, cost_usd=0.10)
+    absent = _usage_payload(node_id, epoch=1, cost_usd=0.10, kind="judge")
+    sent.update(chunk_id=chunk_id, effort="high")
+    absent["chunk_id"] = chunk_id
+    resp = hub.client.post(
+        "/api/fleet/events",
+        json={
+            "runner_id": "r1",
+            "facts": [
+                {"seq": 2, "kind": "usage.recorded", "payload": sent},
+                {"seq": 3, "kind": "usage.recorded", "payload": absent},
+            ],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+
+    facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id)
+    assert facts is not None
+    assert [(u.kind, u.effort) for u in facts.usage] == [("spawn", "high"), ("judge", None)]
+    exported = egress_store(hub).usage_after(UsagePosition(datetime(2000, 1, 1, tzinfo=UTC)), hub.clock.now(), 10)
+    assert [(u.fact.kind, u.fact.effort) for u in exported] == [("spawn", "high"), ("judge", None)]
 
 
 def test_usage_ingest_fires_chunk_changed_over_sse(tmp_path: Path) -> None:

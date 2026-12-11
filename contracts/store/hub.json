@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261206_0900_chunk_demand",
+  "head_revision": "20261210_0900_usage_effort",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -10145,6 +10145,12 @@
           "nullable": true,
           "server_default": false,
           "type": "Float"
+        },
+        "effort": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
         },
         "epoch": {
           "deprecated": null,

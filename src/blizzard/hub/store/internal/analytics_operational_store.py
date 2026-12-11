@@ -6,12 +6,15 @@ rows for."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import CompoundSelect, Select, func, select, tuple_, union
 
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.node_steps import Executor
+from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.chunk.model import UsageTotal
 from blizzard.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
 from blizzard.hub.domain.observability.analytics.operational import (
@@ -157,6 +160,7 @@ def _provenance_clauses(criteria: OperationalCriteria) -> list[Any]:
         (u.c.model, criteria.model),
         (u.c.harness_id, criteria.harness_id),
         (u.c.harness_version, criteria.harness_version),
+        (u.c.effort, criteria.effort),
     )
     return [col == value for col, value in given if value is not None]
 
@@ -387,6 +391,26 @@ def graph_entry_nodes_stmt(stmts: ScopedStatements, criteria: OperationalCriteri
     return stmts.select(g, g.c.graph_id, g.c.entry_node_id).where(g.c.graph_id.in_(graph_ids))
 
 
+def node_names_stmt(stmts: ScopedStatements, node_ids: Sequence[str]) -> Select[Any]:
+    """Each of ``node_ids``' own name and its graph's, by primary key — an id that no longer
+    resolves returns no row."""
+    gn, g = s.graph_nodes, s.graphs
+    joined = stmts.scope_join(gn, g, gn.c.graph_id == g.c.graph_id)
+    return stmts.select(joined, gn.c.node_id, gn.c.name.label("node_name"), g.c.name.label("graph_name")).where(
+        gn.c.node_id.in_(node_ids)
+    )
+
+
+def graph_names_stmt(stmts: ScopedStatements, graph_ids: Sequence[str]) -> Select[Any]:
+    """Each of ``graph_ids``' own name, by primary key — an id that no longer resolves returns no row."""
+    g = s.graphs
+    return stmts.select(g, g.c.graph_id, g.c.name).where(g.c.graph_id.in_(graph_ids))
+
+
+#: The names of an id that no longer resolves.
+_UNRESOLVED: tuple[str | None, str | None] = (None, None)
+
+
 class AnalyticsOperationalStore:
     """Read-only operational-analytics query adapter over the hub store engine."""
 
@@ -394,12 +418,37 @@ class AnalyticsOperationalStore:
         self._store = store
 
     def durations_by_node(self, criteria: OperationalCriteria) -> list[DurationStats]:
-        rows = self._step_durations(criteria)
-        return summarize_durations(rows, key="node")
+        stats = summarize_durations(self._step_durations(criteria), key="node")
+        names = self._node_names([row.key for row in stats])
+        return [replace(row, graph_name=g, node_name=n) for row in stats for g, n in [names.get(row.key, _UNRESOLVED)]]
 
     def durations_by_graph(self, criteria: OperationalCriteria) -> list[DurationStats]:
-        rows = self._step_durations(criteria)
-        return summarize_durations(rows, key="graph")
+        stats = summarize_durations(self._step_durations(criteria), key="graph")
+        names = self._graph_names([row.key for row in stats])
+        return [replace(row, graph_name=names.get(row.key)) for row in stats]
+
+    # The folded rows' labels: read after the deciding reads, since a name decides nothing.
+
+    def _node_names(self, node_ids: Sequence[str]) -> dict[str, tuple[str | None, str | None]]:
+        """Each resolvable node id's ``(graph_name, node_name)``, one statement per id batch."""
+        names: dict[str, tuple[str | None, str | None]] = {}
+        if not node_ids:
+            return names
+        with self._store.read("node_names") as conn:
+            for batch in id_batches(node_ids):
+                for row in conn.execute(node_names_stmt(self._store, batch)).all():
+                    names[row.node_id] = (row.graph_name, row.node_name)
+        return names
+
+    def _graph_names(self, graph_ids: Sequence[str]) -> dict[str, str]:
+        """Each resolvable graph id's name, one statement per id batch."""
+        names: dict[str, str] = {}
+        if not graph_ids:
+            return names
+        with self._store.read("graph_names") as conn:
+            for batch in id_batches(graph_ids):
+                names.update({row.graph_id: row.name for row in conn.execute(graph_names_stmt(self._store, batch))})
+        return names
 
     def _step_durations(self, criteria: OperationalCriteria) -> list[StepDuration]:
         """No dedicated early-out: an empty admitted-group set makes both statements below's
@@ -477,7 +526,11 @@ class AnalyticsOperationalStore:
             graph_entry_node={r.graph_id: r.entry_node_id for r in graph_entry_rows},
             graph_id_filter=criteria.graph_id,
         )
-        return summarize_outcomes(judged, failures)
+        stats = summarize_outcomes(judged, failures)
+        names = self._node_names([row.node_id for row in stats])
+        return [
+            replace(row, graph_name=g, node_name=n) for row in stats for g, n in [names.get(row.node_id, _UNRESOLVED)]
+        ]
 
 
 _analytics_operational_store_conforms: type[IReadOperationalAnalytics] = AnalyticsOperationalStore

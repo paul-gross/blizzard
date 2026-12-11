@@ -46,7 +46,7 @@ STEP_COLUMNS = [
 INVOCATION_COLUMNS = [
     "usage_id", "step_key", "trace_id", "tenant_id", "tenant_name", "project_id", "project_slug", "project_name",
     "chunk_id", "epoch", "graph_id", "graph_name",
-    "node_id", "node_name", "runner_id", "runner_name", "kind", "model", "harness_id", "harness_version", "input_tokens", "output_tokens",
+    "node_id", "node_name", "runner_id", "runner_name", "kind", "model", "harness_id", "harness_version", "effort", "input_tokens", "output_tokens",
     "cache_read_tokens", "cache_create_tokens", "cost_billed_usd", "cost_estimated_usd", "recorded_at", "exported_at",
 ]  # fmt: skip
 NAMES = {"r-1": "runner-one", "r-9": "runner-nine"}
@@ -306,6 +306,7 @@ def test_an_invocation_row_in_full() -> None:
         estimated_cost_usd=0.0625,
         harness_id="opencode",
         harness_version="0.9",
+        effort="high",
     )
     row = fx.invocation_of(_release_facts(), AttributedUsage(42, "ch_7", "r-x", fact), EXPORTED)
     assert row == ExportedInvocation(
@@ -329,6 +330,7 @@ def test_an_invocation_row_in_full() -> None:
         model="gpt-q",
         harness_id="opencode",
         harness_version="0.9",
+        effort="high",
         input_tokens=11,
         output_tokens=22,
         cache_read_tokens=33,

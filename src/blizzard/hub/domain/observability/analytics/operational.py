@@ -14,6 +14,7 @@ from typing import Protocol
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import UsageTotal
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from blizzard.hub.domain.observability.analytics.naming import group_by_name
 
 
 @domain_model
@@ -33,6 +34,7 @@ class OperationalCriteria:
     model: str | None = None
     harness_id: str | None = None
     harness_version: str | None = None
+    effort: str | None = None
 
 
 @domain_model
@@ -47,6 +49,30 @@ class DurationStats:
     completed_steps: int
     total_seconds: float
     avg_seconds: float
+    graph_name: str | None = None
+    node_name: str | None = None
+
+
+def fold_durations_by_name(rows: list[DurationStats]) -> list[DurationStats]:
+    """Fold id-keyed duration rows minted apart into one row per name, under
+    :func:`~blizzard.hub.domain.observability.analytics.naming.name_key`'s rule. Steps and seconds sum,
+    and the average is the summed seconds over the summed steps, never an average of averages. Key ascending."""
+    groups = group_by_name(rows, lambda r: (r.key, r.graph_name, r.node_name))
+    out: list[DurationStats] = []
+    for (g, n, key), members in groups.items():
+        steps = sum(r.completed_steps for r in members)
+        seconds = sum(r.total_seconds for r in members)
+        out.append(
+            DurationStats(
+                key=key,
+                completed_steps=steps,
+                total_seconds=seconds,
+                avg_seconds=seconds / steps,
+                graph_name=g,
+                node_name=n,
+            )
+        )
+    return sorted(out, key=lambda r: r.key)
 
 
 @domain_model
@@ -84,15 +110,7 @@ def fold_spend_by_name(rows: list[SpendStats]) -> list[SpendStats]:
     ``(graph_name, node_name)`` keyed ``<graph_name>/<node_name>``, a graph row (no
     ``node_name``) per ``graph_name`` keyed by it. Measures sum under :class:`UsageTotal`'s
     contract. A row whose names are unresolved passes through under its id key. Key ascending."""
-    groups: dict[tuple[str | None, str | None, str], list[SpendStats]] = {}
-    for row in rows:
-        if row.graph_name is None:
-            ident: tuple[str | None, str | None, str] = (None, None, row.key)
-        elif row.node_name is None:
-            ident = (row.graph_name, None, row.graph_name)
-        else:
-            ident = (row.graph_name, row.node_name, f"{row.graph_name}/{row.node_name}")
-        groups.setdefault(ident, []).append(row)
+    groups = group_by_name(rows, lambda r: (r.key, r.graph_name, r.node_name))
     out = [
         SpendStats(key=key, total=_sum_totals([r.total for r in members]), graph_name=g, node_name=n)
         for (g, n, key), members in groups.items()
@@ -122,6 +140,26 @@ class OutcomeStats:
     node_id: str
     choice_counts: dict[str, int]
     attempt_failures: int
+    graph_name: str | None = None
+    node_name: str | None = None
+
+
+def fold_outcomes_by_name(rows: list[OutcomeStats]) -> list[OutcomeStats]:
+    """Fold node-keyed outcome rows minted apart into one row per name, under
+    :func:`~blizzard.hub.domain.observability.analytics.naming.name_key`'s rule — ``node_id`` becomes
+    ``<graph_name>/<node_name>``. Each choice's count and the attempt failures sum. Node id ascending."""
+    groups = group_by_name(rows, lambda r: (r.node_id, r.graph_name, r.node_name))
+    out: list[OutcomeStats] = []
+    for (g, n, key), members in groups.items():
+        choices: dict[str, int] = {}
+        for member in members:
+            for choice, count in member.choice_counts.items():
+                choices[choice] = choices.get(choice, 0) + count
+        failures = sum(r.attempt_failures for r in members)
+        out.append(
+            OutcomeStats(node_id=key, choice_counts=choices, attempt_failures=failures, graph_name=g, node_name=n)
+        )
+    return sorted(out, key=lambda r: r.node_id)
 
 
 # --- pure folds — typed facts in, decided rows out ------------------------------------

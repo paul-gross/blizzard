@@ -44,6 +44,9 @@ class UsageSample:
     #: The generation's own recorded harness build version, alongside ``harness_id``.
     #: ``None`` when the generation recorded none.
     harness_version: str | None = None
+    #: The effort this invocation was launched at, in its harness's own name — stamped by the
+    #: caller from the binding that launched it. ``None`` when the launch sent none.
+    effort: str | None = None
 
     @property
     def token_total(self) -> int:

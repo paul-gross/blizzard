@@ -1,5 +1,5 @@
 """The operational analytics routes' provenance filters (component tier): ``model``,
-``harness_id`` and ``harness_version`` narrow spend, durations and outcomes over a real
+``harness_id``, ``harness_version`` and ``effort`` narrow spend, durations and outcomes over a real
 store by ``OperationalCriteria``'s attribution rule, and ``/spend/models`` rolls usage up
 by model. Seeding follows ``tests/component/hub/api/test_analytics_events.py``'s provenance pattern."""
 
@@ -32,6 +32,7 @@ def _usage(
     model: str,
     harness_id: str | None = None,
     harness_version: str | None = None,
+    effort: str | None = None,
     kind: str = "spawn",
     input_tokens: int = 100,
 ) -> None:
@@ -43,6 +44,7 @@ def _usage(
         "model": model,
         "harness_id": harness_id,
         "harness_version": harness_version,
+        "effort": effort,
         "input_tokens": input_tokens,
         "output_tokens": 50,
         "cache_read_tokens": 0,
@@ -57,22 +59,32 @@ def _usage(
 
 
 def _seed(tmp_path: Path):
-    """Chunk A: one 30s build step on ``m-a`` under harness ``claude_code``. Chunk B: a 10s
-    epoch that ran on both models (a judged fail), then a 20s epoch on ``m-b``. Chunk C: a 5s
+    """Chunk A: one 30s build step on ``m-a`` at effort ``high`` under harness ``claude_code``.
+    Chunk B: a 10s epoch that ran on both models (a judged fail), its worker at ``medium`` and
+    its judge at ``high``, then a 20s epoch on ``m-b`` with no recorded effort. Chunk C: a 5s
     step with no usage fact at all. Chunk D: an epoch on ``m-a`` that never completed."""
     hub, token, _graph_id, nodes = seeded_hub(tmp_path)
     build = nodes["build"]
 
     a = mint_chunk(hub, token, ref="1")
     _lease(hub, a, epoch=1)
-    _usage(hub, chunk_id=a, node_id=build, epoch=1, model="m-a", harness_id="claude_code", harness_version="1.0")
+    _usage(
+        hub,
+        chunk_id=a,
+        node_id=build,
+        epoch=1,
+        model="m-a",
+        harness_id="claude_code",
+        harness_version="1.0",
+        effort="high",
+    )
     hub.clock.advance(timedelta(seconds=30))
     complete_node(hub, a, epoch=1, from_node_id=build, choice="pass")
 
     b = mint_chunk(hub, token, ref="2")
     _lease(hub, b, epoch=1)
-    _usage(hub, chunk_id=b, node_id=build, epoch=1, model="m-a")
-    _usage(hub, chunk_id=b, node_id=build, epoch=1, model="m-b", kind="judge")
+    _usage(hub, chunk_id=b, node_id=build, epoch=1, model="m-a", effort="medium")
+    _usage(hub, chunk_id=b, node_id=build, epoch=1, model="m-b", effort="high", kind="judge")
     hub.clock.advance(timedelta(seconds=10))
     complete_node(hub, b, epoch=1, from_node_id=build, choice="fail")
     _lease(hub, b, epoch=2)
@@ -175,9 +187,27 @@ def test_outcomes_count_only_attempts_with_a_matching_usage_fact(tmp_path: Path)
         absent: dict[str, Any] = {"choice_counts": {}, "attempt_failures": 0}
         return next((r for r in rows if r["node_id"] == build), absent)
 
-    assert outcome() == {"node_id": build, "choice_counts": {"pass": 3, "fail": 1}, "attempt_failures": 1}
-    assert outcome(model="m-a") == {"node_id": build, "choice_counts": {"pass": 1, "fail": 1}, "attempt_failures": 1}
-    assert outcome(model="m-b") == {"node_id": build, "choice_counts": {"pass": 1, "fail": 1}, "attempt_failures": 0}
+    assert outcome() == {
+        "node_id": build,
+        "choice_counts": {"pass": 3, "fail": 1},
+        "attempt_failures": 1,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(model="m-a") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 1,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(model="m-b") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
     assert outcome(harness_id="opencode") == {"choice_counts": {}, "attempt_failures": 0}
 
 
@@ -194,4 +224,70 @@ def test_a_failed_attempts_node_is_still_inferred_from_a_non_matching_epochs_mov
 
     rows = _get(hub, token, "outcomes/nodes", model="m-e")["outcomes"]
 
-    assert rows == [{"node_id": nodes["review"], "choice_counts": {}, "attempt_failures": 1}]
+    assert rows == [
+        {
+            "node_id": nodes["review"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "review",
+        }
+    ]
+
+
+@pytest.mark.parametrize("path", ["spend/models", "spend/nodes", "spend/graphs"])
+def test_spend_by_effort_sums_only_the_facts_launched_at_it(tmp_path: Path, path: str) -> None:
+    hub, token, _nodes, _chunks = _seed(tmp_path)
+    assert sum(_spend_by_key(_get(hub, token, path, effort="high")).values()) == 200  # A, and B's judge
+    assert sum(_spend_by_key(_get(hub, token, path, effort="medium")).values()) == 100
+    assert sum(_spend_by_key(_get(hub, token, path, effort="high", harness_id="claude_code")).values()) == 100
+    assert sum(_spend_by_key(_get(hub, token, path, effort="medium", harness_id="claude_code")).values()) == 0
+
+
+def test_an_unrecorded_effort_matches_no_effort_filter(tmp_path: Path) -> None:
+    hub, token, _nodes, chunks = _seed(tmp_path)
+    assert _get(hub, token, "spend/models", effort="low")["spend"] == []
+    assert chunks["d"] not in [r["chunk_id"] for r in _get(hub, token, "spend/chunks", effort="high")["spend"]]
+
+
+def test_spend_chunks_and_its_ndjson_stream_honor_the_effort_filter(tmp_path: Path) -> None:
+    hub, token, _nodes, chunks = _seed(tmp_path)
+    page = _get(hub, token, "spend/chunks", effort="high")
+    assert {r["chunk_id"] for r in page["spend"]} == {chunks["a"], chunks["b"]}
+    resp = hub.client.get("/api/analytics/spend/chunks/ndjson", params={"effort": "medium"}, headers=cookie(token))
+    assert resp.status_code == 200, resp.text
+    assert [line.split('"')[3] for line in resp.text.splitlines()] == [chunks["b"]]
+
+
+@pytest.mark.parametrize("path", ["durations/nodes", "durations/graphs"])
+def test_durations_by_effort_count_only_attempts_with_a_fact_at_it(tmp_path: Path, path: str) -> None:
+    hub, token, _nodes, _chunks = _seed(tmp_path)
+    assert _durations(_get(hub, token, path, effort="high")) == (2, 40.0)  # A, and B's judged first epoch
+    assert _durations(_get(hub, token, path, effort="medium")) == (1, 10.0)
+    assert _get(hub, token, path, effort="low")["durations"] == []
+
+
+def test_outcomes_by_effort_count_only_attempts_with_a_fact_at_it(tmp_path: Path) -> None:
+    hub, token, nodes, _chunks = _seed(tmp_path)
+    build = nodes["build"]
+
+    def outcome(**params: str) -> dict[str, Any]:
+        rows = _get(hub, token, "outcomes/nodes", **params)["outcomes"]
+        absent: dict[str, Any] = {"choice_counts": {}, "attempt_failures": 0}
+        return next((r for r in rows if r["node_id"] == build), absent)
+
+    assert outcome(effort="high") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(effort="medium") == {
+        "node_id": build,
+        "choice_counts": {"fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(effort="low") == {"choice_counts": {}, "attempt_failures": 0}

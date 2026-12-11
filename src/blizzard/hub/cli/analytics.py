@@ -36,10 +36,10 @@ _RE_DERIVE = TypeAdapter(ReDeriveResponse)
 _EVENTS = TypeAdapter(AnalyticsEventsResponse)
 
 
-def named_key(row: AnalyticsCountView | AnalyticsSpendView) -> str:
+def named_key(row: AnalyticsCountView | AnalyticsSpendView | AnalyticsDurationView | AnalyticsOutcomeView) -> str:
     """The row's key, with ``graph/node`` or ``graph`` names beside it when the hub named it —
     unless the key already is the name path a ``by_name`` roll-up produced."""
-    key = row.key
+    key = row.node_id if isinstance(row, AnalyticsOutcomeView) else row.key
     graph, node = row.graph_name, row.node_name
     name = f"{graph}/{node}" if graph and node else graph or node
     if not name or name == key:
@@ -86,7 +86,9 @@ class DurationsListing(Listing):
     empty = "no durations"
 
     def line(self, row: AnalyticsDurationView) -> str:
-        return f"{row.key}  steps={row.completed_steps}  total={row.total_seconds:.1f}s  avg={row.avg_seconds:.1f}s"
+        return (
+            f"{named_key(row)}  steps={row.completed_steps}  total={row.total_seconds:.1f}s  avg={row.avg_seconds:.1f}s"
+        )
 
 
 class SpendListing(Listing):
@@ -105,7 +107,7 @@ class OutcomesListing(Listing):
 
     def line(self, row: AnalyticsOutcomeView) -> str:
         choices = ", ".join(f"{name}={count}" for name, count in row.choice_counts.items())
-        return f"{row.node_id}  choices=[{choices}]  attempt_failures={row.attempt_failures}"
+        return f"{named_key(row)}  choices=[{choices}]  attempt_failures={row.attempt_failures}"
 
 
 @click.group("analytics")
@@ -194,7 +196,12 @@ def _model_option(f: Any) -> Any:
 
 
 def _effort_option(f: Any) -> Any:
-    return click.option("--effort", default=None, help="Narrow to one effort level.")(f)
+    return click.option(
+        "--effort",
+        default=None,
+        help="Narrow to one effort level, in the harness's own name; "
+        "unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
+    )(f)
 
 
 def _scope_params(
@@ -322,10 +329,7 @@ def analytics_events(
 _SCOPE_FILTERS = frozenset({"graph_id", "source", "since", "until"})
 
 #: The provenance filters a usage fact records.
-_USAGE_PROVENANCE_FILTERS = frozenset({"harness_id", "harness_version", "model"})
-
-#: The counts routes' provenance filters; ``effort`` lives on transcript events alone.
-_PROVENANCE_FILTERS = _USAGE_PROVENANCE_FILTERS | {"effort"}
+_USAGE_PROVENANCE_FILTERS = frozenset({"harness_id", "harness_version", "model", "effort"})
 
 #: What the operational datasets take.
 _OPERATIONAL_FILTERS = _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS
@@ -377,6 +381,7 @@ class _Dataset:
     paginated: bool = False
     streamable: bool = False
     top_n: bool = False
+    by_name: bool = False
 
 
 #: Each ``summary`` dataset name mapped to its read and the filters it takes.
@@ -385,31 +390,36 @@ DATASETS: dict[str, _Dataset] = {
         "/api/analytics/counts/files",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "tool", "subject_prefix", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "tool", "subject_prefix", "node_id"},
         top_n=True,
     ),
     "counts-skills": _Dataset(
         "/api/analytics/counts/skills",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "node_id"},
     ),
     "counts-agent-types": _Dataset(
         "/api/analytics/counts/agent-types",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix", "node_id"},
     ),
     "counts-nodes": _Dataset(
         "/api/analytics/counts/nodes",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix"},
+        by_name=True,
     ),
-    "durations-nodes": _Dataset("/api/analytics/durations/nodes", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS),
-    "durations-graphs": _Dataset("/api/analytics/durations/graphs", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS),
-    "spend-nodes": _Dataset("/api/analytics/spend/nodes", _SPEND, SpendListing, _OPERATIONAL_FILTERS),
-    "spend-graphs": _Dataset("/api/analytics/spend/graphs", _SPEND, SpendListing, _OPERATIONAL_FILTERS),
+    "durations-nodes": _Dataset(
+        "/api/analytics/durations/nodes", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS, by_name=True
+    ),
+    "durations-graphs": _Dataset(
+        "/api/analytics/durations/graphs", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS, by_name=True
+    ),
+    "spend-nodes": _Dataset("/api/analytics/spend/nodes", _SPEND, SpendListing, _OPERATIONAL_FILTERS, by_name=True),
+    "spend-graphs": _Dataset("/api/analytics/spend/graphs", _SPEND, SpendListing, _OPERATIONAL_FILTERS, by_name=True),
     "spend-models": _Dataset("/api/analytics/spend/models", _SPEND, SpendListing, _OPERATIONAL_FILTERS),
     "spend-chunks": _Dataset(
         "/api/analytics/spend/chunks",
@@ -419,7 +429,9 @@ DATASETS: dict[str, _Dataset] = {
         paginated=True,
         streamable=True,
     ),
-    "outcomes-nodes": _Dataset("/api/analytics/outcomes/nodes", _OUTCOMES, OutcomesListing, _OPERATIONAL_FILTERS),
+    "outcomes-nodes": _Dataset(
+        "/api/analytics/outcomes/nodes", _OUTCOMES, OutcomesListing, _OPERATIONAL_FILTERS, by_name=True
+    ),
 }
 
 _SPEND_CHUNKS_NDJSON_PATH = "/api/analytics/spend/chunks/ndjson"
@@ -460,6 +472,14 @@ _SPEND_CHUNKS_NDJSON_PATH = "/api/analytics/spend/chunks/ndjson"
     help="Stream spend-chunks as NDJSON to stdout, unpaged (spend-chunks only). "
     "Incompatible with --json/--cursor/--limit.",
 )
+@click.option(
+    "--by-name",
+    "by_name",
+    is_flag=True,
+    default=False,
+    help="Fold the rows of every version of a graph into one row per graph name, or per graph and node name "
+    "(the node and graph datasets only).",
+)
 def analytics_summary(
     cli: CliContext,
     dataset: str,
@@ -480,6 +500,7 @@ def analytics_summary(
     cursor: str | None,
     limit: int | None,
     ndjson: bool,
+    by_name: bool,
 ) -> None:
     """Read one of the canned counts or operational rollups.
 
@@ -510,6 +531,8 @@ def analytics_summary(
         raise click.UsageError(f"--limit does not apply to dataset {dataset!r}")
     if ndjson and not spec.streamable:
         raise click.UsageError(f"--ndjson does not apply to dataset {dataset!r}")
+    if by_name and not spec.by_name:
+        raise click.UsageError(f"--by-name does not apply to dataset {dataset!r}")
     if ndjson:
         if cli.as_json:
             raise click.UsageError("--ndjson is incompatible with --json")
@@ -542,6 +565,8 @@ def analytics_summary(
         params["limit"] = str(limit if limit is not None else 200)
     elif spec.top_n and limit is not None:
         params["limit"] = str(limit)
+    if by_name:
+        params["by_name"] = "true"
     operation = f"GET {spec.path.removeprefix('/api')}"
     raw, answer = cli.decode(cli.get(spec.path, operation, params=params), spec.answer.adapter, operation)
     cli.show(raw, spec.view(spec.answer.rows_of(answer)))

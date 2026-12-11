@@ -125,6 +125,7 @@ def _adapter(
     orphaner: _Orphaner | None = None,
     observer: _Observer | None = None,
     transcript_source: FakeTranscriptSource | None = None,
+    model: str = "openai/gpt-6-luna",
     **kwargs: Any,
 ) -> tuple[OpenCodeTwoAdapter, _Launcher]:
     launcher = _Launcher()
@@ -140,7 +141,7 @@ def _adapter(
         transcript_source=transcript_source or FakeTranscriptSource(),
         orphaner=orphaner or _Orphaner(),
         observer=observer or _Observer(),
-        model="openai/gpt-6-luna",
+        model=model,
         **kwargs,
     )
     return adapter, launcher
@@ -215,6 +216,34 @@ def test_a_judgement_writes_to_its_output_path_and_marks_the_elicitation(tmp_pat
     assert output.read_text() == ""
     with pytest.raises(HarnessSpawnError):
         adapter.judge(str(tmp_path), "ses_1", "judge it", "", session_settings=adapter.launch_settings())
+
+
+@pytest.mark.parametrize(
+    ("default_model", "model", "effort"),
+    [
+        ("openai/gpt-6-luna", None, "high"),
+        ("openai/gpt-6-luna", "openai/gpt-6-mini", "max"),
+        ("openai/gpt-6-luna", None, None),
+        ("", None, "high"),
+    ],
+)
+def test_the_launched_effort_is_the_variant_the_launch_sends(
+    tmp_path: Path, default_model: str, model: str | None, effort: str | None
+) -> None:
+    adapter, launcher = _adapter(tmp_path, model=default_model)
+    adapter.judge(
+        str(tmp_path),
+        "ses_1",
+        "judge it",
+        str(tmp_path / "verdict.out"),
+        preamble=_preamble(tmp_path),
+        chunk_id="c1",
+        session_settings=adapter.launch_settings(model, effort),
+    )
+    sent = launcher.requests[0].model
+    assert adapter.launched_effort(model, effort) == (None if sent is None else sent.variant)
+    if not default_model:
+        assert adapter.launched_effort(model, effort) is None
 
 
 def test_a_nudge_is_a_resumed_turn(tmp_path: Path) -> None:

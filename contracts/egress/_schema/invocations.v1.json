@@ -123,6 +123,12 @@
       "meaning": "As reported"
     },
     {
+      "name": "effort",
+      "type": "string",
+      "nullable": true,
+      "meaning": "The effort the invocation was launched at, in its harness's own name; null when unknown"
+    },
+    {
       "name": "input_tokens",
       "type": "int64",
       "nullable": false,

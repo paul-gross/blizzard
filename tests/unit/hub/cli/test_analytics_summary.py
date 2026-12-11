@@ -253,19 +253,6 @@ def test_extractor_version_is_refused_for_an_operational_dataset() -> None:
     assert "--extractor-version does not apply to dataset 'durations-nodes'" in result.output
 
 
-def test_effort_is_refused_for_every_operational_dataset() -> None:
-    """Effort lives on transcript events alone, so no usage-backed dataset can filter by it."""
-    bound = bind_stubs(get=lambda *a, **k: pytest.fail("must not reach the hub"))
-
-    for dataset in ["durations-nodes", "durations-graphs", "spend-nodes", "spend-graphs", "spend-chunks"]:
-        result = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--effort", "high"])
-        assert result.exit_code != 0, dataset
-        assert f"--effort does not apply to dataset {dataset!r}" in result.output
-    for dataset in ["spend-models", "outcomes-nodes"]:
-        result = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--effort", "high"])
-        assert f"--effort does not apply to dataset {dataset!r}" in result.output
-
-
 @pytest.mark.parametrize(
     "dataset",
     [
@@ -284,11 +271,28 @@ def test_the_usage_provenance_filters_apply_to_every_operational_dataset(dataset
 
     result = bound.runner.invoke(
         hub_group,
-        ["analytics", "summary", dataset, "--model", "m-a", "--harness-id", "claude_code", "--harness-version", "1.0"],
+        [
+            "analytics",
+            "summary",
+            dataset,
+            "--model",
+            "m-a",
+            "--harness-id",
+            "claude_code",
+            "--harness-version",
+            "1.0",
+            "--effort",
+            "high",
+        ],
     )
 
     assert result.exit_code == 0, result.output
-    assert (calls[0]["model"], calls[0]["harness_id"], calls[0]["harness_version"]) == ("m-a", "claude_code", "1.0")
+    assert (calls[0]["model"], calls[0]["harness_id"], calls[0]["harness_version"], calls[0]["effort"]) == (
+        "m-a",
+        "claude_code",
+        "1.0",
+        "high",
+    )
 
 
 def test_spend_models_renders_a_model_row_and_takes_no_paging_flags() -> None:
@@ -449,3 +453,77 @@ def test_named_key_prints_the_names_beside_an_id_and_not_beside_a_rolled_up_name
     assert named_key(AnalyticsCountView(key="adv/build", count=1, graph_name="adv", node_name="build")) == "adv/build"
     assert named_key(AnalyticsCountView(key="nd_gone", count=1)) == "nd_gone"
     assert named_key(AnalyticsCountView(key="src/a.py", count=1)) == "src/a.py"
+
+
+def test_duration_and_outcome_rows_print_their_names_beside_the_id() -> None:
+    durations: dict[str, object] = {
+        "durations": [
+            {
+                "key": "nd_build",
+                "completed_steps": 1,
+                "total_seconds": 1.0,
+                "avg_seconds": 1.0,
+                "graph_name": "adv",
+                "node_name": "build",
+            },
+            {"key": "gr_1", "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0, "graph_name": "adv"},
+        ]
+    }
+    outcomes: dict[str, object] = {
+        "outcomes": [
+            {
+                "node_id": "nd_review",
+                "choice_counts": {},
+                "attempt_failures": 1,
+                "graph_name": "adv",
+                "node_name": "review",
+            },
+            {
+                "node_id": "adv/review",
+                "choice_counts": {},
+                "attempt_failures": 1,
+                "graph_name": "adv",
+                "node_name": "review",
+            },
+        ]
+    }
+
+    cases: list[tuple[str, dict[str, object], list[str]]] = [
+        ("durations-nodes", durations, ["nd_build (adv/build)  steps=1", "gr_1 (adv)  steps=1"]),
+        ("outcomes-nodes", outcomes, ["nd_review (adv/review)  choices=", "adv/review  choices="]),
+    ]
+    for dataset, body, expected in cases:
+        fake_get, _ = _get_returning(body)
+        result = bind_stubs(get=fake_get).runner.invoke(hub_group, ["analytics", "summary", dataset])
+        assert result.exit_code == 0, result.output
+        for line in expected:
+            assert line in result.output, (dataset, result.output)
+
+
+@pytest.mark.parametrize(
+    "dataset",
+    ["counts-nodes", "spend-nodes", "spend-graphs", "durations-nodes", "durations-graphs", "outcomes-nodes"],
+)
+def test_by_name_is_sent_for_every_node_and_graph_dataset(dataset: str) -> None:
+    fake_get, calls = _get_returning({"counts": [], "spend": [], "durations": [], "outcomes": []})
+    bound = bind_stubs(get=fake_get)
+
+    plain = bound.runner.invoke(hub_group, ["analytics", "summary", dataset])
+    folded = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--by-name"])
+
+    assert plain.exit_code == 0, plain.output
+    assert folded.exit_code == 0, folded.output
+    assert "by_name" not in calls[0]
+    assert calls[1]["by_name"] == "true"
+
+
+@pytest.mark.parametrize(
+    "dataset", ["counts-files", "counts-skills", "counts-agent-types", "spend-models", "spend-chunks"]
+)
+def test_by_name_is_refused_for_every_other_dataset(dataset: str) -> None:
+    bound = bind_stubs(get=lambda *a, **k: pytest.fail("must not reach the hub"))
+
+    result = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--by-name"])
+
+    assert result.exit_code != 0
+    assert f"--by-name does not apply to dataset '{dataset}'" in result.output

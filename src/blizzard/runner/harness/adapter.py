@@ -397,6 +397,12 @@ class IHarnessUsageAccounting(Protocol):
         default"."""
         ...
 
+    def launched_effort(self, model: str | None, effort: str | None) -> str | None:
+        """The effort this binding sends for a lease's stamped ``model`` and ``effort``, in its
+        own name — ``None`` when its launch sends none, so a usage sample never names an effort
+        that did not run."""
+        ...
+
 
 class IHarnessUsageLimits(Protocol):
     """Classifying an invocation's own output as a subscription-usage-limit exit

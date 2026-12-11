@@ -174,7 +174,15 @@ def test_a_judged_failure_edge_counts_as_a_choice_not_an_attempt_failure(tmp_pat
     resp = hub.client.get("/api/analytics/outcomes/nodes", headers=_cookie(token))
 
     assert resp.status_code == 200, resp.text
-    assert resp.json()["outcomes"] == [{"node_id": nodes["build"], "choice_counts": {"fail": 1}, "attempt_failures": 0}]
+    assert resp.json()["outcomes"] == [
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {"fail": 1},
+            "attempt_failures": 0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
+    ]
 
 
 def test_an_attempt_with_no_transition_counts_as_an_attempt_failure(tmp_path: Path) -> None:
@@ -188,7 +196,15 @@ def test_an_attempt_with_no_transition_counts_as_an_attempt_failure(tmp_path: Pa
 
     resp = hub.client.get("/api/analytics/outcomes/nodes", headers=_cookie(token))
 
-    assert resp.json()["outcomes"] == [{"node_id": nodes["build"], "choice_counts": {}, "attempt_failures": 1}]
+    assert resp.json()["outcomes"] == [
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
+    ]
 
 
 def test_a_bounce_counts_as_neither(tmp_path: Path) -> None:
@@ -391,7 +407,15 @@ def test_outcomes_honor_the_graph_id_filter_on_a_derived_attempt_failure(tmp_pat
     report_lease(hub, chunk_id, epoch=2, seq=2)  # proves epoch 1 is over
 
     matching = hub.client.get("/api/analytics/outcomes/nodes", params={"graph_id": graph_id}, headers=_cookie(token))
-    assert matching.json()["outcomes"] == [{"node_id": nodes["build"], "choice_counts": {}, "attempt_failures": 1}]
+    assert matching.json()["outcomes"] == [
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
+    ]
 
     other = hub.client.get("/api/analytics/outcomes/nodes", params={"graph_id": other_graph_id}, headers=_cookie(token))
     assert other.json()["outcomes"] == []
@@ -413,11 +437,25 @@ def test_outcomes_honor_the_source_filter_on_both_halves(tmp_path: Path) -> None
     report_lease(hub, failed_chunk, epoch=2, seq=3)  # proves epoch 1 is over
 
     matching = hub.client.get("/api/analytics/outcomes/nodes", params={"source": "other"}, headers=_cookie(token))
-    assert matching.json()["outcomes"] == [{"node_id": nodes["build"], "choice_counts": {}, "attempt_failures": 1}]
+    assert matching.json()["outcomes"] == [
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
+    ]
 
     other = hub.client.get("/api/analytics/outcomes/nodes", params={"source": "default"}, headers=_cookie(token))
     assert other.json()["outcomes"] == [
-        {"node_id": nodes["build"], "choice_counts": {"pass": 1}, "attempt_failures": 0}
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {"pass": 1},
+            "attempt_failures": 0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -435,7 +473,15 @@ def test_outcomes_honor_the_time_range_filter_at_the_lease_mints_own_boundary(tm
     inside = hub.client.get(
         "/api/analytics/outcomes/nodes", params={"since": since, "until": until}, headers=_cookie(token)
     )
-    assert inside.json()["outcomes"] == [{"node_id": nodes["build"], "choice_counts": {}, "attempt_failures": 1}]
+    assert inside.json()["outcomes"] == [
+        {
+            "node_id": nodes["build"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
+    ]
 
     outside = hub.client.get("/api/analytics/outcomes/nodes", params={"since": until}, headers=_cookie(token))
     assert outside.json()["outcomes"] == []
