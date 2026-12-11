@@ -149,7 +149,7 @@ def get_settings(
 def patch_settings(
     body: SettingsWrite,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    binding: FromDishka[IRunnerBinding | None],
+    binding: FromDishka[IRunnerBinding],
     authoring: FromDishka[RunnerSettingsAuthoring | None],
     reader: FromDishka[RunnerSettingsReader | None],
     stepper: FromDishka[RunnerStepper | None],

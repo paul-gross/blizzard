@@ -1,6 +1,6 @@
 """The runner liveness probe — ``GET /api/health``.
 
-A dependency-free readiness signal, answerable with no store wired. It also names the host's hub-minted id, so a
+A dependency-free readiness signal, answerable before any store read. It also names the host's hub-minted id, so a
 browser holding several candidate origins can tell which one answers as this host; the hub's own origin alone may read
 the answer cross-origin."""
 

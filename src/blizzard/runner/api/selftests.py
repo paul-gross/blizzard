@@ -61,7 +61,7 @@ def start_selftest(
     request_body: SelfTestStartRequest,
     service: FromDishka[SelfTestService],
     harnesses: FromDishka[IHarnessSelfTestRegistry],
-    binding: FromDishka[IRunnerBinding | None],
+    binding: FromDishka[IRunnerBinding],
 ) -> SelfTestView | JSONResponse:
     """Mint a selftest run against ``harness`` and begin it off the request thread."""
     try:

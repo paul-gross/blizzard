@@ -476,7 +476,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     register_runner_settings_adapters(registry)
     registry.factory(runner_lease_records, lifetime=Lifetime.PROCESS)
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
-    registry.optional(port(IRunnerBinding), connections, lifetime=Lifetime.RUNNER)
+    registry.alias(port(IRunnerBinding), connections)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)

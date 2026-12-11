@@ -52,7 +52,7 @@ def set_runner_token(
     _session: Annotated[RunnerSession, Depends(require_superuser)],
     hosted: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
-    stored: FromDishka[IReadHostedRunnerRepository | None],
+    stored: FromDishka[IReadHostedRunnerRepository],
     tokens: FromDishka[HubTokens | None],
 ) -> Response:
     """Seal ``token`` as the runner's hub token at its row's next revision. Any runner the host holds counts —

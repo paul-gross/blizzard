@@ -58,20 +58,6 @@ def register_runner_infrastructure(registry: Registry) -> Ref[HubNoticedRetireme
     return registry.factory(hub_noticed_retirement, lifetime=Lifetime.RUNNER)
 
 
-def host_maybe_hosted_runners(hosted: IReadHostedRunnerRepository) -> IReadHostedRunnerRepository | None:
-    return hosted
-
-
-def register_served(registry: Registry) -> None:
-    """The host's hosted runners as the served app reads them."""
-    registry.factory(host_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare the hosted runners' reads ``None`` on a graph with no store."""
-    registry.optional(port(IReadHostedRunnerRepository), None, lifetime=Lifetime.PROCESS)
-
-
 def host_runner_set(sets: HostRunnerSets) -> HostRunnerSet[Any, Any, Any]:
     """The host's live runner set, opened by its factory — the set the first root attached to the host scope binds."""
     return sets.open()

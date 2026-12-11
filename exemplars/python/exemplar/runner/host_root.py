@@ -65,9 +65,9 @@ def open_serving(host_config: HostConfig) -> OpenedHost:
     return open_host(host, host_config)
 
 
-def host_free_registered(*, stored: bool) -> RecordingRegistry:
+def host_free_registered() -> RecordingRegistry:
     """What the graph an app built without a host root declares, with the disk reader declared absent; production adds
     that line to its own ``host_free_registered``."""
-    registry = production.host_free_registered(stored=stored)
+    registry = production.host_free_registered()
     disk.register_absent(registry)
     return registry

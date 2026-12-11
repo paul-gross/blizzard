@@ -70,7 +70,7 @@ class HarnessHealthCache:
     probes: Mapping[str, IHarnessHealthProbe]
     #: The committed fixture corpus a version is classified against offline.
     corpus: ICompatibilityCorpus
-    #: ``None`` on a store-free composition (the OpenAPI exporter, a unit test) — reads as never-run.
+    #: ``None`` where built without one (a unit test) — reads as never-run.
     selftest_results: IReadSelfTestResultRepository | None
     #: Per-harness declared (tier, native-model) pairs this runner resolves through it specifically.
     configured_tiers: Mapping[str, tuple[tuple[str, str], ...]] = field(

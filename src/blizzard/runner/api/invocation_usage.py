@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @inject_sync
-def _require_bound(binding: FromDishka[IRunnerBinding | None]) -> None:
+def _require_bound(binding: FromDishka[IRunnerBinding]) -> None:
     """Refuse an unbound store before the route resolves anything over it."""
     require_bound(binding)
 

@@ -166,7 +166,7 @@ def _oauth_hub_client() -> httpx2.Client:
 
 def _oauth_app() -> TestClient:
     config = RunnerConfig(
-        root=Path("/tmp/runner-gating-guard"),  # store-free app: a gated route 401s before any store read
+        root=Path("/tmp/runner-gating-guard"),  # host-free app: a gated route 401s before any store read
         db_url="sqlite://",
         name="runner-guard",
         hub_url="http://hub.example",
@@ -244,18 +244,6 @@ def test_a_gated_served_shell_request_to_an_app_with_no_federation_settings_is_5
     refused = client.get("/some-page", follow_redirects=False)
     assert refused.status_code == 503
     assert "federation settings" in refused.json()["detail"]
-
-
-def test_a_store_free_apps_auth_callback_is_503_naming_the_jti_cache() -> None:
-    config = RunnerConfig(root=Path("/tmp/runner-gating-guard"), db_url="sqlite://", hub_url="http://hub.example")
-    client = TestClient(
-        create_runner_app(
-            config, hub_http_client=_oauth_hub_client(), services={ICurrentRunnerIdentity | None: registered_identity()}
-        )
-    )
-    refused = client.post("/api/auth/callback", content="token=t&state=s")
-    assert refused.status_code == 503
-    assert "JTI cache" in refused.json()["detail"]
 
 
 # --- The session cookie a gated human lane reads, and the seams it resolves --------------

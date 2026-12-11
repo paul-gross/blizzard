@@ -4,7 +4,6 @@ over a served host root and over an app built without one, each refusal keeping 
 from __future__ import annotations
 
 from collections.abc import Generator
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -14,7 +13,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.usage_kind import UsageKind
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
@@ -24,11 +22,9 @@ from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.stores import IRunnerBinding
-from blizzard.runner.usage.repository import InvocationCost, IReadUsageRepository
+from blizzard.runner.usage.repository import InvocationCost
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
-from tests.support.host_free_runner import store_less_host_free
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_client import runner_client
@@ -41,11 +37,6 @@ from tests.support.runner_fakes import (
 
 _RUNNER = "rn_one"
 _USAGE = "/api/chunks/ch_1/usage"
-
-
-@dataclass
-class _Binding:
-    runner_id: str | None
 
 
 def _record(store: SqlAlchemyRunnerStore, chunk: str, lease: str) -> None:
@@ -189,16 +180,6 @@ def test_a_halted_runner_answers_503_naming_its_halt(_hosted: TestClient) -> Non
     assert (response.status_code, response.json()) == (503, {"detail": halted.describe()})
 
 
-def test_an_app_without_a_runner_store_answers_503_naming_it(tmp_path: Path) -> None:
-    with runner_client(create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"))) as client:
-        response = client.get(_USAGE)
-
-    assert (response.status_code, response.json()) == (
-        503,
-        {"detail": "runner store not wired — start via `blizzard runner host`"},
-    )
-
-
 def test_a_store_bound_to_no_runner_answers_503_naming_the_cause(tmp_path: Path) -> None:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
     store = make_store(db_url)
@@ -213,25 +194,3 @@ def test_a_store_bound_to_no_runner_answers_503_naming_the_cause(tmp_path: Path)
         503,
         {"detail": "runner store is bound to no runner id — the host binds it from its configured id at startup"},
     )
-
-
-def test_an_unbound_binding_without_a_store_answers_503_naming_the_binding(tmp_path: Path) -> None:
-    app = create_runner_app(
-        RunnerConfig(root=tmp_path, db_url="sqlite://"), services={IRunnerBinding | None: _Binding(None)}
-    )
-    with runner_client(app) as client:
-        response = client.get(_USAGE)
-
-    assert (response.status_code, response.json()) == (
-        503,
-        {"detail": "runner store is bound to no runner id — the host binds it from its configured id at startup"},
-    )
-
-
-def test_the_export_app_builds_and_a_store_less_runner_refuses_its_usage_as_the_runner_store() -> None:
-    with store_less_host_free() as (_, child):
-        assert child.resolver.get(cast("type[IRunnerBinding | None]", IRunnerBinding | None)) is None
-        with pytest.raises(ServiceAbsent) as refused:
-            child.resolver.get(IReadUsageRepository)
-
-    assert refused.value.label == "runner store"

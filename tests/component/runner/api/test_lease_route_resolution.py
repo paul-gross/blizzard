@@ -23,10 +23,7 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -262,11 +259,6 @@ _COMMIT = {"repo": "acme/widget", "branch": "b", "commit": "a" * 40}
         ("GET", "/chunks/ch_1/transcripts/seg_1", None, "transcript service"),
         ("POST", "/leases/lease_1/attachments", _ATTACHMENT, "attachment service"),
         ("POST", "/leases/lease_1/git-commits", _COMMIT, "git-commit declaration service"),
-        ("GET", "/leases/lease_1/attachments", None, "runner store"),
-        ("POST", "/heartbeat", {"lease_id": "lease_1"}, "runner store"),
-        ("POST", "/leases/lease_1/session-end", None, "runner store"),
-        ("POST", "/leases/lease_1/asks", _ASK, "runner store"),
-        ("GET", "/asks", None, "runner store"),
         ("GET", "/facts", None, "runner status service"),
         ("GET", "/escalations", None, "runner status service"),
         ("GET", "/gate-decisions", None, "runner identity"),
@@ -282,46 +274,19 @@ def test_a_runner_with_nothing_wired_refuses_each_route_by_name(
 
 
 @pytest.fixture
-def stores_only(tmp_path: Path) -> Generator[TestClient]:
-    """A runner holding its stores and one lease, but none of the services over them."""
+def leased(tmp_path: Path) -> Generator[TestClient]:
+    """A runner holding its stores and one lease."""
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
     store = make_store(db_url, "rn_a")
     _mint(store, "rn_a")
     config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
-    app = create_runner_app(
-        config,
-        clock=FixedClock(_NOW),
-        store=store,
-        services={AskService | None: None, LeaseLivenessService | None: None, LeaseSessionService | None: None},
-    )
+    app = create_runner_app(config, clock=FixedClock(_NOW), store=store)
     with runner_client(app) as client:
         yield client
 
 
-@pytest.mark.parametrize(
-    ("path", "body", "label"),
-    [
-        ("/heartbeat", {"lease_id": "lease_rn_a"}, "lease liveness service"),
-        ("/leases/lease_rn_a/session-end", None, "lease session service"),
-        ("/leases/lease_rn_a/asks", _ASK, "ask service"),
-    ],
-)
-def test_a_service_taken_after_the_lease_check_is_refused_by_name_after_it(
-    stores_only: TestClient, path: str, body: dict[str, str] | None, label: str
-) -> None:
-    unknown = stores_only.post(
-        "/api" + path.replace("lease_rn_a", "lease_ghost"),
-        json={"lease_id": "lease_ghost"} if path == "/heartbeat" else body,
-        headers=_token("rn_a"),
-    )
-    authorized = stores_only.post("/api" + path, json=body, headers=_token("rn_a"))
-
-    assert unknown.status_code == 404
-    assert (authorized.status_code, authorized.json()) == _not_wired(label)
-
-
-def test_a_bad_token_is_refused_ahead_of_the_ask_service(stores_only: TestClient) -> None:
-    assert stores_only.post("/api/leases/lease_rn_a/asks", json=_ASK, headers=_WRONG).status_code == 403
+def test_a_bad_token_is_refused_ahead_of_the_ask_service(leased: TestClient) -> None:
+    assert leased.post("/api/leases/lease_rn_a/asks", json=_ASK, headers=_WRONG).status_code == 403
 
 
 @pytest.mark.parametrize(
@@ -332,8 +297,8 @@ def test_a_bad_token_is_refused_ahead_of_the_ask_service(stores_only: TestClient
     ],
 )
 def test_a_service_taken_ahead_of_the_lease_check_is_refused_by_name_before_it(
-    stores_only: TestClient, path: str, body: dict[str, str], label: str
+    leased: TestClient, path: str, body: dict[str, str], label: str
 ) -> None:
-    response = stores_only.post("/api" + path, json=body, headers=_WRONG)
+    response = leased.post("/api" + path, json=body, headers=_WRONG)
 
     assert (response.status_code, response.json()) == _not_wired(label)

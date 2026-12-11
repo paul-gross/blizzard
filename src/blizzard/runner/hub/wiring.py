@@ -37,7 +37,6 @@ from blizzard.runner.hub.internal.token_file import DotenvTokenFiles
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
-from blizzard.runner.store_label import RUNNER_STORE
 
 #: What answers a resolution of the host's hub transport, client ports or registration step without a host token.
 HOST_HUB_TRANSPORT_ABSENT = "host hub transport"
@@ -178,8 +177,3 @@ def register_host_free(registry: Registry) -> None:
     registry.factory(unsupplied(ICurrentHubToken | None), lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(IIdentityOnContact | None), lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(ITokenIdentityReader | None), lifetime=Lifetime.RUNNER)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare the outbound buffer's reads absent on a graph with no store."""
-    registry.absent(port(IReadOutboundRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)

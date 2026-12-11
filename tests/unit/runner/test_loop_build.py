@@ -487,7 +487,7 @@ def test_loop_wiring_threads_runner_dir_from_the_resolved_root(tmp_path: Path) -
 def test_the_loop_context_defaults_to_no_broker(tmp_path: Path) -> None:
     """A loop-only caller (``blizzard runner tick``) threads no
     broker, so its ``LoopContext`` publishes nothing — the disposition for the
-    store-free/export app and every other path with no stream to feed."""
+    host-free/export app and every other path with no stream to feed."""
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
 
     with loop_context(config) as ctx:
@@ -719,7 +719,7 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
         hosted.close()
 
 
-def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
+def test_a_host_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     broker = EventBroker()
     publishes = cast("type[IRunnerEventPublisher | None]", IRunnerEventPublisher | None)
@@ -1219,7 +1219,7 @@ def test_hosted_app_defaults_to_no_broker(tmp_path: Path) -> None:
 
 
 def test_create_app_for_export_stays_broker_less(tmp_path: Path) -> None:
-    """The OpenAPI-export/store-free app is one of the paths names as having no
+    """The OpenAPI-export/host-free app is one of the paths names as having no
     stream to feed — unlike the hub, ``create_app`` never conjures a broker on its own."""
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url="sqlite://")
 

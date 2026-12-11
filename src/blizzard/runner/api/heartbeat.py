@@ -11,7 +11,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from blizzard.runner.api.lease_scope import read_lease
-from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 
@@ -36,11 +35,9 @@ class HeartbeatResponse(BaseModel):
 def heartbeat(
     request_body: HeartbeatRequest,
     lease_record: FromDishka[IReadChunkLeaseRepository],
-    liveness: FromDishka[LeaseLivenessService | None],
+    liveness: FromDishka[LeaseLivenessService],
 ) -> HeartbeatResponse:
     """Record a lease heartbeat, stamped with the injected clock."""
     lease = read_lease(request_body.lease_id, lease_record)
-    if liveness is None:
-        raise not_wired("lease liveness service")
     liveness.record_heartbeat(lease)
     return HeartbeatResponse(recorded=True, lease_id=request_body.lease_id)

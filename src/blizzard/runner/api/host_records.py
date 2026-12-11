@@ -22,7 +22,7 @@ from blizzard.runner.api.app_roles import HostDeclaredSubscriptions, HostServedW
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import ServedRunners, not_wired
+from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.config import DEFAULT_MAX_ENVIRONMENTS, SubscriptionDeclaration
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown
@@ -33,7 +33,6 @@ from blizzard.runner.host_records.ports import (
 )
 from blizzard.runner.host_records.service import HostRecordService, SubscriptionRecordService, WorkspaceRecordService
 from blizzard.runner.hosting.model import API
-from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
 from blizzard.runner.usage.repository import IReadExternalUsageRepository
 from blizzard.wire.runner import ExternalSubscriptionUsageWindowView
@@ -89,12 +88,9 @@ def workspace_view(record: HostRecord) -> HostWorkspaceView:
     )
 
 
-def _listed(repository: IReadHostRecordRepository | None, *, retired: bool) -> tuple[HostRecord, ...] | None:
+def _listed(repository: IReadHostRecordRepository, *, retired: bool) -> tuple[HostRecord, ...] | None:
     """The host's records of ``repository``'s kind, the retired ones too when ``retired``, read at once; ``None`` for
-    a host whose store holds none of the kind, retired or not, so it lists what it serves — one built without the
-    host's store, or never seeded."""
-    if repository is None:
-        return None
+    a host whose store holds none of the kind, retired or not, so it lists what it serves — a host never seeded."""
     every = repository.records(retired=True)
     if not every:
         return None
@@ -146,7 +142,7 @@ def record_write[V](
 @router.get("/workspaces", response_model=HostWorkspaceListResponse)
 @inject_sync
 def list_workspaces(
-    repository: FromDishka[IReadHostWorkspaceRecords | None],
+    repository: FromDishka[IReadHostWorkspaceRecords],
     workspaces: FromDishka[HostServedWorkspaces],
     retired: bool = False,
 ) -> HostWorkspaceListResponse:
@@ -258,7 +254,7 @@ def _spenders(held: ServedRunnerViews) -> dict[str, list[str]]:
 @router.get("/subscriptions", response_model=HostSubscriptionListResponse)
 @inject_sync
 def list_subscriptions(
-    repository: FromDishka[IReadHostSubscriptionRecords | None],
+    repository: FromDishka[IReadHostSubscriptionRecords],
     declared: FromDishka[HostDeclaredSubscriptions],
     usage: FromDishka[IReadExternalUsageRepository],
     runners: FromDishka[ServedRunners],
@@ -286,11 +282,9 @@ def get_subscription(
 
 
 def _subscription_view(
-    usage: IReadExternalUsageRepository | None, runners: ServedRunners, record: HostRecord
+    usage: IReadExternalUsageRepository, runners: ServedRunners, record: HostRecord
 ) -> HostSubscriptionView:
-    """``record`` with its diagnostics; refused on an app built without the host's store."""
-    if usage is None:
-        raise not_wired(RUNNER_STORE)
+    """``record`` with its diagnostics."""
     return subscription_list([record], usage, _spenders(runners.views())).items[0]
 
 
@@ -300,7 +294,7 @@ def create_subscription(
     body: HostSubscriptionCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
     records: FromDishka[SubscriptionRecordService],
-    usage: FromDishka[IReadExternalUsageRepository | None],
+    usage: FromDishka[IReadExternalUsageRepository],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Create a subscription record at revision 1, judged as the host file's ``[[subscription]]`` is at boot."""
@@ -319,7 +313,7 @@ def edit_subscription(
     body: HostSubscriptionPatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
     records: FromDishka[SubscriptionRecordService],
-    usage: FromDishka[IReadExternalUsageRepository | None],
+    usage: FromDishka[IReadExternalUsageRepository],
     runners: FromDishka[ServedRunners],
     if_match: Annotated[str | None, Header()] = None,
 ) -> HostSubscriptionView | JSONResponse:
@@ -340,7 +334,7 @@ def retire_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
     records: FromDishka[SubscriptionRecordService],
-    usage: FromDishka[IReadExternalUsageRepository | None],
+    usage: FromDishka[IReadExternalUsageRepository],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Retire the subscription; of a retired one, writes nothing. Its samples and usage-limit marks stay."""
@@ -357,7 +351,7 @@ def enable_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
     records: FromDishka[SubscriptionRecordService],
-    usage: FromDishka[IReadExternalUsageRepository | None],
+    usage: FromDishka[IReadExternalUsageRepository],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Reverse the subscription's retirement; of an enabled one, writes nothing."""

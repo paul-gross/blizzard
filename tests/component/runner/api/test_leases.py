@@ -84,8 +84,8 @@ def test_empty_store_returns_empty_items_not_an_error(tmp_path: Path) -> None:
     assert resp.json() == {"items": []}
 
 
-def test_503_when_store_and_leases_unwired(tmp_path: Path) -> None:
-    """The store-free app (OpenAPI export / unit boot) refuses to serve rather than pretend."""
+def test_503_when_leases_unwired(tmp_path: Path) -> None:
+    """The host-free app (OpenAPI export / unit boot) refuses to serve rather than pretend."""
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     with runner_client(create_runner_app(config)) as client:
         resp = client.get("/api/leases")

@@ -14,12 +14,11 @@ from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.app_roles import HostServedWorkspaces
-from blizzard.runner.api.wiring import ServedRunners, ServedWorkspace, not_wired
+from blizzard.runner.api.wiring import ServedRunners, ServedWorkspace
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.environments.workspaces import held_workspace_id
 from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import ICurrentHostRegistration
-from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.usage.repository import IReadHostLaneRepository
 from blizzard.wire.runner_host import (
     HostEnvironmentListResponse,
@@ -36,7 +35,7 @@ router = APIRouter(prefix="/api/host", tags=["host"])
 def host_registration(
     registration: FromDishka[ICurrentHostRegistration],
     host_identity: FromDishka[ICurrentHostIdentity],
-    lane: FromDishka[IReadHostLaneRepository | None],
+    lane: FromDishka[IReadHostLaneRepository],
 ) -> HostRegistrationView:
     """Where the host stands with its hub: unregistered, or — holding a host token — what its latest report found,
     with the identity its first answered report recorded and the facts waiting on its own lane."""
@@ -50,7 +49,7 @@ def host_registration(
         answered_at=iso_utc(status.answered_at) if status.answered_at is not None else None,
         held_runner_ids=list(status.held_runner_ids),
         detail=status.detail,
-        buffered_facts=lane.host_buffered_count() if lane is not None else 0,
+        buffered_facts=lane.host_buffered_count(),
     )
 
 
@@ -64,8 +63,6 @@ def list_environments(
     declared = tuple(workspace.workspace_id for workspace in workspaces)
     held: list[tuple[str, str, EnvBinding]] = []
     for served, view in runners.views().served:
-        if view.environments is None:
-            raise not_wired(RUNNER_STORE)
         bound = view.config.bound_workspace_ids
         held.extend(
             (served.runner_id, held_workspace_id(binding.workspace_id, bound, declared), binding)

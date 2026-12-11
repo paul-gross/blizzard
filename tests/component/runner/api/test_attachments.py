@@ -75,18 +75,6 @@ def test_503_when_attachment_service_unwired(tmp_path: Path) -> None:
     assert resp.status_code == 503
 
 
-def test_503_when_store_unwired(tmp_path: Path) -> None:
-    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = AttachmentService(store, FixedClock(_NOW), store, store, stage_check=FakeArtifactChecker())
-    # The service is wired, but ``runner_stores`` — the controller's own read-only
-    # resolution seam — is not: the edge must still answer 503, not raise.
-    app = create_runner_app(config, services={AttachmentService: service})
-    with runner_client(app) as client:
-        resp = client.post("/api/leases/lease_1/attachments", json={"name": "n", "content": "c"})
-    assert resp.status_code == 503
-
-
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_attachments(tmp_path)
     with runner_client(app) as client:
@@ -241,13 +229,6 @@ def test_422_for_empty_content(tmp_path: Path) -> None:
 
 # --------------------------------------------------------------------------- #
 # GET /api/leases/{id}/attachments — a worker's read-back of its own staged submissions
-
-
-def test_get_503_when_store_unwired(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Blizzard-Lease-Token": _TOKEN})
-    assert resp.status_code == 503
 
 
 def test_get_404_for_an_unknown_lease(tmp_path: Path) -> None:

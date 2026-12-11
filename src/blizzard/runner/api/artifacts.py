@@ -16,7 +16,6 @@ from blizzard.foundation.artifacts import ArtifactKind, ArtifactScope
 from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies, HubProxy, UpstreamRefusal
 from blizzard.runner.api.lease_scope import authorize_lease
 from blizzard.runner.api.lease_token import presented_lease_token
-from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.artifacts import (
@@ -30,7 +29,6 @@ from blizzard.runner.lifecycle.artifacts import (
     series_newest_first,
 )
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
-from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.wire.chunk import ArtifactView
 from blizzard.wire.chunk_artifacts import ChunkArtifactsSource
 from blizzard.wire.envelope import EnvelopeArtifact, WorkerArtifact
@@ -53,17 +51,15 @@ def _node_row(artifact: EnvelopeArtifact | ArtifactView) -> WorkerArtifact:
     )
 
 
-def _graph_rows(graph_id: str, graph_artifacts: IReadGraphArtifactRepository | None) -> list[WorkerArtifact]:
+def _graph_rows(graph_id: str, graph_artifacts: IReadGraphArtifactRepository) -> list[WorkerArtifact]:
     """This lease's pinned mint's graph-scoped declarations, store-read only — never the hub."""
-    if graph_artifacts is None:
-        raise not_wired(RUNNER_STORE)
     return [
         WorkerArtifact(scope=ArtifactScope.GRAPH, name=r.name, kind=r.kind, content=r.content)
         for r in graph_artifacts.graph_artifacts_for_graph(graph_id)
     ]
 
 
-def _graph_hit(graph_id: str, name: str, graph_artifacts: IReadGraphArtifactRepository | None) -> WorkerArtifact | None:
+def _graph_hit(graph_id: str, name: str, graph_artifacts: IReadGraphArtifactRepository) -> WorkerArtifact | None:
     return next((row for row in _graph_rows(graph_id, graph_artifacts) if row.name == name), None)
 
 
@@ -121,7 +117,7 @@ def list_artifacts(
     lease_record: FromDishka[IReadChunkLeaseRepository],
     takeover: FromDishka[IReadTakeoverRepository],
     tokens: FromDishka[IReadTokenRepository],
-    graph_artifacts: FromDishka[IReadGraphArtifactRepository | None],
+    graph_artifacts: FromDishka[IReadGraphArtifactRepository],
     proxies: FromDishka[HubProxies],
     scope: ArtifactScope | None = None,
     all_epochs: bool = False,
@@ -159,7 +155,7 @@ def get_artifact(
     lease_record: FromDishka[IReadChunkLeaseRepository],
     takeover: FromDishka[IReadTakeoverRepository],
     tokens: FromDishka[IReadTokenRepository],
-    graph_artifacts: FromDishka[IReadGraphArtifactRepository | None],
+    graph_artifacts: FromDishka[IReadGraphArtifactRepository],
     proxies: FromDishka[HubProxies],
     node: str | None = None,
     scope: ArtifactScope | None = None,

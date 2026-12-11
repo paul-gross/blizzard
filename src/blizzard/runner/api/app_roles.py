@@ -61,12 +61,12 @@ class ServedRunnerConfig:
 @dataclass(frozen=True)
 class ServedRunnerView:
     """What a host read takes of one served runner: its own config, and its identity verdict, status service and
-    environments' reads, each ``None`` on a runner built without it."""
+    environments' reads; its verdict and status service ``None`` on a runner built without them."""
 
     config: RunnerConfig
     verdict: ICurrentIdentityVerdict | None
     status: RunnerStatusService | None
-    environments: IReadEnvironmentRepository | None
+    environments: IReadEnvironmentRepository
 
 
 @dto

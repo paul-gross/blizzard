@@ -57,9 +57,9 @@ class RunnerControlPatch(BaseModel):
 @inject_sync
 def patch_runner(
     request_body: RunnerControlPatch,
-    binding: FromDishka[IRunnerBinding | None],
+    binding: FromDishka[IRunnerBinding],
     status: FromDishka[RunnerStatusService | None],
-    pause: FromDishka[PauseService | None],
+    pause: FromDishka[PauseService],
 ) -> RunnerControlView:
     """Set this runner's own pause brake — it starts no new workers.
 
@@ -69,8 +69,6 @@ def patch_runner(
     require_bound(binding)
     if status is None:
         raise not_wired("runner status service")
-    if pause is None:
-        raise not_wired("pause service")
     pause.set_local_pause(paused=request_body.paused, by=request_body.by)
     summary = status.summary()
     return RunnerControlView(

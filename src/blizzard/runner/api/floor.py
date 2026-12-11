@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.app_roles import HostDeclaredSubscriptions
 from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem, problem_body, problem_media
-from blizzard.runner.api.wiring import not_wired, require_bound
+from blizzard.runner.api.wiring import require_bound
 from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.floor import RunnerFloorClearRefused
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
@@ -77,16 +77,14 @@ def clear_subscription_floor(
 def clear_runner_floor(
     request: Request,
     request_body: FloorClearRequest,
-    binding: FromDishka[IRunnerBinding | None],
-    clears: FromDishka[RunnerFloorClearService | None],
+    binding: FromDishka[IRunnerBinding],
+    clears: FromDishka[RunnerFloorClearService],
 ) -> FloorClearView | JSONResponse:
     """Open this runner's own usage-limit floor now — only for a runner spending no subscription.
 
     A runner spending one is refused with ``409`` naming it, since its floor is that subscription's and opens for
     every runner spending it."""
     require_bound(binding)
-    if clears is None:
-        raise not_wired("runner floor-clear service")
     try:
         clear = clears.clear(by=request_body.by)
     except RunnerFloorClearRefused as exc:

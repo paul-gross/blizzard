@@ -109,8 +109,7 @@ from blizzard.runner.loop_wiring import (
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
-from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
+from blizzard.runner.stores import IHeldSettingsRecords
 
 #: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
 HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"
@@ -222,17 +221,11 @@ def register_host_free_app(registry: Registry) -> None:
     register_runner_app_edges(registry)
 
 
-def register_host_free_unbound(registry: Registry) -> None:
-    """Declare each runner child's store binding ``None`` on a host-free graph handed no engine."""
-    registry.factory(unsupplied(IRunnerBinding | None), lifetime=Lifetime.RUNNER)
-
-
 def register_host_free_stores(registry: Registry) -> None:
     """The store edges of a host-free graph handed an engine: each runner child's binding from its
     :class:`BuiltRunner`, and its floor clears over its usage limits."""
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
-    floor_clears = registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
-    registry.optional(port(RunnerFloorClearService), floor_clears, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_app_edges(registry: Registry) -> None:
@@ -286,8 +279,7 @@ def register_runner_route_edges(registry: Registry) -> None:
     registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
     registry.factory(runner_apply_target, lifetime=Lifetime.RUNNER)
-    floor_clears = registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
-    registry.optional(port(RunnerFloorClearService), floor_clears, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
     registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 
 

@@ -209,7 +209,7 @@ class IdentityVerdict:
 
 def served_runner_state(verdict: IdentityVerdict | None) -> tuple[HostRunnerState, list[str]]:
     """A served runner's state and the reasons it is halted: ``halted`` while its identity verdict refuses, naming
-    why, else ``serving``. A runner with no verdict — a store-free one — is ``serving``."""
+    why, else ``serving``. A runner with no verdict — a host-free one — is ``serving``."""
     refusal = verdict.refusal() if verdict is not None else None
     return ("serving", []) if refusal is None else ("halted", [refusal])
 

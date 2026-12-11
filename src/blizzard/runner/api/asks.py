@@ -16,13 +16,11 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.federation import require_human_api
 from blizzard.runner.api.lease_scope import authorize_worker_lease
 from blizzard.runner.api.lease_token import presented_lease_token
-from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.leases.asks import AskOnClosedLease, AskService, IReadAskRepository, OpenAsk
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
-from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.wire.runner_status import AskListResponse, AskView
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -52,7 +50,7 @@ def record_ask(
     lease_record: FromDishka[IReadChunkLeaseRepository],
     takeover: FromDishka[IReadTakeoverRepository],
     tokens: FromDishka[IReadTokenRepository],
-    service: FromDishka[AskService | None],
+    service: FromDishka[AskService],
 ) -> AskResponse:
     """Record a worker's ask against its lease, minting the question id.
 
@@ -61,8 +59,6 @@ def record_ask(
     worker = authorize_worker_lease(
         lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
     )
-    if service is None:
-        raise not_wired("ask service")
     try:
         question_id = service.record_ask(worker, question=request_body.question, options=request_body.options)
     except AskOnClosedLease as exc:
@@ -87,8 +83,8 @@ def _ask_view(ask: OpenAsk, project_id: str | None) -> AskView:
 @router.get("/asks", response_model=AskListResponse, dependencies=[Depends(require_human_api)])
 @inject_sync
 def list_asks(
-    asks: FromDishka[IReadAskRepository | None],
-    environments: FromDishka[IReadEnvironmentRepository | None],
+    asks: FromDishka[IReadAskRepository],
+    environments: FromDishka[IReadEnvironmentRepository],
     open_only: bool = Query(True, alias="open"),
 ) -> AskListResponse:
     """Every ask still awaiting an answer — ``GET /api/asks?open=true``.
@@ -101,8 +97,6 @@ def list_asks(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="only open asks are queryable — no closed-ask history is kept",
         )
-    if asks is None or environments is None:
-        raise not_wired(RUNNER_STORE)
     return ask_list(asks, environments)
 
 

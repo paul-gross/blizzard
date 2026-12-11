@@ -66,7 +66,7 @@ from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 #: What answers a resolution of the host record in force on a host that runs no host tick and serves no settings.
 HOST_SETTINGS_IN_FORCE_ABSENT = "host settings in force"
-#: What answers a resolution of the record services on an app built without the host's store.
+#: What answers a resolution of the record services on an app built without a host root.
 HOST_RECORDS_ABSENT = "host records"
 #: What answers a resolution of the records reconcile on a host keeping no records.
 HOST_RECORDS_RECONCILE_ABSENT = "host records reconcile"
