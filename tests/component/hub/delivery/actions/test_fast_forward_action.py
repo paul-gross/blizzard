@@ -31,8 +31,8 @@ from tests.support.land_action_doubles import (
 )
 
 
-def _fast_visit():
-    visit = _visit()
+def _fast_visit(branches: dict[str, str] | None = None) -> Visit:
+    visit = _visit(branches=branches)
     targets = tuple(replace(target, landing_policy=LandingPolicy.FAST_FORWARD) for target in visit.resolution.targets)
     return replace(visit, resolution=replace(visit.resolution, targets=targets))
 
@@ -326,3 +326,17 @@ def test_a_waiting_candidates_checks_are_listed_when_the_visit_ends_beside_it(
     findings = sink.markers()["delivery-findings"]
     cause = "checks-pending" if checks[0].outcome is CheckOutcome.PENDING else "check-inherited"
     assert f"## {_WIDGET}#- — feat/x\nCause: `{cause}`\nChecks:\n  - {checks[0].name}: {checks[0].detail}" in findings
+
+
+def test_a_declaration_at_a_base_that_moved_on_is_no_code() -> None:
+    forge = _forge()
+    state = forge.repo(_WIDGET)
+    state.heads["main"] = "moved"
+    state.compares[("main", _SUBMITTED)] = comparison(ComparisonStatus.BEHIND)
+    state.compares[(_SUBMITTED, "moved")] = comparison(
+        ComparisonStatus.AHEAD, commits=(CommitSummary("moved", (_SUBMITTED,)),)
+    )
+    answer, sink = _land(forge, _fast_visit(branches={_WIDGET: "main"}))
+    assert answer.choice == "landed"
+    assert sink.landings() == []
+    assert sum(name.startswith("no-code/") for name in sink.markers()) == 1

@@ -1735,6 +1735,38 @@ def test_base_held_work_under_a_foreign_head_is_not_no_code() -> None:
     assert sink.landings() == []
 
 
+def _moved_base(double: GitHubDouble, repo: str = _WIDGET) -> None:
+    """``main`` holds the declared commit and has since taken an ordinary single-parent commit."""
+    state = double.repos[repo]
+    state.heads["main"] = "moved"
+    state.compares = {
+        ("main", _SUBMITTED): comparison(ComparisonStatus.BEHIND),
+        (_SUBMITTED, "moved"): comparison(ComparisonStatus.AHEAD, commits=(CommitSummary("moved", (_SUBMITTED,)),)),
+    }
+
+
+def test_a_declaration_at_a_base_that_moved_on_is_no_code_without_opening_a_pr() -> None:
+    double = _forge(_WIDGET, _GADGET)
+    _moved_base(double)
+
+    answer, sink = _land(double, _visit((_WIDGET, _GADGET), branches={_WIDGET: "main"}))
+    assert answer.choice == "landed"
+    assert [n for n in sink.markers() if n.startswith("no-code/")] != []
+    assert all(repo != _WIDGET for repo, _ in double.named("open_change"))
+    assert [args["number"] for _, args in double.named("merge")] == [1]
+
+
+def test_a_declaration_at_a_base_that_does_not_hold_the_commit_is_not_no_code() -> None:
+    double = _forge()
+    state = double.repos[_WIDGET]
+    state.heads["main"] = "moved"
+    state.compares = {("main", _SUBMITTED): comparison(ComparisonStatus.DIVERGED)}
+    state.replies["open_change"] = [ForgeRejected("No commits between main and main")]
+    answer, sink = _land(double, _visit(branches={_WIDGET: "main"}))
+    assert answer.choice != "landed"
+    assert not any(name.startswith("no-code/") for name in sink.markers())
+
+
 @pytest.mark.parametrize("tip", ["missing", "refused"])
 def test_base_held_work_with_an_unreadable_branch_tip_is_not_no_code(tip: str) -> None:
     double = _forge()
