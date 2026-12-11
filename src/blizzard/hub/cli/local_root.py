@@ -130,6 +130,7 @@ def import_tenants(process: Callable[[], HubProcess]) -> ScopeValue[Any]:
     from blizzard.hub.domain.config.authoring import ConfigAuthoring
     from blizzard.hub.open_tenants import OpenTenants
     from blizzard.hub.store.internal.config_import_store import ConfigImportStore
+    from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
     from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
     from blizzard.hub.store.internal.project_store import ProjectStore
     from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
@@ -149,6 +150,7 @@ def import_tenants(process: Callable[[], HubProcess]) -> ScopeValue[Any]:
             work_sources=of(WorkSourceRecordStore),
             repositories=of(RepositoryRecordStore),
             forges=of(ForgeRecordStore),
+            credentials=of(CredentialRecordStore),
             projects=of(ProjectStore),
         ),
     )

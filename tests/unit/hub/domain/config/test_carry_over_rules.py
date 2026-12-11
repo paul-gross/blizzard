@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from blizzard.hub.domain.config.carry_over import (
     secret_name_of,
 )
 from blizzard.hub.domain.config.changes import Door, RecordKind
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft, binding_named
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
@@ -99,6 +101,7 @@ def test_a_block_whose_slug_would_be_hub_is_refused() -> None:
 def test_every_change_is_the_migration_door_and_actor() -> None:
     plan = _plan(_legacy(_source("a", "acme/a")), {"BZ_SHARED_TOKEN": "tok", **_FORGE}, (CommitCoordinate(None, "w"),))
     changes = [s.change for s in plan.secrets] + [c for _, c in plan.work_sources] + [c for _, c in plan.repositories]
+    changes += [c for _, c in plan.credentials]
     assert {(change.actor, change.door) for change in changes} == {("migration", Door.MIGRATION)}
     assert plan.fact.actor == "migration"
 
@@ -117,6 +120,7 @@ def test_a_bare_origin_falls_back_to_bz_forge_owner_then_blizzard() -> None:
 def test_a_repository_takes_the_forge_url_base_branch_and_forge_token_secret() -> None:
     plan = _plan(_legacy(), _FORGE, (CommitCoordinate(None, "widget"),))
     [(forge, change)] = plan.forges
+    [(credential, _)] = plan.credentials
     assert (forge.slug, forge.fields.api_base, change.actor) == ("github", "https://api.github.com", "migration")
     assert _repos(plan)["widget"] == RepositoryFields(
         forge_id=forge.forge_id,
@@ -124,6 +128,7 @@ def test_a_repository_takes_the_forge_url_base_branch_and_forge_token_secret() -
         repo="widget",
         base_branch="main",
         secret_name="bz-forge-token",
+        credential_id=credential.credential_id,
     )
     assert [secret.name.value for secret in plan.secrets] == ["bz-forge-token"]
     with_branch = _plan(_legacy(), {**_FORGE, "BZ_FORGE_BASE_BRANCH": "trunk"}, (CommitCoordinate(None, "widget"),))
@@ -306,3 +311,101 @@ def test_legacy_start_refuses_after_an_import_naming_each_key_and_where() -> Non
 @pytest.mark.parametrize("recorded", [True, False])
 def test_legacy_start_starts_with_no_legacy_keys(recorded: bool) -> None:
     LegacyStart(recorded=recorded, keys=_legacy()).check()
+
+
+# --- Credentials ------------------------------------------------------------------------------------------------------
+
+
+def _credential(slug: str, secret: str, *, retired: bool = False) -> ConfiguredCredential:
+    record, _ = ConfiguredCredential.new(
+        CredentialDraft(
+            slug=slug, name=None, forge_id=_GITHUB.forge_id, binding="github.token", secret_name=secret, settings={}
+        ),
+        binding_named("github.token"),
+        MIGRATION_CONTEXT,
+        at=_AT,
+    )
+    return replace(record, retired=retired)
+
+
+def test_each_record_names_a_github_token_credential_reading_its_secret_on_its_forge() -> None:
+    plan = _plan(
+        _legacy(_source("a", "acme/a")), {"BZ_SHARED_TOKEN": "tok", **_FORGE}, (CommitCoordinate(None, "widget"),)
+    )
+
+    by_id = {credential.credential_id: credential for credential, _ in plan.credentials}
+    [(forge, _)] = plan.forges
+    named = [
+        *((record.fields.credential_id, record.fields.secret) for record, _ in plan.work_sources),
+        *((record.fields.credential_id, record.fields.secret_name) for record, _ in plan.repositories),
+    ]
+    assert len(named) == 2
+    for credential_id, secret in named:
+        assert credential_id is not None
+        credential = by_id[credential_id]
+        assert (credential.fields.binding, credential.fields.forge_id) == ("github.token", forge.forge_id)
+        assert credential.fields.secret_name == secret
+    assert sorted(credential.slug for credential in by_id.values()) == ["bz-forge-token", "bz-shared-token"]
+    assert {(c.op.value, c.actor, c.door) for _, c in plan.credentials} == {("create", "migration", Door.MIGRATION)}
+    assert {o for o in plan.outcomes if o.kind is RecordKind.CREDENTIAL} == {
+        ImportOutcome(RecordKind.CREDENTIAL, "bz-forge-token", created=True),
+        ImportOutcome(RecordKind.CREDENTIAL, "bz-shared-token", created=True),
+    }
+
+
+def test_records_sharing_a_forge_and_secret_share_one_credential() -> None:
+    plan = _plan(_legacy(_source("a", "acme/a"), _source("b", "acme/b")), {"BZ_SHARED_TOKEN": "tok"})
+
+    [(credential, _)] = plan.credentials
+    assert {record.fields.credential_id for record, _ in plan.work_sources} == {credential.credential_id}
+
+
+def test_a_held_credential_acting_as_the_secret_s_authority_is_reused() -> None:
+    held = _credential("shared", "bz-shared-token")
+    existing = ExistingConfig(
+        secrets=frozenset({"bz-shared-token"}), work_sources=(), repositories=(), forges=(_GITHUB,), credentials=(held,)
+    )
+
+    plan = _plan(_legacy(_source("a", "acme/a")), {}, existing=existing)
+
+    assert plan.credentials == ()
+    assert [record.fields.credential_id for record, _ in plan.work_sources] == [held.credential_id]
+
+
+def test_a_new_credential_s_slug_steers_clear_of_every_slug_held_or_left() -> None:
+    existing = ExistingConfig(
+        secrets=frozenset(), work_sources=(), repositories=(), credential_slugs=frozenset({"bz-shared-token"})
+    )
+
+    plan = _plan(_legacy(_source("a", "acme/a")), {"BZ_SHARED_TOKEN": "tok"}, existing=existing)
+
+    assert [credential.slug for credential, _ in plan.credentials] == ["bz-shared-token-2"]
+
+
+def test_a_held_credential_that_is_retired_refuses_the_import_naming_it() -> None:
+    held = _credential("shared", "bz-shared-token", retired=True)
+    existing = ExistingConfig(
+        secrets=frozenset({"bz-shared-token"}), work_sources=(), repositories=(), forges=(_GITHUB,), credentials=(held,)
+    )
+
+    with pytest.raises(LegacyImportRefused, match=r"credential shared .* retired"):
+        _plan(_legacy(_source("a", "acme/a")), {}, existing=existing)
+
+
+def test_a_skipped_record_plans_no_credential() -> None:
+    held_source = ConfiguredWorkSource(
+        work_source_id=WorkSourceId("wsrc_a"),
+        slug="a",
+        name="a",
+        fields=WorkSourceFields(
+            provider="github", locator="acme/a", forge_id=_GITHUB.forge_id, annotate=False, secret="bz-shared-token"
+        ),
+        revision=1,
+        created_at=_AT,
+        created_by="op",
+    )
+    existing = ExistingConfig(
+        secrets=frozenset({"bz-shared-token"}), work_sources=(held_source,), repositories=(), forges=(_GITHUB,)
+    )
+
+    assert _plan(_legacy(_source("a", "acme/a")), {}, existing=existing).credentials == ()

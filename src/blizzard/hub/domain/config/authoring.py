@@ -1025,8 +1025,12 @@ class ConfigAuthoring:
         at = self._clock.now()
         plan = plan_import(legacy, values, commits, existing, ctx=MIGRATION_CONTEXT, at=at)
         forges = self._forges_by_id((*existing.forges, *(forge for forge, _ in plan.forges)))
+        named = {c.credential_id: c for c in (*existing.credentials, *(c for c, _ in plan.credentials))}
         for repository, _ in plan.repositories:
-            self._require_offered(repository, forges.get(repository.fields.forge_id), created=True)
+            credential = None if repository.fields.credential_id is None else named[repository.fields.credential_id]
+            self._require_offered(
+                repository, forges.get(repository.fields.forge_id), created=True, credential=credential
+            )
         created = (
             [source.work_source_id for source, _ in plan.work_sources],
             [repo.repository_id for repo, _ in plan.repositories],
@@ -1049,6 +1053,7 @@ class ConfigAuthoring:
             repositories=plan.repositories,
             fact=plan.fact,
             links=linked,
+            credentials=plan.credentials,
         )
         try:
             with self._transactions.begin() as transaction:
@@ -1071,21 +1076,26 @@ class ConfigAuthoring:
         return tuple(replace(write, verdict=_refusal(write, facts)) for write in writes)
 
     def _judged_import(self, imported: LegacyImport, locked: LockedTransaction) -> LegacyImport:
-        """``imported``, carrying the refusal each work source and repository it creates earns for the forge and
-        secret it names, read under the import's keys with the import's own secrets and forges landed over them."""
+        """``imported``, carrying the refusal each credential, work source and repository it creates earns for what it
+        names, read under the import's keys with the import's own secrets, forges and credentials landed over them."""
         records = [*(source for source, _ in imported.work_sources), *(repo for repo, _ in imported.repositories)]
-        read = self._named_facts((key for record in records for key in record.locks()), locked)
+        created = [credential for credential, _ in imported.credentials]
+        read = self._named_facts((key for record in (*records, *created) for key in record.locks()), locked)
         forges = {**read.forges, **{forge.forge_id: forge for forge, _ in imported.forges}}
         secrets = dict(read.secrets)
         for secret in imported.secrets:
             at, by = secret.change.recorded_at, secret.change.actor
             secrets[secret.name] = SecretMetadata(secret.name, 1, at, by, at, retired=False)
-        facts = replace(read, forges=forges, secrets=secrets)
-        verdicts = {
-            _record_id(record): refused
-            for record in records
-            if (refused := references_refusal(record, ChangeOp.CREATE, facts)) is not None
+        credentials = {**read.credentials, **{credential.credential_id: credential for credential in created}}
+        facts = replace(read, forges=forges, secrets=secrets, credentials=credentials)
+        verdicts: dict[str, ConfigFieldError] = {
+            credential.credential_id: refused
+            for credential in created
+            if (refused := _credential_refusal(credential, ChangeOp.CREATE, facts)) is not None
         }
+        for record in records:
+            if (refused := references_refusal(record, ChangeOp.CREATE, facts)) is not None:
+                verdicts[_record_id(record)] = refused
         return replace(imported, verdicts=verdicts)
 
     # --- Capabilities ------------------------------------------------------------
@@ -1228,9 +1238,14 @@ def _refusal(write: PlannedWrite, facts: NamedFacts) -> ConfigFieldError | None:
     record = write.record
     if not isinstance(record, ConfiguredCredential):
         return references_refusal(record, write.change.op, facts)
+    return _credential_refusal(record, write.change.op, facts)
+
+
+def _credential_refusal(record: ConfiguredCredential, op: ChangeOp, facts: NamedFacts) -> ConfigFieldError | None:
+    """The refusal the ``op`` write of the credential ``record`` earns for its forge and secret, or ``None``."""
     try:
         binding = binding_named(record.fields.binding)
-        require_credential_references(record, write.change.op, binding, facts.forges, facts.secrets)
+        require_credential_references(record, op, binding, facts.forges, facts.secrets)
     except ConfigFieldError as refused:
         return refused
     return None

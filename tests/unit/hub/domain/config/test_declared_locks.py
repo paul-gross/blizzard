@@ -302,6 +302,11 @@ class _NoSecrets:
         return {}
 
 
+class _NoCredentials:
+    def get_many(self, credential_ids: list[Any], *, transaction: Transaction | None = None) -> dict[Any, Any]:
+        return {}
+
+
 class _NoLinks:
     def links(self, *created: Any, **kwargs: Any) -> tuple[()]:
         return ()
@@ -337,7 +342,7 @@ def _authoring(units: _Units, writer: _Writer) -> ConfigAuthoring:
         work_sources=unused,
         repositories=unused,
         forges=cast(Any, _NoForges()),
-        credentials=unused,
+        credentials=cast(Any, _NoCredentials()),
         offers=unused,
         secrets=cast(Any, _NoSecrets()),
         cipher=cast(Any, _Cipher()),
@@ -383,10 +388,12 @@ def test_an_import_declares_its_keys_once_and_one_recorded_first_rolls_its_unit_
     )
 
     (imported,) = writer.imported
-    (source, _), (forge, _) = imported.work_sources[0], imported.forges[0]
+    (source, _), (forge, _), (credential, _) = imported.work_sources[0], imported.forges[0], imported.credentials[0]
     assert units.declared == [imported.locks()]
-    assert {forge_lock(forge.forge_id), secret_lock("bz-token")} <= set(units.declared[0])
-    assert source.fields.forge_id == forge.forge_id
+    assert {forge_lock(forge.forge_id), secret_lock("bz-token"), credential_lock(credential.credential_id)} <= set(
+        units.declared[0]
+    )
+    assert (source.fields.forge_id, source.fields.credential_id) == (forge.forge_id, credential.credential_id)
     assert units.committed == [not recorded]
     assert result.status is (ImportStatus.ALREADY_IMPORTED if recorded else ImportStatus.IMPORTED)
 

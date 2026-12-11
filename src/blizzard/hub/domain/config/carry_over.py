@@ -8,12 +8,16 @@ writer commits the plan, its links and the ``config_import`` fact as one transac
 
 Each address the keys name resolves to the tenant's forge holding its canonical origin, or to a forge the import makes
 for it exactly as the forges revision made one, recorded under :data:`MIGRATION_CONTEXT` like every other row it
-writes — so a ``BZ_FORGE_URL`` spelled differently from a stored forge's origin resolves to that forge."""
+writes — so a ``BZ_FORGE_URL`` spelled differently from a stored forge's origin resolves to that forge.
+
+Each record names the ``github.token`` credential reading its secret on its forge: the tenant's credential acting as
+that authority, else one the import creates ahead of the records, shared by every record naming that forge and secret.
+A held credential that is retired refuses the import, naming it."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -24,8 +28,16 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.hub.domain.config import secret_lifecycle
 from blizzard.hub.domain.config.apply import REPOSITORIES_SECTION, WORK_SOURCES_SECTION
 from blizzard.hub.domain.config.changes import ChangeContext, ConfigChange, Door, RecordKind
+from blizzard.hub.domain.config.credential_naming import CredentialId
+from blizzard.hub.domain.config.credential_resolution import (
+    OLD_FIELD_BINDING,
+    held_for_old_field,
+    new_credential_slug,
+    old_field_draft,
+)
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, binding_named
 from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ConfiguredForge, forge_lock
+from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, forge_lock
 from blizzard.hub.domain.config.legacy_keys import (
     ENV_FORGE_BASE_BRANCH,
     ENV_FORGE_OWNER,
@@ -86,12 +98,14 @@ class CommitCoordinate:
 @domain_model
 @dataclass(frozen=True)
 class ExistingConfig:
-    """The records the store already holds, retired ones included."""
+    """The records the store already holds, retired ones included, and every slug a credential holds or has left."""
 
     secrets: frozenset[str]
     work_sources: tuple[ConfiguredWorkSource, ...]
     repositories: tuple[ConfiguredRepository, ...]
     forges: tuple[ConfiguredForge, ...] = ()
+    credentials: tuple[ConfiguredCredential, ...] = ()
+    credential_slugs: frozenset[str] = frozenset()
 
 
 @domain_model
@@ -137,6 +151,7 @@ class ImportOutcome:
 class ImportPlan:
     secrets: tuple[PlannedSecret, ...]
     forges: tuple[tuple[ConfiguredForge, ConfigChange], ...]
+    credentials: tuple[tuple[ConfiguredCredential, ConfigChange], ...]
     work_sources: tuple[tuple[ConfiguredWorkSource, ConfigChange], ...]
     repositories: tuple[tuple[ConfiguredRepository, ConfigChange], ...]
     fact: ConfigImportFact
@@ -154,8 +169,8 @@ class SealedSecretWrite:
 @domain_model
 @dataclass(frozen=True)
 class LegacyImport:
-    """Every write of one import, in commit order: secrets and forges, then the records naming them, then their links —
-    each a link record with its change — then the fact."""
+    """Every write of one import, in commit order: secrets and forges, then the credentials reading them, then the
+    records naming those, then their links — each a link record with its change — then the fact."""
 
     secrets: tuple[SealedSecretWrite, ...]
     forges: tuple[tuple[ConfiguredForge, ConfigChange], ...]
@@ -163,15 +178,19 @@ class LegacyImport:
     repositories: tuple[tuple[ConfiguredRepository, ConfigChange], ...]
     fact: ConfigImportFact
     links: tuple[tuple[ConfiguredLink, ConfigChange], ...] = ()
-    #: The refusal each work source or repository created earns for the forge and secret it names, by the record's id,
+    credentials: tuple[tuple[ConfiguredCredential, ConfigChange], ...] = ()
+    #: The refusal each credential, work source or repository created earns for what it names, by the record's id,
     #: judged under the import's keys; the writer raises it where that record's write would run.
     verdicts: Mapping[str, ConfigFieldError] = field(default_factory=dict[str, ConfigFieldError])
 
     def locks(self) -> list[LockKey]:
         """The keys the import's unit declares, in canonical order: each forge it creates or a record names, each
-        secret it creates or a record names, and each project whose source links it writes."""
+        secret it creates or a record names, each credential a record names, and each project whose source links it
+        writes."""
         keys = {forge_lock(forge.forge_id) for forge, _ in self.forges}
         keys.update(secret_lock(secret.name) for secret in self.secrets)
+        for credential, _ in self.credentials:
+            keys.update(credential.locks())
         for record in (*(source for source, _ in self.work_sources), *(repo for repo, _ in self.repositories)):
             keys.update(record.locks())
         keys.update(lock for link, _ in self.links if (lock := link.lock()) is not None)
@@ -224,6 +243,41 @@ class IConfigImportWriter(IReadConfigImports, Protocol):
         ...
 
 
+class _ImportCredentials:
+    """The ``github.token`` credential each record of the import names, by its forge and secret: the held one acting as
+    that authority, else one planned here, once per forge and secret, its slug clear of every slug held or planned."""
+
+    def __init__(self, existing: ExistingConfig, ctx: ChangeContext, at: datetime) -> None:
+        self._held = existing.credentials
+        self._taken = set(existing.credential_slugs)
+        self._ctx = ctx
+        self._at = at
+        self._planned: dict[tuple[ForgeId, str], tuple[ConfiguredCredential, ConfigChange]] = {}
+
+    @property
+    def planned(self) -> tuple[tuple[ConfiguredCredential, ConfigChange], ...]:
+        return tuple(self._planned.values())
+
+    def of(self, forge_id: ForgeId, secret_name: str) -> CredentialId:
+        """The id of the credential a record on ``forge_id`` reading ``secret_name`` names.
+        :class:`LegacyImportRefused` when the held one is retired."""
+        key = (forge_id, secret_name)
+        if key in self._planned:
+            return self._planned[key][0].credential_id
+        held = held_for_old_field(forge_id, secret_name, self._held)
+        if held is not None:
+            if held.retired:
+                raise LegacyImportRefused(
+                    f"credential {held.slug} reads secret {secret_name} and is retired — enable it, then re-run"
+                )
+            return held.credential_id
+        slug = new_credential_slug(secret_name, self._taken)
+        self._taken.add(slug)
+        draft = old_field_draft(forge_id, secret_name, slug=slug)
+        self._planned[key] = ConfiguredCredential.new(draft, binding_named(OLD_FIELD_BINDING), self._ctx, at=self._at)
+        return self._planned[key][0].credential_id
+
+
 def _value(values: Mapping[str, str], variable: str) -> str:
     value = values.get(variable)
     if value is None or not value.strip():
@@ -235,6 +289,7 @@ def _work_sources(
     legacy: LegacyKeys,
     existing: ExistingConfig,
     forges: OriginPlanner,
+    credentials: _ImportCredentials,
     ctx: ChangeContext,
     at: datetime,
     outcomes: list[ImportOutcome],
@@ -266,7 +321,8 @@ def _work_sources(
             if (source.provider, forge.forge_id, source.repo) in locators:
                 outcomes.append(ImportOutcome(RecordKind.WORK_SOURCE, slug, created=False))
                 continue
-            fields = draft.on(forge.forge_id)
+            secret = secret_name_of(source.token_env)
+            fields = draft.on(forge.forge_id, credential_id=credentials.of(forge.forge_id, secret), secret=secret)
             planned.append(
                 ConfiguredWorkSource.new(
                     slug, source.name if WorkSourceName.of(source.name) else None, fields, ctx, at=at
@@ -295,6 +351,7 @@ def _repositories(
     values: Mapping[str, str],
     existing: ExistingConfig,
     forges: OriginPlanner,
+    credentials: _ImportCredentials,
     ctx: ChangeContext,
     at: datetime,
     outcomes: list[ImportOutcome],
@@ -347,6 +404,7 @@ def _repositories(
         if slug in taken:
             raise LegacyImportRefused(f"repository slug {slug} is already taken by another repository record")
         taken.add(slug)
+        fields = replace(fields, credential_id=credentials.of(fields.forge_id, fields.secret_name))
         label = fields.repo if slug == bare else f"{fields.owner}-{fields.repo}"
         try:
             planned.append(
@@ -400,8 +458,9 @@ def plan_import(
     :class:`LegacyImportRefused` names the first variable or block the import cannot carry."""
     record_outcomes: list[ImportOutcome] = []
     forges = OriginPlanner(existing.forges, ctx, at=at)
-    work_sources = _work_sources(legacy, existing, forges, ctx, at, record_outcomes)
-    repositories = _repositories(commits, values, existing, forges, ctx, at, record_outcomes)
+    credentials = _ImportCredentials(existing, ctx, at)
+    work_sources = _work_sources(legacy, existing, forges, credentials, ctx, at, record_outcomes)
+    repositories = _repositories(commits, values, existing, forges, credentials, ctx, at, record_outcomes)
     forge_token = bool(repositories) or ENV_FORGE_TOKEN in values
     secrets, secret_outcomes = _secrets(legacy, values, existing, forge_token=forge_token, ctx=ctx, at=at)
     fact = ConfigImportFact(
@@ -416,10 +475,18 @@ def plan_import(
     return ImportPlan(
         secrets=secrets,
         forges=tuple((planned.record, planned.change) for planned in forges.planned),
+        credentials=credentials.planned,
         work_sources=work_sources,
         repositories=repositories,
         fact=fact,
-        outcomes=(*secret_outcomes, *record_outcomes),
+        outcomes=(
+            *secret_outcomes,
+            *(
+                ImportOutcome(RecordKind.CREDENTIAL, credential.slug, created=True)
+                for credential, _ in credentials.planned
+            ),
+            *record_outcomes,
+        ),
     )
 
 

@@ -13,13 +13,17 @@ import sqlalchemy as sa
 from click.testing import CliRunner, Result
 
 from blizzard.cli.main import blizzard
+from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.config import HubConfig
-from blizzard.hub.secrets import ENV_SECRET_KEY, secret_keys_dir
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft
+from blizzard.hub.domain.config.secrets import SecretName
+from blizzard.hub.secrets import ENV_SECRET_KEY, hub_key_provider, secret_keys_dir
 from blizzard.hub.store.schema import (
     artifacts,
     config_changes,
     config_import_facts,
+    credentials,
     forges,
     project_repository_links,
     project_source_links,
@@ -30,10 +34,13 @@ from blizzard.hub.store.schema import (
 )
 from tests.support.config_inputs import init_hub, run_hub_verb
 from tests.support.scaffolding import (
+    OP,
+    config_authoring,
     default_project,
     hub_scoped,
     hub_store_connections,
     seed_chunk,
+    seed_forge,
     seed_graph,
     seed_project,
     stamp,
@@ -70,6 +77,7 @@ _COMMITS = (
 _TABLES = (
     forges,
     secrets,
+    credentials,
     work_sources,
     repositories,
     config_changes,
@@ -173,9 +181,21 @@ def test_the_import_writes_the_expected_records_change_rows_and_one_fact(hub: Hu
     assert all(r["allow_no_ci"] is False for r in rows["repositories"])
     ids = {str(r["slug"]): str(r["repository_id"]) for r in rows["repositories"]}
     source_ids = {str(r["slug"]): str(r["work_source_id"]) for r in rows["work_sources"]}
+    (forge_id,) = api_base
+    reading = {str(r["secret_name"]): r for r in rows["credentials"]}
+    assert sorted(reading) == ["bz-forge-token", "bz-shared-token"]
+    assert {(r["slug"], r["binding"], r["forge_id"]) for r in reading.values()} == {
+        ("bz-forge-token", "github.token", forge_id),
+        ("bz-shared-token", "github.token", forge_id),
+    }
+    assert {r["credential_id"] for r in rows["work_sources"]} == {reading["bz-shared-token"]["credential_id"]}
+    assert {r["credential_id"] for r in rows["repositories"]} == {reading["bz-forge-token"]["credential_id"]}
     changes = rows["config_changes"]
-    assert len(changes) == 11
+    assert len(changes) == 13
     assert [r["op"] for r in changes if r["record_kind"] == "forge"] == ["create"]
+    assert sorted(str(r["record_key"]) for r in changes if r["record_kind"] == "credential") == sorted(
+        str(r["credential_id"]) for r in reading.values()
+    )
     assert {(r["actor"], r["door"], r["op"]) for r in changes} == {("migration", "migration", "create")}
     links = sorted((str(r["record_kind"]), str(r["record_key"])) for r in changes if r["project_id"] is not None)
     assert links == sorted(
@@ -280,9 +300,11 @@ def test_a_tenant_holding_several_projects_is_refused_naming_them(hub: HubConfig
     assert _rows(hub) == before
 
 
-def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig) -> None:
-    """A source naming a secret that exists only as retired passes the plan but is refused in the
-    transaction — after the secrets were inserted, which roll back with it."""
+@pytest.mark.parametrize("retired", ["bz-shared-token", "bz-forge-token"])
+def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig, retired: str) -> None:
+    """A credential reading a secret that exists only as retired passes the plan but is refused in the
+    transaction — after the secrets, the forge and, for the forge token's, the sources' credential were inserted,
+    which roll back with it."""
     engine = create_engine_from_url(hub.db_url)
     try:
         with engine.begin() as conn:
@@ -290,7 +312,7 @@ def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig) -> None:
                 sa.insert(secrets).values(
                     stamp(
                         secrets,
-                        name="bz-shared-token",
+                        name=retired,
                         ciphertext="x",
                         nonce="x",
                         key_id="k",
@@ -303,7 +325,7 @@ def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig) -> None:
             )
             conn.execute(
                 sa.insert(secret_lifecycle_facts).values(
-                    stamp(secret_lifecycle_facts, name="bz-shared-token", retired=True, set_at=_AT, set_by="op")
+                    stamp(secret_lifecycle_facts, name=retired, retired=True, set_at=_AT, set_by="op")
                 )
             )
     finally:
@@ -311,6 +333,47 @@ def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig) -> None:
     before = _rows(hub)
 
     _refused(hub, _ENVIRON, "retired")
+
+    assert _rows(hub) == before
+
+
+def _held_credential(config: HubConfig, slug: str, secret: str) -> ConfiguredCredential:
+    """Create the forge token's ``github.token`` credential on the github forge as an operator would, by ``slug``."""
+    engine = create_engine_from_url(config.db_url)
+    try:
+        authoring = config_authoring(engine, keys=hub_key_provider({}, data_dir=config.data_dir), clock=FixedClock(_AT))
+        authoring.create_secret(SecretName.parse(secret), "held-tok", OP)
+        forge_id = seed_forge(engine, "https://api.github.com")
+        draft = CredentialDraft(
+            slug=slug, name=None, forge_id=forge_id, binding="github.token", secret_name=secret, settings={}
+        )
+        return authoring.create_credential(draft, OP)
+    finally:
+        engine.dispose()
+
+
+def test_a_held_credential_acting_as_the_secret_s_authority_is_reused(hub: HubConfig) -> None:
+    held = _held_credential(hub, "forge-bot", "bz-forge-token")
+
+    result = _imported(hub, _ENVIRON)
+
+    assert "created   credential bz-shared-token" in result.output
+    rows = _rows(hub)
+    assert sorted(str(r["slug"]) for r in rows["credentials"]) == ["bz-shared-token", "forge-bot"]
+    assert {r["credential_id"] for r in rows["repositories"]} == {held.credential_id}
+
+
+def test_a_held_credential_that_is_retired_refuses_the_import_naming_it(hub: HubConfig) -> None:
+    held = _held_credential(hub, "forge-bot", "bz-forge-token")
+    engine = create_engine_from_url(hub.db_url)
+    try:
+        authoring = config_authoring(engine, keys=hub_key_provider({}, data_dir=hub.data_dir), clock=FixedClock(_AT))
+        authoring.retire_credential(held, OP)
+    finally:
+        engine.dispose()
+    before = _rows(hub)
+
+    _refused(hub, _ENVIRON, "credential forge-bot .* retired")
 
     assert _rows(hub) == before
 
