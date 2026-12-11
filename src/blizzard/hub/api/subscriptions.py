@@ -6,8 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from dishka import FromDishka
-from dishka.integrations.fastapi import inject_sync
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends
 
 from blizzard.auth_core import Permission
