@@ -194,7 +194,12 @@ def _model_option(f: Any) -> Any:
 
 
 def _effort_option(f: Any) -> Any:
-    return click.option("--effort", default=None, help="Narrow to one effort level.")(f)
+    return click.option(
+        "--effort",
+        default=None,
+        help="Narrow to one effort level, in the harness's own name; "
+        "unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
+    )(f)
 
 
 def _scope_params(
@@ -322,10 +327,7 @@ def analytics_events(
 _SCOPE_FILTERS = frozenset({"graph_id", "source", "since", "until"})
 
 #: The provenance filters a usage fact records.
-_USAGE_PROVENANCE_FILTERS = frozenset({"harness_id", "harness_version", "model"})
-
-#: The counts routes' provenance filters; ``effort`` lives on transcript events alone.
-_PROVENANCE_FILTERS = _USAGE_PROVENANCE_FILTERS | {"effort"}
+_USAGE_PROVENANCE_FILTERS = frozenset({"harness_id", "harness_version", "model", "effort"})
 
 #: What the operational datasets take.
 _OPERATIONAL_FILTERS = _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS
@@ -385,26 +387,26 @@ DATASETS: dict[str, _Dataset] = {
         "/api/analytics/counts/files",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "tool", "subject_prefix", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "tool", "subject_prefix", "node_id"},
         top_n=True,
     ),
     "counts-skills": _Dataset(
         "/api/analytics/counts/skills",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "node_id"},
     ),
     "counts-agent-types": _Dataset(
         "/api/analytics/counts/agent-types",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix", "node_id"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix", "node_id"},
     ),
     "counts-nodes": _Dataset(
         "/api/analytics/counts/nodes",
         _COUNTS,
         CountsListing,
-        _SCOPE_FILTERS | _PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix"},
+        _SCOPE_FILTERS | _USAGE_PROVENANCE_FILTERS | {"extractor_version", "kind", "tool", "subject_prefix"},
     ),
     "durations-nodes": _Dataset("/api/analytics/durations/nodes", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS),
     "durations-graphs": _Dataset("/api/analytics/durations/graphs", _DURATIONS, DurationsListing, _OPERATIONAL_FILTERS),

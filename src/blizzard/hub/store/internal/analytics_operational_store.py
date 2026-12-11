@@ -157,6 +157,7 @@ def _provenance_clauses(criteria: OperationalCriteria) -> list[Any]:
         (u.c.model, criteria.model),
         (u.c.harness_id, criteria.harness_id),
         (u.c.harness_version, criteria.harness_version),
+        (u.c.effort, criteria.effort),
     )
     return [col == value for col, value in given if value is not None]
 

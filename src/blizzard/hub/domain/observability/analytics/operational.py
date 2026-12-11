@@ -33,6 +33,7 @@ class OperationalCriteria:
     model: str | None = None
     harness_id: str | None = None
     harness_version: str | None = None
+    effort: str | None = None
 
 
 @domain_model

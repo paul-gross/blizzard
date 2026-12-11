@@ -550,7 +550,7 @@
               "type": "text"
             },
             {
-              "help": "Narrow to one effort level.",
+              "help": "Narrow to one effort level, in the harness's own name; unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
               "hidden": false,
               "kind": "option",
               "name": "effort",
@@ -887,7 +887,7 @@
               "type": "text"
             },
             {
-              "help": "Narrow to one effort level.",
+              "help": "Narrow to one effort level, in the harness's own name; unrecorded effort matches no value. Hold --harness-id fixed when comparing levels.",
               "hidden": false,
               "kind": "option",
               "name": "effort",

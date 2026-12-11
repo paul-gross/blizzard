@@ -253,19 +253,6 @@ def test_extractor_version_is_refused_for_an_operational_dataset() -> None:
     assert "--extractor-version does not apply to dataset 'durations-nodes'" in result.output
 
 
-def test_effort_is_refused_for_every_operational_dataset() -> None:
-    """Effort lives on transcript events alone, so no usage-backed dataset can filter by it."""
-    bound = bind_stubs(get=lambda *a, **k: pytest.fail("must not reach the hub"))
-
-    for dataset in ["durations-nodes", "durations-graphs", "spend-nodes", "spend-graphs", "spend-chunks"]:
-        result = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--effort", "high"])
-        assert result.exit_code != 0, dataset
-        assert f"--effort does not apply to dataset {dataset!r}" in result.output
-    for dataset in ["spend-models", "outcomes-nodes"]:
-        result = bound.runner.invoke(hub_group, ["analytics", "summary", dataset, "--effort", "high"])
-        assert f"--effort does not apply to dataset {dataset!r}" in result.output
-
-
 @pytest.mark.parametrize(
     "dataset",
     [
@@ -284,11 +271,28 @@ def test_the_usage_provenance_filters_apply_to_every_operational_dataset(dataset
 
     result = bound.runner.invoke(
         hub_group,
-        ["analytics", "summary", dataset, "--model", "m-a", "--harness-id", "claude_code", "--harness-version", "1.0"],
+        [
+            "analytics",
+            "summary",
+            dataset,
+            "--model",
+            "m-a",
+            "--harness-id",
+            "claude_code",
+            "--harness-version",
+            "1.0",
+            "--effort",
+            "high",
+        ],
     )
 
     assert result.exit_code == 0, result.output
-    assert (calls[0]["model"], calls[0]["harness_id"], calls[0]["harness_version"]) == ("m-a", "claude_code", "1.0")
+    assert (calls[0]["model"], calls[0]["harness_id"], calls[0]["harness_version"], calls[0]["effort"]) == (
+        "m-a",
+        "claude_code",
+        "1.0",
+        "high",
+    )
 
 
 def test_spend_models_renders_a_model_row_and_takes_no_paging_flags() -> None:

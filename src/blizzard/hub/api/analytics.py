@@ -154,13 +154,14 @@ def operational_criteria(scope: ScopeFilters) -> OperationalCriteria:
 @dto
 @dataclass(frozen=True)
 class OperationalScopeFilters:
-    """:class:`ScopeFilters` plus the usage-recorded provenance dimensions (no ``effort``,
-    which only transcript events carry) — the operational routes' query parameters, flat."""
+    """:class:`ScopeFilters` plus the usage-recorded provenance dimensions — the operational
+    routes' query parameters, flat."""
 
     scope: ScopeFilters
     model: str | None
     harness_id: str | None
     harness_version: str | None
+    effort: str | None
 
     @classmethod
     def of(
@@ -172,9 +173,10 @@ class OperationalScopeFilters:
         harness_id: Annotated[str | None, Query()] = None,
         harness_version: Annotated[str | None, Query()] = None,
         model: Annotated[str | None, Query()] = None,
+        effort: Annotated[str | None, Query()] = None,
         project: QueryProject = None,
     ) -> OperationalScopeFilters:
-        return cls(ScopeFilters(graph_id, source, since, until, project), model, harness_id, harness_version)
+        return cls(ScopeFilters(graph_id, source, since, until, project), model, harness_id, harness_version, effort)
 
     @property
     def criteria(self) -> OperationalCriteria:
@@ -183,6 +185,7 @@ class OperationalScopeFilters:
             model=self.model,
             harness_id=self.harness_id,
             harness_version=self.harness_version,
+            effort=self.effort,
         )
 
 
