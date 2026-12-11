@@ -40,6 +40,8 @@ from blizzard.hub.domain.observability.analytics.operational import (
     OperationalCriteria,
     OutcomeStats,
     SpendStats,
+    fold_durations_by_name,
+    fold_outcomes_by_name,
     fold_spend_by_name,
 )
 from blizzard.hub.domain.observability.analytics.queries import (
@@ -463,11 +465,20 @@ def counts_by_node(
 # --- operational datasets: durations, spend, outcomes -----------
 
 
+def named_durations(stats: list[DurationStats], by_name: bool) -> list[DurationStats]:
+    return fold_durations_by_name(stats) if by_name else stats
+
+
 def _durations_response(stats: list[DurationStats]) -> AnalyticsDurationsResponse:
     return AnalyticsDurationsResponse(
         durations=[
             AnalyticsDurationView(
-                key=s.key, completed_steps=s.completed_steps, total_seconds=s.total_seconds, avg_seconds=s.avg_seconds
+                key=s.key,
+                completed_steps=s.completed_steps,
+                total_seconds=s.total_seconds,
+                avg_seconds=s.avg_seconds,
+                graph_name=s.graph_name,
+                node_name=s.node_name,
             )
             for s in stats
         ]
@@ -483,11 +494,13 @@ def _durations_response(stats: list[DurationStats]) -> AnalyticsDurationsRespons
 def durations_by_node(
     operational: FromDishka[IReadOperationalAnalytics],
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
+    by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsDurationsResponse:
     """Completed-step duration rollups grouped by node — see
     ``AnalyticsDurationView`` for the wall-clock semantics. Complete history unless filtered, so the read's cost
-    grows with the history it covers."""
-    return _durations_response(operational.durations_by_node(scope.criteria))
+    grows with the history it covers. ``by_name`` folds the per-mint rows into one per
+    ``<graph_name>/<node_name>``."""
+    return _durations_response(named_durations(operational.durations_by_node(scope.criteria), by_name))
 
 
 @router.get(
@@ -499,11 +512,12 @@ def durations_by_node(
 def durations_by_graph(
     operational: FromDishka[IReadOperationalAnalytics],
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
+    by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsDurationsResponse:
     """The same rollup grouped by the graph the step happened in — the transition's
     own ``graph_id``, never the chunk's current pin. Complete history unless filtered, so the read's cost grows with
-    the history it covers."""
-    return _durations_response(operational.durations_by_graph(scope.criteria))
+    the history it covers. ``by_name`` folds the per-mint rows into one per graph name."""
+    return _durations_response(named_durations(operational.durations_by_graph(scope.criteria), by_name))
 
 
 def spend_response(stats: list[SpendStats]) -> AnalyticsSpendResponse:
@@ -657,7 +671,13 @@ def stream_chunk_spend(
 def _outcomes_response(stats: list[OutcomeStats]) -> AnalyticsOutcomesResponse:
     return AnalyticsOutcomesResponse(
         outcomes=[
-            AnalyticsOutcomeView(node_id=s.node_id, choice_counts=s.choice_counts, attempt_failures=s.attempt_failures)
+            AnalyticsOutcomeView(
+                node_id=s.node_id,
+                choice_counts=s.choice_counts,
+                attempt_failures=s.attempt_failures,
+                graph_name=s.graph_name,
+                node_name=s.node_name,
+            )
             for s in stats
         ]
     )
@@ -672,9 +692,12 @@ def _outcomes_response(stats: list[OutcomeStats]) -> AnalyticsOutcomesResponse:
 def outcomes_by_node(
     operational: FromDishka[IReadOperationalAnalytics],
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
+    by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsOutcomesResponse:
     """Judged-choice distribution and attempt-failure counts grouped by node —
     a judged failure edge and a retry-consuming attempt failure reported separately,
     never blended into one rate. A delivery kick-back (``chunk_bounces``) counts as
-    neither. Complete history unless filtered, so the read's cost grows with the history it covers."""
-    return _outcomes_response(operational.outcomes_by_node(scope.criteria))
+    neither. Complete history unless filtered, so the read's cost grows with the history it covers.
+    ``by_name`` folds the per-mint rows into one per ``<graph_name>/<node_name>``."""
+    stats = operational.outcomes_by_node(scope.criteria)
+    return _outcomes_response(fold_outcomes_by_name(stats) if by_name else stats)

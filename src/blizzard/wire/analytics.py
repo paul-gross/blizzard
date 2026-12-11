@@ -67,15 +67,21 @@ class AnalyticsCountsResponse(BaseModel):
     counts: list[AnalyticsCountView]
 
 
-class AnalyticsDurationView(BaseModel):
+class AnalyticsDurationView(WireModel):
     """One grouping key's step-duration rollup — ``key`` is a node id or a graph id. A duration
     is hub-observed wall-clock time, not runner-measured, so time a step spends parked counts
-    toward it. Provenance filters: see ``docs/deployment/analytics.md``."""
+    toward it. Provenance filters: see ``docs/deployment/analytics.md``. ``graph_name`` and
+    ``node_name`` name what the row sums, null where the id no longer resolves and ``node_name``
+    always null on a graph row. Under ``by_name`` the row rolls up every minted id sharing the name,
+    ``key`` is ``<graph_name>/<node_name>`` for a node and ``graph_name`` for a graph, and
+    ``avg_seconds`` is the summed seconds over the summed steps."""
 
     key: str
     completed_steps: int
     total_seconds: float
     avg_seconds: float
+    graph_name: str | None = None
+    node_name: str | None = None
 
 
 class AnalyticsDurationsResponse(BaseModel):
@@ -139,15 +145,19 @@ class AnalyticsChunkSpendResponse(BaseModel):
     next_cursor: str | None
 
 
-class AnalyticsOutcomeView(BaseModel):
+class AnalyticsOutcomeView(WireModel):
     """One node's judged-choice distribution and attempt-failure count, kept separate: a judged
     failure is a choice, while an attempt failure is an attempt ended by a strictly newer lease.
     A still-open final attempt counts as neither, nor does a kick-back. The two counts' differing
-    time windows are in ``docs/deployment/analytics.md``."""
+    time windows are in ``docs/deployment/analytics.md``. ``graph_name`` and ``node_name`` name the
+    node and its graph, null where the node id no longer resolves. Under ``by_name`` the row sums
+    every minted id sharing the name pair, and ``node_id`` is ``<graph_name>/<node_name>``."""
 
     node_id: str
     choice_counts: dict[str, int]
     attempt_failures: int
+    graph_name: str | None = None
+    node_name: str | None = None
 
 
 class AnalyticsOutcomesResponse(BaseModel):

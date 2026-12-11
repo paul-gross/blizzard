@@ -1,7 +1,8 @@
 import { expect, test, RUNNER_VERSION } from '../../harness/fixtures';
 
 // The analytics operational-datasets routes over a real hub: durations, spend (by node and by model), and outcomes each
-// reflect a real completed step over the packaged default graph's own entry node. The routes read tenant-wide
+// reflect a real completed step over the packaged default graph's own entry node, each row naming its graph and node,
+// and `by_name` folds the rows under those names. The routes read tenant-wide
 // aggregates, so the test owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
 
@@ -76,4 +77,33 @@ test('test_the_three_datasets_reflect_a_real_completed_step_over_a_live_hub', as
   const outcomesByNode = Object.fromEntries(outcomes.body.outcomes.map((row: { node_id: string }) => [row.node_id, row]));
   expect(outcomesByNode[nodeId].choice_counts).toEqual({ 'already-done': 1 });
   expect(outcomesByNode[nodeId].attempt_failures).toBe(0);
+
+  // Every row names its graph and node; `by_name` keys the one node's row by that name pair.
+  const graphName: string = byNode[nodeId].graph_name;
+  expect(graphName).toEqual(expect.any(String));
+  expect(byNode[nodeId].node_name).toBe('triage');
+  expect(outcomesByNode[nodeId]).toMatchObject({ graph_name: graphName, node_name: 'triage' });
+  const byGraph = await api.get('/api/analytics/durations/graphs');
+  expect(byGraph.body.durations.map((row: { graph_name: string; node_name: string | null }) => [row.graph_name, row.node_name])).toEqual([
+    [graphName, null],
+  ]);
+
+  const foldedDurations = await api.get('/api/analytics/durations/nodes', { params: { by_name: 'true' } });
+  expect(foldedDurations.status).toBe(200);
+  expect(foldedDurations.body.durations).toEqual([
+    expect.objectContaining({ key: `${graphName}/triage`, completed_steps: 1, graph_name: graphName, node_name: 'triage' }),
+  ]);
+  const foldedGraphs = await api.get('/api/analytics/durations/graphs', { params: { by_name: 'true' } });
+  expect(foldedGraphs.body.durations.map((row: { key: string }) => row.key)).toEqual([graphName]);
+  const foldedOutcomes = await api.get('/api/analytics/outcomes/nodes', { params: { by_name: 'true' } });
+  expect(foldedOutcomes.status).toBe(200);
+  expect(foldedOutcomes.body.outcomes).toEqual([
+    {
+      node_id: `${graphName}/triage`,
+      choice_counts: { 'already-done': 1 },
+      attempt_failures: 0,
+      graph_name: graphName,
+      node_name: 'triage',
+    },
+  ]);
 });

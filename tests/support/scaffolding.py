@@ -2908,10 +2908,13 @@ def seed_graph(conn: sa.Connection, graph_id: str, *, at: datetime) -> None:
     conn.execute(sa.insert(_GRAPHS).values(_stamp_as_stored(conn, _GRAPHS, values)))
 
 
-def mint_graph(engine: Engine, graph_id: str, *, name: str, nodes: dict[str, str], at: datetime) -> None:
+def mint_graph(
+    engine: Engine, graph_id: str, *, name: str, nodes: dict[str, str], at: datetime, tenant: TenantId | None = None
+) -> None:
     """Mint one graph with real, named nodes through the graph store's own write path —
-    ``nodes`` maps node id to node name, the first being the entry. ``seed_graph`` writes no
-    ``graph_nodes``, so a test that needs names to resolve mints through here."""
+    ``nodes`` maps node id to node name, the first being the entry — in ``tenant``, the store's
+    only one when ``None``. ``seed_graph`` writes no ``graph_nodes``, so a test that needs names
+    to resolve mints through here."""
     node_rows = [
         Node(
             node_id=node_id,
@@ -2931,7 +2934,8 @@ def mint_graph(engine: Engine, graph_id: str, *, name: str, nodes: dict[str, str
     graph = Graph(
         graph_id=graph_id, name=name, entry_node_id=node_rows[0].node_id, nodes=node_rows, edges=[], created_at=at
     )
-    GraphStore(hub_store_connections(engine)).mint(graph, definition_yaml="", at=at)
+    connections = hub_store_connections(engine) if tenant is None else scoped_connections(engine, tenant)
+    GraphStore(connections).mint(graph, definition_yaml="", at=at)
 
 
 def seed_chunk(

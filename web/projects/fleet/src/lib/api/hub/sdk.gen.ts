@@ -213,7 +213,7 @@ export const countsBySkillApiAnalyticsCountsSkillsGet = <ThrowOnError extends bo
  *
  * The same rollup grouped by the graph the step happened in — the transition's
  * own ``graph_id``, never the chunk's current pin. Complete history unless filtered, so the read's cost grows with
- * the history it covers.
+ * the history it covers. ``by_name`` folds the per-mint rows into one per graph name.
  */
 export const durationsByGraphApiAnalyticsDurationsGraphsGet = <ThrowOnError extends boolean = false>(options?: Options<DurationsByGraphApiAnalyticsDurationsGraphsGetData, ThrowOnError>): RequestResult<DurationsByGraphApiAnalyticsDurationsGraphsGetResponses, DurationsByGraphApiAnalyticsDurationsGraphsGetErrors, ThrowOnError> => (options?.client ?? client).get<DurationsByGraphApiAnalyticsDurationsGraphsGetResponses, DurationsByGraphApiAnalyticsDurationsGraphsGetErrors, ThrowOnError>({ url: '/api/analytics/durations/graphs', ...options });
 
@@ -222,7 +222,8 @@ export const durationsByGraphApiAnalyticsDurationsGraphsGet = <ThrowOnError exte
  *
  * Completed-step duration rollups grouped by node — see
  * ``AnalyticsDurationView`` for the wall-clock semantics. Complete history unless filtered, so the read's cost
- * grows with the history it covers.
+ * grows with the history it covers. ``by_name`` folds the per-mint rows into one per
+ * ``<graph_name>/<node_name>``.
  */
 export const durationsByNodeApiAnalyticsDurationsNodesGet = <ThrowOnError extends boolean = false>(options?: Options<DurationsByNodeApiAnalyticsDurationsNodesGetData, ThrowOnError>): RequestResult<DurationsByNodeApiAnalyticsDurationsNodesGetResponses, DurationsByNodeApiAnalyticsDurationsNodesGetErrors, ThrowOnError> => (options?.client ?? client).get<DurationsByNodeApiAnalyticsDurationsNodesGetResponses, DurationsByNodeApiAnalyticsDurationsNodesGetErrors, ThrowOnError>({ url: '/api/analytics/durations/nodes', ...options });
 
@@ -252,6 +253,7 @@ export const streamEventsApiAnalyticsEventsNdjsonGet = <ThrowOnError extends boo
  * a judged failure edge and a retry-consuming attempt failure reported separately,
  * never blended into one rate. A delivery kick-back (``chunk_bounces``) counts as
  * neither. Complete history unless filtered, so the read's cost grows with the history it covers.
+ * ``by_name`` folds the per-mint rows into one per ``<graph_name>/<node_name>``.
  */
 export const outcomesByNodeApiAnalyticsOutcomesNodesGet = <ThrowOnError extends boolean = false>(options?: Options<OutcomesByNodeApiAnalyticsOutcomesNodesGetData, ThrowOnError>): RequestResult<OutcomesByNodeApiAnalyticsOutcomesNodesGetResponses, OutcomesByNodeApiAnalyticsOutcomesNodesGetErrors, ThrowOnError> => (options?.client ?? client).get<OutcomesByNodeApiAnalyticsOutcomesNodesGetResponses, OutcomesByNodeApiAnalyticsOutcomesNodesGetErrors, ThrowOnError>({ url: '/api/analytics/outcomes/nodes', ...options });
 

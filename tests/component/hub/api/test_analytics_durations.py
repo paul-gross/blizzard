@@ -165,7 +165,14 @@ def test_durations_by_node_rolls_up_a_completed_step(tmp_path: Path) -> None:
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 30.0, "avg_seconds": 30.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 30.0,
+            "avg_seconds": 30.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -182,7 +189,14 @@ def test_durations_by_node_averages_across_two_completed_steps(tmp_path: Path) -
     resp = hub.client.get("/api/analytics/durations/nodes", headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 2, "total_seconds": 30.0, "avg_seconds": 15.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 2,
+            "total_seconds": 30.0,
+            "avg_seconds": 15.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -196,7 +210,14 @@ def test_durations_by_graph_groups_on_the_transitions_own_graph_id(tmp_path: Pat
     resp = hub.client.get("/api/analytics/durations/graphs", headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": graph_id, "completed_steps": 1, "total_seconds": 5.0, "avg_seconds": 5.0}
+        {
+            "key": graph_id,
+            "completed_steps": 1,
+            "total_seconds": 5.0,
+            "avg_seconds": 5.0,
+            "graph_name": "default-delivery",
+            "node_name": None,
+        }
     ]
 
 
@@ -226,7 +247,14 @@ def test_a_duplicate_lease_row_does_not_fan_out_the_join(tmp_path: Path) -> None
     resp = hub.client.get("/api/analytics/durations/nodes", headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 30.0, "avg_seconds": 30.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 30.0,
+            "avg_seconds": 30.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -257,7 +285,14 @@ def test_a_hub_executed_steps_own_exit_transition_carries_no_duration(tmp_path: 
     resp = hub.client.get("/api/analytics/durations/nodes", headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 30.0, "avg_seconds": 30.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 30.0,
+            "avg_seconds": 30.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -303,12 +338,16 @@ def test_two_transitions_sharing_one_epoch_chain_their_intervals(tmp_path: Path)
         "completed_steps": 1,
         "total_seconds": 10.0,
         "avg_seconds": 10.0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
     }
     assert by_node[nodes["approve"]] == {
         "key": nodes["approve"],
         "completed_steps": 1,
         "total_seconds": 100.0,
         "avg_seconds": 100.0,
+        "graph_name": "default-delivery",
+        "node_name": "approve",
     }
 
 
@@ -360,6 +399,8 @@ def test_the_time_range_filter_does_not_break_a_chained_epoch(tmp_path: Path) ->
         "completed_steps": 1,
         "total_seconds": 100.0,
         "avg_seconds": 100.0,
+        "graph_name": "default-delivery",
+        "node_name": "approve",
     }
 
 
@@ -372,7 +413,14 @@ def test_durations_honor_the_graph_id_filter(tmp_path: Path) -> None:
 
     resp = hub.client.get("/api/analytics/durations/nodes", params={"graph_id": graph_id}, headers=cookie(token))
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 1.0,
+            "avg_seconds": 1.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
     resp_other = hub.client.get(
@@ -423,14 +471,28 @@ def test_a_migrated_chunks_post_migration_graph_never_leaks_into_a_pre_migration
 
     resp_a = hub.client.get("/api/analytics/durations/nodes", params={"graph_id": graph_id}, headers=cookie(token))
     assert resp_a.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 1.0,
+            "avg_seconds": 1.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
     resp_b = hub.client.get(
         "/api/analytics/durations/nodes", params={"graph_id": other_graph_id}, headers=cookie(token)
     )
     assert resp_b.json()["durations"] == [
-        {"key": other_nodes["triage"], "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0}
+        {
+            "key": other_nodes["triage"],
+            "completed_steps": 1,
+            "total_seconds": 1.0,
+            "avg_seconds": 1.0,
+            "graph_name": "durations-fixture-other",
+            "node_name": "triage",
+        }
     ]
 
 
@@ -448,7 +510,14 @@ def test_durations_honor_the_source_filter(tmp_path: Path) -> None:
     resp = hub.client.get("/api/analytics/durations/nodes", params={"source": "other"}, headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 1.0,
+            "avg_seconds": 1.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]
 
 
@@ -467,5 +536,12 @@ def test_durations_honor_the_time_range_filter(tmp_path: Path) -> None:
     resp = hub.client.get("/api/analytics/durations/nodes", params={"since": before_second}, headers=cookie(token))
 
     assert resp.json()["durations"] == [
-        {"key": nodes["build"], "completed_steps": 1, "total_seconds": 1.0, "avg_seconds": 1.0}
+        {
+            "key": nodes["build"],
+            "completed_steps": 1,
+            "total_seconds": 1.0,
+            "avg_seconds": 1.0,
+            "graph_name": "default-delivery",
+            "node_name": "build",
+        }
     ]

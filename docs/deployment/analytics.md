@@ -88,8 +88,8 @@ and their cost grows with history; `counts/files?limit=N` is the one read that b
   parked-gate versus delayed-flush directions.
 - Per-node and per-graph groupings return one envelope with no cursor; `node_id` and `graph_id` are per-graph-version
   ids, so the envelope-size ceiling grows with every mint while the received size does not — only keys with activity are
-  emitted. Each node row names its graph and node and each graph row its graph, so a reader sees what an id is without a
-  second lookup; the names are null where an id no longer resolves.
+  emitted. Each node row of durations, spend and outcomes names its graph and node and each graph row its graph, so a
+  reader sees what an id is without a second lookup; the names are null where an id no longer resolves.
 
 ## Export costs
 
@@ -119,9 +119,13 @@ A chunk that is not a routine run 404s, the same refusal `blizzard runner garden
 credential in its child environment either, is a pure client of the runner's local API authorized by the spawn-injected
 lease identity, and shares [openapi/runner.openapi.json](../../openapi/runner.openapi.json) as its endpoint-shape home.
 
-The node and graph verbs also take `--by-name` (the `by_name` query param, on the operator routes too). Ids split across
-mints, so one node's use is spread over a row per mint; the flag folds them into one row per name. A node's `key` is
-`<graph_name>/<node_name>`, since node names repeat across graphs, and a graph's is its `graph_name`; a row with no
+The node and graph verbs also take `--by-name` (the `by_name` query param, on the operator routes too), and so does
+`blizzard hub analytics summary` for `counts-nodes`, `spend-nodes`, `spend-graphs`, `durations-nodes`,
+`durations-graphs` and `outcomes-nodes`; any other dataset refuses it. Ids split across mints, so one node's use is
+spread over a row per mint; the flag folds them into one row per name. A node's `key` is `<graph_name>/<node_name>`,
+since node names repeat across graphs, and a graph's is its `graph_name`; an outcome row's `node_id` takes the same
+`<graph_name>/<node_name>` form. A folded duration's `avg_seconds` is its summed seconds over its summed steps, never an
+average of the per-mint averages, and a folded outcome sums each choice and the attempt failures. A row with no
 resolvable name passes through under its id. A new runner against an older hub gets per-id rows with null names, since
 the hub ignores the param; an older runner against a newer hub never sends it and drops the names.
 

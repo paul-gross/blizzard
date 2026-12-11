@@ -187,9 +187,27 @@ def test_outcomes_count_only_attempts_with_a_matching_usage_fact(tmp_path: Path)
         absent: dict[str, Any] = {"choice_counts": {}, "attempt_failures": 0}
         return next((r for r in rows if r["node_id"] == build), absent)
 
-    assert outcome() == {"node_id": build, "choice_counts": {"pass": 3, "fail": 1}, "attempt_failures": 1}
-    assert outcome(model="m-a") == {"node_id": build, "choice_counts": {"pass": 1, "fail": 1}, "attempt_failures": 1}
-    assert outcome(model="m-b") == {"node_id": build, "choice_counts": {"pass": 1, "fail": 1}, "attempt_failures": 0}
+    assert outcome() == {
+        "node_id": build,
+        "choice_counts": {"pass": 3, "fail": 1},
+        "attempt_failures": 1,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(model="m-a") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 1,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(model="m-b") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
     assert outcome(harness_id="opencode") == {"choice_counts": {}, "attempt_failures": 0}
 
 
@@ -206,7 +224,15 @@ def test_a_failed_attempts_node_is_still_inferred_from_a_non_matching_epochs_mov
 
     rows = _get(hub, token, "outcomes/nodes", model="m-e")["outcomes"]
 
-    assert rows == [{"node_id": nodes["review"], "choice_counts": {}, "attempt_failures": 1}]
+    assert rows == [
+        {
+            "node_id": nodes["review"],
+            "choice_counts": {},
+            "attempt_failures": 1,
+            "graph_name": "default-delivery",
+            "node_name": "review",
+        }
+    ]
 
 
 @pytest.mark.parametrize("path", ["spend/models", "spend/nodes", "spend/graphs"])
@@ -250,6 +276,18 @@ def test_outcomes_by_effort_count_only_attempts_with_a_fact_at_it(tmp_path: Path
         absent: dict[str, Any] = {"choice_counts": {}, "attempt_failures": 0}
         return next((r for r in rows if r["node_id"] == build), absent)
 
-    assert outcome(effort="high") == {"node_id": build, "choice_counts": {"pass": 1, "fail": 1}, "attempt_failures": 0}
-    assert outcome(effort="medium") == {"node_id": build, "choice_counts": {"fail": 1}, "attempt_failures": 0}
+    assert outcome(effort="high") == {
+        "node_id": build,
+        "choice_counts": {"pass": 1, "fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
+    assert outcome(effort="medium") == {
+        "node_id": build,
+        "choice_counts": {"fail": 1},
+        "attempt_failures": 0,
+        "graph_name": "default-delivery",
+        "node_name": "build",
+    }
     assert outcome(effort="low") == {"choice_counts": {}, "attempt_failures": 0}

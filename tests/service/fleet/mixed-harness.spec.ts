@@ -96,6 +96,19 @@ test.describe('mixed harness', () => {
     const spawn = events.find((event) => event.node_id === state.nodeIds['opencode-review'] && event.kind === 'agent_spawn');
     expect(skill).toMatchObject({ subject: 'wf-mixed-review', harness_id: 'claude_code', effort: 'medium', model: buildModel });
     expect(spawn).toMatchObject({ subject: 'mixed-harness-reviewer', harness_id: 'opencode', effort: 'high', model: reviewModel });
+    // Each usage fact records the effort its own invocation launched at, so each node is found by its own effort alone.
+    for (const [effort, found, other] of [['medium', 'build', 'opencode-review'], ['high', 'opencode-review', 'build']] as const) {
+      const spend = await api.get('/api/analytics/spend/nodes', { params: { effort } });
+      expect(spend.status).toBe(200);
+      const spendKeys = (spend.body.spend as { key: string }[]).map((row) => row.key);
+      expect(spendKeys).toContain(state.nodeIds[found]);
+      expect(spendKeys).not.toContain(state.nodeIds[other]);
+      const outcomes = await api.get('/api/analytics/outcomes/nodes', { params: { effort } });
+      expect(outcomes.status).toBe(200);
+      const outcomeKeys = (outcomes.body.outcomes as { node_id: string }[]).map((row) => row.node_id);
+      expect(outcomeKeys).toContain(state.nodeIds[found]);
+      expect(outcomeKeys).not.toContain(state.nodeIds[other]);
+    }
   });
 });
 

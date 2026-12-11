@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.domain.observability.analytics.naming import group_by_name
 
 
 @domain_model
@@ -89,13 +90,11 @@ def fold_counts_by_name(rows: list[KeyedCount]) -> list[KeyedCount]:
     """Fold node-keyed rows minted apart into one row per ``(graph_name, node_name)``,
     keyed ``<graph_name>/<node_name>`` and ordered like the store's own: count descending,
     key ascending. A row whose names are unresolved passes through under its id key."""
-    folded: dict[tuple[str | None, str | None, str], int] = {}
-    for row in rows:
-        named = row.graph_name is not None and row.node_name is not None
-        key = f"{row.graph_name}/{row.node_name}" if named else row.key
-        ident = (row.graph_name, row.node_name, key) if named else (None, None, key)
-        folded[ident] = folded.get(ident, 0) + row.count
-    out = [KeyedCount(key=k, count=n, graph_name=g, node_name=nn) for (g, nn, k), n in folded.items()]
+    groups = group_by_name(rows, lambda r: (r.key, r.graph_name, r.node_name))
+    out = [
+        KeyedCount(key=k, count=sum(r.count for r in members), graph_name=g, node_name=n)
+        for (g, n, k), members in groups.items()
+    ]
     return sorted(out, key=lambda r: (-r.count, r.key))
 
 

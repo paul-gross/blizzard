@@ -947,6 +947,18 @@
               "type": "boolean"
             },
             {
+              "help": "Fold the rows of every version of a graph into one row per graph name, or per graph and node name (the node and graph datasets only).",
+              "hidden": false,
+              "kind": "option",
+              "name": "by_name",
+              "opts": [
+                "--by-name"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",

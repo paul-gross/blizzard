@@ -35,7 +35,7 @@ with (repo_root() / "openapi/hub.openapi.json").open() as _f:
 #: buffered-route params (cursor/limit) are compared separately from the filter set.
 _PAGINATION_PARAMS = {"cursor", "limit"}
 
-#: The roll-up toggle the node and graph routes declare; the operator summary does not offer it.
+#: The roll-up toggle the node and graph routes declare; the table's ``by_name`` flag says which datasets take it.
 _ROLLUP_PARAMS = {"by_name"}
 
 #: The project lens every analytics route declares: the summary verb sends it for every dataset through its own
@@ -68,7 +68,9 @@ def _invoke(bound: Bound, *args: str) -> Result:
 
 def test_the_applicability_table_matches_the_openapi_declared_params() -> None:
     for dataset, spec in DATASETS.items():
-        declared = {p["name"] for p in _OPENAPI["paths"][spec.path]["get"]["parameters"]} - _ROLLUP_PARAMS
+        declared = {p["name"] for p in _OPENAPI["paths"][spec.path]["get"]["parameters"]}
+        assert (declared & _ROLLUP_PARAMS == _ROLLUP_PARAMS) == spec.by_name, dataset
+        declared -= _ROLLUP_PARAMS
         assert declared >= _LENS_PARAMS, dataset
         table_filters = spec.filters
         assert table_filters == declared - _PAGINATION_PARAMS - _LENS_PARAMS, dataset

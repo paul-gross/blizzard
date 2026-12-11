@@ -12,6 +12,7 @@ import pytest
 from blizzard.hub.domain.chunk.model import UsageTotal
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.observability.analytics.operational import (
+    DurationStats,
     JudgedChoiceCount,
     LeaseEpoch,
     MigrationMovement,
@@ -20,6 +21,8 @@ from blizzard.hub.domain.observability.analytics.operational import (
     SpendStats,
     StepDuration,
     TransitionMovement,
+    fold_durations_by_name,
+    fold_outcomes_by_name,
     fold_spend_by_name,
     fold_step_durations,
     group_judged_choices,
@@ -589,4 +592,64 @@ def test_counts_fold_sums_and_orders_by_count_then_key() -> None:
         ("bas/build", 5, "bas", "build"),
         ("nd_4", 5, None, None),
         ("cas/build", 1, "cas", "build"),
+    ]
+
+
+def _durations(
+    key: str, steps: int, seconds: float, graph: str | None = None, node: str | None = None
+) -> DurationStats:
+    return DurationStats(key, steps, seconds, seconds / steps, graph_name=graph, node_name=node)
+
+
+def test_duration_fold_averages_the_summed_seconds_over_the_summed_steps() -> None:
+    """Uneven step counts: 1 step of 10s and 3 steps totalling 90s give 100/4 = 25s, where an
+    average of the two rows' averages (10s and 30s) would give 20s."""
+    rows = [_durations("nd_1", 1, 10.0, "adv", "review"), _durations("nd_2", 3, 90.0, "adv", "review")]
+
+    [row] = fold_durations_by_name(rows)
+
+    assert (row.key, row.completed_steps, row.total_seconds) == ("adv/review", 4, 100.0)
+    assert row.avg_seconds == pytest.approx(25.0)
+    assert (row.graph_name, row.node_name) == ("adv", "review")
+
+
+def test_duration_fold_keeps_a_node_name_of_two_graphs_apart_and_an_unresolved_id_on_its_own_row() -> None:
+    rows = [
+        _durations("nd_1", 1, 4.0, "adv", "review"),
+        _durations("nd_2", 2, 6.0, "bas", "review"),
+        _durations("nd_gone", 1, 8.0),
+    ]
+
+    folded = fold_durations_by_name(rows)
+
+    assert [(r.key, r.completed_steps, r.graph_name, r.node_name) for r in folded] == [
+        ("adv/review", 1, "adv", "review"),
+        ("bas/review", 2, "bas", "review"),
+        ("nd_gone", 1, None, None),
+    ]
+
+
+def test_duration_fold_folds_graph_rows_by_graph_name() -> None:
+    rows = [_durations("gr_1", 1, 2.0, "adv"), _durations("gr_2", 3, 18.0, "adv")]
+
+    [row] = fold_durations_by_name(rows)
+
+    assert (row.key, row.completed_steps, row.node_name) == ("adv", 4, None)
+    assert row.avg_seconds == pytest.approx(5.0)
+
+
+def test_outcome_fold_sums_each_choice_and_the_attempt_failures_under_the_name_path() -> None:
+    rows = [
+        OutcomeStats("nd_1", {"pass": 2, "fail": 1}, 1, graph_name="adv", node_name="review"),
+        OutcomeStats("nd_2", {"pass": 3, "rework": 4}, 2, graph_name="adv", node_name="review"),
+        OutcomeStats("nd_3", {"pass": 5}, 0, graph_name="bas", node_name="review"),
+        OutcomeStats("nd_gone", {}, 6),
+    ]
+
+    folded = fold_outcomes_by_name(rows)
+
+    assert folded == [
+        OutcomeStats("adv/review", {"pass": 5, "fail": 1, "rework": 4}, 3, graph_name="adv", node_name="review"),
+        OutcomeStats("bas/review", {"pass": 5}, 0, graph_name="bas", node_name="review"),
+        OutcomeStats("nd_gone", {}, 6),
     ]

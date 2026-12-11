@@ -64,6 +64,8 @@ def _executed_statements() -> dict[str, ClauseElement]:
         "chunks_graph_stmt": m.chunks_graph_stmt(_STMTS, _CRITERIA),
         "candidate_graph_ids_stmt": m.candidate_graph_ids_stmt(_STMTS, _CRITERIA),
         "graph_entry_nodes_stmt": m.graph_entry_nodes_stmt(_STMTS, _CRITERIA),
+        "node_names_stmt": m.node_names_stmt(_STMTS, ["nd_1", "nd_2"]),
+        "graph_names_stmt": m.graph_names_stmt(_STMTS, ["gr_1", "gr_2"]),
     }
 
 
@@ -116,9 +118,9 @@ def test_the_compile_sweep_reaches_every_statement_the_store_can_execute() -> No
         for node in ast.walk(source)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "execute"
     ]
-    # 2 durations (rows, lease min — review round 4: no separate group-existence
-    # probe) + 4 spend + outcomes' own 8-query fan-out — one `.execute()` site each.
-    assert len(executed) == 14
+    # 2 durations (rows, lease min — no separate group-existence probe) + 4 spend + outcomes'
+    # own 8-query fan-out + the 2 name lookups — one `.execute()` site each.
+    assert len(executed) == 16
     for arg in executed:
         built_by_a_builder = (
             isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id.endswith("_stmt")
