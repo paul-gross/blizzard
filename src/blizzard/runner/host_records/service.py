@@ -113,3 +113,17 @@ class HostRecordServices:
 
     def __getitem__(self, kind: RecordKind) -> HostRecordService:
         return self.by_kind[kind]
+
+
+@dataclass(frozen=True)
+class WorkspaceRecordService:
+    """The workspace kind's service, keyed apart from the subscription kind's."""
+
+    service: HostRecordService
+
+
+@dataclass(frozen=True)
+class SubscriptionRecordService:
+    """The subscription kind's service, keyed apart from the workspace kind's."""
+
+    service: HostRecordService

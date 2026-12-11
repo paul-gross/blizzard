@@ -31,7 +31,7 @@ from blizzard.runner.host_records.ports import (
     IReadHostSubscriptionRecords,
     IReadHostWorkspaceRecords,
 )
-from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
+from blizzard.runner.host_records.service import HostRecordService, SubscriptionRecordService, WorkspaceRecordService
 from blizzard.runner.hosting.model import API
 from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
@@ -178,13 +178,13 @@ def get_workspace(
 def create_workspace(
     body: HostWorkspaceCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[WorkspaceRecordService],
 ) -> HostWorkspaceView | JSONResponse:
     """Create a workspace record at revision 1, judged as the host file's ``[[workspace]]`` is at boot."""
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.id, sets, actor=session.username, door=API),
-        records[RecordKind.WORKSPACE],
+        records.service,
         workspace_view,
     )
 
@@ -195,7 +195,7 @@ def edit_workspace(
     workspace_id: str,
     body: HostWorkspacePatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[WorkspaceRecordService],
     if_match: Annotated[str | None, Header()] = None,
 ) -> HostWorkspaceView | JSONResponse:
     """Sparse-merge ``body`` into the workspace at its ``If-Match`` revision; a retired one stays retired."""
@@ -209,7 +209,7 @@ def edit_workspace(
             actor=session.username,
             door=API,
         ),
-        records[RecordKind.WORKSPACE],
+        records.service,
         workspace_view,
     )
 
@@ -219,12 +219,12 @@ def edit_workspace(
 def retire_workspace(
     workspace_id: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[WorkspaceRecordService],
 ) -> HostWorkspaceView | JSONResponse:
     """Retire the workspace; of a retired one, writes nothing."""
     return record_write(
         lambda service: service.retire(service.held(workspace_id), actor=session.username, door=API),
-        records[RecordKind.WORKSPACE],
+        records.service,
         workspace_view,
     )
 
@@ -234,12 +234,12 @@ def retire_workspace(
 def enable_workspace(
     workspace_id: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[WorkspaceRecordService],
 ) -> HostWorkspaceView | JSONResponse:
     """Reverse the workspace's retirement; of an enabled one, writes nothing."""
     return record_write(
         lambda service: service.enable(service.held(workspace_id), actor=session.username, door=API),
-        records[RecordKind.WORKSPACE],
+        records.service,
         workspace_view,
     )
 
@@ -299,7 +299,7 @@ def _subscription_view(
 def create_subscription(
     body: HostSubscriptionCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[SubscriptionRecordService],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
@@ -307,7 +307,7 @@ def create_subscription(
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.slug, sets, actor=session.username, door=API),
-        records[RecordKind.SUBSCRIPTION],
+        records.service,
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -318,7 +318,7 @@ def edit_subscription(
     slug: str,
     body: HostSubscriptionPatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[SubscriptionRecordService],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
     if_match: Annotated[str | None, Header()] = None,
@@ -329,7 +329,7 @@ def edit_subscription(
         lambda service: service.edit(
             service.held(slug), sets, unsets, if_match=_revision(if_match), actor=session.username, door=API
         ),
-        records[RecordKind.SUBSCRIPTION],
+        records.service,
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -339,14 +339,14 @@ def edit_subscription(
 def retire_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[SubscriptionRecordService],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Retire the subscription; of a retired one, writes nothing. Its samples and usage-limit marks stay."""
     return record_write(
         lambda service: service.retire(service.held(slug), actor=session.username, door=API),
-        records[RecordKind.SUBSCRIPTION],
+        records.service,
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -356,14 +356,14 @@ def retire_subscription(
 def enable_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    records: FromDishka[HostRecordServices],
+    records: FromDishka[SubscriptionRecordService],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Reverse the subscription's retirement; of an enabled one, writes nothing."""
     return record_write(
         lambda service: service.enable(service.held(slug), actor=session.username, door=API),
-        records[RecordKind.SUBSCRIPTION],
+        records.service,
         lambda record: _subscription_view(usage, runners, record),
     )
 
