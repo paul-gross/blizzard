@@ -17,7 +17,7 @@
       <div class="rows" data-testid="events-rows">
         @for (ev of events(); track ev.id) {
           <div class="ev" data-testid="events-row" [attr.data-severity]="severityText(ev.severity)">
-            <a class="hit" [routerLink]="['/events', ev.id] | appLink: { severity: severity(), runner: runner(), chunk: chunk(), at: ev.recordedAt, kind: ev.kind, eventChunk: ev.chunkId, fingerprint: fingerprint(ev) }"
+            <a class="hit" [routerLink]="['/events', ev.id] | appLink: { severity: severity(), runner: runner(), chunk: chunk(), at: ev.recordedAt, kind: ev.kind, eventChunk: ev.chunkId }"
               [attr.aria-label]="'Open event ' + ev.kind + ', ' + severityText(ev.severity)" data-testid="events-open"></a>
             <div class="card-main">
               <span class="card-layout">

@@ -8,7 +8,6 @@ import { page } from 'vitest/browser';
 
 import { EventsPage } from './events-page';
 import { EventDetailPage } from './event-detail-page';
-import { eventFingerprint, findEvent } from './event-detail.model';
 import { eventLogEntry } from './event-log.builders';
 import { HUB_PROJECT_FILTER } from '../core/project-filter';
 
@@ -60,7 +59,7 @@ class RoutedEventsShell {}
 const scrolls = (el: Element) => getComputedStyle(el).overflowY === 'auto' && el.scrollHeight > el.clientHeight;
 
 describe('events feed scroll shell sweep (web:shell-sweep)', () => {
-  it('opens a filtered projected event by its native fingerprint across feed shifts and refuses replacements', async () => {
+  it('opens a filtered projected event by its stored id and refuses a replacement under a stale link', async () => {
     const original = eventView({
       id: -1, recorded_at: '2026-07-16T00:00:00Z', kind: 'needs-human', severity: 'critical',
       runner_id: 'rn_01', chunk_id: 'ch_01', message: 'Original escalation', detail: { a: 1, b: 2 },
@@ -92,17 +91,13 @@ describe('events feed scroll shell sweep (web:shell-sweep)', () => {
       document.body.appendChild(root);
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/p/blizzard/events?severity=critical&runner=rn_01&chunk=ch_01');
-      // The row renders before its asynchronously computed fingerprint is ready.
-      await pumpUntil(fixture, () => {
-        const link = element.querySelector<HTMLAnchorElement>('[data-testid="events-open"]');
-        return !!link && /^[a-f0-9]{64}$/.test(new URL(link.href).searchParams.get('fingerprint') ?? '');
-      });
+      await pumpUntil(fixture, () => !!element.querySelector('[data-testid="events-open"]'));
 
       const link = root.querySelector<HTMLAnchorElement>('[data-testid="events-open"]')!;
       expect(link).not.toBeNull();
       const href = new URL(link.href);
       expect(href.pathname).toBe('/p/blizzard/events/-1');
-      expect(href.searchParams.get('fingerprint')).toMatch(/^[a-f0-9]{64}$/);
+      expect(href.searchParams.has('fingerprint')).toBe(false);
       expect(stub.forRoute('/api/events', 'GET').some((request) => {
         const params = new URLSearchParams(request.search);
         return params.get('severity') === 'critical' && params.get('runner_id') === 'rn_01' &&
@@ -113,13 +108,13 @@ describe('events feed scroll shell sweep (web:shell-sweep)', () => {
       await pumpUntil(fixture, () => !!element.querySelector('[data-testid="event-detail"]'));
       expect(root.querySelector('[data-testid="event-detail"]')?.textContent).toContain('Original escalation');
 
-      // A newly projected event shifts the synthetic id; retain the immutable payload.
-      events = [{ ...original, id: -5, runner_name: 'Shifted runner', detail: { b: 2, a: 1 } }];
+      // The escalation's id is stable, so a runner rename still resolves it; a different escalation under the
+      // link's id, at, kind and chunk's mismatch shows the not-found state.
+      events = [{ ...original, runner_name: 'Shifted runner' }];
       await client.invalidateQueries({ queryKey: ['hub', 'events'] });
       await pumpUntil(fixture, () =>
         !!element.querySelector('[data-testid="event-detail-runner"]')?.textContent?.includes('Shifted runner'));
       expect(router.url).toContain('/events/-1');
-      expect(root.querySelector('[data-testid="event-detail"]')?.textContent).toContain('Original escalation');
 
       events = [{ ...original, id: -5, message: 'Replacement escalation' }];
       await client.invalidateQueries({ queryKey: ['hub', 'events'] });
@@ -140,17 +135,6 @@ describe('events feed scroll shell sweep (web:shell-sweep)', () => {
       client.clear();
       stub.restore();
     }
-  });
-  it('uses native SHA-256 to reject a replacement projected event', async () => {
-    const original = eventLogEntry({ id: -1, kind: 'needs-human', recordedAt: '2026-07-16T00:00:00Z',
-      chunkId: 'ch_1', message: 'original', detail: { a: 1, b: 2 } });
-    const fingerprint = await eventFingerprint(original);
-    expect(fingerprint).toMatch(/^[a-f0-9]{64}$/);
-    const resolve = (event: typeof original) =>
-      findEvent([event], '-1', original.recordedAt, original.kind, original.chunkId, fingerprint);
-    expect(await resolve({ ...original, id: -5, detail: { b: 2, a: 1 } })).not.toBeNull();
-    expect(await resolve({ ...original, id: -5, message: 'replacement' })).toBeNull();
-    expect(await resolve({ ...original, id: -5, detail: { a: 2, b: 2 } })).toBeNull();
   });
   for (const width of [1280, 390]) {
     it(`scrolls the rows list, and only it, to the last event at ${width}px`, async () => {

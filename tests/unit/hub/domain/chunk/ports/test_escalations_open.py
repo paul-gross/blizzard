@@ -28,7 +28,9 @@ def _escalated() -> ChunkFacts:
         leases=[LeaseFact(epoch=1, minted_at=_at(0))],
         routes_created=[RouteCreatedFact(created_at=_at(0))],
         escalations=[
-            EscalationFact(epoch=1, recorded_at=_at(2), takeover_command="cd a && resume", cause="stuck", detail="d")
+            EscalationFact(
+                epoch=1, recorded_at=_at(2), takeover_command="cd a && resume", cause="stuck", detail="d", id=9
+            )
         ],
     )
 
@@ -36,7 +38,8 @@ def _escalated() -> ChunkFacts:
 def test_an_open_escalation_carries_its_command_cause_and_detail() -> None:
     (only,) = open_escalations(["ch_a"], {"ch_a": _escalated()})
 
-    assert (only.chunk_id, only.recorded_at, only.takeover_command, only.cause, only.detail) == (
+    assert (only.escalation_id, only.chunk_id, only.recorded_at, only.takeover_command, only.cause, only.detail) == (
+        9,
         "ch_a",
         _at(2),
         "cd a && resume",

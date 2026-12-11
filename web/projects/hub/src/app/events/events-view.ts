@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppLink } from 'fleet/shell';
 
@@ -8,7 +8,6 @@ import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup, open
 import { KitAsyncState, type KitAsyncStateValue, KitGlyph, type KitGlyphName, KitSkeleton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
-import { eventFingerprints } from './event-detail.model';
 import { EVENT_SEVERITIES, type EventLogEntry, type EventSeverity } from './event-log.domain';
 
 /** Each severity's chip label; a severity this build does not know reads raw. */
@@ -57,14 +56,6 @@ const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], KitGlyphName
 export class EventsView {
   /** The event feed to render, in the order given (server-sorted). */
   readonly events = input.required<readonly EventLogEntry[]>();
-  private readonly identities = resource({
-    params: () => this.events(),
-    loader: ({ params }) => eventFingerprints(params),
-  });
-  protected fingerprint(event: EventLogEntry): string | null {
-    return this.identities.value()?.get(event) ?? null;
-  }
-
   /** Each runner's host name by runner id — a runner the map omits shows no host. */
   readonly runnerHosts = input<ReadonlyMap<string, string>>(new Map());
   /** The hosts and the runners each lists — what a runner's Fleet link resolves against. */

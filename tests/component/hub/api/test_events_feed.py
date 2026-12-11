@@ -161,6 +161,41 @@ def test_events_feed_unifies_open_escalations_filtered_and_ordered(tmp_path: Pat
     assert len(_events(hub, limit=1)) == 1
 
 
+def test_a_projected_escalation_keeps_its_id_when_another_escalation_closes(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    store = chunk_stores(hub.engine, hub.clock)
+    t0 = hub.clock.now()
+    with hub.engine.begin() as conn:
+        seed_graph(conn, "gr_1", at=t0)
+        for cid in ("ch_a", "ch_b"):
+            seed_chunk(conn, cid, graph_id="gr_1", at=t0)
+    for sec, cid in enumerate(("ch_a", "ch_b"), start=1):
+        with chunk_unit(hub_store_connections(hub.engine), cid) as unit:
+            store.escalations.record_escalation(
+                cid,
+                epoch=1,
+                takeover_command="",
+                at=t0 + timedelta(seconds=sec),
+                admission=EpochAdmission.AT_OR_ABOVE,
+                terminal=False,
+                cause=None,
+                detail=None,
+                transaction=unit,
+            )
+
+    def ids() -> dict[object, object]:
+        return {e["chunk_id"]: e["id"] for e in _events(hub)}
+
+    before = ids()
+    assert set(before) == {"ch_a", "ch_b"}
+    assert all(isinstance(i, int) and i < 0 for i in before.values())
+    assert len(set(before.values())) == 2
+
+    # ch_b's escalation is superseded by a later lease mint; ch_a's is the one left open.
+    seed_lease(hub.engine, "ch_b", epoch=2, runner_id="r1", at=t0 + timedelta(seconds=5))
+    assert ids() == {"ch_a": before["ch_a"]}
+
+
 def test_events_feed_cap_keeps_the_newest_rows(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     store = chunk_stores(hub.engine, hub.clock)
