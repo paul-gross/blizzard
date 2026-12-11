@@ -35,7 +35,9 @@ from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundl
 from blizzard.runner.host_layout import HostLayout, HostLock
 from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
 from blizzard.runner.store import schema as runner_schema
+from tests.support.config_inputs import load_host_config
 from tests.support.host_files import load_runner_config
+from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.runner_init_fakes import init_runner
 from tests.support.uds_listener import OK_REPLY, serve_on
@@ -676,7 +678,7 @@ def test_runner_host_without_a_token_names_both_ways_to_get_one(
     runner = init_runner()
     root = tmp_path / "runner"
     assert runner.invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
-    (root / ".env").unlink()
+    drop_sealed_tokens(load_host_config(root).db_url)
 
     def build(*args: Any, **kwargs: Any) -> runner_composition.HostProcess:
         return runner_composition.build_host_process(*args, **kwargs)

@@ -53,6 +53,7 @@ from tests.support.composed_host import build_host_process, host_runners, runner
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -587,11 +588,11 @@ def test_open_leases_are_counted_against_the_one_runner_count(tmp_path: Path) ->
 def test_live_capacity_reduction_keeps_existing_holds_and_resumes_claiming(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, _NOW)
     )
@@ -638,11 +639,11 @@ def test_live_capacity_reduction_keeps_existing_holds_and_resumes_claiming(
 
 
 def test_live_budget_edit_gates_claims_at_the_next_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 1\n")
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, _NOW)
     )
@@ -691,7 +692,6 @@ def test_stepper_live_budget_and_queue_policy_survive_hub_outage(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, during_tick: bool
 ) -> None:
     """The actual pass snapshot drives FILL, including an edit while that pass is in progress."""
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(
         tmp_path,
@@ -700,6 +700,7 @@ def test_stepper_live_budget_and_queue_policy_survive_hub_outage(
     )
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, _NOW)
     )

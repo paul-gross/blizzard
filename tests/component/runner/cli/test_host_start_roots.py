@@ -15,7 +15,7 @@ from blizzard.cli.main import blizzard
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.runner.cli import runtime as runner_runtime
 from blizzard.runner.composition import HostProcess, build_host_process
-from blizzard.runner.config import ENV_TICK_SECONDS, RunnerConfig
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.store import wiring as store_wiring
 from tests.support.runner_init_fakes import init_runner
 
@@ -74,12 +74,10 @@ def test_the_seed_roots_engine_is_disposed_before_the_hosted_roots_is_built(
     assert events[: events.index("hosted root")] == ["engine built", "engine disposed"]
 
 
-def test_a_start_seeds_the_deprecated_tick_variable_and_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(ENV_TICK_SECONDS, "7")
+def test_a_start_reads_no_tick_variable_and_warns_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BZ_RUNNER_TICK_SECONDS", "7")
 
     _, output = _started_host(tmp_path, monkeypatch)
 
-    assert (
-        f"warning: {ENV_TICK_SECONDS} is deprecated; seeded as tick_seconds = 7.0 because neither the store nor the "
-        "host file states one — unset it"
-    ) in output
+    assert "BZ_RUNNER_TICK_SECONDS" not in output
+    assert "warning:" not in output

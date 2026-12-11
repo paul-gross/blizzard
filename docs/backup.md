@@ -104,6 +104,6 @@ supplies the key, which then belongs in your own secret management. Stop the hos
 
 The store also holds which runners are the host's — each runner added, through the API, the CLI or the host file, and
 each retired — so a host file restored without its store does not say which runners the host serves. Back up the store
-and the host file together. A `runners/<name>/` directory in the host directory is deprecated: only `runner ingest`
-still writes one, for the path files a moved runner's `[[runner]]` reads, so back it up with the directory while a
-`[[runner]]` points into it.
+and the host file together. `runner ingest` copies the path files a moved runner's `[[runner]]` reads under
+`ingested/<runner-id>/` in the host directory, so back that up with the directory while a `[[runner]]` points into it,
+as you would an older host's `runners/<name>/`.

@@ -36,7 +36,7 @@ from blizzard.foundation.operator_sessions.internal.session_file import SessionF
 from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.store.migrations import (
     MigrationConnectionError,
@@ -103,7 +103,6 @@ from blizzard.runner.host_seeding import (
     HostSettingsSeeder,
     RunnerSettingsStoreFactory,
     SeedRefused,
-    source_words,
 )
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import (
@@ -131,7 +130,6 @@ from blizzard.runner.hub.bootstrap import (
     IStoreSetAside,
     JoinedRunner,
     RunnerBootstrap,
-    TokenNotWritten,
     refuse_tokenless,
     refuse_unplaced,
 )
@@ -169,7 +167,6 @@ from blizzard.runner.hub.sealed_tokens import (
     token_set_command,
     unreadable_token,
 )
-from blizzard.runner.hub.token_seed import RUNNER_SEEDED
 from blizzard.runner.leases.record import IReadLeaseRecordRepository
 from blizzard.runner.lifecycle.identity_check import (
     ForeignStoreKind,
@@ -340,11 +337,12 @@ def init(
     Holding none, the host is added at the hub under your `blizzard hub login` session when you hold one, in the
     tenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is
     written to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token
-    written to DIRECTORY/.env as BZ_HUB_TOKEN_<NAME> and its id to its `[[runner]]`; a runner whose token the hub
-    knows is kept when it stands under the host. A held token in another tenant than --tenant names stops: neither
-    a host nor a runner moves between tenants. A fresh host serves the projects --project names, else `default`. A
-    directory a pre-host runner left behind is refused, naming graduation, unless --allow-readd sets its store
-    aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the cwd."""
+    sealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is
+    kept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held
+    token in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh
+    host serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,
+    naming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the
+    cwd."""
     named = projects or None
     door = Door.of(ctx)
     clock = CliCollaborators.of(ctx).wall_clock
@@ -402,6 +400,7 @@ def _init(
     store = _RuntimeStore(config, directories, clock)
     for entry in config.runners:
         _refuse_tokenless(config, entry, store, rerun)
+    _ready_to_seal(config, clock)
     with collaborators.host_clients(config.hub_url) as host_clients:
         host = register_host(config, collaborators, host_clients, store, rerun, clock)
         for entry in config.runners:
@@ -468,10 +467,10 @@ def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rer
     adopt: list[str] = []
     for entry in config.runners:
         token = held_runner_token(config, entry, clock)
-        if not token.value:
+        if token is None:
             continue
         try:
-            with collaborators.identity_for(config.hub_url, token.value) as (identity, _admin):
+            with collaborators.identity_for(config.hub_url, token) as (identity, _admin):
                 answer = identity.identity()
         except HubClientError:
             continue
@@ -557,11 +556,20 @@ def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -
             return f"the hub at {hub} could not settle the tenant to add this host in: {exc.detail}"
 
 
+def _ready_to_seal(config: HostConfig, clock: IClock) -> None:
+    """Resolve the host's sealing key, minting it when the host holds none, so a key that cannot seal refuses
+    ``init`` before any runner is added at the hub."""
+    with (
+        _store_root(config, clock, {"tokens": HubTokens}) as opened,
+        click_exception_on(ConfigError),
+    ):
+        cast(HubTokens, opened["tokens"]).ready_to_seal()
+
+
 def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeStore, rerun: _Rerun) -> None:
     """Stop before reaching the hub when ``entry`` holds no token and init would add another runner in place of
     the one it may not replace."""
-    token = held_runner_token(config, entry, store.clock)
-    held = _held(token)
+    held = held_runner_token(config, entry, store.clock)
     try:
         refuse_tokenless(
             held,
@@ -570,8 +578,7 @@ def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeSto
             allow_readd=rerun.allow_readd,
         )
     except BootstrapStopped as exc:
-        joining, token_file = _joining_of(config, entry, token)
-        raise click.ClickException(_stopped(exc, joining, token_file, rerun)) from exc
+        raise click.ClickException(_stopped(exc, _joining_of(config, entry), rerun)) from exc
 
 
 def _join_runner(
@@ -583,14 +590,14 @@ def _join_runner(
     rerun: _Rerun,
     clock: IClock,
 ) -> None:
-    """Join ``entry``'s runner to the hub under the host, then write its id into the host file and its identity
-    row into the store."""
-    token = held_runner_token(config, entry, clock)
-    with collaborators.join_with(config.hub_url, token.value) as (identity, _admin):
+    """Join ``entry``'s runner to the hub under the host, then write its identity row, its hosting and an added
+    runner's sealed token into the store, then its id into the host file."""
+    held = held_runner_token(config, entry, clock)
+    with collaborators.join_with(config.hub_url, held or "") as (identity, _admin):
         joined = _join_hub(
             config,
             entry,
-            token,
+            held,
             identity,
             HostRunnerAdmin(host.client),
             store.for_runner(entry),
@@ -598,17 +605,28 @@ def _join_runner(
             clock,
             host=host.joined,
         )
-    # The token is written before the id, and the id before the identity row: a crash between any two is completed
-    # by running init again, which keeps the runner the token names and, under --allow-readd, writes the id it
-    # left stale. A configured id differing from the joined runner's reaches here only by a re-add.
+    # The identity row, its hosting and an added runner's sealed token land in one transaction, so a scaffold joined
+    # on a hosting store is never judged stray. They land before the id: a crash between the two is completed by
+    # running init again, which finds the sealed token through the runner the store names, keeps that runner, and
+    # writes the id — a stale one only under --allow-readd. A configured id differing from the joined runner's
+    # reaches here only by a re-add.
+    now = clock.now()
+    try:
+        with _store_root(config, clock, {"admissions": RunnerAdmissions, "tokens": HubTokens}) as opened:
+            tokens = cast(HubTokens, opened["tokens"])
+            sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
+            admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
+            admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed)
+    except ConfigError as exc:
+        if not joined.added:
+            raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(
+            f"{exc}; the hub added runner {joined.runner_id} but its token was not sealed here — retire it with "
+            f"`blizzard hub runner retire {joined.runner_id} --hub-url {config.hub_url}`, then re-run `{rerun.again()}`"
+        ) from exc
     if entry.id != joined.runner_id:
         with click_exception_on(ConfigError):
             write_runner_id(config.layout, entry.name, joined.runner_id, strict=config.strict)
-    # The identity row and its hosting land together, so a scaffold joined on a hosting store is never judged stray.
-    now = clock.now()
-    with _store_root(config, clock, {"admissions": RunnerAdmissions}) as opened:
-        admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
-        admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now))
 
 
 def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunner, clock: IClock) -> None:
@@ -621,7 +639,7 @@ def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunn
     if verdict is None:
         return
     held = f"runner {entry.name}'s token belongs to runner {joined.runner_id}"
-    unwritten = "No token, host-file id or identity row was written"
+    unwritten = "No host-file id or identity row was written"
     if verdict.kind is ForeignStoreKind.MIXED:
         raise click.ClickException(
             f"{held}, but the store here names runners {', '.join(verdict.named)}, and "
@@ -690,13 +708,7 @@ class _RuntimeStore:
         """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures
         beside ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit,
         since no runner is bound to a view yet."""
-        siblings = {e.id for e in self.config.runners if sibling_of is not None and e.name != sibling_of.name}
-        # A runner the store hosts beside the file, or holds retired, is the host's own as a sibling's is: a scaffold
-        # joins beside an API-added runner.
-        roster = _stored_roster(self.config, self.clock)
-        siblings |= roster.through_a_door() if sibling_of is not None else frozenset()
-        named = [runner_id for runner_id in roster.named if runner_id not in siblings]
-        return named[0] if named else None
+        return _store_named_runner(self.config, self.clock, sibling_of=sibling_of)
 
     def is_set_aside(self) -> bool:
         return self._set_aside
@@ -736,27 +748,39 @@ class _RunnerStoreView:
         self.store.set_aside()
 
 
+def _store_named_runner(config: HostConfig, clock: IClock, *, sibling_of: RunnerEntry | None = None) -> str | None:
+    """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures beside
+    ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit, since no
+    runner is bound to a view yet."""
+    siblings = {e.id for e in config.runners if sibling_of is not None and e.name != sibling_of.name}
+    # A runner the store hosts beside the file, or holds retired, is the host's own as a sibling's is: a scaffold
+    # joins beside an API-added runner.
+    roster = _stored_roster(config, clock)
+    siblings |= roster.through_a_door() if sibling_of is not None else frozenset()
+    named = [runner_id for runner_id in roster.named if runner_id not in siblings]
+    return named[0] if named else None
+
+
 @dto
 @dataclass(frozen=True)
 class _Joining:
-    """What ``init`` joins: the host's directory and hub, the runner's name and the variable its token is held in."""
+    """What ``init`` joins: the host's directory and hub, and the runner's name."""
 
     root: Path
     hub_url: str
     name: str
-    token_env: str
-    #: Where the held token resolved from, in words; ``None`` when ``.env`` supplied it or none is held.
-    overridden_by: str | None
     #: The host the runner joins under; ``None`` before the host is registered.
     host_id: str | None = None
-    #: Whether the held token is the host store's sealed row, which only ``runner token set`` replaces.
-    from_store: bool = False
+
+    def token_set(self) -> str:
+        """The verb that seals this runner's token, as an operator types it."""
+        return token_set_command(self.name)
 
 
 def _join_hub(
     config: HostConfig,
     entry: RunnerEntry,
-    token: ResolvedToken,
+    held: str | None,
     identity: ITokenIdentityReader,
     admin: IRunnerAdder,
     store: IRunnerStoreAside,
@@ -765,26 +789,21 @@ def _join_hub(
     *,
     host: JoinedHost,
 ) -> JoinedRunner:
-    """Keep the runner the held token names when ``host`` holds it, or add one and write its token; any stop exits
-    non-zero with nothing added."""
-    joining, token_file = _joining_of(config, entry, token, host_id=host.record.host_id)
+    """Keep the runner the ``held`` token names when ``host`` holds it, or add one; any stop exits non-zero with
+    nothing added."""
+    joining = _joining_of(config, entry, host_id=host.record.host_id)
     hub = config.hub_url
     try:
-        joined = RunnerBootstrap(identity, admin, token_file, store).join(
+        joined = RunnerBootstrap(identity, admin, store).join(
             entry.name,
-            held=_held(token),
+            held=held,
             allow_readd=rerun.allow_readd,
             tenant_id=rerun.tenant_id,
             projects=rerun.projects,
             configured_id=entry.id,
         )
     except BootstrapStopped as exc:
-        raise click.ClickException(_stopped(exc, joining, token_file, rerun)) from exc
-    except TokenNotWritten as exc:
-        raise click.ClickException(
-            f"{exc}; retire it with `blizzard hub runner retire {exc.runner_id} --hub-url {hub}`, then re-run "
-            f"`{rerun.again()}`"
-        ) from exc
+        raise click.ClickException(_stopped(exc, joining, rerun)) from exc
     except RunnerAddRefused as exc:
         raise click.ClickException(_add_refused(exc, hub, rerun)) from exc
     except HubClientError as exc:
@@ -796,39 +815,26 @@ def _join_hub(
         try:
             refuse_unplaced(joined, tuple(held.runner_id for held in host.record.runners))
         except BootstrapStopped as exc:
-            raise click.ClickException(_stopped(exc, joining, token_file, rerun)) from exc
+            raise click.ClickException(_stopped(exc, joining, rerun)) from exc
     tenant = _in_tenant(joined.tenant_id, joined.tenant_name)
     if joined.added:
         click.echo(
-            f"added runner {joined.runner_name} ({joined.runner_id}) at {hub}{tenant}; its token is in "
-            f"{token_file.path}"
+            f"added runner {joined.runner_name} ({joined.runner_id}) at {hub}{tenant}; its token is sealed in the "
+            "host store"
         )
         return joined
     click.echo(f"runner {joined.runner_name} ({joined.runner_id}){tenant} keeps its token for {hub}")
-    _restrict(token_file)
     return joined
 
 
 def _held(token: ResolvedToken) -> HeldToken | None:
-    """The token ``token`` resolves to, as joining holds it, or ``None`` when it resolves to none."""
+    """The host token ``token`` resolves to, as joining holds it, or ``None`` when it resolves to none."""
     return HeldToken(token.value, from_process_env=token.source is not TokenSource.DOTENV) if token.value else None
 
 
-def _joining_of(
-    config: HostConfig, entry: RunnerEntry, token: ResolvedToken, *, host_id: str | None = None
-) -> tuple[_Joining, HubTokenFile]:
-    """What ``init`` joins for ``entry``, and the ``.env`` file its token is written to."""
-    token_env = hub_token_variable(entry.name)
-    joining = _Joining(
-        root=config.root,
-        hub_url=config.hub_url,
-        name=entry.name,
-        token_env=token_env,
-        overridden_by=None if token.source is TokenSource.DOTENV else source_words(token, token_env, entry.name),
-        host_id=host_id,
-        from_store=token.source is TokenSource.STORE,
-    )
-    return joining, HubTokenFile.of(config.root, token_env)
+def _joining_of(config: HostConfig, entry: RunnerEntry, *, host_id: str | None = None) -> _Joining:
+    """What ``init`` joins for ``entry``."""
+    return _Joining(root=config.root, hub_url=config.hub_url, name=entry.name, host_id=host_id)
 
 
 def _in_tenant(tenant_id: str | None, tenant_name: str | None) -> str:
@@ -852,29 +858,22 @@ def _restrict(token_file: HubTokenFile) -> None:
         restricted = token_file.restrict()
     except OSError as exc:
         click.echo(
-            f"warning: other accounts may read {token_file.path}, which holds this runner's hub token, and init "
+            f"warning: other accounts may read {token_file.path}, which holds this host's hub token, and init "
             f"could not make it owner-only ({exc.strerror}); run `chmod 600 {token_file.path}` as its owner"
         )
         return
     if restricted:
-        click.echo(f"made {token_file.path} owner-only (0600): it holds this runner's hub token")
+        click.echo(f"made {token_file.path} owner-only (0600): it holds this host's hub token")
 
 
-def _stopped(exc: BootstrapStopped, joining: _Joining, token_file: HubTokenFile, rerun: _Rerun) -> str:
-    hub, runner_id, token_env = joining.hub_url, exc.runner_id or "<id>", joining.token_env
-    place = (
-        f"replace it where init found it ({joining.overridden_by}), which overrides {token_file.path}"
-        if joining.overridden_by is not None
-        else (
-            f"put it in {token_file.path} as {token_env} (read only when the host store holds no token for the runner; "
-            f"otherwise set it with `blizzard runner token set --runner {joining.name}`)"
-        )
-    )
+def _stopped(exc: BootstrapStopped, joining: _Joining, rerun: _Rerun) -> str:
+    hub, runner_id = joining.hub_url, exc.runner_id or "<id>"
+    place = f"set it with {joining.token_set()}"
     match exc.stop:
         case BootstrapStop.UNKNOWN_TOKEN:
             return (
-                f"the hub at {hub} does not know this runner's token, so nothing was added and {token_file.path} "
-                f"is unchanged. If that hub's data was deliberately reset, re-run `{rerun.readding()}` "
+                f"the hub at {hub} does not know this runner's token, so nothing was added and its sealed token is "
+                f"unchanged. If that hub's data was deliberately reset, re-run `{rerun.readding()}` "
                 f"to add the runner again; otherwise check that {hub} is this runner's hub"
             )
         case BootstrapStop.REVOKED_TOKEN:
@@ -895,36 +894,24 @@ def _stopped(exc: BootstrapStopped, joining: _Joining, token_file: HubTokenFile,
         case BootstrapStop.STORE_NAMES_A_RUNNER:
             return (
                 f"this runner holds no token, but its store belongs to runner {runner_id}, so nothing was added: "
-                f"put that runner's token in {token_file.path} as {token_env}, or — if it is gone for good — "
-                f"re-run `{rerun.readding()}` to set its store aside and add a new runner, or clear "
-                f"the store with `{reset_command(joining.root)}`"
-            )
-        case BootstrapStop.TOKEN_OVERRIDDEN if joining.from_store:
-            return (
-                f"the hub at {hub} does not know the token sealed in the host store, which init never replaces, so "
-                f"nothing was added: set the runner's new token with `blizzard runner token set --runner "
-                f"{joining.name}` and re-run `{rerun.again()}`"
-            )
-        case BootstrapStop.TOKEN_OVERRIDDEN:
-            return (
-                f"the hub at {hub} does not know the token {joining.overridden_by} carries, and a replacement in "
-                f"{token_file.path} would go unread while it is set, so nothing was added: remove it there "
-                f"and re-run `{rerun.again()}`"
+                f"set {runner_id} as runner {joining.name}'s `id` in the host file and its token with "
+                f"{joining.token_set()}, or — if it is gone for good — re-run `{rerun.readding()}` to set its store "
+                f"aside and add a new runner, or clear the store with `{reset_command(joining.root)}`"
             )
         case BootstrapStop.ANOTHER_TENANT:
-            return _another_tenant(exc.held, joining, token_file, rerun)
+            return _another_tenant(exc.held, rerun)
         case BootstrapStop.ANOTHER_RUNNER:
             assert exc.held is not None, "the another-runner stop carries the held token's runner"
             return (
                 f"runner {joining.name} is configured as {runner_id}, but its token belongs to runner "
                 f"{exc.held.runner_id}; restore the token of {runner_id} (or correct the `id` in the host file), or "
-                "add a new runner in its place with --allow-readd. No token, host-file id or identity row was written"
+                "add a new runner in its place with --allow-readd. No host-file id or identity row was written"
             )
         case BootstrapStop.TOKENLESS_CONFIGURED:
             return (
                 f"runner {joining.name} is configured as {runner_id} but holds no token, so init would add another "
-                f"runner in its place; restore its token, or re-run `{rerun.readding()}` to set its store aside and "
-                "add a new one"
+                f"runner in its place; restore its token with {joining.token_set()}, or re-run "
+                f"`{rerun.readding()}` to set its store aside and add a new one"
             )
         case BootstrapStop.NOT_UNDER_HOST:
             return (
@@ -943,18 +930,15 @@ def _stopped(exc: BootstrapStopped, joining: _Joining, token_file: HubTokenFile,
             )
 
 
-def _another_tenant(held: TokenIdentity | None, joining: _Joining, token_file: HubTokenFile, rerun: _Rerun) -> str:
+def _another_tenant(held: TokenIdentity | None, rerun: _Rerun) -> str:
     """The stop for a held token whose runner serves another tenant than ``--tenant`` names: both
     tenants, and the two ways on — keep that runner, or set up a new one in a fresh directory."""
     assert held is not None, "the another-tenant stop carries the held token's runner"
-    source = (
-        f"the token {joining.overridden_by} carries" if joining.overridden_by else f"the token in {token_file.path}"
-    )
     serves = _in_tenant(held.tenant_id, held.tenant_name).removeprefix(" in ")
     return (
-        f"{source} belongs to runner {held.runner_id}, which serves {serves}, but --tenant names tenant "
-        f"{rerun.tenant_id}, so nothing was added: a runner never moves between tenants. Re-run "
-        f"`{rerun.keeping_the_runner()}` to keep this runner, or set up a new runner in "
+        f"the token sealed in the host store belongs to runner {held.runner_id}, which serves {serves}, but "
+        f"--tenant names tenant {rerun.tenant_id}, so nothing was added: a runner never moves between tenants. "
+        f"Re-run `{rerun.keeping_the_runner()}` to keep this runner, or set up a new runner in "
         f"tenant {rerun.tenant_id} from a fresh directory with "
         f"`blizzard runner init <new-directory> --tenant {rerun.tenant_id}`"
     )
@@ -1099,12 +1083,9 @@ def seed_host(seeder: HostSettingsSeeder) -> HostConfig:
     """Seed the host's record and records through ``seeder``, after the store guard has passed and before any runner
     is built; returns the host configuration they resolve to."""
     try:
-        seeded = seeder.seed()
+        return seeder.seed()
     except SeedRefused as exc:
         raise click.ClickException(f"host: {exc.message}") from exc
-    if seeded.warning is not None:
-        click.echo(f"warning: {seeded.warning}")
-    return seeded.config
 
 
 def seed_runners(
@@ -1117,8 +1098,8 @@ def seed_runners(
     records_seeded: bool = False,
 ) -> tuple[list[BuiltRunner], list[HaltedRunner]]:
     """Host the file's runners through ``file_runners``, then seed and resolve the store's active hosted ones through
-    ``seeder``, after the store guard has passed: each runner's token is imported into the store first, then its
-    settings are seeded, then it is projected over its stored token. Mints the host's key when it holds none. The
+    ``seeder``, after the store guard has passed: each runner's settings are seeded, then it is projected over its
+    stored token. Mints the host's key when it holds none. The
     host's workspaces and subscriptions are seeded first through ``seed`` unless ``records_seeded`` —
     :func:`seed_host` seeded them — so each runner resolves against the host's records."""
     if not records_seeded:
@@ -1126,7 +1107,7 @@ def seed_runners(
         recorded_host_of(reads)
     file_runners.host(click.echo)
     try:
-        projections = seeder.seed(entries.active(), click.echo, RUNNER_SEEDED.reached)
+        projections = seeder.seed(entries.active(), click.echo)
     except SeedRefused as exc:
         raise click.ClickException(exc.message) from exc
     ready: list[BuiltRunner] = []
@@ -1139,19 +1120,22 @@ def seed_runners(
     return ready, halted
 
 
-def held_runner_token(config: HostConfig, entry: RunnerEntry, clock: IClock) -> ResolvedToken:
-    """The token ``entry``'s runner holds: its stored row's, else what its deprecated sources hold. A row that does
-    not open stops the verb, naming the remedy, rather than reading as no token. Never mints the host's key."""
-    if entry.id is not None:
-        stored = _stored_token(config, entry.id, clock)
+def held_runner_token(config: HostConfig, entry: RunnerEntry, clock: IClock) -> str | None:
+    """The token ``entry``'s runner holds sealed in the host store, or ``None`` when it holds none: its configured
+    id's row, else the row of the runner the store names beside its siblings — a join a crash stopped before its id
+    reached the host file. A row that does not open stops the verb, naming the remedy, rather than reading as no
+    token. Never mints the host's key."""
+    candidates = (entry.id, _store_named_runner(config, clock, sibling_of=entry))
+    for runner_id in dict.fromkeys(candidate for candidate in candidates if candidate is not None):
+        stored = _stored_token(config, runner_id, clock)
         if stored.state is StoredTokenState.OPENED:
-            return ResolvedToken(stored.value, TokenSource.STORE)
+            return stored.value
         if stored.state is StoredTokenState.UNREADABLE:
             raise click.ClickException(
-                f"runner {entry.name} ({entry.id}): {unreadable_token(stored.key_id)}; set it again with "
+                f"runner {entry.name} ({runner_id}): {unreadable_token(stored.key_id)}; set it again with "
                 f"{token_set_command(entry.name)}, or supply the key it was sealed under"
             )
-    return config.token_for(entry)
+    return None
 
 
 def _stored_token(config: HostConfig, runner_id: str, clock: IClock) -> StoredToken:
@@ -1330,7 +1314,6 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
             if not any(key.startswith("tools.") for key in stored_keys):
                 problems.append(f"host: {config.tool_profile_conflict}")
         for entry in config.runners:
-            sealed = False
             if entry.id is not None and reads is not None:
                 problem = store_reason(verdict, entry.id) if verdict is not None else None
                 if problem:
@@ -1344,15 +1327,11 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
                 except (SettingsInvalid, ValueError) as exc:
                     problems.append(HaltedRunner(entry.name, entry.id, (str(exc),)).describe())
                     continue
-                # A preview: the row when there is one, otherwise what the seed would import — nothing is written.
                 with click_exception_on(ConfigError):
                     stored = reads.tokens.stored(entry.id)
-                sealed = stored.state is not StoredTokenState.ABSENT
-                if not sealed:
-                    stored = config.token_for(entry).importing()
-                projection = config.project(replace(entry, own=resolved, errors=()), stored, os.environ)
+                projection = config.project(replace(entry, own=resolved, errors=()), stored)
             else:
-                projection = config.project(entry, config.token_for(entry).importing(), os.environ)
+                projection = config.project(entry, StoredToken.absent())
             if isinstance(projection, HaltedRunner):
                 problems.append(projection.describe())
                 continue
@@ -1364,8 +1343,10 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
                 continue
             problem = _resolve_token(collaborators, config.hub_url, projection)
             if problem is None:
-                where = "sealed in the host store" if sealed else "which the next start imports"
-                click.echo(f"runner {projection.config.name} ({projection.id}): its token ({where}) resolves to its id")
+                click.echo(
+                    f"runner {projection.config.name} ({projection.id}): its token (sealed in the host store) "
+                    "resolves to its id"
+                )
             else:
                 problems.append(f"runner {projection.config.name} ({projection.id}): {problem}")
     if problems:

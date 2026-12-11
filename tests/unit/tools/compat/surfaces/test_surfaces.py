@@ -93,6 +93,11 @@ def test_a_new_required_config_key_is_a_finding() -> None:
     ]
 
 
+def test_a_removed_durable_path_whose_prose_opens_deprecated_carries_the_mark() -> None:
+    base = {"daemon": "host", "keys": [], "paths": [{"path": "old", "holds": "deprecated: the old directory"}]}
+    assert _reasons(classify_config(base, _config())) == [("old", "durable path removed", True)]
+
+
 def test_a_removed_durable_path_is_a_finding() -> None:
     assert _reasons(classify_config(_config(paths=("data/x",)), _config())) == [
         ("data/x", "durable path removed", False)

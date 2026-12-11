@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from blizzard.foundation.flags import FlagRegistry
 
-_TOKEN = {"BZ_HUB_TOKEN_RUNNER_LOCAL": "tok"}
+_TOKEN = "tok"
 
 #: One live flag of each scope, and a tombstone.
 _FIXTURE = """

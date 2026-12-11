@@ -66,62 +66,32 @@ def test_add_posts_the_name_and_prints_the_id_and_the_token_once() -> None:
     assert result.output.count("sekrit-token") == 1
 
 
-def test_add_names_the_token_set_verb_and_the_dotenv_variable_for_an_older_host() -> None:
-    bound, _ = _stub("post", _respond(201, _ADDED))
-
-    result = bound.runner.invoke(hub_group, ["runner", "add", "r-claude"], env=ENV)
-
-    assert "`blizzard runner token set --runner r-claude`" in result.output
-    assert ".env instead, as BZ_HUB_TOKEN_R_CLAUDE" in result.output
-
-
-@pytest.mark.parametrize(
-    ("name", "variable"),
-    [("r-chatgpt", "BZ_HUB_TOKEN_R_CHATGPT"), ("Mixed.Case 9", "BZ_HUB_TOKEN_MIXED_CASE_9")],
-)
-def test_add_prints_the_variable_its_runners_name_derives(name: str, variable: str) -> None:
+@pytest.mark.parametrize("name", ["r-claude", "Mixed.Case 9"])
+def test_add_names_only_the_token_set_verb(name: str) -> None:
     bound, _ = _stub("post", _respond(201, {**_ADDED, "runner_name": name}))
 
     result = bound.runner.invoke(hub_group, ["runner", "add", name], env=ENV)
 
-    assert f"as {variable})" in result.output
+    assert result.exit_code == 0, result.output
+    assert f"`blizzard runner token set --runner {name}`" in result.output
+    assert "BZ_HUB_TOKEN" not in result.output
+    assert ".env" not in result.output
 
 
-def test_enroll_prints_the_variable_of_the_name_the_registry_entry_holds() -> None:
-    """The enrollment answers no name, so the line's variable comes from the registry entry the verb reads beside it."""
+def test_enroll_names_only_the_token_set_verb_by_the_runners_id() -> None:
     runner_id = str(_ADDED["runner_id"])
     posted: list[dict[str, Any]] = []
-    read: list[dict[str, Any]] = []
-    bound = bind_stubs(
-        post=_recording(posted, _respond(201, {"runner_id": runner_id, "token": "rotated"})),
-        get=_recording(read, _respond(200, _row(runner_id, "r-chatgpt"))),
-    )
+    bound = bind_stubs(post=_recording(posted, _respond(201, {"runner_id": runner_id, "token": "rotated"})))
 
     result = bound.runner.invoke(hub_group, ["runner", "enroll", runner_id], env=ENV)
 
     assert result.exit_code == 0, result.output
     assert posted[0]["url"] == f"{HUB_URL}/api/runners/{runner_id}/enrollments"
-    assert read[0]["url"] == f"{HUB_URL}/api/runners/{runner_id}"
     # The host's [[runner]] may carry another name after a rename; its id is the one it always declares.
     assert f"`blizzard runner token set --runner {runner_id}`" in result.output
     assert "rotated" in result.output.splitlines()
-    assert "as BZ_HUB_TOKEN_R_CHATGPT)" in result.output
-
-
-def test_enroll_rotates_nothing_when_the_registry_entry_cannot_be_read() -> None:
-    """The name is read before the token is rotated, so a token is never minted that no line shows."""
-    runner_id = str(_ADDED["runner_id"])
-    posted: list[dict[str, Any]] = []
-    bound = bind_stubs(
-        post=_recording(posted, _respond(201, {"runner_id": runner_id, "token": "rotated"})),
-        get=_recording([], _respond(503, {"detail": "unavailable"})),
-    )
-
-    result = bound.runner.invoke(hub_group, ["runner", "enroll", runner_id], env=ENV)
-
-    assert result.exit_code != 0
-    assert posted == []
-    assert "rotated" not in result.output
+    assert "BZ_HUB_TOKEN" not in result.output
+    assert ".env" not in result.output
 
 
 def test_add_under_json_prints_the_raw_body() -> None:

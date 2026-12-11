@@ -87,8 +87,7 @@ To keep a runner added by hand instead, add it from an operator machine:
 blizzard hub runner add runner-local --hub-url https://hub.example.net --tenant <tenant_id>
 ```
 
-Add it as `runner-local`: a fresh `init` scaffolds the runner under that name and looks for the token under the variable
-it derives, so another name's token is not found and init adds a second runner. Rename it afterwards
+Add it as `runner-local`, the name a fresh `init` scaffolds, and rename it afterwards
 ([Point it at the hub](#point-it-at-the-hub)).
 
 `--tenant` is needed only when you belong to several tenants.
@@ -97,30 +96,30 @@ Operator verbs take the hub by URL — `--hub-url` on each call, or `BZ_HUB_URL`
 its tenant by `--tenant` or `BZ_HUB_TENANT`. On a hub with `auth.mode = "oauth"`, `blizzard hub login --hub-url …` comes
 first.
 
-`add` prints the runner's id and, once, its token on a line of its own, then the variable a host directory's `.env`
-takes it under: the runner's name upper-cased with every character outside `A-Z0-9` replaced by `_`, so `runner-local`
-names `BZ_HUB_TOKEN_RUNNER_LOCAL`. A fresh directory has no runner with an id for `blizzard runner token set` to seal
-the token for yet, so put it in the runtime dir's `.env` on the runner machine as the service account, under a umask
-that keeps the file owner-only (`0600`) — the token is the runner's whole credential, so no other account may read it:
+`add` prints the runner's id and, once, its token on a line of its own — the runner's whole credential, which the host
+keeps sealed in its store and never in a file. A fresh directory has no runner with an id for
+`blizzard runner token set` to seal the token for yet, so on the runner machine, as the service account, scaffold the
+runtime dir first: `blizzard-runner init` against an address nothing answers at writes the host file and a migrated
+store and adds nothing. Set the file's `hub_url` to the hub and the `[[runner]]`'s `id` to the runner's id, then pipe
+the token on stdin to `token set`:
 
 ```bash
-sudo -u blizzard mkdir -p /var/lib/blizzard/runner
-sudo -u blizzard sh -c 'umask 077; echo "BZ_HUB_TOKEN_RUNNER_LOCAL=…" >> /var/lib/blizzard/runner/.env'
+sudo -u blizzard blizzard-runner init /var/lib/blizzard/runner --hub http://127.0.0.1:9
+# in /var/lib/blizzard/runner/blizzard-host.toml: hub_url = "https://hub.example.net", and id = "rn_…" on the [[runner]]
+sudo -u blizzard blizzard runner token set --runner runner-local /var/lib/blizzard/runner   # the token, then Ctrl-D
 ```
 
-Then run the same `blizzard-runner init … --hub https://hub.example.net` there: it finds the token, confirms the hub
-knows it, and keeps that runner rather than adding another; a host init adds adopts it. It also makes a `.env` that
-other accounts can read owner-only, or warns when it cannot. The host's first start seals the token in its store, and
-from then on `.env` is no longer read for it: replace the token with `blizzard runner token set`
-([runner-auth.md](./deployment/runner-auth.md#the-hosts-token-store)).
+Then run the same `blizzard-runner init … --hub https://hub.example.net` there: it finds the sealed token, confirms the
+hub knows it, and keeps that runner rather than adding another; a host init adds adopts it. Replace the token later with
+`blizzard runner token set` ([runner-auth.md](./deployment/runner-auth.md#the-hosts-token-store)).
 
 Give the runner its own session-signing secret too, so board sessions survive a restart: generate one with
 `openssl rand -base64 48` and put it in the environment variable the `session_secret_env` key names (default
 `BZ_RUNNER_SESSION_SECRET`) — the unit's `EnvironmentFile` is the natural place, since the daemon reads the runtime
-dir's `.env` only to import a hub token its store does not hold yet. It must be base64 decoding to at least 32 bytes — a
-shorter one fails config load with an error naming the variable. Unset, the runner signs with a fresh random secret each
-start and logs that sessions will not survive a restart. Never share one secret between runners: a cookie minted by one
-would verify on the other.
+dir's `.env` only for the host's token. It must be base64 decoding to at least 32 bytes — a shorter one fails config
+load with an error naming the variable. Unset, the runner signs with a fresh random secret each start and logs that
+sessions will not survive a restart. Never share one secret between runners: a cookie minted by one would verify on the
+other.
 
 Then start the runner with `systemctl enable --now blizzard-runner`, or `systemctl restart blizzard-runner` if the unit
 already runs: the daemon reads its session secret only at start. Back up `data/secret-keys/` in the runtime dir with the

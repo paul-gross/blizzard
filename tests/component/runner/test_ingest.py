@@ -140,6 +140,15 @@ def _seal(root: Path, token: str) -> None:
         assert tokens.seal_if_absent(MOVING_ID, SecretValue(token))
 
 
+def _env_only_source(hosts: TwoHosts) -> None:
+    """The source as a host from before sealed tokens leaves it: the moving runner's token in its ``.env`` alone."""
+    engine = _engine(hosts.there)
+    with engine.begin() as conn:
+        conn.execute(sa.text("DELETE FROM runner_hub_tokens WHERE runner_id = :runner_id"), {"runner_id": MOVING_ID})
+    engine.dispose()
+    HubTokenFile.of(hosts.there, _VARIABLE).write(_TOKEN)
+
+
 def _holds_sealed(root: Path, token: str) -> None:
     """The host at ``root`` holds ``token`` as the moving runner's first sealed row, and no ``.env`` line for it."""
     assert _stored(root) == StoredToken.opened(token, FIRST_REVISION)
@@ -193,8 +202,8 @@ def test_ingest_moves_a_colliding_runner_under_a_new_workspace_id_and_reads_the_
     assert [w.id for w in host.workspaces] == ["workspace-local", _NEW_WORKSPACE]
     added = host.sole_runner(MOVING)
     assert (added.id, [b.workspace for b in added.bindings]) == (MOVING_ID, [_NEW_WORKSPACE])
-    assert isinstance(host.project(added, _stored(hosts.here), {}), BuiltRunner)
-    assert added.own is not None and str(hosts.here / "runners" / MOVING) in str(
+    assert isinstance(host.project(added, _stored(hosts.here)), BuiltRunner)
+    assert added.own is not None and str(hosts.here / "ingested" / MOVING_ID) in str(
         added.own.harness_sections.of("opencode")
     )
     _holds_sealed(hosts.here, _TOKEN)
@@ -403,16 +412,22 @@ def test_ingest_is_refused_for_a_held_environment_a_runner_of_this_host_holds(
     _refuse(fake_init_hub, hosts, "holds environment e1", "--workspace-id", _NEW_WORKSPACE)
 
 
-def test_ingest_is_refused_when_this_hosts_env_holds_a_different_token(
-    tmp_path: Path, fake_init_hub: FakeInitHub
-) -> None:
+def test_ingest_never_consults_this_hosts_env_for_the_runners_token(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
+    """A ``.env`` line here is no token this host holds: the ingest neither refuses over it nor rewrites it."""
     hosts = two_hosts(tmp_path, fake_init_hub)
     HubTokenFile.of(hosts.here, _VARIABLE).write("someone-elses")
-    _refuse(fake_init_hub, hosts, "already holds a different hub token", "--workspace-id", _NEW_WORKSPACE)
+    env_bytes = (hosts.here / ENV_FILENAME).read_bytes()
+
+    result = _ingest(fake_init_hub, hosts, "--workspace-id", _NEW_WORKSPACE)
+
+    assert result.exit_code == 0, result.output
+    assert _stored(hosts.here) == StoredToken.opened(_TOKEN, FIRST_REVISION)
+    assert (hosts.here / ENV_FILENAME).read_bytes() == env_bytes
 
 
 def test_ingest_is_refused_when_the_source_holds_no_token(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
+    _env_only_source(hosts)
     HubTokenFile.of(hosts.there, _VARIABLE).remove()
     _refuse(fake_init_hub, hosts, f"its .env no {_VARIABLE}", "--workspace-id", _NEW_WORKSPACE)
 
@@ -427,7 +442,6 @@ def _key_id(root: Path) -> str:
 
 def test_ingest_reseals_a_sealed_source_token_under_this_hosts_key(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
-    _seal(hosts.there, _TOKEN)
     assert _stored(hosts.there) == StoredToken.opened(_TOKEN, FIRST_REVISION)
     there_key = _key_id(hosts.there)
 
@@ -464,6 +478,7 @@ def test_ingest_hosts_the_runner_here_with_its_rows_and_drops_its_hosting_there(
 
 def test_ingest_seals_an_env_only_source_token_under_this_hosts_key(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
+    _env_only_source(hosts)
     assert _stored(hosts.there) == StoredToken.absent()
 
     result = _ingest(fake_init_hub, hosts, "--workspace-id", _NEW_WORKSPACE)
@@ -477,18 +492,20 @@ def test_ingest_is_refused_when_the_source_token_does_not_open_under_its_key(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
-    _seal(hosts.there, _TOKEN)
     shutil.rmtree(HostLayout(hosts.there).secret_keys_dir)
     check = _unchanged(hosts)
+    keys_here = sorted(p.name for p in HostLayout(hosts.here).secret_keys_dir.iterdir())
 
     _refuse(fake_init_hub, hosts, "runner token set --runner r2", "--workspace-id", _NEW_WORKSPACE)
 
     check()
     here = _engine(hosts.here)
     assert rows(here, "runner_identity", runner_id=MOVING_ID) == []
-    assert rows(here, "runner_hub_tokens") == []
+    assert rows(here, "runner_hub_tokens", runner_id=MOVING_ID) == []
     here.dispose()
-    assert not HostLayout(hosts.here).secret_keys_dir.exists(), "a refused ingest mints no key"
+    assert sorted(p.name for p in HostLayout(hosts.here).secret_keys_dir.iterdir()) == keys_here, (
+        "a refused ingest mints no key"
+    )
 
 
 def test_ingest_is_refused_when_this_hosts_sealed_token_differs(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
@@ -729,8 +746,9 @@ def test_ingest_of_a_directory_that_has_not_graduated_takes_its_runner_and_moves
         r for r in tomllib.loads(HostLayout(hosts.here).config_path.read_text())["runner"] if r["name"] == MOVING
     ]
     assert (declared["agents"], "agents" in declared["projects"][0]) == (2, False)
-    assert declared["harness"]["config_dir"] == str(hosts.here / "runners" / MOVING / "bundle")
-    assert (hosts.here / "runners" / MOVING / "bundle" / "settings.json").exists()
+    assert declared["harness"]["config_dir"] == str(hosts.here / "ingested" / MOVING_ID / "bundle")
+    assert (hosts.here / "ingested" / MOVING_ID / "bundle" / "settings.json").exists()
+    assert not (hosts.here / "runners").exists()
     _holds_sealed(hosts.here, _PRE_HOST_TOKEN)
     assert HubTokenFile.of(legacy, "BZ_HUB_TOKEN").held() == ""
     here = _engine(hosts.here)
@@ -879,6 +897,7 @@ def _downgraded(root: Path, revision: str) -> None:
 
 def test_ingest_removes_a_runner_from_a_source_store_behind_head(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
+    _env_only_source(hosts)
     _downgraded(hosts.there, _PRE_HOST_REVISION)
 
     result = _ingest(fake_init_hub, hosts, "--workspace-id", _NEW_WORKSPACE)

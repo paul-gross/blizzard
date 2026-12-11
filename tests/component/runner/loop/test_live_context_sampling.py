@@ -26,6 +26,7 @@ from tests.support.composed_host import build_host_process, host_runners, runner
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -40,13 +41,13 @@ from tests.support.runner_mint import new_mint
 
 
 def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(
         tmp_path, top=f'db_url = "{url}"', runner="[runner.context]\nwarn_tokens = 500000\nsample_interval_seconds = 60"
     )
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     now = datetime(2026, 8, 11, 9, tzinfo=UTC)
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, now)
@@ -140,11 +141,11 @@ def test_live_chunk_cap_parks_at_completion_boundary(tmp_path: Path, monkeypatch
     from blizzard.runner.node_steps.chunk_state import ChunkSpend, ChunkState
     from blizzard.runner.node_steps.submissions import ApplyReply
 
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     now = datetime(2026, 8, 11, 9, tzinfo=UTC)
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, now)

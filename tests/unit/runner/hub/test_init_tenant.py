@@ -14,7 +14,7 @@ from blizzard.auth_core import Role
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.hub.api.auth_session import TENANT_HEADER as HUB_TENANT_HEADER
 from blizzard.hub.api.me import MeResponse, MeTenant
-from blizzard.runner.hub.bootstrap import BootstrapStop, BootstrapStopped, HeldToken, RunnerBootstrap
+from blizzard.runner.hub.bootstrap import BootstrapStop, BootstrapStopped, RunnerBootstrap
 from blizzard.runner.hub.client import (
     HubClientError,
     IssuedIdentity,
@@ -32,7 +32,8 @@ from tests.support.runner_init_tenant import (
     _BRAVO,  # pyright: ignore[reportPrivateUsage]
 )
 
-_FROM_FILE = HeldToken("t", from_process_env=False)
+#: A runner's held token, sealed in the host store.
+_HELD = "t"
 
 _IN_ALPHA = TokenIdentity(runner_id="rn_1", runner_name="r", tenant_id="ten_alpha", tenant_name="alpha")
 
@@ -77,20 +78,15 @@ class _LoggedAdmin(FakeHubRunnerAdmin):
         return super().add_runner(name, tenant_id=tenant_id, projects=projects)
 
 
-class _Tokens:
-    def write(self, token: str) -> None:
-        pass
-
-
 def _bootstrap(log: _Log, answer: TokenIdentity | TokenRefusal, admin: _LoggedAdmin) -> RunnerBootstrap:
-    return RunnerBootstrap(_LoggedIdentity(answer, log=log), admin, _Tokens(), log)
+    return RunnerBootstrap(_LoggedIdentity(answer, log=log), admin, log)
 
 
 def test_a_held_token_whose_runner_serves_another_tenant_stops_before_anything_is_set_aside_or_added() -> None:
     log = _Log(stored="rn_1")
     admin = _LoggedAdmin(log=log)
     with pytest.raises(BootstrapStopped) as stopped:
-        _bootstrap(log, _IN_ALPHA, admin).join("r", held=_FROM_FILE, allow_readd=True, tenant_id="ten_bravo")
+        _bootstrap(log, _IN_ALPHA, admin).join("r", held=_HELD, allow_readd=True, tenant_id="ten_bravo")
     assert (stopped.value.stop, stopped.value.runner_id, stopped.value.held) == (
         BootstrapStop.ANOTHER_TENANT,
         "rn_1",
@@ -108,7 +104,7 @@ def test_a_held_token_whose_runner_serves_another_tenant_stops_before_anything_i
 def test_a_held_token_in_the_named_tenant_or_from_a_hub_naming_none_is_kept(answer: TokenIdentity) -> None:
     log = _Log(stored="rn_1")
     joined = _bootstrap(log, answer, _LoggedAdmin(log=log)).join(
-        "r", held=_FROM_FILE, allow_readd=False, tenant_id="ten_alpha"
+        "r", held=_HELD, allow_readd=False, tenant_id="ten_alpha"
     )
     assert (joined.runner_id, joined.added, joined.tenant_id) == ("rn_1", False, answer.tenant_id)
     assert log.calls == ["identity"]
@@ -118,7 +114,7 @@ def test_an_unknown_token_is_asked_about_first_then_the_runner_is_added_in_its_h
     log = _Log(stored="rn_old")
     admin = _LoggedAdmin(log=log)
     joined = _bootstrap(log, TokenRefusal(reason=RunnerTokenRefusalReason.UNKNOWN), admin).join(
-        "r", held=_FROM_FILE, allow_readd=True, tenant_id="ten_bravo"
+        "r", held=_HELD, allow_readd=True, tenant_id="ten_bravo"
     )
     assert log.calls == ["identity", "set_aside", "add"]
     assert (joined.added, joined.tenant_id) == (True, "ten_bravo")

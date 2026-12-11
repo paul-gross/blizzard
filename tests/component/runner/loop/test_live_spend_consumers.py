@@ -36,16 +36,17 @@ from tests.support.composed_host import (
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store, record_usage
 
 
 def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
@@ -101,11 +102,11 @@ def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypa
 def test_status_retains_pass_gate_through_pending_and_failed_rebuild(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
@@ -173,11 +174,11 @@ def test_status_retains_pass_gate_through_pending_and_failed_rebuild(
 
 
 def test_live_spend_windows_reach_ceiling_and_budget_consumers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
@@ -240,11 +241,11 @@ def test_live_spend_windows_reach_ceiling_and_budget_consumers(tmp_path: Path, m
 
 
 def test_live_schedule_changes_gate_answer_on_next_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
@@ -285,7 +286,6 @@ def test_live_schedule_changes_gate_answer_on_next_pass(tmp_path: Path, monkeypa
 def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(
         tmp_path,
@@ -294,6 +294,7 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
     )
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )
@@ -357,7 +358,6 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
 
 
 def test_status_judges_the_subscription_the_host_declares_now(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(
         tmp_path,
@@ -366,6 +366,7 @@ def test_status_judges_the_subscription_the_host_declares_now(tmp_path: Path, mo
     )
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )

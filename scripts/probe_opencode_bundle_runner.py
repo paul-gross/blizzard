@@ -220,10 +220,9 @@ def _runtime(root: Path, scratch: Path, env: dict[str, str], proxy_url: str) -> 
     env["XDG_DATA_HOME"] = str(data_home)
     env.update(BZ_RUNNER_DIR=str(root), BLIZZARD_MOCK_HARNESS_FENCE="1")
     env["BZ_HARNESS_BINARY"] = str(Path.cwd().parent / "blizzard-mock/.venv/bin/mock-claude-code")
-    # The disposable runner joins the hub as a runner of its own: init adds it under its own token, never the
-    # standing runner's from the shell exports.
-    for name in [name for name in env if name.startswith("BZ_HUB_TOKEN") or name == "BZ_HOST_TOKEN"]:
-        del env[name]
+    # The disposable host joins the hub as a host of its own: init adds it under its own token, never the standing
+    # host's from the shell exports, and seals its runner's token in the probe's own host store.
+    env.pop("BZ_HOST_TOKEN", None)
     with patch.dict(os.environ, env, clear=True):
         scaffold = HostConfig.scaffold(root, hub_url=env["BZ_HUB_URL"])
     (runner,) = scaffold.runners
@@ -287,8 +286,8 @@ def main() -> None:
         raise RuntimeError(f"disposable runner runtime already exists: {root}")
     root.mkdir()
     base = f"http://127.0.0.1:{args.port}"
-    # The runner presents the token `runner init` adds it with at the env-local hub, never one from this shell.
-    env = {name: value for name, value in os.environ.items() if not name.startswith("BZ_HUB_TOKEN")}
+    # The runner presents the token `runner init` seals for it in the probe's host store.
+    env = dict(os.environ)
     proxy = _guarded_hub(hub_url, args.chunk_id)
     proxy_url = f"http://127.0.0.1:{proxy.server_port}"
     proxy_thread = threading.Thread(target=proxy.serve_forever, name="bundle-probe-hub", daemon=True)

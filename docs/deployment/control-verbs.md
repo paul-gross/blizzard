@@ -233,9 +233,6 @@ the host's settings record, and from then on it is live: change it with
 <seconds> --host`, and every timed driver re-reads it at once rather than
 finishing its current wait ([the host's settings](./runner-settings.md#the-hosts-settings)).
 
-`BZ_RUNNER_TICK_SECONDS` is deprecated. The host seeds it only when neither the store nor the file holds `tick_seconds`,
-and warns at start whenever it is set, saying whether it was seeded or ignored. Set `tick_seconds` instead.
-
 ### Stepping a host
 
 A host started with `loop = "stepped"` in `blizzard-host.toml`, or with `blizzard-runner host --loop stepped` for one

@@ -26,6 +26,7 @@ from tests.support.composed_host import host_runners, open_host, runner_child, r
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import FakeHub, make_store
 
 
@@ -36,11 +37,11 @@ def _binding(project: str) -> str:
 def test_a_live_rename_and_edit_show_in_the_host_list_readiness_and_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', projects=_binding("pr_a"), runner='gates = ["plan"]')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )

@@ -11,8 +11,8 @@ test.use({ coldInit: true });
 // `init --allow-readd` over what a pre-host runner left behind, on a real `blizzard-runner` and a test-owned mock hub: a
 // directory holding a pre-host `data/runner.db` and its token under the unsuffixed variable, with no config beside them.
 // Without the flag `init` refuses, names graduation, and changes nothing; with it the store is set aside, a runner is
-// added at the mock hub, its id lands in the host file and its token under its own variable, and a host then starts over
-// the directory and finds its identity matched at the hub. The store is read only while no host runs.
+// added at the mock hub, its id lands in the host file and its token is sealed in the store, not `.env`, and a host then
+// starts over the directory and finds its identity matched at the hub. The store is read only while no host runs.
 
 const PARENT = '20261029_1000_takeover_entries';
 const PRE_HOST_RUNNER_ID = 'rn_01JX000000000000000000LEFT';
@@ -87,8 +87,7 @@ test('test_init_with_allow_readd_sets_a_pre_host_store_aside_adds_a_runner_and_t
   const added = file.runner[0]!;
   expect(added.id).toMatch(/^rn_/);
   expect(added.id).not.toBe(PRE_HOST_RUNNER_ID);
-  const variable = `BZ_HUB_TOKEN_${added.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
-  expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).toMatch(new RegExp(`^${variable}=.+$`, 'm'));
+  expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).not.toMatch(/^BZ_HUB_TOKEN_/m);
 
   const host = await runnerHosts.create({ runnerDir: dir });
   const runner = host.runners[added.name]!;

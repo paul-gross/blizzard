@@ -37,11 +37,11 @@
 5. With the hub answering, seed the runner's runtime directory as the service account:
    `blizzard-runner init
    /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
-   config names and writes the runner's token to `/var/lib/blizzard/runner/.env`. Against a hub that requires sign-in,
-   first run `blizzard hub
-   runner add runner-local` as an operator — the name a fresh init scaffolds — and put the
-   token it prints in that `.env` as `BZ_HUB_TOKEN_RUNNER_LOCAL=…`, created owner-only (`0600`) as the service account
-   ([remote-runner.md](../remote-runner.md#add)); init then keeps the token
+   config names and seals the runner's token in the host's store. Against a hub that requires sign-in, init adds both
+   under your `blizzard hub login` session; to keep a runner an operator added with
+   `blizzard hub
+   runner add runner-local` instead, seal its token with `blizzard runner token set` before init
+   ([remote-runner.md](../remote-runner.md#add)), and init keeps it
    ([runner-auth.md](./runner-auth.md#adding-a-runner)). Re-running init keeps the runner while the hub still knows the
    token. `init` binds the runner to a workspace named `workspace-local` but declares none: add its `[[workspace]]` to
    `/var/lib/blizzard/runner/blizzard-host.toml` (`id = "workspace-local"`, its `provider`, and its `[[workspace.repo]]`

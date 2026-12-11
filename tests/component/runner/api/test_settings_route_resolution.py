@@ -25,6 +25,7 @@ from tests.support.composed_host import config_of, host_runners, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store
 
@@ -36,8 +37,6 @@ _PROMPT = "/api/host/workspaces/workspace-local/prompt"
 @pytest.fixture
 def two_runners(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
     """A served host root over two runners, each with its own settings record."""
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
-    monkeypatch.setenv("BZ_HUB_TOKEN_SIBLING", "test-token")
     monkeypatch.setenv("BZ_HOST_TOKEN", "host-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\ntick_seconds = 5')
@@ -48,6 +47,7 @@ def two_runners(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Te
         RunnerIdentityStore(make_store(url, runner_id).connections).record_runner_identity(
             RunnerIdentity(runner_id, name, datetime.now(UTC))
         )
+        seal_runner_token(tmp_path, url, runner_id, "test-token")
     config = seed_host(config, {}, clock=SystemClock())
     ready, halted = seed_runners(config, clock=SystemClock())
     assert len(ready) == 2 and not halted

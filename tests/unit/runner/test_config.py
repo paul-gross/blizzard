@@ -29,6 +29,6 @@ def test_settings_values_cover_registry_and_parser_defaults(tmp_path: Path) -> N
 
 def test_settings_values_project_loaded_values(tmp_path: Path) -> None:
     write_minimal_host(tmp_path, runner='[runner.worker]\nshell = "/bin/sh"\n')
-    values = load_host_config(tmp_path).runner_config({}).settings_values()
+    values = load_host_config(tmp_path).runner_config().settings_values()
     assert values["worker.shell"] == "/bin/sh"
     assert values["agents"] == 0

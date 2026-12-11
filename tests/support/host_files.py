@@ -26,9 +26,9 @@ from blizzard.runner.config import (
 from blizzard.runner.host_config import HostConfig, RunnerEntry, workspace_toml
 from blizzard.runner.host_file import append_workspace, write_runner_id
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.config_inputs import STRICT, init_host, load_host_config
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 
 #: The id of the runner a test host file declares.
@@ -78,7 +78,7 @@ def init_runner_environment(root: Path | str, **kwargs: Any) -> RunnerConfig:
     runner = config.runner_config()
     if runner.runner_id is None:
         write_runner_id(config.layout, runner.name, FIXTURE_RUNNER_ID, strict=config.strict)
-        HubTokenFile.of(config.root, runner.token_env).write(f"tok_{FIXTURE_RUNNER_ID}")
+        seal_runner_token(config.root, config.db_url, FIXTURE_RUNNER_ID, f"tok_{FIXTURE_RUNNER_ID}")
         runner = load_host_config(config.root).runner_config()
     return runner
 

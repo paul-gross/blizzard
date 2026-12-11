@@ -18,7 +18,6 @@ from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import (
     GRADUATION_PROCEDURE,
     RUNNER_PATH_KEYS,
-    UNSUFFIXED_TOKEN_VARIABLE,
     HostConfig,
     read_legacy_document,
 )
@@ -54,6 +53,9 @@ from blizzard.runner.transfer.hosts import (
 from blizzard.runner.transfer.ingest import IHereRecords, IHostCiphers, IIngestStores, ITokenFiles, RunnerIngest
 from blizzard.runner.transfer.refusals import SourceUnsupported
 from blizzard.runner.transfer.source import SQLITE_HEADER, SourceKind, classify_source
+
+#: The variable a pre-host runner directory's ``.env`` holds its one token under, unless its file names another.
+_PRE_HOST_TOKEN_VARIABLE = "BZ_HUB_TOKEN"
 
 
 @adapter_model
@@ -150,7 +152,7 @@ def ingest_host(config: HostConfig) -> IngestHost:
     return IngestHost(
         root=config.root,
         data_dir=config.layout.data_dir,
-        runners_dir=config.layout.runners_dir,
+        ingested_dir=config.layout.ingested_dir,
         db_url=config.db_url,
         hub_url=config.hub_url,
         holds_host_token=bool(config.host_token.value),
@@ -215,7 +217,7 @@ class ConfigSourceHosts:
                 f"{layout.legacy_config_path} names its store at {named}, not {store}: graduation reads the "
                 f"directory's own store only, so graduate it by hand ({GRADUATION_PROCEDURE})"
             )
-        return store, str(legacy.get("token_env", UNSUFFIXED_TOKEN_VARIABLE))
+        return store, str(legacy.get("token_env", _PRE_HOST_TOKEN_VARIABLE))
 
     def graduate(self, path: Path, *, runner_id: str, served: tuple[str, ...]) -> SourceHost:
         layout = HostLayout(path)

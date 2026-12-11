@@ -13,7 +13,6 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.roles import dto
-from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.views import Listing, RunnerLine
@@ -118,14 +117,12 @@ def _scenario_lines(scenario: NextClaimResponse | NextClaimScenario) -> Iterator
         yield f"  ... and {remainder} more passed"
 
 
-def _token_lines(runner_name: str, token: str, *, selector: str) -> tuple[str, str, str]:
+def _token_lines(token: str, *, selector: str) -> tuple[str, str]:
     """A freshly minted bearer token on a line of its own, framed by how a host takes it up."""
     return (
         "bearer token, shown only once — on the runner's host, pipe it on stdin to "
         f"`blizzard runner token set --runner {selector}`:",
         token,
-        "(a host from before the sealed token store reads it from its directory's .env instead, as "
-        f"{hub_token_variable(runner_name)})",
     )
 
 
@@ -180,7 +177,7 @@ def runner_add(cli: CliContext, name: str, projects: tuple[str, ...], host_id: s
         raw,
         f"added runner {added.runner_id} ({added.runner_name}) — never connected",
         # A just-added runner's host declares it by name; its id lands in the host file only once it joins.
-        *_token_lines(added.runner_name, added.token, selector=added.runner_name),
+        *_token_lines(added.token, selector=added.runner_name),
     )
 
 
@@ -251,9 +248,6 @@ def runner_enroll(cli: CliContext, runner_id: str) -> None:
 
     The previous token, the one `add` issued included, stops working immediately. Refused when
     RUNNER_ID is unknown or retired — `reinstate` it first."""
-    # Read first, so a failed read leaves the token unrotated:
-    # test_enroll_rotates_nothing_when_the_registry_entry_cannot_be_read.
-    _, entry = cli.decode(cli.get(f"/api/runners/{runner_id}", "GET /runners/{id}"), _RUNNER, "GET /runners/{id}")
     resp = cli.post(
         f"/api/runners/{runner_id}/enrollments",
         "POST /runners/{id}/enrollments",
@@ -262,7 +256,7 @@ def runner_enroll(cli: CliContext, runner_id: str) -> None:
     cli.show_lines(
         raw,
         f"enrolled {runner_id} — its previous token no longer resolves",
-        *_token_lines(entry.runner_name, enrolled.token, selector=runner_id),
+        *_token_lines(enrolled.token, selector=runner_id),
     )
 
 

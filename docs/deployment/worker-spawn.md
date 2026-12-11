@@ -484,9 +484,9 @@ paths that escape it.
 `[runner.worker]` `env_passthrough` in `blizzard-host.toml` widens the fixed base allowlist (`PATH`, `HOME`, `USER`,
 `LANG`, `LC_*`, `TERM`, `TMPDIR`) every child the runner launches is built from: worker, judge, and resume sessions, and
 also the runner's own `git` and `winter` calls, harness version probes, and node `checks:` commands. Empty (the scaffold
-default) means base allowlist only, and a daemon credential such as a runner's `BZ_HUB_TOKEN_<NAME>` is absent from
-every child by construction unless deliberately named there. `runner init` seeds the list from
-`BZ_RUNNER_ENV_PASSTHROUGH` (comma-separated names), the way it seeds `BZ_RUNNER_GATES`.
+default) means base allowlist only, and a daemon credential such as the host's `BZ_HOST_TOKEN` is absent from every
+child by construction unless deliberately named there. `runner init` seeds the list from `BZ_RUNNER_ENV_PASSTHROUGH`
+(comma-separated names), the way it seeds `BZ_RUNNER_GATES`.
 
 The runner's own tool children carry the same allowlist, passthrough, and `path_prepend` as a worker, but none of a
 worker's per-spawn variables — no lease identity, lease token, scratch directory, or tracing exporter. A tool that needs

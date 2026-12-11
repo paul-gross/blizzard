@@ -6,7 +6,6 @@ regenerated document, or a document deleted from the tree, turns this red."""
 from __future__ import annotations
 
 import json
-import re
 import stat
 from pathlib import Path
 from typing import Any
@@ -15,7 +14,7 @@ import click
 import pytest
 
 from blizzard.foundation.config_keys import OPEN_TABLE, ConfigRegistry
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
 from blizzard.runner.cli import runner
 from blizzard.runner.config_keys import HOST_REGISTRY, SEALED_HUB_TOKEN_RECORDS
@@ -72,7 +71,7 @@ def _row(path: str) -> dict[str, Any]:
 
 
 def test_the_host_names_every_file_the_layout_lists_each_with_a_writer() -> None:
-    for path in (".env", "runners/<name>", "worker-settings.json", "plugins/blizzard-heartbeat.ts"):
+    for path in (".env", "ingested/<runner-id>", "worker-settings.json", "plugins/blizzard-heartbeat.ts"):
         assert _row(path)["written_by"], path
     assert _row("opencode-worker-config.json")["written_by"] == ["init"]
     assert _row(".env")["mode"] == "0600"
@@ -100,31 +99,21 @@ def test_a_token_file_write_has_the_env_sections_name_and_mode(tmp_path: Path) -
     assert env["atomic"] is True
 
 
-def test_the_documents_name_rule_derives_what_hub_token_variable_does() -> None:
-    variable = next(v for v in _host()["env"]["variables"] if v["name_rule"])
-    rule = variable["name_rule"]
-    assert variable["name"] == rule["prefix"] + "<NAME>"
-    for name in ("r-claude", "a.b c_d", "MiXed9-x"):
-        derived = rule["prefix"] + re.sub(rule["replace_pattern"], rule["replacement"], name.upper())
-        assert derived == hub_token_variable(name)
-
-
 def test_a_fixed_variable_has_no_name_rule_and_the_hub_declares_no_env() -> None:
     assert next(v for v in _host()["env"]["variables"] if v["name"] == HOST_TOKEN_VARIABLE)["name_rule"] is None
     assert document_from_registry(HUB_REGISTRY)["env"] is None
 
 
-#: Modules under ``src/blizzard`` that write ``.env`` or create ``runners/<name>``, with the verbs the contract names.
+#: Modules under ``src/blizzard`` that write ``.env`` or create ``ingested/<runner-id>``, with the verbs the contract names.
 _ENV_WRITER_MODULES: dict[str, set[str]] = {
     "runner/cli/runtime.py": {"init", "host"},
     "runner/transfer/ingest.py": {"ingest"},
-    "runner/hub/bootstrap.py": {"init"},
     "runner/hub/host_bootstrap.py": {"host"},
 }
 #: Ingest writes no ``.env`` line here; it removes the moving runner's line from the source's.
 _ENV_WRITE_MARKERS = (".write(issued.token)", "tokens.remove(", "HubTokenFile.of(")
-_RUNNER_DIR_MARKERS = ("RUNNERS_DIRNAME / ", "runners_dir / ")
-_RUNNER_DIR_MODULES = {"runner/transfer/ingest.py": {"ingest"}}
+_INGESTED_DIR_MARKERS = ("INGESTED_DIRNAME / ", "ingested_dir / ")
+_INGESTED_DIR_MODULES = {"runner/transfer/ingest.py": {"ingest"}}
 
 
 def _modules_containing(markers: tuple[str, ...]) -> set[str]:
@@ -144,7 +133,7 @@ def test_the_env_writers_are_the_modules_that_write_the_env_file() -> None:
     assert verbs == set(_row(".env")["written_by"])
 
 
-def test_the_runner_directory_writers_are_the_modules_that_create_it() -> None:
-    found = _modules_containing(_RUNNER_DIR_MARKERS) - {"runner/host_layout.py"}
-    assert found == set(_RUNNER_DIR_MODULES)
-    assert set().union(*_RUNNER_DIR_MODULES.values()) == set(_row("runners/<name>")["written_by"])
+def test_the_ingested_directory_writers_are_the_modules_that_create_it() -> None:
+    found = _modules_containing(_INGESTED_DIR_MARKERS) - {"runner/host_layout.py"}
+    assert found == set(_INGESTED_DIR_MODULES)
+    assert set().union(*_INGESTED_DIR_MODULES.values()) == set(_row("ingested/<runner-id>")["written_by"])

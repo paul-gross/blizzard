@@ -17,15 +17,11 @@ table value such as `tracing.worker_program_services` is one whole entry. Each k
 `pass` key reaches the next runner tick, host pass or trace sweep, and a `session` key — the `tools.*` keys and the
 three worker tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
 
-The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys:
-
-- `tick_seconds` falls through to the deprecated `BZ_RUNNER_TICK_SECONDS` only where neither the store nor the file
-  states it; the variable's value is then seeded. A set variable warns at start, saying whether it was seeded or
-  ignored.
-- Without a `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when
-  that profile is not empty. Once the store holds a `tools.*` entry, the host no longer refuses runners whose file
-  profiles disagree, and later file edits to the runners' worker values do not move the host's profile. See
-  [worker environments](./worker-spawn.md) for the two profiles. Worker sessions use the stored runner settings.
+The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
+`[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
+is not empty. Once the store holds a `tools.*` entry, the host no longer refuses runners whose file profiles disagree,
+and later file edits to the runners' worker values do not move the host's profile. See
+[worker environments](./worker-spawn.md) for the two profiles. Worker sessions use the stored runner settings.
 
 A write that moves `tick_seconds` or `tracing.sweep_seconds` wakes every timed driver to re-read its interval: one whose
 new due time, counted from the end of its last pass, has passed runs at once, and the others wait out the rest. A cut

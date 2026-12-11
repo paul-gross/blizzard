@@ -14,7 +14,7 @@ from blizzard.runner.cli import runtime
 from blizzard.runner.config import DEFAULT_TICK_SECONDS
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_seeding import HostSettingsSeeder, SeededHost, SeedRefused
+from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
@@ -48,6 +48,24 @@ def test_the_default_stands_and_nothing_is_written_where_none_states_one(tmp_pat
     assert "tick_seconds" not in _entries(store)
     assert effective.tick_seconds is None
     assert DEFAULT_TICK_SECONDS == 30.0
+
+
+def test_a_set_tick_variable_seeds_nothing_and_the_default_stands(tmp_path: Path) -> None:
+    config, store = _host(tmp_path)
+
+    effective = seed_host(config, {"BZ_RUNNER_TICK_SECONDS": "9"}, clock=SystemClock())
+
+    assert "tick_seconds" not in _entries(store)
+    assert effective.tick_seconds is None
+
+
+def test_a_set_tick_variable_leaves_the_files_tick_in_force(tmp_path: Path) -> None:
+    config, store = _host(tmp_path, "tick_seconds = 2")
+
+    effective = seed_host(config, {"BZ_RUNNER_TICK_SECONDS": "9"}, clock=SystemClock())
+
+    assert _entries(store)["tick_seconds"] == Entry(2)
+    assert effective.tick_seconds == 2.0
 
 
 def test_the_stores_entry_wins_and_an_edited_seeded_key_in_the_file_changes_nothing(tmp_path: Path) -> None:
@@ -94,10 +112,10 @@ def test_the_implicit_tool_profile_is_written_under_its_dotted_keys(tmp_path: Pa
 
 
 class _Seeder:
-    def __init__(self, outcome: SeededHost | SeedRefused) -> None:
+    def __init__(self, outcome: HostConfig | SeedRefused) -> None:
         self.outcome = outcome
 
-    def seed(self) -> SeededHost:
+    def seed(self) -> HostConfig:
         if isinstance(self.outcome, SeedRefused):
             raise self.outcome
         return self.outcome
@@ -110,10 +128,12 @@ def test_a_refused_seed_stops_the_start_naming_the_host() -> None:
     assert stopped.value.message == "host: runners disagree"
 
 
-def test_the_seeds_warning_is_echoed_as_a_warning(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_seed_returns_the_seeded_configuration_and_echoes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     config, _ = _host(tmp_path)
 
-    effective = runtime.seed_host(cast(HostSettingsSeeder, _Seeder(SeededHost(config, "unset it"))))
+    effective = runtime.seed_host(cast(HostSettingsSeeder, _Seeder(config)))
 
     assert effective is config
-    assert capsys.readouterr().out == "warning: unset it\n"
+    assert capsys.readouterr().out == ""

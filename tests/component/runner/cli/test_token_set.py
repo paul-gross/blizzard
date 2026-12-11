@@ -28,7 +28,7 @@ from blizzard.runner.listeners import Listeners, Uds
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.runner_cli_home import (
     _await_socket,  # pyright: ignore[reportPrivateUsage]
 )
@@ -43,7 +43,6 @@ _NEW = "tok-new-value"
 
 def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HostConfig:
     monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-old")
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
     HostLayout(tmp_path).config_path.write_text(
@@ -146,6 +145,7 @@ def _serving(config: HostConfig) -> Generator[None]:
 
 def test_a_running_host_seals_the_token_over_its_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = _host(tmp_path, monkeypatch)
+    seal_runner_token(config.root, config.db_url, _RUNNER, "tok-old")
     with _serving(config):
         code, output = _set(tmp_path, _NEW)
 

@@ -26,8 +26,7 @@ from sqlalchemy import Engine, Row, insert, select, update
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.node_steps import Executor
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
-from blizzard.foundation.secrets.value import SecretValue
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.tokens import TokenHash
 from blizzard.hub.app import CLOSE_DRAIN_INTERVAL_SECONDS
@@ -41,7 +40,6 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.outbound import COMPLETION_KIND
 from blizzard.runner.hub.sealed_tokens import StoredTokenState
 from blizzard.runner.hub.token_file import assigned_token
@@ -106,7 +104,7 @@ from tests.support.host_files import (
     load_runner_config,
     with_runner,
 )
-from tests.support.hub_tokens import host_hub_tokens, opened_hub_token
+from tests.support.hub_tokens import opened_hub_token
 from tests.support.offline_invariants import offline_violations
 from tests.support.opencode2_store import seed_store
 from tests.support.otlp_sink import OtlpSink, otlp_sink
@@ -156,7 +154,6 @@ _DEDICATED_PREFIXES = (
     "teardown.",
     "ingest.",
     "hostrunner.",
-    "seed.",
     "release.",
     "policy.",
     "rebase.",
@@ -219,8 +216,6 @@ _INGEST_POINTS = [p for p in _ALL_POINTS if p.startswith("ingest.")]
 # `hostrunner.*` fires inside a running host's add or retire of one of its runners, between the hub's answer, the
 # store's write and the host tick that starts or drains it.
 _HOSTRUNNER_POINTS = [p for p in _ALL_POINTS if p.startswith("hostrunner.")]
-# `seed.*` fires inside a start's token import, within one runner's import and between two runners.
-_SEED_POINTS = [p for p in _ALL_POINTS if p.startswith("seed.")]
 # `release.*` fires once the hub accepts a gate-parked chunk back, between steps or from a usage-limited park.
 _RELEASE_POINTS = [p for p in _ALL_POINTS if p.startswith("release.")]
 _POLICY_POINTS = [p for p in _ALL_POINTS if p.startswith("policy.")]
@@ -325,9 +320,6 @@ _INGEST_CI_SUBSET = ("ingest.after-config.before-removal",)
 # The hosted-runner CI subset: the add's later window, where the runner is in the store and the host has not started it.
 _HOSTRUNNER_CI_SUBSET = ("hostrunner.add.after-rows.before-start",)
 
-# The seed CI subset: the window where one runner is imported whole and the next is not.
-_SEED_CI_SUBSET = ("seed.after-runner.before-next-runner",)
-
 # The release CI subset: the between-steps window; the full sweep runs the usage-limited one too.
 _RELEASE_CI_SUBSET = (
     "release.after-hub.before-environments",
@@ -379,7 +371,6 @@ _EGRESS_SWEEP = _select(_EGRESS_POINTS, _EGRESS_CI_SUBSET)
 _TEARDOWN_SWEEP = _select(_TEARDOWN_POINTS, _TEARDOWN_CI_SUBSET)
 _INGEST_SWEEP = _select(_INGEST_POINTS, _INGEST_CI_SUBSET)
 _HOSTRUNNER_SWEEP = _select(_HOSTRUNNER_POINTS, _HOSTRUNNER_CI_SUBSET)
-_SEED_SWEEP = _select(_SEED_POINTS, _SEED_CI_SUBSET)
 _RELEASE_SWEEP = _select(_RELEASE_POINTS, _RELEASE_CI_SUBSET)
 _POLICY_SWEEP = _select(_POLICY_POINTS, _POLICY_CI_SUBSET)
 _REBASE_SWEEP = _select(_REBASE_POINTS, _REBASE_CI_SUBSET)
@@ -443,7 +434,6 @@ def test_ci_subset_covers_every_family(monkeypatch: pytest.MonkeyPatch) -> None:
         | set(_select(_TEARDOWN_POINTS, _TEARDOWN_CI_SUBSET))
         | set(_select(_INGEST_POINTS, _INGEST_CI_SUBSET))
         | set(_select(_HOSTRUNNER_POINTS, _HOSTRUNNER_CI_SUBSET))
-        | set(_select(_SEED_POINTS, _SEED_CI_SUBSET))
         | set(_select(_RELEASE_POINTS, _RELEASE_CI_SUBSET))
         | set(_select(_POLICY_POINTS, _POLICY_CI_SUBSET))
         | set(_select(_REBASE_POINTS, _REBASE_CI_SUBSET))
@@ -4715,7 +4705,7 @@ def _cli_ok(hub_url: str, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _add_file_runner(hub_url: str, root: Path, name: str) -> str:
-    """``name`` minted under the host at ``root`` and written to it as a ``[[runner]]`` with its token in ``.env``."""
+    """``name`` minted under the host at ``root`` and written to it as a ``[[runner]]`` with its token sealed in its store."""
     with httpx2.Client(base_url=hub_url, timeout=30.0) as client:
         return add_file_runner(HttpHostHubClient(client, token=load_host_config(root).host_token.value), root, name)
 
@@ -4754,10 +4744,6 @@ def _ingest_world(hub: httpx2.Client, hub_url: str, here: Path, there: Path) -> 
         seed_runner(engine, moving_id, tag="b", workspace_id="workspace-local")
     finally:
         engine.dispose()
-    # As a source host's start seals it, beside the `.env` line the start left.
-    token = HubTokenFile.of(there, hub_token_variable(_INGEST_MOVING)).held()
-    with host_hub_tokens(there, load_host_config(there).db_url) as tokens:
-        assert tokens.seal_if_absent(moving_id, SecretValue(token))
     return moving_id
 
 
@@ -4771,8 +4757,7 @@ def _sealed_token(root: Path, moving_id: str) -> str | None:
 
 def _ingest_end_state(here: Path, there: Path, moving_id: str) -> dict[str, object]:
     """What an ingest leaves: the runner's rows here and in the source, both host files' runners and workspaces, the
-    token each host holds sealed for it, and whether each ``.env`` still holds a line for it."""
-    variable = hub_token_variable(_INGEST_MOVING)
+    token each host holds sealed for it."""
     here_engine = create_engine_from_url(load_host_config(here).db_url)
     there_engine = create_engine_from_url(load_host_config(there).db_url)
     try:
@@ -4790,7 +4775,6 @@ def _ingest_end_state(here: Path, there: Path, moving_id: str) -> dict[str, obje
         state[f"{name} runners"] = sorted((r.name, r.id) for r in config.runners)
         state[f"{name} workspaces"] = sorted(w.id for w in config.workspaces)
         state[f"{name} token"] = _sealed_token(root, moving_id)
-        state[f"{name} .env token"] = bool(HubTokenFile.of(root, variable).held())
     return state
 
 
@@ -4836,10 +4820,8 @@ def test_kill9_at_ingest_crash_point(crash_env: CrashEnv, tmp_path: Path, point:
         assert at_kill["here"] == _expected_ingest(moving), f"{point}: the copy is not whole at the kill"
         assert at_kill["there"] == moving, f"{point}: the source lost rows before its removal"
         assert (at_kill["here violations"], at_kill["there violations"]) == ([], []), at_kill
-        # The copy seals the token here; the source's row goes with its rows, its `.env` line with the configuration.
+        # The copy seals the token here; the source's row goes with its rows.
         assert (at_kill["here token"], at_kill["there token"]) == (token, token), at_kill
-        assert at_kill["here .env token"] is False, at_kill
-        assert at_kill["there .env token"] is (point == "ingest.after-copy.before-config"), at_kill
 
         resumed = _runner_cli(hub_url, *ingest, "--dir", str(here))
         assert resumed.returncode == 0, resumed.stdout + resumed.stderr
@@ -4865,8 +4847,6 @@ def test_kill9_at_ingest_crash_point(crash_env: CrashEnv, tmp_path: Path, point:
         "there workspaces": ["workspace-local"],
         "here token": token,
         "there token": None,
-        "here .env token": False,
-        "there .env token": False,
     }, f"{point}: the re-run's end state differs from an uninterrupted ingest's"
 
 
@@ -4972,85 +4952,6 @@ def test_kill9_at_hostrunner_crash_point(crash_env: CrashEnv, tmp_path: Path, po
         hub.close()
         for started in procs:
             terminate(started)
-        terminate(hub_proc)
-
-
-# --- Seed — a start's token import seals each runner's deprecated-source token in the host store ---
-
-_SEED_SECOND = "r2"
-
-
-def _seed_world(hub_url: str, root: Path) -> dict[str, str]:
-    """A host registered at the hub with two runners, one's token in ``.env`` and the other's in ``[hub_tokens]`` —
-    as a host from before sealed tokens holds them — and no token row. Answers each runner's id and token, by name."""
-    _cli_ok(hub_url, "init", str(root), "--hub", hub_url)
-    declare_test_workspace(root)
-    _add_file_runner(hub_url, root, _SEED_SECOND)
-    _cli_ok(hub_url, "init", str(root), "--hub", hub_url)
-    config = load_host_config(root)
-    tokens = {entry.name: HubTokenFile.of(root, hub_token_variable(entry.name)).held() for entry in config.runners}
-    assert all(tokens.values()), tokens
-    HubTokenFile.of(root, hub_token_variable(_SEED_SECOND)).remove()
-    path = HostLayout(root).config_path
-    text = path.read_text()
-    first_table = text.index("\n[") + 1
-    path.write_text(
-        f"{text[:first_table]}[hub_tokens]\n{json.dumps(_SEED_SECOND)} = {json.dumps(tokens[_SEED_SECOND])}\n\n"
-        f"{text[first_table:]}"
-    )
-    assert load_host_config(root).hub_tokens == ((_SEED_SECOND, tokens[_SEED_SECOND]),)
-    return tokens
-
-
-def _seed_rows(root: Path) -> dict[str, tuple[int, str] | None]:
-    """Each runner's token row, by name: its revision and the token it opens to, or ``None`` when it has none."""
-    config = load_host_config(root)
-    rows: dict[str, tuple[int, str] | None] = {}
-    with host_hub_tokens(config.root, config.db_url) as tokens:
-        for entry in config.runners:
-            assert entry.id is not None
-            stored = tokens.stored(entry.id)
-            assert stored.state is not StoredTokenState.UNREADABLE
-            rows[entry.name] = None if stored.revision is None else (stored.revision, stored.value)
-    return rows
-
-
-@pytest.mark.parametrize("point", _SEED_SWEEP)
-def test_kill9_at_seed_crash_point(crash_env: CrashEnv, tmp_path: Path, point: str) -> None:
-    """A ``kill -9`` of a start inside its token import leaves each runner with at most its one imported row, and the
-    next start completes the import: each runner holds exactly one row, at its first revision, opening to the token
-    its source held, and each runner's step then completes under it."""
-    hub_dir = tmp_path / "hub"
-    root = tmp_path / "host"
-    hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=None, work_sources=())
-    hub_url = daemon_url(hub_dir)
-    hub = httpx2.Client(base_url=hub_url, timeout=30.0)
-    try:
-        await_http(hub, "/api/health", proc=hub_proc)
-        tokens = _seed_world(hub_url, root)
-        names = list(tokens)
-        assert set(_seed_rows(root).values()) == {None}
-
-        killed = _runner_cli(hub_url, "tick", "--dir", str(root), "--runner", names[0], crash_point=point)
-        assert killed.returncode == -9, f"armed tick at {point} exited {killed.returncode}, not SIGKILL (-9):\n" + (
-            killed.stdout + killed.stderr
-        )
-        at_kill = _seed_rows(root)
-        assert at_kill[names[0]] == (1, tokens[names[0]]), f"{point}: the first runner's import is not durable"
-        assert at_kill[names[1]] is None, f"{point}: the second runner was imported before the kill"
-
-        for name in names:
-            stepped = _runner_cli(hub_url, "tick", "--dir", str(root), "--runner", name)
-            assert stepped.returncode == 0, f"{name}'s step after {point}:\n{stepped.stdout}\n{stepped.stderr}"
-        assert _seed_rows(root) == {name: (1, token) for name, token in tokens.items()}, (
-            f"{point}: the restart did not complete the import"
-        )
-        violations = offline_violations(runner=load_host_config(root).host_view(), hub=load_hub_config(hub_dir))
-        assert not violations, f"invariant violations after the restart past {point}:\n" + "\n".join(
-            str(v) for v in violations
-        )
-    finally:
-        hub.close()
         terminate(hub_proc)
 
 

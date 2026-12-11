@@ -30,6 +30,7 @@ from tests.support.composed_host import build_host_process, host_runners, runner
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.opencode_adapter import preamble as opencode_preamble
 from tests.support.opencode_binary import worker_binary
@@ -68,7 +69,6 @@ def test_capture_worker_publishes_only_complete_json(tmp_path: Path) -> None:
 def test_store_edits_reach_next_launch_and_preserve_running_owner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     monkeypatch.setenv("SESSION_EDIT_PROBE", "passed")
     old_bin, new_bin = tmp_path / "old-bin", tmp_path / "new-bin"
     for binary in (old_bin, new_bin):
@@ -78,6 +78,7 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner=f'[runner.claude_code]\nbinary = "{old_bin}"\n')
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime(2026, 7, 13, tzinfo=UTC))
     )
@@ -164,7 +165,6 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
 
 
 def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     old_dir, new_dir = tmp_path / "old", tmp_path / "new"
     old_dir.mkdir()
     new_dir.mkdir()
@@ -178,6 +178,7 @@ def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytes
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime(2026, 7, 13, tzinfo=UTC))
     )
@@ -227,7 +228,6 @@ def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytes
 def test_prompt_and_transcript_root_edits_reach_session_consumers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     old_root, new_root = tmp_path / "old-projects", tmp_path / "new-projects"
     for root, text in ((old_root, "old transcript"), (new_root, "new transcript")):
         (root / "project").mkdir(parents=True)
@@ -236,6 +236,7 @@ def test_prompt_and_transcript_root_edits_reach_session_consumers(
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime(2026, 7, 13, tzinfo=UTC))
     )
@@ -299,7 +300,6 @@ def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, mo
     from blizzard.runner.harness.wiring import first_bindings
     from tests.support.harness_bundle import bundle
 
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     old_base, new_base = tmp_path / "old", tmp_path / "new"
     old_base.mkdir()
     new_base.mkdir()
@@ -316,6 +316,7 @@ def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, mo
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime(2026, 7, 13, tzinfo=UTC))
     )

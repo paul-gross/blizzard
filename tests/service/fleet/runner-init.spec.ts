@@ -83,7 +83,13 @@ test.describe('at fresh-tenant', () => {
     await runnerHost.stop();
     runnerHost.removeStore();
 
-    // Init rebuilds the store and keeps the token, which the hub still knows.
+    // The token went with the store, so init adds no runner in its place until the token is set again.
+    const refused = await runnerHost.cli(['init', '--tenant', tenant.id]);
+    expect(refused.code).not.toBe(0);
+    expect(refused.stderr).toContain(`blizzard runner token set --runner ${NAME}`);
+    const set = await runnerHost.shell(`"${runnerHost.cliBinary}" runner token set --runner ${NAME}`, token);
+    expect(set.code, set.stdout + set.stderr).toBe(0);
+    // Init then keeps the runner, whose token the hub still knows.
     const rebuilt = await runnerHost.cli(['init', '--tenant', tenant.id]);
     expect(rebuilt.code, rebuilt.stderr).toBe(0);
     expect(await identity()).toEqual(known);

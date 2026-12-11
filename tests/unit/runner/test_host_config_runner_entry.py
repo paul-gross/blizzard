@@ -13,9 +13,10 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig, HostConfigError
 from blizzard.runner.hosting.model import HaltedRunner
 from tests.support import harness_sections
 from tests.support.config_inputs import load_host_config
-from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
 
-_TOKEN = {"BZ_HUB_TOKEN_RUNNER_LOCAL": "tok", "BZ_HUB_TOKEN_R_CLAUDE": "tok-claude"}
+_TOKEN = "tok"
 
 
 def test_a_scaffold_names_the_default_runner_and_serves_default(tmp_path: Path) -> None:
@@ -30,7 +31,7 @@ def test_a_scaffold_names_the_default_runner_and_serves_default(tmp_path: Path) 
 def test_a_scaffold_naming_projects_serves_those_instead(tmp_path: Path) -> None:
     scaffold = HostConfig.scaffold(tmp_path, projects=("blizzard", "blizzard-context"))
     (tmp_path / "blizzard-host.toml").write_text(scaffold.to_toml())
-    runner = load_host_config(tmp_path).runner_config(_TOKEN)
+    runner = load_host_config(tmp_path).runner_config()
     assert runner.projects == ("blizzard", "blizzard-context")
     assert runner.bindings == (
         ProjectBinding("blizzard", "workspace-local"),
@@ -56,17 +57,6 @@ def test_a_name_with_toml_metacharacters_round_trips(tmp_path: Path) -> None:
     assert load_host_config(tmp_path).sole_runner().name == 'r "q" \\ n'
 
 
-def test_the_runners_token_variable_follows_its_name(tmp_path: Path) -> None:
-    write_minimal_host(tmp_path, runner_name="r-claude")
-    (built,) = load_host_config(tmp_path).projections(_TOKEN)
-    assert isinstance(built, BuiltRunner)
-    assert (built.id, built.config.token_env, built.config.hub_token) == (
-        TEST_RUNNER_ID,
-        "BZ_HUB_TOKEN_R_CLAUDE",
-        "tok-claude",
-    )
-
-
 @pytest.mark.parametrize(
     ("projects", "served"),
     [
@@ -80,13 +70,13 @@ def test_the_runners_token_variable_follows_its_name(tmp_path: Path) -> None:
 )
 def test_the_bindings_become_the_projects_served(tmp_path: Path, projects: str, served: tuple[str, ...]) -> None:
     write_minimal_host(tmp_path, projects=projects)
-    runner = load_host_config(tmp_path).runner_config(_TOKEN)
+    runner = load_host_config(tmp_path).runner_config()
     assert runner.projects == served
 
 
 def test_a_runner_serving_nothing_projects_no_projects_and_no_agents(tmp_path: Path) -> None:
     write_minimal_host(tmp_path, projects="[]")
-    (built,) = load_host_config(tmp_path).projections(_TOKEN)
+    (built,) = projected_holding(load_host_config(tmp_path), _TOKEN)
     assert isinstance(built, BuiltRunner)
     assert (built.config.projects, built.config.bindings) == ((), ())
 
@@ -94,7 +84,7 @@ def test_a_runner_serving_nothing_projects_no_projects_and_no_agents(tmp_path: P
 def test_a_runner_with_no_projects_key_is_halted_naming_the_key(tmp_path: Path) -> None:
     path = write_minimal_host(tmp_path)
     path.write_text(path.read_text().replace("projects = []\n", ""))
-    (halted,) = load_host_config(tmp_path).projections(_TOKEN)
+    (halted,) = projected_holding(load_host_config(tmp_path), _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert any("projects" in error for error in halted.errors)
 
@@ -144,7 +134,7 @@ def test_a_runner_count_with_bare_bindings_is_quiet(tmp_path: Path) -> None:
     host = _agents_host(tmp_path, "agents = 4\n" + _BARE)
     assert host.runners[0].errors == ()
     assert host.warnings == ()
-    assert host.runner_config(_TOKEN).agents == 4
+    assert host.runner_config().agents == 4
 
 
 def test_no_count_and_a_bare_binding_halts_the_runner(tmp_path: Path) -> None:
@@ -163,14 +153,14 @@ def test_both_harness_sections_parse_their_supported_models(tmp_path: Path) -> N
         'agents = 1\nprojects = []\n[runner.models]\nsupported = ["opus", "claude-*"]\n'
         '[runner.opencode.models]\nsupported = ["openai/*"]\n',
     )
-    config = host.runner_config(_TOKEN)
+    config = host.runner_config()
     assert harness_sections.claude_code(config).supported_models == ("opus", "claude-*")
     assert harness_sections.opencode(config).supported_models == ("openai/*",)
 
 
 def test_an_unset_supported_list_parses_as_the_harness_default(tmp_path: Path) -> None:
     host = _agents_host(tmp_path, "agents = 1\nprojects = []\n")
-    config = host.runner_config(_TOKEN)
+    config = host.runner_config()
     assert harness_sections.claude_code(config).supported_models is None
     assert harness_sections.opencode(config).supported_models is None
 
@@ -178,4 +168,4 @@ def test_an_unset_supported_list_parses_as_the_harness_default(tmp_path: Path) -
 def test_an_opencode_supported_entry_without_a_slash_halts_the_runner_naming_it(tmp_path: Path) -> None:
     host = _agents_host(tmp_path, 'agents = 1\nprojects = []\n[runner.opencode.models]\nsupported = ["sol"]\n')
     with pytest.raises(HostConfigError, match=r"runner r-claude: .*'sol'"):
-        host.runner_config(_TOKEN)
+        host.runner_config()

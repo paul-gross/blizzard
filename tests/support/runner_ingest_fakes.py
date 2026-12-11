@@ -393,7 +393,7 @@ class IngestWorld:
             host=IngestHost(
                 root=HERE,
                 data_dir=HERE / "data",
-                runners_dir=HERE / "runners",
+                ingested_dir=HERE / "ingested",
                 db_url=HERE_URL,
                 hub_url="http://hub.test",
                 holds_host_token=True,

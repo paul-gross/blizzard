@@ -178,9 +178,8 @@ def host_settings_seeder(
     settings: IWriteHostSettings,
     reader: HostSettingsReader,
     records: HostRecordSeed,
-    options: HostRuntimeOptions,
 ) -> HostSettingsSeeder:
-    return HostSettingsSeeder(config, settings, reader, records.seed, options.environ)
+    return HostSettingsSeeder(config, settings, reader, records.seed)
 
 
 def hosted_runner_seeder(
@@ -188,9 +187,8 @@ def hosted_runner_seeder(
     host_settings: HostSettingsReader,
     tokens: HubTokens,
     settings_stores: RunnerSettingsStoreFactory,
-    options: HostRuntimeOptions,
 ) -> HostedRunnerSeeder:
-    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores, options.environ)
+    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
 
 
 def register_hosted_runner_seeder(registry: Registry) -> None:

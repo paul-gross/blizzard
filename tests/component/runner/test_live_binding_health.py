@@ -22,6 +22,7 @@ from tests.support.composed_host import host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
@@ -29,7 +30,6 @@ from tests.support.runner_fakes import make_store
 def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     path = write_minimal_host(
         tmp_path,
@@ -40,6 +40,7 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
     path.write_text(path.read_text() + '\n[[workspace]]\nid = "second"\nprovider = "winter"\nroot = "second"\n')
     host_config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host_config.runners[0].name, datetime.now(UTC))
     )
@@ -81,11 +82,11 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
 def test_health_listing_tracks_published_harnesses_after_settings_edits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     config = load_host_config(tmp_path)
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
     )

@@ -155,7 +155,7 @@ def test_each_path_is_copied_by_its_kind_before_the_runner_directory_and_its_tab
 
     world.ingest().run(IngestRequest(THERE, RUNNER))
 
-    runner_dir = HERE / "runners" / RUNNER
+    runner_dir = HERE / "ingested" / RUNNER_ID
     configured = [op for op in world.journal if op[0] in ("copy_tree", "copy_file", "make_directory", "append_runner")]
     assert configured == [
         ("copy_tree", directory, runner_dir / "transcripts"),

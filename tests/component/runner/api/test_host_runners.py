@@ -41,7 +41,7 @@ from blizzard.runner.store.wiring import build_host_stores
 from tests.support.composed_host import hosted_runners_asking, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.runner_fakes import migrated_store_at, runner_store_errors
 from tests.support.runner_sign_in import SignIn
 
@@ -73,9 +73,9 @@ class _Hub:
 
 def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, registered: bool = True) -> HostConfig:
     monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
-    monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-one")
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
+    seal_runner_token(tmp_path, db_url, _RUNNER, "tok-one")
     HostLayout(tmp_path).config_path.write_text(
         f'db_url = "{db_url}"\nhub_url = "http://127.0.0.1:9"\n'
         + ('host_token = "tok-host"\n' if registered else "")

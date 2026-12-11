@@ -35,20 +35,7 @@ def test_enroll_posts_to_the_enrollments_endpoint_and_prints_the_token() -> None
         calls.append(url)
         return _FakeResponse(201, {"runner_id": "runner-a", "token": "sekrit-token"})
 
-    def fake_get(url: str, *, timeout: float, **_: object) -> _FakeResponse:
-        return _FakeResponse(
-            200,
-            {
-                "runner_id": "runner-a",
-                "runner_name": "runner-a",
-                "connection": "online",
-                "online": True,
-                "added_at": "2026-09-01T00:00:00Z",
-                "hub_paused": False,
-            },
-        )
-
-    bound = bind_stubs(post=fake_post, get=fake_get)
+    bound = bind_stubs(post=fake_post)
     result = bound.runner.invoke(
         hub_group, ["runner", "enroll", "runner-a"], env={"BZ_HUB_URL": "http://hub.local:8421"}
     )
@@ -59,10 +46,10 @@ def test_enroll_posts_to_the_enrollments_endpoint_and_prints_the_token() -> None
 
 
 def test_enroll_shows_the_hubs_unknown_runner_refusal() -> None:
-    def fake_get(url: str, *, timeout: float, **_: object) -> _FakeResponse:
+    def fake_post(url: str, *, timeout: float) -> _FakeResponse:
         return _FakeResponse(404, {"detail": "unknown runner ghost"})
 
-    bound = bind_stubs(get=fake_get)
+    bound = bind_stubs(post=fake_post)
     result = bound.runner.invoke(hub_group, ["runner", "enroll", "ghost"])
 
     assert result.exit_code != 0

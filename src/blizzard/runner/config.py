@@ -11,14 +11,11 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 from urllib.parse import urlsplit
 
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.flags import FlagRegistry, FlagResolution, HeldKey
 from blizzard.foundation.roles import domain_model
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.untyped import as_list, as_table
 from blizzard.runner.auth.roles import RolePolicy
@@ -100,8 +97,6 @@ DEFAULT_AUTH_HUB_ROLE = "mirror"
 DEFAULT_WORKER_STDOUT_RETENTION_DAYS = 14
 #: Seconds a timed host waits from the end of one tick to the start of the next.
 DEFAULT_TICK_SECONDS = 30.0
-#: The deprecated variable a timed host's interval was set by before the host file's ``tick_seconds``.
-ENV_TICK_SECONDS = "BZ_RUNNER_TICK_SECONDS"
 # Both switches are off until an operator turns them on.
 DEFAULT_QUEUE_STRICT = False
 DEFAULT_TRANSCRIPTS_SHIP = False
@@ -965,11 +960,6 @@ class RunnerConfig:
         return self.public_origins.callback_uris(CALLBACK_PATH)
 
     @property
-    def token_env(self) -> str:
-        """The variable carrying this runner's hub token, derived from its name."""
-        return hub_token_variable(self.name)
-
-    @property
     def data_dir(self) -> Path:
         return HostLayout(self.root).data_dir
 
@@ -1047,50 +1037,6 @@ class RunnerConfig:
         if not self.hub_token:
             return {}
         return {"Authorization": f"Bearer {self.hub_token}"}
-
-
-@domain_model
-@dataclass(frozen=True)
-class TickSecondsSource:
-    """Where a timed host's interval comes from at a start: the interval it ticks at, the value the seed writes from
-    the deprecated variable (``None`` when the variable seeds nothing), and the warning the variable earns."""
-
-    interval: float
-    seed: float | None = None
-    warning: str | None = None
-
-
-def resolve_tick_seconds(
-    *, stored: Entry | None, stated: float | None, environ: Mapping[str, str]
-) -> TickSecondsSource:
-    """A timed host's interval: the store's ``tick_seconds`` entry, an unset included, else the host file's, else the
-    deprecated ``BZ_RUNNER_TICK_SECONDS``, which the seed then writes, else the default. The warning names the
-    variable whenever it is set, saying whether it was seeded or ignored."""
-    variable = environ.get(ENV_TICK_SECONDS)
-    if stored is not None:
-        interval = DEFAULT_TICK_SECONDS if stored.at_default else float(cast(float, stored.value))
-        warning = None
-        if variable is not None:
-            warning = f"{ENV_TICK_SECONDS} is deprecated and ignored: the store holds tick_seconds; unset it"
-        return TickSecondsSource(interval, warning=warning)
-    if stated is not None:
-        warning = None
-        if variable is not None:
-            warning = (
-                f"{ENV_TICK_SECONDS} is deprecated and ignored: the host file states tick_seconds = {stated}; unset it"
-            )
-        return TickSecondsSource(stated, warning=warning)
-    if variable is None:
-        return TickSecondsSource(DEFAULT_TICK_SECONDS)
-    seeded = float(variable)
-    return TickSecondsSource(
-        seeded,
-        seed=seeded,
-        warning=(
-            f"{ENV_TICK_SECONDS} is deprecated; seeded as tick_seconds = {seeded} because neither the store nor the "
-            "host file states one — unset it"
-        ),
-    )
 
 
 def _home_workspace(workspaces: Sequence[HostWorkspace], bound: Sequence[str]) -> HostWorkspace:

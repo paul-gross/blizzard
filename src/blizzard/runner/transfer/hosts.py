@@ -113,7 +113,7 @@ class IngestHost:
 
     root: Path
     data_dir: Path
-    runners_dir: Path
+    ingested_dir: Path
     db_url: str
     hub_url: str
     #: Whether the host holds a token for its hub, so it is registered there.

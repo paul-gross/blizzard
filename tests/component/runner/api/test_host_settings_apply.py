@@ -32,6 +32,7 @@ from tests.support.composed_host import config_of, host_get, host_runners, open_
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
 
 _APPLY = "/api/host/settings/apply"
@@ -41,10 +42,10 @@ _CHANGES = "/api/host/settings/changes"
 
 @pytest.fixture
 def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[HostProcess, HostedApp, Path]]:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\ntick_seconds = 5\n[tracing]\nbatch_limit = 10')
     store = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     config = load_host_config(tmp_path)
     RunnerIdentityStore(store.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))

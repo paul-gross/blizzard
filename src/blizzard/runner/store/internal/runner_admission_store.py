@@ -65,13 +65,15 @@ class RunnerAdmissionStore:
             self._hub_tokens.seal_admitted_locked(handle, token, at=admission.at)
         _log.info("runner admitted", runner_id=runner_id, door=admission.door, actor=admission.actor)
 
-    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact) -> None:
+    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact, token: SealedValue | None = None) -> None:
         runner_id = self._bound(identity)
         named = self._named_runners()
         with self._store.begin() as conn:
             handle = AdmissionHandle(runner_id, conn)
             self._identity.record_admitted_locked(handle, identity)
             hosted = self._hosted.host_admitted_locked(handle, hosting, alongside=named)
+            if token is not None:
+                self._hub_tokens.seal_admitted_locked(handle, token, at=hosting.at)
         _log.info("joined runner recorded", runner_id=runner_id, hosted=hosted, door=hosting.door)
 
     def _bound(self, identity: RunnerIdentity) -> str:

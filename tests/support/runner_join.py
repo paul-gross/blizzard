@@ -17,17 +17,14 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX, hub_token_variable
-from blizzard.runner.config import DEFAULT_RUNNER_NAME, ENV_HUB_URL
+from blizzard.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX
+from blizzard.runner.config import ENV_HUB_URL
 from blizzard.runner.host_file import write_runner_id
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from tests.support.config_inputs import init_host
+from tests.support.config_inputs import init_host, load_host_config
+from tests.support.hub_tokens import opened_hub_token, seal_runner_token
 
 RUNNER_BIN = Path(sys.executable).parent / "blizzard-runner"
-
-#: The variable the token of the runner ``runner init`` scaffolds is held in: that runner's name is the default.
-DEFAULT_TOKEN_ENV = hub_token_variable(DEFAULT_RUNNER_NAME)
 
 
 @dataclass(frozen=True)
@@ -70,7 +67,7 @@ def runner_spawn_env(
     hub_url: str, extra: Mapping[str, str] | None = None, *, base: Mapping[str, str] | None = None
 ) -> dict[str, str]:
     """``base`` (this process's environment by default) with ``hub_url`` pinned as ``BZ_HUB_URL`` and any
-    ambient hub token scrubbed, then ``extra`` laid over — so a runner presents only its ``.env`` token. The
+    ambient hub token scrubbed, then ``extra`` laid over — so a runner presents only its sealed token. The
     pin seeds only a fresh scaffold: ``runner host`` takes its hub from the directory's config."""
     env = {
         key: value
@@ -96,8 +93,12 @@ def run_runner_init(
 
 
 def held_token(runner_dir: Path) -> str:
-    """The hub token the runner directory's ``.env`` holds — empty when it holds none."""
-    return HubTokenFile.of(runner_dir, DEFAULT_TOKEN_ENV).held()
+    """The hub token the host at ``runner_dir`` holds sealed for its sole runner — empty when it holds none."""
+    config = load_host_config(runner_dir)
+    runner_id = config.sole_runner().id
+    if runner_id is None:
+        return ""
+    return opened_hub_token(runner_dir, config.db_url, runner_id, environ=os.environ).value
 
 
 def token_identity(hub_url: str, token: str) -> httpx2.Response:
@@ -116,13 +117,13 @@ def join_runner(runner_dir: Path, hub_url: str, *, allow_readd: bool = False) ->
 def pin_runner(runner_dir: Path, *, runner_id: str, name: str) -> JoinedRunner:
     """Fix a runner's id and token up front, for a blizzard-mock hub that comes up — or comes back with
     its in-memory state gone — only after the host directory exists: the directory is scaffolded with the
-    runner's id in its host file and its token in ``.env`` now, and :func:`seed_pinned_runner` adds the same
+    runner's id in its host file and its token sealed in its store now, and :func:`seed_pinned_runner` adds the same
     pair at each such hub."""
     runner_dir.mkdir(parents=True, exist_ok=True)
     pinned = JoinedRunner(runner_id=runner_id, runner_name=name, token=f"tok_{runner_id}")
     config = init_host(runner_dir)
     write_runner_id(HostLayout(config.root), config.sole_runner().name, runner_id, strict=config.strict)
-    HubTokenFile.of(runner_dir, DEFAULT_TOKEN_ENV).write(pinned.token)
+    seal_runner_token(config.root, config.db_url, runner_id, pinned.token)
     return pinned
 
 
@@ -136,7 +137,7 @@ def seed_pinned_runner(hub: httpx2.Client, runner: JoinedRunner) -> None:
 
 def _held_identity(runner_dir: Path, hub_url: str) -> JoinedRunner:
     token = held_token(runner_dir)
-    assert token, f"runner init wrote no {DEFAULT_TOKEN_ENV} to {runner_dir / '.env'}"
+    assert token, f"runner init sealed no hub token in the store at {runner_dir}"
     return _identity_of(token, hub_url)
 
 

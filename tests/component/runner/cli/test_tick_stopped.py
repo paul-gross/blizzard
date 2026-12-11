@@ -29,6 +29,7 @@ from blizzard.runner.hosting.model import (
 )
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.client import HostRefusalReason, HostRefused
+from blizzard.runner.hub.sealed_tokens import StoredTokenState
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners
@@ -36,6 +37,7 @@ from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.composed_host import runner_get
 from tests.support.config_inputs import load_host_config
+from tests.support.hub_tokens import drop_sealed_tokens, opened_hub_token
 from tests.support.loop_roots import patch_tick
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
@@ -214,6 +216,27 @@ def test_a_stopped_tick_refuses_a_workspace_record_that_will_not_build_with_its_
     (container,) = containers.opened
     with pytest.raises(ScopeClosed):
         container.resolver.get(IReadHostRoster)
+
+
+def test_a_stopped_tick_of_a_runner_holding_no_sealed_token_halts_naming_token_set_and_imports_nothing(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The variable and the ``.env`` line a host once imported from are no source: the runner halts, and the tick
+    seals nothing."""
+    root = _registered(tmp_path, fake_init_hub)
+    drop_sealed_tokens(load_host_config(root).db_url)
+    with (root / ".env").open("a") as env:
+        env.write("BZ_HUB_TOKEN_RUNNER_LOCAL=init-token-1\n")
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "init-token-1")
+    seen = _serving(monkeypatch)
+
+    result = _run(fake_init_hub, "tick", "--dir", str(root))
+
+    assert result.exit_code == 1
+    assert "has no hub token: set it with `blizzard runner token set --runner runner-local`" in result.output
+    assert seen == []
+    stored = opened_hub_token(root, load_host_config(root).db_url, "rn_init1", environ=os.environ)
+    assert stored.state is StoredTokenState.ABSENT
 
 
 def test_a_stopped_add_the_hub_refuses_closes_its_root(

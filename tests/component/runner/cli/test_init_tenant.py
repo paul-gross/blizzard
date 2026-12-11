@@ -23,14 +23,13 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     HttpHubRunnerAdmin,
 )
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
 from tests.support.runner_init_tenant import (
     _ALPHA,  # pyright: ignore[reportPrivateUsage]
     _BRAVO,  # pyright: ignore[reportPrivateUsage]
 )
-from tests.support.runner_join import DEFAULT_TOKEN_ENV
+from tests.support.runner_join import held_token
 from tests.support.scaffolding import build_hub, default_tenant
 from tests.support.session_store_fakes import InMemorySessionStore
 
@@ -66,7 +65,7 @@ def test_init_left_a_choice_stops_listing_ids_beside_names_and_how_to_name_one(
     assert f"blizzard runner init {root} --tenant <tenant_id>" in result.output
     assert "  ten_alpha  alpha" in result.output
     assert "  ten_bravo  bravo" in result.output
-    assert not HubTokenFile.of(root, DEFAULT_TOKEN_ENV).held()
+    assert not held_token(root)
 
 
 def test_init_naming_a_tenant_it_may_not_enter_stops_listing_the_ones_it_may(
@@ -163,13 +162,13 @@ def test_init_against_a_hub_with_two_tenants_needs_the_tenant_named_and_never_mo
     assert unnamed.exit_code != 0
     assert f"  {first}  " in unnamed.output
     assert f"  {bravo}  bravo" in unnamed.output
-    assert not HubTokenFile.of(root, DEFAULT_TOKEN_ENV).held()
+    assert not held_token(root)
     observer = TestClient(hub.app)
     assert _runner_ids(observer, first) == [] and _runner_ids(observer, bravo) == []
 
     added = init("--tenant", bravo)
     assert added.exit_code == 0, added.output
-    token = HubTokenFile.of(root, DEFAULT_TOKEN_ENV).held()
+    token = held_token(root)
     identity = HttpHubClient(TestClient(hub.app, headers={"Authorization": f"Bearer {token}"})).identity()
     assert isinstance(identity, TokenIdentity)
     assert (identity.tenant_id, identity.tenant_name) == (bravo, "bravo")
@@ -184,5 +183,5 @@ def test_init_against_a_hub_with_two_tenants_needs_the_tenant_named_and_never_mo
     kept = init("--tenant", bravo)
     assert kept.exit_code == 0, kept.output
     assert f"in tenant bravo ({bravo}) keeps its token" in kept.output
-    assert HubTokenFile.of(root, DEFAULT_TOKEN_ENV).held() == token
+    assert held_token(root) == token
     assert _runner_ids(observer, bravo) == [identity.runner_id]

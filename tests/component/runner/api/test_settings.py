@@ -26,6 +26,7 @@ from tests.support.composed_host import build_host_process, config_of, host_runn
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store
@@ -42,8 +43,6 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     from blizzard.runner.lifecycle.registration import Registration
     from tests.support.runner_fakes import FakeHub
 
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
-    monkeypatch.setenv("BZ_HUB_TOKEN_SIBLING", "test-token")
     monkeypatch.setenv("BZ_HOST_TOKEN", "host-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
@@ -51,7 +50,9 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
         config.write('\n[[runner]]\nid = "rn_sibling"\nname = "sibling"\nprojects = []\n')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     sibling = make_store(url, "rn_sibling")
+    seal_runner_token(tmp_path, url, "rn_sibling", "test-token")
     RunnerIdentityStore(sibling.connections).record_runner_identity(
         RunnerIdentity("rn_sibling", "sibling", datetime.now(UTC))
     )
@@ -113,11 +114,11 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
 def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_no_prior_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     store = RunnerSettingsStore(base.connections, SystemClock())
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].own is not None
@@ -126,7 +127,7 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
     graph = build_host_process(host, ready)
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
@@ -166,11 +167,11 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
 def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -184,7 +185,7 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     graph = build_host_process(host, ready)
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
@@ -345,11 +346,11 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
 def test_settings_human_roles_and_worker_credential(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gated: bool
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -380,7 +381,7 @@ def test_settings_human_roles_and_worker_credential(
     stepper = stepper_of(host_runners(graph)[0])
     sign_in = SignIn(TEST_RUNNER_ID, gated=gated)
     app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         overrides=sign_in.overrides,
         store=base,
         services={
@@ -439,11 +440,11 @@ def test_settings_human_roles_and_worker_credential(
 def test_legacy_entry_projects_provenance_and_can_be_unset(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy: str, key: str, expected: str, source: str
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner=legacy)
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -457,7 +458,7 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     graph = build_host_process(host, ready)
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),

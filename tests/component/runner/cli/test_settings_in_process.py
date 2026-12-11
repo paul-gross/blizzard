@@ -26,16 +26,17 @@ from tests.support.composed_host import build_host_process, config_of, host_runn
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
 
 def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
     )
@@ -49,7 +50,7 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
     graph = build_host_process(host, ready)
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
@@ -125,10 +126,10 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
 def test_cli_host_settings_round_trip_through_the_real_host_routes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\ntick_seconds = 5')
     base = make_store(url, TEST_RUNNER_ID)
+    seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
     host = load_host_config(tmp_path)
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))

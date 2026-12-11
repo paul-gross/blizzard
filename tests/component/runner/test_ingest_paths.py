@@ -16,7 +16,7 @@ from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.runtime import runner_store_migrations
 from blizzard.runner.transfer.ingest import RunnerIngest
 from tests.support.config_inputs import load_host_config
-from tests.support.runner_ingest import MOVING, two_hosts
+from tests.support.runner_ingest import MOVING, MOVING_ID, two_hosts
 from tests.support.runner_init_fakes import FakeInitHub
 
 
@@ -60,9 +60,9 @@ def test_path_preparation_expands_home_and_resolves_symlink_containment(
     HostLayout(hosts.there).config_path.write_text(before + f'name = "{MOVING}"' + after)
     table, files = _plan(here, hosts.there)
     parsed = tomllib.loads(table)["runner"][0]
-    assert parsed["runner_prompt_file"] == str(hosts.here / "runners" / MOVING / "home" / "marker")
+    assert parsed["runner_prompt_file"] == str(hosts.here / "ingested" / MOVING_ID / "home" / "marker")
     assert parsed["transcripts_root"] == "escape/missing"
-    assert (home / "marker", hosts.here / "runners" / MOVING / "home" / "marker") in files
+    assert (home / "marker", hosts.here / "ingested" / MOVING_ID / "home" / "marker") in files
     assert all(not str(located).startswith(str(outside)) for located, _ in files)
 
 

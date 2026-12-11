@@ -28,7 +28,7 @@ from blizzard.foundation.flags import (
 )
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.roles import collaborator, domain_model
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.untyped import as_list, as_table
 from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
@@ -88,7 +88,7 @@ from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt
 from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
-from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, StoredToken, StoredTokenState
+from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.public_origins import PublicOrigins
@@ -97,8 +97,6 @@ from blizzard.runner.throttle.settings import DAY_NAMES, HoldOrRelease, Throttle
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.transcripts.caps import CHUNK_TRANSCRIPT_MAX_BYTES, TRANSCRIPT_RECORD_MAX_BYTES
 
-#: The name a pre-host runner read its one token under; a host reads ``BZ_HUB_TOKEN_<NAME>`` per runner.
-UNSUFFIXED_TOKEN_VARIABLE = "BZ_HUB_TOKEN"
 #: The graduation procedure a directory that has not graduated is pointed at.
 GRADUATION_PROCEDURE = "docs/upgrade.md"
 
@@ -142,7 +140,9 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
     "transcripts": _LegacyKey(_Placement.HOST),
     "worker_stdout": _LegacyKey(_Placement.HOST),
     "host_token": _LegacyKey(_Placement.HOST),
-    "hub_tokens": _LegacyKey(_Placement.HOST),
+    "hub_tokens": _LegacyKey(
+        _Placement.HOST, retired="a runner's hub token sealed in the host store, set with `blizzard runner token set`"
+    ),
     "subscription": _LegacyKey(_Placement.HOST),
     "workspace_id": _LegacyKey(_Placement.WORKSPACE, "id", "`[[workspace]] id`"),
     "workspace_root": _LegacyKey(_Placement.WORKSPACE, "root", "`[[workspace]] root`"),
@@ -156,7 +156,8 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
     "base_branch": _LegacyKey(_Placement.WORKSPACE, "base_branch"),
     "db_url": _LegacyKey(_Placement.CONSUMED),
     "token_env": _LegacyKey(
-        _Placement.CONSUMED, retired="a runner's token variable is derived from its name (BZ_HUB_TOKEN_<NAME>)"
+        _Placement.CONSUMED,
+        retired="a runner's hub token sealed in the host store, set with `blizzard runner token set`",
     ),
     "runner_id": _LegacyKey(
         _Placement.CONSUMED, retired="the runner's name is `[[runner]] name` and its hub id is `[[runner]] id`"
@@ -169,6 +170,9 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
 
 #: Keys of the flat runner file that have no home under a host, with where graduation places each.
 RETIRED_KEYS: Mapping[str, str] = {key: placed.retired for key, placed in _LEGACY_KEYS.items() if placed.retired}
+
+#: The retired keys a ``[[runner]]`` refuses: each but ``hub_tokens``, a host-file table no runner ever carried.
+_RUNNER_RETIRED_KEYS: Mapping[str, str] = {key: home for key, home in RETIRED_KEYS.items() if key != "hub_tokens"}
 
 #: The flat runner file's keys that graduation moves into its one ``[[workspace]]``, by their name there.
 GRADUATED_WORKSPACE_KEYS: Mapping[str, str] = {
@@ -202,10 +206,8 @@ class HostConfigError(ConfigError):
 
 
 class TokenSource(StrEnum):
-    """Where a token resolved from, in the order it is looked for — the host store, for a runner's token, before
-    the deprecated sources the seed imports from."""
+    """Where the host token resolved from, in the order it is looked for."""
 
-    STORE = "host store"
     ENVIRONMENT = "environment"
     HOST_FILE = "host file"
     DOTENV = ".env"
@@ -219,10 +221,6 @@ class ResolvedToken:
 
     value: str = field(default="", repr=False)
     source: TokenSource = TokenSource.NONE
-
-    def importing(self) -> StoredToken:
-        """The stored-token outcome the seed's import of this token would leave a runner with no row."""
-        return StoredToken.opened(self.value, FIRST_REVISION) if self.value else StoredToken.absent()
 
 
 def resolve_token(
@@ -310,8 +308,6 @@ class HostConfig:
     tool_env_passthrough: tuple[str, ...] = ()
     #: The host's own credential, resolved from the environment, then the host file, then ``.env``.
     host_token: ResolvedToken = field(default_factory=ResolvedToken)
-    #: The host file's ``[hub_tokens]``, by runner name.
-    hub_tokens: tuple[tuple[str, str], ...] = field(default=(), repr=False)
     subscriptions: tuple[SubscriptionDeclaration, ...] = ()
     workspaces: tuple[HostWorkspace, ...] = ()
     runners: tuple[RunnerEntry, ...] = ()
@@ -382,23 +378,10 @@ class HostConfig:
 
         return tuple(resolve(entry) for entry in HOST_REGISTRY.paths)
 
-    def projections(self, environ: Mapping[str, str] | None = None) -> tuple[BuiltRunner | HaltedRunner, ...]:
-        """Each ``[[runner]]`` as a built runner or a halted one, in file order, with no store read: each token is
-        the one the seed would import, from ``environ`` (the process environment by default), then the host file,
-        then the directory's ``.env``."""
-        source = os.environ if environ is None else environ
-        return tuple(self.project(entry, self.token_for(entry, source).importing(), source) for entry in self.runners)
-
-    def token_for(self, entry: RunnerEntry, environ: Mapping[str, str] | None = None) -> ResolvedToken:
-        """The token the seed imports for ``entry`` when it holds no row, resolved from ``environ`` (the process
-        environment by default), the host file's ``[hub_tokens]``, then the directory's ``.env`` — each deprecated,
-        and read by nothing once the runner's token is sealed."""
-        return resolve_token(
-            hub_token_variable(entry.name),
-            environ=os.environ if environ is None else environ,
-            from_file=dict(self.hub_tokens).get(entry.name, ""),
-            dotenv_text=_dotenv_text(self.root),
-        )
+    def projections(self) -> tuple[BuiltRunner | HaltedRunner, ...]:
+        """Each ``[[runner]]`` projected over no stored token, in file order, with no store read: what a runner the
+        store does not yet hold halts with."""
+        return tuple(self.project(entry, StoredToken.absent()) for entry in self.runners)
 
     def runner_problems(self, entry: RunnerEntry) -> list[str]:
         """The runner errors that leave it unbuilt: its own entry's, and the host's declarations show beside them.
@@ -445,36 +428,21 @@ class HostConfig:
             f"(provider {subscription.provider!r}) is never sampled"
         ]
 
-    def project(self, entry: RunnerEntry, token: StoredToken, environ: Mapping[str, str]) -> BuiltRunner | HaltedRunner:
+    def project(self, entry: RunnerEntry, token: StoredToken) -> BuiltRunner | HaltedRunner:
         """Project one entry over its stored-token outcome. A runner with no row halts; one whose row does not open
-        is built with no token, so it refuses at its first identity check rather than registering under none.
-        ``environ`` is read only for the hint a leftover unsuffixed token variable calls for."""
+        is built with no token, so it refuses at its first identity check rather than registering under none."""
         errors = self.runner_problems(entry)
         if entry.id is None:
             errors.append("has no id")
         if token.state is StoredTokenState.ABSENT:
-            variable = hub_token_variable(entry.name)
             errors.append(
-                f"has no hub token: set it with `blizzard runner token set --runner {entry.name}` "
-                f"(deprecated: {variable}, a [hub_tokens] entry, or {variable} in {ENV_FILENAME}, which the next "
-                "start imports) — `blizzard runner init` adds the runner; for one `blizzard hub runner list` already "
-                "shows, `blizzard hub runner enroll <id>` prints its token"
-                + self._unsuffixed_token_hint(variable, environ)
+                f"has no hub token: set it with `blizzard runner token set --runner {entry.name}` — "
+                "`blizzard runner init` adds the runner; for one `blizzard hub runner list` already shows, "
+                "`blizzard hub runner enroll <id>` prints its token"
             )
         if errors or entry.id is None or entry.own is None:
             return HaltedRunner(entry.name, entry.id, tuple(errors))
         return BuiltRunner(entry.id, self.config_for_runner(entry, entry.own, token.value), token, entry)
-
-    def _unsuffixed_token_hint(self, variable: str, environ: Mapping[str, str]) -> str:
-        """The rename a leftover unsuffixed ``BZ_HUB_TOKEN`` calls for, or nothing when none is held: a pre-host
-        runner read that name, and a host reads each runner's under its own."""
-        if environ.get(UNSUFFIXED_TOKEN_VARIABLE) is not None:
-            where = "the environment"
-        elif assigned_token(_dotenv_text(self.root), UNSUFFIXED_TOKEN_VARIABLE):
-            where = ENV_FILENAME
-        else:
-            return ""
-        return f"; {UNSUFFIXED_TOKEN_VARIABLE} is set in {where} but a host reads {variable}: rename it to {variable}"
 
     def hosted_entry(self, runner_id: str | None, name: str) -> RunnerEntry:
         """The entry of a runner the store hosts and no ``[[runner]]`` names: an authored body holding only its ``id``
@@ -550,14 +518,14 @@ class HostConfig:
         """:func:`bindings_for` against the workspaces the host declares."""
         return bindings_for([workspace.id for workspace in self.workspaces], projects, workspaces)
 
-    def runner_config(self, environ: Mapping[str, str] | None = None, *, runner: str | None = None) -> RunnerConfig:
+    def runner_config(self, *, runner: str | None = None) -> RunnerConfig:
         """The config of the runner :meth:`sole_runner` picks, for an offline verb: projected whether or not it has
         joined its hub — no id, no token — and refused only for the errors its own entry holds."""
         entry = self.sole_runner(runner)
         errors = self.runner_problems(entry)
         if errors or entry.own is None:
             raise HostConfigError(tuple(f"runner {entry.name}: {error}" for error in errors))
-        return self.config_for_runner(entry, entry.own, self.token_for(entry, environ).value)
+        return self.config_for_runner(entry, entry.own, "")
 
     def config_for_runner(
         self,
@@ -842,9 +810,6 @@ class HostConfig:
         if self.tools.body:
             lines.append("\n[tools]\n")
             lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.tools.body.items())
-        if self.hub_tokens:
-            lines.append("\n[hub_tokens]\n")
-            lines.extend(f"{json.dumps(name)} = {json.dumps(token)}\n" for name, token in self.hub_tokens)
         return lines
 
 
@@ -999,9 +964,6 @@ def parse(
     flags: Mapping[str, bool] = {}
     if resolved is not None:
         flags = parse_overrides(document, ConfigError)
-    if not isinstance(document.get("hub_tokens", {}), dict):
-        errors.add("[hub_tokens] must be a table of tokens keyed by runner name")
-    hub_tokens = Table.of(document).pairs("hub_tokens")
     host_token = resolve_token(
         HOST_TOKEN_VARIABLE,
         environ=os.environ,
@@ -1047,12 +1009,11 @@ def parse(
         tool_path_prepend=tool_path_prepend,
         tool_env_passthrough=tool_env_passthrough,
         host_token=host_token,
-        hub_tokens=hub_tokens,
         subscriptions=subscriptions,
         workspaces=workspaces,
         runners=entries,
         warnings=(
-            *_permission_warnings(path, holds_credentials="host_token" in document or bool(hub_tokens)),
+            *_permission_warnings(path, holds_credentials="host_token" in document),
             *(f"{entry.key} is ignored while the flag {entry.flag} is off" for entry in held),
         ),
         tool_profile_conflict=tool_profile_conflict,
@@ -1261,7 +1222,7 @@ def parse_runner_entry(raw: ConfigView, name: str, *, root: Path, db_url: str, p
     if subscription is not None and not isinstance(subscription, str):
         problems.add(f"subscription must name a [[subscription]] slug, got {subscription!r}")
         subscription = None
-    for key, home in RETIRED_KEYS.items():
+    for key, home in _RUNNER_RETIRED_KEYS.items():
         if key in raw:
             problems.add(f"{key!r} has no home under a host: it is {home}")
     bindings = _bindings(raw, problems)
@@ -1365,7 +1326,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
 
 
 def _check_runner_uniqueness(entries: tuple[RunnerEntry, ...], *, has_host_token: bool, errors: _Errors) -> None:
-    """The host errors only the whole set of runners shows: a repeated id, name, or token variable, and more
+    """The host errors only the whole set of runners shows: a repeated id or name, and more
     than one runner on a host with no host token."""
     errors.found.extend(f"two [[runner]] entries share the {kind} {key!r}" for kind, key in _repeats(entries))
     if len(entries) > 1 and not has_host_token:
@@ -1393,7 +1354,6 @@ def _repeats(entries: tuple[RunnerEntry, ...]) -> list[tuple[str, str]]:
     for kind, keys in (
         ("id", [entry.id for entry in entries]),
         ("name", [entry.name for entry in entries]),
-        ("token variable", [hub_token_variable(entry.name) for entry in entries]),
     ):
         repeats.extend((kind, key) for key in sorted({key for key in keys if key is not None and keys.count(key) > 1}))
     return repeats

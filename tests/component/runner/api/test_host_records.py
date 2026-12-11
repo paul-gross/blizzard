@@ -35,8 +35,8 @@ def sign_in() -> SignIn:
 
 
 @pytest.fixture
-def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sign_in: SignIn) -> Generator[HostedApp]:
-    with seeded_host(tmp_path, monkeypatch, workspace='prompt = "SEEDED"', overrides=sign_in.overrides) as (_, app):
+def hosted(tmp_path: Path, sign_in: SignIn) -> Generator[HostedApp]:
+    with seeded_host(tmp_path, workspace='prompt = "SEEDED"', overrides=sign_in.overrides) as (_, app):
         yield app
 
 
