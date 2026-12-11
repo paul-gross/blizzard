@@ -75,15 +75,38 @@ def test_create_list_and_show_with_and_without_json(client: TestClient) -> None:
     assert listed == client.get("/api/repositories").json()["repositories"]
     assert [(r["slug"], r["name"]) for r in listed] == [("blizzard", "blizzard")]
     assert (
-        f"blizzard  blizzard  {listed[0]['repository_id']}  r1  enabled  paul-gross/blizzard  master"
+        f"blizzard  blizzard  {listed[0]['repository_id']}  r1  enabled  paul-gross/blizzard  master  history any"
         in _repo(["list"]).output
     )
+    assert listed[0]["history"] == "any"
     assert _repo(["get", listed[0]["repository_id"]]).exit_code == 0
     shown = _repo(["get", "blizzard"])
     assert "revision 1" in shown.output
     assert "credential gh" in shown.output
-    assert json.loads(_repo(["get", "blizzard", "--json"]).stdout) == client.get("/api/repositories/blizzard").json()
+    assert "history any" in shown.output
+    shown_json = json.loads(_repo(["get", "blizzard", "--json"]).stdout)
+    assert shown_json == client.get("/api/repositories/blizzard").json()
+    assert shown_json["history"] == "any"
     assert _repo(["get", "nope"]).exit_code != 0
+
+
+@pytest.mark.parametrize("history", ["linear", "single-commit"])
+def test_list_shows_configured_history_in_text_and_json(client: TestClient, history: str) -> None:
+    _seed()
+    edited = _repo(["edit", "blizzard", "--history", history])
+    assert edited.exit_code == 0, edited.output
+
+    listed = json.loads(_repo(["list", "--json"]).stdout)
+    assert listed == client.get("/api/repositories").json()["repositories"]
+    assert listed[0]["history"] == history
+    assert (
+        f"blizzard  blizzard  {listed[0]['repository_id']}  r2  enabled  paul-gross/blizzard  master  history {history}"
+        in _repo(["list"]).output
+    )
+    assert f"history {history}" in _repo(["get", "blizzard"]).output
+    shown_json = json.loads(_repo(["get", "blizzard", "--json"]).stdout)
+    assert shown_json == client.get("/api/repositories/blizzard").json()
+    assert shown_json["history"] == history
 
 
 def test_forge_cli_create_edit_show_and_lifecycle(client: TestClient) -> None:

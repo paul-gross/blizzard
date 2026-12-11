@@ -58,7 +58,7 @@ class RepoListing(Listing):
     def line(self, row: RepositorySummary) -> str:
         return (
             f"{row.slug}  {row.name}  {row.repository_id}  r{row.revision}  {_state(row)}  "
-            f"{row.owner}/{row.repo}  {row.base_branch}"
+            f"{row.owner}/{row.repo}  {row.base_branch}  history {row.history}"
         )
 
 
