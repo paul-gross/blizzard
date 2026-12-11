@@ -214,8 +214,6 @@ def _not_wired(label: str) -> tuple[int, dict[str, str]]:
     [
         ("GET", "/api/traces/status", "trace status reader"),
         ("POST", "/api/traces/replay", "trace replay"),
-        ("GET", "/api/leases/lease_1/usage", "runner store"),
-        *(("POST", path, "runner store") for path in _OTLP_PATHS),
     ],
 )
 def test_a_runner_with_nothing_wired_refuses_each_route_by_name(

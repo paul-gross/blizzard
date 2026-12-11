@@ -109,7 +109,7 @@ from blizzard.runner.loop_wiring import (
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
+from blizzard.runner.stores import IHeldSettingsRecords
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 
 #: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
@@ -220,11 +220,6 @@ def register_host_free_app(registry: Registry) -> None:
     registry.factory(unsupplied(RunnerStepper | None), lifetime=Lifetime.RUNNER)
     register_host_settings_application(registry, settings_in_force=False)
     register_runner_app_edges(registry)
-
-
-def register_host_free_unbound(registry: Registry) -> None:
-    """Declare each runner child's store binding ``None`` on a host-free graph handed no engine."""
-    registry.factory(unsupplied(IRunnerBinding | None), lifetime=Lifetime.RUNNER)
 
 
 def register_host_free_stores(registry: Registry) -> None:

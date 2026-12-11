@@ -36,14 +36,14 @@ def _contexts(registry: RecordingRegistry) -> ScopeValues:
 
 
 @contextmanager
-def _host_free(stored: bool) -> Generator[tuple[OwnedChild, OwnedChild]]:
-    registry = host_root.host_free_registered(stored=stored)
+def _host_free() -> Generator[tuple[OwnedChild, OwnedChild]]:
+    registry = host_root.host_free_registered()
     process = build_container(registry, HOST_LIFETIMES, owner="guard", values=_contexts(registry))
     child = open_child(
         process,
         lifetime=Lifetime.RUNNER,
-        owner="rn_store_less",
-        values=ScopeValues((supply(port(BuiltRunner), BuiltRunner("rn_store_less", cast("RunnerConfig", object()))),)),
+        owner="rn_host_free",
+        values=ScopeValues((supply(port(BuiltRunner), BuiltRunner("rn_host_free", cast("RunnerConfig", object()))),)),
     )
     try:
         yield process, child
@@ -62,24 +62,22 @@ def _disk_routes() -> list[RouteDependency]:
     return route_dependencies(app)
 
 
-@pytest.mark.parametrize("stored", [False, True])
-def test_the_disk_route_resolves_or_refuses_as_absent_on_the_host_free_graph(stored: bool) -> None:
+def test_the_disk_route_resolves_or_refuses_as_absent_on_the_host_free_graph() -> None:
     routes = _disk_routes()
     assert [each.route for each in routes] == ["GET /api/host/disk"]
-    with _host_free(stored) as (process, child):
+    with _host_free() as (process, child):
         assert unanswered_host_free_dependencies(routes, process, child) == []
 
 
-@pytest.mark.parametrize("stored", [False, True])
-def test_the_host_free_graph_refuses_the_disk_reader_with_the_disk_areas_label(stored: bool) -> None:
-    with _host_free(stored) as (process, _), pytest.raises(ServiceAbsent) as refused:
+def test_the_host_free_graph_refuses_the_disk_reader_with_the_disk_areas_label() -> None:
+    with _host_free() as (process, _), pytest.raises(ServiceAbsent) as refused:
         process.resolver.get(HostDiskReader)
     assert refused.value.label == disk.DISK_READER_ABSENT
 
 
 def test_the_host_free_gate_fails_when_the_disk_area_declares_nothing_absent(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(disk, "register_absent", _declare_nothing)
-    with _host_free(stored=False) as (process, child):
+    with _host_free() as (process, child):
         assert unanswered_host_free_dependencies(_disk_routes(), process, child) == [
             "GET /api/host/disk: HostDiskReader is not absent: NoFactoryError"
         ]

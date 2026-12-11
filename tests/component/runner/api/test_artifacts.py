@@ -168,13 +168,6 @@ def _stub_hub(
 # Auth + wiring status map (no hub reached — resolved before the forward)
 
 
-def test_503_when_store_unwired(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL)
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
-    assert resp.status_code == 503
-
-
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:

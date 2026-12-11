@@ -48,15 +48,6 @@ def _seed_lease(store: SqlAlchemyRunnerStore, **overrides: Unpack[NewLeaseFields
     store.record_lease_token(fields["lease_id"], TokenHash(_TOKEN).hex, _NOW)
 
 
-def test_503_when_store_unwired(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
-        )
-    assert resp.status_code == 503
-
-
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:

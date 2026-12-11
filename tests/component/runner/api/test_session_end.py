@@ -79,11 +79,3 @@ def test_session_end_endpoint_404_for_an_unminted_lease(tmp_path: Path) -> None:
 
     assert resp.status_code == 404, resp.text
     assert store.session_ended_lease_ids() == set()
-
-
-def test_session_end_endpoint_503_when_store_unwired(tmp_path: Path) -> None:
-    """The store-free app (OpenAPI export / unit boot) answers 503, never pretends."""
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.post("/api/leases/lease_1/session-end")
-    assert resp.status_code == 503

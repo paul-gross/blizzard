@@ -79,7 +79,7 @@ def test_the_enumerator_holds_every_hub_and_host_shape_and_a_command_graph_of_ea
 
     assert len(names) == len(_GRAPHS)
     assert {graph.name for graph in (*HUB_SHAPES, *HOST_SHAPES)} <= names
-    assert {"tick-registered", "tick-unregistered", "host-free-store-free", "store-reset", "dev-client"} <= names
+    assert {"tick-registered", "tick-unregistered", "host-free", "store-reset", "dev-client"} <= names
     assert any(name.startswith("hub ") for name in names)
     assert any(name.startswith("runner ") for name in names)
 

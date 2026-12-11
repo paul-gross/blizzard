@@ -187,19 +187,9 @@ def _process_contexts(record: Callable[[], RecordingRegistry]) -> ScopeValues:
     )
 
 
-def _host_free(stored: bool) -> Callable[[], RecordingRegistry]:
-    return lambda: host_free_registered(stored=stored)
-
-
-#: The graph an app built without a host root serves from, handed an engine or not.
-HOST_FREE_GRAPHS: tuple[RecordedGraph, ...] = tuple(
-    RecordedGraph(
-        "host-free-stored" if stored else "host-free-store-free",
-        _host_free(stored),
-        HOST_LIFETIMES,
-        _process_contexts(_host_free(stored)),
-    )
-    for stored in (False, True)
+#: The graph an app built without a host root serves from.
+HOST_FREE_GRAPHS: tuple[RecordedGraph, ...] = (
+    RecordedGraph("host-free", host_free_registered, HOST_LIFETIMES, _process_contexts(host_free_registered)),
 )
 
 #: The context values the stopped-host command root opens with.

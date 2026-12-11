@@ -118,15 +118,6 @@ def test_the_subscription_clear_is_the_host_graphs_one_service_across_requests(
         assert served == [hosted.root.owner.resolver.get(SubscriptionFloorClearService)] * 2
 
 
-def test_a_subscription_clear_on_an_app_with_no_host_stores_is_not_wired(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}", subscriptions=(_PLAN,))
-    with TestClient(create_runner_app(config, subscriptions=(_PLAN,))) as client:
-        resp = client.post("/api/host/subscriptions/team-plan/floor/clear", json={})
-
-    assert resp.status_code == 503, resp.text
-    assert resp.json() == {"detail": "subscription floor-clear service not wired — start via `blizzard runner host`"}
-
-
 def test_a_runner_spending_none_clears_its_own_floor(tmp_path: Path) -> None:
     client, store, config = _client(tmp_path, spends=False)
 

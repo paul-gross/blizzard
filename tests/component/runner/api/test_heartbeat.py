@@ -76,11 +76,3 @@ def test_heartbeat_endpoint_404_for_an_unminted_lease(tmp_path: Path) -> None:
 
     assert resp.status_code == 404, resp.text
     assert store.latest_heartbeat("lease_nonesuch") is None
-
-
-def test_heartbeat_endpoint_503_when_store_unwired(tmp_path: Path) -> None:
-    """The store-free app (OpenAPI export / unit boot) answers 503, never pretends."""
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.post("/api/heartbeat", json={"lease_id": "lease_1"})
-    assert resp.status_code == 503

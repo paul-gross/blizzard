@@ -6,7 +6,6 @@ from __future__ import annotations
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
-from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_host_store_ports(
@@ -25,9 +24,3 @@ def register_runner_store_ports(
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadTokenRepository), tokens)
     registry.alias(port(IWriteTokenRepository), tokens)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare this area's store ports on a graph with no store: the runner's tokens absent, the JTI cache ``None``."""
-    registry.absent(port(IReadTokenRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
-    registry.optional(port(IJtiCache), None, lifetime=Lifetime.PROCESS)

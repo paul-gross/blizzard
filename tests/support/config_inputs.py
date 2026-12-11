@@ -12,12 +12,14 @@ from weakref import WeakKeyDictionary
 
 from click.testing import CliRunner, Result
 from fastapi import FastAPI
+from sqlalchemy import StaticPool, create_engine, event
 from sqlalchemy.engine import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import IClock, SystemClock, resolve_clock
 from blizzard.foundation.config_keys import ConfigRegistry
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
+from blizzard.foundation.store.engine import set_sqlite_pragmas
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub import app as hub_app
 from blizzard.hub import runtime as hub_runtime
@@ -34,6 +36,7 @@ from blizzard.runner.harness.wiring import harness_families
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
+from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.registry_overrides import replacing, replacing_per_runner
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 
@@ -243,7 +246,8 @@ def create_runner_app(
     **kwargs: Any,
 ) -> FastAPI:
     """:func:`blizzard.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given, its stores
-    over ``store``'s engine, each runner's bound as ``store`` is if bound, each of ``services`` replacing the
+    over ``store``'s engine — over :func:`in_memory_runner_engine` when handed no ``store``, ``engine`` or
+    ``host_resolver`` — each runner's bound as ``store`` is if bound, each of ``services`` replacing the
     registration of the key it is mapped from in the host-free graph, and each of ``runner_services`` replacing it
     with each runner's own by id, beside ``overrides``'s replacements."""
     if kwargs.get("flags") is None:
@@ -253,11 +257,22 @@ def create_runner_app(
         bound = store.connections.runner_id
         if bound is not None:
             services = {RunnerStoreBinding: RunnerStoreBinding(bound), **(services or {})}
+    elif kwargs.get("engine") is None and kwargs.get("host_resolver") is None:
+        kwargs["engine"] = in_memory_runner_engine()
     if services:
         kwargs["overrides"] = replacing(services, then=kwargs.get("overrides"))
     if runner_services:
         kwargs["overrides"] = replacing_per_runner(runner_services, then=kwargs.get("overrides"))
     return runner_app.create_app(config, **kwargs)
+
+
+def in_memory_runner_engine() -> Engine:
+    """An engine over one in-memory sqlite connection every thread shares, the runner schema created on it: a plain
+    ``sqlite://`` engine would give each thread its own empty database, and a test client serves from another."""
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    event.listen(engine, "connect", set_sqlite_pragmas)
+    runner_metadata.create_all(engine)
+    return engine
 
 
 def export_hub_app() -> FastAPI:

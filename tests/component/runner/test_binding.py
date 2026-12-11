@@ -1,10 +1,9 @@
 """A runner store's binding (component tier): a store reads as empty until it is bound, a runner is bound from its
 configured id before its hub answers, registration adopts no id, and the writers that can run with no runner bound
-hold off: ``PATCH /api/runner`` and ``POST /api/selftests`` answer 503 naming the cause."""
+hold off: ``POST /api/selftests`` answers 503 naming the cause, after naming an unknown harness."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,19 +21,20 @@ from blizzard.runner.loop.tick import tick
 from blizzard.runner.store import schema
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
-from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import FakeHarness, FakeHub, SqlAlchemyRunnerStore, loop_graph, make_store
+from tests.support.runner_fakes import (
+    FakeHarness,
+    FakeHub,
+    SqlAlchemyRunnerStore,
+    loop_graph,
+    make_store,
+    runner_store_errors,
+)
 
 _NOW = datetime(2026, 10, 11, 12, 0, tzinfo=UTC)
-
-
-@dataclass
-class _Binding:
-    runner_id: str | None
 
 
 def _unbound_store(tmp_path: Path) -> SqlAlchemyRunnerStore:
@@ -73,21 +73,14 @@ def test_an_unbound_store_refuses_the_identity_write_and_a_bound_one_another_run
     assert store.connections.runner_id == "rn_b"
 
 
-def test_patch_runner_answers_503_naming_the_cause_until_bound(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config, services={IRunnerBinding | None: _Binding(None)})) as client:
-        resp = client.patch("/api/runner", json={"paused": True})
-
-    assert resp.status_code == 503
-    assert "bound to no runner id" in resp.json()["detail"]
-
-
 def test_a_selftest_answers_503_until_bound_after_naming_an_unknown_harness(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
+    store = _unbound_store(tmp_path)
+    unbound = RunnerBoundConnections(store.engine, runner_store_errors())
+    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}", runner_id="rn_a")
     adapter = FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="t", pgid=1), verdict=None)
     harnesses = HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=adapter)})
     with runner_client(
-        create_runner_app(config, services={IHarnessRegistry: harnesses, IRunnerBinding | None: _Binding(None)})
+        create_runner_app(config, store=store, services={IHarnessRegistry: harnesses, RunnerBoundConnections: unbound})
     ) as client:
         refused = client.post("/api/selftests", json={"harness": CLAUDE_CODE_HARNESS_ID})
         unknown = client.post("/api/selftests", json={"harness": "codex"})

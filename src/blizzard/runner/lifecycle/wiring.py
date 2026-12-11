@@ -14,7 +14,6 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
     IWriteGitCommitDeclarationRepository,
 )
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
-from blizzard.runner.store_label import RUNNER_STORE
 
 #: What answers a resolution of the lane drain on a host with no hub client of its own.
 HOST_LANE_DRAIN_ABSENT = "host lane drain"
@@ -67,12 +66,6 @@ def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IRe
 def register_served(registry: Registry) -> None:
     """The host's graph artifacts as the served app reads them."""
     registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare this area's store ports on a graph with no store: the graph artifacts ``None``, the takeovers absent."""
-    registry.optional(port(IReadGraphArtifactRepository), None, lifetime=Lifetime.PROCESS)
-    registry.absent(port(IReadTakeoverRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
 
 
 def register_host_free(registry: Registry) -> None:

@@ -24,13 +24,10 @@ from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnes
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import IRunnerBinding
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.wire.runner_selftest import UNKNOWN_HARNESS
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
@@ -42,6 +39,7 @@ from tests.support.runner_fakes import (
     migrated_store_at,
     no_retry_clock,
     registered_identity,
+    runner_store_errors,
     single_workspace,
 )
 from tests.support.standalone import standalone_child
@@ -212,7 +210,6 @@ _CLEAR = {"by": "op"}
     [
         ("PATCH", "/runner", _PAUSE, "runner status service"),
         ("GET", "/runner", None, "runner status service"),
-        ("POST", "/runner/floor/clear", _CLEAR, "runner floor-clear service"),
         ("POST", "/chunks/ch_1/takeovers", {}, "takeover service"),
         ("PATCH", "/chunks/ch_1/takeovers/tk_1", None, "takeover service"),
         ("GET", "/takeovers", None, "runner status service"),
@@ -231,76 +228,47 @@ def test_a_runner_with_nothing_wired_refuses_each_route_by_name(
     assert (response.status_code, response.json()) == _not_wired(label)
 
 
-@pytest.mark.parametrize(
-    ("path", "label"), [("/api/host/ticks", "host stepper"), ("/api/host/subscriptions/s/floor/clear", None)]
-)
-def test_a_host_with_nothing_wired_refuses_its_host_routes_by_name(
-    tmp_path: Path, path: str, label: str | None
-) -> None:
+def test_a_host_with_nothing_wired_refuses_its_host_stepper_by_name(tmp_path: Path) -> None:
     with TestClient(create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"))) as client:
-        response = client.post(path, json={})
+        response = client.post("/api/host/ticks", json={})
 
-    assert (response.status_code, response.json()) == _not_wired(label or "subscription floor-clear service")
-
-
-class _Unbound:
-    runner_id = None
+    assert (response.status_code, response.json()) == _not_wired("host stepper")
 
 
 #: A collaborator the route refuses before it is reached; any call on it fails the test.
 _UNREACHED = cast("Any", object())
 
 
-def _app(tmp_path: Path, *, stores: bool = False, services: dict[Any, Any] | None = None) -> FastAPI:
+def _app(tmp_path: Path, *, services: dict[Any, Any] | None = None) -> FastAPI:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
     config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
-    return create_runner_app(config, store=make_store(db_url, "rn_a") if stores else None, services=services)
+    return create_runner_app(config, store=make_store(db_url, "rn_a"), services=services)
+
+
+def _unbound_app(tmp_path: Path) -> FastAPI:
+    """An app over a real store whose runner child's connections are bound to no runner."""
+    db_url = f"sqlite:///{tmp_path / 'runner.db'}"
+    store = make_store(db_url, None)
+    unbound = RunnerBoundConnections(store.engine, runner_store_errors())
+    config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
+    return create_runner_app(config, store=store, services={RunnerBoundConnections: unbound})
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "body", "seams", "expected"),
-    [
-        ("PATCH", "/runner", _PAUSE, {IRunnerBinding | None: _Unbound()}, _UNBOUND),
-        ("PATCH", "/runner", _PAUSE, {RunnerStatusService | None: _UNREACHED}, _not_wired("pause service")),
-        ("POST", "/runner/floor/clear", _CLEAR, {IRunnerBinding | None: _Unbound()}, _UNBOUND),
-        ("POST", "/chunks/ch_1/takeovers", {}, {TakeoverService: _UNREACHED}, _not_wired("runner store")),
-        ("PATCH", "/chunks/ch_1/takeovers/tk_1", None, {TakeoverService: _UNREACHED}, _not_wired("runner store")),
-        ("POST", "/chunks/ch_1/requeues", None, {RequeueService: _UNREACHED}, _not_wired("runner store")),
-        ("GET", "/dashboard", None, {RunnerStatusService | None: _UNREACHED}, _not_wired("runner store")),
-        (
-            "POST",
-            "/selftests",
-            {"harness": "nope"},
-            {IRunnerBinding | None: _Unbound()},
-            (
-                422,
-                {
-                    "type": UNKNOWN_HARNESS,
-                    "title": "unknown harness",
-                    "status": 422,
-                    "detail": "unknown coding harness 'nope' — configured harnesses: (none configured)",
-                    "code": "unknown_harness",
-                },
-            ),
-        ),
-    ],
+    ("method", "path", "body"),
+    [("PATCH", "/runner", _PAUSE), ("POST", "/runner/floor/clear", _CLEAR)],
 )
-def test_a_service_taken_ahead_of_another_is_refused_first(
-    tmp_path: Path,
-    method: str,
-    path: str,
-    body: dict[str, Any] | None,
-    seams: dict[Any, Any],
-    expected: tuple[int, dict[str, str]],
+def test_an_unbound_runner_is_refused_before_its_pause_write_or_floor_clear(
+    tmp_path: Path, method: str, path: str, body: dict[str, Any]
 ) -> None:
-    with runner_client(_app(tmp_path, services=seams)) as client:
+    with runner_client(_unbound_app(tmp_path)) as client:
         response = client.request(method, "/api" + path, json=body)
 
-    assert (response.status_code, response.json()) == expected
+    assert (response.status_code, response.json()) == _UNBOUND
 
 
 def test_a_dashboard_over_its_stores_refuses_its_absent_harness_health_by_name(tmp_path: Path) -> None:
-    with runner_client(_app(tmp_path, stores=True, services={RunnerStatusService | None: _UNREACHED})) as client:
+    with runner_client(_app(tmp_path, services={RunnerStatusService | None: _UNREACHED})) as client:
         response = client.get("/api/dashboard")
 
     assert (response.status_code, response.json()) == _not_wired("harness health cache")

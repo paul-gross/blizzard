@@ -99,18 +99,6 @@ def test_503_when_declaration_service_unwired(tmp_path: Path) -> None:
     assert resp.status_code == 503
 
 
-def test_503_when_store_unwired(tmp_path: Path) -> None:
-    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = GitCommitDeclarationService(store, FixedClock(_NOW), _WORKSPACES, outbound=store, lease_lock=store)
-    # The service is wired, but ``runner_stores`` — the controller's own read-only
-    # resolution seam — is not: the edge must still answer 503, not raise.
-    app = create_runner_app(config, services={GitCommitDeclarationService: service})
-    with runner_client(app) as client:
-        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY)
-    assert resp.status_code == 503
-
-
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_declarations(tmp_path)
     with runner_client(app) as client:

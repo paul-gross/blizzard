@@ -9,7 +9,6 @@ from blizzard.runner.environments.repository import (
     IReadIdentifiedBindings,
     IWriteEnvironmentRepository,
 )
-from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_runner_store_ports(
@@ -32,10 +31,3 @@ def served_environments(environments: IReadEnvironmentRepository) -> IReadEnviro
 def register_served(registry: Registry) -> None:
     """Each runner child's environments as the served app reads them."""
     registry.factory(served_environments, lifetime=Lifetime.RUNNER)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare the environments' reads absent, and ``None`` optionally, on a graph with no store."""
-    registry.absent(port(IReadEnvironmentRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
-    registry.absent(port(IReadIdentifiedBindings), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
-    registry.optional(port(IReadEnvironmentRepository), None, lifetime=Lifetime.RUNNER)

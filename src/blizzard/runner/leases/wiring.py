@@ -32,7 +32,6 @@ from blizzard.runner.leases.session import (
     IWriteLeaseSessionRepository,
     LeaseSessionService,
 )
-from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_runner_services(registry: Registry) -> None:
@@ -107,23 +106,6 @@ def register_served(registry: Registry) -> None:
     registry.factory(served_lease_liveness, lifetime=Lifetime.RUNNER)
     registry.factory(served_lease_sessions, lifetime=Lifetime.RUNNER)
     registry.factory(served_ask_reads, lifetime=Lifetime.RUNNER)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare this area's store ports and services on a graph with no store: each read absent, and each service
-    and optional read ``None``."""
-    for read in (
-        IReadChunkLeaseRepository,
-        IReadAttachmentRepository,
-        IReadAskRepository,
-        IReadRequeueRepository,
-        IReadEscalationRepository,
-    ):
-        registry.absent(port(read), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
-    registry.optional(port(IReadAskRepository), None, lifetime=Lifetime.RUNNER)
-    registry.optional(port(AskService), None, lifetime=Lifetime.RUNNER)
-    registry.optional(port(LeaseLivenessService), None, lifetime=Lifetime.RUNNER)
-    registry.optional(port(LeaseSessionService), None, lifetime=Lifetime.RUNNER)
 
 
 def register_host_free(registry: Registry) -> None:

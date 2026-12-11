@@ -33,6 +33,7 @@ from blizzard.foundation.platform_tracing.handle import DISABLED_TELEMETRY, IPla
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.web import Frontend, install_schema_components
@@ -313,7 +314,7 @@ def create_app(
     hub_retry_clock: IMonotonicClock | None = None,
     clock: IClock | None = None,
     platform_tracing: IPlatformTracing | None = None,
-    engine: Engine | None = None,
+    engine: Engine,
     host_resolver: None = None,
     flags: Flags,
     overrides: RegistryOverrides | None = None,
@@ -355,6 +356,8 @@ def create_app(
         or any(each is not None for each in (hub_http_client, hub_proxy_client, hub_retry_clock))
     ):
         raise TypeError("an app over a host root takes its runners and host-free collaborators from it")
+    if host_resolver is None and engine is None:
+        raise TypeError("an app without a host root is handed the store engine it serves from")
     log = get_logger("blizzard.runner")
     if host_resolver is not None:
         clock = host_resolver.get(IClock)
@@ -392,7 +395,7 @@ def create_app(
             engine=engine,
             overrides=overrides,
         )
-        if host_resolver is None and flags is not None
+        if engine is not None and flags is not None
         else None
     )
     app.state.host_free = host_free
@@ -504,7 +507,7 @@ def _open_host_free(
     workspaces: Sequence[ServedWorkspace] | None,
     subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None,
     flags: Flags,
-    engine: Engine | None,
+    engine: Engine,
     overrides: RegistryOverrides | None,
 ) -> OwnedChild:
     """The host-free graph an app built without a host root serves from, over what it is handed."""
@@ -540,7 +543,7 @@ def _open_host_free(
         declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
         flags=flags,
         tracing=TracingSettings.of(os.environ),
-        engine=supply(port(Engine), engine) if engine is not None else None,
+        engine=supply(port(Engine), engine),
         overrides=overrides,
     )
 
@@ -906,8 +909,10 @@ def _served_workspace(workspace: HostWorkspace, registry: IWorkspaces | None) ->
 
 
 def create_app_for_export(flag_registry: FlagRegistry) -> FastAPI:
-    """Build the app with throwaway config for OpenAPI export (no store, no dirs), its flags at ``flag_registry``'s
-    defaults."""
+    """Build the app with throwaway config for OpenAPI export (no dirs), its flags at ``flag_registry``'s defaults,
+    over an in-memory store engine it never connects."""
     return create_app(
-        RunnerConfig(root=Path("."), db_url="sqlite://"), flags=resolve_flags(flag_registry, "runner", {}).flags
+        RunnerConfig(root=Path("."), db_url="sqlite://"),
+        flags=resolve_flags(flag_registry, "runner", {}).flags,
+        engine=create_engine_from_url("sqlite://"),
     )

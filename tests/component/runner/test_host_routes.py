@@ -264,21 +264,6 @@ def test_a_host_without_a_reconcile_lists_no_runner_its_store_hosts_as_starting(
     assert [(item["runner_id"], item["state"]) for item in items] == [("rn_a", "serving"), ("rn_b", "serving")]
 
 
-def test_an_app_built_without_the_hosts_store_refuses_its_store_reads_and_degrades_the_rest(tmp_path: Path) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id="rn_a", workspaces=one_workspace(id="ws-1"))
-    client = TestClient(create_runner_app(config))
-    refused = "runner store not wired — start via `blizzard runner host`"
-
-    registration = client.get("/api/host/registration")
-    assert (registration.status_code, registration.json()["buffered_facts"]) == (200, 0)
-    workspaces = client.get("/api/host/workspaces")
-    assert [item["workspace_id"] for item in workspaces.json()["items"]] == ["ws-1"]
-    for path in ("/api/host/environments", "/api/host/subscriptions", "/api/host/workspaces/ws-1"):
-        response = client.get(path)
-        assert (response.status_code, response.json()["detail"]) == (503, refused), path
-    assert [item["runner_id"] for item in client.get("/api/host/runners").json()["items"]] == ["rn_a"]
-
-
 def test_a_served_runner_its_hub_halts_is_listed_halted_naming_why_and_still_served(tmp_path: Path) -> None:
     released = IdentityVerdictHolder("reset")
     released.record(IdentityState.MATCHED, store_runner_id="rn_b", token_runner_id="rn_b", checked_at=_NOW)

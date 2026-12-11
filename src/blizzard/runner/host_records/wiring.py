@@ -9,7 +9,6 @@ from blizzard.runner.host_records.ports import (
     IWriteHostSubscriptionRecords,
     IWriteHostWorkspaceRecords,
 )
-from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_host_store_ports(
@@ -36,11 +35,3 @@ def register_served(registry: Registry) -> None:
     """The host's workspace and subscription records as the served app reads them."""
     registry.factory(host_maybe_workspace_records, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_subscription_records, lifetime=Lifetime.PROCESS)
-
-
-def register_store_free(registry: Registry) -> None:
-    """Declare this area's store ports on a graph with no store: each record read absent, or ``None`` optionally."""
-    registry.absent(port(IReadHostWorkspaceRecords), lifetime=Lifetime.PROCESS, label=RUNNER_STORE)
-    registry.absent(port(IReadHostSubscriptionRecords), lifetime=Lifetime.PROCESS, label=RUNNER_STORE)
-    registry.optional(port(IReadHostWorkspaceRecords), None, lifetime=Lifetime.PROCESS)
-    registry.optional(port(IReadHostSubscriptionRecords), None, lifetime=Lifetime.PROCESS)

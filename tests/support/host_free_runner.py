@@ -1,4 +1,4 @@
-"""The export app's host-free graph and a store-less runner child beneath it."""
+"""The export app's host-free graph and a runner child beneath it."""
 
 from __future__ import annotations
 
@@ -14,17 +14,17 @@ from blizzard.runner.host_config import BuiltRunner
 
 
 @contextmanager
-def store_less_host_free() -> Generator[tuple[OwnedChild, OwnedChild]]:
-    """The export app's host-free graph and a runner child beneath it, lent a runner of its own and handed no
-    stores, the child closed first."""
+def export_host_free() -> Generator[tuple[OwnedChild, OwnedChild]]:
+    """The export app's host-free graph and a runner child beneath it, lent a runner of its own, the child
+    closed first."""
     host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
     try:
         config = host_free.resolver.get(RunnerConfig)
         child = open_child(
             host_free,
             lifetime=Lifetime.RUNNER,
-            owner="rn_store_less",
-            values=ScopeValues((supply(port(BuiltRunner), BuiltRunner("rn_store_less", config)),)),
+            owner="rn_export",
+            values=ScopeValues((supply(port(BuiltRunner), BuiltRunner("rn_export", config)),)),
         )
         try:
             yield host_free, child

@@ -13,25 +13,20 @@ from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import sole_runner_id
-from tests.support.runner_fakes import make_store
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
 
 
 @inject_sync
-def _probe(binding: FromDishka[IRunnerBinding | None]) -> dict[str, bool]:
-    return {"stores": binding is not None}
+def _probe(binding: FromDishka[IRunnerBinding | None]) -> dict[str, str | None]:
+    return {"bound": binding.runner_id if binding is not None else None}
 
 
 def test_a_runner_route_resolves_from_the_child_the_app_opens_for_its_runner(tmp_path: Path) -> None:
-    db_url = f"sqlite:///{tmp_path / 'runner.db'}"
-    stored = create_runner_app(RunnerConfig(root=tmp_path, db_url=db_url), store=make_store(db_url))
-    store_less = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"))
-    for app in (stored, store_less):
-        mount_runner_probe(app, _probe)
+    app = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id="rn_probe"))
+    mount_runner_probe(app, _probe)
 
-    with TestClient(stored) as with_stores, TestClient(store_less) as without:
-        assert with_stores.get(runner_prefix(sole_runner_id(stored)) + PROBE_PATH).json() == {"stores": True}
-        assert without.get(runner_prefix(sole_runner_id(store_less)) + PROBE_PATH).json() == {"stores": False}
+    with TestClient(app) as client:
+        assert client.get(runner_prefix("rn_probe") + PROBE_PATH).json() == {"bound": "rn_probe"}
 
 
 def test_a_closed_runner_child_answers_the_withdrawn_runners_404(tmp_path: Path) -> None:

@@ -123,18 +123,6 @@ def _stub_hub(app: FastAPI, status_code: int, payload: object, seen: list[str] |
 
 
 @pytest.mark.parametrize("suffix", _ROUTES)
-def test_503_when_store_unwired(tmp_path: Path, suffix: str) -> None:
-    config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL)
-    with runner_client(create_runner_app(config)) as client:
-        resp = client.get(
-            f"/api/leases/lease_1/analytics/{suffix}",
-            params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
-        )
-    assert resp.status_code == 503
-
-
-@pytest.mark.parametrize("suffix", _ROUTES)
 def test_404_for_an_unknown_lease(tmp_path: Path, suffix: str) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:

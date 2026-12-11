@@ -697,10 +697,9 @@ def open_standalone_runner(
     return open_host(host, host_config, (built,), compose=compose)
 
 
-def host_free_registered(*, stored: bool) -> RecordingRegistry:
-    """What the graph an app built without a host root declares, recorded and not yet built: over the engine its
-    opener hands it when ``stored``, each store-backed area's ports and services over its stores, else each declared
-    absent or ``None``."""
+def host_free_registered() -> RecordingRegistry:
+    """What the graph an app built without a host root declares, recorded and not yet built: each store-backed area's
+    ports and services over the engine its opener hands it."""
     registry = RecordingRegistry()
     edge_wiring.register_host_free_app(registry)
     process.register_host_infrastructure(registry)
@@ -715,28 +714,14 @@ def host_free_registered(*, stored: bool) -> RecordingRegistry:
     transcripts.register_host_free(registry)
     settings.register_authoring_none(registry)
     runner_wiring.register_host_settings_absent(registry)
-    if stored:
-        register_handed_engine(registry)
-        edge_wiring.register_host_free_stores(registry)
-        register_host_store_graph(registry)
-        stores = register_runner_store_graph(registry)
-        leases.register_runner_services(registry)
-        throttle.register_runner_services(registry)
-        register_store_served_areas(registry)
-        harness.register_host_free(registry, stores.selftest_results)
-    else:
-        edge_wiring.register_host_free_unbound(registry)
-        auth.register_store_free(registry)
-        environments.register_store_free(registry)
-        host_records.register_store_free(registry)
-        hosting.register_store_free(registry)
-        hub.register_store_free(registry)
-        leases.register_store_free(registry)
-        lifecycle.register_store_free(registry)
-        throttle.register_absent(registry)
-        throttle.register_store_free(registry)
-        usage.register_store_free(registry)
-        harness.register_host_free(registry, None)
+    register_handed_engine(registry)
+    edge_wiring.register_host_free_stores(registry)
+    register_host_store_graph(registry)
+    stores = register_runner_store_graph(registry)
+    leases.register_runner_services(registry)
+    throttle.register_runner_services(registry)
+    register_store_served_areas(registry)
+    harness.register_host_free(registry, stores.selftest_results)
     return registry
 
 
@@ -752,13 +737,13 @@ def open_host_free(
     declared_subscriptions: HostDeclaredSubscriptions,
     flags: Flags,
     tracing: TracingSettings,
-    engine: ScopeValue[Any] | None = None,
+    engine: ScopeValue[Any],
     overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed — its
-    stores over the engine ``engine`` supplies, absent without one — and each service only a host builds declared
-    ``None`` or absent; ``overrides`` replaces its registrations before it is validated."""
-    registry = host_free_registered(stored=engine is not None)
+    stores over the engine ``engine`` supplies — and each service only a host builds declared ``None`` or absent;
+    ``overrides`` replaces its registrations before it is validated."""
+    registry = host_free_registered()
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),
@@ -773,7 +758,7 @@ def open_host_free(
             supply(port(HostDeclaredSubscriptions), declared_subscriptions),
             supply(port(Flags), flags),
             supply(port(TracingSettings), tracing),
-            *((engine,) if engine is not None else ()),
+            engine,
         )
     )
     return build_container(

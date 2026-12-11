@@ -24,6 +24,7 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAb
 from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
@@ -51,7 +52,7 @@ from blizzard.runner.composition import (
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
@@ -80,13 +81,10 @@ from blizzard.runner.hub.host_registration import HostRegistration
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
 from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository
-from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.operator_requests import IReadRequeueRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
@@ -94,6 +92,7 @@ from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.loop import wiring as loop
 from blizzard.runner.loop.host_tick import HostTick
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
@@ -109,7 +108,6 @@ from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUs
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.stores import HostStores, IRunnerBinding
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
-from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import (
     IRecordSubscriptionFloorClear,
     RunnerFloorClearService,
@@ -145,7 +143,7 @@ from tests.support.container_guards import (
     unclassified_parameters,
 )
 from tests.support.host_files import host_config_of
-from tests.support.host_free_runner import store_less_host_free
+from tests.support.host_free_runner import export_host_free
 from tests.support.recorded_graphs import HOST_SHAPES, HOST_VALUES, host_graph
 from tests.support.route_resolution import (
     RouteDependency,
@@ -543,7 +541,12 @@ def test_the_served_gate_fails_a_planted_runner_route_dependency_outside_the_ser
 
 def _fenced_clock_routes() -> list[RouteDependency]:
     """The clock routes' container dependencies, from an app over a controlled clock: the export app mounts none."""
-    app = create_app(RunnerConfig(root=Path("."), db_url="sqlite://"), clock=ControlledClock(_FENCED_AT), flags=_FLAGS)
+    app = create_app(
+        RunnerConfig(root=Path("."), db_url="sqlite://"),
+        clock=ControlledClock(_FENCED_AT),
+        flags=_FLAGS,
+        engine=create_engine_from_url("sqlite://"),
+    )
     try:
         return [each for each in route_dependencies(app) if each.route.split(" ")[1] == "/api/host/clock"]
     finally:
@@ -575,7 +578,12 @@ def test_a_fenced_apps_clock_routes_resolve_on_its_host_free_graph_and_refuse_as
     _host_free: _Served,
 ) -> None:
     routes = _fenced_clock_routes()
-    app = create_app(RunnerConfig(root=Path("."), db_url="sqlite://"), clock=ControlledClock(_FENCED_AT), flags=_FLAGS)
+    app = create_app(
+        RunnerConfig(root=Path("."), db_url="sqlite://"),
+        clock=ControlledClock(_FENCED_AT),
+        flags=_FLAGS,
+        engine=create_engine_from_url("sqlite://"),
+    )
     host_free: OwnedChild = app.state.host_free
     try:
         for each in routes:
@@ -609,7 +617,7 @@ def test_the_async_gate_fails_a_planted_async_route_taking_a_non_eager_service()
 
 @pytest.fixture
 def _host_free() -> Iterator[_Served]:
-    with store_less_host_free() as (host_free, child):
+    with export_host_free() as (host_free, child):
         yield _Served(host_free, child)
 
 
@@ -629,20 +637,20 @@ def test_current_harness_snapshot_is_eager_for_opened_and_served_runners() -> No
     assert ICurrentHarnessRegistry in _SERVED
 
 
-def test_a_store_less_host_free_runner_holds_its_hub_channels_and_its_own_config(_host_free: _Served) -> None:
+def test_a_host_free_runner_holds_its_hub_channels_and_its_own_config(_host_free: _Served) -> None:
     assert isinstance(_host_free.runner.resolver.get(HubProxies), HubProxies)
     config = _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None))
     assert config is _host_free.runner.resolver.get(ServedRunnerConfig)
     assert config.config is _host_free.process.resolver.get(RunnerConfig)
 
 
-def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_services(
+def test_a_host_free_runner_lends_its_flags_and_its_store_services_and_refuses_its_host_services(
     _host_free: _Served,
 ) -> None:
     runner = _host_free.runner.resolver
     assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
     for optional in (PauseService, RunnerFloorClearService):
-        assert runner.get(cast("type[Any]", optional | None)) is None
+        assert isinstance(runner.get(cast("type[Any]", optional | None)), optional)
     assert isinstance(runner.get(SelfTestService), SelfTestService)
     assert runner.get(IHarnessKnownRegistry).known_harnesses == ()
     assert runner.get(IHarnessSelfTestRegistry) is runner.get(IHarnessKnownRegistry)
@@ -651,12 +659,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         TakeoverService,
         RequeueService,
         IReadHarnessHealth,
-        IReadIdentifiedBindings,
         ICurrentHarnessRegistry,
-        IReadAskRepository,
-        IReadRequeueRepository,
-        IReadEscalationRepository,
-        IReadOutboundRepository,
     ):
         with pytest.raises(ServiceAbsent) as absent:
             runner.get(key)
@@ -665,12 +668,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         TakeoverService: "takeover service",
         RequeueService: "requeue service",
         IReadHarnessHealth: "harness health cache",
-        IReadIdentifiedBindings: "runner store",
         ICurrentHarnessRegistry: "harness health cache",
-        IReadAskRepository: "runner store",
-        IReadRequeueRepository: "runner store",
-        IReadEscalationRepository: "runner store",
-        IReadOutboundRepository: "runner store",
     }
 
 
@@ -683,11 +681,10 @@ def test_the_host_free_graph_without_a_host_stepper_refuses_it_by_name(_host_fre
 def test_the_host_free_gate_fails_an_area_that_declares_nothing_absent(
     _host_routes: list[RouteDependency], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(throttle, "register_absent", _declares_nothing)
-    with store_less_host_free() as (host_free, child):
+    monkeypatch.setattr(loop, "register_host_free", _declares_nothing)
+    with export_host_free() as (host_free, child):
         assert unanswered_host_free_dependencies(_host_routes, host_free, child) == [
-            "POST /api/host/subscriptions/{slug}/floor/clear: SubscriptionFloorClearService is not absent: "
-            "NoFactoryError"
+            "POST /api/host/ticks: HostPassStepper is not absent: NoFactoryError"
         ]
 
 
