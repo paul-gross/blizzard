@@ -3,14 +3,32 @@ seeded through the host and runner fact lanes (component tier)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Generator, Iterable, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
-from blizzard.hub.domain.runners.host import IReadHostRegistry
+from blizzard.hub.api.subscriptions import SubscriptionLoader
+from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
+from blizzard.hub.domain.runners.host import Host, HostUsage, IReadHostRegistry
+from blizzard.hub.domain.runners.registration import RunnerRegistration
+from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
+from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.hub_request_auth import bearer
-from tests.support.scaffolding import HubHarness, TenantHarness, build_hub, count_queries, seed_runner
+from tests.support.scaffolding import (
+    HubHarness,
+    TenantHarness,
+    build_hub,
+    connection_checkouts,
+    count_queries,
+    hub_store_connections,
+    rebuilt_default_service,
+    seed_runner,
+)
 
 _SHARED = "0123456789abcdef" * 4
 _OTHER = "fedcba9876543210" * 4
@@ -191,3 +209,125 @@ def test_the_read_is_flat_in_statements_across_roster_sizes(tmp_path: Path) -> N
     (shared, *_rest) = _entries(hub)
     assert [m["host_name"] for m in shared["members"]] == _host_order(hub)
     assert len(hub.default_adapter(IReadHostRegistry).list_hosts()) == 4
+
+
+class _Probe:
+    """Which unit each deciding read joined, in call order, and a hook run once after the first read returns — where a
+    second connection commits a change."""
+
+    def __init__(self) -> None:
+        self.joined: list[tuple[str, ReadTransaction | None]] = []
+        self.after_first: Callable[[], None] | None = None
+
+    def saw(self, read: str, transaction: ReadTransaction | None) -> None:
+        self.joined.append((read, transaction))
+        hook, self.after_first = self.after_first, None
+        if hook is not None:
+            hook()
+
+
+class _ProbedHosts(HostRegistryStore):
+    def __init__(self, store: ScopedConnections, probe: _Probe) -> None:
+        super().__init__(store)
+        self._probe = probe
+
+    def list_hosts(self, *, include_retired: bool = False, transaction: ReadTransaction | None = None) -> list[Host]:
+        hosts = super().list_hosts(include_retired=include_retired, transaction=transaction)
+        self._probe.saw("list_hosts", transaction)
+        return hosts
+
+    def usage_of(self, host_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, HostUsage]:
+        usage = super().usage_of(host_ids, transaction=transaction)
+        self._probe.saw("usage_of", transaction)
+        return usage
+
+
+class _ProbedRunners(RunnerRegistryStore):
+    def __init__(self, store: ScopedConnections, probe: _Probe) -> None:
+        super().__init__(store)
+        self._probe = probe
+
+    def runners_under(
+        self, host_ids: Iterable[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[RunnerRegistration]]:
+        under = super().runners_under(host_ids, transaction=transaction)
+        self._probe.saw("runners_under", transaction)
+        return under
+
+    def list_runners(
+        self,
+        *,
+        include_retired: bool = False,
+        host_id: str | None = None,
+        transaction: ReadTransaction | None = None,
+    ) -> list[RunnerRegistration]:
+        runners = super().list_runners(include_retired=include_retired, host_id=host_id, transaction=transaction)
+        self._probe.saw("list_runners", transaction)
+        return runners
+
+
+class _ObservedUnits:
+    """The tenant's read units, recording the unit each opened and the connections checked out while it was open."""
+
+    def __init__(self, units: IHubReadUnits, hub: HubHarness) -> None:
+        self._units = units
+        self._hub = hub
+        self.opened: list[ReadTransaction] = []
+        self.checkouts: list[int] = []
+
+    @contextmanager
+    def read(self) -> Generator[ReadTransaction]:
+        with connection_checkouts(self._hub.engine) as checkouts, self._units.read() as unit:
+            self.opened.append(unit)
+            yield unit
+        self.checkouts.append(len(checkouts))
+
+
+def _loader(hub: HubHarness, probe: _Probe) -> tuple[SubscriptionLoader, _ObservedUnits]:
+    conns = hub_store_connections(hub.engine)
+    units = _ObservedUnits(hub.default_adapter(IHubReadUnits), hub)
+    loader = rebuilt_default_service(
+        hub,
+        SubscriptionLoader,
+        units=units,
+        hosts=_ProbedHosts(conns, probe),
+        runners=_ProbedRunners(conns, probe),
+        clock=hub.default_adapter(IClock),
+    )
+    return loader, units
+
+
+def test_every_deciding_read_joins_one_unit_on_one_connection(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _seed_hosts(hub, ["one", "two"])
+    probe = _Probe()
+    loader, units = _loader(hub, probe)
+
+    loader.load()
+
+    (unit,) = units.opened
+    assert [read for read, _ in probe.joined] == ["list_hosts", "usage_of", "runners_under", "list_runners"]
+    assert all(joined is unit for _, joined in probe.joined)
+    assert units.checkouts == [1]
+
+
+def test_a_commit_between_the_reads_reaches_only_the_next_request(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    alpha = _host(hub, "alpha", ["max"])
+    _push(hub, alpha, _sample(1, "max", at="2026-10-13T08:00:00+00:00", fingerprint=_SHARED, pct=10.0))
+    _runner(hub, "rn_before", subscription="max", host=alpha)
+    probe = _Probe()
+    loader, _units = _loader(hub, probe)
+
+    def commit_change() -> None:
+        _runner(hub, "rn_after", subscription="max", host=alpha)
+        _push(hub, alpha, _sample(2, "max", at="2026-10-13T09:00:00+00:00", fingerprint=_SHARED, pct=90.0))
+
+    probe.after_first = commit_change
+    (before,) = loader.load()
+    (after,) = loader.load()
+
+    assert [list(m.runners) for m in before.members] == [["rn_before"]]
+    assert before.windows[0].utilization_pct == 10.0
+    assert [sorted(m.runners) for m in after.members] == [["rn_after", "rn_before"]]
+    assert after.windows[0].utilization_pct == 90.0

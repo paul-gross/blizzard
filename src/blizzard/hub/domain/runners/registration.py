@@ -755,10 +755,12 @@ class IReadRunnerRegistry(Protocol):
         absent. One read per id batch, none for no ids."""
         ...
 
-    def runners_under(self, host_ids: Iterable[str]) -> dict[str, list[RunnerRegistration]]:
+    def runners_under(
+        self, host_ids: Iterable[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[RunnerRegistration]]:
         """Every runner standing under each named host, retired ones included, oldest added first, keyed by host id;
         a host with no runners, an unknown host, or another tenant's host is absent. One read per id batch, none for
-        no ids."""
+        no ids. Joins ``transaction`` when given."""
         ...
 
     def runners_serving(self, project_id: str) -> frozenset[str]:
@@ -774,9 +776,15 @@ class IReadRunnerRegistry(Protocol):
         facts (or never added) is not retired."""
         ...
 
-    def list_runners(self, *, include_retired: bool = False, host_id: str | None = None) -> list[RunnerRegistration]:
+    def list_runners(
+        self,
+        *,
+        include_retired: bool = False,
+        host_id: str | None = None,
+        transaction: ReadTransaction | None = None,
+    ) -> list[RunnerRegistration]:
         """Every registration, oldest added first — retired runners only when ``include_retired``, and only
-        those standing under ``host_id`` when it is given."""
+        those standing under ``host_id`` when it is given. Joins ``transaction`` when given."""
         ...
 
     def names_for(self, runner_ids: Iterable[str], *, transaction: ReadTransaction | None = None) -> dict[str, str]:

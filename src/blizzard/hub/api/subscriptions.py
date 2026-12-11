@@ -6,21 +6,26 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from dishka import FromDishka
 from dishka.integrations.fastapi import inject_sync
 from fastapi import APIRouter, Depends
 
 from blizzard.auth_core import Permission
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import require, tenant_bound
-from blizzard.hub.api.runners import Clock, Hosts, Runners, window_views
+from blizzard.hub.api.runners import window_views
+from blizzard.hub.domain.kernel.transactions import IHubReadUnits
 from blizzard.hub.domain.runners.consolidated_subscriptions import (
     ConsolidatedSubscription,
     SubscriptionMember,
     consolidate,
     tenant_members,
 )
+from blizzard.hub.domain.runners.host import IReadHostRegistry
+from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.wire.host import (
     ConsolidatedSubscriptionListResponse,
     ConsolidatedSubscriptionView,
@@ -30,6 +35,28 @@ from blizzard.wire.host import (
 router = APIRouter(
     prefix="/api", tags=["subscriptions"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
+
+
+class SubscriptionLoader:
+    """Loads the tenant's consolidated subscriptions: the host roster, its usage, its runners, and the host-less
+    runners read on one read unit, so membership and samples come from one committed state."""
+
+    def __init__(
+        self, units: IHubReadUnits, hosts: IReadHostRegistry, runners: IReadRunnerRegistry, clock: IClock
+    ) -> None:
+        self._units = units
+        self._hosts = hosts
+        self._runners = runners
+        self._clock = clock
+
+    def load(self) -> list[ConsolidatedSubscription]:
+        with self._units.read() as transaction:
+            hosts = self._hosts.list_hosts(include_retired=False, transaction=transaction)
+            host_ids = [host.host_id for host in hosts]
+            usage = self._hosts.usage_of(host_ids, transaction=transaction)
+            under = self._runners.runners_under(host_ids, transaction=transaction)
+            runners = self._runners.list_runners(include_retired=False, transaction=transaction)
+        return consolidate(tenant_members(hosts, usage, under, runners, now=self._clock.now()))
 
 
 def _iso_or_none(value: datetime | None) -> str | None:
@@ -68,17 +95,8 @@ def _entry_view(entry: ConsolidatedSubscription) -> ConsolidatedSubscriptionView
     dependencies=[Depends(require(Permission.FLEET_VIEW))],
 )
 @inject_sync
-def list_subscriptions(hosts: Hosts, registry: Runners, clock: Clock) -> ConsolidatedSubscriptionListResponse:
+def list_subscriptions(loader: FromDishka[SubscriptionLoader]) -> ConsolidatedSubscriptionListResponse:
     """The tenant's subscriptions, consolidated by fingerprint: each live host's, oldest added first, then each live
     host-less runner's, by slug within an owner; retired hosts and runners are excluded. Not paged: a tenant has a
     handful of hosts and runners, and callers read the whole roster."""
-    listed = hosts.list_hosts(include_retired=False)
-    host_ids = [h.host_id for h in listed]
-    members = tenant_members(
-        listed,
-        hosts.usage_of(host_ids),
-        registry.runners_under(host_ids),
-        registry.list_runners(include_retired=False),
-        now=clock.now(),
-    )
-    return ConsolidatedSubscriptionListResponse(subscriptions=[_entry_view(e) for e in consolidate(members)])
+    return ConsolidatedSubscriptionListResponse(subscriptions=[_entry_view(e) for e in loader.load()])

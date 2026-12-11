@@ -21,7 +21,7 @@ from typing import Protocol
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.runner_connection import RunnerConnection
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.registration import (
     DeclaredSubscription,
@@ -332,8 +332,9 @@ class IReadHostRegistry(Protocol):
         batch, none for no ids."""
         ...
 
-    def list_hosts(self, *, include_retired: bool = False) -> list[Host]:
-        """Every host, oldest added first — retired hosts only when ``include_retired``."""
+    def list_hosts(self, *, include_retired: bool = False, transaction: ReadTransaction | None = None) -> list[Host]:
+        """Every host, oldest added first — retired hosts only when ``include_retired``; read in ``transaction``'s
+        unit when given."""
         ...
 
     def live_names(self, *, excluding: str | None = None) -> frozenset[str]:
@@ -344,8 +345,9 @@ class IReadHostRegistry(Protocol):
         """The greatest per-host fact seq already applied; ``0`` for a host that has pushed none."""
         ...
 
-    def usage_of(self, host_ids: Sequence[str]) -> dict[str, HostUsage]:
-        """Each listed host's newest sample and miss per slug, one entry per id, in one read per id batch."""
+    def usage_of(self, host_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, HostUsage]:
+        """Each listed host's newest sample and miss per slug, one entry per id, in one read per id batch; read in
+        ``transaction``'s unit when given."""
         ...
 
 
