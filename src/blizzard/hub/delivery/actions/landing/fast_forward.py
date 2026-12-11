@@ -11,7 +11,7 @@ from blizzard.hub.delivery.actions.landing.base_merge import contributes_only_ba
 from blizzard.hub.delivery.actions.landing.checks import eligibility, explain_final_wait, failed_checks, read_verdict
 from blizzard.hub.delivery.actions.landing.findings import FOREIGN, WAIT, DeliveryCause
 from blizzard.hub.delivery.actions.landing.head_gate import gate_head
-from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
+from blizzard.hub.delivery.actions.landing.no_code_proof import at_base_branch, proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
     Admitted,
     Conflict,
@@ -85,6 +85,8 @@ async def cleanup(repo: RepoLanding, revision: str) -> None:
 class FastForward:
     async def step(self, repo: RepoLanding) -> RepoState | Admitted:
         try:
+            if at_base_branch(repo) and await proves_no_code(repo):
+                return Admitted(lambda: self._held(repo))
             head = await repo.ask(repo.forge.refs.branch_tip(repo.branch))
             if head is None:
                 return Waiting(f"{repo.repo}:{repo.branch} has no readable tip", DeliveryCause.MERGE_UNDECIDED)
@@ -106,6 +108,9 @@ class FastForward:
         except ForgeUnavailable as exc:
             repo.run.hold(exc)
             return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
+
+    async def _held(self, repo: RepoLanding) -> RepoState:
+        return await record_no_code(repo)
 
     async def _prepare(self, repo: RepoLanding, head: str) -> RepoState:
         state = await self._prepared(repo, head)

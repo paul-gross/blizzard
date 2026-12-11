@@ -1,8 +1,9 @@
 """The one strict proof that a repository needs no code landed, and the one way a policy records it.
 
 No code is owed only on affirmative evidence: the base branch holds the submitted commit and the live branch, and the
-live head is the submitted work or a descendant through base merges alone. A head that cannot be read, or a
-comparison the forge refused, proves nothing."""
+live head is the submitted work or a descendant through base merges alone. A declaration at the base branch itself has
+no head to gate: the base holding the submitted commit, whatever landed on it since, is the whole proof. A head that
+cannot be read, or a comparison the forge refused, proves nothing."""
 
 from __future__ import annotations
 
@@ -11,11 +12,18 @@ from blizzard.hub.delivery.actions.landing.repo import NoCode, RepoLanding
 from blizzard.hub.forge.landing import ForgeRejected
 
 
+def at_base_branch(repo: RepoLanding) -> bool:
+    """Whether the declaration names the repository's effective base branch rather than a work branch."""
+    return repo.branch == repo.base_branch
+
+
 async def proves_no_code(repo: RepoLanding, head: str | None = None, *, gated: bool = False) -> bool:
     """Whether the base already holds the submission and the live branch, and the live head is admitted.
 
     ``head`` is a live head the caller already read; ``gated`` says the caller also put it through the head gate, so
     neither is repeated. A forge that did not answer raises ``ForgeUnavailable``."""
+    if at_base_branch(repo):
+        return await repo.base_holds(repo.commit)
     if not await repo.base_holds(repo.commit) or not await repo.base_holds(repo.branch):
         return False
     if head is None:

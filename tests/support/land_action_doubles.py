@@ -95,9 +95,16 @@ def _visit(
     feature_title: str | None = None,
     work_items: tuple[dict[str, str | None], ...] = (),
     public_url: str | None = None,
+    branches: dict[str, str] | None = None,
 ) -> Visit:
     commits = [
-        _row(ArtifactKind.GIT_COMMIT, f"w{i}", f"feat/x:{_SUBMITTED}", repo=repo, node_id="nd_build")
+        _row(
+            ArtifactKind.GIT_COMMIT,
+            f"w{i}",
+            f"{(branches or {}).get(repo, 'feat/x')}:{_SUBMITTED}",
+            repo=repo,
+            node_id="nd_build",
+        )
         for i, repo in enumerate(repos)
     ]
     marker_rows = (
