@@ -1,7 +1,8 @@
 """The runner's edge registrations: the registrar of the providers that read a built runner, its compose options or the
 host's config, build a client, a thread pool or harnesses, or join two areas — the host's roster, each runner
 child's edges, the served app's services, and the factories and absent declarations of the host's runner reconcile.
-It defines no provider: they are defined in ``runner/composition.py`` and ``runner/loop_wiring.py``."""
+It defines no provider: they are defined in ``src/blizzard/runner/composition.py`` and
+``src/blizzard/runner/loop_wiring.py``."""
 
 from __future__ import annotations
 
