@@ -4,7 +4,7 @@ FINGERPRINTS = """\
 src/blizzard/hub/api/admin_invariants.py 2 3b7a7969c36d6e20b5a5b84738c13f894c38329ecaa4c01d5a4b99a595e897b8
 src/blizzard/hub/api/admin_settings.py 4 6ecc1760a44fd73526bdfb4410d99635e2af47a26e7567fa0a6b8bc051a5123d
 src/blizzard/hub/api/admin_tenants.py 9 dfc8f084e6dfd45c2a25ef48955ce4f58b6eabd1909fc3869de25d7500718757
-src/blizzard/hub/api/analytics.py 12 2734bfe63ccfd2ebc48a7e817329581f9463a86ca09f93a2dd21ecd88792d697
+src/blizzard/hub/api/analytics.py 12 b2934da446f43e3259ba2a24c9823a904aaa36c06af309c725189a17ef7ace94
 src/blizzard/hub/api/auth.py 5 12ac8948923033da98c0be3f084798ab23f1f1be9f9306a73736ad0eac3db863
 src/blizzard/hub/api/auth_login.py 7 912c53b4df487d79b83b459afe8882d0714bb921dba130a636c78b1466caeb03
 src/blizzard/hub/api/auth_session.py 14 9f5b01bc2009c7e173c66f4dfd1131dd85f012154ec5d23e530c716746f7f31e
