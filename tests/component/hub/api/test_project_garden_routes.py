@@ -188,7 +188,7 @@ def test_trend_and_proposal_counts_narrow_to_the_project_named(hub: HubHarness) 
     assert (
         _ok(hub.client.get("/api/routines/trend", params={**trend, "project": "widgets"}))["routine_name"] == "nightly"
     )
-    assert hub.client.get("/api/routines/trend", params=trend).json()["detail"]["code"] == "project_required"
+    assert hub.client.get("/api/routines/trend", params=trend).json()["type"] == "urn:blizzard:problem:project-required"
     rows = _ok(hub.client.get("/api/routines/proposal-counts", params={**_WINDOW, "project": "widgets"}))["rows"]
     assert [(r["project_slug"], r["created"]) for r in rows] == [("widgets", 1)]
     every = _ok(hub.client.get("/api/routines/proposal-counts", params=_WINDOW))["rows"]

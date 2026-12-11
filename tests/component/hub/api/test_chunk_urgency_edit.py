@@ -116,7 +116,7 @@ def test_an_explicit_null_urgency_is_refused_and_writes_nothing(hub: HubHarness)
     resp = hub.client.patch(f"/api/chunks/{chunk_id}", json={"urgency": None, "default_effort": "high"})
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"] == ["body", "urgency"]
+    assert resp.json() == {"detail": "must not be null"}
     assert _chunk_row(hub, chunk_id) == before
 
 
@@ -127,7 +127,7 @@ def test_an_unknown_urgency_is_refused_and_writes_nothing(hub: HubHarness) -> No
     resp = hub.client.patch(f"/api/chunks/{chunk_id}", json={"urgency": "nosuch"})
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["type"] == "urgency_unknown"
+    assert resp.json() == {"detail": "no urgency nosuch"}
     assert _chunk_row(hub, chunk_id) == before
 
 
@@ -139,7 +139,7 @@ def test_a_retired_urgency_is_refused_and_writes_nothing(hub: HubHarness) -> Non
     resp = hub.client.patch(f"/api/chunks/{chunk_id}", json={"urgency": "urgent"})
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["type"] == "urgency_retired"
+    assert resp.json() == {"detail": "urgency urgent is retired"}
     assert _carried(hub, chunk_id) == default_urgency(hub.engine)
 
 

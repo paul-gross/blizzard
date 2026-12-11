@@ -319,5 +319,5 @@ def test_deleting_the_only_tenant_answers_409_and_an_unknown_one_404(hub: HubHar
     only = hub.client.delete(f"/api/admin/tenants/{default_tenant(hub.engine)}", headers=_bearer(session))
     unknown = hub.client.delete("/api/admin/tenants/ten_nobody", headers=_bearer(session))
 
-    assert only.status_code == 409 and only.json()["detail"]["code"] == "last_tenant"
+    assert only.status_code == 409 and only.json()["type"] == "urn:blizzard:problem:last-tenant"
     assert unknown.status_code == 404 and unknown.json() == {"detail": "no such tenant"}

@@ -33,7 +33,8 @@ def hub(tmp_path: Path) -> HubHarness:
 
 def _refused(response: Any, field: str) -> str:
     assert response.status_code == 422, response.text
-    (detail,) = response.json()["detail"]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    (detail,) = response.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["body", field], "field_moved_to_forge")
     return detail["msg"]
 
@@ -100,7 +101,8 @@ def test_an_edit_sending_an_address_field_is_refused_naming_the_records_forge(
 def test_a_create_naming_no_forge_is_refused_forge_required(hub: HubHarness, path: str, body: dict[str, Any]) -> None:
     refused = hub.client.post(path, json=body)
     assert refused.status_code == 422, refused.text
-    (detail,) = refused.json()["detail"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    (detail,) = refused.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["body", "forge"], "forge_required")
 
 

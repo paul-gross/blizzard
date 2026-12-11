@@ -5,10 +5,11 @@ wire models, not constructed with this checkout's problem DTOs.
 """
 
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
+import pytest
 from httpx2 import Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from blizzard.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -41,7 +42,7 @@ class ReleasedDependency(ReleasedClaim):
 
 class ReleasedIncompatible(ReleasedClaim):
     incompatible_runner_id: str
-    reason: str
+    reason: Literal["capability", "project", "binding", "targets"]
 
 
 class ReleasedRunnerDenial(ReleasedClaim):
@@ -72,10 +73,15 @@ def test_v05_claim_refusals_keep_the_released_bodies(tmp_path: Path) -> None:
         assert response.status_code == 201, response.text
     path = "/api/fleet/routes"
 
-    def claim(runner: str, chunk: str) -> Response:
+    def claim(runner: str, chunk: str, environment_ids: list[str] | None = None) -> Response:
         return hub.client.post(
             path,
-            json={"runner_id": "forged", "chunk_id": chunk, "workspace_id": "w1", "environment_ids": ["env-1"]},
+            json={
+                "runner_id": "forged",
+                "chunk_id": chunk,
+                "workspace_id": "w1",
+                "environment_ids": ["env-1"] if environment_ids is None else environment_ids,
+            },
             headers=bearer(tokens[runner]),
         )
 
@@ -160,6 +166,18 @@ def test_v05_claim_refusals_keep_the_released_bodies(tmp_path: Path) -> None:
     assert claim("modern-unserved", incompatible).json()["status"] == 409
     # Both denied claimants left the ready chunk available to an eligible runner.
     assert claim("rescuer", incompatible).status_code == 201
+    invalid_environment = ingest(hub, [{"source": "default", "ref": "invalid-environment"}])
+    old_environment = claim("old", invalid_environment, [])
+    assert old_environment.status_code == 409
+    released = ReleasedIncompatible.model_validate(old_environment.json())
+    assert released.reason == "capability"
+    assert hub.client.get(f"/api/chunks/{invalid_environment}").json()["route"] is None
+    modern_environment = claim("modern", invalid_environment, [])
+    assert modern_environment.status_code == 409
+    assert modern_environment.json()["reason"] == "environment"
+    with pytest.raises(ValidationError):
+        ReleasedIncompatible.model_validate({**old_environment.json(), "reason": "environment"})
+    assert hub.client.get(f"/api/chunks/{invalid_environment}").json()["route"] is None
     assert hub.client.post("/api/runners/old/pause", json={"by": "operator"}).status_code == 200
     paused = claim("old", dependent)
     assert paused.status_code == 403

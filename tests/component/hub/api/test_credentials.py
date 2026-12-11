@@ -68,6 +68,8 @@ def _source(**fields: object) -> dict[str, object]:
 def _code(response: httpx2.Response) -> tuple[int, str]:
     """The status and refusal a problem answers: a field refusal's code, else the problem's type."""
     problem = response.json()
+    if problem.get("type") == "urn:blizzard:problem:config-field-invalid":
+        return response.status_code, cast(str, problem["errors"][0]["type"])
     if isinstance(problem["detail"], list):
         return response.status_code, cast(str, problem["detail"][0]["type"])
     return response.status_code, cast(str, problem["type"]).removeprefix("urn:blizzard:problem:")
@@ -175,7 +177,7 @@ def test_each_referrer_refusal_answers_its_status_and_code(hub: HubHarness) -> N
         "credential_forge_mismatch",
     )
     neither = post("/api/repositories", json=_repository())
-    assert (_code(neither), neither.json()["detail"][0]["loc"]) == ((422, "value_error"), ["body", "credential"])
+    assert (_code(neither), neither.json()["errors"][0]["loc"]) == ((422, "value_error"), ["body", "credential"])
     assert _code(post("/api/work-sources", json=_source(credential="elsewhere"))) == (
         422,
         "credential_forge_mismatch",
@@ -265,7 +267,7 @@ def test_a_patch_leaves_an_omitted_credential_sets_a_named_one_and_refuses_an_ex
     revision = named.json()["revision"]
 
     cleared = hub.client.patch(record, json={"credential": None})
-    assert (_code(cleared), cleared.json()["detail"][0]["loc"]) == ((422, "value_error"), ["body", "credential"])
+    assert (_code(cleared), cleared.json()["errors"][0]["loc"]) == ((422, "value_error"), ["body", "credential"])
     after = hub.client.get(record).json()
     assert (after["revision"], after["credential_slug"]) == (revision, "deploy2")
 

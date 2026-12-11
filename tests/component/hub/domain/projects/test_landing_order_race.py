@@ -202,7 +202,7 @@ def test_a_move_that_keeps_losing_its_read_is_refused_as_a_landing_order_conflic
     refused = hub.client.post(f"{_PROJECT}/landing-order/position", json={"repository": "c"})
 
     assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"]["code"] == "landing_order_conflict"
-    assert refused.json()["detail"]["message"].endswith("; run it again")
+    assert refused.json()["type"] == "urn:blizzard:problem:landing-order-conflict"
+    assert refused.json()["detail"].endswith("; run it again")
     assert len(attempts) > 1
     assert _stored(hub) == [("a", 1.0), ("b", 2.0), ("c", 3.0)]

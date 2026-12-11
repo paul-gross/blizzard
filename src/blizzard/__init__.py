@@ -7,12 +7,15 @@ this code is held to.
 
 from __future__ import annotations
 
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as _installed_version
+import json
+from importlib.metadata import PackageNotFoundError, distribution
 
-#: The version of the *installed* distribution (pinned by
-#: tests/unit/foundation/test_pin.py::test_version_tracks_the_installed_distribution_metadata).
+# The train targeted by an editable source installation, independently of the last release cut.
+_EDITABLE_VERSION = "0.6.0.dev0"
+
 try:
-    __version__ = _installed_version("blizzard")
+    _dist = distribution("blizzard")
+    _direct_url = json.loads(_dist.read_text("direct_url.json") or "{}")
+    __version__ = _EDITABLE_VERSION if _direct_url.get("dir_info", {}).get("editable") is True else _dist.version
 except PackageNotFoundError:  # pragma: no cover — an uninstalled source tree
     __version__ = "0.0.0+unknown"

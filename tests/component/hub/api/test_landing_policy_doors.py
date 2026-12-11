@@ -73,7 +73,15 @@ def _ok(response: Any, status: int = 200) -> Any:
 def _refusal(response: Any) -> tuple[str, str]:
     """The field and code of a 422's one refusal."""
     assert response.status_code == 422, response.text
-    (detail,) = response.json()["detail"]
+    body = response.json()
+    if "type" in body:
+        assert body["type"] in {
+            "urn:blizzard:problem:config-field-invalid",
+            "urn:blizzard:problem:config-document-invalid",
+        }
+        (detail,) = body["errors"]
+    else:
+        (detail,) = body["detail"]
     return detail["loc"][-1], detail["type"]
 
 
@@ -263,7 +271,8 @@ def test_an_unknown_policy_in_a_document_is_refused(hub: HubHarness) -> None:
     refused = _apply(hub.client, document)
 
     assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"][0]["loc"][-1] == "landing_policy"
+    assert refused.json().get("type") == "urn:blizzard:problem:config-document-invalid"
+    assert refused.json()["errors"][0]["loc"][-1] == "landing_policy"
 
 
 def test_an_exported_landing_order_applies_back_writing_nothing(hub: HubHarness) -> None:

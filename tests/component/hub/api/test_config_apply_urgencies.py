@@ -36,7 +36,8 @@ def _rows(applied: httpx2.Response) -> list[tuple[str, str, str]]:
 
 def _refused(applied: httpx2.Response) -> tuple[int, list[Any], str]:
     assert applied.status_code == 422, applied.text
-    entry = applied.json()["detail"][0]
+    assert applied.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    entry = applied.json()["errors"][0]
     return applied.status_code, entry["loc"], entry["type"]
 
 
