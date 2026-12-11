@@ -4,8 +4,10 @@ over them and the borrowed command values."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from blizzard.foundation.clock import IClock
@@ -37,8 +39,7 @@ from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.hub.client import IHostRecordReader
 from blizzard.runner.runtime import StoreResetRefused, set_aside_sqlite, sqlite_store_file, sqlite_url
 from blizzard.runner.store.store_files import RunnerStoreFiles
-from blizzard.runner.transfer import wiring as transfer
-from blizzard.runner.transfer.host_files import IHostFiles
+from blizzard.runner.transfer.host_files import IHostFiles, IHostStoreFiles, NotAStoreFile
 from blizzard.runner.transfer.hosts import (
     DeclaredBinding,
     DeclaredSubscription,
@@ -328,17 +329,34 @@ def host_ciphers(options: IngestOptions) -> HostKeyCiphers:
     return HostKeyCiphers(options.environ)
 
 
-def ingest_host_files() -> IHostFiles:
-    """The ingest's file operations on the host's disk, over the offline store verbs' store-file lookup, store URL,
+@collaborator
+@dataclass(frozen=True)
+class OfflineStoreFiles:
+    """The store-file operations of the offline store verbs, which an ingest shares: the store-file lookup, store URL,
     set-aside and host hold."""
-    return transfer.host_files(
-        locate_store=sqlite_store_file,
-        not_a_store_file=StoreResetRefused,
-        url_of=sqlite_url,
-        set_aside_store=set_aside_sqlite,
-        layout_of=HostLayout,
-        hold_host=hold_host,
-    )
+
+    def store_file(self, db_url: str) -> Path:
+        try:
+            return sqlite_store_file(db_url)
+        except StoreResetRefused as exc:
+            raise NotAStoreFile(str(exc)) from exc
+
+    def store_url(self, database: Path) -> str:
+        return sqlite_url(database)
+
+    def set_aside(self, store: Path, *, now: datetime) -> tuple[Path, ...]:
+        return set_aside_sqlite(store, now=now).moved
+
+    @contextmanager
+    def hold(
+        self, root: Path, probe: Callable[[Path], str | None], refusal: Callable[[str], Exception]
+    ) -> Generator[None]:
+        layout = HostLayout(root)
+        with hold_host(layout, (layout.socket_path, layout.legacy_socket_path), probe, lambda held: refusal(str(held))):
+            yield
+
+
+_store_files_conforms: type[IHostStoreFiles] = OfflineStoreFiles
 
 
 def runner_ingest(

@@ -7,7 +7,7 @@ from typing import Protocol
 
 import httpx2
 
-__all__ = ["IUsageClientFactory", "LazyUsageHttpClient", "OwnedUsageClient", "UsageClientSource"]
+__all__ = ["IUsageClientFactory", "LazyUsageHttpClient", "OwnedUsageClient"]
 
 
 class LazyUsageHttpClient:
@@ -48,10 +48,3 @@ class IUsageClientFactory(Protocol):
     """Builds one HTTP client."""
 
     def __call__(self) -> httpx2.Client: ...
-
-
-@dataclass(frozen=True)
-class UsageClientSource:
-    """Builds the HTTP client a probing command owns and closes with its container."""
-
-    open: IUsageClientFactory

@@ -334,7 +334,7 @@ src = [".", "src", "exemplars/python"]
 extend-exclude = ["src/blizzard/*/store/migrations/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF", "TID251"]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF", "PLC0414", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "blizzard.runner.harness.opencode_v2.transport.UrllibServiceTransport".msg = "A runner command reaches the OpenCode 2 service through its registered transport (bzh:dependency-injection)."

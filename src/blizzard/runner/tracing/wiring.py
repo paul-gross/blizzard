@@ -3,18 +3,6 @@
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
 from blizzard.runner.tracing.internal.host_infrastructure import (
-    HarnessSpanCounter as HarnessSpanCounter,
-)
-from blizzard.runner.tracing.internal.host_infrastructure import (
-    LogBounds as LogBounds,
-)
-from blizzard.runner.tracing.internal.host_infrastructure import (
-    MetricBounds as MetricBounds,
-)
-from blizzard.runner.tracing.internal.host_infrastructure import (
-    SpanCounter as SpanCounter,
-)
-from blizzard.runner.tracing.internal.host_infrastructure import (
     harness_span_counter,
     log_bounds,
     metric_bounds,

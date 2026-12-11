@@ -54,7 +54,6 @@ from blizzard.runner.runner_ingest import (
     IngestOptions,
     SeededHereRecords,
     host_ciphers,
-    ingest_host_files,
     runner_ingest,
     source_hosts,
 )
@@ -247,7 +246,6 @@ def register_runner_ingest(registry: Registry, tokens: Ref[ITokenFiles]) -> None
         registry.context(port(key), lifetime=Lifetime.COMMAND)
     registry.factory(source_hosts, lifetime=Lifetime.COMMAND)
     registry.factory(host_ciphers, lifetime=Lifetime.COMMAND)
-    registry.factory(ingest_host_files, lifetime=Lifetime.COMMAND)
     registry.service(SeededHereRecords, lifetime=Lifetime.COMMAND)
     registry.alias(port(ITokenFiles), tokens)
     registry.factory(runner_ingest, lifetime=Lifetime.COMMAND)

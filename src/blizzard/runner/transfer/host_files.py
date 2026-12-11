@@ -10,14 +10,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-__all__ = ["IHostFiles", "NotAStoreFile"]
+__all__ = ["IHostFiles", "IHostStoreFiles", "NotAStoreFile"]
 
 
 class NotAStoreFile(Exception):
     """A store URL that names no file, so there is none to move aside or copy."""
 
 
-class IHostFiles(Protocol):
+class IHostStoreFiles(Protocol):
+    """The store-file operations an ingest shares with the offline store verbs."""
+
     def store_file(self, db_url: str) -> Path:
         """The database file the store URL ``db_url`` names. Raises :class:`NotAStoreFile` for a store that is not a
         SQLite file."""
@@ -27,6 +29,19 @@ class IHostFiles(Protocol):
         """The store URL that opens the SQLite file ``database``."""
         ...
 
+    def set_aside(self, store: Path, *, now: datetime) -> tuple[Path, ...]:
+        """The files of ``store`` moved aside, never deleted; the files moved."""
+        ...
+
+    def hold(
+        self, root: Path, probe: Callable[[Path], str | None], refusal: Callable[[str], Exception]
+    ) -> AbstractContextManager[None]:
+        """The host directory ``root`` held: its lock taken, and nothing answering on its sockets — ``probe`` tells
+        what holds a socket. A refusal raises what ``refusal`` makes of its cause's message."""
+        ...
+
+
+class IHostFiles(IHostStoreFiles, Protocol):
     def copy_of(self, store: Path, beside: Path) -> AbstractContextManager[Path]:
         """Stale ingest copies under ``beside`` removed, then a fresh directory made there holding a backup of
         ``store``; yields the copy's file. The directory is removed on leaving, an error included."""
@@ -48,15 +63,4 @@ class IHostFiles(Protocol):
 
     def make_directory(self, path: Path) -> None:
         """The directory ``path`` made, with its parents, when not there already."""
-        ...
-
-    def set_aside(self, store: Path, *, now: datetime) -> tuple[Path, ...]:
-        """The files of ``store`` moved aside, never deleted; the files moved."""
-        ...
-
-    def hold(
-        self, root: Path, probe: Callable[[Path], str | None], refusal: Callable[[str], Exception]
-    ) -> AbstractContextManager[None]:
-        """The host directory ``root`` held: its lock taken, and nothing answering on its sockets — ``probe`` tells
-        what holds a socket. A refusal raises what ``refusal`` makes of its cause's message."""
         ...

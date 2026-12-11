@@ -20,9 +20,10 @@ from blizzard.runner.cli.host_directories import HostDirectories, HostDirectoryC
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.client import IHostRecordReader
-from blizzard.runner.runner_ingest import IngestOptions
+from blizzard.runner.runner_ingest import IngestOptions, OfflineStoreFiles
 from blizzard.runner.store import wiring as store
 from blizzard.runner.transfer import wiring as transfer
+from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.transfer.ingest import RunnerIngest
 from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
@@ -38,8 +39,9 @@ def _ingest_area(registry: Registry) -> None:
 #: The areas a reset's root composes: the host-directory administration, and the reach into whole store files.
 RESET_AREAS: tuple[command_root.Area, ...] = (runtime_wiring.register, _store_files_area)
 
-#: The areas an ingest's root composes: the reach into whole store files, and the ingest's own collaborators.
-INGEST_AREAS: tuple[command_root.Area, ...] = (_store_files_area, _ingest_area)
+#: The areas an ingest's root composes: the reach into whole store files, the ingest's file operations, and the
+#: ingest's own collaborators.
+INGEST_AREAS: tuple[command_root.Area, ...] = (_store_files_area, transfer.register_host_files, _ingest_area)
 
 
 @contextmanager
@@ -71,6 +73,7 @@ def ingest_root(
                 supply(port(HostConfig), host),
                 supply(port(IHostRecordReader), hub_client),
                 supply(port(IngestOptions), options),
+                supply(port(IHostStoreFiles), OfflineStoreFiles()),
                 supply(port(IClock), clock),
             )
         ),
