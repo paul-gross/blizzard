@@ -709,6 +709,8 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       }
 
       const entries = runnerEntries(readHostFile(dir));
+      /** Each runner's sealed token as last read; `undefined` once anything that may change one has run. */
+      let sealedTokens: Record<string, string | undefined> | undefined;
 
       // The default runner's root, which the mock worker reads as `BZ_TRANSCRIPTS_ROOT`; a `runnerEnv` naming it wins.
       const transcriptsRoot = (): string => {
@@ -772,11 +774,15 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         logTail: () => logTail(logPath),
         log: () => (fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : ''),
         hubTokens() {
-          const sealed = readSealedRunnerTokens(dir, hostEnv());
+          // Reading the store spawns a process, and a test asks for a token on every request it makes through a runner's
+          // credentials, so the read is kept until something that can change a sealed token runs.
+          sealedTokens ??= readSealedRunnerTokens(dir, hostEnv());
+          const sealed = sealedTokens;
           return { host: readHostToken(dir), runners: Object.fromEntries(entries.map((entry) => [entry.name, sealed[entry.name]])) };
         },
         clearHubTokens() {
           if (daemon !== undefined && isAlive(daemon.pid)) throw new Error('the host is running; stop() it before clearHubTokens()');
+          sealedTokens = undefined;
           fs.writeFileSync(path.join(dir, hostEnvContract().file), '');
           const store = new DatabaseSync(hostPath(dir, 'data/host.db'));
           try {
@@ -878,9 +884,16 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(mergeHostProfile(readHostFile(dir), placed)));
         },
         rotateTranscripts: () => fs.rmSync(transcriptsRoot(), { recursive: true, force: true }),
-        cli: (args) => runCommand(runner, args, { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root }),
-        shell: (command, input) => runCommand('sh', ['-c', command], { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root, input }),
+        cli: (args) => {
+          sealedTokens = undefined;
+          return runCommand(runner, args, { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root });
+        },
+        shell: (command, input) => {
+          sealedTokens = undefined;
+          return runCommand('sh', ['-c', command], { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root, input });
+        },
         prepareStopped(layout) {
+          sealedTokens = undefined;
           if (daemon !== undefined && isAlive(daemon.pid)) throw new Error('stop the host before changing its documented files');
           const file = readHostFile(dir);
           const configured = (file.runner ?? []) as TomlTable[];
@@ -944,16 +957,19 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         },
         stepHost: () => sock.stepHost(),
         async stop() {
+          sealedTokens = undefined;
           if (daemon === undefined) throw new Error('the host was never started; restart() boots it');
           leaveClock();
           return stopLive(daemon);
         },
         async kill() {
+          sealedTokens = undefined;
           if (daemon === undefined) throw new Error('the host was never started; restart() boots it');
           leaveClock();
           await killLive(daemon);
         },
         async restart() {
+          sealedTokens = undefined;
           leaveClock();
           if (daemon !== undefined && isAlive(daemon.pid)) await stopLive(daemon);
           await boot();
