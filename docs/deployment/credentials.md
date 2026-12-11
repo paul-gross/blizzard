@@ -36,8 +36,9 @@ how a refused check read is reported ([Classic and fine-grained tokens](#classic
 in each refusal's diagnostic; it never narrows what a repository may do.
 
 A repository and a work source name their credential with `--credential`, by id or slug, on `create` and `edit`; their
-reads carry `credential_id`, `credential_slug` and `credential_name`. The older `--secret` still works on both, and
-names the `github.token` credential reading that secret.
+reads carry `credential_id`, `credential_slug` and `credential_name`. Every repository and work source names one: a
+create without one is refused at `credential`, and a write sending the removed `secret_name` or `secret` is refused
+`field_moved_to_credential`.
 
 ## The verbs
 
@@ -46,7 +47,7 @@ names the `github.token` credential reading that secret.
 - `edit <credential>` changes only the flags given: `--slug`, `--name`, `--secret`, `--variant`, `--app-id` and
   `--installation-id`. An App credential's `--app-id` and `--installation-id` replace its settings together, so an edit
   giving one gives both. An edit that leaves every field as it is writes nothing and keeps the revision. A `--secret`
-  edit moves every record naming the credential to that secret.
+  edit changes only the credential, recorded as one change, and every record naming it acts with the new secret.
 - `retire <credential>` hides it from `list` unless `--include-retired` is given.
 - `enable <credential>` lifts the retirement, and is refused while its secret is retired.
 - `get <credential>` shows its fields and `referrers`: every repository and work source naming it, retired ones
@@ -193,9 +194,9 @@ binding cannot be built at all.
 Upgrading to a release with credentials gives every repository and work source that names only a secret a credential,
 with no step of yours. Each forge and secret pair in use becomes one `github.token` credential with no `variant`, shared
 by every record naming that pair; its slug is the secret's name, suffixed `-2`, `-3` and so on where the tenant already
-holds that slug. A credential made for a retired secret is retired with it. The records keep `secret_name`, and no token
-is re-entered: each keeps acting with the token it held before the upgrade. The change log records each credential as
-created by `migration:credential-carry-over`.
+holds that slug. A credential made for a retired secret is retired with it. No token is re-entered: each record keeps
+acting with the token it held before the upgrade. The change log records each credential as created by
+`migration:credential-carry-over`.
 
 ## Rebinding a repository or a work source
 
@@ -271,8 +272,6 @@ its outcomes ([observability.md](./observability.md#the-operational-event-log)).
 - **A missing or retired secret or credential.** A credential naming a secret that is unknown or retired is refused
   `secret_unavailable`. A record naming a credential that is unknown, or retired while the record is enabled, is refused
   `credential_unavailable`; enable the credential instead.
-- **A secret disagreeing with the credential.** A record sent with both `--secret` and `--credential` that disagree, or
-  with `--secret` changed while it names a credential, is refused `credential_conflict`.
 - **Retiring a credential in use.** `retire` is refused `credential_in_use` while an enabled repository or work source
   names the credential, listing each in `referrers`; retire or rebind them first.
 - **A token the forge refuses.** A token GitHub refuses with a 401 or 403 that is not a rate refusal escalates the chunk

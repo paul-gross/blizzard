@@ -30,8 +30,39 @@ caller, so a client that still sends one is unaffected. The response fields that
 
 ### Config apply warnings removed
 
-The response of `POST /api/config/apply` no longer carries `warnings`, which was always empty. Stop reading it. The
-`Deprecation` response header and the `config-old-field-used` events still note the old secret fields an apply resolved.
+The response of `POST /api/config/apply` no longer carries `warnings`, which was always empty. Stop reading it.
+
+### Repositories and work sources name only a credential
+
+This release removes what 0.5 kept beside the credential while it deprecated naming one by its secret. A repository and
+a work source name how they authenticate only with `credential`, an id or a slug. Each removed surface and its
+replacement:
+
+- `secret_name` on a repository, and `secret` on a work source, leave the create and edit requests and the responses. A
+  write that sends one is refused `422 field_moved_to_credential` at the field, whether or not it also names
+  `credential`, and a create naming no credential is refused at `credential`. Read `credential_id`, `credential_slug`
+  and `credential_name` instead.
+- `blizzard hub repo create` and `edit`, and `blizzard hub source create` and `edit`, lose `--secret`, and
+  `blizzard hub source edit` loses `--clear`: pass `--credential`. A 0.5 CLI's `blizzard hub repo` verbs fail against
+  this hub, since they require `secret_name` in the repository they read, so upgrade the CLI with the hub.
+- Version 2 of the configuration document is retired. `POST /api/config/apply` refuses any `version` but 3, a missing
+  one included, with `422 config_version_retired`, and `GET /api/config/export` and `/api/config/schema/{kind}` answer
+  version 3 by default and refuse any other version the same way. `blizzard hub config export` prints version 3 by
+  default.
+- The hub store drops `repositories.secret_name` and `work_sources.secret_name`, and holds every record's
+  `credential_id` to a credential of its own tenant. Moving a credential to another secret records one change, on the
+  credential, and no longer one on each record that uses it.
+- The `warnings` list on the repository and work-source responses is always empty, and is deprecated.
+
+Before the move, carry every kept configuration document onto version 3 with `blizzard hub config export --version 3` on
+the running hub, and every runbook or script onto `--credential`. Then find each repository and work source that names
+no credential: `blizzard hub repo show` and `blizzard hub source show` print `credential -` for one, and a hub that ran
+`blizzard hub config import-legacy` holds such records. Name one with `blizzard hub repo edit <slug> --credential` or
+`blizzard hub source edit <slug> --credential` on the running release. A store whose repository or work source, retired
+ones included, names no credential, a missing one, or another tenant's refuses the migration, naming each record.
+
+To go back, walk the hub store down on this image first ([`docs/rollback.md`](./rollback.md)): the downgrade fills each
+record's secret column from its credential.
 
 ### Numeric placement removed from queue and backlog moves
 

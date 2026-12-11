@@ -40,22 +40,21 @@ blizzard hub source get blizzard
   forge that carries it ([forges.md](./forges.md#records-that-name-a-forge)). Check stored addresses before the forge
   migration with [`config check-forges`](./repositories.md#checking-forge-addresses-before-the-forge-migration).
 - `credential` names the [credential](./credentials.md) the source acts with, by id or slug; its token is revealed only
-  when the hub calls the forge, and reads carry `credential_id`, `credential_slug` and `credential_name`. `secret` still
-  names the `github.token` credential reading that secret.
+  when the hub calls the forge, and reads carry `credential_id`, `credential_slug` and `credential_name`. A create must
+  name one, and a write sending the removed `secret` is refused `field_moved_to_credential`.
 
 `create <slug>` stores the source at revision 1, named `--name` (default: the slug). It is refused when another source
 holds the slug as its current one or the slug is `hub`. Taking a slug another source left moves it to the new source.
 Every later change moves the revision by one:
 
 - `edit <source>` changes only the flags given: `--slug`, `--name`, `--provider`, `--locator`, `--credential`,
-  `--secret`, `--forge`, and `--annotate` or `--no-annotate`. `--clear secret` unsets the secret, and is refused for a
-  provider that needs a credential, which includes `github`. An edit that leaves every field as it is writes nothing and
-  keeps the revision.
+  `--forge`, and `--annotate` or `--no-annotate`. An edit that leaves every field as it is writes nothing and keeps the
+  revision.
 - `retire <source>` hides the source from `list` unless `--include-retired` is given, and ingest naming it is refused
   with a 422. Items already ingested from it keep their labels, close and annotate through it. A retired source keeps
   its provider and locator, so `create` for another slug on the same locator is refused with a message naming the
   holder; `enable` the holder instead.
-- `enable <source>` lifts the retirement, and is refused while the source's secret is retired.
+- `enable <source>` lifts the retirement, and is refused while its credential is retired.
 
 `get`, `edit`, `retire` and `enable` take the source's id or its slug.
 
@@ -66,9 +65,8 @@ refused. Every write is recorded in the [change log](./config-changes.md).
 Writes need the `config:edit` permission and reads need `fleet:view`. The record fields are also served over
 `GET /api/work-sources` and `GET /api/work-sources/{source}`, where `{source}` is an id or a slug, and the document
 schema at `GET /api/config/schema/work-sources`. A body carries `slug` and `name`; `name` defaults to `slug` on create.
-`PATCH` applies only the fields present, and an explicit `null` on `credential` clears it only for a provider that needs
-none, so it is refused on `github`. A source whose secret cannot be revealed is an error on every call through it, never
-an absent source.
+`PATCH` applies only the fields present, and an explicit `null` on `credential` is refused. A source whose secret cannot
+be revealed is an error on every call through it, never an absent source.
 
 ## Close diagnostics
 

@@ -17,19 +17,26 @@ settings. For those, use the separate [hub settings document](./hub-settings.md#
 ## The document
 
 ```yaml
-version: 2
+version: 3
 forges:
   - slug: github
     kind: github
     api_base: https://api.github.com
 secrets: [gh-token]
+credentials:
+  - slug: deploy
+    name: Deploy token
+    forge: github
+    binding: github.token
+    secret: gh-token
+    settings: { variant: classic }
 work_sources:
   - slug: blizzard
     name: Blizzard
     provider: github
     locator: paul-gross/blizzard
     forge: github
-    secret: gh-token
+    credential: deploy
     annotate: true
 repositories:
   - slug: blizzard
@@ -38,7 +45,7 @@ repositories:
     owner: paul-gross
     repo: blizzard
     base_branch: master
-    secret_name: gh-token
+    credential: deploy
     landing_policy: merge-on-checks
 projects:
   - slug: blizzard
@@ -83,18 +90,18 @@ cadences:
         urgency: urgent
 ```
 
-`version` is `2` or `3` ([version 3](#version-3) declares credentials): a document with any other `version`, or none, is
-refused `422 config_version_retired` at `version`, naming both. Version 1, whose entries carried the forge's address in
-place of `forge`, is retired ([upgrade.md](../upgrade.md#forges-replace-the-address-fields)). Each entry carries the
-fields its own record takes, so [work sources](./work-sources.md), [repositories](./repositories.md),
+`version` is `3`: a document with any other `version`, or none, is refused `422 config_version_retired` at `version`,
+naming version 3. Version 1, whose entries carried the forge's address in place of `forge`, is retired
+([upgrade.md](../upgrade.md#forges-replace-the-address-fields)), and so is version 2, whose entries named a secret in
+place of `credential` ([upgrade.md](../upgrade.md#repositories-and-work-sources-name-only-a-credential)). Each entry
+carries the fields its own record takes, so [work sources](./work-sources.md), [repositories](./repositories.md),
 [scopes and routines](./routines-and-scopes.md), and [cadences](./cadences.md) own the field meanings, and
 `GET /api/config/schema/work-sources`, `/repositories`, `/scopes`, `/routines`, and `/cadences` serve each entry's JSON
-Schema, and `/api/config/schema/forges` serves forge entries — each at `?version=2`, the default, or `?version=3`; any
-other version is refused `config_version_retired`. An unknown field is refused. `secrets` lists secret names that must
-already exist and be active; a document never carries a secret's value, so set one first with
-`blizzard hub secret create`. A version-2 document names no credential: each source and repository it applies acts with
-the `github.token` credential reading its secret, and [credentials.md](./credentials.md) owns credentials and rebinding
-a record to another one.
+Schema, `/api/config/schema/forges` serves forge entries, and `/api/config/schema/credentials` credential entries — each
+at `?version=3`, the default; any other version is refused `config_version_retired`. An unknown field is refused.
+`secrets` lists secret names that must already exist and be active; a document never carries a secret's value, so set
+one first with `blizzard hub secret create`. [Credentials](#credentials) are declared under `credentials`, and
+[credentials.md](./credentials.md) owns the credential record.
 
 A scope entry is keyed by its `slug`, and so is a routine entry, which must state it; a routine's `name` is its editable
 display name. An entry that states a `name` sets the display name, and one that leaves it out never touches the stored
@@ -169,66 +176,23 @@ the original file bytes using the selected format's media type. Over HTTP, `POST
 by `Content-Type`: `application/yaml`, `application/json`, or `application/toml`; an unsupported type is refused with
 415. Graph mint also accepts TOML input by extension.
 
-## Version 3
+## Credentials
 
-A version-3 document has every section of version 2 and a `credentials` section, and each work source and repository
-entry names the credential it acts with as `credential`, an id or a slug, in place of version 2's `secret` and
-`secret_name`:
-
-```yaml
-version: 3
-forges:
-  - slug: github
-    kind: github
-    api_base: https://api.github.com
-secrets: [gh-token]
-credentials:
-  - slug: deploy
-    name: Deploy token
-    forge: github
-    binding: github.token
-    secret: gh-token
-    settings: { variant: classic }
-work_sources:
-  - slug: blizzard
-    provider: github
-    locator: paul-gross/blizzard
-    forge: github
-    credential: deploy
-repositories:
-  - slug: blizzard
-    forge: github
-    owner: paul-gross
-    repo: blizzard
-    base_branch: master
-    credential: deploy
-```
-
-A credential entry is keyed by its `slug` and carries `forge`, an id or a slug, `binding`, `secret`, `settings`, and an
-optional `name`. `GET /api/config/schema/credentials?version=3` serves its JSON Schema; at version 2 there is none, so
-it answers `404 config_schema_not_found`. A stored credential's `forge` and `binding` never change: an entry stating
-another is refused `422 credential_binding_immutable` at that field. An entry acting as an authority another credential
-on its forge holds is refused `422 credential_authority_taken` at its `secret`, and a slug another credential left
-`422 value_error` at its `slug`, naming that credential. A secret move rewrites the secret of every record acting with
-the credential in the same transaction. An apply never retires a credential the document leaves out.
+Each work source and repository entry names the credential it acts with as `credential`, an id or a slug. A credential
+entry is keyed by its `slug` and carries `forge`, an id or a slug, `binding`, `secret`, `settings`, and an optional
+`name`. A stored credential's `forge` and `binding` never change: an entry stating another is refused
+`422 credential_binding_immutable` at that field. An entry acting as an authority another credential on its forge holds
+is refused `422 credential_authority_taken` at its `secret`, and a slug another credential left `422 value_error` at its
+`slug`, naming that credential. A secret move changes only the credential, and every record acting with it reads the new
+secret. An apply never retires a credential the document leaves out.
 
 Credential entries reconcile after the forges and the secret check and before the work sources and repositories, so a
 referrer may name a credential declared in the same file. A referrer acts with the credential it names, as the apply
-leaves it, and holds that credential's secret. One naming a credential neither stored nor declared, or a retired one, is
-refused `422 credential_unavailable` at its `credential`, and one naming a credential of another forge
-`422 credential_forge_mismatch`. A repository entry must name a credential; a work source entry may leave it out, or
-state `null`, to create a source acting with none or to keep a stored source's. A version-3 entry carrying `secret` or
-`secret_name` is refused as an unknown field.
-
-In a version-2 document, a repository's `secret_name` or a work source's `secret` that differs from the record's
-resolves, in the apply's transaction, to the `github.token` credential reading that secret on the entry's forge, created
-when there is none. A field equal to the record's leaves its credential as stored, so a version-2 document re-applied
-over the same records changes nothing.
-
-An entry whose old field resolves this way, naming no `credential`, gets the answer the repository route gives. The
-apply answers `Deprecation: true` and one `warnings` entry per such field. It also records one `config-old-field-used`
-event per field once it commits. A dry run answers the same header and warnings and records no event, because it commits
-nothing. `blizzard hub config apply` prints each warning to stderr.
+leaves it. One naming a credential neither stored nor declared, or a retired one, is refused
+`422 credential_unavailable` at its `credential`, and one naming a credential of another forge
+`422 credential_forge_mismatch`. An entry that creates a record must name a credential, and one that leaves it out keeps
+a stored record's. An entry carrying `secret` or `secret_name` is refused `422 field_moved_to_credential` at that field,
+naming `credential`.
 
 ## What an apply does
 
@@ -279,14 +243,12 @@ repository also gets its `landing_order`; one that ranks nothing gets none. A pr
 base branch gets its `repository_branches`; one whose links all inherit gets none. The built-in `hub` work source is
 never exported.
 
-An export is a version-2 document by default, from the CLI and from `GET /api/config/export` alike; `--version 3`, or
-`?version=3`, writes version 3, and any other version is refused `config_version_retired`. `forges` follows `projects`,
-references use forge slugs, and even an unreferenced active forge is exported. An export applies back unchanged.
+An export is a version-3 document, from the CLI and from `GET /api/config/export` alike; any other `--version`, or
+`?version=`, is refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an
+unreferenced active forge is exported. An export applies back unchanged.
 
-A version-3 export writes every active credential, ordered by slug, and each work source and repository names its
-credential by slug. A record acting with no credential but holding a secret names the credential its secret would
-resolve to; when no such credential exists yet, the export declares the one an apply of the document creates, and writes
-nothing itself. A retired credential a live record names is written too, so the document applies, re-enabling it.
+An export writes every active credential, ordered by slug, and each work source and repository names its credential by
+slug. A retired credential a live record names is written too, so the document applies, re-enabling it.
 
 ## Recording
 
