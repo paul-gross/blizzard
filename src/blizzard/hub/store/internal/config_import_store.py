@@ -22,12 +22,17 @@ from blizzard.hub.domain.config.carry_over import (
     LegacyImportRefused,
 )
 from blizzard.hub.domain.config.changes import ConfigChange
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialAuthorityTaken, CredentialSlugTaken
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ForgeOriginTaken, ForgeSlugTaken
 from blizzard.hub.domain.config.records import ConfiguredLink
 from blizzard.hub.domain.config.repositories import RepositoryCoordinateTaken, RepositorySlugTaken
 from blizzard.hub.domain.config.work_sources import WorkSourceLocatorTaken, WorkSourceSlugTaken
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
+
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
+# ast-grep-ignore: bzh:hub-store-adapter-imports
+from blizzard.hub.store.internal import credential_record_store as credential_writes
 
 # A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
@@ -124,6 +129,9 @@ class ConfigImportStore:
         try:
             for forge, change in imported.forges:
                 forge_writes.insert_forge(conn, forge, change)
+            for credential, change in imported.credentials:
+                _raise_verdict(imported, credential.credential_id)
+                _insert_credential(conn, credential, change)
             for source, change in imported.work_sources:
                 _raise_verdict(imported, source.work_source_id)
                 work_source_writes.insert_record(conn, source, change)
@@ -136,6 +144,15 @@ class ConfigImportStore:
             _insert_link(conn, link, change)
         _append_fact(conn, imported.fact)
         return True
+
+
+def _insert_credential(conn: Connection, credential: ConfiguredCredential, change: ConfigChange) -> None:
+    """Insert ``credential``; :class:`LegacyImportRefused` when a concurrent write took its slug or authority first."""
+    try:
+        with conn.begin_nested():
+            credential_writes.insert_credential(conn, credential, change)
+    except (IntegrityError, CredentialSlugTaken, CredentialAuthorityTaken) as exc:
+        raise LegacyImportRefused(f"credential {credential.slug} was created while importing") from exc
 
 
 def _raise_verdict(imported: LegacyImport, record_id: str) -> None:

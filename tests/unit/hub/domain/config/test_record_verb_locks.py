@@ -17,6 +17,7 @@ from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordKind, RecordRef
 from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
 from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable, credential_lock
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
@@ -39,7 +40,6 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
-    RepositorySecretUnavailable,
 )
 from blizzard.hub.domain.config.secrets import SecretMetadata, SecretReferenced, secret_lock
 from blizzard.hub.domain.config.work_sources import (
@@ -47,9 +47,8 @@ from blizzard.hub.domain.config.work_sources import (
     WorkSourceEdit,
     WorkSourceFields,
     WorkSourceId,
-    WorkSourceSecretUnavailable,
 )
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
+from blizzard.hub.domain.kernel.locks import LockKey
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 
 _AT = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
@@ -69,7 +68,9 @@ _SOURCE = ConfiguredWorkSource(
     work_source_id=WorkSourceId("wsrc_demo"),
     slug="demo",
     name="demo",
-    fields=WorkSourceFields(provider="github", locator="acme/demo", forge_id=_GHE, annotate=True, secret="tok"),
+    fields=WorkSourceFields(
+        provider="github", locator="acme/demo", forge_id=_GHE, annotate=True, credential_id=CredentialId("cred_deploy")
+    ),
     revision=3,
     created_at=_AT,
     created_by="op",
@@ -78,7 +79,9 @@ _REPO = ConfiguredRepository(
     repository_id=RepositoryId("repo_demo"),
     slug="demo",
     name="demo",
-    fields=RepositoryFields(forge_id=_GHE, owner="acme", repo="demo", base_branch="master", secret_name="tok"),
+    fields=RepositoryFields(
+        forge_id=_GHE, owner="acme", repo="demo", base_branch="master", credential_id=CredentialId("cred_deploy")
+    ),
     revision=3,
     created_at=_AT,
     created_by="op",
@@ -94,6 +97,7 @@ _CRED = ConfiguredCredential.new(
     credential_id=CredentialId("cred_deploy"),
 )[0]
 _SECRET = SecretMetadata(name="tok", revision=1, replaced_at=_AT, replaced_by="op", created_at=_AT, retired=False)
+#: The keys a credential write names: its forge's and its secret's.
 _NAMED = [forge_lock(_GHE), secret_lock("tok")]
 _REFERRER = RecordRef(RecordKind.WORK_SOURCE, "wsrc_demo", "demo")
 
@@ -110,7 +114,6 @@ class _World:
     declared: list[list[LockKey]] = field(default_factory=list[list[LockKey]])
     token: object = None
     credentials: dict[str, ConfiguredCredential] = field(default_factory=lambda: {_CRED.credential_id: _CRED})
-    authority_holder: ConfiguredCredential | None = None
 
     @contextmanager
     def begin(self) -> Generator[Transaction]:
@@ -140,17 +143,6 @@ class _World:
         if all(str(key).startswith("cred_") for key in ids):
             return {key: self.credentials[key] for key in ids if key in self.credentials}
         return {} if self.secret is None else {"tok": self.secret}
-
-    def get_by_authority(
-        self, forge_id: ForgeId, authority: str, *, transaction: Transaction | None = None
-    ) -> ConfiguredCredential | None:
-        if transaction is not None:
-            self._in_unit("authority", transaction)
-        return self.authority_holder
-
-    def held_slugs(self, *, transaction: Transaction | None = None) -> frozenset[str]:
-        self._in_unit("slugs", transaction)
-        return frozenset({"deploy"})
 
     def naming_credential(self, credential_id: CredentialId, *, transaction: Transaction | None = None) -> list[Any]:
         self._in_unit("naming", transaction)
@@ -201,8 +193,8 @@ _RETIRED_SOURCE, _RETIRED_REPO = replace(_SOURCE, retired=True), replace(_REPO, 
 _RETIRED_FORGE = replace(_FORGE, retired=True)
 _RETIRED_CRED = replace(_CRED, retired=True)
 _CRED_KEY = credential_lock(CredentialId("cred_deploy"))
-_LINKED_REPO = replace(_REPO, fields=replace(_REPO.fields, credential_id=_CRED.credential_id))
-_LINKED_SOURCE = replace(_SOURCE, fields=replace(_SOURCE.fields, credential_id=_CRED.credential_id))
+#: The keys a repository or work-source write names: its forge's and its credential's.
+_REFERRER_KEYS = [forge_lock(_GHE), _CRED_KEY]
 
 _VERBS: dict[str, tuple[_Verb, list[LockKey], list[str]]] = {
     "forge edit": (
@@ -214,34 +206,34 @@ _VERBS: dict[str, tuple[_Verb, list[LockKey], list[str]]] = {
     "forge enable": (lambda a: a.enable_forge(_RETIRED_FORGE, _CTX), [forge_lock(_GHE)], ["lock", "write"]),
     "work source create": (
         lambda a: a.create_work_source("demo", None, _SOURCE.fields, _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
     "work source edit": (
         lambda a: a.edit_work_source(_SOURCE, WorkSourceEdit(annotate=False), _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
-    "work source retire": (lambda a: a.retire_work_source(_SOURCE, _CTX), _NAMED, ["lock", "write"]),
+    "work source retire": (lambda a: a.retire_work_source(_SOURCE, _CTX), _REFERRER_KEYS, ["lock", "write"]),
     "work source enable": (
         lambda a: a.enable_work_source(_RETIRED_SOURCE, _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
     "repository create": (
         lambda a: a.create_repository("demo", None, _REPO.fields, _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
     "repository edit": (
         lambda a: a.edit_repository(_REPO, RepositoryEdit(base_branch="main"), _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
-    "repository retire": (lambda a: a.retire_repository(_REPO, _CTX), _NAMED, ["lock", "write"]),
+    "repository retire": (lambda a: a.retire_repository(_REPO, _CTX), _REFERRER_KEYS, ["lock", "write"]),
     "repository enable": (
         lambda a: a.enable_repository(_RETIRED_REPO, _CTX),
-        _NAMED,
+        _REFERRER_KEYS,
         ["lock", "read", "read", "write"],
     ),
     "credential create": (
@@ -258,21 +250,6 @@ _VERBS: dict[str, tuple[_Verb, list[LockKey], list[str]]] = {
         lambda a: a.edit_credential(_CRED, CredentialEdit(settings={"variant": "classic"}), _CTX),
         [_CRED_KEY, *_NAMED],
         ["lock", "read", "read", "naming", "write"],
-    ),
-    "repository edit naming a credential": (
-        lambda a: a.edit_repository(_LINKED_REPO, RepositoryEdit(base_branch="main"), _CTX),
-        [_CRED_KEY, *_NAMED],
-        ["lock", "read", "read", "read", "write"],
-    ),
-    "work source edit naming a credential": (
-        lambda a: a.edit_work_source(_LINKED_SOURCE, WorkSourceEdit(annotate=False), _CTX),
-        [_CRED_KEY, *_NAMED],
-        ["lock", "read", "read", "read", "write"],
-    ),
-    "repository retire naming a credential": (
-        lambda a: a.retire_repository(_LINKED_REPO, _CTX),
-        [_CRED_KEY, *_NAMED],
-        ["lock", "write"],
     ),
     "credential retire": (lambda a: a.retire_credential(_CRED, _CTX), [_CRED_KEY], ["lock", "referrers", "write"]),
     "credential enable": (
@@ -300,42 +277,49 @@ def test_each_verb_declares_the_keys_of_what_it_writes_and_names_once_before_rea
     assert world.events == events
 
 
-def test_a_credential_secret_edit_mirrors_its_referrers_in_its_own_unit_after_its_write() -> None:
+def test_a_credential_secret_edit_writes_the_credential_alone() -> None:
     world = _World()
     old = replace(_CRED, fields=replace(_CRED.fields, secret_name="old"), authority="secret/old")
 
     _authoring(world).edit_credential(old, CredentialEdit(secret_name="tok"), _CTX)
 
     assert world.declared == [sorted([_CRED_KEY, *_NAMED])]
-    assert world.events == ["lock", "read", "read", "write", "naming", "naming"]
+    assert world.events == ["lock", "read", "read", "write"]
 
 
-def test_an_old_field_resolves_and_creates_its_credential_inside_the_referrer_s_one_unit() -> None:
+def test_a_door_s_repository_create_naming_a_credential_judges_and_writes_in_one_unit_holding_its_key() -> None:
     world = _World()
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="tok")
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master")
 
     written = _authoring(world).create_repository_naming(
-        "demo", None, draft, ForgeChoice(forge=_GHE, named=_FORGE), _CTX
+        "demo",
+        None,
+        draft,
+        ForgeChoice(forge=_GHE, named=_FORGE),
+        _CTX,
+        credential=CredentialChoice(credential="deploy", named=_CRED),
     )
 
-    (declared,) = world.declared
-    (planned,) = [key for key in declared if key.namespace is LockNamespace.CREDENTIAL]
-    assert declared == sorted([*_NAMED, planned])
-    assert world.events == ["lock", "authority", "slugs", "read", "read", "write", "read", "read", "read", "write"]
-    (use,) = written.old_fields
-    assert (use.field, use.credential.credential_id, use.credential.slug) == ("secret_name", planned.key, "tok")
-    assert written.record.fields.credential_id == planned.key
+    assert world.declared == [sorted(_REFERRER_KEYS)]
+    assert world.events == ["lock", "read", "read", "write"]
+    assert written.fields.credential_id == _CRED.credential_id
 
 
-def test_an_old_field_naming_a_retired_credential_is_refused_before_any_write() -> None:
-    world = _World(authority_holder=_RETIRED_CRED)
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="tok")
+def test_a_door_s_create_naming_a_retired_credential_is_refused_before_any_unit() -> None:
+    world = _World()
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master")
 
     with pytest.raises(CredentialUnavailable, match="credential deploy is retired"):
-        _authoring(world).create_repository_naming("demo", None, draft, ForgeChoice(forge=_GHE, named=_FORGE), _CTX)
+        _authoring(world).create_repository_naming(
+            "demo",
+            None,
+            draft,
+            ForgeChoice(forge=_GHE, named=_FORGE),
+            _CTX,
+            credential=CredentialChoice(credential="deploy", named=_RETIRED_CRED),
+        )
 
-    assert world.declared == [sorted([*_NAMED, _CRED_KEY])]
-    assert world.events == ["lock", "authority"]
+    assert (world.declared, world.events) == ([], [])
 
 
 def test_a_forge_an_enabled_record_names_is_refused_its_retire_under_the_forge_s_key() -> None:
@@ -373,17 +357,11 @@ def _enable_repository(authoring: ConfigAuthoring) -> object:
     return authoring.enable_repository(_RETIRED_REPO, _CTX)
 
 
-@pytest.mark.parametrize(
-    ("verb", "refusal"),
-    [(_enable_source, WorkSourceSecretUnavailable), (_enable_repository, RepositorySecretUnavailable)],
-    ids=["work source", "repository"],
-)
-def test_an_enable_naming_a_retired_secret_raises_its_record_kind_s_own_refusal(
-    verb: _Verb, refusal: type[Exception]
-) -> None:
-    world = _World(secret=replace(_SECRET, retired=True))
+@pytest.mark.parametrize("verb", [_enable_source, _enable_repository], ids=["work source", "repository"])
+def test_an_enable_naming_a_retired_credential_is_refused_before_its_write(verb: _Verb) -> None:
+    world = _World(credentials={_CRED.credential_id: _RETIRED_CRED})
 
-    with pytest.raises(refusal, match="secret tok is retired"):
+    with pytest.raises(CredentialUnavailable, match="credential deploy is retired"):
         verb(_authoring(world))
 
     assert "write" not in world.events

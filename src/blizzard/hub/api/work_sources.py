@@ -14,7 +14,7 @@ from functools import partial
 from typing import Annotated
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from blizzard.auth_core import Permission
 from blizzard.foundation.instants import iso_utc
@@ -27,7 +27,6 @@ from blizzard.hub.api.chunk_views import ingest_conflict_refusal
 from blizzard.hub.api.credential_choice import credential_choice
 from blizzard.hub.api.door import RequestDoor, change_context
 from blizzard.hub.api.forge_choice import forge_choice
-from blizzard.hub.api.forge_warnings import OldFieldWarnings, Warnings
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import QueryProject, project_of_call
 from blizzard.hub.api.record_reads import Reads, RecordReads
@@ -40,7 +39,7 @@ from blizzard.hub.domain.chunk.errors import ChunkNotFound
 from blizzard.hub.domain.chunk.ingest import IngestConflict
 from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor, WorkItemAuthorKind, WorkRef
-from blizzard.hub.domain.config.authoring import Authored, ConfigAuthoring
+from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.credential_naming import CREDENTIAL_FIELD
 from blizzard.hub.domain.config.credentials import ConfiguredCredential
 from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
@@ -188,7 +187,6 @@ def _summary(
         forge_id=forge.forge_id,
         forge_slug=forge.slug,
         forge_name=forge.name,
-        secret=fields.secret,
         revision=record.revision,
         created_at=iso_utc(record.created_at),
         created_by=record.created_by,
@@ -204,24 +202,8 @@ def _shown(record: ConfiguredWorkSource, sources: IWorkSourceRegistry, reads: Re
     """``record``'s summary, with the forge and credential it names."""
     forge = reads.forges.get(record.fields.forge_id)
     assert forge is not None
-    credential_id = record.fields.credential_id
-    credential = None if credential_id is None else reads.credentials.get(credential_id)
+    credential = reads.credentials.get(record.fields.credential_id)
     return _summary(record, forge, credential, sources, user_names(reads.users, [record.created_by]))
-
-
-def _authored(
-    authored: Authored[ConfiguredWorkSource],
-    response: Response,
-    sources: IWorkSourceRegistry,
-    reads: RecordReads,
-    warnings: OldFieldWarnings,
-) -> WorkSourceSummary:
-    """The written record's summary, carrying a warning for each old field the write resolved."""
-    shown = _shown(authored.record, sources, reads)
-    forge = reads.forges.get(authored.record.fields.forge_id)
-    assert forge is not None
-    shown.warnings = warnings.warned(response, authored.old_fields, record=f"work source {shown.slug}", forge=forge)
-    return shown
 
 
 def _built_in_summary(sources: IWorkSourceRegistry) -> WorkSourceSummary:
@@ -259,9 +241,7 @@ def list_work_sources(
     stored = source_records.list_all(include_retired=include_retired)
     names = user_names(reads.users, (r.created_by for r in stored))
     forges = reads.forges.get_many(list({r.fields.forge_id for r in stored}))
-    credentials = reads.credentials.get_many(
-        list({r.fields.credential_id for r in stored if r.fields.credential_id is not None})
-    )
+    credentials = reads.credentials.get_many(list({r.fields.credential_id for r in stored}))
     return WorkSourcesListView(
         sources=[
             _built_in_summary(sources),
@@ -269,7 +249,7 @@ def list_work_sources(
                 _summary(
                     r,
                     forges[r.fields.forge_id],
-                    None if r.fields.credential_id is None else credentials.get(r.fields.credential_id),
+                    credentials.get(r.fields.credential_id),
                     sources,
                     names,
                 )
@@ -288,27 +268,22 @@ def create_work_source(
     sources: Sources,
     authoring: Authoring,
     reads: Reads,
-    warnings: Warnings,
-    response: Response,
 ) -> WorkSourceSummary:
-    """Store a new work source at revision 1 on the forge `forge` names; its `name` is its `slug` when omitted. 422
-    naming the field for a malformed `slug` or `name` (`hub` among them, the built-in source's), a bad provider or
-    locator, or a missing or retired secret, with the code `forge_required` for no `forge`, `forge_unavailable` for an
-    unknown or retired forge, `forge_kind_mismatch` for a forge of another kind than the provider, and
-    `field_moved_to_forge` for an `api_base` or `web_base`, which the forge carries — naming that forge where one can
-    be told; 409 for a slug some work source holds or a taken `(provider, locator)`, naming the holder.
+    """Store a new work source at revision 1 on the forge `forge` names, acting with the credential `credential` names;
+    its `name` is its `slug` when omitted. 422 naming the field for a malformed `slug` or `name` (`hub` among them, the
+    built-in source's), a bad provider or locator, or a credential whose secret is missing or retired, with the code
+    `forge_required` for no `forge`, `forge_unavailable` for an unknown or retired forge, `forge_kind_mismatch` for a
+    forge of another kind than the provider, and `field_moved_to_forge` for an `api_base` or `web_base`, which the
+    forge carries — naming that forge where one can be told; 409 for a slug some work source holds or a taken
+    `(provider, locator)`, naming the holder.
 
-    The source acts with the credential `credential` names, or the `github.token` credential reading the deprecated
-    `secret` on the forge — created when there is none, and answered with a `Deprecation` header and a `warnings`
-    entry; a provider that acts with a credential needs one of them. 422 coded `credential_unavailable` for an unknown
-    or retired credential, `credential_forge_mismatch` for one of another forge, `credential_binding_unsupported` for
-    a binding the provider cannot act with, and `credential_conflict` for a `secret` that is not the credential's
-    secret."""
-    draft = WorkSourceDraft(
-        provider=request.provider, locator=request.locator, annotate=request.annotate, secret=request.secret
-    )
+    422 on `credential` for a body naming none, and coded `credential_unavailable` for an unknown or retired
+    credential, `credential_forge_mismatch` for one of another forge, and `credential_binding_unsupported` for a
+    binding the provider cannot act with; 422 `field_moved_to_credential` for a `secret`, which the credential
+    carries, whether or not `credential` is sent beside it."""
+    draft = WorkSourceDraft(provider=request.provider, locator=request.locator, annotate=request.annotate)
     try:
-        authored = authoring.create_work_source_naming(
+        created = authoring.create_work_source_naming(
             request.slug,
             request.name,
             draft,
@@ -320,7 +295,7 @@ def create_work_source(
         raise _unprocessable(exc) from exc
     except (WorkSourceSlugTaken, WorkSourceLocatorTaken) as exc:
         raise _conflict(exc) from exc
-    return _authored(authored, response, sources, reads, warnings)
+    return _shown(created, sources, reads)
 
 
 @router.get(
@@ -345,25 +320,21 @@ def patch_work_source(
     sources: Sources,
     authoring: Authoring,
     reads: Reads,
-    warnings: Warnings,
-    response: Response,
     if_match: Annotated[int | None, Header()] = None,
 ) -> WorkSourceSummary:
-    """Apply only the fields present; an explicit `null` clears `secret`, and `credential` with it, only where the
-    provider needs no credential; on any other provider a `null` `credential` is a 422 naming it. A patch that changes
-    nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404 unknown, 409
-    for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken `(provider,
-    locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge` naming the
-    source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential` at a
-    credential, resolved and refused as on create; a deprecated `secret` other than the source's resolves as on create.
-    Moving the forge, or changing `secret`, of a source acting with a credential needs a `credential` too: 422
-    `credential_forge_mismatch` or `credential_conflict` without one."""
+    """Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch
+    that changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404
+    unknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken
+    `(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`
+    naming the source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential`
+    at a credential, resolved and refused as on create; a `secret` is refused as on create. Moving the forge of a
+    source needs a `credential` on the new forge too: 422 `credential_forge_mismatch` without one."""
     present = request.model_fields_set
     edit = WorkSourceEdit(
         **{name: getattr(request, name) for name in present if name not in (FORGE_FIELD, CREDENTIAL_FIELD)}
     )
     try:
-        authored = authoring.edit_work_source_naming(
+        edited = authoring.edit_work_source_naming(
             record,
             edit,
             forge_choice(request, reads.forges),
@@ -375,7 +346,7 @@ def patch_work_source(
         raise _unprocessable(exc) from exc
     except (ConfigRevisionConflict, WorkSourceLocatorTaken, WorkSourceSlugTaken) as exc:
         raise _conflict(exc) from exc
-    return _authored(authored, response, sources, reads, warnings)
+    return _shown(edited, sources, reads)
 
 
 @router.post("/work-sources/{source}/retire", response_model=WorkSourceSummary)
@@ -410,7 +381,7 @@ def enable_work_source(
     if_match: Annotated[int | None, Header()] = None,
 ) -> WorkSourceSummary:
     """Re-enable a retired work source; enabling an active one changes nothing. 404 unknown,
-    409 for `hub` or a stale `If-Match`, 422 when its secret has since been retired."""
+    409 for `hub` or a stale `If-Match`, 422 when its credential's secret has since been retired."""
     try:
         enabled = authoring.enable_work_source(record, change_context(identity, door), if_match=if_match)
     except ConfigFieldError as exc:

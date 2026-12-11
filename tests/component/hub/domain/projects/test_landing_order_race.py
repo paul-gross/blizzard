@@ -16,7 +16,7 @@ import pytest
 from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.order import LandingOrderConflict
 from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from tests.support.scaffolding import HubHarness, build_hub
+from tests.support.scaffolding import HubHarness, build_hub, ensure_fixture_credential, fixture_credential
 
 _PROJECT = "/api/projects/widgets"
 
@@ -25,7 +25,6 @@ _PROJECT = "/api/projects/widgets"
 def hub(tmp_path: Path) -> HubHarness:
     """A project ``widgets`` linking ``a``, ``b`` and ``c``, ranked in that order at ``1.0``, ``2.0``, ``3.0``."""
     hub = build_hub(tmp_path, link=False)
-    _ok(hub.client.post("/api/secrets", json={"name": "token", "value": "v"}), 201)
     _ok(hub.client.post("/api/projects", json={"slug": "widgets", "name": "Widgets"}), 201)
     _ok(
         hub.client.post(
@@ -33,6 +32,7 @@ def hub(tmp_path: Path) -> HubHarness:
         ),
         201,
     )
+    ensure_fixture_credential(hub.client, "forge-example")
     for slug in ("a", "b", "c"):
         _ok(hub.client.post("/api/repositories", json=_repository(slug)), 201)
         _ok(hub.client.put(f"{_PROJECT}/repository-links/{slug}"))
@@ -47,7 +47,7 @@ def _repository(slug: str) -> dict[str, object]:
         "owner": "acme",
         "repo": slug,
         "base_branch": "main",
-        "secret_name": "token",
+        "credential": fixture_credential("forge-example"),
     }
 
 
@@ -145,7 +145,7 @@ def test_an_apply_whose_sequence_read_follows_a_put_applies_on_the_order_it_left
         _ok(hub.client.put(f"{_PROJECT}/landing-order", json={"repositories": ["b", "c", "a"]}))
 
     _once(monkeypatch, hub.default_adapter(ProjectPositionStore), "landing_seqs", put_b_c_a, before=True)
-    document = {"version": 2, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
+    document = {"version": 3, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
 
     applied = _ok(hub.client.post("/api/config/apply", json=document))
 
@@ -162,7 +162,7 @@ def test_an_apply_whose_put_lands_between_the_sequence_and_link_reads_is_refused
         _ok(hub.client.put(f"{_PROJECT}/landing-order", json={"repositories": ["b", "c", "a"]}))
 
     _once_after(monkeypatch, hub.default_adapter(ProjectPositionStore), "landing_seqs", put_b_c_a)
-    document = {"version": 2, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
+    document = {"version": 3, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
 
     refused = hub.client.post("/api/config/apply", params={"dry_run": str(dry_run).lower()}, json=document)
 
@@ -179,7 +179,7 @@ def test_an_apply_planned_before_a_whole_order_put_is_refused_at_its_project_ent
         _ok(hub.client.put(f"{_PROJECT}/landing-order", json={"repositories": ["b", "c", "a"]}))
 
     _once_after(monkeypatch, hub.default_adapter(IReadProjectLinks), "repositories_of_projects", put_b_c_a)
-    document = {"version": 2, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
+    document = {"version": 3, "projects": [{"slug": "widgets", "landing_order": ["a", "c", "b"]}]}
 
     refused = hub.client.post("/api/config/apply", params={"dry_run": str(dry_run).lower()}, json=document)
 

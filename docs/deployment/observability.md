@@ -56,8 +56,8 @@ is linking the repository to the project ([projects.md](./projects.md#links)), t
 `forge-capability-missing` (warning): a `deliver` step's repository sits on a forge that lacks an operation the step's
 action requires. The hub refuses the visit before the unsupported operation, writes a `hub-log.forge-capability-missing`
 artifact, and escalates the chunk once, cause `forge-capability-missing`, naming the capability, the repository, the
-forge, and the `credential` the repository acts with, `null` when it names only a secret. The remedy is the forge, the
-token, or the action ([forges.md](./forges.md#a-missing-capability)).
+forge, and the `credential` the repository acts with. The remedy is the forge, the token, or the action
+([forges.md](./forges.md#a-missing-capability)).
 
 `forge-auth-refused` (warning): GitHub refused the credential a call carried with a 401 or 403 that is not a rate
 refusal. A `deliver` step records it once when it escalates the chunk `forge-auth`, and the forge-status pass records it

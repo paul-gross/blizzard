@@ -19,8 +19,8 @@ def forge_auth_escalation(
     exc: ForgeAuthRefused, *, repo: str, forge_label: str, record: ResolvedRepository, chunk_id: str
 ) -> ActionEscalation:
     """The ``forge-auth`` escalation of a credential the forge refused for ``repo``, acting as ``record`` on the forge
-    labelled ``forge_label``: what was refused and why, the forge's own sanitized words, the credential or secret the
-    call carried, and what to do about it — then, for a call carrying a credential, the commands that check it for the
+    labelled ``forge_label``: what was refused and why, the forge's own sanitized words, the credential the call
+    carried, and what to do about it — then, for a call carrying a credential, the commands that check it for the
     repository record, by its slug, and requeue chunk ``chunk_id`` once it is fixed."""
     diagnostic = exc.diagnostic
     needed = OPERATION_CAPABILITY.get(diagnostic.operation)
@@ -47,9 +47,10 @@ def forge_auth_escalation(
 
 
 def _carried(diagnostic: ForgeDiagnostic, record: ResolvedRepository) -> str:
-    """The credential the refused call carried, as its binding and any variant; the secret when it names none."""
+    """The credential the refused call carried, as its binding and any variant; the repository's, unnamed, when the
+    diagnostic names none."""
     if diagnostic.credential is None:
-        return f"Secret {record.secret_name}"
+        return f"The credential of repository {record.slug or record.record}"
     assert diagnostic.binding is not None  # a diagnostic naming a credential names its binding
     return f"Credential {diagnostic.credential} ({credential_kind(diagnostic.binding, diagnostic.variant)})"
 

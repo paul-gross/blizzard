@@ -9,6 +9,7 @@ import pytest
 
 from blizzard.foundation.project_colors import ProjectColor
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
@@ -125,7 +126,9 @@ def test_links_of_one_record_from_two_projects_are_separate_records() -> None:
 
 
 def _repository(base_branch: str) -> ConfiguredRepository:
-    fields = RepositoryFields(ForgeId("forge_gh"), "acme", "blizzard", base_branch, "gh-token")
+    fields = RepositoryFields(
+        ForgeId("forge_gh"), "acme", "blizzard", base_branch, credential_id=CredentialId("cred_gh")
+    )
     return ConfiguredRepository.new("blizzard", None, fields, _CTX, at=_AT, repository_id=_REPOSITORY)[0]
 
 

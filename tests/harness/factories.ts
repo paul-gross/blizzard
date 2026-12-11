@@ -10,7 +10,16 @@ import { mockClock } from './client/clock';
 import { startMockRunner } from './daemons/mock-runner';
 import { type DaemonRecord, stopDaemon } from './daemons/process';
 import { runDir } from './env';
-import { COMMON_OWNER, COMMON_REPOSITORY, COMMON_SOURCE, FIXTURE_FORGE, FIXTURE_SECRET, FIXTURE_TOKEN } from './hubs';
+import {
+  COMMON_OWNER,
+  COMMON_REPOSITORY,
+  COMMON_SOURCE,
+  FIXTURE_CREDENTIAL,
+  FIXTURE_CREDENTIAL_ENTRY,
+  FIXTURE_FORGE,
+  FIXTURE_SECRET,
+  FIXTURE_TOKEN,
+} from './hubs';
 import { scanLog } from './logs';
 import { type Level, type Project, sharesTenant, type TestHub } from './tenancy';
 
@@ -99,23 +108,24 @@ async function declare(context: FactoryContext, repository: string, linked: stri
   requireOwnTenant(context.level, 'repository()');
   linked.push(repository);
   const created = await context.forge.createRepository(COMMON_OWNER, repository);
-  // The work source and the repository each name a credential; a second call finds the secret already there.
+  // The work source and the repository each name the fixture credential; a second call finds its secret already there.
   const secret = await context.api.post('/api/secrets', { data: { name: FIXTURE_SECRET, value: FIXTURE_TOKEN } });
   if (secret.status !== 201 && secret.status !== 409) {
     throw new Error(`creating the fixture secret answered ${secret.status}: ${JSON.stringify(secret.body)}`);
   }
   const applied = await context.api.post('/api/config/apply', {
     data: {
-      version: 2,
+      version: 3,
       secrets: [FIXTURE_SECRET],
       forges: [{ slug: FIXTURE_FORGE, kind: 'github', api_base: context.forge.url }],
+      credentials: [FIXTURE_CREDENTIAL_ENTRY],
       work_sources: [
         {
           slug: repository,
           provider: 'github',
           locator: `${COMMON_OWNER}/${repository}`,
           forge: FIXTURE_FORGE,
-          secret: FIXTURE_SECRET,
+          credential: FIXTURE_CREDENTIAL,
         },
       ],
       repositories: [
@@ -125,7 +135,7 @@ async function declare(context: FactoryContext, repository: string, linked: stri
           owner: COMMON_OWNER,
           repo: repository,
           base_branch: 'main',
-          secret_name: FIXTURE_SECRET,
+          credential: FIXTURE_CREDENTIAL,
         },
       ],
       projects: [{ slug: context.project.slug, repositories: [...linked], sources: [...linked] }],

@@ -86,7 +86,7 @@ def test_large_unchanged_tree_does_not_require_blob_reads(tmp_path: Path) -> Non
             branch="feature",
             commit=source,
             record=ResolvedRepository(
-                forge_id=ForgeId("frg_example"), owner="acme", base_branch="main", secret_name="s", record="re_widget"
+                forge_id=ForgeId("frg_example"), owner="acme", base_branch="main", record="re_widget"
             ),
             forge=RepositoryForge(RepositoryId("re_widget"), forge, forge, forge, forge.OFFERED),
             forge_label="example",

@@ -27,6 +27,8 @@ from blizzard.hub.domain.chunk.model import AnswerOutcome, WorkRef
 from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, Door
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice, token_credential_draft
+from blizzard.hub.domain.config.credentials import CredentialSlugTaken
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields, ForgeKindOffers
 from blizzard.hub.domain.config.repositories import RepositoryCoordinateTaken, RepositoryDraft, RepositorySlugTaken
@@ -64,8 +66,8 @@ from tests.support.scaffolding import (
 _AT = datetime(2026, 10, 8, 12, 0, 0, tzinfo=UTC)
 _SECOND = TenantId("ten_01KTENANTKEYSSECOND000000")
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
-_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False, secret="gh")
-_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name="gh")
+_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False)
+_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="master")
 
 
 @dataclass(frozen=True)
@@ -196,30 +198,36 @@ def _authoring(tenants: _Tenants, tenant: TenantId) -> ConfigAuthoring:
     )
 
 
-def test_two_tenants_each_configure_a_same_named_secret_source_and_repository_on_one_forge_repository(
+def test_two_tenants_each_configure_a_same_named_secret_credential_source_and_repository_on_one_forge_repository(
     tenants: _Tenants,
 ) -> None:
     on_github: dict[TenantId, ForgeChoice] = {}
+    acting: dict[TenantId, CredentialChoice] = {}
     for tenant in (tenants.first, tenants.second):
         authoring = _authoring(tenants, tenant)
         authoring.create_secret(SecretName.parse("gh"), f"token-of-{tenant}", _CLI)
         forge = authoring.create_forge("github", "GitHub", "github", ForgeFields(GITHUB_API_BASE, None), _CLI)
         on_github[tenant] = ForgeChoice(forge=forge.forge_id, named=forge)
-        authoring.create_work_source_naming("acme", None, _SOURCE, on_github[tenant], _CLI)
-        authoring.create_repository_naming("demo", None, _REPO, on_github[tenant], _CLI)
+        credential = authoring.create_credential(token_credential_draft(forge.forge_id, "gh", slug="gh"), _CLI)
+        acting[tenant] = CredentialChoice(credential=credential.slug, named=credential)
+        authoring.create_work_source_naming("acme", None, _SOURCE, on_github[tenant], _CLI, credential=acting[tenant])
+        authoring.create_repository_naming("demo", None, _REPO, on_github[tenant], _CLI, credential=acting[tenant])
 
     first = _authoring(tenants, tenants.first)
-    github = on_github[tenants.first]
+    github, credential = on_github[tenants.first], acting[tenants.first]
     with pytest.raises(SecretAlreadyExists):
         first.create_secret(SecretName.parse("gh"), "again", _CLI)
+    assert github.named is not None
+    with pytest.raises(CredentialSlugTaken):
+        first.create_credential(token_credential_draft(github.named.forge_id, "gh", slug="gh"), _CLI)
     with pytest.raises(WorkSourceSlugTaken):
-        first.create_work_source_naming("acme", None, _SOURCE, github, _CLI)
+        first.create_work_source_naming("acme", None, _SOURCE, github, _CLI, credential=credential)
     with pytest.raises(WorkSourceLocatorTaken):
-        first.create_work_source_naming("acme-again", None, _SOURCE, github, _CLI)
+        first.create_work_source_naming("acme-again", None, _SOURCE, github, _CLI, credential=credential)
     with pytest.raises(RepositorySlugTaken):
-        first.create_repository_naming("demo", None, _REPO, github, _CLI)
+        first.create_repository_naming("demo", None, _REPO, github, _CLI, credential=credential)
     with pytest.raises(RepositoryCoordinateTaken):
-        first.create_repository_naming("demo-again", None, _REPO, github, _CLI)
+        first.create_repository_naming("demo-again", None, _REPO, github, _CLI, credential=credential)
 
 
 def test_each_tenants_hub_source_numbers_its_work_items_from_one(tenants: _Tenants) -> None:

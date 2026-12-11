@@ -342,7 +342,7 @@ def test_a_retired_source_whose_secret_is_also_retired_keeps_its_labels(
     assert memory.annotated_sources() == {source_id}
 
     assert client.post(f"/api/work-sources/{source_id}/retire").status_code == 200
-    retire_credential(client, "gh")
+    retire_credential(client, client.get(f"/api/work-sources/{source_id}").json()["credential_slug"])
     assert client.post("/api/secrets/gh/retire").status_code == 200
     _annotation(client).sweep()
 

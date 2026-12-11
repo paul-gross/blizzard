@@ -1264,19 +1264,16 @@ class _CredentialReferrer:
     noun: str
     record_id: str
     forge_id: str
-    secret_name: str | None
     credential_id: str
 
 
 def _credential_referrers(check: HubQueryCheck) -> list[_CredentialReferrer]:
-    """Every repository and work source that names a credential, in table then id order."""
+    """Every repository and work source, each naming a credential, in table then id order."""
     referrers: list[_CredentialReferrer] = []
     for table, key, noun in _CREDENTIAL_REFERRERS:
-        query = select(
-            table.c.tenant_id, table.c[key], table.c.forge_id, table.c.secret_name, table.c.credential_id
-        ).where(table.c.credential_id.is_not(None))
+        query = select(table.c.tenant_id, table.c[key], table.c.forge_id, table.c.credential_id)
         referrers.extend(
-            _CredentialReferrer(row.tenant_id, noun, row[1], row.forge_id, row.secret_name, row.credential_id)
+            _CredentialReferrer(row.tenant_id, noun, row[1], row.forge_id, row.credential_id)
             for row in check.rows(query.order_by(table.c[key]))
         )
     return referrers
@@ -1303,8 +1300,9 @@ def _held_credentials(check: HubQueryCheck) -> dict[tuple[str, str], Row[Any]]:
 
 class CredentialReferencesInTenant(HubQueryCheck):
     """``hub:credential-references-in-tenant`` — every repository's and work source's ``credential_id``, and every
-    change row keyed by a credential id, names a credential of the reference's own tenant. The referrers' column
-    carries no foreign key, so only a read shows one naming another tenant's credential, or none at all."""
+    change row keyed by a credential id, names a credential of the reference's own tenant. The referrers' foreign key
+    binds the tenant with the id only where the backend enforces foreign keys, and a change row's key has none, so only
+    a read shows one naming another tenant's credential, or one that does not exist."""
 
     def run(self) -> list[Violation]:
         credentials = hub.credentials
@@ -1352,27 +1350,6 @@ class CredentialForgeMatches(HubQueryCheck):
                         f"tenant {referrer.tenant_id}: {referrer.noun} {referrer.record_id} is on forge "
                         f"{referrer.forge_id} and names credential {referrer.credential_id} of forge "
                         f"{credential.forge_id}",
-                    )
-                )
-        return violations
-
-
-class CredentialSecretMirrored(HubQueryCheck):
-    """``hub:credential-secret-mirrored`` — a record acting with a credential carries that credential's
-    ``secret_name`` in its own, so a reader of the record's secret reads the credential's."""
-
-    def run(self) -> list[Violation]:
-        held = _held_credentials(self)
-        violations: list[Violation] = []
-        for referrer in _credential_referrers(self):
-            credential = held.get((referrer.tenant_id, referrer.credential_id))
-            if credential is not None and credential.secret_name != referrer.secret_name:
-                violations.append(
-                    Violation(
-                        "hub:credential-secret-mirrored",
-                        f"tenant {referrer.tenant_id}: {referrer.noun} {referrer.record_id} reads secret "
-                        f"{referrer.secret_name} and names credential {referrer.credential_id} of secret "
-                        f"{credential.secret_name}",
                     )
                 )
         return violations
@@ -1671,7 +1648,6 @@ class HubInvariants:
                     ForgeReferencesInTenant(conn),
                     CredentialReferencesInTenant(conn),
                     CredentialForgeMatches(conn),
-                    CredentialSecretMirrored(conn),
                     CredentialReferenceStanding(conn),
                     CredentialAuthorityDerived(conn),
                     ChunkSourcesLinked(conn),

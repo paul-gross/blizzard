@@ -165,14 +165,14 @@ class _World:
         return self.authoring.create_credential(draft, OP)
 
     def _repository(self, repo: str, credential: ConfiguredCredential) -> ConfiguredRepository:
-        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main", secret_name=None)
+        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main")
         choice = CredentialChoice(credential=credential.credential_id, named=credential)
-        return self.authoring.create_repository_naming(repo, None, draft, self.forge, OP, credential=choice).record
+        return self.authoring.create_repository_naming(repo, None, draft, self.forge, OP, credential=choice)
 
     def _work_source(self, slug: str, credential: ConfiguredCredential) -> ConfiguredWorkSource:
-        draft = WorkSourceDraft(provider="github", locator="acme/widget", annotate=False, secret=None)
+        draft = WorkSourceDraft(provider="github", locator="acme/widget", annotate=False)
         choice = CredentialChoice(credential=credential.credential_id, named=credential)
-        return self.authoring.create_work_source_naming(slug, None, draft, self.forge, OP, credential=choice).record
+        return self.authoring.create_work_source_naming(slug, None, draft, self.forge, OP, credential=choice)
 
     def _forge(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(f"{request.method} {request.url.path}")

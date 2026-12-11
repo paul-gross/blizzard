@@ -27,7 +27,6 @@ from blizzard.hub.domain.config.apply import (
     ConfigDeclaration,
     CredentialDeclaration,
     DeclaredForgeFacts,
-    DeclaredOldField,
     DeclaredReferences,
     EntryOutcome,
     ForgeDeclaration,
@@ -37,15 +36,10 @@ from blizzard.hub.domain.config.apply import (
     WorkSourceDeclaration,
     require_appliable_forges,
 )
-from blizzard.hub.domain.config.authoring import AppliedOldField, ConfigAuthoring
+from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordState
 from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credential_resolution import (
-    CredentialChoice,
-    available_credential,
-    decide_credential,
-    held_for_old_field,
-)
+from blizzard.hub.domain.config.credential_resolution import CredentialChoice, decide_credential
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
@@ -129,7 +123,6 @@ class ApplyResult:
 
     apply_id: str | None
     outcomes: tuple[EntryOutcome, ...]
-    old_fields: tuple[AppliedOldField, ...] = ()
 
 
 @domain_model
@@ -220,34 +213,6 @@ class _HeldCredentials:
         return self._held
 
 
-class _OldFieldCredentials:
-    """The credential each old secret field the referrer entries resolve names, decided at the apply's edge: the one on
-    its forge acting as its ``github.token`` authority, else one fresh id per forge and secret, for the credential the
-    apply creates. Each is collected as a :class:`DeclaredOldField` for the apply's unit to resolve under its locks."""
-
-    def __init__(self, held: _HeldCredentials, clock: IClock) -> None:
-        self._held = held
-        self._clock = clock
-        self._minted: dict[tuple[ForgeId, str], CredentialId] = {}
-        self.declared: list[DeclaredOldField] = []
-
-    def planned(
-        self, section: str, index: int, field: str, forge_id: ForgeId, secret_name: str, *, record: str | None
-    ) -> CredentialId:
-        """The credential the entry at ``section`` and ``index`` names for its old ``field`` naming ``secret_name`` on
-        ``forge_id``; ``record`` labels the entry's record when the field answers a deprecation."""
-        held = held_for_old_field(forge_id, secret_name, self._held.all())
-        if held is not None:
-            planned = held.credential_id
-        else:
-            key = (forge_id, secret_name)
-            if key not in self._minted:
-                self._minted[key] = CredentialId(Id.mint(IdPrefix.CREDENTIAL, self._clock).value)
-            planned = self._minted[key]
-        self.declared.append(DeclaredOldField(section, index, field, forge_id, secret_name, planned, record))
-        return planned
-
-
 @domain_model
 @dataclass(frozen=True)
 class _Credentials:
@@ -259,10 +224,6 @@ class _Credentials:
     planned: PlannedCredentials = field(default_factory=lambda: PlannedCredentials((), {}))
     stored: dict[str, ConfiguredCredential] = field(default_factory=dict[str, ConfiguredCredential])
     former: dict[str, ConfiguredCredential] = field(default_factory=dict[str, ConfiguredCredential])
-
-
-#: A document entry names no credential but by an old secret field.
-_NO_CREDENTIAL = CredentialChoice()
 
 
 class ConfigApplication:
@@ -329,10 +290,7 @@ class ConfigApplication:
         names = _UrgencyNames(self._urgencies, urgency_plan)
         held_credentials = _HeldCredentials(self._credentials)
         credentials = self._held_credentials(entries, held_credentials, lookup, ctx)
-        old_fields = _OldFieldCredentials(held_credentials, self._clock)
-        declaration = self._declaration(
-            entries, projects, repositories, sources, lookup, credentials.planned, names, old_fields
-        )
+        declaration = self._declaration(entries, projects, repositories, sources, lookup, credentials.planned, names)
         cadences, held_cadences = self._cadence_declarations(entries, projects, names, may_admit=may_admit)
         declaration = replace(
             declaration,
@@ -355,7 +313,7 @@ class ConfigApplication:
             reference_locks=tuple(sorted({urgency_lock(UrgencyId(guard.urgency_id)) for guard in guards})),
         )
         applied = self._authoring.apply(declaration, stored, ctx, dry_run=dry_run)
-        return ApplyResult(apply_id, applied.outcomes, applied.old_fields)
+        return ApplyResult(apply_id, applied.outcomes)
 
     def _held_forges(
         self, entries: DocumentEntries, held: dict[str, ConfiguredForge], ctx: ChangeContext
@@ -624,54 +582,25 @@ class ConfigApplication:
         forges: PlannedForges,
         credentials: PlannedCredentials,
         names: _UrgencyNames,
-        old_fields: _OldFieldCredentials,
     ) -> ConfigDeclaration:
         """The domain's declarations from the entries: each record under the id it takes, on the forge it names and
-        acting with the credential its old secret field resolves to — decided by the old-field table as every door
-        decides it (:func:`decide_credential`) — and each scope and routine within the project it names, as the apply
-        leaves the projects. An entry naming a credential acts with it, as the apply leaves it, and holds its secret.
-        An entry's :class:`ConfigFieldError` on its forge or credential is refused at the entry."""
+        acting with the credential it names — as the apply leaves the credentials, and holding its secret — and each
+        scope and routine within the project it names, as the apply leaves the projects. An entry's
+        :class:`ConfigFieldError` on its forge or credential is refused at the entry: a create naming no credential
+        among them."""
 
-        def acting(
-            section: str,
-            index: int,
-            credential: str | UnsetType,
-            forge_id: ForgeId,
-            *,
-            record: str,
-            field: str,
-            sent: str | None | UnsetType,
-            current: str | None | UnsetType,
-            forge_moved: bool,
-        ) -> tuple[CredentialId, str] | None:
-            """The credential an entry acts with and its secret: the one it names, else the one its old field resolves
-            to — ``field`` names it, ``sent`` is the value the entry sends and ``current`` the stored record's
-            (:data:`UNSET` for a create); ``None`` leaves the stored record's. Refused at the entry when the named one
-            is unavailable. The old field answers a deprecation, labelled ``record``, only when the entry names no
-            credential."""
-            decision = decide_credential(
-                _NO_CREDENTIAL, sent, current=current, field=field, required=False, forge_moved=forge_moved
+        def acting(section: str, index: int, credential: str | UnsetType, *, creating: bool) -> CredentialId | None:
+            """The credential an entry acts with; ``None`` leaves the stored record's."""
+            choice = (
+                CredentialChoice()
+                if isinstance(credential, UnsetType)
+                else CredentialChoice(credential=credential, named=credentials.resolve(credential))
             )
-            held: tuple[CredentialId, str] | None = None
-            if decision.resolve is not None:
-                held = (
-                    old_fields.planned(
-                        section,
-                        index,
-                        field,
-                        forge_id,
-                        decision.resolve,
-                        record=record if isinstance(credential, UnsetType) else None,
-                    ),
-                    decision.resolve,
-                )
-            if isinstance(credential, UnsetType):
-                return held
             try:
-                use = available_credential(credential, credentials.resolve(credential))
+                use = decide_credential(choice, creating=creating)
             except ConfigFieldError as exc:
                 raise ApplyEntryRefused(section, index, exc) from exc
-            return use.credential_id, use.fields.secret_name
+            return None if use is None else use.credential_id
 
         def resolved(choice: ForgeChoice, provider: str | None, current: ForgeId | None) -> ConfiguredForge | None:
             return resolve_forge(
@@ -697,25 +626,15 @@ class ConfigApplication:
                 raise ApplyEntryRefused(WORK_SOURCES_SECTION, index, exc) from exc
             forge_id = current if forge is None else forge.forge_id
             assert forge_id is not None
-            fields = entry.draft.on(forge_id)
             edit = entry.edit if forge is None else replace(entry.edit, forge_id=forge_id)
-            held_credential = acting(
-                WORK_SOURCES_SECTION,
-                index,
-                entry.credential,
-                forge_id,
-                record=f"work source {entry.slug}",
-                field="secret",
-                sent=(UNSET if entry.draft.secret is None else entry.draft.secret)
-                if stored is None
-                else entry.edit.secret,
-                current=UNSET if stored is None else stored.fields.secret,
-                forge_moved=stored is not None and forge_id != stored.fields.forge_id,
-            )
-            if held_credential is not None:
-                credential_id, secret = held_credential
-                fields = entry.draft.on(forge_id, credential_id=credential_id, secret=secret)
-                edit = replace(edit, credential_id=credential_id, secret=secret)
+            credential_id = acting(WORK_SOURCES_SECTION, index, entry.credential, creating=stored is None)
+            if credential_id is not None:
+                edit = replace(edit, credential_id=credential_id)
+            else:
+                # An edit naming no credential keeps the stored record's; a create always names one.
+                assert stored is not None
+                credential_id = stored.fields.credential_id
+            fields = entry.draft.on(forge_id, credential_id=credential_id)
             work_sources.append(
                 WorkSourceDeclaration(
                     slug=entry.slug,
@@ -735,25 +654,14 @@ class ConfigApplication:
                 raise ApplyEntryRefused(REPOSITORIES_SECTION, index, exc) from exc
             forge_id = current if forge is None else forge.forge_id
             assert forge_id is not None
-            repo_fields = repo.draft.on(forge_id)
             repo_edit = repo.edit if forge is None else replace(repo.edit, forge_id=forge_id)
-            held_credential = acting(
-                REPOSITORIES_SECTION,
-                index,
-                repo.credential,
-                forge_id,
-                record=f"repository {repo.slug}",
-                field="secret_name",
-                sent=(UNSET if repo.draft.secret_name is None else repo.draft.secret_name)
-                if stored_repo is None
-                else repo.edit.secret_name,
-                current=UNSET if stored_repo is None else stored_repo.fields.secret_name,
-                forge_moved=stored_repo is not None and forge_id != stored_repo.fields.forge_id,
-            )
-            if held_credential is not None:
-                credential_id, secret_name = held_credential
-                repo_fields = repo.draft.on(forge_id, credential_id=credential_id, secret_name=secret_name)
-                repo_edit = replace(repo_edit, credential_id=credential_id, secret_name=secret_name)
+            credential_id = acting(REPOSITORIES_SECTION, index, repo.credential, creating=stored_repo is None)
+            if credential_id is not None:
+                repo_edit = replace(repo_edit, credential_id=credential_id)
+            else:
+                assert stored_repo is not None
+                credential_id = stored_repo.fields.credential_id
+            repo_fields = repo.draft.on(forge_id, credential_id=credential_id)
             repositories.append(
                 RepositoryDeclaration(
                     slug=repo.slug,
@@ -781,7 +689,6 @@ class ConfigApplication:
                 ConfigApplication._routine_declaration(index, routine, projects, names)
                 for index, routine in enumerate(entries.routines)
             ),
-            old_fields=tuple(old_fields.declared),
         )
 
     @staticmethod

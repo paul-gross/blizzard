@@ -10,12 +10,22 @@ import { egressDirectory } from './egress';
 import { hubTemplate } from './init-templates';
 import { expandProfile, type TomlTable } from './profiles';
 
-/** The fixture credential the common tenant's work source and repository name; the forge accepts any token. */
+/** The fixture secret the fixture credential reads; the forge accepts any token. */
 export const FIXTURE_SECRET = 'fixture-forge-token';
+/** The `github.token` credential on the fixture forge, reading the fixture secret, that every fixture work source and
+ * repository names. */
+export const FIXTURE_CREDENTIAL = 'fixture-forge-token';
 /** The fixture secret's value, the token the hub sends its forge; a spec arming `strict_tokens` registers it. */
 export const FIXTURE_TOKEN = 'fixture-token';
 /** The forge every fixture repository and work source of a hub names: the hub's own mock forge. */
 export const FIXTURE_FORGE = 'fixture-forge';
+/** The fixture credential's document entry. */
+export const FIXTURE_CREDENTIAL_ENTRY = {
+  slug: FIXTURE_CREDENTIAL,
+  forge: FIXTURE_FORGE,
+  binding: 'github.token',
+  secret: FIXTURE_SECRET,
+};
 export const COMMON_OWNER = 'blizzard';
 export const COMMON_REPOSITORY = 'common';
 /** The work-source slug whose token prefix an ingest names, `<slug>:<number>`. */
@@ -159,16 +169,17 @@ export async function furnishCommonTenant(hub: HubCoordinates, admin: HubInterna
   });
   if (created.status !== 201) throw new Error(`creating ${COMMON_OWNER}/${COMMON_REPOSITORY} answered ${created.status}: ${await created.text()}`);
   await admin.applyConfig(tenant.tenant_id, {
-    version: 2,
+    version: 3,
     secrets: [FIXTURE_SECRET],
     forges: [{ slug: FIXTURE_FORGE, kind: 'github', api_base: hub.forgeUrl }],
+    credentials: [FIXTURE_CREDENTIAL_ENTRY],
     work_sources: [
       {
         slug: COMMON_SOURCE,
         provider: 'github',
         locator: `${COMMON_OWNER}/${COMMON_REPOSITORY}`,
         forge: FIXTURE_FORGE,
-        secret: FIXTURE_SECRET,
+        credential: FIXTURE_CREDENTIAL,
       },
     ],
     repositories: [
@@ -178,7 +189,7 @@ export async function furnishCommonTenant(hub: HubCoordinates, admin: HubInterna
         owner: COMMON_OWNER,
         repo: COMMON_REPOSITORY,
         base_branch: 'main',
-        secret_name: FIXTURE_SECRET,
+        credential: FIXTURE_CREDENTIAL,
       },
     ],
     projects: [{ slug: 'default', name: 'Default', repositories: [COMMON_REPOSITORY], sources: [COMMON_SOURCE] }],

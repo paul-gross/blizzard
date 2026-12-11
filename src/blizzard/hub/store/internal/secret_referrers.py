@@ -1,13 +1,14 @@
-"""The one query answering which active configured records name a secret (package-private).
+"""The one query answering which active configured records reach a secret (package-private).
 
-:func:`active_referrers` unions every referring kind; retired derives from each kind's
-newest lifecycle fact (``bzh:facts-not-status``)."""
+:func:`active_referrers` unions every referring kind: a credential names its secret, and a repository or work source
+reaches it through the credential it acts with. Retired derives from each kind's newest lifecycle fact
+(``bzh:facts-not-status``)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import Row, Table
+from sqlalchemy import FromClause, Row, Table
 from sqlalchemy.engine import Connection
 
 from blizzard.foundation.store.batching import id_batches
@@ -35,20 +36,27 @@ _REFERRING: tuple[tuple[RecordKind, Table, Table, str, str], ...] = (
 
 
 def active_referrers(conn: Connection, secret_names: list[str]) -> dict[str, list[RecordRef]]:
-    """For each secret name, the active records naming it, ordered by kind then key."""
+    """For each secret name, the active records reaching it, ordered by kind then key."""
     found: dict[str, list[RecordRef]] = {name: [] for name in secret_names}
     if not secret_names:
         return found
     stmts = statements_of(conn)
     for kind, table, facts, key, label in _REFERRING:
         order = table.c[label]
+        source: FromClause = table
+        if table is not credentials:
+            source = stmts.scope_join(
+                table,
+                credentials,
+                (credentials.c.tenant_id == table.c.tenant_id) & (credentials.c.credential_id == table.c.credential_id),
+            )
         rows: list[Row[Any]] = []
         for batch in id_batches(secret_names):
             rows.extend(
                 conn.execute(
-                    stmts.select(table, table.c.secret_name, table.c[key], order.label("label"))
+                    stmts.select(source, credentials.c.secret_name, table.c[key], order.label("label"))
                     .where(
-                        table.c.secret_name.in_(batch),
+                        credentials.c.secret_name.in_(batch),
                         table.c[key].not_in(newest_retired_select(stmts, facts, facts.c[key])),
                     )
                     .order_by(order)

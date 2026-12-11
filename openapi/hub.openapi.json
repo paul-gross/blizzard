@@ -6762,121 +6762,9 @@
         "title": "ConfigDocumentInvalidProblem",
         "type": "object"
       },
-      "ConfigDocumentV2": {
-        "additionalProperties": false,
-        "description": "A declarative configuration document, version 2 \u2014 the version a hub exports by default. Each entry is the\nkind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that\nname them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order\nafter the projects and before the scopes, and scopes before routines, so an entry may name a forge, a project, an\nurgency or a scope the same document declares; ``secrets`` lists secret names that must already be active.\n``GET /api/config/export`` writes every field of every entry, ``projects`` first, and names every project by its\nslug.",
-        "properties": {
-          "cadences": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/CadenceEntry"
-            },
-            "title": "Cadences",
-            "type": "array"
-          },
-          "forges": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ForgeEntry"
-            },
-            "title": "Forges",
-            "type": "array"
-          },
-          "projects": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ProjectDocument"
-            },
-            "title": "Projects",
-            "type": "array"
-          },
-          "repositories": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RepositoryEntry"
-            },
-            "title": "Repositories",
-            "type": "array"
-          },
-          "routines": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RoutineEntry"
-            },
-            "title": "Routines",
-            "type": "array"
-          },
-          "scopes": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ScopeEntry"
-            },
-            "title": "Scopes",
-            "type": "array"
-          },
-          "secrets": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets",
-            "type": "array"
-          },
-          "settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SettingsEntry"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "urgencies": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/UrgencyEntry"
-            },
-            "title": "Urgencies",
-            "type": "array"
-          },
-          "urgency_order": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Urgency Order"
-          },
-          "version": {
-            "const": 2,
-            "title": "Version",
-            "type": "integer"
-          },
-          "work_sources": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/WorkSourceEntry"
-            },
-            "title": "Work Sources",
-            "type": "array"
-          }
-        },
-        "required": [
-          "version"
-        ],
-        "title": "ConfigDocumentV2",
-        "type": "object"
-      },
       "ConfigDocumentV3": {
         "additionalProperties": false,
-        "description": "A declarative configuration document, version 3: version 2's sections, with ``credentials`` reconciled after\n``forges`` and the ``secrets`` check and before the work sources and repositories, whose entries name their\ncredential as ``credential`` where version 2's name a secret. A declared credential is never retired by its\nabsence; one whose secret moves takes every record acting with it along.",
+        "description": "A declarative configuration document, version 3 \u2014 the one version a hub applies and exports. Each entry is the\nkind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that\nname them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order\nafter the projects and before the scopes, and scopes before routines, so an entry may name a forge, a project, an\nurgency or a scope the same document declares; ``secrets`` lists secret names that must already be active.\n``credentials`` reconcile after ``forges`` and the ``secrets`` check and before the work sources and repositories,\nwhose entries name the credential they act with as ``credential``. A declared credential is never retired by its\nabsence; one whose secret moves takes every record acting with it along. ``GET /api/config/export`` writes every\nfield of every entry, ``projects`` first, and names every project by its slug.",
         "properties": {
           "cadences": {
             "default": [],
@@ -19902,7 +19790,7 @@
         "type": "object"
       },
       "OldFieldWarning": {
-        "description": "A warning a write answers about an old field it leaned on \u2014 ``field``, the forge of the record written, by id\nand slug, and a ``message`` naming what the field resolved to.",
+        "description": "A warning entry of a record write's ``warnings`` \u2014 never answered now; kept only for the list's item shape.",
         "properties": {
           "field": {
             "title": "Field",
@@ -22204,7 +22092,7 @@
       },
       "RepositoryCreateRequest": {
         "additionalProperties": false,
-        "description": "The ``POST /api/repositories`` body: every field of a repository's document entry, with ``forge`` \u2014 a forge's id\nor slug \u2014 naming the forge it is on. A body naming no forge is refused.",
+        "description": "The ``POST /api/repositories`` body: every field of a repository's document entry, with ``forge`` \u2014 a forge's id\nor slug \u2014 naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no\ncredential is refused.",
         "properties": {
           "allow_no_ci": {
             "default": false,
@@ -22271,18 +22159,6 @@
             "title": "Repo",
             "type": "string"
           },
-          "secret_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "title": "Secret Name"
-          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -22295,83 +22171,6 @@
           "base_branch"
         ],
         "title": "RepositoryCreateRequest",
-        "type": "object"
-      },
-      "RepositoryEntry": {
-        "additionalProperties": false,
-        "description": "A version-2 repository entry, naming its forge instead of an address.",
-        "properties": {
-          "allow_no_ci": {
-            "default": false,
-            "title": "Allow No Ci",
-            "type": "boolean"
-          },
-          "base_branch": {
-            "title": "Base Branch",
-            "type": "string"
-          },
-          "forge": {
-            "title": "Forge",
-            "type": "string"
-          },
-          "landing_policy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LandingPolicyName"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "owner": {
-            "title": "Owner",
-            "type": "string"
-          },
-          "park_timeout_hours": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Park Timeout Hours"
-          },
-          "repo": {
-            "title": "Repo",
-            "type": "string"
-          },
-          "secret_name": {
-            "title": "Secret Name",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "slug",
-          "forge",
-          "owner",
-          "repo",
-          "base_branch",
-          "secret_name"
-        ],
-        "title": "RepositoryEntry",
         "type": "object"
       },
       "RepositoryEntryV3": {
@@ -22697,18 +22496,6 @@
             ],
             "title": "Repo"
           },
-          "secret_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "title": "Secret Name"
-          },
           "slug": {
             "anyOf": [
               {
@@ -22795,37 +22582,16 @@
             "title": "Created By Name"
           },
           "credential_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credential Id"
+            "title": "Credential Id",
+            "type": "string"
           },
           "credential_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credential Name"
+            "title": "Credential Name",
+            "type": "string"
           },
           "credential_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credential Slug"
+            "title": "Credential Slug",
+            "type": "string"
           },
           "forge_id": {
             "title": "Forge Id",
@@ -22879,17 +22645,13 @@
             "title": "Revision",
             "type": "integer"
           },
-          "secret_name": {
-            "deprecated": true,
-            "title": "Secret Name",
-            "type": "string"
-          },
           "slug": {
             "title": "Slug",
             "type": "string"
           },
           "warnings": {
             "default": [],
+            "deprecated": true,
             "items": {
               "$ref": "#/components/schemas/OldFieldWarning"
             },
@@ -22907,7 +22669,6 @@
           "owner",
           "repo",
           "base_branch",
-          "secret_name",
           "landing_policy",
           "allow_no_ci",
           "park_timeout_hours",
@@ -32682,7 +32443,7 @@
       },
       "WorkSourceCreateRequest": {
         "additionalProperties": false,
-        "description": "The ``POST /api/work-sources`` body: every field of a work source's document entry, with ``forge`` \u2014 a forge's id\nor slug \u2014 naming the forge it is on. A body naming no forge is refused.",
+        "description": "The ``POST /api/work-sources`` body: every field of a work source's document entry, with ``forge`` \u2014 a forge's id\nor slug \u2014 naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no\ncredential is refused.",
         "properties": {
           "annotate": {
             "default": false,
@@ -32730,18 +32491,6 @@
             "title": "Provider",
             "type": "string"
           },
-          "secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "title": "Secret"
-          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -32755,66 +32504,9 @@
         "title": "WorkSourceCreateRequest",
         "type": "object"
       },
-      "WorkSourceEntry": {
-        "additionalProperties": false,
-        "description": "A version-2 work source entry, naming its forge instead of addresses.",
-        "properties": {
-          "annotate": {
-            "default": false,
-            "title": "Annotate",
-            "type": "boolean"
-          },
-          "forge": {
-            "title": "Forge",
-            "type": "string"
-          },
-          "locator": {
-            "title": "Locator",
-            "type": "string"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Secret"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "slug",
-          "provider",
-          "locator",
-          "forge"
-        ],
-        "title": "WorkSourceEntry",
-        "type": "object"
-      },
       "WorkSourceEntryV3": {
         "additionalProperties": false,
-        "description": "A version-3 work source entry: it names its forge, and the credential it acts with by id or slug \u2014 ``null``, or\nomitted, for none on a create, and the stored one on an edit.",
+        "description": "A version-3 work source entry: it names its forge, and the credential it acts with by id or slug \u2014 needed on a\ncreate, and the stored one when omitted on an edit.",
         "properties": {
           "annotate": {
             "default": false,
@@ -32988,7 +32680,7 @@
       },
       "WorkSourcePatchRequest": {
         "additionalProperties": false,
-        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield but ``secret``, which it clears. ``forge`` re-points the source at a forge by id or slug. A slug that changes\nkeeps resolving to the source until another claims it.",
+        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source\nuntil another claims it.",
         "properties": {
           "annotate": {
             "anyOf": [
@@ -33055,18 +32747,6 @@
               }
             ],
             "title": "Provider"
-          },
-          "secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "title": "Secret"
           },
           "slug": {
             "anyOf": [
@@ -33279,18 +32959,6 @@
             ],
             "title": "Revision"
           },
-          "secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "title": "Secret"
-          },
           "slug": {
             "anyOf": [
               {
@@ -33304,6 +32972,7 @@
           },
           "warnings": {
             "default": [],
+            "deprecated": true,
             "items": {
               "$ref": "#/components/schemas/OldFieldWarning"
             },
@@ -33333,7 +33002,6 @@
           "forge_id",
           "forge_slug",
           "forge_name",
-          "secret",
           "revision",
           "created_at",
           "created_by",
@@ -44104,7 +43772,7 @@
     },
     "/api/config/apply": {
       "post": {
-        "description": "Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).",
+        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).",
         "operationId": "apply_config_api_config_apply_post",
         "parameters": [
           {
@@ -44122,59 +43790,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "discriminator": {
-                  "mapping": {
-                    "2": "#/components/schemas/ConfigDocumentV2",
-                    "3": "#/components/schemas/ConfigDocumentV3"
-                  },
-                  "propertyName": "version"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV2"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV3"
-                  }
-                ]
+                "$ref": "#/components/schemas/ConfigDocumentV3"
               }
             },
             "application/toml": {
               "schema": {
-                "discriminator": {
-                  "mapping": {
-                    "2": "#/components/schemas/ConfigDocumentV2",
-                    "3": "#/components/schemas/ConfigDocumentV3"
-                  },
-                  "propertyName": "version"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV2"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV3"
-                  }
-                ]
+                "$ref": "#/components/schemas/ConfigDocumentV3"
               }
             },
             "application/yaml": {
               "schema": {
-                "discriminator": {
-                  "mapping": {
-                    "2": "#/components/schemas/ConfigDocumentV2",
-                    "3": "#/components/schemas/ConfigDocumentV3"
-                  },
-                  "propertyName": "version"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV2"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ConfigDocumentV3"
-                  }
-                ]
+                "$ref": "#/components/schemas/ConfigDocumentV3"
               }
             }
           },
@@ -44453,7 +44079,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, and every active secret name, as a document of `version` \u2014 2, the default, or 3 \u2014 that\napplies back as a no-op. Version 3 adds every active credential, and names the credential each work source and\nrepository acts with by slug; one acting with none but by its old secret field names the credential that field\nresolves to \u2014 and, when none exists yet, declares the one an apply of the document creates. Retired records are\nleft out, since applying one would enable it. 422 `config_version_retired` for any other `version`.",
+        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {
@@ -44461,7 +44087,7 @@
             "name": "version",
             "required": false,
             "schema": {
-              "default": 2,
+              "default": 3,
               "minimum": 1,
               "title": "Version",
               "type": "integer"
@@ -44473,15 +44099,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ConfigDocumentV2"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ConfigDocumentV3"
-                    }
-                  ],
-                  "title": "Response Export Config Api Config Export Get"
+                  "$ref": "#/components/schemas/ConfigDocumentV3"
                 }
               }
             },
@@ -44637,7 +44255,7 @@
     },
     "/api/config/schema/{kind}": {
       "get": {
-        "description": "The JSON Schema of a record kind's document entry at `version` \u2014 2, the default, or 3, which adds\n`credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that\nversion, and 422 `config_version_retired` for any other version.",
+        "description": "The JSON Schema of a record kind's version-3 document entry; 404 for a kind with none, and 422\n`config_version_retired` for any other `version`.",
         "operationId": "get_schema_api_config_schema__kind__get",
         "parameters": [
           {
@@ -44654,7 +44272,7 @@
             "name": "version",
             "required": false,
             "schema": {
-              "default": 2,
+              "default": 3,
               "minimum": 1,
               "title": "Version",
               "type": "integer"
@@ -63593,7 +63211,7 @@
         ]
       },
       "post": {
-        "description": "Store a new repository at revision 1 on the forge `forge` names; its `name` is its `slug` when omitted. 422\nnaming the field for a malformed `slug` or `name`, a blank field, or a missing or retired secret, with the code\n`forge_required` for no `forge`, `forge_unavailable` for an unknown or retired forge, and `field_moved_to_forge`\nfor a `forge_api_url`, which the forge carries \u2014 naming that forge where one can be told; 409 for a slug some\nrepository holds or a taken `(forge, owner, repo)`, naming the holder.\n\nThe repository acts with the credential `credential` names, or the `github.token` credential reading the\ndeprecated `secret_name` on the forge \u2014 created when there is none, and answered with a `Deprecation` header and\na `warnings` entry. 422 coded `credential_unavailable` for an unknown or retired credential,\n`credential_forge_mismatch` for one of another forge, `credential_conflict` for a `secret_name` that is not the\ncredential's secret, and `forge_capability_missing` for a landing policy the credential cannot honour.",
+        "description": "Store a new repository at revision 1 on the forge `forge` names, acting with the credential `credential` names;\nits `name` is its `slug` when omitted. 422 naming the field for a malformed `slug` or `name`, a blank field, or a\ncredential whose secret is missing or retired, with the code `forge_required` for no `forge`, `forge_unavailable`\nfor an unknown or retired forge, and `field_moved_to_forge` for a `forge_api_url`, which the forge carries \u2014\nnaming that forge where one can be told; 409 for a slug some repository holds or a taken `(forge, owner, repo)`,\nnaming the holder.\n\n422 on `credential` for a body naming none, and coded `credential_unavailable` for an unknown or retired\ncredential, `credential_forge_mismatch` for one of another forge, and `forge_capability_missing` for a landing\npolicy the credential cannot honour; 422 `field_moved_to_credential` for a `secret_name`, which the credential\ncarries, whether or not `credential` is sent beside it.",
         "operationId": "create_repository_api_repositories_post",
         "parameters": [
           {
@@ -63826,7 +63444,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other\nfield, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to\nthe repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a\nslug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`\nre-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a\ndeprecated `secret_name` other than the repository's resolves as on create. Moving the forge, or changing\n`secret_name`, of a repository acting with a credential needs a `credential` too: 422 `credential_forge_mismatch` or\n`credential_conflict` without one.",
+        "description": "Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other\nfield, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to\nthe repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a\nslug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`\nre-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a\n`secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:\n422 `credential_forge_mismatch` without one.",
         "operationId": "patch_repository_api_repositories__repository__patch",
         "parameters": [
           {
@@ -63996,7 +63614,7 @@
     },
     "/api/repositories/{repository}/enable": {
       "post": {
-        "description": "Re-enable a retired repository; enabling an active one changes nothing. 404 unknown,\n409 for a stale `If-Match`, 422 when its secret has since been retired.",
+        "description": "Re-enable a retired repository; enabling an active one changes nothing. 404 unknown,\n409 for a stale `If-Match`, 422 when its credential's secret has since been retired.",
         "operationId": "enable_repository_api_repositories__repository__enable_post",
         "parameters": [
           {
@@ -71702,7 +71320,7 @@
         ]
       },
       "post": {
-        "description": "Store a new work source at revision 1 on the forge `forge` names; its `name` is its `slug` when omitted. 422\nnaming the field for a malformed `slug` or `name` (`hub` among them, the built-in source's), a bad provider or\nlocator, or a missing or retired secret, with the code `forge_required` for no `forge`, `forge_unavailable` for an\nunknown or retired forge, `forge_kind_mismatch` for a forge of another kind than the provider, and\n`field_moved_to_forge` for an `api_base` or `web_base`, which the forge carries \u2014 naming that forge where one can\nbe told; 409 for a slug some work source holds or a taken `(provider, locator)`, naming the holder.\n\nThe source acts with the credential `credential` names, or the `github.token` credential reading the deprecated\n`secret` on the forge \u2014 created when there is none, and answered with a `Deprecation` header and a `warnings`\nentry; a provider that acts with a credential needs one of them. 422 coded `credential_unavailable` for an unknown\nor retired credential, `credential_forge_mismatch` for one of another forge, `credential_binding_unsupported` for\na binding the provider cannot act with, and `credential_conflict` for a `secret` that is not the credential's\nsecret.",
+        "description": "Store a new work source at revision 1 on the forge `forge` names, acting with the credential `credential` names;\nits `name` is its `slug` when omitted. 422 naming the field for a malformed `slug` or `name` (`hub` among them, the\nbuilt-in source's), a bad provider or locator, or a credential whose secret is missing or retired, with the code\n`forge_required` for no `forge`, `forge_unavailable` for an unknown or retired forge, `forge_kind_mismatch` for a\nforge of another kind than the provider, and `field_moved_to_forge` for an `api_base` or `web_base`, which the\nforge carries \u2014 naming that forge where one can be told; 409 for a slug some work source holds or a taken\n`(provider, locator)`, naming the holder.\n\n422 on `credential` for a body naming none, and coded `credential_unavailable` for an unknown or retired\ncredential, `credential_forge_mismatch` for one of another forge, and `credential_binding_unsupported` for a\nbinding the provider cannot act with; 422 `field_moved_to_credential` for a `secret`, which the credential\ncarries, whether or not `credential` is sent beside it.",
         "operationId": "create_work_source_api_work_sources_post",
         "parameters": [
           {
@@ -71935,7 +71553,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` clears `secret`, and `credential` with it, only where the\nprovider needs no credential; on any other provider a `null` `credential` is a 422 naming it. A patch that changes\nnothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404 unknown, 409\nfor `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken `(provider,\nlocator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge` naming the\nsource's own forge when the patch names none. `forge` re-points the source at a forge, and `credential` at a\ncredential, resolved and refused as on create; a deprecated `secret` other than the source's resolves as on create.\nMoving the forge, or changing `secret`, of a source acting with a credential needs a `credential` too: 422\n`credential_forge_mismatch` or `credential_conflict` without one.",
+        "description": "Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch\nthat changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404\nunknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken\n`(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`\nnaming the source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential`\nat a credential, resolved and refused as on create; a `secret` is refused as on create. Moving the forge of a\nsource needs a `credential` on the new forge too: 422 `credential_forge_mismatch` without one.",
         "operationId": "patch_work_source_api_work_sources__source__patch",
         "parameters": [
           {
@@ -72105,7 +71723,7 @@
     },
     "/api/work-sources/{source}/enable": {
       "post": {
-        "description": "Re-enable a retired work source; enabling an active one changes nothing. 404 unknown,\n409 for `hub` or a stale `If-Match`, 422 when its secret has since been retired.",
+        "description": "Re-enable a retired work source; enabling an active one changes nothing. 404 unknown,\n409 for `hub` or a stale `If-Match`, 422 when its credential's secret has since been retired.",
         "operationId": "enable_work_source_api_work_sources__source__enable_post",
         "parameters": [
           {

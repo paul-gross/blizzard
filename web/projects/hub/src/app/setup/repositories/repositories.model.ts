@@ -141,7 +141,7 @@ export function repositoryRecordVm(repository: Repository | undefined): ConfigRe
     revision: repository.revision,
     note: repository.retired ? 'Retired — nothing new lands in it.' : null,
     links: {
-      links: [forgeLink(repository), ...credentialLinks(repository.credential?.id, repository.credential?.slug)],
+      links: [forgeLink(repository), ...credentialLinks(repository.credential.id, repository.credential.slug)],
       emptyText: 'No related records.',
     },
     hasHistory: true,

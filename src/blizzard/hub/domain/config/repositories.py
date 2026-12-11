@@ -7,7 +7,7 @@ other field is refused naming it; ``None`` on the timeout clears it."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import NewType, Protocol
@@ -30,7 +30,6 @@ from blizzard.hub.domain.config.credential_naming import CredentialId, credentia
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, forge_lock
 from blizzard.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY, PARKING_POLICIES, parse_policy
-from blizzard.hub.domain.config.secrets import secret_lock
 from blizzard.hub.domain.kernel.id_or_slug import IIdOrSlugLookup, SluggedKind
 from blizzard.hub.domain.kernel.id_or_slug import resolve as resolve_reference
 from blizzard.hub.domain.kernel.locks import LockKey
@@ -41,7 +40,7 @@ from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 RepositoryId = NewType("RepositoryId", str)
 
 #: The mutable text fields, in the order a diff lists them; none may be blank.
-_FIELDS = ("forge_id", "owner", "repo", "base_branch", "secret_name")
+_FIELDS = ("forge_id", "owner", "repo", "base_branch")
 #: The landing fields, listed after the text fields.
 _LANDING_FIELDS = ("landing_policy", "park_timeout_hours", "allow_no_ci")
 #: Every field a diff lists, by wire name: the record's own handle and label, then the mutable fields — the forge
@@ -64,13 +63,6 @@ class RepositoryCoordinateTaken(Exception):
     def __init__(self, forge: str, owner: str, repo: str, *, holder: str) -> None:
         super().__init__(f"{forge} {owner}/{repo} already belongs to repository {holder}; enable it instead")
         self.holder = holder
-
-
-class RepositorySecretUnavailable(ConfigFieldError):
-    """The referenced secret is missing or retired."""
-
-    def __init__(self, secret: str, *, retired: bool) -> None:
-        super().__init__("secret_name", f"secret {secret} is {'retired' if retired else 'unknown'}")
 
 
 @domain_model
@@ -116,51 +108,42 @@ type IRepositoryLookup = IIdOrSlugLookup[RepositoryId, RepositorySlug, Configure
 @domain_model
 @dataclass(frozen=True)
 class RepositoryFields:
-    """The mutable fields of a repository: the forge it lives on, by id, its coordinate and credential there, and how
-    work lands into it. ``park_timeout_hours`` of ``None`` is unset, read as the default. ``credential_id`` is the
-    credential it acts with — ``None`` on a record no write has yet named one for — and ``secret_name`` mirrors that
-    credential's secret."""
+    """The mutable fields of a repository: the forge it lives on, by id, its coordinate there, the credential it acts
+    with, and how work lands into it. ``park_timeout_hours`` of ``None`` is unset, read as the default."""
 
     forge_id: ForgeId
     owner: str
     repo: str
     base_branch: str
-    secret_name: str
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
-    credential_id: CredentialId | None = None
+    credential_id: CredentialId = field(kw_only=True)
 
 
 @domain_model
 @dataclass(frozen=True)
 class RepositoryDraft:
-    """A repository's fields before its forge and credential are resolved — every field but the forge, with the old
-    ``secret_name`` field ``None`` when the write sent none."""
+    """A repository's fields before its forge and credential are resolved — every field but those two."""
 
     owner: str
     repo: str
     base_branch: str
-    secret_name: str | None
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
 
-    def on(
-        self, forge_id: ForgeId, *, credential_id: CredentialId | None = None, secret_name: str = ""
-    ) -> RepositoryFields:
-        """The fields of a repository on the forge ``forge_id``, acting with ``credential_id`` and its ``secret_name``
-        when one is given, else with the draft's own secret."""
+    def on(self, forge_id: ForgeId, *, credential_id: CredentialId) -> RepositoryFields:
+        """The fields of a repository on the forge ``forge_id``, acting with ``credential_id``."""
         return RepositoryFields(
             forge_id,
             self.owner,
             self.repo,
             self.base_branch,
-            secret_name or self.secret_name or "",
             self.landing_policy,
             self.park_timeout_hours,
             self.allow_no_ci,
-            credential_id,
+            credential_id=credential_id,
         )
 
 
@@ -185,14 +168,8 @@ class ConfiguredRepository:
     retired_at: datetime | None = None
 
     def locks(self) -> list[LockKey]:
-        """The keyed locks a write of the repository relies on: the forge's and the secret's it names, and the
-        credential's when it names one."""
-        credential = self.fields.credential_id
-        return [
-            forge_lock(self.fields.forge_id),
-            secret_lock(self.fields.secret_name),
-            *([] if credential is None else [credential_lock(credential)]),
-        ]
+        """The keyed locks a write of the repository relies on: the forge's and the credential's it names."""
+        return [forge_lock(self.fields.forge_id), credential_lock(self.fields.credential_id)]
 
     @classmethod
     def new(
@@ -228,19 +205,13 @@ class ConfiguredRepository:
     def edit(
         self, edit: RepositoryEdit, ctx: ChangeContext, *, if_match: int | None, at: datetime
     ) -> tuple[ConfiguredRepository, ConfigChange] | None:
-        """Apply a sparse edit, legal from either state. The revision check comes first, even
-        for an edit that changes nothing; an empty diff never re-validates the stored fields. On a record naming a
-        credential, an edit naming none may move neither its forge nor its secret (:func:`require_link_kept`)."""
+        """Apply a sparse edit, legal from either state. The revision check comes first, even for an edit that changes
+        nothing; an empty diff never re-validates the stored fields. An edit naming no credential may not move the
+        record's forge (:func:`require_link_kept`)."""
         self.require_revision(if_match)
         slug, name = merge_labels(self, edit)
         fields = merge(self.fields, edit)
-        require_link_kept(
-            self.fields.credential_id,
-            edit.credential_id,
-            (self.fields.forge_id, fields.forge_id),
-            (self.fields.secret_name, fields.secret_name),
-            secret_field="secret_name",
-        )
+        require_link_kept(self.fields.credential_id, edit.credential_id, (self.fields.forge_id, fields.forge_id))
         edited = replace(self, slug=slug, name=name, fields=fields)
         changes = diff(self, edited)
         if not changes:
@@ -293,7 +264,6 @@ class RepositoryEdit:
     owner: str | None | UnsetType = UNSET
     repo: str | None | UnsetType = UNSET
     base_branch: str | None | UnsetType = UNSET
-    secret_name: str | None | UnsetType = UNSET
     landing_policy: LandingPolicy | None | UnsetType = UNSET
     park_timeout_hours: int | None | UnsetType = UNSET
     allow_no_ci: bool | None | UnsetType = UNSET
@@ -303,15 +273,13 @@ class RepositoryEdit:
 @domain_model
 @dataclass(frozen=True)
 class ResolvedRepository:
-    """The repository record one commit pointer resolved to — its forge's id, owner, base branch and
-    secret, the record's own id and current slug, the policy work lands into it by, and its position in its
-    project's landing order — ``None`` when unranked. A visit's driver stamps both from the terms its first turn
-    took."""
+    """The repository record one commit pointer resolved to — its forge's id, owner and base branch, the record's own
+    id and current slug, the policy work lands into it by, and its position in its project's landing order — ``None``
+    when unranked. A visit's driver stamps both from the terms its first turn took."""
 
     forge_id: ForgeId
     owner: str
     base_branch: str
-    secret_name: str
     record: str = ""
     slug: str = ""
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
@@ -478,7 +446,6 @@ def resolve_chunk_repositories(
                 row.fields.forge_id,
                 row.fields.owner,
                 branches.get(row.repository_id, row.fields.base_branch),
-                row.fields.secret_name,
                 row.repository_id,
                 row.slug,
                 row.fields.landing_policy,
@@ -551,7 +518,6 @@ def merge(current: RepositoryFields, edit: RepositoryEdit) -> RepositoryFields:
         owner=_merged_required("owner", current.owner, edit.owner),
         repo=_merged_required("repo", current.repo, edit.repo),
         base_branch=_merged_required("base_branch", current.base_branch, edit.base_branch),
-        secret_name=_merged_required("secret_name", current.secret_name, edit.secret_name),
         landing_policy=policy,
         park_timeout_hours=timeout,
         allow_no_ci=_merged_required("allow_no_ci", current.allow_no_ci, edit.allow_no_ci),
@@ -640,8 +606,9 @@ class IWriteRepositoryRecordRepository(IReadRepositoryRecordRepository, Protocol
     def create(
         self, record: ConfiguredRepository, *, change: ConfigChange, transaction: LockedTransaction
     ) -> ConfiguredRepository:
-        """Insert in ``transaction``, which locks the forge and secret ``record`` names, taking ``record.slug`` from any
-        repository that left it. :class:`RepositorySlugTaken` / :class:`RepositoryCoordinateTaken` on a collision."""
+        """Insert in ``transaction``, which locks the forge and credential ``record`` names, taking ``record.slug``
+        from any repository that left it. :class:`RepositorySlugTaken` / :class:`RepositoryCoordinateTaken` on a
+        collision."""
         ...
 
     def update(
@@ -653,7 +620,7 @@ class IWriteRepositoryRecordRepository(IReadRepositoryRecordRepository, Protocol
         change: ConfigChange,
         transaction: LockedTransaction,
     ) -> ConfiguredRepository:
-        """In ``transaction``, which locks the forge and secret ``record`` names, compare-and-set ``from_revision``,
+        """In ``transaction``, which locks the forge and credential ``record`` names, compare-and-set ``from_revision``,
         writing ``record``'s fields and revision; :class:`ConfigRevisionConflict` when the stored revision has moved.
         When ``left_slug`` is set the slug moves in the same transaction: the former-slug row holding the new slug is
         removed and ``left_slug`` becomes this repository's former slug at ``change.recorded_at``.
@@ -671,6 +638,6 @@ class IWriteRepositoryRecordRepository(IReadRepositoryRecordRepository, Protocol
         change: ConfigChange,
         transaction: LockedTransaction,
     ) -> ConfiguredRepository:
-        """In ``transaction``, which locks the forge and secret ``record`` names, append the lifecycle fact and move
+        """In ``transaction``, which locks the forge and credential ``record`` names, append the lifecycle fact and move
         the revision to ``record.revision``, as one compare-and-set on ``from_revision``."""
         ...

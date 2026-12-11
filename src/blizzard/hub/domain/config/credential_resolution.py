@@ -1,14 +1,13 @@
-"""Which credential a repository or work-source write acts with, decided by value: the old-field table, the slug a
-credential resolved from an old field takes, and what a credential lets a repository's landing policy do.
+"""Which credential a repository or work-source write acts with, decided by value: the credential a door's write
+names, the ``github.token`` credential the legacy import names for a secret it carries over, and what a credential
+lets a repository's landing policy do.
 
-A door's write names a credential as ``credential``, or still sends the old secret field — ``secret_name`` on a
-repository, ``secret`` on a work source. :func:`decide_credential` reads the pair against the stored record and returns
-the row of the old-field table it falls in; resolving an old field to its ``github.token`` credential, or creating one,
-is the configuration writer's (``bzh:domain-orchestration-split``)."""
+A door's write names its credential as ``credential``; the secret field it once named one by — ``secret_name`` on a
+repository, ``secret`` on a work source — is refused, pointing at ``credential`` (:func:`decide_credential`)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
 from blizzard.foundation.landing_policy import LandingPolicy
@@ -16,12 +15,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.changes import RecordKind, RecordRef
 from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
-from blizzard.hub.domain.config.credential_naming import (
-    CREDENTIAL_FIELD,
-    CredentialConflict,
-    CredentialId,
-    CredentialUnavailable,
-)
+from blizzard.hub.domain.config.credential_naming import CREDENTIAL_FIELD, CredentialUnavailable
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
@@ -35,84 +29,51 @@ from blizzard.hub.domain.config.repositories import ConfiguredRepository
 from blizzard.hub.domain.kernel.slugs import SLUG_MAX, derive_slug
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 
-#: The binding an old secret field resolves to: the secret's value is a GitHub token.
-OLD_FIELD_BINDING = "github.token"
+#: The binding a secret carried over by the legacy import is read under: the secret's value is a GitHub token.
+TOKEN_BINDING = "github.token"
 
-#: The slug a credential resolved from an old field takes when its secret's name leaves no slug.
+#: The slug a carried-over credential takes when its secret's name leaves no slug.
 _FALLBACK_SLUG = "credential"
+
+
+class FieldMovedToCredential(ConfigFieldError):
+    """A write sent a secret field the credential it acts with now carries."""
+
+    code = "field_moved_to_credential"
+
+    def __init__(self, field: str) -> None:
+        super().__init__(field, f"{field} belongs to the credential now; name one as `{CREDENTIAL_FIELD}`")
 
 
 @domain_model
 @dataclass(frozen=True)
 class CredentialChoice:
-    """What a write says about its credential: ``credential`` names one by id or slug, ``None`` when the write clears
-    it, :data:`UNSET` when the write left it out, and ``named`` is the credential the edge resolved that reference to —
-    ``None`` when it names none."""
+    """What a write says about its credential: ``credential`` names one by id or slug, ``None`` when the write sent an
+    explicit ``null``, :data:`UNSET` when the write left it out, and ``named`` is the credential the edge resolved that
+    reference to — ``None`` when it names none; ``moved`` is every secret field the write sent, which the credential
+    now carries."""
 
     credential: str | None | UnsetType = UNSET
     named: ConfiguredCredential | None = None
+    moved: tuple[str, ...] = ()
 
 
-@domain_model
-@dataclass(frozen=True)
-class CredentialDecision:
-    """The old-field table's row for one write. ``use`` is the credential it names (rows 1 and 2); ``resolve`` is the
-    old field's secret, to resolve to the ``github.token`` credential reading it on the record's forge (row 4). Neither
-    is the write leaving the credential as stored — sending no old field, or one equal to the record's (row 3) — unless
-    ``clear``: an edit leaving a record that may act with no credential without one."""
+def decide_credential(choice: CredentialChoice, *, creating: bool) -> ConfiguredCredential | None:
+    """The credential a write acts with: the one ``choice`` names, or ``None`` when an edit names none, leaving the
+    record's as stored.
 
-    use: ConfiguredCredential | None = None
-    resolve: str | None = None
-    clear: bool = False
-
-
-def decide_credential(
-    choice: CredentialChoice,
-    old_field: str | None | UnsetType,
-    *,
-    current: str | None | UnsetType,
-    field: str,
-    required: bool,
-    clearable: bool = False,
-    forge_moved: bool = False,
-) -> CredentialDecision:
-    """The row of the old-field table a write falls in. ``old_field`` is the old ``field`` the write sent —
-    :data:`UNSET` when it sent none — and ``current`` the stored record's, :data:`UNSET` for a create; ``required`` is
-    whether a create must name a credential one way or the other. An edit moving the record to another forge
-    (``forge_moved``) reads no old field as the record's own: the record's credential is of the forge it leaves. A clear
-    on a create is no choice; on an edit it is the clear outcome when the record is ``clearable`` — it may act with no
-    credential.
-
-    :class:`CredentialUnavailable` for a named credential unknown or retired; :class:`CredentialConflict` for an old
-    field sent beside it that is not its ``github.token`` secret; :class:`ConfigFieldError` on ``credential`` for a
-    ``required`` create naming neither or a clear of a record not ``clearable``; :class:`CredentialConflict` for a clear
-    sent beside an old field naming a secret."""
-    if choice.credential is None and current is not UNSET:
-        if not clearable:
-            raise ConfigFieldError(CREDENTIAL_FIELD, "this record needs a credential, so it cannot be cleared")
-        if old_field is not UNSET and old_field is not None:
-            raise CredentialConflict(
-                field, f"{old_field} names a secret, but the credential is cleared; send one of them"
-            )
-        return CredentialDecision(clear=True)
+    :class:`FieldMovedToCredential` for a secret field sent, beside ``credential`` or not; :class:`ConfigFieldError` on
+    ``credential`` for a create naming none, or an explicit ``null``; :class:`CredentialUnavailable` for a named
+    credential unknown or retired."""
+    if choice.moved:
+        raise FieldMovedToCredential(choice.moved[0])
+    if choice.credential is None:
+        raise ConfigFieldError(CREDENTIAL_FIELD, "a record needs a credential, so it cannot be cleared")
     if isinstance(choice.credential, str):
-        named = available_credential(choice.credential, choice.named)
-        if old_field is not UNSET and (
-            named.fields.binding != OLD_FIELD_BINDING or old_field != named.fields.secret_name
-        ):
-            raise CredentialConflict(
-                field, f"{old_field} is not the {OLD_FIELD_BINDING} secret of credential {named.slug}; send one of them"
-            )
-        return CredentialDecision(use=named)
-    if old_field is UNSET or old_field is None:
-        if required and current is UNSET:
-            raise ConfigFieldError(
-                CREDENTIAL_FIELD, f"name a credential as `{CREDENTIAL_FIELD}`, or a secret as `{field}`"
-            )
-        return CredentialDecision()
-    if old_field == current and not forge_moved:
-        return CredentialDecision()
-    return CredentialDecision(resolve=old_field)
+        return available_credential(choice.credential, choice.named)
+    if creating:
+        raise ConfigFieldError(CREDENTIAL_FIELD, f"name the credential the record acts with as `{CREDENTIAL_FIELD}`")
+    return None
 
 
 def available_credential(reference: str, named: ConfiguredCredential | None) -> ConfiguredCredential:
@@ -123,14 +84,14 @@ def available_credential(reference: str, named: ConfiguredCredential | None) -> 
     return named
 
 
-def old_field_authority(secret_name: str) -> str:
-    """The authority of the ``github.token`` credential an old field naming ``secret_name`` resolves to."""
-    return CREDENTIAL_BINDINGS[OLD_FIELD_BINDING].authority(secret_name, {})
+def token_authority(secret_name: str) -> str:
+    """The authority of the ``github.token`` credential reading ``secret_name``."""
+    return CREDENTIAL_BINDINGS[TOKEN_BINDING].authority(secret_name, {})
 
 
 def new_credential_slug(secret_name: str, taken: Collection[str]) -> str:
-    """The slug a credential resolved from the old field ``secret_name`` takes: the secret's name, then ``-2``,
-    ``-3``, … — never one of ``taken``, the tenant's current and former credential slugs."""
+    """The slug a credential carried over for ``secret_name`` takes: the secret's name, then ``-2``, ``-3``, … — never
+    one of ``taken``, the tenant's current and former credential slugs."""
     base = derive_slug(secret_name, fallback=_FALLBACK_SLUG)
     candidate, n = base, 1
     while candidate in taken:
@@ -140,91 +101,22 @@ def new_credential_slug(secret_name: str, taken: Collection[str]) -> str:
     return candidate
 
 
-def old_field_draft(forge_id: ForgeId, secret_name: str, *, slug: str) -> CredentialDraft:
-    """The ``github.token`` credential an old field naming ``secret_name`` on ``forge_id`` creates: named for its
-    secret, with no declared variant."""
+def token_credential_draft(forge_id: ForgeId, secret_name: str, *, slug: str) -> CredentialDraft:
+    """The ``github.token`` credential reading ``secret_name`` on ``forge_id``: named for its secret, with no declared
+    variant."""
     name = secret_name if CredentialName.of(secret_name) is not None else None
     return CredentialDraft(
-        slug=slug, name=name, forge_id=forge_id, binding=OLD_FIELD_BINDING, secret_name=secret_name, settings={}
+        slug=slug, name=name, forge_id=forge_id, binding=TOKEN_BINDING, secret_name=secret_name, settings={}
     )
 
 
-def held_for_old_field(
+def held_token_credential(
     forge_id: ForgeId, secret_name: str, held: Iterable[ConfiguredCredential]
 ) -> ConfiguredCredential | None:
-    """The credential of ``held`` an old field naming ``secret_name`` on ``forge_id`` resolves to — the one on the forge
-    acting as its ``github.token`` authority, retired or not — or ``None`` when none does."""
-    authority = old_field_authority(secret_name)
+    """The credential of ``held`` on ``forge_id`` acting as the ``github.token`` authority of ``secret_name``, retired
+    or not, or ``None`` when none does."""
+    authority = token_authority(secret_name)
     return next((c for c in held if c.fields.forge_id == forge_id and c.authority == authority), None)
-
-
-def resolve_old_field(
-    forge_id: ForgeId,
-    secret_name: str,
-    held: Iterable[ConfiguredCredential],
-    taken: Callable[[], Collection[str]],
-) -> ConfiguredCredential | CredentialDraft:
-    """What an old field naming ``secret_name`` on ``forge_id`` resolves to over ``held``: the held credential acting
-    as its authority (:func:`held_for_old_field`), else the draft of the credential it would create, its slug clear of
-    ``taken`` — the tenant's current and former credential slugs, read only when no credential is held."""
-    found = held_for_old_field(forge_id, secret_name, held)
-    if found is not None:
-        return found
-    return old_field_draft(forge_id, secret_name, slug=new_credential_slug(secret_name, taken()))
-
-
-class ExportedCredentials:
-    """The credential each live referrer names as an export writes it, read over ``held`` — every credential of the
-    tenant — without writing: the one it acts with, else the one its old field resolves to
-    (:func:`resolve_old_field`) — a held credential, or the draft one would be created as, each draft once per forge
-    and secret and clear of ``taken``, the tenant's current and former credential slugs, and of every other draft."""
-
-    def __init__(self, held: Iterable[ConfiguredCredential], taken: Callable[[], Collection[str]]) -> None:
-        self._held = list(held)
-        self._by_id = {c.credential_id: c for c in self._held}
-        self._taken = taken
-        self._read: frozenset[str] | None = None
-        self._drafts: dict[tuple[ForgeId, str], CredentialDraft] = {}
-        self._named: set[CredentialId] = set()
-
-    @property
-    def drafts(self) -> tuple[CredentialDraft, ...]:
-        """The credentials the referrers' old fields would create, in the order first named."""
-        return tuple(self._drafts.values())
-
-    @property
-    def named(self) -> frozenset[CredentialId]:
-        """The held credentials a referrer named, retired ones included — an export declares each, so it applies."""
-        return frozenset(self._named)
-
-    def slug_of(self, forge_id: ForgeId, credential_id: CredentialId | None, secret_name: str) -> str:
-        """The slug of the credential a referrer on ``forge_id`` acting with ``credential_id`` — ``None`` when it names
-        none — and holding the old field ``secret_name`` names."""
-        if credential_id is not None:
-            return self._acting(credential_id)
-        key = (forge_id, secret_name)
-        if key not in self._drafts:
-            resolved = resolve_old_field(forge_id, secret_name, self._held, self._slugs)
-            if isinstance(resolved, ConfiguredCredential):
-                self._named.add(resolved.credential_id)
-                return resolved.slug
-            self._drafts[key] = resolved
-        return self._drafts[key].slug
-
-    def slug_if_any(self, forge_id: ForgeId, credential_id: CredentialId | None, secret_name: str | None) -> str | None:
-        """:meth:`slug_of` for a referrer whose old field may be unset; ``None`` when it names neither."""
-        if credential_id is not None:
-            return self._acting(credential_id)
-        return None if secret_name is None else self.slug_of(forge_id, None, secret_name)
-
-    def _acting(self, credential_id: CredentialId) -> str:
-        self._named.add(credential_id)
-        return self._by_id[credential_id].slug
-
-    def _slugs(self) -> Collection[str]:
-        if self._read is None:
-            self._read = frozenset(self._taken())
-        return self._read | {draft.slug for draft in self._drafts.values()}
 
 
 def credential_offers(credential: ConfiguredCredential, kind: frozenset[Capability]) -> frozenset[Capability]:

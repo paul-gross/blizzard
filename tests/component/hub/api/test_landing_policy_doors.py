@@ -21,14 +21,20 @@ from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
 from blizzard.hub.forge.registry import ForgeRegistry
 from blizzard.hub.store.schema import project_repository_positions
-from tests.support.scaffolding import HubHarness, build_hub, default_tenant
+from tests.support.scaffolding import (
+    HubHarness,
+    build_hub,
+    default_tenant,
+    ensure_fixture_credential,
+    fixture_credential,
+)
 
 
 @pytest.fixture
 def hub(tmp_path: Path) -> HubHarness:
     hub = build_hub(tmp_path, link=False)
-    _ok(hub.client.post("/api/secrets", json={"name": "token", "value": "v"}), 201)
     _ok(hub.client.post("/api/forges", json={"slug": "forge-example", "kind": "github", "api_base": _FORGE}), 201)
+    ensure_fixture_credential(hub.client, "forge-example")
     for slug in ("acme-app", "acme-lib"):
         _ok(hub.client.post("/api/repositories", json=_repository(slug)), 201)
     _ok(hub.client.post("/api/projects", json={"slug": "widgets", "name": "Widgets"}), 201)
@@ -40,7 +46,7 @@ class _RepositoryBody(TypedDict, total=False):
     owner: str
     repo: str
     base_branch: str
-    secret_name: str
+    credential: str
     landing_policy: str
 
 
@@ -54,7 +60,7 @@ def _repository(slug: str, **extra: Unpack[_RepositoryBody]) -> dict[str, object
         "owner": "acme",
         "repo": slug,
         "base_branch": "main",
-        "secret_name": "token",
+        "credential": fixture_credential("forge-example"),
         **extra,
     }
 
@@ -124,9 +130,8 @@ def test_a_timeout_on_a_repository_that_does_not_park_is_refused(hub: HubHarness
     assert _refusal(refused)[0] == "park_timeout_hours"
 
 
-@pytest.mark.parametrize("version", [2, 3])
-def test_the_repository_schema_has_no_landing_policies_extension(hub: HubHarness, version: int) -> None:
-    schema = _ok(hub.client.get("/api/config/schema/repositories", params={"version": version}))
+def test_the_repository_schema_has_no_landing_policies_extension(hub: HubHarness) -> None:
+    schema = _ok(hub.client.get("/api/config/schema/repositories", params={"version": 3}))
 
     assert "x-blizzard-landing-policies" not in schema
 
@@ -299,7 +304,7 @@ def test_export_after_position_move_applies_without_rewriting_positions(hub: Hub
 
 def test_a_document_links_and_ranks_a_repository_together_and_reports_the_order(hub: HubHarness) -> None:
     document = {
-        "version": 2,
+        "version": 3,
         "projects": [
             {"slug": "widgets", "repositories": ["acme-app", "acme-lib"], "landing_order": ["acme-lib", "acme-app"]}
         ],
@@ -321,14 +326,14 @@ def test_a_document_that_omits_the_landing_order_leaves_it(hub: HubHarness) -> N
     _link_both(hub.client)
     _ok(hub.client.put("/api/projects/widgets/landing-order", json={"repositories": ["acme-lib"]}))
 
-    _ok(_apply(hub.client, {"version": 2, "projects": [{"slug": "widgets", "name": "Widgets"}]}))
+    _ok(_apply(hub.client, {"version": 3, "projects": [{"slug": "widgets", "name": "Widgets"}]}))
 
     assert _order(hub.client) == [("acme-lib", 1.0), ("acme-app", None)]
 
 
 def test_a_landing_order_naming_a_repository_the_entry_does_not_link_is_refused(hub: HubHarness) -> None:
     document = {
-        "version": 2,
+        "version": 3,
         "projects": [{"slug": "widgets", "repositories": ["acme-app"], "landing_order": ["acme-lib"]}],
     }
 
@@ -341,7 +346,7 @@ def test_a_landing_order_naming_a_repository_the_entry_does_not_link_is_refused(
 
 def test_a_dry_run_reports_the_order_and_writes_no_fact(hub: HubHarness) -> None:
     _link_both(hub.client)
-    document = {"version": 2, "projects": [{"slug": "widgets", "landing_order": ["acme-app"]}]}
+    document = {"version": 3, "projects": [{"slug": "widgets", "landing_order": ["acme-app"]}]}
 
     previewed = _ok(hub.client.post("/api/config/apply", params={"dry_run": "true"}, json=document))
 

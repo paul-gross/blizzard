@@ -62,9 +62,9 @@ a `PATCH` applies only the fields present. The forge's document schema is served
 A forge is configured through the same doors as the records that name it:
 
 - The CLI, as above.
-- A [configuration document](./config-documents.md)'s `forges` section, at version 2 or 3, reconciled before the
-  credentials, work sources and repositories that name its entries, so one file declares a forge and what lives on it.
-  An apply never retires a forge and refuses an entry whose `kind` differs from the stored forge's.
+- A [configuration document](./config-documents.md)'s `forges` section reconciled before the credentials, work sources
+  and repositories that name its entries, so one file declares a forge and what lives on it. An apply never retires a
+  forge and refuses an entry whose `kind` differs from the stored forge's.
 - The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)), whose Forges tab lists each forge
   with its revision, history, and the records that name it, and lets a user with `config:edit` create, edit, retire and
   enable one on a desktop. On a phone the tab is read-only and names the `blizzard hub forge` command that makes the
@@ -138,11 +138,10 @@ Before a `deliver` step's pass, the hub checks every resolved repository's forge
 also need an operation only some work reveals, such as the branch operations a diverged fast-forward landing uses; the
 hub checks those when it finds the need, before any unsupported mutation. A repository whose forge lacks one refuses the
 visit: the hub records a `forge-capability-missing` event naming the capability, the repository, the forge, and the
-credential the repository acts with (`null` when it names only a secret), writes a `hub-log.forge-capability-missing`
-artifact, and escalates the chunk to a person with cause `forge-capability-missing`. A step that needs a forge handle
-reveals credentials only for the repositories that handle serves. Only an operator can change what a forge offers, so
-the remedy is a forge of a kind that offers the capability, a token that can use it, or an action that does not ask for
-it.
+credential the repository acts with, writes a `hub-log.forge-capability-missing` artifact, and escalates the chunk to a
+person with cause `forge-capability-missing`. A step that needs a forge handle reveals credentials only for the
+repositories that handle serves. Only an operator can change what a forge offers, so the remedy is a forge of a kind
+that offers the capability, a token that can use it, or an action that does not ask for it.
 
 An action can live without some operations, unlike the necessities above. `land` re-runs a failing check once only when
 the forge offers it, and otherwise routes the failure as it would after one re-run.

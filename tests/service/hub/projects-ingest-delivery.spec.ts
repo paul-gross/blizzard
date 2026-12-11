@@ -71,12 +71,16 @@ async function twoProjects(api: HubApi, forge: ForgeApi, repository: () => Promi
   await forge.createRepository('blizzard', name);
   const secret = await api.post('/api/secrets', { data: { name: 'second-forge-token', value: 'fixture-token' } });
   expect(secret.status).toBe(201);
+  const credential = await api.post('/api/credentials', {
+    data: { slug: 'second-forge-token', forge: FIXTURE_FORGE, binding: 'github.token', secret: 'second-forge-token' },
+  });
+  expect(credential.status).toBe(201);
   const source = {
     slug: name,
     provider: 'github',
     locator: `blizzard/${name}`,
     forge: FIXTURE_FORGE,
-    secret: 'second-forge-token',
+    credential: 'second-forge-token',
   } satisfies Wire.WorkSourceCreateRequest;
   const added = await api.post('/api/work-sources', { data: source });
   expect(added.status).toBe(201);

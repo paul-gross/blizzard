@@ -53,6 +53,7 @@ from tests.support.scaffolding import (
     default_tenant,
     migrated_hub_at,
     seed_forge,
+    seed_token_credential,
     tenant_live,
 )
 from tests.support.work_source_registry_ops import annotator_of
@@ -100,13 +101,18 @@ class _World:
         self.authoring = config_authoring(self.engine, keys=keys, clock=clock)
         self.authoring.create_secret(SecretName.parse("gh"), "tok-1", OP)
         self.forge_id = seed_forge(self.engine, "http://forge.fixture")
+        self.credential_id = seed_token_credential(self.engine, self.authoring, self.forge_id, "gh").credential_id
         self.widget = self._repository("widget")
         self.gadget = self._repository("gadget")
         self.source = self.authoring.create_work_source(
             "issues",
             None,
             WorkSourceFields(
-                provider="github", locator="acme/issues", forge_id=self.forge_id, annotate=False, secret="gh"
+                provider="github",
+                locator="acme/issues",
+                forge_id=self.forge_id,
+                annotate=False,
+                credential_id=self.credential_id,
             ),
             OP,
         ).work_source_id
@@ -148,8 +154,10 @@ class _World:
         return httpx2.Response(200, json=[])
 
     def _repository(self, repo: str) -> RepositoryId:
-        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main", secret_name="gh")
-        return self.authoring.create_repository(repo, None, draft.on(self.forge_id), OP).repository_id
+        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main")
+        return self.authoring.create_repository(
+            repo, None, draft.on(self.forge_id, credential_id=self.credential_id), OP
+        ).repository_id
 
     async def _answer(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)

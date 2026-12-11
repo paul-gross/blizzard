@@ -112,37 +112,6 @@ class ForgeEntry(BaseModel):
     web_base: str | None = None
 
 
-class RepositoryEntry(BaseModel):
-    """A version-2 repository entry, naming its forge instead of an address."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    slug: str
-    name: str | None = None
-    forge: str
-    owner: str
-    repo: str
-    base_branch: str
-    secret_name: str
-    landing_policy: LandingPolicy | None = None
-    allow_no_ci: bool = False
-    park_timeout_hours: int | None = None
-
-
-class WorkSourceEntry(BaseModel):
-    """A version-2 work source entry, naming its forge instead of addresses."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    slug: str
-    name: str | None = None
-    provider: str
-    locator: str
-    forge: str
-    annotate: bool = False
-    secret: str | None = None
-
-
 class CredentialEntry(BaseModel):
     """A credential declared by slug: ``forge`` names its forge by id or slug, ``binding`` how it authenticates,
     ``secret`` the secret it reads, and ``settings`` the binding's own fields. An omitted ``name`` stays as stored; a
@@ -176,8 +145,8 @@ class RepositoryEntryV3(BaseModel):
 
 
 class WorkSourceEntryV3(BaseModel):
-    """A version-3 work source entry: it names its forge, and the credential it acts with by id or slug — ``null``, or
-    omitted, for none on a create, and the stored one on an edit."""
+    """A version-3 work source entry: it names its forge, and the credential it acts with by id or slug — needed on a
+    create, and the stored one when omitted on an edit."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -214,37 +183,16 @@ class SettingsEntry(BaseModel):
     default_urgency: str | None = None
 
 
-class ConfigDocumentV2(BaseModel):
-    """A declarative configuration document, version 2 — the version a hub exports by default. Each entry is the
+class ConfigDocumentV3(BaseModel):
+    """A declarative configuration document, version 3 — the one version a hub applies and exports. Each entry is the
     kind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that
     name them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order
     after the projects and before the scopes, and scopes before routines, so an entry may name a forge, a project, an
     urgency or a scope the same document declares; ``secrets`` lists secret names that must already be active.
-    ``GET /api/config/export`` writes every field of every entry, ``projects`` first, and names every project by its
-    slug."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    version: Literal[2]
-    projects: list[ProjectDocument] = []
-    urgencies: list[UrgencyEntry] = []
-    #: The whole live order, most urgent first, naming every urgency live once the apply has run; omitted, it stands.
-    urgency_order: list[str] | None = None
-    settings: SettingsEntry | None = None
-    forges: list[ForgeEntry] = []
-    secrets: list[str] = []
-    work_sources: list[WorkSourceEntry] = []
-    repositories: list[RepositoryEntry] = []
-    scopes: list[ScopeEntry] = []
-    routines: list[RoutineEntry] = []
-    cadences: list[CadenceEntry] = []
-
-
-class ConfigDocumentV3(BaseModel):
-    """A declarative configuration document, version 3: version 2's sections, with ``credentials`` reconciled after
-    ``forges`` and the ``secrets`` check and before the work sources and repositories, whose entries name their
-    credential as ``credential`` where version 2's name a secret. A declared credential is never retired by its
-    absence; one whose secret moves takes every record acting with it along."""
+    ``credentials`` reconcile after ``forges`` and the ``secrets`` check and before the work sources and repositories,
+    whose entries name the credential they act with as ``credential``. A declared credential is never retired by its
+    absence; one whose secret moves takes every record acting with it along. ``GET /api/config/export`` writes every
+    field of every entry, ``projects`` first, and names every project by its slug."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -1,5 +1,5 @@
-"""The credentials revision: the three credential tables and the two nullable ``credential_id`` columns come out as
-``src/blizzard/hub/store/schema.py`` declares them; a re-run changes nothing; and the downgrade restores the parent
+"""The credentials revision: the three credential tables come out as ``src/blizzard/hub/store/schema.py`` declares
+them, the two ``credential_id`` columns it adds being reshaped by a later revision; a re-run changes nothing; and the downgrade restores the parent
 store exactly, after which the upgrade runs again."""
 
 from __future__ import annotations
@@ -22,8 +22,6 @@ _TOUCHED = (
     "credentials",
     "credential_former_slugs",
     "credential_lifecycle_facts",
-    "repositories",
-    "work_sources",
 )
 
 

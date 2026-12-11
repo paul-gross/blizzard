@@ -73,7 +73,7 @@ describe('repository mutations', () => {
       repo: 'r',
       base_branch: 'main',
       forge: 'frg_a',
-      secret_name: 's',
+      credential: 'cred_a',
     });
 
     expect(stub.forRoute('/api/repositories', 'POST')).toHaveLength(1);

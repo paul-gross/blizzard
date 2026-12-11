@@ -24,10 +24,10 @@ from blizzard.foundation.secrets.sealing import IResealSecretRepository, Reseal,
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.config import ConfigError, HubConfig
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
+from blizzard.hub.domain.config.credential_resolution import token_credential_draft
+from blizzard.hub.domain.config.credentials import CredentialSecretUnavailable
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields
 from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.config.work_sources import WorkSourceDraft, WorkSourceSecretUnavailable
 from blizzard.hub.secrets import (
     ENV_SECRET_KEY,
     ENV_SECRET_KEY_PREVIOUS,
@@ -38,6 +38,7 @@ from blizzard.hub.secrets import (
 from blizzard.hub.secrets.rotation import rotate_keys
 from blizzard.hub.store import schema
 from blizzard.hub.store.internal.config_import_store import ConfigImportStore
+from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
 from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.tenancy import StoreScope, TenantId
@@ -62,7 +63,6 @@ repo = "acme/blizzard"
 token_env = "BZ_SHARED_TOKEN"
 """
 _ENVIRON = {"BZ_SHARED_TOKEN": "shared-tok"}
-_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False, secret="gh")
 
 
 @pytest.fixture(autouse=True)
@@ -308,16 +308,16 @@ def test_a_hub_whose_import_one_tenant_recorded_refuses_to_start_naming_the_keys
         _build(hub.config)
 
 
-def test_a_work_source_cannot_name_a_secret_only_another_tenant_holds(hub: _Hub) -> None:
+def test_a_credential_cannot_read_a_secret_only_another_tenant_holds(hub: _Hub) -> None:
     hub.authoring(hub.first).create_secret(SecretName.parse("gh"), "tok-first", OP)
 
     second = hub.authoring(hub.second)
     forge = second.create_forge("github", "GitHub", "github", ForgeFields(GITHUB_API_BASE, None), OP)
 
-    with pytest.raises(WorkSourceSecretUnavailable):
-        second.create_work_source_naming("demo", None, _SOURCE, ForgeChoice(forge=forge.forge_id, named=forge), OP)
+    with pytest.raises(CredentialSecretUnavailable):
+        second.create_credential(token_credential_draft(forge.forge_id, "gh", slug="gh"), OP)
 
-    assert hub.stores(hub.second).get(WorkSourceRecordStore).list_all(include_retired=True) == []
+    assert hub.stores(hub.second).get(CredentialRecordStore).list_all(include_retired=True) == []
 
 
 def _setting_names(model: type) -> Iterator[str]:

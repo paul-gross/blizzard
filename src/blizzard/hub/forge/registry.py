@@ -234,8 +234,6 @@ class ForgeRegistry:
         fields = record.fields
         forge = self._forge_of(fields.forge_id)
         credential = resolve_credential(record, self._credentials)
-        # A repository always names a secret, so it always resolves a credential.
-        assert credential is not None
         authorization = self._authorizations.authorization(credential, ForgeScope.LANDING)
         key = BudgetKey(forge.forge_id, authorization.authority)
         adapter = self._build(

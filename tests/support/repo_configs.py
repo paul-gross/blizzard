@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from blizzard.foundation.project_colors import ProjectColor
 from blizzard.hub.domain.config.changes import ChangeContext, Door
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
 from blizzard.hub.domain.projects.links import RepositoryLink
@@ -24,7 +25,7 @@ def repository(
     repo: str, *, base_branch: str = "main", retired_at: datetime | None = None, owner: str = "acme"
 ) -> ConfiguredRepository:
     """The record of ``owner/repo`` on :data:`FORGE`, id ``repo_<repo>``."""
-    fields = RepositoryFields(FORGE, owner, repo, base_branch, "token")
+    fields = RepositoryFields(FORGE, owner, repo, base_branch, credential_id=CredentialId("cred_token"))
     record = ConfiguredRepository.new(repo, None, fields, _CTX, at=AT, repository_id=RepositoryId(f"repo_{repo}"))[0]
     return replace(record, retired_at=retired_at)
 

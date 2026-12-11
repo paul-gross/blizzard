@@ -55,7 +55,6 @@ Name such a repository by its new slug.
 | `repo`               | The repository's name on the forge.                                                                                                                    |
 | `base_branch`        | The branch work lands on — the default a project's link may override ([projects.md](./projects.md#a-links-base-branch)).                               |
 | `credential`         | The [credential](./credentials.md) it acts with, by id or slug (`--credential`); reads carry `credential_id`, `credential_slug` and `credential_name`. |
-| `secret_name`        | The stored [secret](./secrets.md) the credential reads. `--secret` still names the `github.token` credential reading it.                               |
 | `landing_policy`     | How the repository's changes land (`--policy`): `merge-on-checks`, the default.                                                                        |
 | `allow_no_ci`        | Opt in to landing without CI (`--allow-no-ci`); defaults to false.                                                                                     |
 | `park_timeout_hours` | Optional (`--park-timeout`). Only a repository whose policy parks changes takes one, so `merge-on-checks` refuses it.                                  |
@@ -79,17 +78,18 @@ delivery needs on GitHub, and where a fine-grained token's check reads are refus
 
 `create <slug>` stores the repository at revision 1, named `--name` (default: the slug), landing by `--policy` (default:
 `merge-on-checks`). It is refused when another repository holds the slug as its current one, when the forge, owner and
-repo are already taken, when the credential or secret is missing or retired, or when the forge cannot honour the policy.
-Taking a slug another repository left moves it to the new repository. Every later change moves the revision by one:
+repo are already taken, when no credential is named, when the credential is missing or retired, or when the forge cannot
+honour the policy. Taking a slug another repository left moves it to the new repository. Every later change moves the
+revision by one:
 
 - `edit <repository>` changes only the flags given: `--slug`, `--name`, `--forge`, `--owner`, `--repo`, `--base-branch`,
-  `--credential`, `--secret`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, and `--park-timeout`;
-  `--clear park-timeout` clears the timeout, and is refused beside `--park-timeout`. An edit that leaves every field as
-  it is writes nothing and keeps the revision.
+  `--credential`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, and `--park-timeout`; `--clear park-timeout` clears
+  the timeout, and is refused beside `--park-timeout`. An edit that leaves every field as it is writes nothing and keeps
+  the revision.
 - `retire <repository>` hides the repository from `list` unless `--include-retired` is given. A retired repository keeps
   its forge, owner and repo, so `create` for another slug on the same coordinate is refused with a message naming the
   holder; `enable` the holder instead.
-- `enable <repository>` lifts the retirement, and is refused while the repository's secret is retired.
+- `enable <repository>` lifts the retirement, and is refused while its credential is retired.
 
 `get`, `edit`, `retire` and `enable` take the repository's id or its slug.
 

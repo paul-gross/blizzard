@@ -33,7 +33,9 @@ from tests.support.scaffolding import (
     count_queries,
     default_tenant,
     emitted_events,
+    ensure_fixture_credential,
     ensure_fixture_forge,
+    fixture_work_source,
     hub_store_connections,
     make_ready,
     seed_session,
@@ -72,19 +74,12 @@ def test_sources_listing_renders_capability_booleans(tmp_path: Path) -> None:
     """The listing is the built-in ``hub`` plus stored records; a file-configured source is
     not listed (its rows arrive by import), though its items stay served."""
     hub = build_hub(tmp_path, work_sources={"forge": FakeWorkSource(name="forge")}, link=False)
-    hub.client.post("/api/secrets", json={"name": "gh", "value": "v"})
     forge = ensure_fixture_forge(hub.client, "https://api.github.com")
-    hub.client.post(
-        "/api/work-sources",
-        json={
-            "slug": "stored",
-            "provider": "github",
-            "locator": "acme/stored",
-            "forge": forge,
-            "secret": "gh",
-            "annotate": True,
-        },
+    ensure_fixture_credential(hub.client, forge)
+    stored = hub.client.post(
+        "/api/work-sources", json=fixture_work_source("stored", "acme/stored", forge, annotate=True)
     )
+    assert stored.status_code == 201, stored.text
 
     sources = {row["name"]: row for row in hub.client.get("/api/work-sources").json()["sources"]}
 

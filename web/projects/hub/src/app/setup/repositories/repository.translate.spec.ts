@@ -55,9 +55,9 @@ describe('fromRepositorySummary', () => {
     });
   });
 
-  it('reads no credential, a default timeout, and an unlisted policy', () => {
+  it('reads the credential, a default timeout, and an unlisted policy', () => {
     const repository = fromRepositorySummary(repositorySummary({ landing_policy: 'rebase' }));
-    expect(repository.credential).toBeNull();
+    expect(repository.credential).toEqual({ id: 'cred_g', slug: 'gh-main' });
     expect(repository.parkTimeoutHours).toBeNull();
     expect(repository.landingPolicy).toEqual({ kind: 'unknown', raw: 'rebase' });
   });
@@ -116,10 +116,10 @@ describe('toDraft', () => {
     });
   });
 
-  it('keeps an unlisted policy key and reads no credential as none chosen', () => {
-    expect(toDraft(repository({ landingPolicy: { kind: 'unknown', raw: 'rebase' }, credential: null }))).toMatchObject({
+  it('keeps an unlisted policy key and the credential chosen', () => {
+    expect(toDraft(repository({ landingPolicy: { kind: 'unknown', raw: 'rebase' } }))).toMatchObject({
       landingPolicy: 'rebase',
-      credential: '',
+      credential: 'cred_1',
     });
   });
 });

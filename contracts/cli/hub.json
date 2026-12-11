@@ -3966,7 +3966,7 @@
           "short_help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves."
         },
         "export": {
-          "help": "Print every active work source, repository and secret name as a document that applies back unchanged.\n\nRetired records are left out, since applying one would enable it. The hub exports version 2 or 3 \u2014 version 3\ndeclares credentials, and names the one each work source and repository acts with \u2014 and refuses version 1.",
+          "help": "Print every active work source, repository and secret name as a document that applies back unchanged.\n\nRetired records are left out, since applying one would enable it. The hub exports version 3 only, which declares\ncredentials and names the one each work source and repository acts with, and refuses versions 1 and 2.",
           "params": [
             {
               "help": "Configuration document version to print.",
@@ -9321,7 +9321,7 @@
       ],
       "commands": {
         "create": {
-          "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names.\n\nNeeds --credential or the deprecated --secret; both must name the same credential. Refused when no --forge names\nthe forge, when SLUG is another repository's current slug, when the forge, owner\nand repo are already taken \u2014 a retired repository keeps its claim \u2014 when the secret is missing or retired, or\nwhen the forge cannot honour --policy. The hub resolves a chunk's commits against the record on its next deliver.",
+          "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another repository's\ncurrent slug, when the forge, owner and repo are already taken \u2014 a retired repository keeps its claim \u2014 when the\ncredential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a\nchunk's commits against the record on its next deliver.",
           "params": [
             {
               "hidden": false,
@@ -9407,18 +9407,6 @@
               "type": "text"
             },
             {
-              "help": "Deprecated: the stored secret holding the forge token, resolved to its credential \u2014 give --credential.",
-              "hidden": false,
-              "kind": "option",
-              "name": "secret",
-              "opts": [
-                "--secret"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "How the repository's changes land: merge-on-checks (the default for a new repository).",
               "hidden": false,
               "kind": "option",
@@ -9494,7 +9482,7 @@
             }
           ],
           "path": "hub repo create",
-          "short_help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names."
+          "short_help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names."
         },
         "edit": {
           "help": "Change only the fields given on REPOSITORY; every other field keeps its value.\n\nA slug the repository leaves keeps naming it until another repository takes it. A change that leaves every field\nas it is writes nothing and keeps the revision. Refused when the new slug is another repository's, a field is\ngiven both a value and --clear, or --if-match names a stale revision.",
@@ -9589,18 +9577,6 @@
               "name": "credential",
               "opts": [
                 "--credential"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "help": "Deprecated: the new forge-token secret \u2014 give --credential.",
-              "hidden": false,
-              "kind": "option",
-              "name": "secret",
-              "opts": [
-                "--secret"
               ],
               "required": false,
               "secondary_opts": [],
@@ -9709,7 +9685,7 @@
           "short_help": "Change only the fields given on REPOSITORY; every other field keeps its value."
         },
         "enable": {
-          "help": "Re-enable a retired REPOSITORY. Refused while its secret is retired.",
+          "help": "Re-enable a retired REPOSITORY. Refused while its credential's secret is retired.",
           "params": [
             {
               "hidden": false,
@@ -13356,7 +13332,7 @@
       ],
       "commands": {
         "create": {
-          "help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names.\n\nRefused when no --forge names the forge, when SLUG is another source's current slug or ``hub`` (the built-in\nsource's), when the provider and locator are already taken \u2014 a retired source keeps its claim \u2014 or when the\nsecret is missing or retired. The hub\nreads the record on its next use of the source.",
+          "help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another source's current\nslug or ``hub`` (the built-in source's), when the provider and locator are already taken \u2014 a retired source keeps\nits claim \u2014 or when the credential is unknown, retired or of another forge. The hub reads the record on its next\nuse of the source.",
           "params": [
             {
               "hidden": false,
@@ -13412,18 +13388,6 @@
               "name": "credential",
               "opts": [
                 "--credential"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "help": "Deprecated: the stored secret holding the provider credential \u2014 give --credential.",
-              "hidden": false,
-              "kind": "option",
-              "name": "secret",
-              "opts": [
-                "--secret"
               ],
               "required": false,
               "secondary_opts": [],
@@ -13493,7 +13457,7 @@
             }
           ],
           "path": "hub source create",
-          "short_help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names."
+          "short_help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names."
         },
         "edit": {
           "help": "Change only the fields given on SOURCE; every other field keeps its value.\n\nA slug the source leaves keeps naming it until another source takes it. A change that leaves every field as it is\nwrites nothing and keeps the revision. Refused when the new slug is another source's or ``hub``, when --if-match\nnames a stale revision, and for the built-in hub source.",
@@ -13570,18 +13534,6 @@
               "type": "text"
             },
             {
-              "help": "Deprecated: the new credential secret \u2014 give --credential.",
-              "hidden": false,
-              "kind": "option",
-              "name": "secret",
-              "opts": [
-                "--secret"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "The forge to move the source to, by id or slug.",
               "hidden": false,
               "kind": "option",
@@ -13606,18 +13558,6 @@
                 "--no-annotate"
               ],
               "type": "boolean"
-            },
-            {
-              "help": "Clear a field; repeatable. Clearing secret unsets it.",
-              "hidden": false,
-              "kind": "option",
-              "name": "clear",
-              "opts": [
-                "--clear"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "choice"
             },
             {
               "help": "Refuse the change unless the source is still at this revision.",
@@ -13672,7 +13612,7 @@
           "short_help": "Change only the fields given on SOURCE; every other field keeps its value."
         },
         "enable": {
-          "help": "Re-enable a retired SOURCE. Refused while its secret is retired.",
+          "help": "Re-enable a retired SOURCE. Refused while its credential's secret is retired.",
           "params": [
             {
               "hidden": false,

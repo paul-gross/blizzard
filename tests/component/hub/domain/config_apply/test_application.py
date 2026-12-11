@@ -35,7 +35,9 @@ from tests.support.scaffolding import (
     HubHarness,
     build_hub,
     default_tenant,
+    ensure_fixture_credential,
     first_color,
+    fixture_credential,
     hub_store_connections,
     seed_forge,
 )
@@ -47,9 +49,10 @@ _ENTRIES = DocumentEntries(
         DeclaredRepository(
             slug="blizzard",
             name=None,
-            draft=RepositoryDraft(owner="acme", repo="blizzard", base_branch="master", secret_name="gh"),
+            draft=RepositoryDraft(owner="acme", repo="blizzard", base_branch="master"),
             edit=RepositoryEdit(),
             forge=ForgeChoice(forge="github"),
+            credential=fixture_credential("github"),
         ),
     ),
     projects=(ProjectDeclaration(slug="web", edit=ProjectEdit(name="Web"), sources=None, repositories=("blizzard",)),),
@@ -59,8 +62,8 @@ _ENTRIES = DocumentEntries(
 @pytest.fixture
 def hub(tmp_path: Path) -> HubHarness:
     hub = build_hub(tmp_path, repositories=(), link=False)
-    assert hub.client.post("/api/secrets", json={"name": "gh", "value": "v"}).status_code == 201
     seed_forge(hub.engine, "https://api.github.com")
+    ensure_fixture_credential(hub.client, "github")
     return hub
 
 
@@ -99,13 +102,12 @@ def test_a_real_apply_mints_its_apply_id_and_record_ids_from_the_clock(hub: HubH
     (repository,) = hub.default_adapter(IReadRepositoryRecordRepository).list_all(include_retired=True)
     repository_id = Id.parse(repository.repository_id)
     assert repository_id is not None and repository_id.minted_at == _AT
-    credential_id = Id.parse(repository.fields.credential_id or "")
-    assert credential_id is not None and credential_id.minted_at == _AT
+    (credential,) = hub.default_adapter(IReadCredentialRepository).list_all(include_retired=True)
+    assert repository.fields.credential_id == credential.credential_id
     changes = hub.default_adapter(IReadConfigChanges).page(
         before=None, limit=50, record_kind=None, record_key=None, project_id=None
     )
     assert {change.record_kind.value for change in changes if change.apply_id == applied.apply_id} == {
-        "credential",
         "repository",
         "project",
         "project_repository_link",

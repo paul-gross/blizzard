@@ -21,7 +21,7 @@ def _hub_engine(tmp_path: Path) -> sa.Engine:  # pyright: ignore[reportUnusedFun
 
 
 def _forge_repository(  # pyright: ignore[reportUnusedFunction]  # imported by the test modules that share it
-    conn: sa.Connection, repository_id: str, *, tenant: str, forge_id: str
+    conn: sa.Connection, repository_id: str, *, tenant: str, forge_id: str, credential_id: str = "cred_test"
 ) -> None:
     conn.execute(
         hub_scoped(insert(hub.repositories)).values(
@@ -32,7 +32,7 @@ def _forge_repository(  # pyright: ignore[reportUnusedFunction]  # imported by t
             owner="acme",
             repo=repository_id,
             base_branch="main",
-            secret_name="tok",
+            credential_id=credential_id,
             revision=1,
             created_at=NOW,
             created_by="test",

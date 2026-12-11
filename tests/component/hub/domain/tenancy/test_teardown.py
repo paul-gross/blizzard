@@ -411,6 +411,7 @@ def test_a_delete_removes_the_tenants_projects_their_former_slugs_and_their_link
                 "locator": "o/r",
                 "forge_id": "frg_01KXCCC100ZG1665XA1SDASTE6",
                 "annotate": False,
+                "credential_id": "cred_01KXCCC100ZG1665XA1SDASTE7",
             },
         ),
         (
@@ -426,7 +427,7 @@ def test_a_delete_removes_the_tenants_projects_their_former_slugs_and_their_link
                 "repo": "r",
                 "base_branch": "main",
             }
-            | {"secret_name": "token"},
+            | {"credential_id": "cred_01KXCCC100ZG1665XA1SDASTE7"},
         ),
         (schema.project_former_slugs, {**linked, "slug": "old", "left_at": at}),
         (schema.project_source_links, {**linked, "work_source_id": "wsrc_01KXCCC100ZG1665XA1SDASTE5", "revision": 1}),

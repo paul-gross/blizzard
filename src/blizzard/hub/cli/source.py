@@ -16,7 +16,6 @@ from blizzard.wire.work_source import WorkSourcesListView, WorkSourceSummary
 _SOURCE = TypeAdapter(WorkSourceSummary)
 _SOURCES = TypeAdapter(WorkSourcesListView)
 
-_CLEARABLE = click.Choice(["secret"])
 _IF_MATCH = click.option(
     "--if-match",
     "if_match",
@@ -55,12 +54,6 @@ def source_group() -> None:
 @click.option("--provider", required=True, help="The provider the source reads items from, e.g. github.")
 @click.option("--locator", required=True, help="Where the items live; for github, owner/name.")
 @click.option("--credential", "credential", default=None, help="The credential the source acts with, by id or slug.")
-@click.option(
-    "--secret",
-    "secret",
-    default=None,
-    help="Deprecated: the stored secret holding the provider credential — give --credential.",
-)
 @click.option("--forge", "forge", default=None, help="The forge the source reads from, by id or slug.")
 @click.option(
     "--annotate/--no-annotate", "annotate", default=False, help="Whether the hub annotates items on the forge."
@@ -72,27 +65,20 @@ def source_create(
     provider: str,
     locator: str,
     credential: str | None,
-    secret: str | None,
     forge: str | None,
     annotate: bool,
 ) -> None:
-    """Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names.
+    """Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the
+    credential --credential names.
 
-    Refused when no --forge names the forge, when SLUG is another source's current slug or ``hub`` (the built-in
-    source's), when the provider and locator are already taken — a retired source keeps its claim — or when the
-    secret is missing or retired. The hub
-    reads the record on its next use of the source."""
-    body = {
-        "slug": slug,
-        "provider": provider,
-        "locator": locator,
-        "secret": secret,
-        "annotate": annotate,
-    }
+    Refused when no --forge names the forge or no --credential the credential, when SLUG is another source's current
+    slug or ``hub`` (the built-in source's), when the provider and locator are already taken — a retired source keeps
+    its claim — or when the credential is unknown, retired or of another forge. The hub reads the record on its next
+    use of the source."""
+    body: dict[str, Any] = {"slug": slug, "provider": provider, "locator": locator, "annotate": annotate}
     body.update({k: v for k, v in (("name", name), ("forge", forge), ("credential", credential)) if v is not None})
     resp = cli.post("/api/work-sources", "POST /work-sources", json_body=body, door=True)
     raw, out = cli.decode(resp, _SOURCE, "POST /work-sources")
-    cli.warn(raw)
     cli.show_lines(raw, f"work source {out.slug} created at revision 1 — id {out.work_source_id}")
 
 
@@ -128,7 +114,7 @@ def source_show(cli: CliContext, source: str) -> None:
         f"id {body.work_source_id}",
         f"provider {body.provider}  locator {body.locator}",
         f"forge {body.forge_slug}  credential {body.credential_slug or '-'}",
-        f"secret {body.secret or '-'}  annotate {str(body.annotate).lower()}",
+        f"annotate {str(body.annotate).lower()}",
         f"created {body.created_at} by {body.created_by}",
     )
 
@@ -140,16 +126,8 @@ def source_show(cli: CliContext, source: str) -> None:
 @click.option("--provider", default=None, help="The new provider.")
 @click.option("--locator", default=None, help="The new locator.")
 @click.option("--credential", "credential", default=None, help="The credential to act with, by id or slug.")
-@click.option("--secret", default=None, help="Deprecated: the new credential secret — give --credential.")
 @click.option("--forge", "forge", default=None, help="The forge to move the source to, by id or slug.")
 @click.option("--annotate/--no-annotate", "annotate", default=None, help="Turn forge annotation on or off.")
-@click.option(
-    "--clear",
-    "clear",
-    multiple=True,
-    type=_CLEARABLE,
-    help="Clear a field; repeatable. Clearing secret unsets it.",
-)
 @_IF_MATCH
 def source_edit(
     cli: CliContext,
@@ -159,10 +137,8 @@ def source_edit(
     provider: str | None,
     locator: str | None,
     credential: str | None,
-    secret: str | None,
     forge: str | None,
     annotate: bool | None,
-    clear: tuple[str, ...],
     if_match: int | None,
 ) -> None:
     """Change only the fields given on SOURCE; every other field keeps its value.
@@ -176,19 +152,13 @@ def source_edit(
         "provider": provider,
         "locator": locator,
         "credential": credential,
-        "secret": secret,
         "forge": forge,
     }
     body: dict[str, Any] = {k: v for k, v in given.items() if v is not None}
     if annotate is not None:
         body["annotate"] = annotate
-    for field in clear:
-        key = field.replace("-", "_")
-        if key in body:
-            raise click.UsageError(f"--{field} and --clear {field} contradict each other")
-        body[key] = None
     if not body:
-        raise click.UsageError("nothing to change — give a field to set or --clear")
+        raise click.UsageError("nothing to change — give a field to set")
     resp = cli.patch(
         f"/api/work-sources/{source}",
         "PATCH /work-sources/{source}",
@@ -197,7 +167,6 @@ def source_edit(
         door=True,
     )
     raw, out = cli.decode(resp, _SOURCE, "PATCH /work-sources/{source}")
-    cli.warn(raw)
     cli.show_lines(raw, f"work source {out.slug} is at revision {out.revision}")
 
 
@@ -213,7 +182,7 @@ def source_retire(cli: CliContext, source: str, if_match: int | None) -> None:
 @click.argument("source")
 @_IF_MATCH
 def source_enable(cli: CliContext, source: str, if_match: int | None) -> None:
-    """Re-enable a retired SOURCE. Refused while its secret is retired."""
+    """Re-enable a retired SOURCE. Refused while its credential's secret is retired."""
     _set_lifecycle(cli, source, "enable", if_match)
 
 

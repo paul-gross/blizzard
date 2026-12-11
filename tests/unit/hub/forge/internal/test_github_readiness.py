@@ -16,6 +16,7 @@ from blizzard.foundation.credential_check import CheckOutcome, UseKind
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.hub.domain.config.capabilities import Capability
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
 from blizzard.hub.domain.kernel.forge_refusals import (
@@ -99,7 +100,7 @@ def _authorization(
     auth: httpx2.Auth | None = None,
 ) -> ForgeAuthorization:
     return ForgeAuthorization(
-        credential_id=None,
+        credential_id=CredentialId("cred_deploy"),
         credential_slug="deploy",
         binding="github.app-installation" if grant_scoped else "github.token",
         variant=variant,

@@ -71,9 +71,7 @@ _FORGE = ConfiguredForge(
 
 
 def _target(state: DoubleRepo | None = None, *, commit: str = "sha1") -> _Target:
-    record = ResolvedRepository(
-        forge_id=_FORGE.forge_id, owner="acme", base_branch="main", secret_name="s", record="re_widget"
-    )
+    record = ResolvedRepository(forge_id=_FORGE.forge_id, owner="acme", base_branch="main", record="re_widget")
     double = GitHubDouble({_REPO: state or DoubleRepo()})
     return _Target(
         run=cast(_Run, SimpleNamespace(visit=SimpleNamespace(markers=()))),

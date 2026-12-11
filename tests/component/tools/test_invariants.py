@@ -2851,6 +2851,7 @@ def test_a_work_source_reference_outside_its_tenant_is_a_violation(tmp_path: Pat
                     provider="github",
                     locator="acme/app",
                     forge_id="frg_github",
+                    credential_id="cred_test",
                     annotate=False,
                     revision=1,
                     created_at=NOW,
@@ -2995,6 +2996,7 @@ def _forge_source(
     tenant: str,
     forge_id: str,
     provider: str = "github",
+    credential_id: str = "cred_test",
 ) -> None:
     conn.execute(
         hub_scoped(insert(hub.work_sources)).values(
@@ -3009,6 +3011,7 @@ def _forge_source(
             created_at=NOW,
             created_by="test",
             forge_id=forge_id,
+            credential_id=credential_id,
         )
     )
 
@@ -3483,7 +3486,7 @@ def _seed_tenant_credential(conn: sa.Connection, tenant: str) -> None:
     conn.execute(
         hub_scoped(sa.update(hub.work_sources))
         .where(hub.work_sources.c.work_source_id == f"wsrc_{tenant}")
-        .values(secret_name="tok", credential_id=f"cred_{tenant}")
+        .values(credential_id=f"cred_{tenant}")
     )
 
 
@@ -3531,22 +3534,6 @@ def test_a_record_acting_with_another_forges_credential_is_a_violation(tmp_path:
     assert _project_breaches(engine, "hub:credential-forge-matches") == [
         f"tenant {tenant}: repository repo_{tenant} is on forge frg_{tenant} and names credential cred_ghe of forge "
         "frg_ghe"
-    ]
-
-
-def test_a_record_reading_another_secret_than_its_credentials_is_a_violation(tmp_path: Path) -> None:
-    engine = _hub_engine(tmp_path)
-    tenant = default_tenant(engine)
-    with engine.begin() as conn:
-        _seed_tenant_credential(conn, tenant)
-        conn.execute(
-            hub_scoped(sa.update(hub.work_sources))
-            .where(hub.work_sources.c.work_source_id == f"wsrc_{tenant}")
-            .values(secret_name=None)
-        )
-
-    assert _project_breaches(engine, "hub:credential-secret-mirrored") == [
-        f"tenant {tenant}: work source wsrc_{tenant} reads secret None and names credential cred_{tenant} of secret tok"
     ]
 
 

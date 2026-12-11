@@ -87,24 +87,22 @@ class _Credentials:
 _credentials_conforms: type[IReadCredentialRepository] = _Credentials
 
 
-def _repository(*, secret_name: str = "gh", credential_id: CredentialId | None = None) -> ConfiguredRepository:
-    fields = RepositoryFields(forge_id=_FORGE, owner="acme", repo="demo", base_branch="master", secret_name=secret_name)
-    record, _ = ConfiguredRepository.new("demo", None, fields, _CTX, at=_AT)
-    return replace(record, fields=replace(record.fields, credential_id=credential_id))
+def _repository() -> ConfiguredRepository:
+    fields = RepositoryFields(forge_id=_FORGE, owner="acme", repo="demo", base_branch="master", credential_id=_ID)
+    return ConfiguredRepository.new("demo", None, fields, _CTX, at=_AT)[0]
 
 
-def _work_source(*, secret: str | None, credential_id: CredentialId | None = None) -> ConfiguredWorkSource:
-    fields = WorkSourceFields(provider="github", locator="acme/demo", forge_id=_FORGE, annotate=False, secret="gh")
-    record, _ = ConfiguredWorkSource.new("demo", None, fields, _CTX, at=_AT)
-    return replace(record, fields=replace(fields, secret=secret, credential_id=credential_id))
+def _work_source() -> ConfiguredWorkSource:
+    fields = WorkSourceFields(
+        provider="github", locator="acme/demo", forge_id=_FORGE, annotate=False, credential_id=_ID
+    )
+    return ConfiguredWorkSource.new("demo", None, fields, _CTX, at=_AT)[0]
 
 
 @pytest.mark.parametrize("retired", [False, True])
 @pytest.mark.parametrize("referrer", ["repository", "work_source"])
 def test_a_record_naming_a_credential_acts_with_it_retired_or_not(retired: bool, referrer: str) -> None:
-    record = (
-        _repository(credential_id=_ID) if referrer == "repository" else _work_source(secret="gh", credential_id=_ID)
-    )
+    record = _repository() if referrer == "repository" else _work_source()
 
     resolved = resolve_credential(record, _Credentials(_credential(retired=retired)))
 
@@ -123,29 +121,8 @@ def test_a_record_naming_a_credential_acts_with_it_retired_or_not(retired: bool,
 
 def test_a_record_naming_an_unknown_credential_is_unavailable() -> None:
     with pytest.raises(CredentialUnavailable) as caught:
-        resolve_credential(_repository(credential_id=_ID), _Credentials())
+        resolve_credential(_repository(), _Credentials())
     assert not caught.value.retired
-
-
-@pytest.mark.parametrize(
-    "record", [_repository(secret_name="gh"), _work_source(secret="gh")], ids=["repository", "work_source"]
-)
-def test_a_record_naming_only_a_secret_acts_with_an_implicit_token_of_no_variant(
-    record: ConfiguredRepository | ConfiguredWorkSource,
-) -> None:
-    assert resolve_credential(record, _Credentials(_credential(retired=False))) == ResolvedCredential(
-        credential_id=None,
-        forge_id=_FORGE,
-        binding="github.token",
-        secret_name="gh",
-        settings={},
-        revision=None,
-        authority="secret/gh",
-    )
-
-
-def test_a_work_source_naming_neither_acts_with_nothing() -> None:
-    assert resolve_credential(_work_source(secret=None), _Credentials()) is None
 
 
 def _resolved(*, retired: bool) -> ResolvedCredential:

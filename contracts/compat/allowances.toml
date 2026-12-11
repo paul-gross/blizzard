@@ -56,3 +56,101 @@ surface = "http-api"
 where = "RoutineEntry.slug"
 reason = "request property dropped nullability"
 because = "v0.5.0:src/blizzard/hub/api/config.py:822-823 exports every entry with its `slug`, the CLI's `config apply` passes the operator's file through without a model (v0.5.0:src/blizzard/hub/cli/config.py:151-160), and the name-only entry form was deprecated for removal in 0.6 by changes/0.5.0/deprecate-routine-name-as-slug.md."
+
+[[allowance]]
+line = "0.5"
+surface = "cli"
+where = "hub repo create --secret"
+reason = "option removed"
+because = "0.5 ships the option deprecated in its help text (v0.5.0:src/blizzard/hub/cli/repo.py:74-79), and 0.5.0 deprecates it for removal in 0.6; nothing in 0.5 passes it, since no runner, board or script invokes the CLI with it, and the field it sends is refused by the hub that drops it, so a person or script still passing it is told the option is unknown in place of a refusal."
+
+[[allowance]]
+line = "0.5"
+surface = "cli"
+where = "hub repo edit --secret"
+reason = "option removed"
+because = "0.5 ships the option deprecated in its help text (v0.5.0:src/blizzard/hub/cli/repo.py:166), and 0.5.0 deprecates it for removal in 0.6; nothing in 0.5 passes it, since no runner, board or script invokes the CLI with it, and the field it sends is refused by the hub that drops it, so a person or script still passing it is told the option is unknown in place of a refusal."
+
+[[allowance]]
+line = "0.5"
+surface = "cli"
+where = "hub source create --secret"
+reason = "option removed"
+because = "0.5 ships the option deprecated in its help text (v0.5.0:src/blizzard/hub/cli/source.py:58-63), and 0.5.0 deprecates it for removal in 0.6; nothing in 0.5 passes it, since no runner, board or script invokes the CLI with it, and the field it sends is refused by the hub that drops it, so a person or script still passing it is told the option is unknown in place of a refusal."
+
+[[allowance]]
+line = "0.5"
+surface = "cli"
+where = "hub source edit --secret"
+reason = "option removed"
+because = "0.5 ships the option deprecated in its help text (v0.5.0:src/blizzard/hub/cli/source.py:143), and 0.5.0 deprecates it for removal in 0.6; nothing in 0.5 passes it, since no runner, board or script invokes the CLI with it, and the field it sends is refused by the hub that drops it, so a person or script still passing it is told the option is unknown in place of a refusal."
+
+[[allowance]]
+line = "0.5"
+surface = "cli"
+where = "hub source edit --clear"
+reason = "option removed"
+because = "0.5's `--clear` on `hub source edit` has the single choice `secret` (v0.5.0:src/blizzard/hub/cli/source.py:147-152), which unsets the secret field 0.5.0 deprecates for removal in 0.6; no runner, board or script invokes the CLI with it, so a person or script still passing it is told the option is unknown, and a work source can no longer be left without a credential."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "ConfigDocumentV2"
+reason = "component schema deleted"
+because = "ConfigDocumentV2 is the version-2 configuration document; 0.5's only readers of the version-2 configuration document are the CLI's config export, which decodes it and asks for version 2 by default but prints the hub's refusal before decoding (v0.5.0:src/blizzard/hub/cli/config.py:175-204), and its config apply, which sends the file's bytes unparsed and prints a refusal's message (v0.5.0:src/blizzard/hub/cli/config.py:148-172), so a version-2 request meets the hub's coded refusal naming version 3; the board ships no reader of it, and its old secret fields are the ones 0.5.0 deprecates for removal in 0.6."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "RepositoryEntry"
+reason = "component schema deleted"
+because = "RepositoryEntry is the version-2 document's repository entry alone; 0.5's only readers of the version-2 configuration document are the CLI's config export, which decodes it and asks for version 2 by default but prints the hub's refusal before decoding (v0.5.0:src/blizzard/hub/cli/config.py:175-204), and its config apply, which sends the file's bytes unparsed and prints a refusal's message (v0.5.0:src/blizzard/hub/cli/config.py:148-172), so a version-2 request meets the hub's coded refusal naming version 3; the board ships no reader of it, and its old secret fields are the ones 0.5.0 deprecates for removal in 0.6."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "WorkSourceEntry"
+reason = "component schema deleted"
+because = "WorkSourceEntry is the version-2 document's work-source entry alone; 0.5's only readers of the version-2 configuration document are the CLI's config export, which decodes it and asks for version 2 by default but prints the hub's refusal before decoding (v0.5.0:src/blizzard/hub/cli/config.py:175-204), and its config apply, which sends the file's bytes unparsed and prints a refusal's message (v0.5.0:src/blizzard/hub/cli/config.py:148-172), so a version-2 request meets the hub's coded refusal naming version 3; the board ships no reader of it, and its old secret fields are the ones 0.5.0 deprecates for removal in 0.6."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "repositories"
+reason = "foreign key changed"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a repository beside the new credential foreign key or without the old secret one, and the walk back restores the old shape."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "repositories.credential_id"
+reason = "column made NOT NULL without a server default"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a repository beside the required credential_id, and the walk back makes the column nullable again."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "repositories.secret_name"
+reason = "column dropped"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a repository against the dropped column, and the walk back restores it, filled from each record's credential."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "work_sources"
+reason = "foreign key changed"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a work source beside the new credential foreign key or without the old secret one, and the walk back restores the old shape."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "work_sources.credential_id"
+reason = "column made NOT NULL without a server default"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a work source beside the required credential_id, and the walk back makes the column nullable again."
+
+[[allowance]]
+line = "0.5"
+surface = "store"
+where = "work_sources.secret_name"
+reason = "column dropped"
+because = "0.5 hubs refuse to start on a store whose revision is not their own (v0.5.0:src/blizzard/hub/runtime.py:59-61 and :263), so no 0.5 hub writes a work source against the dropped column, and the walk back restores it, filled from each record's credential."

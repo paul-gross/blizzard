@@ -12,13 +12,13 @@ from tests.support.scaffolding import HubHarness, build_hub
 
 _GHE_API = "https://ghe.acme.internal/api/v3"
 _GHE_WEB = "https://code.acme.internal"
-_REPO: dict[str, Any] = {"slug": "demo", "owner": "acme", "repo": "demo", "base_branch": "main", "secret_name": "gh"}
-_SOURCE: dict[str, Any] = {"slug": "demo", "provider": "github", "locator": "acme/demo", "secret": "gh"}
+_REPO: dict[str, Any] = {"slug": "demo", "owner": "acme", "repo": "demo", "base_branch": "main", "credential": "gh"}
+_SOURCE: dict[str, Any] = {"slug": "demo", "provider": "github", "locator": "acme/demo", "credential": "gh"}
 
 
 @pytest.fixture
 def hub(tmp_path: Path) -> HubHarness:
-    """A hub holding two forges — ``ghe``, with its own web origin, and ``other`` — and the secret ``gh``."""
+    """A hub holding two forges — ``ghe``, with its own web origin, and ``other`` — and ``ghe``'s credential ``gh``."""
     hub = build_hub(tmp_path, repositories=(), link=False)
     assert hub.client.post("/api/secrets", json={"name": "gh", "value": "v"}).status_code == 201
     for forge in (
@@ -26,6 +26,8 @@ def hub(tmp_path: Path) -> HubHarness:
         {"slug": "other", "kind": "github", "api_base": "https://api.other.example"},
     ):
         assert hub.client.post("/api/forges", json=forge).status_code == 201
+    credential = {"slug": "gh", "forge": "ghe", "binding": "github.token", "secret": "gh"}
+    assert hub.client.post("/api/credentials", json=credential).status_code == 201
     return hub
 
 
@@ -106,10 +108,7 @@ def test_a_create_naming_no_forge_is_refused_forge_required(hub: HubHarness, pat
 def test_a_write_naming_its_forge_answers_no_warnings_and_any_other_field_is_still_forbidden(
     hub: HubHarness, path: str, body: dict[str, Any]
 ) -> None:
-    credential = {"slug": "gh", "forge": "ghe", "binding": "github.token", "secret": "gh"}
-    assert hub.client.post("/api/credentials", json=credential).status_code == 201
-    named = {k: v for k, v in body.items() if k not in ("secret_name", "secret")}
-    created = hub.client.post(path, json={**named, "forge": "ghe", "credential": "gh"})
+    created = hub.client.post(path, json={**body, "forge": "ghe"})
     assert created.status_code == 201, created.text
     assert created.json()["warnings"] == []
     assert "Deprecation" not in created.headers

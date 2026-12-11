@@ -499,7 +499,7 @@ credential_lifecycle_facts = Table(
 )
 Index("ix_credential_lifecycle_facts_tenant_id", credential_lifecycle_facts.c.tenant_id)
 
-# --- Work sources (configured records; secret_name references a secret, never a value) ---
+# --- Work sources (configured records; each acts with a credential, which names its secret) ---
 # A work source is named by its id everywhere; ``slug`` is the handle people type, unique within the tenant, editable,
 # and never ``hub``, and ``name`` a display label, unique nowhere and never resolved.
 
@@ -512,21 +512,21 @@ work_sources = Table(
     Column("provider", String, nullable=False),
     Column("locator", String, nullable=False),
     Column("annotate", Boolean, nullable=False),
-    Column("secret_name", String, nullable=True),
     Column("revision", Integer, nullable=False),
     Column("created_at", UtcDateTime, nullable=False),
     Column("created_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_work_sources_tenant_id"), nullable=False),
     # The forge the source reads its tracker on.
     Column("forge_id", String, ForeignKey("forges.forge_id", name="fk_work_sources_forges"), nullable=False),
-    # The credential the record acts with; null until a write names one, and no foreign key while ``secret_name``
-    # still carries the token.
-    Column("credential_id", String, nullable=True),
+    # The credential the record acts with.
+    Column("credential_id", String, nullable=False),
     PrimaryKeyConstraint("work_source_id", name="pk_work_sources"),
     UniqueConstraint("tenant_id", "slug", name="uq_work_sources_tenant_slug"),
     UniqueConstraint("tenant_id", "provider", "forge_id", "locator", name="uq_work_sources_tenant_provider_locator"),
     ForeignKeyConstraint(
-        ["tenant_id", "secret_name"], ["secrets.tenant_id", "secrets.name"], name="fk_work_sources_secrets"
+        ["tenant_id", "credential_id"],
+        ["credentials.tenant_id", "credentials.credential_id"],
+        name="fk_work_sources_credentials",
     ),
 )
 
@@ -574,7 +574,7 @@ work_source_lifecycle_facts = Table(
 )
 Index("ix_work_source_lifecycle_facts_tenant_id", work_source_lifecycle_facts.c.tenant_id)
 
-# --- Repositories (configured records; secret_name references a secret, never a value) ---
+# --- Repositories (configured records; each acts with a credential, which names its secret) ---
 # A repository is named by its id everywhere; ``slug`` is the handle people type, unique within the tenant and
 # editable, and ``name`` a display label, unique nowhere and never resolved.
 
@@ -587,7 +587,6 @@ repositories = Table(
     Column("owner", String, nullable=False),
     Column("repo", String, nullable=False),
     Column("base_branch", String, nullable=False),
-    Column("secret_name", String, nullable=False),
     Column("revision", Integer, nullable=False),
     Column("created_at", UtcDateTime, nullable=False),
     Column("created_by", String, nullable=False),
@@ -599,14 +598,15 @@ repositories = Table(
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
     # How long a parked change may wait; null is the default.
     Column("park_timeout_hours", Integer, nullable=True),
-    # The credential the record acts with; null until a write names one, and no foreign key while ``secret_name``
-    # still carries the token.
-    Column("credential_id", String, nullable=True),
+    # The credential the record acts with.
+    Column("credential_id", String, nullable=False),
     PrimaryKeyConstraint("repository_id", name="pk_repositories"),
     UniqueConstraint("tenant_id", "slug", name="uq_repositories_tenant_slug"),
     UniqueConstraint("tenant_id", "forge_id", "owner", "repo", name="uq_repositories_tenant_coordinate"),
     ForeignKeyConstraint(
-        ["tenant_id", "secret_name"], ["secrets.tenant_id", "secrets.name"], name="fk_repositories_secrets"
+        ["tenant_id", "credential_id"],
+        ["credentials.tenant_id", "credentials.credential_id"],
+        name="fk_repositories_credentials",
     ),
 )
 

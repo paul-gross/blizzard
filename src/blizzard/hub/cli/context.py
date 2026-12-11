@@ -372,12 +372,6 @@ class CliContext:
         for line in lines:
             click.echo(line)
 
-    def warn(self, payload: dict[str, Any]) -> None:
-        """Print each warning a write answered on stderr, so ``--json`` stdout stays the body alone."""
-        warnings: list[dict[str, str]] = payload.get("warnings") or []
-        for warning in warnings:
-            click.echo(f"warning: {warning['message']}", err=True)
-
     def finish(self, resp: Response, message: str, operation: str, *, answer: TypeAdapter[Any] = _ANY_JSON) -> None:
         """Echo a write verb's result: the raw body under ``--json`` — read through the decoder as ``operation``'s
         answer against the route's model ``answer`` — else a static success line that never has to parse the body."""

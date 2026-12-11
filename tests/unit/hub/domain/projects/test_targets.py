@@ -10,6 +10,7 @@ from typing import cast
 
 from blizzard.foundation.project_colors import ProjectColor
 from blizzard.hub.domain.config.changes import ChangeContext, Door
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import (
     ConfiguredRepository,
@@ -42,7 +43,9 @@ _REPOSITORY = RepositoryId("repo_blizzard")
 
 
 def _repository(base_branch: str = "master", *, repository_id: RepositoryId = _REPOSITORY) -> ConfiguredRepository:
-    fields = RepositoryFields(ForgeId("forge_gh"), "acme", "blizzard", base_branch, "gh-token")
+    fields = RepositoryFields(
+        ForgeId("forge_gh"), "acme", "blizzard", base_branch, credential_id=CredentialId("cred_gh")
+    )
     return ConfiguredRepository.new("blizzard", None, fields, _CTX, at=_AT, repository_id=repository_id)[0]
 
 

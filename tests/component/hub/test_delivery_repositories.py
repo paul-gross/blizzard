@@ -288,9 +288,16 @@ def test_a_repository_retired_after_the_chunk_minted_still_resolves_but_a_chunk_
     assert "repository-unresolved" in _event_kinds(hub)
 
 
-def _second_secret(hub: HubHarness) -> None:
+def _second_credential(hub: HubHarness) -> dict[str, str]:
+    """A second ``github.token`` credential on the fixture forge, reading the secret ``other-forge-token``; the body
+    field naming it on a repository."""
     created = hub.client.post("/api/secrets", json={"name": "other-forge-token", "value": "other-token"})
     assert created.status_code == 201, created.text
+    forge = ensure_fixture_forge(hub.client, _FORGE)
+    body = {"slug": "other", "forge": forge, "binding": "github.token", "secret": "other-forge-token"}
+    credential = hub.client.post("/api/credentials", json=body)
+    assert credential.status_code == 201, credential.text
+    return {"credential": "other"}
 
 
 def test_records_differing_in_base_branch_each_get_their_own_forge(tmp_path: Path) -> None:
@@ -317,15 +324,14 @@ def test_records_differing_in_base_branch_each_get_their_own_forge(tmp_path: Pat
     assert "repositories-disagree" not in _event_kinds(hub)
 
 
-def test_records_differing_in_secret_each_get_their_own_token(tmp_path: Path) -> None:
+def test_records_acting_with_different_credentials_each_get_their_own_token(tmp_path: Path) -> None:
     hub, forge = _hub(tmp_path)
-    _second_secret(hub)
+    other = _second_credential(hub)
     create_repositories(
         hub.client,
         [
             fixture_repository("widget", ensure_fixture_forge(hub.client, _FORGE), owner="acme"),
-            fixture_repository("gadget", ensure_fixture_forge(hub.client, _FORGE), owner="acme")
-            | {"secret_name": "other-forge-token"},
+            fixture_repository("gadget", ensure_fixture_forge(hub.client, _FORGE), owner="acme") | other,
         ],
     )
     forge.push("acme/widget", "acme/gadget")
@@ -354,13 +360,12 @@ def test_an_unavailable_secret_of_any_record_refuses_the_visit_naming_the_reposi
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub, forge = _hub(tmp_path)
-    _second_secret(hub)
+    other = _second_credential(hub)
     create_repositories(
         hub.client,
         [
             fixture_repository("widget", ensure_fixture_forge(hub.client, _FORGE), owner="acme"),
-            fixture_repository("gadget", ensure_fixture_forge(hub.client, _FORGE), owner="acme")
-            | {"secret_name": "other-forge-token"},
+            fixture_repository("gadget", ensure_fixture_forge(hub.client, _FORGE), owner="acme") | other,
         ],
     )
     retire_secrets(

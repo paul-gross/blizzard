@@ -24,7 +24,7 @@ from blizzard.hub.domain.urgency.declarations import UrgencySections
 class DeclaredWorkSource:
     """A work source the document names by slug: the display name it states, its create fields but the forge, the
     sparse edit of what it states but the forge, what it says of its forge, and the credential it names by id or slug
-    — :data:`UNSET` when it names none, as a version-2 entry never does."""
+    — :data:`UNSET` when it names none."""
 
     slug: str
     name: str | None

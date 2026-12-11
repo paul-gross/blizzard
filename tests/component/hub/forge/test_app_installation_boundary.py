@@ -62,6 +62,7 @@ from tests.support.scaffolding import (
     default_tenant,
     migrated_hub_at,
     seed_forge,
+    seed_token_credential,
     tenant_live,
 )
 from tests.support.work_source_registry_ops import annotator_of
@@ -91,13 +92,18 @@ class _World:
         self.github = AppGitHub(clock=self.clock, rate_remaining=4000)
         self.authoring.create_secret(SecretName.parse("app-key"), self.github.private_pem, OP)
         self.forge_id = seed_forge(self.engine, API_BASE)
+        self.credential_id = seed_token_credential(self.engine, self.authoring, self.forge_id, "app-key").credential_id
         self.widget = self._repository("widget")
         self.gadget = self._repository("gadget")
         self.source = self.authoring.create_work_source(
             "issues",
             None,
             WorkSourceFields(
-                provider="github", locator="acme/widget", forge_id=self.forge_id, annotate=False, secret="app-key"
+                provider="github",
+                locator="acme/widget",
+                forge_id=self.forge_id,
+                annotate=False,
+                credential_id=self.credential_id,
             ),
             OP,
         ).work_source_id
@@ -143,8 +149,10 @@ class _World:
         )
 
     def _repository(self, repo: str) -> RepositoryId:
-        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main", secret_name="app-key")
-        return self.authoring.create_repository(repo, None, draft.on(self.forge_id), OP).repository_id
+        draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main")
+        return self.authoring.create_repository(
+            repo, None, draft.on(self.forge_id, credential_id=self.credential_id), OP
+        ).repository_id
 
     def _act_as_the_installation(self) -> None:
         """Point both repositories and the work source at one App credential; no verb writes ``credential_id``

@@ -843,7 +843,8 @@ export const getWorkItemsApiChunksChunkIdWorkItemsGet = <ThrowOnError extends bo
 /**
  * Apply Config
  *
- * Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.
+ * Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any
+ * other version, a missing one included.
  *
  * A dry run rolls the transaction back; a refusal leaves the store unchanged.
  * See the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).
@@ -873,11 +874,10 @@ export const listChangesApiConfigChangesGet = <ThrowOnError extends boolean = fa
  * Every project with its standing links, every live urgency — an icon as its media type and base64 bytes — in
  * order with the tenant's default, every active forge, every active, non-built-in work source and
  * repository, and every active scope, routine (its linked scope set included), and cadence named in its project by
- * slug, with every field, and every active secret name, as a document of `version` — 2, the default, or 3 — that
- * applies back as a no-op. Version 3 adds every active credential, and names the credential each work source and
- * repository acts with by slug; one acting with none but by its old secret field names the credential that field
- * resolves to — and, when none exists yet, declares the one an apply of the document creates. Retired records are
- * left out, since applying one would enable it. 422 `config_version_retired` for any other `version`.
+ * slug, with every field, every active secret name, and every active credential — and each retired one a work source
+ * or repository names, so the document applies — as a version-3 document that applies back as a no-op. Each work
+ * source and repository names the credential it acts with by slug. Retired records are left out, since applying one
+ * would enable it. 422 `config_version_retired` for any `version` but 3.
  */
 export const exportConfigApiConfigExportGet = <ThrowOnError extends boolean = false>(options?: Options<ExportConfigApiConfigExportGetData, ThrowOnError>): RequestResult<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError>({ url: '/api/config/export', ...options });
 
@@ -891,9 +891,8 @@ export const listLandingPoliciesApiConfigLandingPoliciesGet = <ThrowOnError exte
 /**
  * Get Schema
  *
- * The JSON Schema of a record kind's document entry at `version` — 2, the default, or 3, which adds
- * `credentials` and names a credential on `work-sources` and `repositories`; 404 for a kind with none at that
- * version, and 422 `config_version_retired` for any other version.
+ * The JSON Schema of a record kind's version-3 document entry; 404 for a kind with none, and 422
+ * `config_version_retired` for any other `version`.
  */
 export const getSchemaApiConfigSchemaKindGet = <ThrowOnError extends boolean = false>(options: Options<GetSchemaApiConfigSchemaKindGetData, ThrowOnError>): RequestResult<GetSchemaApiConfigSchemaKindGetResponses, GetSchemaApiConfigSchemaKindGetErrors, ThrowOnError> => (options.client ?? client).get<GetSchemaApiConfigSchemaKindGetResponses, GetSchemaApiConfigSchemaKindGetErrors, ThrowOnError>({ url: '/api/config/schema/{kind}', ...options });
 
@@ -2690,17 +2689,17 @@ export const listRepositoriesApiRepositoriesGet = <ThrowOnError extends boolean 
 /**
  * Create Repository
  *
- * Store a new repository at revision 1 on the forge `forge` names; its `name` is its `slug` when omitted. 422
- * naming the field for a malformed `slug` or `name`, a blank field, or a missing or retired secret, with the code
- * `forge_required` for no `forge`, `forge_unavailable` for an unknown or retired forge, and `field_moved_to_forge`
- * for a `forge_api_url`, which the forge carries — naming that forge where one can be told; 409 for a slug some
- * repository holds or a taken `(forge, owner, repo)`, naming the holder.
+ * Store a new repository at revision 1 on the forge `forge` names, acting with the credential `credential` names;
+ * its `name` is its `slug` when omitted. 422 naming the field for a malformed `slug` or `name`, a blank field, or a
+ * credential whose secret is missing or retired, with the code `forge_required` for no `forge`, `forge_unavailable`
+ * for an unknown or retired forge, and `field_moved_to_forge` for a `forge_api_url`, which the forge carries —
+ * naming that forge where one can be told; 409 for a slug some repository holds or a taken `(forge, owner, repo)`,
+ * naming the holder.
  *
- * The repository acts with the credential `credential` names, or the `github.token` credential reading the
- * deprecated `secret_name` on the forge — created when there is none, and answered with a `Deprecation` header and
- * a `warnings` entry. 422 coded `credential_unavailable` for an unknown or retired credential,
- * `credential_forge_mismatch` for one of another forge, `credential_conflict` for a `secret_name` that is not the
- * credential's secret, and `forge_capability_missing` for a landing policy the credential cannot honour.
+ * 422 on `credential` for a body naming none, and coded `credential_unavailable` for an unknown or retired
+ * credential, `credential_forge_mismatch` for one of another forge, and `forge_capability_missing` for a landing
+ * policy the credential cannot honour; 422 `field_moved_to_credential` for a `secret_name`, which the credential
+ * carries, whether or not `credential` is sent beside it.
  */
 export const createRepositoryApiRepositoriesPost = <ThrowOnError extends boolean = false>(options: Options<CreateRepositoryApiRepositoriesPostData, ThrowOnError>): RequestResult<CreateRepositoryApiRepositoriesPostResponses, CreateRepositoryApiRepositoriesPostErrors, ThrowOnError> => (options.client ?? client).post<CreateRepositoryApiRepositoriesPostResponses, CreateRepositoryApiRepositoriesPostErrors, ThrowOnError>({
     url: '/api/repositories',
@@ -2726,9 +2725,8 @@ export const getRepositoryApiRepositoriesRepositoryGet = <ThrowOnError extends b
  * the repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a
  * slug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`
  * re-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a
- * deprecated `secret_name` other than the repository's resolves as on create. Moving the forge, or changing
- * `secret_name`, of a repository acting with a credential needs a `credential` too: 422 `credential_forge_mismatch` or
- * `credential_conflict` without one.
+ * `secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:
+ * 422 `credential_forge_mismatch` without one.
  */
 export const patchRepositoryApiRepositoriesRepositoryPatch = <ThrowOnError extends boolean = false>(options: Options<PatchRepositoryApiRepositoriesRepositoryPatchData, ThrowOnError>): RequestResult<PatchRepositoryApiRepositoriesRepositoryPatchResponses, PatchRepositoryApiRepositoriesRepositoryPatchErrors, ThrowOnError> => (options.client ?? client).patch<PatchRepositoryApiRepositoriesRepositoryPatchResponses, PatchRepositoryApiRepositoriesRepositoryPatchErrors, ThrowOnError>({
     url: '/api/repositories/{repository}',
@@ -2743,7 +2741,7 @@ export const patchRepositoryApiRepositoriesRepositoryPatch = <ThrowOnError exten
  * Enable Repository
  *
  * Re-enable a retired repository; enabling an active one changes nothing. 404 unknown,
- * 409 for a stale `If-Match`, 422 when its secret has since been retired.
+ * 409 for a stale `If-Match`, 422 when its credential's secret has since been retired.
  */
 export const enableRepositoryApiRepositoriesRepositoryEnablePost = <ThrowOnError extends boolean = false>(options: Options<EnableRepositoryApiRepositoriesRepositoryEnablePostData, ThrowOnError>): RequestResult<EnableRepositoryApiRepositoriesRepositoryEnablePostResponses, EnableRepositoryApiRepositoriesRepositoryEnablePostErrors, ThrowOnError> => (options.client ?? client).post<EnableRepositoryApiRepositoriesRepositoryEnablePostResponses, EnableRepositoryApiRepositoriesRepositoryEnablePostErrors, ThrowOnError>({ url: '/api/repositories/{repository}/enable', ...options });
 
@@ -3470,19 +3468,18 @@ export const listWorkSourcesApiWorkSourcesGet = <ThrowOnError extends boolean = 
 /**
  * Create Work Source
  *
- * Store a new work source at revision 1 on the forge `forge` names; its `name` is its `slug` when omitted. 422
- * naming the field for a malformed `slug` or `name` (`hub` among them, the built-in source's), a bad provider or
- * locator, or a missing or retired secret, with the code `forge_required` for no `forge`, `forge_unavailable` for an
- * unknown or retired forge, `forge_kind_mismatch` for a forge of another kind than the provider, and
- * `field_moved_to_forge` for an `api_base` or `web_base`, which the forge carries — naming that forge where one can
- * be told; 409 for a slug some work source holds or a taken `(provider, locator)`, naming the holder.
+ * Store a new work source at revision 1 on the forge `forge` names, acting with the credential `credential` names;
+ * its `name` is its `slug` when omitted. 422 naming the field for a malformed `slug` or `name` (`hub` among them, the
+ * built-in source's), a bad provider or locator, or a credential whose secret is missing or retired, with the code
+ * `forge_required` for no `forge`, `forge_unavailable` for an unknown or retired forge, `forge_kind_mismatch` for a
+ * forge of another kind than the provider, and `field_moved_to_forge` for an `api_base` or `web_base`, which the
+ * forge carries — naming that forge where one can be told; 409 for a slug some work source holds or a taken
+ * `(provider, locator)`, naming the holder.
  *
- * The source acts with the credential `credential` names, or the `github.token` credential reading the deprecated
- * `secret` on the forge — created when there is none, and answered with a `Deprecation` header and a `warnings`
- * entry; a provider that acts with a credential needs one of them. 422 coded `credential_unavailable` for an unknown
- * or retired credential, `credential_forge_mismatch` for one of another forge, `credential_binding_unsupported` for
- * a binding the provider cannot act with, and `credential_conflict` for a `secret` that is not the credential's
- * secret.
+ * 422 on `credential` for a body naming none, and coded `credential_unavailable` for an unknown or retired
+ * credential, `credential_forge_mismatch` for one of another forge, and `credential_binding_unsupported` for a
+ * binding the provider cannot act with; 422 `field_moved_to_credential` for a `secret`, which the credential
+ * carries, whether or not `credential` is sent beside it.
  */
 export const createWorkSourceApiWorkSourcesPost = <ThrowOnError extends boolean = false>(options: Options<CreateWorkSourceApiWorkSourcesPostData, ThrowOnError>): RequestResult<CreateWorkSourceApiWorkSourcesPostResponses, CreateWorkSourceApiWorkSourcesPostErrors, ThrowOnError> => (options.client ?? client).post<CreateWorkSourceApiWorkSourcesPostResponses, CreateWorkSourceApiWorkSourcesPostErrors, ThrowOnError>({
     url: '/api/work-sources',
@@ -3504,15 +3501,13 @@ export const getWorkSourceApiWorkSourcesSourceGet = <ThrowOnError extends boolea
 /**
  * Patch Work Source
  *
- * Apply only the fields present; an explicit `null` clears `secret`, and `credential` with it, only where the
- * provider needs no credential; on any other provider a `null` `credential` is a 422 naming it. A patch that changes
- * nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404 unknown, 409
- * for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken `(provider,
- * locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge` naming the
- * source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential` at a
- * credential, resolved and refused as on create; a deprecated `secret` other than the source's resolves as on create.
- * Moving the forge, or changing `secret`, of a source acting with a credential needs a `credential` too: 422
- * `credential_forge_mismatch` or `credential_conflict` without one.
+ * Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch
+ * that changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404
+ * unknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken
+ * `(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`
+ * naming the source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential`
+ * at a credential, resolved and refused as on create; a `secret` is refused as on create. Moving the forge of a
+ * source needs a `credential` on the new forge too: 422 `credential_forge_mismatch` without one.
  */
 export const patchWorkSourceApiWorkSourcesSourcePatch = <ThrowOnError extends boolean = false>(options: Options<PatchWorkSourceApiWorkSourcesSourcePatchData, ThrowOnError>): RequestResult<PatchWorkSourceApiWorkSourcesSourcePatchResponses, PatchWorkSourceApiWorkSourcesSourcePatchErrors, ThrowOnError> => (options.client ?? client).patch<PatchWorkSourceApiWorkSourcesSourcePatchResponses, PatchWorkSourceApiWorkSourcesSourcePatchErrors, ThrowOnError>({
     url: '/api/work-sources/{source}',
@@ -3527,7 +3522,7 @@ export const patchWorkSourceApiWorkSourcesSourcePatch = <ThrowOnError extends bo
  * Enable Work Source
  *
  * Re-enable a retired work source; enabling an active one changes nothing. 404 unknown,
- * 409 for `hub` or a stale `If-Match`, 422 when its secret has since been retired.
+ * 409 for `hub` or a stale `If-Match`, 422 when its credential's secret has since been retired.
  */
 export const enableWorkSourceApiWorkSourcesSourceEnablePost = <ThrowOnError extends boolean = false>(options: Options<EnableWorkSourceApiWorkSourcesSourceEnablePostData, ThrowOnError>): RequestResult<EnableWorkSourceApiWorkSourcesSourceEnablePostResponses, EnableWorkSourceApiWorkSourcesSourceEnablePostErrors, ThrowOnError> => (options.client ?? client).post<EnableWorkSourceApiWorkSourcesSourceEnablePostResponses, EnableWorkSourceApiWorkSourcesSourceEnablePostErrors, ThrowOnError>({ url: '/api/work-sources/{source}/enable', ...options });
 

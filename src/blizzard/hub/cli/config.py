@@ -25,7 +25,6 @@ from blizzard.wire.config import (
     ConfigApplyResponse,
     ConfigChangesPage,
     ConfigChangeView,
-    ConfigDocumentV2,
     ConfigDocumentV3,
 )
 from blizzard.wire.problem_reading import ProblemReading
@@ -54,11 +53,8 @@ _KINDS = click.Choice(
 
 CHANGES_PAGE = TypeAdapter(ConfigChangesPage)
 _APPLIED = TypeAdapter(ConfigApplyResponse)
-#: The document model an export decodes against, by the version it asks for.
-_DOCUMENTS: dict[str, TypeAdapter[ConfigDocumentV2 | ConfigDocumentV3]] = {
-    "2": TypeAdapter[ConfigDocumentV2 | ConfigDocumentV3](ConfigDocumentV2),
-    "3": TypeAdapter[ConfigDocumentV2 | ConfigDocumentV3](ConfigDocumentV3),
-}
+#: The document model an export decodes against.
+_DOCUMENT = TypeAdapter(ConfigDocumentV3)
 
 
 class ChangeListing(Listing):
@@ -176,7 +172,7 @@ def config_apply(cli: CliContext, file: Path, dry_run: bool) -> None:
 @click.option(
     "--version",
     type=click.Choice(["1", "2", "3"]),
-    default="2",
+    default="3",
     show_default=True,
     help="Configuration document version to print.",
 )
@@ -191,8 +187,8 @@ def config_apply(cli: CliContext, file: Path, dry_run: bool) -> None:
 def config_export(cli: CliContext, fmt: str, version: str) -> None:
     """Print every active work source, repository and secret name as a document that applies back unchanged.
 
-    Retired records are left out, since applying one would enable it. The hub exports version 2 or 3 — version 3
-    declares credentials, and names the one each work source and repository acts with — and refuses version 1."""
+    Retired records are left out, since applying one would enable it. The hub exports version 3 only, which declares
+    credentials and names the one each work source and repository acts with, and refuses versions 1 and 2."""
     codec = codec_for_path(f"export.{fmt}")
     assert codec is not None
     resp = cli.send("get", "/api/config/export", params={"version": version})
@@ -200,7 +196,7 @@ def config_export(cli: CliContext, fmt: str, version: str) -> None:
     if refusal.type in _REFUSED:
         raise click.ClickException(_refusal(refusal))
     cli.check(resp, "GET /config/export")
-    document, _ = cli.decode(resp, _DOCUMENTS[version], "GET /config/export")
+    document, _ = cli.decode(resp, _DOCUMENT, "GET /config/export")
     click.echo(codec.encode(document).decode("utf-8"), nl=False)
 
 

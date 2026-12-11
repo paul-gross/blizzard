@@ -47,7 +47,6 @@ from blizzard.hub.config import HubConfig
 from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
 from blizzard.hub.domain.cadence.sweep import TenantCadences
-from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
@@ -326,7 +325,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("POST /api/credentials/{credential}/checks", CredentialReadiness),
         ("GET /api/credentials/{credential}", IReadCredentialRepository),
         ("GET /api/repositories/{repository}", IReadRepositoryRecordRepository),
-        ("PATCH /api/repositories/{repository}", EventLogService),
+        ("PATCH /api/repositories/{repository}", ConfigAuthoring),
         ("GET /api/work-sources", IWorkSourceRegistry),
         ("POST /api/work-sources/{source}/items", DefaultGraphService),
         ("DELETE /api/work-sources/{source}/items/{ref}", ChunkFrameLoader),

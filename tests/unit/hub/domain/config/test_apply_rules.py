@@ -48,10 +48,18 @@ _PROJECT = "proj_test"
 _AT = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="alice", door=Door.APPLY, apply_id="apl_X")
 _SOURCE = WorkSourceFields(
-    provider="github", locator="acme/demo", forge_id=ForgeId("frg_github"), annotate=True, secret="gh"
+    provider="github",
+    locator="acme/demo",
+    forge_id=ForgeId("frg_github"),
+    annotate=True,
+    credential_id=CredentialId("cred_gh"),
 )
 _REPO = RepositoryFields(
-    forge_id=ForgeId("frg_github"), owner="acme", repo="demo", base_branch="master", secret_name="gh"
+    forge_id=ForgeId("frg_github"),
+    owner="acme",
+    repo="demo",
+    base_branch="master",
+    credential_id=CredentialId("cred_gh"),
 )
 _ACTIVE_GH = {"gh": RecordState.ACTIVE}
 
@@ -100,7 +108,7 @@ class _WorkSourceStated(TypedDict, total=False):
     provider: str
     locator: str
     annotate: bool
-    secret: str | None
+    credential_id: CredentialId
 
 
 def _declared_source(
@@ -147,7 +155,9 @@ def test_a_missing_record_is_created_at_revision_one_with_the_apply_id() -> None
 
 
 def test_a_record_as_declared_is_unchanged_and_writes_nothing() -> None:
-    declared = _declared_source(**{n: getattr(_SOURCE, n) for n in ("provider", "locator", "annotate", "secret")})
+    declared = _declared_source(
+        **{n: getattr(_SOURCE, n) for n in ("provider", "locator", "annotate", "credential_id")}
+    )
     plan = _plan(ConfigDeclaration(work_sources=(declared,)), _stored(sources=(_source(),)))
     assert plan.writes == ()
     assert [(o.op, o.diff) for o in plan.outcomes] == [(None, ())]

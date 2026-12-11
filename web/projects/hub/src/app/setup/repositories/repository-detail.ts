@@ -103,7 +103,7 @@ export class RepositoryDetail {
   );
   /** The Check action's credential and scope — this record alone, shown to an editor when it names a credential. */
   protected readonly check = computed(() =>
-    credentialCheckTarget(hasPermission(this.meQuery.data(), 'config:edit'), this.repositoryQuery.data()?.credential?.id, {
+    credentialCheckTarget(hasPermission(this.meQuery.data(), 'config:edit'), this.repositoryQuery.data()?.credential.id, {
       field: 'repositories',
       id: this.repositoryQuery.data()?.id,
     }),

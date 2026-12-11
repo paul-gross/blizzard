@@ -31,31 +31,33 @@ class WorkSourceSummary(WireModel):
     forge_id: str | None = None
     forge_slug: str | None = None
     forge_name: str | None = None
-    #: The secret of the credential the source acts with — deprecated; read ``credential_id``.
-    secret: str | None = Field(default=None, json_schema_extra=DEPRECATED_FIELD)
     revision: int | None = None
     created_at: str | None = None
     created_by: str | None = None
     created_by_name: str | None = None
     retired: bool = False
     built_in: bool = False
-    #: The credential the record acts with, by id, slug and name — ``None`` while it names none.
+    #: The credential the record acts with, by id, slug and name — ``None`` on the built-in source.
     credential_id: str | None = None
     credential_slug: str | None = None
     credential_name: str | None = None
-    #: One entry per old field the write leaned on; empty on a read.
-    warnings: list[OldFieldWarning] = []
+    #: Always empty.
+    warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 
 #: The address fields a work source's forge now carries.
 WORK_SOURCE_MOVED_FIELDS = ("api_base", "web_base")
+#: The secret field a work source's credential now carries.
+WORK_SOURCE_CREDENTIAL_FIELDS = ("secret",)
 
 
 class WorkSourceCreateRequest(MovedFieldsRequest):
     """The ``POST /api/work-sources`` body: every field of a work source's document entry, with ``forge`` — a forge's id
-    or slug — naming the forge it is on. A body naming no forge is refused."""
+    or slug — naming the forge it is on, and ``credential`` the credential it acts with. A body naming no forge or no
+    credential is refused."""
 
     moved_fields = WORK_SOURCE_MOVED_FIELDS
+    credential_fields = WORK_SOURCE_CREDENTIAL_FIELDS
 
     slug: str
     name: str | None = None
@@ -63,20 +65,17 @@ class WorkSourceCreateRequest(MovedFieldsRequest):
     locator: str
     forge: str | None = None
     annotate: bool = False
-    #: The credential the source acts with, by id or slug — this or ``secret`` is needed for a provider that acts
-    #: with one.
+    #: The credential the source acts with, by id or slug.
     credential: str | None = None
-    #: Deprecated: a secret, resolved to the ``github.token`` credential reading it on the forge — send
-    #: ``credential``.
-    secret: str | None = Field(default=None, json_schema_extra=DEPRECATED_FIELD)
 
 
 class WorkSourcePatchRequest(MovedFieldsRequest):
     """A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
-    field but ``secret``, which it clears. ``forge`` re-points the source at a forge by id or slug. A slug that changes
-    keeps resolving to the source until another claims it."""
+    field. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source
+    until another claims it."""
 
     moved_fields = WORK_SOURCE_MOVED_FIELDS
+    credential_fields = WORK_SOURCE_CREDENTIAL_FIELDS
 
     slug: str | None = None
     name: str | None = None
@@ -84,11 +83,9 @@ class WorkSourcePatchRequest(MovedFieldsRequest):
     locator: str | None = None
     forge: str | None = None
     annotate: bool | None = None
-    #: Re-points the source at a credential, by id or slug; an explicit ``null`` clears it only on a provider that
-    #: needs none, and is refused on any other.
+    #: Re-points the source at a credential, by id or slug; an explicit ``null`` is refused, since a source needs a
+    #: credential.
     credential: str | None = None
-    #: Deprecated: a secret, resolved as on create — send ``credential``.
-    secret: str | None = Field(default=None, json_schema_extra=DEPRECATED_FIELD)
 
 
 class WorkSourcesListView(WireModel):

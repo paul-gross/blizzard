@@ -16,6 +16,7 @@ from blizzard.foundation.secrets.sealing import IResealSecretRepository, IRotata
 from blizzard.hub.config import ConfigError, HubConfig, StoreUrl
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.carry_over import ExistingConfig, ImportResult, IReadConfigImports
+from blizzard.hub.domain.config.credentials import IReadCredentialRepository
 from blizzard.hub.domain.config.forge_check import ForgeCheck
 from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys
@@ -43,6 +44,7 @@ class ImportTenants:
     work_sources: Callable[[TenantId], IReadWorkSourceRepository]
     repositories: Callable[[TenantId], IReadRepositoryRecordRepository]
     forges: Callable[[TenantId], IReadForgeRepository]
+    credentials: Callable[[TenantId], IReadCredentialRepository]
     projects: Callable[[TenantId], IReadProjectRepository]
 
 
@@ -83,11 +85,14 @@ class LegacyImport:
         into = legacy_import_tenant(tenants.open_tenants(), named=tenant)
         authoring = tenants.authoring(into)
         imports = tenants.imports(into)
+        credentials = tenants.credentials(into)
         existing = ExistingConfig(
             secrets=frozenset(secret.name for secret in tenants.secrets(into).list_all()),
             work_sources=tuple(tenants.work_sources(into).list_all(include_retired=True)),
             repositories=tuple(tenants.repositories(into).list_all(include_retired=True)),
             forges=tuple(tenants.forges(into).list_all(include_retired=True)),
+            credentials=tuple(credentials.list_all(include_retired=True)),
+            credential_slugs=credentials.held_slugs(),
         )
         return authoring.import_legacy(
             self._legacy,
