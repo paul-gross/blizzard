@@ -192,7 +192,7 @@ test('test_fill_absorbs_a_dependency_denial_then_claims_once_it_clears', async (
 });
 
 for (const legacy of [false, true]) {
-  test(`test_claim_refusal_does_not_create_a_lease_and_recovers[${legacy ? 'legacy' : 'problem'}]`, async ({ mockHub, runnerHost }) => {
+  test(`test_claim_refusal_does_not_create_a_lease_and_recovers[${legacy ? 'untyped' : 'problem'}]`, async ({ mockHub, runnerHost }) => {
     const chunkId = await seed(mockHub);
     await mockHub.levers.arm('claim_runner_retired', { chunk_id: chunkId });
     if (legacy) await mockHub.levers.arm('legacy_claim_refusals', { chunk_id: chunkId });
@@ -204,8 +204,15 @@ for (const legacy of [false, true]) {
     );
     expect(await chunkStatus(mockHub, runnerHost, chunkId)).toBe('ready');
     expect((await runnerHost.runners[RUNNER]!.leases()).body.items.filter((lease) => lease.chunk_id === chunkId)).toEqual([]);
+    if (legacy) {
+      expect(runnerHost.log()).not.toContain('the hub refused this runner');
+      expect(runnerHost.log().split('\n').some((line) => line.includes('"operation": "POST /fleet/routes"') && line.includes('"status": 403') && line.includes('"event": "hub call failed"'))).toBe(true);
+    } else {
+      expect(runnerHost.log()).toContain('the hub refused this runner');
+    }
 
     await mockHub.levers.clear('claim_runner_retired', chunkId);
+    if (legacy) await mockHub.levers.clear('legacy_claim_refusals', chunkId);
     await stepUntil(runnerHost, () => chunkStatus(mockHub, runnerHost, chunkId), (status) => status === 'done');
     expect((await soleLease(runnerHost, chunkId)).state).toBe('closed');
   });

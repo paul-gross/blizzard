@@ -91,7 +91,7 @@ def test_an_added_tenant_leaves_a_headerless_call_naming_no_tenant(tmp_path: Pat
     response = hub.client.get("/api/runners")
 
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "tenant_required"
+    assert response.json()["type"] == "urn:blizzard:problem:tenant-required"
 
 
 def test_a_closed_tenant_is_recorded_under_its_name_and_refuses_its_scoped_writes(tmp_path: Path) -> None:

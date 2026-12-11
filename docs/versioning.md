@@ -250,6 +250,11 @@ suffix when checking against `pyproject.toml`, while the release wheel stamps th
 wheels and images target the *next* minor as `X.(Y+1).0.dev<run>+g<sha>`; while the window sets `opening = "X"`, they
 target the open major as `X.0.0.dev<run>+g<sha>`.
 
+An editable source install reports the explicit `_EDITABLE_VERSION` in `src/blizzard/__init__.py` instead of the
+distribution metadata's last-cut version. After cutting a release branch, advance the marker on `master` to the next
+train; the release branch keeps its own train. This affects source installs only: a wheel always reports its stamped
+distribution version. The marker is independent of the compatibility window's floor.
+
 Release notes are assembled from the tag's `changes/<X.Y.Z>/` notes and the Conventional Commits since the previous tag
 by [`blizzard-change-notes render`](../changes/README.md#cutting-and-rendering). A line-opening release leads with
 **Upgrading to <line>**: promised deprecations, their retiring removals and upgrade instructions, then unrelated

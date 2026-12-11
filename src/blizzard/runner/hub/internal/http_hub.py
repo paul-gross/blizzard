@@ -293,6 +293,8 @@ class HttpHubClient:
             resp = self._client.post(f"{_FLEET_API}/routes", json=body)
         except httpx2.HTTPError as exc:
             raise self._wrap(exc, "POST /fleet/routes") from exc
+        if resp.is_server_error:
+            self._raise_for_status(resp, "POST /fleet/routes")
         if not resp.is_success:
             refusal = as_table(_payload(resp))
             if refusal is not None:

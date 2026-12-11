@@ -1,6 +1,6 @@
 import { expect, runnerTest as test, stepUntil } from '../../harness/fixtures';
 
-test('a legacy identity refusal halts the runner until its credential is rotated', async ({ mockHub, runnerHosts }) => {
+test('an untyped identity failure is retried, then a typed refusal halts until credential rotation', async ({ mockHub, runnerHosts }) => {
   const host = await runnerHosts.create({ runnerStarted: false });
   const runner = host.runners['runner-local']!;
   await mockHub.seed.revokeRunnerToken(runner.id);
@@ -8,9 +8,12 @@ test('a legacy identity refusal halts the runner until its credential is rotated
 
   await host.restart();
   await host.step();
+  expect(host.log().split('\n').some((line) => line.includes('"operation": "GET /api/fleet/identity"') && line.includes('"status": 401') && line.includes('"event": "hub call failed"'))).toBe(true);
+  expect((await runner.status()).body.identity?.state).not.toBe('refused');
+  expect((await mockHub.levers.list()).body.active.some((lever) => lever.kind === 'legacy_identity_refusals')).toBe(false);
+  await host.step();
   expect((await runner.status()).body.identity?.state).toBe('refused');
   expect((await host.api.runners()).body.items.find((item) => item.runner_id === runner.id)).toMatchObject({ state: 'halted', served: true });
-  expect((await mockHub.levers.list()).body.active.some((lever) => lever.kind === 'legacy_identity_refusals')).toBe(false);
 
   const chunkId = (await mockHub.seed.chunk({ entry: 'build', nodes: {
     build: { executor: 'runner', prompt: "print('worked')\n", judged_by: 'worker', judgement_prompt: "verdict('pass', 'done')\n", choices: [{ name: 'pass', to: 'done' }] },

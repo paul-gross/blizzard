@@ -94,7 +94,8 @@ def test_an_entry_that_cannot_mean_anything_is_refused_at_its_field(hub: HubHarn
     resp = _apply(hub, {"cadences": [{"slug": "evening", "schedule": {"cron": "0 0 * * * *", "zone": "UTC"}}]})
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"] == ["body", "cadences", 0, "schedule.cron"]
+    assert resp.json()["type"] == CONFIG_DOCUMENT_INVALID
+    assert resp.json()["errors"][0]["loc"] == ["body", "cadences", 0, "schedule.cron"]
     assert _cadences(hub) == []
 
 
@@ -110,9 +111,9 @@ def test_an_unknown_anchor_is_refused_at_its_entry_and_nothing_applies(hub: HubH
     )
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"] == ["body", "cadences", 1, "anchor"]
+    assert resp.json()["errors"][0]["loc"] == ["body", "cadences", 1, "anchor"]
     assert resp.json()["type"] == CONFIG_DOCUMENT_INVALID
-    assert resp.json()["detail"][0]["type"] == "enum"
+    assert resp.json()["errors"][0]["type"] == "enum"
     assert _cadences(hub) == []
 
 

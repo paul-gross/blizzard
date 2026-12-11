@@ -104,7 +104,8 @@ def test_a_malformed_slug_or_name_answers_422_naming_the_field(
     response = hub.client.post("/api/projects", json=body)
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["loc"] == ["body", field]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert response.json()["errors"][0]["loc"] == ["body", field]
     assert [project["slug"] for project in _ok(hub.client.get("/api/projects"))["projects"]] == ["default"]
 
 
@@ -174,7 +175,8 @@ def test_an_explicit_null_answers_422_naming_the_field(hub: HubHarness, field: s
     response = hub.client.patch("/api/projects/widgets", json={field: None})
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["loc"] == ["body", field]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert response.json()["errors"][0]["loc"] == ["body", field]
 
 
 def test_a_slug_another_project_holds_answers_409_on_a_patch(hub: HubHarness) -> None:
@@ -540,7 +542,8 @@ def test_a_color_outside_the_palette_answers_422_on_color_listing_the_palette(hu
         response = hub.client.patch("/api/projects/widgets", json={"color": "mauve"})
 
     assert response.status_code == 422, response.text
-    detail = response.json()["detail"][0]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    detail = response.json()["errors"][0]
     assert detail["loc"] == ["body", "color"]
     assert all(name in detail["msg"] for name in ("red", "orange", "amber", "lime", "green", "teal", "slate"))
 
@@ -566,7 +569,8 @@ def test_a_malformed_hex_color_answers_422_on_color_naming_both_forms(hub: HubHa
         response = hub.client.patch("/api/projects/widgets", json={"color": raw})
 
     assert response.status_code == 422, response.text
-    detail = response.json()["detail"][0]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    detail = response.json()["errors"][0]
     assert detail["loc"] == ["body", "color"]
     assert "teal" in detail["msg"] and "#rrggbb" in detail["msg"]
 
@@ -577,4 +581,5 @@ def test_an_explicit_null_color_answers_422(hub: HubHarness) -> None:
     response = hub.client.patch("/api/projects/widgets", json={"color": None})
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "color"]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert response.json()["errors"][0]["loc"] == ["body", "color"]

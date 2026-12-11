@@ -72,7 +72,7 @@ def test_several_memberships_and_no_header_answer_409_tenant_required(tmp_path: 
     resp = hub.client.get("/api/chunks", headers=cookie)
 
     assert resp.status_code == 409
-    assert resp.json()["detail"]["code"] == "tenant_required"
+    assert resp.json()["type"] == "urn:blizzard:problem:tenant-required"
 
 
 def test_the_header_picks_among_memberships_and_serves_only_that_tenant(tmp_path: Path) -> None:

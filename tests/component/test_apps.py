@@ -6,7 +6,6 @@ serves the embedded frontend placeholder at ``/`` through the SPA mount seam.
 
 from __future__ import annotations
 
-import importlib.metadata
 import os
 import subprocess
 import sys
@@ -15,6 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from blizzard import __version__
 from blizzard.foundation.web import Frontend
 from tests.support.daemons import Daemon
 
@@ -39,13 +39,12 @@ def test_health_endpoint_on_a_store_wired_host(daemon: Daemon, tmp_path: Path) -
     assert response.json()["service"] == f"blizzard-{daemon.name}"
 
 
-def test_health_reports_the_installed_version_not_a_literal(daemon: Daemon) -> None:
-    """``/api/health`` reports ``importlib.metadata.version("blizzard")``, and the
-    OpenAPI document's version must agree with it."""
+def test_health_reports_the_running_version(daemon: Daemon) -> None:
+    """The OpenAPI document and health report the running daemon's version."""
     app = daemon.build_app()
     with TestClient(app) as client:
         body = client.get("/api/health").json()
-    assert body["version"] == importlib.metadata.version("blizzard")
+    assert body["version"] == __version__
     assert app.version == body["version"], "the OpenAPI document and /api/health must agree"
 
 

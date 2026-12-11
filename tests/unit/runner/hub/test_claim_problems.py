@@ -63,6 +63,13 @@ def test_untyped_unknown_and_malformed_are_failures(body: object) -> None:
         claim(body)
 
 
+@pytest.mark.parametrize("status", [500, 503])
+@pytest.mark.parametrize("body", [problem(route.CLAIM_CONFLICT), problem(route.CLAIM_TERMINAL)])
+def test_server_errors_remain_ambiguous_even_with_claim_problem_bodies(status: int, body: object) -> None:
+    with pytest.raises(HubClientError, match=str(status)):
+        claim(body, status=status)
+
+
 def test_canonical_denials_reach_lifecycle_with_diagnostics() -> None:
     terminal = claim(problem(route.CLAIM_NOT_READY, chunk_status="not_ready"))
     assert claim_verdict(terminal) is ClaimVerdict.NOT_CLAIMABLE

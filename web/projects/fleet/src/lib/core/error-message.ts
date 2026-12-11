@@ -1,29 +1,19 @@
+import { readValidationDiagnostics, validationDiagnostics, type ValidationDiagnostic } from './validation.translate';
+
 /** Whether `value` reads as a refusal body: an object, whose members are all optional because a hub
  * before problem details sends only `detail`. */
 function isProblem(value: unknown): value is { detail?: unknown; title?: unknown; type?: unknown; projects?: unknown; errors?: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isValidationEntry(
-  entry: unknown,
-): entry is { loc?: unknown; msg: string } {
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    'msg' in entry &&
-    typeof entry.msg === 'string'
-  );
-}
-
 /** FastAPI's list-shaped 422 `detail` as one message per entry, each named by the field
  * its `loc` points at (the leading `body`/`query` segment dropped), or `null` when
  * `detail` isn't that shape. */
-function validationMessage(detail: unknown): string | null {
-  if (!Array.isArray(detail) || detail.length === 0) return null;
+function validationMessage(entries: ValidationDiagnostic[] | null): string | null {
+  if (entries === null) return null;
   const messages: string[] = [];
-  for (const entry of detail) {
-    if (!isValidationEntry(entry)) return null;
-    const loc = (Array.isArray(entry.loc) ? entry.loc : []).filter(
+  for (const entry of entries) {
+    const loc = entry.loc.filter(
       (segment, index) =>
         !(
           index === 0 &&
@@ -91,16 +81,15 @@ export function problemType(error: unknown): string | undefined {
  * one owner of that read. */
 export function errorMessage(error: unknown, fallback: string): string {
   if (!isProblem(error)) return fallback;
-  const { detail, title, type, projects, errors } = error;
-  if (type === 'urn:blizzard:problem:config-field-invalid') {
-    const validation = validationMessage(errors);
-    if (validation !== null) return validation;
-  }
+  const { detail, title, type, projects } = error;
+  const diagnostics = validationDiagnostics(error);
+  const validation = validationMessage(diagnostics.entries);
+  if (validation !== null) return validation;
   if (typeof detail === 'string') {
     const named = type === 'urn:blizzard:problem:project-required' ? projectNames(projects) : [];
     return named.length > 0 ? `${detail} Projects: ${named.join(', ')}.` : detail;
   }
-  const fromDetail = validationMessage(detail) ?? refusalMessage(detail);
+  const fromDetail = (diagnostics.fromExtension ? validationMessage(readValidationDiagnostics(detail)) : null) ?? refusalMessage(detail);
   if (fromDetail !== null) return fromDetail;
   return typeof title === 'string' && title !== '' ? title : fallback;
 }

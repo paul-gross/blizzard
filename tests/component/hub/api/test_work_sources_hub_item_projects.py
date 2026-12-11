@@ -89,8 +89,8 @@ def test_an_operator_create_naming_no_project_in_a_two_project_tenant_is_project
     status, body = _create_item(hub)
 
     assert status == 422
-    assert body["detail"]["code"] == "project_required"
-    assert sorted(p["slug"] for p in body["detail"]["projects"]) == ["default", "second"]
+    assert body["type"] == "urn:blizzard:problem:project-required"
+    assert sorted(p["slug"] for p in body["projects"]) == ["default", "second"]
     with hub.engine.connect() as conn:
         items = sa.select(sa.func.count()).select_from(s.work_items)
         assert conn.execute(items.where(s.work_items.c.tenant_id == default_tenant(hub.engine))).scalar_one() == 0
@@ -102,7 +102,7 @@ def test_an_operator_create_naming_an_unknown_project_is_422(tmp_path: Path) -> 
     status, body = _create_item(hub, project="nowhere")
 
     assert status == 422
-    assert body["detail"][0]["loc"] == ["query", "project"]
+    assert body == {"detail": "unknown project 'nowhere'"}
 
 
 def test_a_routine_run_mints_into_the_routines_project_though_the_tenant_holds_two(tmp_path: Path) -> None:
