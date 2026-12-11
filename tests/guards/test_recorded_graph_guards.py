@@ -1,7 +1,8 @@
 """The container-only gates over every recorded graph (``bzh:dependency-injection``): no provider takes a service bag, a
 locator or a lifecycle owner; every parameter is a registered key or classified; no source hand-builds what a graph
-owns; no adapter is built twice in one graph; the edge registrar registers only edge providers; and an area's own edit
-keeps its graph through an unchanged root passing every gate. Each gate fails its planted case."""
+owns; no adapter is built twice in one graph; the edge registrar defines no provider and registers only edge
+providers; and an area's own edit keeps its graph through an unchanged root passing every gate. Each gate fails its
+planted case."""
 
 from __future__ import annotations
 
@@ -302,6 +303,32 @@ def test_the_construction_gate_fails_a_planted_hand_built_owned_class(tmp_path: 
     assert unregistered_constructions(root, _owned, classes={Path("hub/planted.py"): EndState.BORROWED_VALUE}) == []
 
 
+def test_the_construction_gate_fails_a_class_registered_under_a_generic_key_built_outside_its_provider(
+    tmp_path: Path, _owned: OwnedClasses
+) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "hub/planted.py": (
+                "from blizzard.runner.hosting.reconcile import HostRunnerSet, HostRunnerReconcile\n"
+                "def build(roster, a, b, c):\n"
+                "    HostRunnerSet(roster)\n"
+                "    return HostRunnerSet[a, b, c](roster)\n"
+            ),
+            "runner/composition.py": (
+                "from blizzard.runner.hosting.reconcile import HostRunnerReconcile\n"
+                "def runner_reconcile(roster):\n"
+                "    return HostRunnerReconcile(roster)\n"
+            ),
+        },
+    )
+
+    assert unregistered_constructions(root, _owned) == [
+        "hub/planted.py:3: constructs blizzard.runner.hosting.reconcile.HostRunnerSet",
+        "hub/planted.py:4: constructs blizzard.runner.hosting.reconcile.HostRunnerSet",
+    ]
+
+
 @_EACH_GRAPH
 def test_no_graph_builds_one_adapter_twice(graph: RecordedGraph) -> None:
     assert adapter_instance_violations(graph.record()) == []
@@ -345,13 +372,37 @@ def test_the_edge_gate_fails_a_planted_single_area_service_in_the_edge_registrar
     registry = edge_registrar_graph()
     registry.service(LeaseLivenessService, lifetime=Lifetime.RUNNER)
 
-    assert edge_admission_violations(registry) == ["LeaseLivenessService reads and builds only the leases area's"]
+    assert edge_admission_violations(registry) == [
+        "LeaseLivenessService is defined in blizzard.runner.leases.liveness, outside the provider homes",
+        "LeaseLivenessService reads and builds only the leases area's",
+    ]
+
+
+def _planted_provider() -> object:
+    return object()
+
+
+def _planted_no_parameter_provider() -> object:
+    return object()
+
+
+def test_the_edge_gate_fails_a_planted_provider_defined_in_the_edge_registrar() -> None:
+    registry = edge_registrar_graph()
+    registry.factory(_planted_provider, lifetime=Lifetime.PROCESS)
+    registry.factory(_planted_no_parameter_provider, lifetime=Lifetime.PROCESS)
+
+    home = "outside the provider homes"
+    assert edge_admission_violations(registry) == [
+        f"_planted_provider is defined in {__name__}, {home}",
+        f"_planted_no_parameter_provider is defined in {__name__}, {home}",
+    ]
 
 
 def test_the_edge_gate_fails_a_planted_single_area_unsupplied_declaration_in_the_edge_registrar() -> None:
     registry = edge_registrar_graph()
     registry.factory(unsupplied(LeaseLivenessService, label="lease liveness"), lifetime=Lifetime.RUNNER)
 
+    # An ``unsupplied`` declaration builds nothing, so its home is not judged.
     assert edge_admission_violations(registry) == [
         "unsupplied_LeaseLivenessService reads and builds only the leases area's"
     ]

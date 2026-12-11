@@ -14,8 +14,8 @@ from blizzard.runner.hosting.ports import (
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import (
-    HostRunnerRoster,
     HostRunnerSet,
+    HostRunnerSets,
     RunnerStartFailures,
 )
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices, hub_noticed_retirement
@@ -48,6 +48,7 @@ def register_host_infrastructure(registry: Registry, *, store_hosts: bool) -> No
     registered ``RunnerStartFailures`` where ``store_hosts``."""
     registry.service(RetirementNotices, lifetime=Lifetime.PROCESS)
     failures = registry.service(RunnerStartFailures, lifetime=Lifetime.PROCESS)
+    registry.service(HostRunnerSets, lifetime=Lifetime.PROCESS)
     registry.factory(host_runner_set, lifetime=Lifetime.PROCESS)
     registry.optional(port(RunnerStartFailures), failures if store_hosts else None, lifetime=Lifetime.PROCESS)
 
@@ -71,6 +72,6 @@ def register_store_free(registry: Registry) -> None:
     registry.optional(port(IReadHostedRunnerRepository), None, lifetime=Lifetime.PROCESS)
 
 
-def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any, Any]:
-    """The host's live runner set over its roster — the set the first root attached to the host scope binds."""
-    return HostRunnerSet(roster)
+def host_runner_set(sets: HostRunnerSets) -> HostRunnerSet[Any, Any, Any]:
+    """The host's live runner set, opened by its factory — the set the first root attached to the host scope binds."""
+    return sets.open()

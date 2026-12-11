@@ -112,6 +112,7 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
 from blizzard.runner.host_layout import (
     HostLayout,
 )
+from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     credential_renewal_pass,
@@ -124,13 +125,16 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosted_runner_service import hosted_runner_service
 from blizzard.runner.hosting.model import HaltedRunner, RunnerProcess
 from blizzard.runner.hosting.ports import (
+    IHostedRunnerSource,
     IHostRunnerHub,
+    IReadHostedRunnerRepository,
     IReadRunnerNames,
     IRunnerAdmissions,
     IRunnerChildren,
     IWriteHostedRunnerRepository,
 )
-from blizzard.runner.hosting.reconcile import HostRunnerRoster, HostRunnerSet
+from blizzard.runner.hosting.reconcile import HostRunnerReconcile, HostRunnerRoster, HostRunnerSet, RunnerStartFailures
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -162,6 +166,7 @@ from blizzard.runner.hub.internal.http_hub import (
 from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
+    IWriteHubTokenRepository,
     RunnerHubTokenSource,
     StoredToken,
     StoredTokenState,
@@ -189,6 +194,7 @@ from blizzard.runner.lifecycle.judgement.internal.elicitation_files import Elici
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.process.child_env import IToolProfile, ToolProfileHolder
@@ -207,6 +213,7 @@ from blizzard.runner.settings.ports import (
 )
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.stores import (
     IHeldSettingsRecords,
@@ -1582,3 +1589,41 @@ def runner_settings_authoring(
     if reader is None:
         return None
     return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY)
+
+
+def runner_reconcile(
+    roster: IReadHostedRunnerRepository,
+    tokens: IWriteHubTokenRepository,
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    runners: HostRunnerSet[Any, Any, Any],
+    source: IHostedRunnerSource[BuiltRunner],
+    failures: RunnerStartFailures,
+) -> HostRunnerReconcile[Any, Any, Any]:
+    def report() -> None:
+        # The tick in force is read at each report: the host holds its own only after this reconcile may be built.
+        tick_in_force.current().report()
+
+    return HostRunnerReconcile(roster, tokens, report, runners, source, failures)
+
+
+def registered_host_pass_stepper(
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    clock: IClock,
+    settings: HostSettingsInForce | None,
+    records: HostRecordsReconcile | None,
+    retirements: RetirementNotices,
+    reconcile: HostRunnerReconcile[Any, Any, Any] | None,
+) -> HostPassStepper:
+    return host_pass_stepper(
+        tick_in_force,
+        clock=clock,
+        settings=settings,
+        records=records,
+        retirements=retirements,
+        reconcile=reconcile.run if reconcile is not None else None,
+    )
+
+
+def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
+    """The runner a child's stores are bound to: its hosted row's id, never the host file's."""
+    return RunnerStoreBinding(built.id)

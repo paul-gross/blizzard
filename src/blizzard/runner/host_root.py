@@ -67,6 +67,7 @@ from blizzard.runner.hosting.ports import (
 from blizzard.runner.hosting.reconcile import (
     HostRunnerRoster,
     HostRunnerSet,
+    HostRunnerSets,
 )
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
@@ -545,7 +546,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         attachments.attach(host)
         runners = cast(
             "HostRunnerSet[BuiltRunner, W, R]",
-            HostRunnerSet(owner.resolver.get(HostRunnerRoster))
+            owner.resolver.get(HostRunnerSets).open()
             if already_attached
             else owner.resolver.get(HostRunnerSet[Any, Any, Any]),
         )

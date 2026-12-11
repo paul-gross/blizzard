@@ -9,6 +9,7 @@ import threading
 import weakref
 from collections.abc import Callable, Collection, Generator, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.registry.scopes import OwnedChild
@@ -646,6 +647,17 @@ class HostRunnerSet[B: StartableRunner, W: IWiredRunner, R: IRunnerResume]:
                 self._condition.notify_all()
         if failure is not None:
             raise failure
+
+
+class HostRunnerSets:
+    """The host's factory of live runner sets over its roster: each attached root opens its own, every one over the
+    one roster."""
+
+    def __init__(self, roster: HostRunnerRoster) -> None:
+        self._roster = roster
+
+    def open(self) -> HostRunnerSet[Any, Any, Any]:
+        return HostRunnerSet(self._roster)
 
 
 def close_after(close: Callable[[], None], failure: BaseException) -> None:
