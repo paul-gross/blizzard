@@ -191,12 +191,12 @@ When no commits are declared, delivery completes with "no code to land" without 
 contains a declared commit and the branch head is safe, the repository resolves without opening a PR. A declaration at
 the repository's base branch has no head to check: the base holding the declared commit is enough, whatever has landed
 on it since, and a base that does not hold it is not no code. The same proof is checked after a refused open. This
-resolution is bound to its record, base, branch and submitted commit, so a later changed declaration is reconsidered.
-A `fast-forward` repository whose base already holds the work resolves this way
-too. A `park` repository applies the proof to fresh work only when its forge offers ref reads and comparison; otherwise
-it opens its pull request and waits as usual. It does not create a `merged/<repo>` revision or a repository landing:
-only an actual merge does. Mixed chunks record landings only for the repositories that merged. Work items close when the
-chunk reaches `done`, including when nothing merged.
+resolution is bound to its record, base, branch and submitted commit, so a later changed declaration is reconsidered. A
+`fast-forward` repository whose base already holds the work resolves this way too. A `park` repository applies the proof
+to fresh work only when its forge offers ref reads and comparison; otherwise it opens its pull request and waits as
+usual. It does not create a `merged/<repo>` revision or a repository landing: only an actual merge does. Mixed chunks
+record landings only for the repositories that merged. Work items close when the chunk reaches `done`, including when
+nothing merged.
 
 A forge that lacks an operation the action needs refuses the step too, escalating the chunk with
 `forge-capability-missing`, whether the operation is required up front or found needed during the pass
