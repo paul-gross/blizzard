@@ -35,8 +35,10 @@ from tests.support.land_action_doubles import (
 )
 
 
-def parked_visit(repos: tuple[str, ...] = (_WIDGET,), *, park_index: int = 0) -> Visit:
-    visit = _visit(repos)
+def parked_visit(
+    repos: tuple[str, ...] = (_WIDGET,), *, park_index: int = 0, branches: dict[str, str] | None = None
+) -> Visit:
+    visit = _visit(repos, branches=branches)
     targets = tuple(
         replace(t, landing_policy=LandingPolicy.PARK) if i == park_index else t
         for i, t in enumerate(visit.resolution.targets)
@@ -579,3 +581,18 @@ def test_park_does_not_treat_contained_work_under_a_foreign_head_as_no_code():
     answer, sink = _land(forge, parked_visit())
     assert answer.choice == "awaiting-merge"
     assert not any(name.startswith("no-code/") for name in sink.markers())
+
+
+def test_park_resolves_a_declaration_at_a_base_that_moved_on_as_no_code():
+    forge = _forge()
+    state = forge.repo(_WIDGET)
+    state.heads["main"] = "moved"
+    state.compares[("main", _SUBMITTED)] = comparison(ComparisonStatus.BEHIND)
+    state.compares[(_SUBMITTED, "moved")] = comparison(
+        ComparisonStatus.AHEAD, commits=(CommitSummary("moved", (_SUBMITTED,)),)
+    )
+    visit = parked_visit(branches={_WIDGET: "main"})
+    answer, sink = _land(forge, visit)
+    assert answer.choice == "landed"
+    assert sum(name.startswith("no-code/") for name in sink.markers()) == 1
+    assert forge.named("open_change") == []
