@@ -589,10 +589,8 @@ class ConfigApplication:
         :class:`ConfigFieldError` on its forge or credential is refused at the entry: a create naming no credential
         among them."""
 
-        def acting(
-            section: str, index: int, credential: str | UnsetType, *, creating: bool
-        ) -> tuple[CredentialId, str] | None:
-            """The credential an entry acts with and its secret; ``None`` leaves the stored record's."""
+        def acting(section: str, index: int, credential: str | UnsetType, *, creating: bool) -> CredentialId | None:
+            """The credential an entry acts with; ``None`` leaves the stored record's."""
             choice = (
                 CredentialChoice()
                 if isinstance(credential, UnsetType)
@@ -602,7 +600,7 @@ class ConfigApplication:
                 use = decide_credential(choice, creating=creating)
             except ConfigFieldError as exc:
                 raise ApplyEntryRefused(section, index, exc) from exc
-            return None if use is None else (use.credential_id, use.fields.secret_name)
+            return None if use is None else use.credential_id
 
         def resolved(choice: ForgeChoice, provider: str | None, current: ForgeId | None) -> ConfiguredForge | None:
             return resolve_forge(
@@ -628,13 +626,15 @@ class ConfigApplication:
                 raise ApplyEntryRefused(WORK_SOURCES_SECTION, index, exc) from exc
             forge_id = current if forge is None else forge.forge_id
             assert forge_id is not None
-            fields = entry.draft.on(forge_id)
             edit = entry.edit if forge is None else replace(entry.edit, forge_id=forge_id)
-            held_credential = acting(WORK_SOURCES_SECTION, index, entry.credential, creating=stored is None)
-            if held_credential is not None:
-                credential_id, secret = held_credential
-                fields = entry.draft.on(forge_id, credential_id=credential_id, secret=secret)
-                edit = replace(edit, credential_id=credential_id, secret=secret)
+            credential_id = acting(WORK_SOURCES_SECTION, index, entry.credential, creating=stored is None)
+            if credential_id is not None:
+                edit = replace(edit, credential_id=credential_id)
+            else:
+                # An edit naming no credential keeps the stored record's; a create always names one.
+                assert stored is not None
+                credential_id = stored.fields.credential_id
+            fields = entry.draft.on(forge_id, credential_id=credential_id)
             work_sources.append(
                 WorkSourceDeclaration(
                     slug=entry.slug,
@@ -654,13 +654,14 @@ class ConfigApplication:
                 raise ApplyEntryRefused(REPOSITORIES_SECTION, index, exc) from exc
             forge_id = current if forge is None else forge.forge_id
             assert forge_id is not None
-            repo_fields = repo.draft.on(forge_id)
             repo_edit = repo.edit if forge is None else replace(repo.edit, forge_id=forge_id)
-            held_credential = acting(REPOSITORIES_SECTION, index, repo.credential, creating=stored_repo is None)
-            if held_credential is not None:
-                credential_id, secret_name = held_credential
-                repo_fields = repo.draft.on(forge_id, credential_id=credential_id, secret_name=secret_name)
-                repo_edit = replace(repo_edit, credential_id=credential_id, secret_name=secret_name)
+            credential_id = acting(REPOSITORIES_SECTION, index, repo.credential, creating=stored_repo is None)
+            if credential_id is not None:
+                repo_edit = replace(repo_edit, credential_id=credential_id)
+            else:
+                assert stored_repo is not None
+                credential_id = stored_repo.fields.credential_id
+            repo_fields = repo.draft.on(forge_id, credential_id=credential_id)
             repositories.append(
                 RepositoryDeclaration(
                     slug=repo.slug,

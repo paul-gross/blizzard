@@ -24,6 +24,7 @@ from blizzard.hub.domain.cadence.mint import mint_lock_keys
 from blizzard.hub.domain.chunk.model import WorkRef, work_item_lock
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
+from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
 from blizzard.hub.domain.config.forges import ForgeId, forge_lock
 from blizzard.hub.domain.config.secrets import secret_lock
 from blizzard.hub.domain.garden.findings.model import finding_lock
@@ -104,14 +105,19 @@ _ENABLE: _LockSet = ([], [urgency_order_lock(), urgency_lock(_RETIRING)])
 #: A stop or an operator complete of ``a`` — the chunk row alone — against the retire, each way round: every write
 #: that finishes a chunk takes its row lock, so no chunk the retire moves finishes between its re-read and its move.
 _FINISH: _LockSet = (["a"], [])
-#: A forge retire — the forge's key — against an enable of a repository naming it — the forge's and its secret's keys —
-#: and a secret retire against an enable of a work source naming it, each way round: the shared key serializes them, so
-#: a retire never commits between a referrer's enable judging the forge or secret live and its write.
+#: Each way round, a retire against an enable naming what it retires: a forge retire (the forge's key) against a
+#: repository enable (the forge's and the credential's keys), a credential retire (its key) against a work-source
+#: enable, and a secret retire (its key) against an enable of a credential reading it (the credential's, its forge's and
+#: its secret's keys). The shared key serializes them, so a retire never commits between an enable judging what it
+#: names live and its write.
 _FORGE = forge_lock(ForgeId("frg_proof"))
+_CREDENTIAL = credential_lock(CredentialId("cred_proof"))
 _SECRET = secret_lock("tok_proof")
 _FORGE_RETIRE: _LockSet = ([], [_FORGE])
+_CREDENTIAL_RETIRE: _LockSet = ([], [_CREDENTIAL])
 _SECRET_RETIRE: _LockSet = ([], [_SECRET])
-_REFERRER_ENABLE: _LockSet = ([], [_FORGE, _SECRET])
+_REFERRER_ENABLE: _LockSet = ([], [_FORGE, _CREDENTIAL])
+_CREDENTIAL_ENABLE: _LockSet = ([], [_CREDENTIAL, _FORGE, _SECRET])
 #: A proposal edit against a proposal closure, both on the proposal's key, each way round: the closure the edit
 #: re-reads under the key is the one that stands when it writes.
 _PROPOSAL = garden_proposal_lock("gpr_proof")
@@ -163,8 +169,10 @@ _LOCK_SETS: dict[str, tuple[_LockSet, _LockSet]] = {
     "reorder, then urgency enable": (_REORDER, _ENABLE),
     "forge retire, then repository enable": (_FORGE_RETIRE, _REFERRER_ENABLE),
     "repository enable, then forge retire": (_REFERRER_ENABLE, _FORGE_RETIRE),
-    "secret retire, then work-source enable": (_SECRET_RETIRE, _REFERRER_ENABLE),
-    "work-source enable, then secret retire": (_REFERRER_ENABLE, _SECRET_RETIRE),
+    "secret retire, then credential enable": (_SECRET_RETIRE, _CREDENTIAL_ENABLE),
+    "credential enable, then secret retire": (_CREDENTIAL_ENABLE, _SECRET_RETIRE),
+    "credential retire, then work-source enable": (_CREDENTIAL_RETIRE, _REFERRER_ENABLE),
+    "work-source enable, then credential retire": (_REFERRER_ENABLE, _CREDENTIAL_RETIRE),
     "proposal edit, then proposal closure": (_PROPOSAL_EDIT, _PROPOSAL_CLOSE),
     "proposal closure, then proposal edit": (_PROPOSAL_CLOSE, _PROPOSAL_EDIT),
     "chunk delete, then work-item withdraw": (_DELETE_CHUNK, _WITHDRAW_ITEM),

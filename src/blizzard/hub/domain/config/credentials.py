@@ -404,24 +404,20 @@ def require_credential_references(
 
 # --- Resolution ------------------------------------------------------------------------------------------------------
 
-#: The binding a record naming no credential acts with: its secret, as a GitHub token of undeclared variant.
-IMPLICIT_BINDING = "github.token"
-
 
 @domain_model
 @dataclass(frozen=True)
 class ResolvedCredential:
-    """The authority a configured record acts with. ``credential_id``, ``slug`` and ``revision`` are ``None`` for a
-    record naming no credential, which acts with its secret as an implicit ``github.token`` of no declared variant."""
+    """The authority a configured record acts with: the credential it names."""
 
-    credential_id: CredentialId | None
+    credential_id: CredentialId
     forge_id: ForgeId
     binding: str
     secret_name: str
     settings: Mapping[str, object]
-    revision: int | None
+    revision: int
     authority: str
-    slug: str | None = None
+    slug: str
     retired: bool = False
 
     def require_usable(self) -> ResolvedCredential:
@@ -448,28 +444,12 @@ def resolved_credential(credential: ConfiguredCredential) -> ResolvedCredential:
 
 def resolve_credential(
     record: ConfiguredRepository | ConfiguredWorkSource, credentials: IReadCredentialRepository
-) -> ResolvedCredential | None:
-    """The credential ``record`` acts with: the one it names, retired or not; else an implicit ``github.token`` over
-    its secret; else ``None``, an anonymous work source. :class:`CredentialUnavailable` when the credential it names
-    does not exist."""
-    if record.fields.credential_id is not None:
-        credential = credentials.get(record.fields.credential_id)
-        if credential is None:
-            raise CredentialUnavailable(f"credential {record.fields.credential_id}", retired=False)
-        return resolved_credential(credential)
-    secret_name = record.fields.secret_name if isinstance(record, ConfiguredRepository) else record.fields.secret
-    if secret_name is None:
-        return None
-    binding = CREDENTIAL_BINDINGS[IMPLICIT_BINDING]
-    return ResolvedCredential(
-        credential_id=None,
-        forge_id=record.fields.forge_id,
-        binding=binding.name,
-        secret_name=secret_name,
-        settings={},
-        revision=None,
-        authority=binding.authority(secret_name, {}),
-    )
+) -> ResolvedCredential:
+    """The credential ``record`` acts with, retired or not. :class:`CredentialUnavailable` when it does not exist."""
+    credential = credentials.get(record.fields.credential_id)
+    if credential is None:
+        raise CredentialUnavailable(f"credential {record.fields.credential_id}", retired=False)
+    return resolved_credential(credential)
 
 
 def enabled_uses(

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -33,9 +33,15 @@ from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.documents import ConfigDecodeError, codec_for_media_type
 from blizzard.hub.domain.cadence.model import Cadence, CadenceAdmissionRefused, CadenceEdit, Spacing
 from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
-from blizzard.hub.domain.config.apply import ApplyEntryRefused, EntryOutcome
+from blizzard.hub.domain.config.apply import (
+    REPOSITORIES_SECTION,
+    WORK_SOURCES_SECTION,
+    ApplyEntryRefused,
+    EntryOutcome,
+)
 from blizzard.hub.domain.config.changes import ConfigChange, IReadConfigChanges, RecordKind
 from blizzard.hub.domain.config.credential_naming import CredentialId
+from blizzard.hub.domain.config.credential_resolution import FieldMovedToCredential
 from blizzard.hub.domain.config.credentials import CredentialEdit, IReadCredentialRepository
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
@@ -96,9 +102,11 @@ from blizzard.wire.config import (
     UrgencyEntry,
     WorkSourceEntryV3,
 )
+from blizzard.wire.repository import REPOSITORY_CREDENTIAL_FIELDS
 from blizzard.wire.routine import RoutineDocument
 from blizzard.wire.scope import ScopeDocument
 from blizzard.wire.urgency import UrgencyIconDocument
+from blizzard.wire.work_source import WORK_SOURCE_CREDENTIAL_FIELDS
 
 router = APIRouter(
     prefix="/api/config",
@@ -398,7 +406,6 @@ def _entries(document: ConfigDocumentV3) -> DocumentEntries:
                     provider=entry.provider,
                     locator=entry.locator,
                     annotate=entry.annotate,
-                    secret=None,
                 ),
                 edit=WorkSourceEdit(**stated),
                 forge=ForgeChoice(forge=reference),
@@ -421,7 +428,6 @@ def _entries(document: ConfigDocumentV3) -> DocumentEntries:
                     owner=repo.owner,
                     repo=repo.repo,
                     base_branch=repo.base_branch,
-                    secret_name=None,
                     landing_policy=policy or DEFAULT_LANDING_POLICY,
                     allow_no_ci=repo.allow_no_ci,
                     park_timeout_hours=repo.park_timeout_hours,
@@ -622,12 +628,35 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3:
     version = mapping.get("version")
     if version != DOCUMENT_VERSION:
         raise _version_retired(["body", "version"], version)
+    _refuse_moved_to_credential(mapping)
     try:
         return ConfigDocumentV3.model_validate(mapping)
     except ValidationError as exc:
         raise _invalid(
             [{"loc": ["body", *e["loc"]], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         ) from exc
+
+
+#: The secret field each record section's entries once named a secret by, which the credential now carries.
+_CREDENTIAL_FIELDS = {
+    WORK_SOURCES_SECTION: WORK_SOURCE_CREDENTIAL_FIELDS,
+    REPOSITORIES_SECTION: REPOSITORY_CREDENTIAL_FIELDS,
+}
+
+
+def _refuse_moved_to_credential(mapping: Mapping[str, object]) -> None:
+    """422 ``field_moved_to_credential`` at the first work-source or repository entry sending a secret field the
+    credential it acts with carries, ahead of the document's other validation."""
+    for section, fields in _CREDENTIAL_FIELDS.items():
+        entries = mapping.get(section)
+        if not isinstance(entries, list):
+            continue
+        for index, entry in enumerate(cast(list[object], entries)):
+            if not isinstance(entry, dict):
+                continue
+            sent = [name for name in fields if name in cast(dict[str, object], entry)]
+            if sent:
+                raise _refusal(ApplyEntryRefused(section, index, FieldMovedToCredential(sent[0])))
 
 
 def _apply(
@@ -706,9 +735,7 @@ def export_config(
     repositories = records.repositories.list_all(include_retired=False)
     held_credentials = records.credentials.list_all(include_retired=True)
     credential_slugs = {c.credential_id: c.slug for c in held_credentials}
-    named_credentials = {
-        credential_id for r in (*sources, *repositories) if (credential_id := r.fields.credential_id) is not None
-    }
+    named_credentials = {r.fields.credential_id for r in (*sources, *repositories)}
     forges = records.forge_records.get_many(
         list(
             {r.fields.forge_id for r in sources}
@@ -803,7 +830,7 @@ def export_config(
                 locator=r.fields.locator,
                 forge=forges[r.fields.forge_id].slug,
                 annotate=r.fields.annotate,
-                credential=None if r.fields.credential_id is None else credential_slugs[r.fields.credential_id],
+                credential=credential_slugs[r.fields.credential_id],
             )
             for r in sources
         ],
@@ -815,7 +842,7 @@ def export_config(
                 owner=r.fields.owner,
                 repo=r.fields.repo,
                 base_branch=r.fields.base_branch,
-                credential=_acting_slug(r.fields.credential_id, credential_slugs),
+                credential=credential_slugs[r.fields.credential_id],
                 landing_policy=r.fields.landing_policy,
                 allow_no_ci=r.fields.allow_no_ci,
                 park_timeout_hours=r.fields.park_timeout_hours,
@@ -823,12 +850,6 @@ def export_config(
             for r in repositories
         ],
     )
-
-
-def _acting_slug(credential_id: CredentialId | None, slugs: Mapping[CredentialId, str]) -> str:
-    """The slug of the credential a repository acts with, of ``slugs``."""
-    assert credential_id is not None
-    return slugs[credential_id]
 
 
 def _landing_order(links: list[RepositoryLink], slugs: Mapping[RepositoryId, str]) -> list[str] | None:

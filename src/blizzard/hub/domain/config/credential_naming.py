@@ -29,8 +29,7 @@ class CredentialUnavailable(ConfigFieldError):
     code = "credential_unavailable"
 
     def __init__(self, credential: str, *, retired: bool, field: str = CREDENTIAL_FIELD) -> None:
-        """``field`` is the one the write named the credential by — ``credential``, or an old secret field it resolved
-        from."""
+        """``field`` is the one the write named the credential by."""
         super().__init__(field, f"credential {credential} is {'retired' if retired else 'unknown'}")
         self.credential = credential
         self.retired = retired
@@ -49,33 +48,12 @@ class CredentialBindingUnsupported(ConfigFieldError):
     code = "credential_binding_unsupported"
 
 
-class CredentialConflict(ConfigFieldError):
-    """An old secret field disagrees with the credential the record names: sent beside ``credential`` and not its
-    ``github.token`` secret, or changed on a record naming a credential without naming one."""
-
-    code = "credential_conflict"
-
-
-def require_link_kept(
-    credential: CredentialId | None,
-    named: CredentialId | None | UnsetType,
-    forge: tuple[str, str],
-    secret: tuple[str | None, str | None],
-    *,
-    secret_field: str,
-) -> None:
-    """Refuse an edit of a record naming ``credential`` that names no credential itself (``named`` is
-    :data:`UNSET`) yet moves the record's forge — :class:`CredentialForgeMismatch` — or its old ``secret_field`` —
-    :class:`CredentialConflict`: either would leave the record on a credential of another forge or secret. Each pair
-    is the stored value and the edited one."""
-    if credential is None or named is not UNSET:
-        return
-    if forge[0] != forge[1]:
+def require_link_kept(credential: CredentialId, named: CredentialId | None | UnsetType, forge: tuple[str, str]) -> None:
+    """:class:`CredentialForgeMismatch` for an edit of a record acting with ``credential`` that names no credential
+    itself (``named`` is :data:`UNSET`) yet moves the record's forge, which would leave it on a credential of another
+    forge. ``forge`` is the stored forge and the edited one."""
+    if named is UNSET and forge[0] != forge[1]:
         raise CredentialForgeMismatch(
             "forge",
             f"the record acts with credential {credential} of forge {forge[0]}; name a credential on {forge[1]}",
-        )
-    if secret[0] != secret[1]:
-        raise CredentialConflict(
-            secret_field, f"the record acts with credential {credential}; name a credential instead of a secret"
         )

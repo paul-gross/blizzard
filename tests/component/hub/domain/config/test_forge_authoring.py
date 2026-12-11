@@ -14,7 +14,9 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind, RecordRef
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credential_resolution import CredentialChoice
+from blizzard.hub.domain.config.credentials import ConfiguredCredential
 from blizzard.hub.domain.config.forge_resolution import FieldMovedToForge, ForgeChoice, ForgeRequired, MovedField
 from blizzard.hub.domain.config.forges import (
     GITHUB_API_BASE,
@@ -48,8 +50,8 @@ from tests.support.scaffolding import (
 _NOW = datetime(2026, 10, 25, 12, 0, 0, tzinfo=UTC)
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
 _GHE = "https://ghe.acme.internal/api/v3"
-_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="main", secret_name="gh")
-_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False, secret="gh")
+_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="main")
+_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False)
 
 
 class _World:
@@ -65,6 +67,14 @@ class _World:
         self.keys = hub_key_provider({}, data_dir=tmp_path / "data")
         self.authoring: ConfigAuthoring = config_authoring(self.engine, keys=self.keys, clock=FixedClock(_NOW))
         self.authoring.create_secret(SecretName.parse("gh"), "tok", OP)
+
+    def retire_credentials(self, forge: ConfiguredForge) -> ConfiguredCredential:
+        """Retire the ``gh`` credential on ``forge``, so the forge may retire too; the retired credential."""
+        held = seed_token_credential(self.engine, self.authoring, forge.forge_id, "gh")
+        return self.authoring.retire_credential(held, _CLI)
+
+    def credential_id(self, forge: ConfiguredForge) -> CredentialId:
+        return seed_token_credential(self.engine, self.authoring, forge.forge_id, "gh").credential_id
 
     def credential(self, forge: ConfiguredForge) -> CredentialChoice:
         named = seed_token_credential(self.engine, self.authoring, forge.forge_id, "gh")
@@ -109,30 +119,40 @@ def test_an_origin_another_forge_holds_is_refused_naming_it(world: _World) -> No
 
 def test_a_forge_an_enabled_record_names_is_refused_retirement_naming_it(world: _World) -> None:
     forge = world.ghe()
-    repo = world.authoring.create_repository("demo", None, _REPO.on(forge.forge_id), _CLI)
+    repo = world.authoring.create_repository(
+        "demo", None, _REPO.on(forge.forge_id, credential_id=world.credential_id(forge)), _CLI
+    )
     with pytest.raises(ForgeInUse) as caught:
         world.authoring.retire_forge(forge, _CLI)
-    assert caught.value.referrers == [RecordRef(RecordKind.REPOSITORY, repo.repository_id, "demo")]
+    assert RecordRef(RecordKind.REPOSITORY, repo.repository_id, "demo") in caught.value.referrers
     world.authoring.retire_repository(repo, _CLI)
+    world.retire_credentials(forge)
     retired = world.authoring.retire_forge(forge, _CLI)
     assert world.forges.get(forge.forge_id) == retired and retired.retired
 
 
 def test_enabling_a_record_whose_forge_is_retired_is_refused_naming_it(world: _World) -> None:
     forge = world.ghe()
-    repo = world.authoring.create_repository("demo", None, _REPO.on(forge.forge_id), _CLI)
+    repo = world.authoring.create_repository(
+        "demo", None, _REPO.on(forge.forge_id, credential_id=world.credential_id(forge)), _CLI
+    )
     repo = world.authoring.retire_repository(repo, _CLI)
+    credential = world.retire_credentials(forge)
     forge = world.authoring.retire_forge(forge, _CLI)
     with pytest.raises(ForgeRetired, match="forge ghe"):
         world.authoring.enable_repository(repo, _CLI)
     world.authoring.enable_forge(forge, _CLI)
+    world.authoring.enable_credential(credential, _CLI)
     assert not world.authoring.enable_repository(repo, _CLI).retired
 
 
 def test_a_write_naming_a_retired_forge_is_refused(world: _World) -> None:
-    forge = world.authoring.retire_forge(world.ghe(), _CLI)
+    ghe = world.ghe()
+    fields = _REPO.on(ghe.forge_id, credential_id=world.credential_id(ghe))
+    world.retire_credentials(ghe)
+    forge = world.authoring.retire_forge(ghe, _CLI)
     with pytest.raises(ForgeUnavailable):
-        world.authoring.create_repository("demo", None, _REPO.on(forge.forge_id), _CLI)
+        world.authoring.create_repository("demo", None, fields, _CLI)
     with pytest.raises(ForgeUnavailable, match="forge ghe is retired"):
         world.authoring.create_repository_naming("demo", None, _REPO, ForgeChoice(forge="ghe", named=forge), _CLI)
 
@@ -172,10 +192,14 @@ def test_a_repository_edit_names_its_forge_by_id_in_the_change_log(world: _World
         world.ghe(),
         world.authoring.create_forge("github", "GitHub", "github", ForgeFields(GITHUB_API_BASE, None), _CLI),
     )
-    repo = world.authoring.create_repository("demo", None, _REPO.on(ghe.forge_id), _CLI)
-    world.authoring.edit_repository(repo, RepositoryEdit(forge_id=github.forge_id), _CLI)
+    repo = world.authoring.create_repository(
+        "demo", None, _REPO.on(ghe.forge_id, credential_id=world.credential_id(ghe)), _CLI
+    )
+    world.authoring.edit_repository(
+        repo, RepositoryEdit(forge_id=github.forge_id, credential_id=world.credential_id(github)), _CLI
+    )
     (row, _) = world.log.page(before=None, limit=2, record_kind=RecordKind.REPOSITORY, record_key=repo.repository_id)
-    assert row.diff == (FieldChange("forge", ghe.forge_id, github.forge_id),)
+    assert row.diff[0] == FieldChange("forge", ghe.forge_id, github.forge_id)
 
 
 def test_a_work_source_naming_its_forge_needs_one_of_its_providers_kind(world: _World) -> None:

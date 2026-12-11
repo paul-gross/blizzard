@@ -24,6 +24,7 @@ from blizzard.hub.domain.chunk.model import (
     RestartFact,
     TransitionFact,
 )
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import (
     ConfiguredRepository,
@@ -323,8 +324,8 @@ def _resolution() -> RepositoryResolution:
     return RepositoryResolution(
         RepositoryOutcome.RESOLVED,
         targets=(
-            ResolvedRepository(ForgeId("frg_1"), "acme", "main", "s", record="repo_a"),
-            ResolvedRepository(ForgeId("frg_1"), "acme", "trunk", "s", record="repo_b"),
+            ResolvedRepository(ForgeId("frg_1"), "acme", "main", record="repo_a"),
+            ResolvedRepository(ForgeId("frg_1"), "acme", "trunk", record="repo_b"),
         ),
         qualified=("acme/app", "acme/lib"),
         records=("repo_a", "repo_b"),
@@ -351,7 +352,7 @@ def test_an_action_that_does_not_land_holds_nothing() -> None:
 def _one_repository_on(branch: str) -> RepositoryResolution:
     return RepositoryResolution(
         RepositoryOutcome.RESOLVED,
-        targets=(ResolvedRepository(ForgeId("frg_1"), "acme", branch, "s", record="repo_a"),),
+        targets=(ResolvedRepository(ForgeId("frg_1"), "acme", branch, record="repo_a"),),
         qualified=("acme/app",),
         records=("repo_a",),
     )
@@ -387,7 +388,14 @@ def test_a_candidate_takes_its_records_policy_and_timeout_and_its_projects_posit
         slug="app",
         name="app",
         fields=RepositoryFields(
-            ForgeId("frg_1"), "acme", "app", "main", "s", LandingPolicy.MERGE_ON_CHECKS, None, True
+            ForgeId("frg_1"),
+            "acme",
+            "app",
+            "main",
+            LandingPolicy.MERGE_ON_CHECKS,
+            None,
+            True,
+            credential_id=CredentialId("cred_gh"),
         ),
         revision=1,
         created_at=_AT,

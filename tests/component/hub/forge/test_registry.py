@@ -44,7 +44,6 @@ from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
 from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import (
     OP,
@@ -55,11 +54,12 @@ from tests.support.scaffolding import (
     hub_store_connections,
     migrated_hub_at,
     seed_forge,
+    seed_token_credential,
     tenant_live,
 )
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
-_DRAFT = RepositoryDraft(owner="acme", repo="widget", base_branch="main", secret_name="gh")
+_DRAFT = RepositoryDraft(owner="acme", repo="widget", base_branch="main")
 _PULL = {
     "number": 7,
     "state": "open",
@@ -122,7 +122,9 @@ class _World:
         self.authoring = config_authoring(engine, keys=keys, clock=clock)
         self.authoring.create_secret(SecretName.parse("gh"), "tok", OP)
         self.forge_id = seed_forge(engine, "http://forge.fixture")
-        self.repository = self.authoring.create_repository("widget", None, _DRAFT.on(self.forge_id), OP).repository_id
+        credential = seed_token_credential(engine, self.authoring, self.forge_id, "gh")
+        fields = _DRAFT.on(self.forge_id, credential_id=credential.credential_id)
+        self.repository = self.authoring.create_repository("widget", None, fields, OP).repository_id
         live = tenant_live(self.tenant_scope)
         self.transports: list[_Transport] = []
         self.bindings: list[ForgeBinding] = []
@@ -314,16 +316,16 @@ def test_offered_answers_the_kinds_set_for_a_forge_alone_or_a_repository(tmp_pat
     assert world.registry.offered(world.forge(), RepositoryId(world.repository)) == offered
 
 
-def test_a_secret_that_no_longer_reveals_refuses_the_build(world: _World) -> None:
+def test_a_retired_credential_refuses_the_build(world: _World) -> None:
     world.authoring.retire_repository(world.record(), OP)
-    secret = world.tenant_scope.get(SecretStore).get("gh")
-    assert secret is not None
-    world.authoring.retire_secret(secret, OP)
+    credential = world.tenant_scope.get(CredentialRecordStore).get(world.record().fields.credential_id)
+    assert credential is not None
+    world.authoring.retire_credential(credential, OP)
 
     with pytest.raises(CredentialUnavailable) as raised:
         world.registry.refs(world.repository, priority=ForgePriority.LANDING)
 
-    assert raised.value.retired and raised.value.reference == "secret gh"
+    assert raised.value.retired and raised.value.reference == "credential gh"
 
 
 def test_a_retired_repository_is_still_built(world: _World, loop: ActionLoop) -> None:

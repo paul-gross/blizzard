@@ -13,6 +13,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
 from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
@@ -169,13 +170,17 @@ def test_a_source_with_no_secret_spends_the_forge_s_anonymous_budget() -> None:
     assert len(world.requests) == 1
 
 
-def _record(secret: str | None) -> ConfiguredWorkSource:
+def _record() -> ConfiguredWorkSource:
     return ConfiguredWorkSource(
         work_source_id=WorkSourceId("wsrc_widget"),
         slug="widget",
         name="widget",
         fields=WorkSourceFields(
-            provider="github", locator="acme/widget", forge_id=_FORGE, annotate=True, secret=secret
+            provider="github",
+            locator="acme/widget",
+            forge_id=_FORGE,
+            annotate=True,
+            credential_id=CredentialId("cred_gh"),
         ),
         revision=1,
         created_at=_NOW,
@@ -199,14 +204,14 @@ _CONFIGURED_FORGE = ConfiguredForge(
 def test_the_factory_binds_each_source_to_its_forge_key_s_budget(secret: str | None) -> None:
     budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
     authorization = token_authorization(secret_name=secret) if secret is not None else None
-    entry = WorkSourceEntry.of(_record(secret), _CONFIGURED_FORGE, authorization, budgets=budgets)
+    entry = WorkSourceEntry.of(_record(), _CONFIGURED_FORGE, authorization, budgets=budgets)
     assert entry.gate == budgets.sweeping(_FORGE, f"secret/{secret}" if secret is not None else None, "github")
 
 
 @pytest.mark.parametrize("status", [200, 500])
 def test_the_factory_s_adapter_teaches_the_budget_from_each_answer(status: int) -> None:
     budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
-    entry = WorkSourceEntry.of(_record("gh"), _CONFIGURED_FORGE, token_authorization(), budgets=budgets)
+    entry = WorkSourceEntry.of(_record(), _CONFIGURED_FORGE, token_authorization(), budgets=budgets)
     answer = httpx2.MockTransport(lambda _request: httpx2.Response(status, json=[], headers=_rate(7)))
     source = entry.source(WorkSourceClient(transport=answer))
     with contextlib.suppress(WorkSourceError):
@@ -215,6 +220,6 @@ def test_the_factory_s_adapter_teaches_the_budget_from_each_answer(status: int) 
 
 
 def test_the_factory_refuses_a_source_naming_no_secret() -> None:
-    entry = WorkSourceEntry.of(_record(None), _CONFIGURED_FORGE, None)
+    entry = WorkSourceEntry.of(_record(), _CONFIGURED_FORGE, None)
     with pytest.raises(WorkSourceError, match="names no secret"):
         entry.source(WorkSourceClient())

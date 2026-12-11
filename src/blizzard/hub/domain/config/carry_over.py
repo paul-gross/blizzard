@@ -17,7 +17,7 @@ A held credential that is retired refuses the import, naming it."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -311,7 +311,6 @@ def _work_sources(
             provider=source.provider,
             locator=source.repo,
             annotate=source.annotate,
-            secret=secret_name_of(source.token_env),
         )
         choice = OriginChoice(api_base=source.api_base, web_base=source.web_base)
         try:
@@ -322,7 +321,7 @@ def _work_sources(
                 outcomes.append(ImportOutcome(RecordKind.WORK_SOURCE, slug, created=False))
                 continue
             secret = secret_name_of(source.token_env)
-            fields = draft.on(forge.forge_id, credential_id=credentials.of(forge.forge_id, secret), secret=secret)
+            fields = draft.on(forge.forge_id, credential_id=credentials.of(forge.forge_id, secret))
             planned.append(
                 ConfiguredWorkSource.new(
                     slug, source.name if WorkSourceName.of(source.name) else None, fields, ctx, at=at
@@ -381,30 +380,25 @@ def _repositories(
         )
     except ConfigFieldError as exc:
         raise LegacyImportRefused(f"{ENV_FORGE_URL}: {exc.message}") from exc
-    derived = [
-        RepositoryDraft(
-            owner=owner, repo=repo, base_branch=base_branch, secret_name=secret_name_of(ENV_FORGE_TOKEN)
-        ).on(forge.forge_id)
-        for owner, repo in pairs
-    ]
+    derived = [RepositoryDraft(owner=owner, repo=repo, base_branch=base_branch) for owner, repo in pairs]
     held = {(r.fields.forge_id, r.fields.owner, r.fields.repo): r.slug for r in existing.repositories}
     taken = {record.slug for record in existing.repositories}
     bare_counts: dict[str, int] = {}
-    for fields in derived:
-        bare_counts[fields.repo] = bare_counts.get(fields.repo, 0) + 1
+    for draft in derived:
+        bare_counts[draft.repo] = bare_counts.get(draft.repo, 0) + 1
     planned: list[tuple[ConfiguredRepository, ConfigChange]] = []
-    for fields in derived:
-        holder = held.get((fields.forge_id, fields.owner, fields.repo))
+    for draft in derived:
+        holder = held.get((forge.forge_id, draft.owner, draft.repo))
         if holder is not None:
             outcomes.append(ImportOutcome(RecordKind.REPOSITORY, holder, created=False))
             continue
-        bare = derive_slug(fields.repo, fallback="repository")
-        qualified = derive_slug(f"{fields.owner}-{fields.repo}", fallback="repository")
-        slug = qualified if bare_counts[fields.repo] > 1 or bare in taken else bare
+        bare = derive_slug(draft.repo, fallback="repository")
+        qualified = derive_slug(f"{draft.owner}-{draft.repo}", fallback="repository")
+        slug = qualified if bare_counts[draft.repo] > 1 or bare in taken else bare
         if slug in taken:
             raise LegacyImportRefused(f"repository slug {slug} is already taken by another repository record")
         taken.add(slug)
-        fields = replace(fields, credential_id=credentials.of(fields.forge_id, fields.secret_name))
+        fields = draft.on(forge.forge_id, credential_id=credentials.of(forge.forge_id, secret_name_of(ENV_FORGE_TOKEN)))
         label = fields.repo if slug == bare else f"{fields.owner}-{fields.repo}"
         try:
             planned.append(

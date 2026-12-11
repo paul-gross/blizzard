@@ -49,7 +49,7 @@ _ENTRIES = DocumentEntries(
         DeclaredRepository(
             slug="blizzard",
             name=None,
-            draft=RepositoryDraft(owner="acme", repo="blizzard", base_branch="master", secret_name=None),
+            draft=RepositoryDraft(owner="acme", repo="blizzard", base_branch="master"),
             edit=RepositoryEdit(),
             forge=ForgeChoice(forge="github"),
             credential=fixture_credential("github"),

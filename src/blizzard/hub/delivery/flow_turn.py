@@ -474,7 +474,7 @@ class TurnRunner:
                 target,
                 MissingCapability(RepositoryId(target.record), (capability,)),
                 f"repository {target.slug or target.record} on forge {forge.label} does not offer `{capability}`"
-                f"{self._withheld_by(forge, target, capability, authorization)}, which `{spec.name}` requires",
+                f"{self._withheld_by(forge, capability, authorization)}, which `{spec.name}` requires",
                 forge=forge,
                 epoch=epoch,
                 credential=authorization.credential_slug if authorization is not None else None,
@@ -552,20 +552,15 @@ class TurnRunner:
     def _withheld_by(
         self,
         forge: ConfiguredForge,
-        target: ResolvedRepository,
         capability: Capability,
         authorization: ForgeAuthorization | None,
     ) -> str:
-        """The clause naming the credential, or the secret, ``target`` acts with when it is what withholds
-        ``capability`` — ``forge``'s kind offers it; empty when the kind itself does not."""
+        """The clause naming the credential ``authorization`` acts as when it is what withholds ``capability`` —
+        ``forge``'s kind offers it; empty when the kind itself does not."""
         if authorization is None or capability not in self._forges.offered(forge):
             return ""
-        who = (
-            f"credential {authorization.credential_slug}"
-            if authorization.credential_slug is not None
-            else f"secret {target.secret_name}"
-        )
-        return f" to {who} ({credential_kind(authorization.binding, authorization.variant)})"
+        kind = credential_kind(authorization.binding, authorization.variant)
+        return f" to credential {authorization.credential_slug} ({kind})"
 
     def _refuse_auth(
         self,

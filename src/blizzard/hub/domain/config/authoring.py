@@ -20,10 +20,9 @@ write judges it inside its unit, on the forge and credential read there."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Generator, Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
@@ -266,8 +265,8 @@ class ConfigAuthoring:
 
         An edit of its settings is refused
         :class:`~blizzard.hub.domain.config.credential_resolution.CredentialCapabilityMissing` when what it would offer
-        falls short of an enabled repository acting with it; an edit of its secret rewrites every record acting with it
-        to the new one (``hub:credential-secret-mirrored``), each at its own revision with its own change row."""
+        falls short of an enabled repository acting with it. An edit of its secret writes only the credential: each
+        record acting with it reads its secret through it."""
         now = self._clock.now()
         decided = record.edit(edit, binding_named(record.fields.binding), ctx, if_match=if_match, at=now)
         if decided is None:
@@ -281,48 +280,13 @@ class ConfigAuthoring:
                 require_referrers_honoured(
                     edited, [(repo, self._offers.offered(forge, repo.repository_id)) for repo in repositories]
                 )
-            written = self._credentials.update(
+            return self._credentials.update(
                 edited,
                 from_revision=record.revision,
                 left_slug=record.slug_left_for(edited),
                 change=change,
                 transaction=locked,
             )
-            if edited.fields.secret_name != record.fields.secret_name:
-                self._mirror_secret(written, ctx, locked, at=now)
-            return written
-
-    def _mirror_secret(
-        self,
-        credential: ConfiguredCredential,
-        ctx: ChangeContext,
-        locked: LockedTransaction,
-        *,
-        at: datetime,
-        skip: Collection[str] = (),
-    ) -> None:
-        """Rewrite the old secret field of every record acting with ``credential`` — retired ones too — to its secret,
-        in ``locked``, which holds the credential's keys and so every key such a record names; a record whose id is in
-        ``skip`` writes its own."""
-        credential_id, secret = credential.credential_id, credential.fields.secret_name
-        for repository in self._repositories.naming_credential(credential_id, transaction=locked):
-            if repository.repository_id in skip:
-                continue
-            decided = repository.edit(
-                RepositoryEdit(secret_name=secret, credential_id=credential_id), ctx, if_match=None, at=at
-            )
-            if decided is not None:
-                self._repositories.update(
-                    decided[0], from_revision=repository.revision, left_slug=None, change=decided[1], transaction=locked
-                )
-        for source in self._work_sources.naming_credential(credential_id, transaction=locked):
-            if source.work_source_id in skip:
-                continue
-            moved = source.edit(WorkSourceEdit(secret=secret, credential_id=credential_id), ctx, if_match=None, at=at)
-            if moved is not None:
-                self._work_sources.update(
-                    moved[0], from_revision=source.revision, left_slug=None, change=moved[1], transaction=locked
-                )
 
     def retire_credential(
         self, record: ConfiguredCredential, ctx: ChangeContext, *, if_match: int | None = None
@@ -401,7 +365,7 @@ class ConfigAuthoring:
         assert forge is not None
         named = decide_credential(credential, creating=True)
         assert named is not None
-        fields = draft.on(forge.forge_id, credential_id=named.credential_id, secret=named.fields.secret_name)
+        fields = draft.on(forge.forge_id, credential_id=named.credential_id)
         record, change = ConfiguredWorkSource.new(slug, name, fields, ctx, at=self._clock.now())
         with self._work_source_unit(record, change.op) as locked:
             return self._work_sources.create(record, change=change, transaction=locked)
@@ -425,7 +389,7 @@ class ConfigAuthoring:
         moved = edit if forge is None else replace(edit, forge_id=forge.forge_id)
         named = decide_credential(credential, creating=False)
         if named is not None:
-            moved = replace(moved, credential_id=named.credential_id, secret=named.fields.secret_name)
+            moved = replace(moved, credential_id=named.credential_id)
         return self.edit_work_source(record, moved, ctx, if_match=if_match)
 
     def create_work_source(
@@ -498,7 +462,7 @@ class ConfigAuthoring:
         assert forge is not None
         named = decide_credential(credential, creating=True)
         assert named is not None
-        fields = draft.on(forge.forge_id, credential_id=named.credential_id, secret_name=named.fields.secret_name)
+        fields = draft.on(forge.forge_id, credential_id=named.credential_id)
         return self.create_repository(slug, name, fields, ctx)
 
     def edit_repository_naming(
@@ -518,7 +482,7 @@ class ConfigAuthoring:
         moved = edit if forge is None else replace(edit, forge_id=forge.forge_id)
         named = decide_credential(credential, creating=False)
         if named is not None:
-            moved = replace(moved, credential_id=named.credential_id, secret_name=named.fields.secret_name)
+            moved = replace(moved, credential_id=named.credential_id)
         return self.edit_repository(record, moved, ctx, if_match=if_match)
 
     def create_repository(
@@ -584,8 +548,8 @@ class ConfigAuthoring:
 
     @contextmanager
     def _work_source_unit(self, record: ConfiguredWorkSource, op: ChangeOp) -> Generator[LockedTransaction]:
-        """The unit the ``op`` write of ``record`` runs in: it declares the keys of the forge, secret and credential
-        ``record`` names, then judges, under them, whether it may name them."""
+        """The unit the ``op`` write of ``record`` runs in: it declares the keys of the forge and credential ``record``
+        names, then judges, under them, whether it may name them."""
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=sorted(record.locks()))
             if op is not ChangeOp.RETIRE:
@@ -605,8 +569,7 @@ class ConfigAuthoring:
                 facts = self._named_facts(record.locks(), locked)
                 require_repository_references(record, op, facts)
                 if offers is not None:
-                    credential_id = record.fields.credential_id
-                    credential = None if credential_id is None else facts.credentials.get(credential_id)
+                    credential = facts.credentials.get(record.fields.credential_id)
                     forge = facts.forges.get(record.fields.forge_id)
                     self._require_offered(record, forge, created=offers, credential=credential)
             yield locked
@@ -634,8 +597,7 @@ class ConfigAuthoring:
         or — under ``dry_run`` — run that same unit and roll it back. The outcomes are the same either way.
 
         The forge writes land first, then the credential writes, before any referrer's: a settings edit is held to what
-        the enabled repositories acting with the credential need, and a secret move is mirrored to each record acting
-        with it that the document leaves alone (:meth:`_settle_credentials`)."""
+        the enabled repositories acting with the credential need (:meth:`_settle_credentials`)."""
         plan = reconcile(declaration, stored, ctx, at=self._clock.now())
         self._require_planned_offered(plan, stored.acting_credentials)
         if plan.writes or plan.positions:
@@ -650,7 +612,7 @@ class ConfigAuthoring:
                         credentials = tuple(w for w in writes if isinstance(w.record, ConfiguredCredential))
                         if credentials:
                             self._apply_writer.apply(self._judged(credentials, locked), transaction=locked)
-                            self._settle_credentials(credentials, declaration, ctx, locked)
+                            self._settle_credentials(credentials, declaration, locked)
                         writes = tuple(
                             w for w in writes if not isinstance(w.record, ConfiguredForge | ConfiguredCredential)
                         )
@@ -670,14 +632,11 @@ class ConfigAuthoring:
         self,
         writes: Sequence[PlannedWrite],
         declaration: ConfigDeclaration,
-        ctx: ChangeContext,
         locked: LockedTransaction,
     ) -> None:
-        """For each credential edit of ``writes``, written in ``locked``: refuse a settings edit falling short of an
-        enabled repository acting with the credential
-        (:func:`~blizzard.hub.domain.config.credential_resolution.require_referrers_honoured`), and mirror a secret move
-        to every record acting with it — each but the records whose entry names a credential, which carry the secret
-        themselves."""
+        """For each credential edit of ``writes``, written in ``locked``, refuse a settings edit falling short of an
+        enabled repository acting with the credential that no entry of ``declaration`` moves to another
+        (:func:`~blizzard.hub.domain.config.credential_resolution.require_referrers_honoured`)."""
         declared = {
             *(e.work_source_id for e in declaration.work_sources if not isinstance(e.edit.credential_id, UnsetType)),
             *(e.repository_id for e in declaration.repositories if not isinstance(e.edit.credential_id, UnsetType)),
@@ -701,8 +660,6 @@ class ConfigAuthoring:
                     )
             except ConfigFieldError as refused:
                 raise ApplyEntryRefused(write.section, write.index, refused) from refused
-            if "secret" in moved:
-                self._mirror_secret(edited, ctx, locked, at=write.change.recorded_at, skip=declared)
 
     # --- Carry-over --------------------------------------------------------------
 
@@ -728,7 +685,7 @@ class ConfigAuthoring:
         forges = self._forges_by_id((*existing.forges, *(forge for forge, _ in plan.forges)))
         named = {c.credential_id: c for c in (*existing.credentials, *(c for c, _ in plan.credentials))}
         for repository, _ in plan.repositories:
-            credential = None if repository.fields.credential_id is None else named[repository.fields.credential_id]
+            credential = named[repository.fields.credential_id]
             self._require_offered(
                 repository, forges.get(repository.fields.forge_id), created=True, credential=credential
             )
@@ -842,8 +799,7 @@ class ConfigAuthoring:
                 continue
             try:
                 forge = forges.get(write.record.fields.forge_id)
-                credential_id = write.record.fields.credential_id
-                credential = None if credential_id is None else acting.get(credential_id)
+                credential = acting.get(write.record.fields.credential_id)
                 self._require_offered(write.record, forge, created=write.from_revision is None, credential=credential)
             except ConfigFieldError as exc:
                 raise ApplyEntryRefused(write.section, write.index, exc) from exc
@@ -897,10 +853,10 @@ class ConfigAuthoring:
         return True
 
 
-#: The records whose writes name a forge and a secret.
+#: The records whose writes name a forge and a credential.
 _REFERRERS = (ConfiguredWorkSource, ConfiguredRepository)
 
-#: The records whose writes name a forge and a secret, a credential among them.
+#: The records whose writes name a forge and a secret or a credential, a credential among them.
 _NAMERS = (*_REFERRERS, ConfiguredCredential)
 
 

@@ -80,7 +80,6 @@ def _visit(*repos: str, landed: tuple[str, ...] = ()) -> Visit:
             forge_id=_FORGE.forge_id,
             owner="acme",
             base_branch="main",
-            secret_name="s",
             record=f"re_{repo.partition('/')[2]}",
         )
         for repo in repos

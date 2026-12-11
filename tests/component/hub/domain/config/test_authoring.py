@@ -31,6 +31,9 @@ from blizzard.hub.domain.config.changes import (
     RecordRef,
     RecordState,
 )
+from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable
+from blizzard.hub.domain.config.credential_resolution import TOKEN_BINDING, token_credential_draft
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, binding_named
 from blizzard.hub.domain.config.errors import ConfigRevisionConflict
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.repositories import (
@@ -39,7 +42,6 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
-    RepositorySecretUnavailable,
     RepositorySlugTaken,
 )
 from blizzard.hub.domain.config.secrets import SecretName, SecretReferenced
@@ -49,29 +51,41 @@ from blizzard.hub.domain.config.work_sources import (
     WorkSourceFields,
     WorkSourceId,
     WorkSourceLocatorTaken,
-    WorkSourceSecretUnavailable,
     WorkSourceSlugTaken,
 )
 from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.store.internal.config_change_store import ConfigChangeStore
+from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
 from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.internal.secret_referrers import SecretReferrersStore
 from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.store.schema import config_changes
-from tests.support.scaffolding import OP, config_authoring, hub_store_connections, migrated_hub_at
+from tests.support.scaffolding import OP, config_authoring, hub_store_connections, keyed_unit, migrated_hub_at
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 #: The forge every record below names, stored by the world before any of them.
 _FORGE_ID = ForgeId("frg_01KX9FORGEAUTHORING00000000")
-_FIELDS = WorkSourceFields(provider="github", locator="acme/demo", forge_id=_FORGE_ID, annotate=False, secret="gh")
-_REPO = RepositoryFields(forge_id=_FORGE_ID, owner="acme", repo="demo", base_branch="master", secret_name="gh")
+#: The credential every record below acts with, reading the secret ``gh``, stored by the world before any of them.
+_CREDENTIAL_ID = CredentialId("cred_gh")
+_FIELDS = WorkSourceFields(
+    provider="github", locator="acme/demo", forge_id=_FORGE_ID, annotate=False, credential_id=_CREDENTIAL_ID
+)
+_REPO = RepositoryFields(
+    forge_id=_FORGE_ID, owner="acme", repo="demo", base_branch="master", credential_id=_CREDENTIAL_ID
+)
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
 
 
 #: The kinds whose change rows the world writes before any test acts.
-_SETUP_KINDS = (RecordKind.PROJECT, RecordKind.FORGE, RecordKind.URGENCY, RecordKind.TENANT_SETTINGS)
+_SETUP_KINDS = (
+    RecordKind.PROJECT,
+    RecordKind.FORGE,
+    RecordKind.URGENCY,
+    RecordKind.TENANT_SETTINGS,
+    RecordKind.CREDENTIAL,
+)
 
 
 class _World:
@@ -93,6 +107,21 @@ class _World:
         )
         ForgeRecordStore(connections).create(forge, change=change)
         self.authoring.create_secret(SecretName.parse("gh"), "tok-planted", OP)
+        self.credentials = CredentialRecordStore(connections)
+        credential, created = ConfiguredCredential.new(
+            token_credential_draft(_FORGE_ID, "gh", slug="gh"),
+            binding_named(TOKEN_BINDING),
+            OP,
+            at=_NOW,
+            credential_id=_CREDENTIAL_ID,
+        )
+        with keyed_unit(self.engine, sorted(credential.locks())) as unit:
+            self.credentials.create(credential, change=created, transaction=unit)
+
+    def credential(self) -> ConfiguredCredential:
+        record = self.credentials.get(_CREDENTIAL_ID)
+        assert record is not None
+        return record
 
     def changes(self) -> list[ConfigChange]:
         """The change log past the store's default project, whose ``create`` row the migration wrote, and the forge
@@ -140,6 +169,7 @@ def test_a_secret_create_appends_one_row_with_no_value(world: _World) -> None:
 
 
 def test_each_secret_verb_appends_exactly_one_row(world: _World) -> None:
+    world.authoring.retire_credential(world.credential(), OP)
     record = world.secrets.get("gh")
     assert record is not None
     replaced = world.authoring.replace_secret(record, "v2", _CLI)
@@ -158,6 +188,7 @@ def test_each_secret_verb_appends_exactly_one_row(world: _World) -> None:
 
 
 def test_a_secret_retire_or_enable_that_changes_nothing_appends_nothing(world: _World) -> None:
+    world.authoring.retire_credential(world.credential(), OP)
     record = world.secrets.get("gh")
     assert record is not None
     assert world.authoring.enable_secret(record, OP) is False
@@ -187,7 +218,7 @@ def test_a_work_source_create_records_the_diff_and_revision_one(world: _World) -
         "locator": (None, "acme/demo"),
         "forge": (None, _FORGE_ID),
         "annotate": (None, False),
-        "secret": (None, "gh"),
+        "credential": (None, _CREDENTIAL_ID),
     }
 
 
@@ -211,7 +242,10 @@ def test_a_write_that_changes_nothing_writes_nothing(world: _World) -> None:
     before = world.count()
 
     assert world.authoring.edit_work_source(record, WorkSourceEdit(), OP) == record
-    assert world.authoring.edit_work_source(record, WorkSourceEdit(annotate=False, secret="gh"), OP) == record
+    assert (
+        world.authoring.edit_work_source(record, WorkSourceEdit(annotate=False, credential_id=_CREDENTIAL_ID), OP)
+        == record
+    )
     assert world.authoring.enable_work_source(record, OP) == record
     retired = world.authoring.retire_work_source(record, OP)
     assert world.authoring.retire_work_source(retired, OP) == retired
@@ -248,8 +282,11 @@ def test_a_taken_name_or_locator_is_refused_and_names_the_holder(world: _World) 
 def test_one_locator_is_held_once_on_each_forge(world: _World) -> None:
     ghe = world.authoring.create_forge("ghe", "GHE", "github", ForgeFields("https://ghe.acme.example/api/v3", None), OP)
     world.authoring.create_work_source("demo", None, _FIELDS, OP)
+    on_ghe = world.authoring.create_credential(token_credential_draft(ghe.forge_id, "gh", slug="ghe-gh"), OP)
 
-    twin = world.authoring.create_work_source("demo2", None, replace(_FIELDS, forge_id=ghe.forge_id), OP)
+    twin = world.authoring.create_work_source(
+        "demo2", None, replace(_FIELDS, forge_id=ghe.forge_id, credential_id=on_ghe.credential_id), OP
+    )
 
     assert (twin.fields.locator, twin.fields.forge_id) == (_FIELDS.locator, ghe.forge_id)
 
@@ -263,30 +300,24 @@ def test_a_retired_source_keeps_its_locator_claim(world: _World) -> None:
     assert caught.value.holder == "demo"
 
 
-def test_a_missing_or_retired_secret_is_refused_and_nothing_is_written(world: _World) -> None:
+def test_a_missing_or_retired_credential_is_refused_and_nothing_is_written(world: _World) -> None:
     before = world.count()
-    with pytest.raises(WorkSourceSecretUnavailable, match="unknown"):
-        world.authoring.create_work_source(
-            "demo", None, WorkSourceFields("github", "a/b", _FORGE_ID, False, "nope"), OP
-        )
-    secret = world.secrets.get("gh")
-    assert secret is not None
-    world.authoring.retire_secret(secret, OP)
-    with pytest.raises(WorkSourceSecretUnavailable, match="retired"):
+    with pytest.raises(CredentialUnavailable, match="unknown"):
+        world.authoring.create_work_source("demo", None, replace(_FIELDS, credential_id=CredentialId("cred_nope")), OP)
+    world.authoring.retire_credential(world.credential(), OP)
+    with pytest.raises(CredentialUnavailable, match="retired"):
         world.authoring.create_work_source("demo", None, _FIELDS, OP)
-    assert world.count() == before + 1
+    assert world.count() == before
     assert world.sources.resolve("demo") is None
 
 
-def test_enabling_a_source_whose_secret_was_retired_is_refused(world: _World) -> None:
+def test_enabling_a_source_whose_credential_was_retired_is_refused(world: _World) -> None:
     record = world.authoring.create_work_source("demo", None, _FIELDS, OP)
     retired = world.authoring.retire_work_source(record, OP)
-    secret = world.secrets.get("gh")
-    assert secret is not None
-    world.authoring.retire_secret(secret, OP)
+    world.authoring.retire_credential(world.credential(), OP)
     before = world.count()
 
-    with pytest.raises(WorkSourceSecretUnavailable):
+    with pytest.raises(CredentialUnavailable):
         world.authoring.enable_work_source(retired, OP)
     assert world.count() == before
     assert world.source().retired is True
@@ -300,7 +331,10 @@ def test_retiring_a_referenced_secret_is_refused_and_nothing_is_written(world: _
 
     with pytest.raises(SecretReferenced) as caught:
         world.authoring.retire_secret(secret, OP)
-    assert caught.value.referrers == [RecordRef(RecordKind.WORK_SOURCE, record.work_source_id, "demo")]
+    assert caught.value.referrers == [
+        RecordRef(RecordKind.CREDENTIAL, _CREDENTIAL_ID, "gh"),
+        RecordRef(RecordKind.WORK_SOURCE, record.work_source_id, "demo"),
+    ]
     assert "work_source demo" in str(caught.value)
     assert not world.secrets.is_retired("gh")
     assert world.count() == before
@@ -311,11 +345,15 @@ def test_a_retired_referrer_no_longer_blocks_the_secret(world: _World) -> None:
     secret = world.secrets.get("gh")
     assert secret is not None
     assert world.referrers.referrers_of(["gh", "other"]) == {
-        "gh": [RecordRef(RecordKind.WORK_SOURCE, record.work_source_id, "demo")],
+        "gh": [
+            RecordRef(RecordKind.CREDENTIAL, _CREDENTIAL_ID, "gh"),
+            RecordRef(RecordKind.WORK_SOURCE, record.work_source_id, "demo"),
+        ],
         "other": [],
     }
 
     world.authoring.retire_work_source(record, OP)
+    world.authoring.retire_credential(world.credential(), OP)
 
     assert world.referrers.referrers_of(["gh"]) == {"gh": []}
     assert world.authoring.retire_secret(secret, OP) is True
@@ -328,7 +366,9 @@ def test_the_log_pages_newest_first_and_filters_by_record(world: _World) -> None
     everything = world.log.page(before=None, limit=100, record_kind=None, record_key=None)
     ids = [c.id for c in everything if c.id is not None]
     assert ids == sorted(ids, reverse=True)
-    assert len(everything) == 3 + 4  # and the migration's project, urgency, and settings rows, and the forge's
+    assert (
+        len(everything) == 3 + 5
+    )  # and the migration's project, urgency, and settings rows, the forge's and credential's
     older = world.log.page(before=ids[0], limit=1, record_kind=None, record_key=None)
     assert [c.id for c in older] == [ids[1]]
     only = world.log.page(
@@ -360,9 +400,9 @@ def test_a_repository_create_records_the_diff_and_revision_one(world: _World) ->
         "owner": (None, "acme"),
         "repo": (None, "demo"),
         "base_branch": (None, "master"),
-        "secret_name": (None, "gh"),
         "landing_policy": (None, "merge-on-checks"),
         "allow_no_ci": (None, False),
+        "credential": (None, _CREDENTIAL_ID),
     }
 
 
@@ -435,21 +475,19 @@ def test_a_taken_repository_name_or_coordinate_is_refused_naming_the_holder(worl
     assert world.count() == before + 1
 
 
-def test_a_repository_with_a_missing_or_retired_secret_is_refused(world: _World) -> None:
+def test_a_repository_with_a_missing_or_retired_credential_is_refused(world: _World) -> None:
     before = world.count()
-    with pytest.raises(RepositorySecretUnavailable, match="unknown") as caught:
-        world.authoring.create_repository("demo", None, replace(_REPO, secret_name="nope"), OP)
-    assert caught.value.field == "secret_name"
+    with pytest.raises(CredentialUnavailable, match="unknown") as caught:
+        world.authoring.create_repository("demo", None, replace(_REPO, credential_id=CredentialId("cred_nope")), OP)
+    assert caught.value.field == "credential"
     record = world.authoring.create_repository("demo", None, _REPO, OP)
     retired = world.authoring.retire_repository(record, OP)
-    secret = world.secrets.get("gh")
-    assert secret is not None
-    world.authoring.retire_secret(secret, OP)
+    world.authoring.retire_credential(world.credential(), OP)
     after = world.count()
 
-    with pytest.raises(RepositorySecretUnavailable, match="retired"):
+    with pytest.raises(CredentialUnavailable, match="retired"):
         world.authoring.enable_repository(retired, OP)
-    assert world.count() == after == before + 3
+    assert world.count() == after == before + 2
     assert world.repo().retired is True
 
 
@@ -460,13 +498,17 @@ def test_an_active_repository_blocks_retiring_its_secret_until_it_is_retired(wor
     secret = world.secrets.get("gh")
     assert secret is not None
 
-    ref = RecordRef(RecordKind.REPOSITORY, record.repository_id, "demo")
-    assert world.referrers.referrers_of(["gh"]) == {"gh": [ref]}
+    refs = [
+        RecordRef(RecordKind.CREDENTIAL, _CREDENTIAL_ID, "gh"),
+        RecordRef(RecordKind.REPOSITORY, record.repository_id, "demo"),
+    ]
+    assert world.referrers.referrers_of(["gh"]) == {"gh": refs}
     with pytest.raises(SecretReferenced) as caught:
         world.authoring.retire_secret(secret, OP)
-    assert caught.value.referrers == [ref]
+    assert caught.value.referrers == refs
 
     world.authoring.retire_repository(record, OP)
+    world.authoring.retire_credential(world.credential(), OP)
     assert world.referrers.referrers_of(["gh"]) == {"gh": []}
     assert world.authoring.retire_secret(secret, OP) is True
 
@@ -477,6 +519,7 @@ def test_referrers_union_every_kind_ordered_by_kind_then_key(world: _World) -> N
 
     assert world.referrers.referrers_of(["gh"]) == {
         "gh": [
+            RecordRef(RecordKind.CREDENTIAL, _CREDENTIAL_ID, "gh"),
             RecordRef(RecordKind.REPOSITORY, repository.repository_id, "demo"),
             RecordRef(RecordKind.WORK_SOURCE, source.work_source_id, "demo"),
         ]
@@ -571,14 +614,12 @@ def test_a_dry_run_writes_nothing_and_returns_the_outcomes_of_the_real_apply(wor
 
 
 def test_a_dry_run_reaches_the_refusals_a_real_apply_reaches(world: _World) -> None:
-    secret = world.secrets.get("gh")
-    assert secret is not None
-    world.authoring.retire_secret(secret, OP)
+    world.authoring.retire_credential(world.credential(), OP)
     before = world.count()
     for dry_run in (True, False):
         with pytest.raises(ApplyEntryRefused) as caught:
-            _apply(world, replace(_DECLARATION, secrets=()), dry_run=dry_run)
-        assert isinstance(caught.value.cause, WorkSourceSecretUnavailable)
+            _apply(world, _DECLARATION, dry_run=dry_run)
+        assert isinstance(caught.value.cause, CredentialUnavailable)
     assert world.count() == before
 
 

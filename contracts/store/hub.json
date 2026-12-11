@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261210_0900_usage_effort",
+  "head_revision": "20261211_0900_credential_references_required",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -7103,7 +7103,7 @@
         },
         "credential_id": {
           "deprecated": null,
-          "nullable": true,
+          "nullable": false,
           "server_default": false,
           "type": "String"
         },
@@ -7155,12 +7155,6 @@
           "server_default": false,
           "type": "Integer"
         },
-        "secret_name": {
-          "deprecated": null,
-          "nullable": false,
-          "server_default": false,
-          "type": "String"
-        },
         "slug": {
           "deprecated": null,
           "nullable": false,
@@ -7201,14 +7195,14 @@
         {
           "columns": [
             "tenant_id",
-            "secret_name"
+            "credential_id"
           ],
           "references": {
             "columns": [
               "tenant_id",
-              "name"
+              "credential_id"
             ],
-            "table": "secrets"
+            "table": "credentials"
           }
         }
       ],
@@ -10146,12 +10140,6 @@
           "server_default": false,
           "type": "Float"
         },
-        "effort": {
-          "deprecated": null,
-          "nullable": true,
-          "server_default": false,
-          "type": "String"
-        },
         "epoch": {
           "deprecated": null,
           "nullable": false,
@@ -10835,7 +10823,7 @@
         },
         "credential_id": {
           "deprecated": null,
-          "nullable": true,
+          "nullable": false,
           "server_default": false,
           "type": "String"
         },
@@ -10868,12 +10856,6 @@
           "nullable": false,
           "server_default": false,
           "type": "Integer"
-        },
-        "secret_name": {
-          "deprecated": null,
-          "nullable": true,
-          "server_default": false,
-          "type": "String"
         },
         "slug": {
           "deprecated": null,
@@ -10921,14 +10903,14 @@
         {
           "columns": [
             "tenant_id",
-            "secret_name"
+            "credential_id"
           ],
           "references": {
             "columns": [
               "tenant_id",
-              "name"
+              "credential_id"
             ],
-            "table": "secrets"
+            "table": "credentials"
           }
         }
       ],

@@ -15,12 +15,11 @@ from sqlalchemy import Connection
 from blizzard.auth_core import Role
 from blizzard.hub.api.user_names import user_names
 from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.domain.config import secret_lifecycle
 from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.secrets import secret_lock
+from blizzard.hub.domain.config.credential_naming import credential_lock
 from blizzard.hub.store.internal import repository_record_store, work_source_record_store
+from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
 from blizzard.hub.store.internal.former_slugs import SlugTables
-from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.store.transactions import HubTransactions
 from blizzard.wire.config import (
     CONFIG_APPLY_CONFLICT,
@@ -209,7 +208,7 @@ def test_the_create_422s_name_the_offending_field(hub: HubHarness) -> None:
     assert _changes(hub, record_kind="work_source") == []
 
 
-def test_a_retired_secret_is_a_422_on_create_and_on_enable(hub: HubHarness) -> None:
+def test_a_retired_credential_is_a_422_on_create_and_on_enable(hub: HubHarness) -> None:
     assert _create(hub).status_code == 201
     hub.client.post("/api/work-sources/demo/retire")
     retire_credential(hub, "gh")
@@ -218,8 +217,9 @@ def test_a_retired_secret_is_a_422_on_create_and_on_enable(hub: HubHarness) -> N
     assert _create(hub, slug="other", locator="acme/other").status_code == 422
     enabled = hub.client.post("/api/work-sources/demo/enable")
     assert enabled.status_code == 422
-    assert enabled.json()["detail"][0]["loc"][-1] == "secret"
-    assert hub.client.patch("/api/work-sources/demo", json={"annotate": False}).status_code == 422
+    assert enabled.json()["detail"][0]["loc"][-1] == "credential"
+    # A retired record keeps naming the credential it named, retired or not.
+    assert hub.client.patch("/api/work-sources/demo", json={"annotate": False}).status_code == 200
 
 
 def test_a_taken_name_or_locator_is_a_409_naming_the_holder(hub: HubHarness) -> None:
@@ -380,24 +380,30 @@ def test_a_referenced_secret_cannot_be_retired_and_shows_its_references(hub: Hub
     assert hub.client.post("/api/secrets/gh/retire").status_code == 200
 
 
-def test_a_secret_retire_held_open_blocks_an_enable_which_then_refuses(hub: HubHarness) -> None:
+def test_a_credential_retire_held_open_blocks_an_enable_which_then_refuses(hub: HubHarness) -> None:
     assert _create(hub).status_code == 201
     assert hub.client.post("/api/work-sources/demo/retire").status_code == 200
     connections = hub_store_connections(hub.engine)
-    metadata = SecretStore(connections).get("gh")
-    assert metadata is not None
-    change = secret_lifecycle.lifecycle_change(
-        metadata, ChangeContext(actor="op", door=Door.API), retired_now=False, retired=True, at=hub.clock.now()
-    )
-    assert change is not None
+    credentials = CredentialRecordStore(connections)
+    record = credentials.resolve("gh")
+    assert record is not None
+    decided = record.set_retired(True, ChangeContext(actor="op", door=Door.API), if_match=None, at=hub.clock.now())
+    assert decided is not None
+    moved, change = decided
     retire_open, release = threading.Event(), threading.Event()
     enabled: list[int] = []
 
     def retire() -> None:
         with HubTransactions(connections).begin() as transaction:
-            locked = transaction.lock_set(keys=[secret_lock("gh")])
-            SecretStore(connections).record_lifecycle(
-                "gh", retired=True, at=hub.clock.now(), by="op", change=change, transaction=locked
+            locked = transaction.lock_set(keys=[credential_lock(record.credential_id)])
+            credentials.record_lifecycle(
+                moved,
+                retired=True,
+                from_revision=record.revision,
+                at=hub.clock.now(),
+                by="op",
+                change=change,
+                transaction=locked,
             )
             retire_open.set()
             release.wait(timeout=5)
@@ -417,7 +423,7 @@ def test_a_secret_retire_held_open_blocks_an_enable_which_then_refuses(hub: HubH
     enabling.join(timeout=5)
 
     assert enabled == [422]
-    assert hub.client.get("/api/secrets/gh").json()["retired"] is True
+    assert hub.client.get("/api/credentials/gh").json()["retired"] is True
     assert hub.client.get("/api/work-sources/demo").json()["retired"] is True
 
 
@@ -680,7 +686,7 @@ def test_repository_retire_and_enable_move_the_revision_and_guard_the_secret(hub
     assert hub.client.post("/api/secrets/gh/retire").status_code == 200
     enabled = hub.client.post("/api/repositories/blizzard/enable")
     assert enabled.status_code == 422
-    assert enabled.json()["detail"][0]["loc"][-1] == "secret_name"
+    assert enabled.json()["detail"][0]["loc"][-1] == "credential"
     assert [c["op"] for c in _changes(hub, record_kind="repository")] == ["retire", "create"]
 
 
@@ -886,8 +892,19 @@ def test_refusals_carry_their_status_and_entry_and_leave_the_store_unchanged(hub
     assert unnamed.status_code == 422
     assert unnamed.json()["detail"][0]["loc"] == ["body", "work_sources", 0, "credential"]
 
-    old = _apply_json(hub, {"version": 3, "work_sources": [{**_DEMO, "secret": "gh"}]})
-    assert (old.status_code, old.json()["detail"][0]["type"]) == (422, "extra_forbidden")
+    for section, entry, field in (
+        ("work_sources", _DEMO, "secret"),
+        ("repositories", _APPLY_REPO, "secret_name"),
+    ):
+        for sent in ({**entry, field: "gh"}, {k: v for k, v in {**entry, field: "gh"}.items() if k != "credential"}):
+            old = _apply_json(hub, {"version": 3, section: [sent]})
+            detail = old.json()["detail"][0]
+            assert (old.status_code, detail["type"], detail["loc"]) == (
+                422,
+                "field_moved_to_credential",
+                ["body", section, 0, field],
+            )
+            assert "`credential`" in detail["msg"]
 
     invalid = _apply_json(hub, {"version": 3, "work_sources": [_DEMO, {**_DEMO, "slug": "b", "provider": "x"}]})
     assert invalid.json()["detail"][0]["loc"] == ["body", "work_sources", 1, "provider"]

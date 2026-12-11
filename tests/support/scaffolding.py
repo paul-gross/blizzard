@@ -1906,7 +1906,8 @@ def checkpoint_sqlite(db_url: str) -> None:
 
 @dataclass(frozen=True)
 class RepositorySeed:
-    """A repository a test seeds on the forge holding ``api_base``, made when no forge holds it."""
+    """A repository a test seeds on the forge holding ``api_base``, made when no forge holds it, acting with the
+    ``github.token`` credential reading ``secret_name`` there."""
 
     api_base: str
     owner: str
@@ -1916,7 +1917,7 @@ class RepositorySeed:
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
 
     def draft(self) -> RepositoryDraft:
-        return RepositoryDraft(self.owner, self.repo, self.base_branch, self.secret_name, self.landing_policy)
+        return RepositoryDraft(self.owner, self.repo, self.base_branch, self.landing_policy)
 
 
 #: The address every fixture forge record serves.
@@ -2026,7 +2027,6 @@ def seed_fake_work_sources(engine: Engine, names: Iterable[str], *, tmp_path: Pa
             locator=f"fixture/{name}",
             forge_id=forge_id,
             annotate=False,
-            secret=FIXTURE_FORGE_SECRET,
             credential_id=credential.credential_id,
         )
         record, change = ConfiguredWorkSource.new(name, None, fields, OP, at=at, work_source_id=WorkSourceId(name))
@@ -2280,13 +2280,26 @@ def ensure_fixture_secret(hub: httpx2.Client) -> None:
 
 def ensure_fixture_credential(hub: httpx2.Client, forge: str) -> str:
     """Create the fixture forge ``forge``'s :func:`fixture_credential`, and the secret it reads, unless an earlier
-    seeding already did; its slug."""
+    seeding already holds a ``github.token`` credential reading that secret on ``forge``; the slug of the one it acts
+    as."""
     ensure_fixture_secret(hub)
     slug = fixture_credential(forge)
     body = {"slug": slug, "forge": forge, "binding": "github.token", "secret": FIXTURE_FORGE_SECRET}
     created = hub.post("/api/credentials", json=body)
-    assert created.status_code in (201, 409), created.text
-    return slug
+    if created.status_code == 201:
+        return slug
+    assert created.status_code == 409, created.text
+    listed = hub.get("/api/credentials", params={"include_retired": True})
+    assert listed.status_code == 200, listed.text
+    held = [
+        row["slug"]
+        for row in listed.json()["credentials"]
+        if forge in (row["forge_slug"], row["forge_id"])
+        and row["binding"] == "github.token"
+        and row["secret_name"] == FIXTURE_FORGE_SECRET
+    ]
+    assert held, created.text
+    return held[0]
 
 
 def fixture_repository(name: str, forge: str, *, owner: str, base_branch: str = "main") -> RecordBody:
@@ -3229,6 +3242,8 @@ _in_memory_egress_writer_conforms: type[IEgressWriter] = InMemoryEgressWriter
 
 _DRAINABLE_SOURCE = "wsrc_github"
 _DRAINABLE_FORGE = "frg_drainable_github"
+_DRAINABLE_CREDENTIAL = "cred_drainable_github"
+_DRAINABLE_SECRET = "drainable-token"
 
 
 def seed_drainable_history(
@@ -3239,7 +3254,8 @@ def seed_drainable_history(
     owns), migrated by that runner's landing — which released the route — restarted at a hub-owned epoch, and completed
     with one work ref whose close was enqueued and retired; chunk ``ch_open`` holds ``open_refs`` work refs and nothing
     else. Both chunks pin ``graph_id``, the tenant's own, whose ``node_id`` a runner executes, and name the source
-    the work source ``github`` (id ``wsrc_github``) on the forge ``github``, which the tenant's only project linked at ``at``.
+    the work source ``github`` (id ``wsrc_github``) on the forge ``github``, acting with the credential ``github``, which the
+    tenant's only project linked at ``at``.
     Partway through a drain the epoch owners, route facts and close intents are gone while the restart, the migration,
     the completion and some work refs are not. Chunk ids are global: one store holds one such history."""
     later = at + timedelta(seconds=1)
@@ -3258,10 +3274,40 @@ def seed_drainable_history(
             },
         ),
         (
+            schema.secrets,
+            {
+                "name": _DRAINABLE_SECRET,
+                "ciphertext": "c",
+                "nonce": "n",
+                "key_id": "k",
+                "revision": 1,
+                "replaced_at": at,
+                "replaced_by": "seed",
+                "created_at": at,
+            },
+        ),
+        (
+            schema.credentials,
+            {
+                "credential_id": _DRAINABLE_CREDENTIAL,
+                "slug": "github",
+                "name": "github",
+                "forge_id": _DRAINABLE_FORGE,
+                "binding": "github.token",
+                "secret_name": _DRAINABLE_SECRET,
+                "settings": "{}",
+                "authority": f"secret/{_DRAINABLE_SECRET}",
+                "revision": 1,
+                "created_at": at,
+                "created_by": "seed",
+            },
+        ),
+        (
             schema.work_sources,
             {
                 "work_source_id": _DRAINABLE_SOURCE,
                 "forge_id": _DRAINABLE_FORGE,
+                "credential_id": _DRAINABLE_CREDENTIAL,
                 "slug": "github",
                 "name": "github",
                 "provider": "github",

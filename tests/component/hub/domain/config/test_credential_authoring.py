@@ -79,20 +79,19 @@ class _World:
         return self.authoring.create_credential(_draft(self.forge.forge_id, slug=slug, secret=secret, **settings), _CLI)
 
     def name_from_repository(self, credential: ConfiguredCredential) -> str:
-        """A repository naming ``credential`` by its ``credential_id``, which no write sets yet."""
+        """A repository acting with ``credential``; its id."""
         repo = self.authoring.create_repository(
             "demo",
             None,
             RepositoryFields(
-                forge_id=self.forge.forge_id, owner="acme", repo="demo", base_branch="main", secret_name="gh"
+                forge_id=self.forge.forge_id,
+                owner="acme",
+                repo="demo",
+                base_branch="main",
+                credential_id=credential.credential_id,
             ),
             _CLI,
         )
-        with self.engine.begin() as conn:
-            conn.execute(
-                sa.text("UPDATE repositories SET credential_id = :credential WHERE repository_id = :repository"),
-                {"credential": credential.credential_id, "repository": repo.repository_id},
-            )
         return repo.repository_id
 
 

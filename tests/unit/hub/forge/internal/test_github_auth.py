@@ -19,7 +19,6 @@ from blizzard.hub.forge.auth import ForgeScope
 from blizzard.hub.forge.internal.authorizations import ForgeAuthorizations
 from blizzard.hub.forge.internal.github_auth import InstallationTokens, effective_variant
 from blizzard.hub.forge.internal.github_grants import TokenVariant
-from tests.support.forge_auth import sent_authorization
 from tests.support.github_app import Forges
 
 _FINE = "github_pat_11AAAA"
@@ -69,18 +68,16 @@ class _Reader:
         return RevealedSecret(SecretValue(self.held[name.value]), 1)
 
 
-def _credential(
-    *, secret_name: str = "gh", variant: str | None = None, retired: bool = False, named: bool = True
-) -> ResolvedCredential:
+def _credential(*, secret_name: str = "gh", variant: str | None = None, retired: bool = False) -> ResolvedCredential:
     return ResolvedCredential(
-        credential_id=CredentialId("cred_deploy") if named else None,
+        credential_id=CredentialId("cred_deploy"),
         forge_id=ForgeId("frg_github"),
         binding="github.token",
         secret_name=secret_name,
         settings={} if variant is None else {"variant": variant},
-        revision=2 if named else None,
+        revision=2,
         authority=f"secret/{secret_name}",
-        slug="deploy" if named else None,
+        slug="deploy",
         retired=retired,
     )
 
@@ -140,16 +137,6 @@ def test_a_declared_variant_the_tokens_form_disagrees_with_is_contradicted(
     assert authorization.variant_contradicted is contradicted
     assert authorization.granted_permissions is None
     assert token not in repr(authorization)
-
-
-def test_a_record_naming_no_credential_is_authorized_by_its_secret_alone() -> None:
-    authorizations = _authorizations(_Reader({"gh": _CLASSIC}))
-
-    authorization = authorizations.authorization(_credential(named=False), ForgeScope.WORK_SOURCE)
-
-    assert (authorization.credential_id, authorization.credential_slug) == (None, None)
-    assert authorization.authority == "secret/gh"
-    assert sent_authorization(authorization) == f"token {_CLASSIC}"
 
 
 def test_the_authorization_holds_no_token_in_its_representation() -> None:

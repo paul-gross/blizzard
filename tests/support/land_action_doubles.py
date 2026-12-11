@@ -112,7 +112,6 @@ def _visit(
             forge_id=_EXAMPLE_FORGE.forge_id,
             owner="acme",
             base_branch="main",
-            secret_name="s",
             record=f"re_{repo.partition('/')[2]}",
         )
         for repo in repos

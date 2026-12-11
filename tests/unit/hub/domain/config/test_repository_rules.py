@@ -9,6 +9,7 @@ import pytest
 
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.hub.domain.config.changes import ChangeContext, Door, FieldChange
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import (
@@ -23,7 +24,11 @@ from blizzard.hub.domain.config.repositories import (
 )
 
 _FIELDS = RepositoryFields(
-    forge_id=ForgeId("frg_github"), owner="acme", repo="demo", base_branch="master", secret_name="gh"
+    forge_id=ForgeId("frg_github"),
+    owner="acme",
+    repo="demo",
+    base_branch="master",
+    credential_id=CredentialId("cred_gh"),
 )
 
 
@@ -108,7 +113,6 @@ def test_an_explicit_none_is_refused_on_the_slug_and_the_name(field: str) -> Non
         ({"owner": " "}, "owner"),
         ({"repo": ""}, "repo"),
         ({"base_branch": ""}, "base_branch"),
-        ({"secret_name": ""}, "secret_name"),
     ],
 )
 def test_invalid_fields_name_the_offender(changes: dict[str, object], field: str) -> None:
@@ -136,7 +140,7 @@ def test_a_set_field_is_applied_and_the_rest_are_left() -> None:
         ("owner", "owner"),
         ("repo", "repo"),
         ("base_branch", "base_branch"),
-        ("secret_name", "secret_name"),
+        ("credential_id", "credential"),
         ("allow_no_ci", "allow_no_ci"),
     ],
 )
@@ -154,9 +158,9 @@ def test_a_create_diff_lists_every_field_against_none() -> None:
         FieldChange("owner", None, "acme"),
         FieldChange("repo", None, "demo"),
         FieldChange("base_branch", None, "master"),
-        FieldChange("secret_name", None, "gh"),
         FieldChange("landing_policy", None, LandingPolicy.MERGE_ON_CHECKS),
         FieldChange("allow_no_ci", None, False),
+        FieldChange("credential", None, "cred_gh"),
     )
 
 

@@ -21,6 +21,7 @@ from blizzard.hub.domain.config.carry_over import (
     secret_name_of,
 )
 from blizzard.hub.domain.config.changes import Door, RecordKind
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft, binding_named
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
@@ -77,7 +78,10 @@ def test_a_variable_becomes_its_lowercased_hyphenated_secret_name() -> None:
 def test_two_sources_naming_one_variable_share_one_secret() -> None:
     plan = _plan(_legacy(_source("a", "acme/a"), _source("b", "acme/b")), {"BZ_SHARED_TOKEN": "tok"})
     assert [secret.name.value for secret in plan.secrets] == ["bz-shared-token"]
-    assert {record.fields.secret for record, _ in plan.work_sources} == {"bz-shared-token"}
+    by_id = {credential.credential_id: credential for credential, _ in plan.credentials}
+    assert {by_id[record.fields.credential_id].fields.secret_name for record, _ in plan.work_sources} == {
+        "bz-shared-token"
+    }
     assert {record.fields.locator for record, _ in plan.work_sources} == {"acme/a", "acme/b"}
 
 
@@ -127,7 +131,6 @@ def test_a_repository_takes_the_forge_url_base_branch_and_forge_token_secret() -
         owner="blizzard",
         repo="widget",
         base_branch="main",
-        secret_name="bz-forge-token",
         credential_id=credential.credential_id,
     )
     assert [secret.name.value for secret in plan.secrets] == ["bz-forge-token"]
@@ -172,7 +175,11 @@ def test_records_the_store_already_holds_are_skipped() -> None:
         slug="other",
         name="other",
         fields=WorkSourceFields(
-            provider="github", locator="acme/a", forge_id=_GITHUB.forge_id, annotate=False, secret="x"
+            provider="github",
+            locator="acme/a",
+            forge_id=_GITHUB.forge_id,
+            annotate=False,
+            credential_id=CredentialId("cred_x"),
         ),
         revision=1,
         created_at=_AT,
@@ -183,7 +190,9 @@ def test_records_the_store_already_holds_are_skipped() -> None:
         repository_id=RepositoryId("repo_mine"),
         slug="mine",
         name="mine",
-        fields=RepositoryFields(_GITHUB.forge_id, "blizzard", "widget", "main", "x", allow_no_ci=True),
+        fields=RepositoryFields(
+            _GITHUB.forge_id, "blizzard", "widget", "main", allow_no_ci=True, credential_id=CredentialId("cred_x")
+        ),
         revision=1,
         created_at=_AT,
         created_by="op",
@@ -211,7 +220,11 @@ def test_a_locator_held_on_another_forge_is_imported_on_its_own() -> None:
         slug="other",
         name="other",
         fields=WorkSourceFields(
-            provider="github", locator="acme/a", forge_id=_EXAMPLE.forge_id, annotate=False, secret="x"
+            provider="github",
+            locator="acme/a",
+            forge_id=_EXAMPLE.forge_id,
+            annotate=False,
+            credential_id=CredentialId("cred_x"),
         ),
         revision=1,
         created_at=_AT,
@@ -243,7 +256,7 @@ def _held(owner: str, repo: str, slug: str) -> ConfiguredRepository:
         repository_id=RepositoryId(f"repo_{slug}"),
         slug=slug,
         name=slug,
-        fields=RepositoryFields(_EXAMPLE.forge_id, owner, repo, "main", "x"),
+        fields=RepositoryFields(_EXAMPLE.forge_id, owner, repo, "main", credential_id=CredentialId("cred_x")),
         revision=1,
         created_at=_AT,
         created_by="op",
@@ -336,12 +349,11 @@ def test_each_record_names_a_github_token_credential_reading_its_secret_on_its_f
     by_id = {credential.credential_id: credential for credential, _ in plan.credentials}
     [(forge, _)] = plan.forges
     named = [
-        *((record.fields.credential_id, record.fields.secret) for record, _ in plan.work_sources),
-        *((record.fields.credential_id, record.fields.secret_name) for record, _ in plan.repositories),
+        *((record.fields.credential_id, "bz-shared-token") for record, _ in plan.work_sources),
+        *((record.fields.credential_id, "bz-forge-token") for record, _ in plan.repositories),
     ]
     assert len(named) == 2
     for credential_id, secret in named:
-        assert credential_id is not None
         credential = by_id[credential_id]
         assert (credential.fields.binding, credential.fields.forge_id) == ("github.token", forge.forge_id)
         assert credential.fields.secret_name == secret
@@ -398,7 +410,11 @@ def test_a_skipped_record_plans_no_credential() -> None:
         slug="a",
         name="a",
         fields=WorkSourceFields(
-            provider="github", locator="acme/a", forge_id=_GITHUB.forge_id, annotate=False, secret="bz-shared-token"
+            provider="github",
+            locator="acme/a",
+            forge_id=_GITHUB.forge_id,
+            annotate=False,
+            credential_id=CredentialId("cred_bz-shared-token"),
         ),
         revision=1,
         created_at=_AT,

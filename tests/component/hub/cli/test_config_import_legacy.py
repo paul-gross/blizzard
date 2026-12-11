@@ -166,13 +166,14 @@ def test_the_import_writes_the_expected_records_change_rows_and_one_fact(hub: Hu
     rows = _rows(hub)
     assert sorted(str(r["name"]) for r in rows["secrets"]) == ["bz-forge-token", "bz-shared-token"]
     assert all("tok" not in str(r["ciphertext"]) for r in rows["secrets"])
-    assert {(r["name"], r["locator"], r["secret_name"], r["annotate"]) for r in rows["work_sources"]} == {
+    secret_of = {r["credential_id"]: r["secret_name"] for r in rows["credentials"]}
+    assert {(r["name"], r["locator"], secret_of[r["credential_id"]], r["annotate"]) for r in rows["work_sources"]} == {
         ("blizzard", "paul-gross/blizzard", "bz-shared-token", True),
         ("infra", "paul-gross/blizzard-infra", "bz-shared-token", False),
     }
     api_base = {r["forge_id"]: r["api_base"] for r in rows["forges"]}
     assert {
-        (r["slug"], api_base[r["forge_id"]], r["owner"], r["repo"], r["base_branch"], r["secret_name"])
+        (r["slug"], api_base[r["forge_id"]], r["owner"], r["repo"], r["base_branch"], secret_of[r["credential_id"]])
         for r in rows["repositories"]
     } == {
         ("widget", "https://api.github.com", "acme", "widget", "master", "bz-forge-token"),

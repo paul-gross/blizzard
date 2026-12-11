@@ -29,13 +29,12 @@ class ForgeScope(StrEnum):
 
 @dataclass(frozen=True)
 class ForgeAuthorization:
-    """One credential's authorization: who it is (``credential_id`` and ``credential_slug`` are ``None`` for a record
-    naming no credential), the binding and effective ``variant`` it was built as, the ``authority`` it acts as, what it
-    can do on its forge, and the ``auth`` that authenticates each request — one object serving sync and async clients.
-    """
+    """One credential's authorization: who it is, the binding and effective ``variant`` it was built as, the
+    ``authority`` it acts as, what it can do on its forge, and the ``auth`` that authenticates each request — one object
+    serving sync and async clients."""
 
-    credential_id: CredentialId | None
-    credential_slug: str | None
+    credential_id: CredentialId
+    credential_slug: str
     binding: str
     variant: str | None
     authority: str

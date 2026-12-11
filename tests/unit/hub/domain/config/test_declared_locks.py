@@ -17,7 +17,6 @@ from blizzard.foundation.project_colors import ProjectColor
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.hub.domain.config.apply import (
-    ApplyEntryRefused,
     ApplyPlan,
     ConfigDeclaration,
     CredentialDeclaration,
@@ -40,7 +39,7 @@ from blizzard.hub.domain.config.carry_over import (
     SealedSecretWrite,
 )
 from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordState
-from blizzard.hub.domain.config.credential_naming import CredentialConflict, CredentialId, credential_lock
+from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
 from blizzard.hub.domain.config.credentials import CredentialDraft, CredentialEdit
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId, forge_lock
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
@@ -70,8 +69,12 @@ from blizzard.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock
 _AT = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="alice", door=Door.APPLY, apply_id="apl_X")
 _GHE = ForgeId("frg_ghe")
-_SOURCE = WorkSourceFields(provider="github", locator="acme/demo", forge_id=_GHE, annotate=True, secret="src-tok")
-_REPO = RepositoryFields(forge_id=_GHE, owner="acme", repo="demo", base_branch="master", secret_name="repo-tok")
+_SOURCE = WorkSourceFields(
+    provider="github", locator="acme/demo", forge_id=_GHE, annotate=True, credential_id=CredentialId("cred_src-tok")
+)
+_REPO = RepositoryFields(
+    forge_id=_GHE, owner="acme", repo="demo", base_branch="master", credential_id=CredentialId("cred_repo-tok")
+)
 _URGENCY_LOCKS = (tenant_settings_lock(), urgency_lock(UrgencyId("urg_now")))
 
 
@@ -116,7 +119,7 @@ _STORED = StoredConfig(
 )
 
 
-def test_an_apply_plan_declares_its_urgency_forge_secret_and_source_link_keys_in_canonical_order() -> None:
+def test_an_apply_plan_declares_its_urgency_forge_credential_and_source_link_keys_in_canonical_order() -> None:
     declaration = _declaration(projects=_projects_section())
 
     plan = reconcile(declaration, _STORED, _CTX, at=_AT)
@@ -126,8 +129,8 @@ def test_an_apply_plan_declares_its_urgency_forge_secret_and_source_link_keys_in
             {
                 *_URGENCY_LOCKS,
                 forge_lock(_GHE),
-                secret_lock("src-tok"),
-                secret_lock("repo-tok"),
+                credential_lock(CredentialId("cred_src-tok")),
+                credential_lock(CredentialId("cred_repo-tok")),
                 project_source_links_lock(_PROJECT_A.project_id),
             }
         )
@@ -164,20 +167,7 @@ def test_an_apply_plan_editing_a_repository_naming_a_credential_declares_the_cre
 
     plan = reconcile(_linked_edit(RepositoryEdit(base_branch="main")), stored, _CTX, at=_AT)
 
-    assert plan.locks == tuple(
-        sorted({*_URGENCY_LOCKS, forge_lock(_GHE), secret_lock("repo-tok"), credential_lock(CredentialId("cred_demo"))})
-    )
-
-
-def test_an_apply_entry_moving_the_secret_of_a_repository_naming_a_credential_is_refused_at_its_entry() -> None:
-    stored = replace(
-        _STORED, repositories={"demo": _LINKED}, secrets={**_STORED.secrets, "other-tok": RecordState.ACTIVE}
-    )
-
-    with pytest.raises(ApplyEntryRefused) as caught:
-        reconcile(_linked_edit(RepositoryEdit(secret_name="other-tok")), stored, _CTX, at=_AT)
-
-    assert isinstance(caught.value.__cause__, CredentialConflict)
+    assert plan.locks == tuple(sorted({*_URGENCY_LOCKS, forge_lock(_GHE), credential_lock(CredentialId("cred_demo"))}))
 
 
 def _forge() -> tuple[ConfiguredForge, Any]:
@@ -217,7 +207,9 @@ def _import() -> LegacyImport:
     )
 
 
-def test_an_import_declares_each_forge_and_secret_it_writes_or_names_and_each_source_linked_project() -> None:
+def test_an_import_declares_each_forge_secret_and_credential_it_writes_or_names_and_each_source_linked_project() -> (
+    None
+):
     imported = _import()
 
     assert imported.locks() == sorted(
@@ -225,8 +217,8 @@ def test_an_import_declares_each_forge_and_secret_it_writes_or_names_and_each_so
             forge_lock(imported.forges[0][0].forge_id),
             forge_lock(_GHE),
             secret_lock("new-tok"),
-            secret_lock("src-tok"),
-            secret_lock("repo-tok"),
+            credential_lock(CredentialId("cred_src-tok")),
+            credential_lock(CredentialId("cred_repo-tok")),
             project_source_links_lock(_PROJECT_A.project_id),
         }
     )

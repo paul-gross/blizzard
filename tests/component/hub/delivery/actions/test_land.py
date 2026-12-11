@@ -999,7 +999,9 @@ def test_a_refused_check_read_escalates_forge_auth_with_the_forges_answer_and_ne
     assert "the `checks` call (GET /repos/{owner}/{repo}/commits/{ref}/check-runs) was refused" in lines[0]
     assert lines[0].endswith("the token is wrong, expired, or revoked.")
     assert lines[1] == 'GitHub said: "Bad credentials" (HTTP 401, request ABCD:1234).'
-    assert lines[2].startswith("Secret ") and lines[2].endswith("Replace the token, or check the App's installation.")
+    assert lines[2].startswith("The credential of repository ") and lines[2].endswith(
+        "Replace the token, or check the App's installation."
+    )
     assert "Then run:" not in escalation.detail
     assert double.named("merge") == [] and sink.landings() == []
 
@@ -1418,7 +1420,6 @@ def test_a_forge_lacking_what_land_requires_escalates_once_before_the_pass(tmp_p
         forge_id=target.fields.forge_id,
         owner=target.fields.owner,
         base_branch=target.fields.base_branch,
-        secret_name=target.fields.secret_name,
         record=str(target.repository_id),
     )
     forge = hub.default_adapter(IReadForgeRepository).get(target.fields.forge_id)

@@ -68,7 +68,7 @@ class _World:
             self.authoring.link_repository(self.project, self.repos[name], OP)
 
     def _repository(self, name: str) -> ConfiguredRepository:
-        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name=None)
+        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main")
         forge = _on_github(self.engine)
         assert forge.named is not None
         named = seed_token_credential(self.engine, self.config, forge.named.forge_id, "forge-token")

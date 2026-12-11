@@ -141,9 +141,7 @@ def _visit(**overrides: Unpack[_VisitFields]) -> Visit:
     """A visit exercising every field."""
     commit = _artifact(ArtifactKind.GIT_COMMIT, "w", f"feat/x:{'a' * 40}", repo="acme/widget")
     marker = _artifact(ArtifactKind.ASSET, "ci-rerun/1", "done")
-    target = ResolvedRepository(
-        forge_id=_FORGE.forge_id, owner="acme", base_branch="main", secret_name="s", record="re_1"
-    )
+    target = ResolvedRepository(forge_id=_FORGE.forge_id, owner="acme", base_branch="main", record="re_1")
     defaults: _VisitFields = {
         "chunk": VisitChunk(
             chunk_id="ch_1",

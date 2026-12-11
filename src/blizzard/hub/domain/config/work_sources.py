@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import NewType, Protocol
 
@@ -26,7 +26,6 @@ from blizzard.hub.domain.config.changes import (
 from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock, require_link_kept
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ForgeId, forge_lock
-from blizzard.hub.domain.config.secrets import secret_lock
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.domain.kernel.id_or_slug import IIdOrSlugLookup, SluggedKind
 from blizzard.hub.domain.kernel.id_or_slug import resolve as resolve_reference
@@ -41,21 +40,17 @@ WorkSourceId = NewType("WorkSourceId", str)
 # at config load, not at first use.
 KNOWN_WORK_SOURCE_PROVIDERS = {"github"}
 
-#: Providers whose items cannot be read without a credential.
-PROVIDERS_NEEDING_CREDENTIAL = frozenset({"github"})
-
-
 #: The credential bindings each provider can act with; a provider absent here acts with none.
 PROVIDER_BINDINGS: Mapping[str, frozenset[str]] = {"github": frozenset({"github.token", "github.app-installation"})}
 
 _GITHUB_LOCATOR = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 #: The mutable fields, in the order a diff lists them.
-_FIELDS = ("provider", "locator", "forge_id", "annotate", "secret")
+_FIELDS = ("provider", "locator", "forge_id", "annotate")
 #: Every field a diff lists, by wire name: the record's own handle and label, then the mutable fields — the forge
 #: recorded by its id under ``forge``, as every reference is held.
 #: The credential is recorded by its id under ``credential``.
-_DIFF_FIELDS = ("slug", "name", "provider", "locator", "forge", "annotate", "secret", "credential")
+_DIFF_FIELDS = ("slug", "name", "provider", "locator", "forge", "annotate", "credential")
 #: The field a change listed under a wire name reads, where it differs from the wire name.
 _DIFF_NAMES = {"forge": "forge_id", "credential": "credential_id"}
 
@@ -72,13 +67,6 @@ class WorkSourceLocatorTaken(Exception):
     def __init__(self, provider: str, locator: str, *, holder: str) -> None:
         super().__init__(f"{provider} locator {locator} already belongs to work source {holder}; enable it instead")
         self.holder = holder
-
-
-class WorkSourceSecretUnavailable(ConfigFieldError):
-    """The referenced secret is missing or retired."""
-
-    def __init__(self, secret: str, *, retired: bool) -> None:
-        super().__init__("secret", f"secret {secret} is {'retired' if retired else 'unknown'}")
 
 
 class BuiltInWorkSource(Exception):
@@ -140,36 +128,27 @@ type IWorkSourceLookup = IIdOrSlugLookup[WorkSourceId, WorkSourceSlug, Configure
 @dataclass(frozen=True)
 class WorkSourceFields:
     """The mutable fields of a work source: its provider and locator, the forge whose tracker it reads, by id — of the
-    provider's kind — and its credential: ``credential_id`` is the one it acts with, ``None`` on a record no write has
-    yet named one for, and ``secret`` mirrors that credential's secret."""
+    provider's kind — and the credential it acts with."""
 
     provider: str
     locator: str
     forge_id: ForgeId
     annotate: bool
-    secret: str | None
-    credential_id: CredentialId | None = None
+    credential_id: CredentialId = field(kw_only=True)
 
 
 @domain_model
 @dataclass(frozen=True)
 class WorkSourceDraft:
-    """A work source's fields before its forge and credential are resolved — every field but the forge, with
-    ``secret`` the secret its credential reads, ``None`` until the credential is decided."""
+    """A work source's fields before its forge and credential are resolved — every field but those two."""
 
     provider: str
     locator: str
     annotate: bool
-    secret: str | None
 
-    def on(
-        self, forge_id: ForgeId, *, credential_id: CredentialId | None = None, secret: str | None = None
-    ) -> WorkSourceFields:
-        """The fields of a work source reading its tracker on the forge ``forge_id``, acting with ``credential_id`` and
-        its ``secret`` when one is given, else with the draft's own secret."""
-        return WorkSourceFields(
-            self.provider, self.locator, forge_id, self.annotate, secret or self.secret, credential_id
-        )
+    def on(self, forge_id: ForgeId, *, credential_id: CredentialId) -> WorkSourceFields:
+        """The fields of a work source reading its tracker on the forge ``forge_id``, acting with ``credential_id``."""
+        return WorkSourceFields(self.provider, self.locator, forge_id, self.annotate, credential_id=credential_id)
 
 
 @domain_model
@@ -191,14 +170,8 @@ class ConfiguredWorkSource:
     retired: bool = False
 
     def locks(self) -> list[LockKey]:
-        """The keyed locks a write of the work source relies on: the forge's it names, and the secret's and the
-        credential's when it names one."""
-        secret, credential = self.fields.secret, self.fields.credential_id
-        return [
-            forge_lock(self.fields.forge_id),
-            *([] if secret is None else [secret_lock(secret)]),
-            *([] if credential is None else [credential_lock(credential)]),
-        ]
+        """The keyed locks a write of the work source relies on: the forge's and the credential's it names."""
+        return [forge_lock(self.fields.forge_id), credential_lock(self.fields.credential_id)]
 
     @classmethod
     def new(
@@ -234,20 +207,13 @@ class ConfiguredWorkSource:
     def edit(
         self, edit: WorkSourceEdit, ctx: ChangeContext, *, if_match: int | None, at: datetime
     ) -> tuple[ConfiguredWorkSource, ConfigChange] | None:
-        """Apply a sparse edit, legal from either state. The revision check comes first, even
-        for an edit that changes nothing; an empty diff never re-validates the stored fields. On a record naming a
-        credential, an edit naming none may move neither its forge nor its secret
-        (:func:`~blizzard.hub.domain.config.credential_naming.require_link_kept`)."""
+        """Apply a sparse edit, legal from either state. The revision check comes first, even for an edit that changes
+        nothing; an empty diff never re-validates the stored fields. An edit naming no credential may not move the
+        record's forge (:func:`~blizzard.hub.domain.config.credential_naming.require_link_kept`)."""
         self.require_revision(if_match)
         slug, name = merge_labels(self, edit)
         fields = merge(self.fields, edit)
-        require_link_kept(
-            self.fields.credential_id,
-            edit.credential_id,
-            (self.fields.forge_id, fields.forge_id),
-            (self.fields.secret, fields.secret),
-            secret_field="secret",
-        )
+        require_link_kept(self.fields.credential_id, edit.credential_id, (self.fields.forge_id, fields.forge_id))
         edited = replace(self, slug=slug, name=name, fields=fields)
         changes = diff(self, edited)
         if not changes:
@@ -291,7 +257,8 @@ class WorkSourceRef:
 @domain_model
 @dataclass(frozen=True)
 class WorkSourceEdit:
-    """A sparse edit: :data:`UNSET` leaves a field, ``None`` clears a nullable one and is refused on any other."""
+    """A sparse edit: :data:`UNSET` leaves a field and ``None`` is refused naming it — on ``credential_id`` too, so a
+    write never unlinks a record from its credential."""
 
     slug: str | None | UnsetType = UNSET
     name: str | None | UnsetType = UNSET
@@ -299,7 +266,6 @@ class WorkSourceEdit:
     locator: str | UnsetType = UNSET
     forge_id: ForgeId | UnsetType = UNSET
     annotate: bool | UnsetType = UNSET
-    secret: str | None | UnsetType = UNSET
     credential_id: CredentialId | None | UnsetType = UNSET
 
 
@@ -328,21 +294,17 @@ def validate_fields(fields: WorkSourceFields) -> None:
         raise ConfigFieldError("forge", "must not be blank")
     if fields.provider == "github" and not _GITHUB_LOCATOR.match(fields.locator):
         raise ConfigFieldError("locator", f"github locator must be owner/name, got {fields.locator!r}")
-    if fields.secret is None and fields.provider in PROVIDERS_NEEDING_CREDENTIAL:
-        raise ConfigFieldError("secret", f"provider {fields.provider} needs a credential")
 
 
 def merge(current: WorkSourceFields, edit: WorkSourceEdit) -> WorkSourceFields:
-    """``current`` with every set field of ``edit`` applied; ``None`` on a non-nullable
-    field is refused naming it."""
+    """``current`` with every set field of ``edit`` applied; ``None`` is refused naming the field."""
     return replace(
         current,
         provider=_merged_required("provider", current.provider, edit.provider),
         locator=_merged_required("locator", current.locator, edit.locator),
         forge_id=_merged_required("forge_id", current.forge_id, edit.forge_id),
         annotate=_merged_required("annotate", current.annotate, edit.annotate),
-        secret=current.secret if edit.secret is UNSET else edit.secret,
-        credential_id=current.credential_id if isinstance(edit.credential_id, UnsetType) else edit.credential_id,
+        credential_id=_merged_required("credential", current.credential_id, edit.credential_id),
     )
 
 
@@ -424,8 +386,9 @@ class IWriteWorkSourceRepository(IReadWorkSourceRepository, Protocol):
     def create(
         self, record: ConfiguredWorkSource, *, change: ConfigChange, transaction: LockedTransaction
     ) -> ConfiguredWorkSource:
-        """Insert in ``transaction``, which locks the forge and secret ``record`` names, taking ``record.slug`` from any
-        work source that left it. :class:`WorkSourceSlugTaken` / :class:`WorkSourceLocatorTaken` on a collision."""
+        """Insert in ``transaction``, which locks the forge and credential ``record`` names, taking ``record.slug``
+        from any work source that left it. :class:`WorkSourceSlugTaken` / :class:`WorkSourceLocatorTaken` on a
+        collision."""
         ...
 
     def update(
@@ -437,7 +400,7 @@ class IWriteWorkSourceRepository(IReadWorkSourceRepository, Protocol):
         change: ConfigChange,
         transaction: LockedTransaction,
     ) -> ConfiguredWorkSource:
-        """In ``transaction``, which locks the forge and secret ``record`` names, compare-and-set ``from_revision``,
+        """In ``transaction``, which locks the forge and credential ``record`` names, compare-and-set ``from_revision``,
         writing ``record``'s fields and revision; :class:`ConfigRevisionConflict` when the stored revision has moved.
         When ``left_slug`` is set the slug moves in the same transaction: the former-slug row holding the new slug is
         removed and ``left_slug`` becomes this work source's former slug at ``change.recorded_at``.
@@ -455,6 +418,6 @@ class IWriteWorkSourceRepository(IReadWorkSourceRepository, Protocol):
         change: ConfigChange,
         transaction: LockedTransaction,
     ) -> ConfiguredWorkSource:
-        """In ``transaction``, which locks the forge and secret ``record`` names, append the lifecycle fact and move
+        """In ``transaction``, which locks the forge and credential ``record`` names, append the lifecycle fact and move
         the revision to ``record.revision``, as one compare-and-set on ``from_revision``."""
         ...

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import httpx2
 import pytest
+from sqlalchemy import Engine
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.registry.scopes import Resolver
@@ -58,6 +59,7 @@ from tests.support.scaffolding import (
     github_double,
     migrate_to,
     seed_forge,
+    seed_token_credential,
     tenant_live,
 )
 from tests.support.work_source_registry_ops import annotator_of
@@ -72,9 +74,15 @@ class _Source:
     api_base: str
     annotate: bool
 
-    def fields(self, forge_id: ForgeId) -> WorkSourceFields:
+    def fields(self, engine: Engine, authoring: ConfigAuthoring, forge_id: ForgeId) -> WorkSourceFields:
+        """The source's fields on ``forge_id``, acting with the ``github.token`` credential reading its secret."""
+        credential = seed_token_credential(engine, authoring, forge_id, self.secret)
         return WorkSourceFields(
-            provider="github", locator=self.locator, forge_id=forge_id, annotate=self.annotate, secret=self.secret
+            provider="github",
+            locator=self.locator,
+            forge_id=forge_id,
+            annotate=self.annotate,
+            credential_id=credential.credential_id,
         )
 
 
@@ -114,7 +122,7 @@ def _registry_world(
         authoring.create_secret(SecretName.parse(secret), value, OP)
     ids = {
         slug: authoring.create_work_source(
-            slug, None, source.fields(seed_forge(engine, source.api_base)), OP
+            slug, None, source.fields(engine, authoring, seed_forge(engine, source.api_base)), OP
         ).work_source_id
         for slug, source in sources
     }
@@ -475,6 +483,9 @@ def test_a_retired_source_whose_secret_cannot_be_revealed_reads_as_absent(tmp_pa
     record = stores.get(WorkSourceRecordStore).get(WorkSourceId(ids["one"]))
     assert record is not None
     authoring.retire_work_source(record, OP)
+    credential = stores.get(CredentialRecordStore).get(record.fields.credential_id)
+    assert credential is not None
+    authoring.retire_credential(credential, OP)
     secret = stores.get(SecretStore).get("gh")
     assert secret is not None
     authoring.retire_secret(secret, OP)
@@ -483,7 +494,7 @@ def test_a_retired_source_whose_secret_cannot_be_revealed_reads_as_absent(tmp_pa
 
 @pytest.mark.parametrize(
     ("unavailable", "said"),
-    [("unknown-credential", "credential cred_gone is unknown"), ("retired-secret", "secret gh is retired")],
+    [("unknown-credential", "credential cred_gone is unknown"), ("retired-credential", "credential gh is retired")],
 )
 def test_a_source_whose_credential_builds_no_authorization_raises_work_source_error(
     tmp_path: Path, unavailable: str, said: str
@@ -494,14 +505,16 @@ def test_a_source_whose_credential_builds_no_authorization_raises_work_source_er
     stores = configured_core(engine, tmp_path, clock=clock).tenants.open(StoreScope(default_tenant(engine))).resolver
     authoring = config_authoring(engine, keys=keys, clock=clock)
     authoring.create_secret(SecretName.parse("gh"), "token", OP)
-    record = authoring.create_work_source("one", None, _github("acme/one").fields(seed_forge(engine)), OP)
+    record = authoring.create_work_source(
+        "one", None, _github("acme/one").fields(engine, authoring, seed_forge(engine)), OP
+    )
     if unavailable == "unknown-credential":
         record = replace(record, fields=replace(record.fields, credential_id=CredentialId("cred_gone")))
     else:
         record = authoring.retire_work_source(record, OP)
-        secret = stores.get(SecretStore).get("gh")
-        assert secret is not None
-        authoring.retire_secret(secret, OP)
+        credential = stores.get(CredentialRecordStore).get(record.fields.credential_id)
+        assert credential is not None
+        authoring.retire_credential(credential, OP)
     live = tenant_live(stores)
 
     with pytest.raises(WorkSourceError, match=said):

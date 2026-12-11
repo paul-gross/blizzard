@@ -4,8 +4,8 @@ All ``sqlalchemy`` usage is confined here (``bzh:dependency-inversion``). Retire
 from the append-only ``repository_lifecycle_facts`` table, newest-fact-wins per id
 (``bzh:facts-not-status``). Every write commits its change row in the same transaction.
 
-Every write runs in the caller's unit, which declares the keyed locks of the forge and the secret the repository
-names; whether it may name them is the domain's judgment, not this adapter's."""
+Every write runs in the caller's unit, which declares the keyed locks of the forge and the credential the
+repository names; whether it may name them is the domain's judgment, not this adapter's."""
 
 from __future__ import annotations
 
@@ -91,7 +91,6 @@ def _columns(record: ConfiguredRepository) -> dict[str, object]:
         "owner": f.owner,
         "repo": f.repo,
         "base_branch": f.base_branch,
-        "secret_name": f.secret_name,
         "landing_policy": f.landing_policy.value,
         "allow_no_ci": f.allow_no_ci,
         "park_timeout_hours": f.park_timeout_hours,
@@ -319,11 +318,10 @@ def _of(row: Row[Any], *, retired_at: datetime | None) -> ConfiguredRepository:
             owner=row.owner,
             repo=row.repo,
             base_branch=row.base_branch,
-            secret_name=row.secret_name,
             landing_policy=LandingPolicy(row.landing_policy),
             allow_no_ci=row.allow_no_ci,
             park_timeout_hours=row.park_timeout_hours,
-            credential_id=None if row.credential_id is None else CredentialId(row.credential_id),
+            credential_id=CredentialId(row.credential_id),
         ),
         revision=row.revision,
         created_at=row.created_at,

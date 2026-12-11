@@ -50,7 +50,7 @@ from tests.support.scaffolding import (
 )
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
-_FIELDS = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False, secret=None)
+_FIELDS = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False)
 
 
 @dataclass

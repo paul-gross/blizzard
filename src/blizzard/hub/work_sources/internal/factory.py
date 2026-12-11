@@ -91,7 +91,7 @@ class WorkSourceEntry:
             raise WorkSourceError(f"work source {record.slug} names no forge")
         try:
             credential = resolve_credential(record, credentials)
-            authorization = authorizations.authorization(credential) if credential is not None else None
+            authorization = authorizations.authorization(credential)
         except CredentialUnavailable as exc:
             raise WorkSourceError(f"work source {record.slug}: {exc}") from exc
         except ForgeMintRefused as exc:

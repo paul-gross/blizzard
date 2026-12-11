@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.repositories import RepositoryFields
 from blizzard.hub.forge.web import web_links, web_origin
@@ -40,7 +41,7 @@ def _forge(api_base: str, web_base: str | None = None) -> ConfiguredForge:
 
 
 _REPOSITORY = RepositoryFields(
-    forge_id=ForgeId("frg_1"), owner="acme", repo="widget", base_branch="main", secret_name="token"
+    forge_id=ForgeId("frg_1"), owner="acme", repo="widget", base_branch="main", credential_id=CredentialId("cred_token")
 )
 
 

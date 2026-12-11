@@ -134,7 +134,7 @@ def test_retire_enable_and_the_change_log(client: TestClient) -> None:
     assert _cli("secret", ["retire", "gh-test"]).exit_code == 0
     refused = _repo(["enable", "blizzard"])
     assert refused.exit_code != 0
-    assert "secret gh-test is retired" in refused.output
+    assert "credential gh is retired" in refused.output
 
     raw = json.loads(_cli("config", ["changes", "--json", "--kind", "repository", "--all"]).stdout)["changes"]
     assert [(c["op"], c["door"]) for c in raw] == [("retire", "cli"), ("edit", "cli"), ("create", "cli")]

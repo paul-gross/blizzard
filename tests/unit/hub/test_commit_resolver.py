@@ -17,7 +17,7 @@ from structlog.testing import capture_logs
 
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId
+from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable
 from blizzard.hub.domain.config.forges import (
     FORGE_KIND_CAPABILITIES,
     GITHUB_API_BASE,
@@ -32,7 +32,6 @@ from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryFields,
     RepositoryId,
-    RepositorySecretUnavailable,
     RepositorySlug,
 )
 from blizzard.hub.domain.config.work_sources import WorkSourceId
@@ -78,7 +77,11 @@ def _row(name: str) -> ConfiguredRepository:
         slug=name,
         name=name,
         fields=RepositoryFields(
-            forge_id=_GITHUB.forge_id, owner="acme", repo=name, base_branch="master", secret_name="tok"
+            forge_id=_GITHUB.forge_id,
+            owner="acme",
+            repo=name,
+            base_branch="master",
+            credential_id=CredentialId("cred_tok"),
         ),
         revision=1,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
@@ -343,8 +346,8 @@ def test_a_refused_credential_degrades_to_none_and_warns_with_the_diagnostic_nev
     assert "tok" not in json.dumps(warnings[0]["diagnostic"]).split('"')
 
 
-def test_an_unrevealable_secret_degrades_to_none(loop: ActionLoop) -> None:
-    forges = _Forges(RepositorySecretUnavailable("tok", retired=False))
+def test_an_unusable_credential_degrades_to_none(loop: ActionLoop) -> None:
+    forges = _Forges(CredentialUnavailable("deploy", retired=True))
 
     assert _resolver(forges, loop)("widget", _SHA) is None
 

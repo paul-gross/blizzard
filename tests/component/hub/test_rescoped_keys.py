@@ -66,8 +66,8 @@ from tests.support.scaffolding import (
 _AT = datetime(2026, 10, 8, 12, 0, 0, tzinfo=UTC)
 _SECOND = TenantId("ten_01KTENANTKEYSSECOND000000")
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
-_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False, secret=None)
-_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name=None)
+_SOURCE = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False)
+_REPO = RepositoryDraft(owner="acme", repo="demo", base_branch="master")
 
 
 @dataclass(frozen=True)

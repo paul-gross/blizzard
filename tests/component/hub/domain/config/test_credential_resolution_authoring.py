@@ -1,6 +1,6 @@
-"""Repositories and work sources acting with credentials over the real stores: the credential a write names used and
-its secret mirrored, a write naming none or sending a secret field refused writing nothing, a retired credential
-refused, a credential's secret edit mirrored into every record acting with it, and a credential edit judged against
+"""Repositories and work sources acting with credentials over the real stores: the credential a write names used, a
+write naming none or sending a secret field refused writing nothing, a retired credential refused, a credential's
+secret edit writing the credential alone, and a credential edit judged against
 the landing policy of a repository acting with it; the hub invariants holding after each write (component tier,
 migrated sqlite-on-disk)."""
 
@@ -18,7 +18,7 @@ from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.credential_naming import CredentialConflict, CredentialUnavailable
+from blizzard.hub.domain.config.credential_naming import CredentialUnavailable
 from blizzard.hub.domain.config.credential_resolution import CredentialChoice, FieldMovedToCredential
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
@@ -45,10 +45,10 @@ _GHE = "https://ghe.acme.internal/api/v3"
 
 
 def _repo(repo: str, *, policy: LandingPolicy = LandingPolicy.MERGE_ON_CHECKS) -> RepositoryDraft:
-    return RepositoryDraft(owner="acme", repo=repo, base_branch="main", secret_name=None, landing_policy=policy)
+    return RepositoryDraft(owner="acme", repo=repo, base_branch="main", landing_policy=policy)
 
 
-_SOURCE = WorkSourceDraft("github", "acme/demo", annotate=False, secret=None)
+_SOURCE = WorkSourceDraft("github", "acme/demo", annotate=False)
 
 
 class _World:
@@ -127,13 +127,13 @@ def test_a_secret_field_is_refused_at_itself_and_writes_nothing(world: _World, b
     assert world.credentials.list_all(include_retired=True) == [deploy]
 
 
-def test_a_credential_named_by_slug_is_used_and_its_secret_mirrored(world: _World) -> None:
+def test_a_credential_named_by_slug_is_used(world: _World) -> None:
     deploy = world.credential(secret="gh2")
     named = CredentialChoice(credential="deploy", named=deploy)
 
     record = world.repository(credential=named)
 
-    assert (record.fields.credential_id, record.fields.secret_name) == (deploy.credential_id, "gh2")
+    assert record.fields.credential_id == deploy.credential_id
     assert world.credentials.list_all(include_retired=True) == [deploy]
     assert world.violations() == []
 
@@ -149,16 +149,7 @@ def test_a_retired_credential_is_refused_unavailable(world: _World) -> None:
     assert len(world.credentials.list_all(include_retired=True)) == 1
 
 
-def test_a_linked_repository_s_secret_moved_without_naming_a_credential_is_refused(world: _World) -> None:
-    record = world.repository()
-
-    with pytest.raises(CredentialConflict):
-        world.authoring.edit_repository(record, RepositoryEdit(secret_name="gh2"), _API)
-
-    assert world.repositories.get(record.repository_id) == record
-
-
-def test_a_credential_s_secret_edit_rewrites_every_referrer_s_mirror_with_its_own_change_row(world: _World) -> None:
+def test_a_credential_s_secret_edit_writes_the_credential_alone(world: _World) -> None:
     active = world.repository()
     retired = world.authoring.retire_repository(world.repository("old"), _API)
     (credential,) = world.credentials.list_all(include_retired=True)
@@ -169,20 +160,16 @@ def test_a_credential_s_secret_edit_rewrites_every_referrer_s_mirror_with_its_ow
     edited = world.authoring.edit_credential(credential, CredentialEdit(secret_name="gh2"), _API)
 
     assert edited.authority == "secret/gh2"
-    for before in (active, retired):
-        after = world.repositories.get(before.repository_id)
-        assert after is not None
-        assert (after.fields.secret_name, after.revision, after.retired) == ("gh2", before.revision + 1, before.retired)
-        assert world.changes(RecordKind.REPOSITORY, before.repository_id)[-1] == (
-            ChangeOp.EDIT,
-            (FieldChange("secret_name", "gh", "gh2"),),
-        )
-    mirrored = world.sources.get(source.work_source_id)
-    assert mirrored is not None and (mirrored.fields.secret, mirrored.revision) == ("gh2", source.revision + 1)
-    assert world.changes(RecordKind.WORK_SOURCE, source.work_source_id)[-1] == (
+    assert world.changes(RecordKind.CREDENTIAL, credential.credential_id)[-1] == (
         ChangeOp.EDIT,
         (FieldChange("secret", "gh", "gh2"),),
     )
+    for before in (active, retired):
+        after = world.repositories.get(before.repository_id)
+        assert after is not None and (after.fields, after.revision) == (before.fields, before.revision)
+        assert [op for op, _ in world.changes(RecordKind.REPOSITORY, before.repository_id)][-1] is not ChangeOp.EDIT
+    assert world.sources.get(source.work_source_id) == source
+    assert [op for op, _ in world.changes(RecordKind.WORK_SOURCE, source.work_source_id)] == [ChangeOp.CREATE]
     assert world.violations() == []
 
 

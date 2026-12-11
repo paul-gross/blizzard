@@ -28,7 +28,6 @@ _CREDENTIAL_INVARIANTS = frozenset(
     {
         "hub:credential-references-in-tenant",
         "hub:credential-forge-matches",
-        "hub:credential-secret-mirrored",
         "hub:credential-reference-standing",
         "hub:credential-authority-derived",
         "hub:slug-not-current-and-former",
@@ -254,6 +253,10 @@ def test_every_credential_invariant_holds_after_the_revision(tmp_path: Path) -> 
         "repository_lifecycle_facts",
         [{"tenant_id": tenant, "repository_id": "repo_retired-secret", "retired": True}],
     )
+    runner.upgrade(_REVISION)
+    # A later revision requires every record's credential, refusing the work source this one leaves without.
+    with engine.begin() as conn:
+        conn.execute(sa.text("DELETE FROM work_sources WHERE credential_id IS NULL"))
     runner.upgrade("head")
 
     assert [v for v in hub_invariants(engine).run() if v.invariant in _CREDENTIAL_INVARIANTS] == []

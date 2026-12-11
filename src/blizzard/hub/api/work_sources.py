@@ -202,8 +202,7 @@ def _shown(record: ConfiguredWorkSource, sources: IWorkSourceRegistry, reads: Re
     """``record``'s summary, with the forge and credential it names."""
     forge = reads.forges.get(record.fields.forge_id)
     assert forge is not None
-    credential_id = record.fields.credential_id
-    credential = None if credential_id is None else reads.credentials.get(credential_id)
+    credential = reads.credentials.get(record.fields.credential_id)
     return _summary(record, forge, credential, sources, user_names(reads.users, [record.created_by]))
 
 
@@ -242,9 +241,7 @@ def list_work_sources(
     stored = source_records.list_all(include_retired=include_retired)
     names = user_names(reads.users, (r.created_by for r in stored))
     forges = reads.forges.get_many(list({r.fields.forge_id for r in stored}))
-    credentials = reads.credentials.get_many(
-        list({r.fields.credential_id for r in stored if r.fields.credential_id is not None})
-    )
+    credentials = reads.credentials.get_many(list({r.fields.credential_id for r in stored}))
     return WorkSourcesListView(
         sources=[
             _built_in_summary(sources),
@@ -252,7 +249,7 @@ def list_work_sources(
                 _summary(
                     r,
                     forges[r.fields.forge_id],
-                    None if r.fields.credential_id is None else credentials.get(r.fields.credential_id),
+                    credentials.get(r.fields.credential_id),
                     sources,
                     names,
                 )
@@ -284,7 +281,7 @@ def create_work_source(
     credential, `credential_forge_mismatch` for one of another forge, and `credential_binding_unsupported` for a
     binding the provider cannot act with; 422 `field_moved_to_credential` for a `secret`, which the credential
     carries, whether or not `credential` is sent beside it."""
-    draft = WorkSourceDraft(provider=request.provider, locator=request.locator, annotate=request.annotate, secret=None)
+    draft = WorkSourceDraft(provider=request.provider, locator=request.locator, annotate=request.annotate)
     try:
         created = authoring.create_work_source_naming(
             request.slug,

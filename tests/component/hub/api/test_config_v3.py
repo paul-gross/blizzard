@@ -231,18 +231,20 @@ def test_a_credential_entry_changing_its_forge_or_binding_is_refused(hub: HubHar
     assert _change_rows(hub) == before
 
 
-def test_a_credential_entry_moving_its_secret_moves_every_record_acting_with_it(hub: HubHarness) -> None:
+def test_a_credential_entry_moving_its_secret_writes_only_the_credential(hub: HubHarness) -> None:
     assert _apply(hub, _document()).status_code == 200
+    revision = hub.client.get("/api/repositories/code").json()["revision"]
     stated = _apply(hub, {"credentials": [{**_CREDENTIAL, "secret": "ops"}], "repositories": [_REPO]})
 
     assert stated.status_code == 200, stated.text
     assert [(o["kind"], o["op"]) for o in stated.json()["outcomes"]] == [
         ("credential", "edit"),
-        ("repository", "edit"),
+        ("repository", "unchanged"),
     ]
     credential = _credential(hub)
     assert credential["authority"] == "secret/ops"
-    assert hub.client.get("/api/repositories/code").json()["credential_id"] == credential["credential_id"]
+    repository = hub.client.get("/api/repositories/code").json()
+    assert (repository["credential_id"], repository["revision"]) == (credential["credential_id"], revision)
     assert hub.client.get("/api/work-sources/issues").json()["credential_id"] == credential["credential_id"]
     exported = hub.client.get("/api/config/export", params={"version": 3}).json()
     again = _apply(hub, {k: v for k, v in exported.items() if k != "version"})

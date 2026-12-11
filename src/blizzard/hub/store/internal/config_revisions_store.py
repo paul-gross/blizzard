@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Column, Select, Table, func, literal
+from sqlalchemy import Column, Select, Table, literal
 
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.config.changes import RecordKind
@@ -15,8 +15,8 @@ from blizzard.hub.domain.config.revisions import ConfigRevisions, IReadConfigRev
 from blizzard.hub.store.schema import credentials, forges, repositories, secrets, work_sources
 from blizzard.hub.store.scoped import ScopedConnections
 
-#: Each referring kind's table and the column keying it: its id. Each names a forge, and a secret or a credential
-#: whose secret it acts with.
+#: Each referring kind's table and the column keying it: its id. Each names a forge, and a credential whose secret it
+#: acts with.
 _REFERRING: dict[RecordKind, tuple[Table, str]] = {
     RecordKind.WORK_SOURCE: (work_sources, "work_source_id"),
     RecordKind.REPOSITORY: (repositories, "repository_id"),
@@ -69,8 +69,8 @@ class ConfigRevisionsStore:
             (credentials.c.tenant_id == table.c.tenant_id) & (credentials.c.credential_id == table.c.credential_id),
             isouter=True,
         )
-        # A credential referrer acts with its credential's secret, so that secret's revision is the one it rides on.
-        secret_name = func.coalesce(credentials.c.secret_name, table.c.secret_name)
+        # A referrer acts with its credential's secret, so that secret's revision is the one it rides on.
+        secret_name = credentials.c.secret_name
         with_secret = self._store.scope_join(
             with_credential,
             secrets,

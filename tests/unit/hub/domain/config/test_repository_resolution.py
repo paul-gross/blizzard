@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.repositories import (
     CommitOrigin,
@@ -63,7 +64,11 @@ def _row(
         slug=name,
         name=name,
         fields=RepositoryFields(
-            forge_id=ForgeId(f"frg_{forge}"), owner=owner, repo=repo or name, base_branch=base, secret_name=secret
+            forge_id=ForgeId(f"frg_{forge}"),
+            owner=owner,
+            repo=repo or name,
+            base_branch=base,
+            credential_id=CredentialId("cred_gh"),
         ),
         revision=1,
         created_at=_MINTED - timedelta(days=30),

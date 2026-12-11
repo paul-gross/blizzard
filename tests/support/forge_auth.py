@@ -16,19 +16,17 @@ from blizzard.hub.forge.auth import ForgeAuthorization, ForgeScope, IForgeAuthor
 from blizzard.hub.forge.internal.github_auth import github_token_authorization
 
 
-def token_authorization(
-    token: str = "tok", *, secret_name: str = "gh", credential: str | None = None
-) -> ForgeAuthorization:
-    """The authorization a repository acts with over secret ``secret_name`` holding ``token``: as the ``github.token``
-    credential slugged ``credential`` when one is named, else naming no credential."""
+def token_authorization(token: str = "tok", *, secret_name: str = "gh", credential: str = "gh") -> ForgeAuthorization:
+    """The authorization a repository acts with over secret ``secret_name`` holding ``token``, as the ``github.token``
+    credential slugged ``credential``."""
     resolved = ResolvedCredential(
-        credential_id=CredentialId(f"cred_{credential}") if credential is not None else None,
+        credential_id=CredentialId(f"cred_{credential}"),
         slug=credential,
         forge_id=ForgeId("frg_github"),
         binding="github.token",
         secret_name=secret_name,
         settings={},
-        revision=None,
+        revision=1,
         authority=f"secret/{secret_name}",
     )
     return github_token_authorization(resolved, SecretValue(token), FORGE_KIND_CAPABILITIES["github"])

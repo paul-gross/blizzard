@@ -16,7 +16,6 @@ from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, Re
 from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
 from blizzard.hub.domain.config.credential_naming import (
     CredentialBindingUnsupported,
-    CredentialConflict,
     CredentialForgeMismatch,
     CredentialId,
     CredentialUnavailable,
@@ -53,7 +52,7 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.config.secrets import SecretMetadata, secret_lock
+from blizzard.hub.domain.config.secrets import SecretMetadata
 from blizzard.hub.domain.config.work_sources import (
     ConfiguredWorkSource,
     WorkSourceEdit,
@@ -79,16 +78,12 @@ def _credential(
 _CRED = _credential()
 
 
-def _repository(
-    *, credential: CredentialId | None = _ID, secret: str = "gh", retired: bool = False
-) -> ConfiguredRepository:
+def _repository(*, credential: CredentialId = _ID, retired: bool = False) -> ConfiguredRepository:
     return ConfiguredRepository(
         repository_id=RepositoryId("repo_demo"),
         slug="demo",
         name="demo",
-        fields=RepositoryFields(
-            forge_id=_GHE, owner="acme", repo="demo", base_branch="main", secret_name=secret, credential_id=credential
-        ),
+        fields=RepositoryFields(forge_id=_GHE, owner="acme", repo="demo", base_branch="main", credential_id=credential),
         revision=2,
         created_at=_AT,
         created_by="op",
@@ -96,7 +91,7 @@ def _repository(
     )
 
 
-def _source(*, credential: CredentialId | None = _ID, secret: str | None = "gh") -> ConfiguredWorkSource:
+def _source(*, credential: CredentialId = _ID) -> ConfiguredWorkSource:
     return ConfiguredWorkSource(
         work_source_id=WorkSourceId("wsrc_demo"),
         slug="demo",
@@ -106,7 +101,6 @@ def _source(*, credential: CredentialId | None = _ID, secret: str | None = "gh")
             locator="acme/demo",
             forge_id=_GHE,
             annotate=False,
-            secret=secret,
             credential_id=credential,
         ),
         revision=2,
@@ -233,10 +227,9 @@ def test_a_suffixed_slug_stays_within_the_slug_length() -> None:
 # --- The referrer refusals -------------------------------------------------------------------------------------------
 
 
-def test_a_record_naming_a_usable_credential_on_its_forge_and_secret_is_not_refused() -> None:
+def test_a_record_naming_a_usable_credential_on_its_forge_is_not_refused() -> None:
     require_repository_references(_repository(), ChangeOp.EDIT, _facts(_CRED))
     require_work_source_references(_source(), ChangeOp.EDIT, _facts(_CRED))
-    require_repository_references(_repository(credential=None), ChangeOp.EDIT, _facts())
 
 
 def test_a_record_naming_an_unknown_credential_is_unavailable() -> None:
@@ -257,13 +250,6 @@ def test_a_record_naming_a_credential_of_another_forge_is_a_forge_mismatch() -> 
     with pytest.raises(CredentialForgeMismatch) as caught:
         require_repository_references(_repository(), ChangeOp.EDIT, _facts(_credential(forge=_OTHER)))
     assert caught.value.code == "credential_forge_mismatch"
-
-
-def test_a_record_whose_secret_is_not_its_credential_s_conflicts() -> None:
-    with pytest.raises(CredentialConflict, match="reads secret gh2, not gh"):
-        require_repository_references(_repository(), ChangeOp.EDIT, _facts(_credential(secret="gh2")))
-    with pytest.raises(CredentialConflict):
-        require_work_source_references(_source(secret=None), ChangeOp.EDIT, _facts(_CRED))
 
 
 def test_a_provider_acts_only_with_the_bindings_its_table_lists() -> None:
@@ -290,24 +276,15 @@ def test_an_edit_moving_a_linked_record_s_forge_without_naming_a_credential_is_a
         _source().edit(WorkSourceEdit(forge_id=_OTHER), _CTX, if_match=None, at=_AT)
 
 
-def test_an_edit_moving_a_linked_record_s_secret_without_naming_a_credential_conflicts() -> None:
-    with pytest.raises(CredentialConflict) as caught:
-        _repository().edit(RepositoryEdit(secret_name="gh2"), _CTX, if_match=None, at=_AT)
-    assert caught.value.field == "secret_name"
-    with pytest.raises(CredentialConflict):
-        _source().edit(WorkSourceEdit(secret=None), _CTX, if_match=None, at=_AT)
-
-
-def test_an_edit_naming_a_credential_or_of_an_unlinked_record_moves_freely() -> None:
+def test_an_edit_naming_a_credential_moves_the_record_to_it() -> None:
     moved = _repository().edit(
-        RepositoryEdit(secret_name="gh2", credential_id=CredentialId("cred_other")), _CTX, if_match=None, at=_AT
+        RepositoryEdit(forge_id=_OTHER, credential_id=CredentialId("cred_other")), _CTX, if_match=None, at=_AT
     )
     assert moved is not None
     assert [(change.field, change.old, change.new) for change in moved[1].diff] == [
-        ("secret_name", "gh", "gh2"),
+        ("forge", _GHE, _OTHER),
         ("credential", "cred_deploy", "cred_other"),
     ]
-    assert _repository(credential=None).edit(RepositoryEdit(secret_name="gh2"), _CTX, if_match=None, at=_AT)
 
 
 def test_an_edit_never_unlinks_a_repository_from_its_credential() -> None:
@@ -317,9 +294,8 @@ def test_an_edit_never_unlinks_a_repository_from_its_credential() -> None:
 
 
 def test_a_record_naming_a_credential_declares_its_lock() -> None:
-    assert _repository().locks() == [forge_lock(_GHE), secret_lock("gh"), credential_lock(_ID)]
-    assert _source().locks() == [forge_lock(_GHE), secret_lock("gh"), credential_lock(_ID)]
-    assert _repository(credential=None).locks() == [forge_lock(_GHE), secret_lock("gh")]
+    assert _repository().locks() == [forge_lock(_GHE), credential_lock(_ID)]
+    assert _source().locks() == [forge_lock(_GHE), credential_lock(_ID)]
 
 
 # --- What a credential lets a landing policy do ----------------------------------------------------------------------

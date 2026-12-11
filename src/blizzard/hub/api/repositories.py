@@ -87,7 +87,7 @@ def _summary(
 def _credentials(
     records: list[ConfiguredRepository], credentials: IReadCredentialRepository
 ) -> dict[CredentialId, ConfiguredCredential]:
-    return credentials.get_many(list({r.fields.credential_id for r in records if r.fields.credential_id is not None}))
+    return credentials.get_many(list({r.fields.credential_id for r in records}))
 
 
 def _acting(
@@ -162,7 +162,6 @@ def create_repository(
         owner=request.owner,
         repo=request.repo,
         base_branch=request.base_branch,
-        secret_name=None,
         landing_policy=request.landing_policy,
         allow_no_ci=request.allow_no_ci,
         park_timeout_hours=request.park_timeout_hours,

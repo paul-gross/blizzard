@@ -24,7 +24,11 @@ from blizzard.hub.domain.config.work_sources import (
 )
 
 _FIELDS = WorkSourceFields(
-    provider="github", locator="acme/demo", forge_id=ForgeId("frg_github"), annotate=False, secret="gh"
+    provider="github",
+    locator="acme/demo",
+    forge_id=ForgeId("frg_github"),
+    annotate=False,
+    credential_id=CredentialId("cred_gh"),
 )
 _CTX = ChangeContext(actor="usr_alice", door=Door.CLI)
 _AT = datetime(2026, 10, 12, tzinfo=UTC)
@@ -109,7 +113,6 @@ def test_an_explicit_none_is_refused_on_the_slug_and_the_name(field: str) -> Non
         ({"provider": "svn"}, "provider"),
         ({"locator": "no-slash"}, "locator"),
         ({"locator": "a/b/c"}, "locator"),
-        ({"secret": None}, "secret"),
     ],
 )
 def test_invalid_fields_name_the_offender(changes: dict[str, object], field: str) -> None:
@@ -123,30 +126,28 @@ def test_an_unset_edit_changes_nothing() -> None:
     assert diff(_record(), _record()) == ()
 
 
-def test_an_explicit_none_clears_a_nullable_field_and_an_absent_one_is_left() -> None:
-    merged = merge(_FIELDS, WorkSourceEdit(secret=None, annotate=True))
-    assert merged.secret is None
+def test_a_set_field_is_applied_and_an_absent_one_is_left() -> None:
+    merged = merge(_FIELDS, WorkSourceEdit(annotate=True))
     assert merged.annotate is True
     assert merged.locator == _FIELDS.locator
 
 
-def test_a_cleared_credential_clears_the_credential_and_its_mirrored_secret() -> None:
-    linked = replace(_FIELDS, credential_id=CredentialId("crd_deploy"))
-    merged = merge(linked, WorkSourceEdit(credential_id=None, secret=None))
-    assert (merged.credential_id, merged.secret) == (None, None)
-
-
-@pytest.mark.parametrize("field", ["provider", "locator", "annotate"])
+@pytest.mark.parametrize("field", ["provider", "locator", "annotate", "credential_id"])
 def test_none_on_a_non_nullable_field_is_refused_naming_it(field: str) -> None:
     with pytest.raises(ConfigFieldError) as caught:
         merge(_FIELDS, WorkSourceEdit(**{field: None}))  # pyright: ignore[reportArgumentType]  # an explicit None on a non-nullable field is the refusal under test
-    assert caught.value.field == field
+    assert caught.value.field == ("credential" if field == "credential_id" else field)
 
 
 def test_diff_lists_only_changed_fields_by_wire_name() -> None:
     record = _record()
-    new = replace(record, fields=merge(_FIELDS, WorkSourceEdit(annotate=True, secret="other")))
-    assert diff(record, new) == (FieldChange("annotate", False, True), FieldChange("secret", "gh", "other"))
+    new = replace(
+        record, fields=merge(_FIELDS, WorkSourceEdit(annotate=True, credential_id=CredentialId("cred_other")))
+    )
+    assert diff(record, new) == (
+        FieldChange("annotate", False, True),
+        FieldChange("credential", "cred_gh", "cred_other"),
+    )
 
 
 def test_a_create_diff_lists_every_set_field_against_null() -> None:
@@ -157,5 +158,5 @@ def test_a_create_diff_lists_every_set_field_against_null() -> None:
         FieldChange("locator", None, "acme/demo"),
         FieldChange("forge", None, "frg_github"),
         FieldChange("annotate", None, False),
-        FieldChange("secret", None, "gh"),
+        FieldChange("credential", None, "cred_gh"),
     )

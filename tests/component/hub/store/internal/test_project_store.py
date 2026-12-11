@@ -96,7 +96,7 @@ class _World:
         return list(reversed(page))
 
     def source(self, name: str) -> ConfiguredWorkSource:
-        draft = WorkSourceDraft(provider="github", locator=f"acme/{name}", annotate=False, secret=None)
+        draft = WorkSourceDraft(provider="github", locator=f"acme/{name}", annotate=False)
         forge = _on_github(self.engine)
         config = self.config()
         return config.create_work_source_naming(
@@ -104,7 +104,7 @@ class _World:
         )
 
     def repository(self, name: str) -> ConfiguredRepository:
-        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main", secret_name=None)
+        draft = RepositoryDraft(owner="acme", repo=name, base_branch="main")
         forge = _on_github(self.engine)
         config = self.config()
         return config.create_repository_naming(name, None, draft, forge, OP, credential=self._credential(config, forge))

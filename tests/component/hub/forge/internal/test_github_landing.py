@@ -37,7 +37,7 @@ def test_pending_polls_make_one_conditional_filtered_lookup_each() -> None:
 
     async def poll(forge: GitHubLanding) -> None:
         record = ResolvedRepository(
-            forge_id=ForgeId("frg_example"), owner="acme", base_branch="main", secret_name="s", record="re_widget"
+            forge_id=ForgeId("frg_example"), owner="acme", base_branch="main", record="re_widget"
         )
         target = _Target(
             run=cast(_Run, SimpleNamespace(visit=SimpleNamespace(markers=()))),

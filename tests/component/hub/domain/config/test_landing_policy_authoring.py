@@ -31,7 +31,9 @@ from blizzard.hub.domain.config.changes import (
     RecordKind,
     RecordState,
 )
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice
+from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
+from blizzard.hub.domain.config.credential_resolution import TOKEN_BINDING, CredentialChoice, token_credential_draft
+from blizzard.hub.domain.config.credentials import ConfiguredCredential, binding_named
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ConfiguredForge, ForgeFields, ForgeId, forge_lock
@@ -43,8 +45,9 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.config.secrets import SecretName, secret_lock
+from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.secrets import hub_key_provider
+from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
 from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.schema import config_changes, repositories
@@ -63,7 +66,8 @@ _FULL = ForgeId("frg_01KX9LANDINGFULL0000000000")
 #: Offers every capability but a merge commit and reading checks.
 _LACKING = ForgeId("frg_01KX9LANDINGLACKING0000000")
 _MISSING = (Capability.CHANGES_MERGE_MERGE, Capability.CHECKS_READ)
-_REPO = RepositoryFields(forge_id=_FULL, owner="acme", repo="demo", base_branch="master", secret_name="gh")
+#: The ``github.token`` credential reading ``gh`` on each forge, stored by the world before any record.
+_CREDENTIALS = {_FULL: CredentialId("cred_full"), _LACKING: CredentialId("cred_lacking")}
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
 _APPLY = ChangeContext(actor="alice", door=Door.APPLY, apply_id="apl_ONE")
 
@@ -103,6 +107,17 @@ class _World:
             )
             self.forges[forge_id] = forges.create(forge, change=change)
         self.authoring.create_secret(SecretName.parse("gh"), "tok-planted", OP)
+        credentials = CredentialRecordStore(connections)
+        for forge_id, credential_id in _CREDENTIALS.items():
+            credential, created = ConfiguredCredential.new(
+                token_credential_draft(forge_id, "gh", slug=credential_id.removeprefix("cred_")),
+                binding_named(TOKEN_BINDING),
+                OP,
+                at=_NOW,
+                credential_id=credential_id,
+            )
+            with keyed_unit(self.engine, sorted(credential.locks())) as unit:
+                credentials.create(credential, change=created, transaction=unit)
 
     def repository_changes(self) -> int:
         with self.engine.connect() as conn:
@@ -118,7 +133,7 @@ class _World:
 
     def create(self, forge: ForgeId = _FULL) -> ConfiguredRepository:
         return self.authoring.create_repository(
-            "demo", None, RepositoryFields(forge, "acme", "demo", "master", "gh"), _CLI
+            "demo", None, RepositoryFields(forge, "acme", "demo", "master", credential_id=_CREDENTIALS[forge]), _CLI
         )
 
 
@@ -150,7 +165,7 @@ def test_a_create_on_a_forge_lacking_the_policys_requirements_is_refused_writing
 
 
 def test_a_door_create_naming_a_lacking_forge_is_refused(world: _World) -> None:
-    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master", secret_name=None)
+    draft = RepositoryDraft(owner="acme", repo="demo", base_branch="master")
     named = seed_token_credential(world.engine, world.authoring, _LACKING, "gh")
     credential = CredentialChoice(credential=named.slug, named=named)
     forge = ForgeChoice(forge="lacking", named=world.forges[_LACKING])
@@ -163,7 +178,9 @@ def test_a_door_create_naming_a_lacking_forge_is_refused(world: _World) -> None:
 def test_a_forge_change_onto_a_lacking_forge_is_refused_writing_nothing(world: _World) -> None:
     record = world.create()
     with pytest.raises(ForgeCapabilityMissing) as refused:
-        world.authoring.edit_repository(record, RepositoryEdit(forge_id=_LACKING), _CLI)
+        world.authoring.edit_repository(
+            record, RepositoryEdit(forge_id=_LACKING, credential_id=_CREDENTIALS[_LACKING]), _CLI
+        )
     _assert_names_what_is_missing(refused.value)
     assert world.repos.get(record.repository_id) == record
     assert world.repository_changes() == 1
@@ -192,6 +209,7 @@ def test_an_edit_leaving_the_policy_and_forge_asks_nothing(world: _World) -> Non
 
 class _StatedRepositoryFields(TypedDict, total=False):
     forge_id: ForgeId
+    credential_id: CredentialId
 
 
 def _declaration(forge: ForgeId, **stated: Unpack[_StatedRepositoryFields]) -> ConfigDeclaration:
@@ -201,7 +219,7 @@ def _declaration(forge: ForgeId, **stated: Unpack[_StatedRepositoryFields]) -> C
             RepositoryDeclaration(
                 slug="demo",
                 name=None,
-                fields=RepositoryFields(forge, "acme", "demo", "master", "gh"),
+                fields=RepositoryFields(forge, "acme", "demo", "master", credential_id=_CREDENTIALS[forge]),
                 edit=RepositoryEdit(**stated),
                 repository_id=RepositoryId("repo_demo"),
             ),
@@ -230,7 +248,7 @@ def test_a_document_creating_a_repository_on_a_lacking_forge_is_refused_at_its_e
 def test_a_document_moving_a_repository_onto_a_lacking_forge_is_refused_at_its_entry(world: _World) -> None:
     _apply(world, _declaration(_FULL))
     with pytest.raises(ApplyEntryRefused) as refused:
-        _apply(world, _declaration(_FULL, forge_id=_LACKING))
+        _apply(world, _declaration(_FULL, forge_id=_LACKING, credential_id=_CREDENTIALS[_LACKING]))
     assert isinstance(refused.value.cause, ConfigFieldError)
     _assert_names_what_is_missing(refused.value.cause)
     (stored,) = world.repos.list_all(include_retired=True)
@@ -253,7 +271,9 @@ def test_an_edit_with_none_clears_the_park_timeout(world: _World) -> None:
         (FieldChange("park_timeout_hours", None, 24),),
         _NOW,
     )
-    with keyed_unit(world.engine, [forge_lock(timed.fields.forge_id), secret_lock(timed.fields.secret_name)]) as unit:
+    with keyed_unit(
+        world.engine, [forge_lock(timed.fields.forge_id), credential_lock(timed.fields.credential_id)]
+    ) as unit:
         world.repos.update(timed, from_revision=record.revision, left_slug=None, change=change, transaction=unit)
     held = world.repos.get(record.repository_id)
     assert held is not None and held.fields.park_timeout_hours == 24
@@ -263,7 +283,7 @@ def test_an_edit_with_none_clears_the_park_timeout(world: _World) -> None:
 
 
 @pytest.mark.parametrize(
-    "field", ["slug", "name", "forge_id", "owner", "repo", "base_branch", "secret_name", "landing_policy"]
+    "field", ["slug", "name", "forge_id", "owner", "repo", "base_branch", "credential_id", "landing_policy"]
 )
 def test_an_edit_with_none_on_any_other_field_is_refused(world: _World, field: str) -> None:
     record = world.create()

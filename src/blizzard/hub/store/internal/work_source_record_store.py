@@ -4,8 +4,8 @@ All ``sqlalchemy`` usage is confined here (``bzh:dependency-inversion``). Retire
 from the append-only ``work_source_lifecycle_facts`` table, newest-fact-wins per id
 (``bzh:facts-not-status``). Every write commits its change row in the same transaction.
 
-Every write runs in the caller's unit, which declares the keyed locks of the forge and the secret the source names;
-whether it may name them is the domain's judgment, not this adapter's."""
+Every write runs in the caller's unit, which declares the keyed locks of the forge and the credential the source
+names; whether it may name them is the domain's judgment, not this adapter's."""
 
 from __future__ import annotations
 
@@ -77,7 +77,6 @@ def _columns(record: ConfiguredWorkSource) -> dict[str, object]:
         "locator": f.locator,
         "forge_id": f.forge_id,
         "annotate": f.annotate,
-        "secret_name": f.secret,
         "credential_id": f.credential_id,
     }
 
@@ -303,8 +302,7 @@ def _of(row: Row[Any], *, retired: bool) -> ConfiguredWorkSource:
             locator=row.locator,
             forge_id=ForgeId(row.forge_id),
             annotate=row.annotate,
-            secret=row.secret_name,
-            credential_id=None if row.credential_id is None else CredentialId(row.credential_id),
+            credential_id=CredentialId(row.credential_id),
         ),
         revision=row.revision,
         created_at=row.created_at,

@@ -69,7 +69,7 @@ def _run() -> tuple[LandingRun, _Sink]:
 
 def _repo(run: LandingRun, slug: str, position: float | None = None) -> RepoLanding:
     record = ResolvedRepository(
-        ForgeId("frg_1"), "acme", "main", "s", record=f"re_{slug}", slug=slug, landing_position=position
+        ForgeId("frg_1"), "acme", "main", record=f"re_{slug}", slug=slug, landing_position=position
     )
     return RepoLanding(run, f"acme/{slug}", "feat/x", "sha", record, cast(RepositoryForge, None), "forge")
 
