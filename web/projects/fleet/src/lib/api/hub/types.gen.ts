@@ -4095,44 +4095,44 @@ export type ConfigDocumentV3 = {
     /**
      * Cadences
      */
-    cadences?: Array<CadenceEntry>;
+    cadences: Array<CadenceEntry>;
     /**
      * Credentials
      */
-    credentials?: Array<CredentialEntry>;
+    credentials: Array<CredentialEntry>;
     /**
      * Forges
      */
-    forges?: Array<ForgeEntry>;
+    forges: Array<ForgeEntry>;
     /**
      * Projects
      */
-    projects?: Array<ProjectDocument>;
+    projects: Array<ProjectDocument>;
     /**
      * Repositories
      */
-    repositories?: Array<RepositoryEntryV3>;
+    repositories: Array<RepositoryEntryV3>;
     /**
      * Routines
      */
-    routines?: Array<RoutineEntry>;
+    routines: Array<RoutineEntry>;
     /**
      * Scopes
      */
-    scopes?: Array<ScopeEntry>;
+    scopes: Array<ScopeEntry>;
     /**
      * Secrets
      */
-    secrets?: Array<string>;
-    settings?: SettingsEntry | null;
+    secrets: Array<string>;
+    settings: SettingsEntry | null;
     /**
      * Urgencies
      */
-    urgencies?: Array<UrgencyEntry>;
+    urgencies: Array<UrgencyEntry>;
     /**
      * Urgency Order
      */
-    urgency_order?: Array<string> | null;
+    urgency_order: Array<string> | null;
     /**
      * Version
      */
@@ -4140,7 +4140,7 @@ export type ConfigDocumentV3 = {
     /**
      * Work Sources
      */
-    work_sources?: Array<WorkSourceEntryV3>;
+    work_sources: Array<WorkSourceEntryV3>;
 };
 
 /**
@@ -14060,7 +14060,7 @@ export type RepositoryEntryV3 = {
     /**
      * Allow No Ci
      */
-    allow_no_ci?: boolean;
+    allow_no_ci: boolean;
     /**
      * Base Branch
      */
@@ -14073,11 +14073,11 @@ export type RepositoryEntryV3 = {
      * Forge
      */
     forge: string;
-    landing_policy?: LandingPolicyName | null;
+    landing_policy: LandingPolicyName | null;
     /**
      * Name
      */
-    name?: string | null;
+    name: string | null;
     /**
      * Owner
      */
@@ -14085,7 +14085,7 @@ export type RepositoryEntryV3 = {
     /**
      * Park Timeout Hours
      */
-    park_timeout_hours?: number | null;
+    park_timeout_hours: number | null;
     /**
      * Repo
      */

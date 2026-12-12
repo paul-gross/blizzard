@@ -6770,7 +6770,19 @@
           }
         },
         "required": [
-          "version"
+          "version",
+          "projects",
+          "urgencies",
+          "urgency_order",
+          "settings",
+          "forges",
+          "secrets",
+          "credentials",
+          "work_sources",
+          "repositories",
+          "scopes",
+          "routines",
+          "cadences"
         ],
         "title": "ConfigDocumentV3",
         "type": "object"
@@ -21843,11 +21855,15 @@
         },
         "required": [
           "slug",
+          "name",
           "forge",
           "owner",
           "repo",
           "base_branch",
-          "credential"
+          "credential",
+          "landing_policy",
+          "allow_no_ci",
+          "park_timeout_hours"
         ],
         "title": "RepositoryEntryV3",
         "type": "object"

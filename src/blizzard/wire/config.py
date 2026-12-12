@@ -128,7 +128,7 @@ class CredentialEntry(BaseModel):
     settings: dict[str, Any] = {}
 
 
-class RepositoryEntryV3(BaseModel):
+class RepositoryEntryV3(WireModel):
     """A version-3 repository entry: it names its forge, and the credential it acts with by id or slug."""
 
     model_config = ConfigDict(extra="forbid")
@@ -184,7 +184,7 @@ class SettingsEntry(BaseModel):
     default_urgency: str | None = None
 
 
-class ConfigDocumentV3(BaseModel):
+class ConfigDocumentV3(WireModel):
     """A declarative configuration document, version 3 — the one version a hub applies and exports. Each entry is the
     kind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that
     name them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order
@@ -215,6 +215,8 @@ class ConfigDocumentV3(BaseModel):
 
 class RepositoryEntryV3WithHistory(RepositoryEntryV3):
     """A version-3 repository entry including its history requirement."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
 
     history: RepositoryHistory = RepositoryHistory.ANY
 

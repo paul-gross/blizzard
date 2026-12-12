@@ -12,7 +12,7 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry
+from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry, RepositoryEntryV3
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -148,6 +148,8 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     old = hub.client.get("/api/config/export", params={"version": 3})
     assert old.status_code == 200, old.text
     ConfigDocumentV3.model_validate(old.json())
+    assert set(old.json()) == set(ConfigDocumentV3.model_fields)
+    assert set(old.json()["repositories"][0]) == set(RepositoryEntryV3.model_fields)
     assert "history" not in old.json()["repositories"][0]
 
     full = hub.client.get("/api/config/export/full", params={"version": 3})
@@ -156,6 +158,17 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     again = hub.client.post("/api/config/apply", json=full.json())
     assert again.status_code == 200, again.text
     assert all(outcome["op"] == "unchanged" for outcome in again.json()["outcomes"])
+
+
+def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> None:
+    schemas = hub.client.get("/openapi.json").json()["components"]["schemas"]
+    assert schemas["ConfigDocumentV3WithHistory"]["required"] == ["version"]
+    assert "history" not in schemas["RepositoryEntryV3WithHistory"]["required"]
+    assert _apply(hub, {**_document(), "repositories": [{**_REPO, "history": "linear"}]}).status_code == 200
+    sparse = {key: value for key, value in _REPO.items() if key not in {"name", "history", "allow_no_ci"}}
+    assert _apply(hub, {"repositories": [sparse]}).status_code == 200
+    exported = hub.client.get("/api/config/export/full").json()["repositories"][0]
+    assert (exported["name"], exported["history"], exported["allow_no_ci"]) == ("code", "linear", False)
 
 
 def test_an_app_installation_credential_entry_round_trips_through_export(hub: HubHarness) -> None:
