@@ -53,7 +53,7 @@ def _claim(hub: Any, chunk_id: str, runner_id: str) -> None:
     assert resp.status_code == 201, resp.text
 
 
-def _claimed_chunk(hub: Any) -> str:
+def _claimed_chunk(hub: Any, runner_id: str = "runner-a") -> str:
     _register(hub, "runner-a")
     _register(hub, "runner-b")
     assert hub.client.post("/api/graphs", json={"definition_yaml": _YAML}).status_code == 201
@@ -61,7 +61,7 @@ def _claimed_chunk(hub: Any) -> str:
         "/api/chunks", json={"tokens": [pointer_token({"source": "default", "ref": "700"})]}
     ).json()["chunk_id"]
     assert hub.client.post(f"/api/chunks/{chunk_id}/promote").status_code == 202
-    _claim(hub, chunk_id, "runner-a")
+    _claim(hub, chunk_id, runner_id)
     return str(chunk_id)
 
 
@@ -164,6 +164,34 @@ def test_same_runner_replacement_is_fenced_only_for_recovery(
     status = _rekey_held_between_read_and_write(hub, chunk_id, monkeypatch, replace_route, recovery=recovery)
     assert status == expected
     assert _token_facts(hub, chunk_id) == before + 1 + (not recovery)
+
+
+def test_rekey_succeeds_when_the_route_hands_off_to_the_caller_before_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = _claimed_chunk(hub, "runner-b")
+    before = _token_facts(hub, chunk_id)
+    handoff: dict[str, Any] = {}
+
+    def transfer_route() -> None:
+        hub.client.post(f"/api/chunks/{chunk_id}/detach").raise_for_status()
+        _claim(hub, chunk_id, "runner-a")
+        handoff["route"] = hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id)
+        facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id)
+        assert facts is not None
+        handoff["facts"] = facts
+        assert len(facts.route_tokens_minted) == before + 1
+
+    status = _rekey_held_between_read_and_write(hub, chunk_id, monkeypatch, transfer_route, recovery=False)
+
+    assert status == 200
+    route = hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id)
+    facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id)
+    assert route is not None and facts is not None
+    assert route.route_id == handoff["route"].route_id
+    assert len(facts.route_tokens_minted) == before + 2
+    assert facts.route_tokens_minted[-1].token_hash != handoff["facts"].route_tokens_minted[-1].token_hash
 
 
 def test_a_sequential_rekey_of_a_held_chunk_mints_a_token(tmp_path: Path) -> None:

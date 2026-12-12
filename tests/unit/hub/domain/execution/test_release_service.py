@@ -296,6 +296,63 @@ def test_incomplete_release_does_not_override_other_human_holds(holding: str) ->
 
 
 @pytest.mark.parametrize("variant", ["active-dormant", "incomplete-binding"])
+@pytest.mark.parametrize("paused", [False, True])
+def test_escalated_recovery_respects_open_pause_and_active_dormant_status(variant: str, paused: bool) -> None:
+    facts = replace(
+        _FACTS,
+        escalations=[EscalationFact(epoch=1, recorded_at=_T0 + timedelta(seconds=1))],
+        pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")] if paused else [],
+    )
+    service, repo, _ = _service(route=replace(_ROUTE, route_id="route_1"), facts=facts)
+    args: dict[str, Any] = {
+        "runner_id": "rn_1",
+        "epoch": 1,
+        "route_id": "route_1",
+        "workspace_id": "ws_1",
+        "environment_ids": ["env_1"],
+    }
+    if variant == "incomplete-binding" and not paused:
+        assert (
+            service.release_incomplete_binding(
+                _CHUNK, **args, route_token=_TOKEN, local_environment_ids=[], local_workspace_ids=[]
+            )
+            == 7
+        )
+        assert repo.released == [("chk_1", _T0, RouteReleaseCause.RELEASE, "incomplete-binding")]
+    else:
+        with pytest.raises(ReleaseRefused) as refused:
+            if variant == "active-dormant":
+                service.release_active_dormant(_CHUNK, **args)
+            else:
+                service.release_incomplete_binding(
+                    _CHUNK, **args, route_token=_TOKEN, local_environment_ids=[], local_workspace_ids=[]
+                )
+        assert refused.value.kind is ReleaseRefusalKind.NOT_RUNNING
+        assert repo.released == []
+
+
+def test_incomplete_release_accepts_matching_environments_in_a_different_local_workspace() -> None:
+    facts = replace(_FACTS, escalations=[EscalationFact(epoch=1, recorded_at=_T0 + timedelta(seconds=1))])
+    service, repo, _ = _service(route=replace(_ROUTE, route_id="route_1"), facts=facts)
+
+    assert (
+        service.release_incomplete_binding(
+            _CHUNK,
+            runner_id="rn_1",
+            epoch=1,
+            route_token=_TOKEN,
+            route_id="route_1",
+            workspace_id="ws_1",
+            environment_ids=["env_1"],
+            local_environment_ids=["env_1"],
+            local_workspace_ids=["other_workspace"],
+        )
+        == 7
+    )
+    assert repo.released == [("chk_1", _T0, RouteReleaseCause.RELEASE, "incomplete-binding")]
+
+
+@pytest.mark.parametrize("variant", ["active-dormant", "incomplete-binding"])
 @pytest.mark.parametrize("bad_token", [False, True])
 def test_recovery_overlap_refusal_writes_nothing(variant: str, bad_token: bool) -> None:
     facts = replace(_FACTS, pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")])
