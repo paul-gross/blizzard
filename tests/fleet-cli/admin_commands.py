@@ -31,7 +31,7 @@ PROJECT = {
     "revision": 2,
     "created_at": "now",
 }
-LINK = {
+LINK: dict[str, object] = {
     "project_id": "p",
     "repository_id": "r",
     "slug": "web",
