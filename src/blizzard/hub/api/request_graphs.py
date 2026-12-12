@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
@@ -29,6 +30,13 @@ class RequestGraphs:
             if graph is not None:
                 self.held[graph_id] = graph
         return graph
+
+    def get_many(self, graph_ids: Sequence[str]) -> dict[str, Graph]:
+        """Return requested graphs, loading unheld ids together."""
+        missing = list(dict.fromkeys(g for g in graph_ids if g not in self.held))
+        if missing:
+            self.held.update(self.repository.get_many(missing))
+        return {g: self.held[g] for g in graph_ids if g in self.held}
 
     def get_enabled_by_name(self, name: str) -> Graph | None:
         """The newest enabled graph of ``name``, its id probed before anything is loaded."""

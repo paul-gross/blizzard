@@ -89,12 +89,7 @@ class ChunkFrameLoader:
         migration = facts.newest_migration()
         repinned = migration is not None and migration.to_graph_id != chunk.graph_id
         record = self._record.get(chunk.chunk_id) if repinned else chunk
-        held: dict[str, Graph] = {}
-        if record is not None:
-            for graph_id in _graph_ids_of(record, facts):
-                graph = graphs.get(graph_id)
-                if graph is not None:
-                    held[graph_id] = graph
+        held = graphs.get_many(_graph_ids_of(record, facts)) if record is not None else {}
         return self._enriched(chunk.chunk_id, facts, record, held)
 
     def _enriched(

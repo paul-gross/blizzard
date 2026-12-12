@@ -27,9 +27,7 @@ class _FakeGraphRepo:
     recorded: list[tuple[str, bool, str, datetime]] = field(default_factory=list[tuple[str, bool, str, datetime]])
     tokens: list[object] = field(default_factory=list[object])
 
-    def record_lifecycle(
-        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: object = None
-    ) -> None:
+    def record_lifecycle(self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: object) -> None:
         self.recorded.append((graph_id, retired, by, at))
         self.tokens.append(transaction)
 
