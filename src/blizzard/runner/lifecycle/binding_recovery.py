@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Protocol
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.ids import Id
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
 from blizzard.runner.environments.repository import (
-    EnvBinding,
     HostEnvBinding,
     IdentifiedBinding,
     IReadEnvironmentRepository,
@@ -28,6 +27,13 @@ from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
+from blizzard.runner.lifecycle.recovery_decisions import (
+    mismatch_held,
+    old_tenure_ended,
+    recovery_candidate,
+    replacement_handoff,
+    replacement_mismatch_handoff,
+)
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.shell_recovery import recovery_owns
 from blizzard.runner.lifecycle.shell_runs import cancel_shell
@@ -46,82 +52,6 @@ _CP_FIRST_BINDING = crashpoint(
 _CP_CLEANUP = crashpoint("binding-recovery.after-binding-release", "bindings released; lease closure pending")
 _CP_RELEASE_INTENT = crashpoint("release.binding-intent.before-hub", "lease-less release intent is durable")
 _CP_RELEASE_BINDING = crashpoint("release.binding-after-release", "a lease-less binding is released; intent remains")
-
-
-def _replacement_handoff(
-    view: ChunkState, item: BindingRecovery | BindingRelease, runner_id: str, bindings: list[EnvBinding]
-) -> bool:
-    return (
-        view.status == ChunkStatus.RUNNING
-        and view.route_runner_id == runner_id
-        and view.route_id is not None
-        and view.route_id != item.route_id
-        and view.pause is None
-        and view.decision is None
-        and view.route_workspace_id is not None
-        and view.route_environment_ids is not None
-        and bool(bindings)
-        and all(binding.workspace_id == view.route_workspace_id for binding in bindings)
-        and {binding.environment_id for binding in bindings} == set(view.route_environment_ids)
-        and len(bindings) == len(view.route_environment_ids)
-    )
-
-
-def _replacement_mismatch_handoff(
-    view: ChunkState, item: BindingRelease, runner_id: str, bindings: list[EnvBinding]
-) -> bool:
-    if (
-        view.status != ChunkStatus.RUNNING
-        or view.route_runner_id != runner_id
-        or view.route_id is None
-        or view.route_id == item.route_id
-        or view.pause is not None
-        or view.decision is not None
-        or view.route_workspace_id is None
-        or view.route_environment_ids is None
-        or not bindings
-        or any(binding.workspace_id != view.route_workspace_id for binding in bindings)
-    ):
-        return False
-    local = {binding.environment_id for binding in bindings}
-    route = set(view.route_environment_ids)
-    return (
-        len(local) == len(bindings)
-        and len(route) == len(view.route_environment_ids)
-        and bool(local & route)
-        and local != route
-    )
-
-
-def _old_tenure_ended(
-    view: ChunkState, item: BindingRecovery | BindingRelease, runner_id: str, bindings: list[EnvBinding]
-) -> bool:
-    if view.status in TERMINAL_STATUSES:
-        return view.route_id in (None, item.route_id) and view.route_runner_id in (None, runner_id)
-    if view.route_id is None and view.route_runner_id is None:
-        return view.status == ChunkStatus.READY or (
-            isinstance(item, BindingRelease)
-            and item.kind == "incomplete-binding"
-            and view.status == ChunkStatus.NEEDS_HUMAN
-            and view.decision is None
-            and view.pause is None
-        )
-    if view.route_id is None or view.route_id == item.route_id or view.route_runner_id is None:
-        return False
-    if view.route_runner_id == runner_id and _replacement_handoff(view, item, runner_id, bindings):
-        return True
-    return (
-        view.route_workspace_id is not None
-        and view.route_environment_ids is not None
-        and all(
-            binding.workspace_id is not None
-            and (
-                binding.workspace_id != view.route_workspace_id
-                or binding.environment_id not in view.route_environment_ids
-            )
-            for binding in bindings
-        )
-    )
 
 
 def _release(hub: IBindingRecoveryHub, item: BindingRecovery) -> bool:
@@ -152,8 +82,6 @@ class MismatchContext(Protocol):
     @property
     def identity(self) -> ICurrentRunnerIdentity: ...
     @property
-    def chunk_views(self) -> IChunkViews: ...
-    @property
     def hub(self) -> IHubClient: ...
     @property
     def missing_chunk_cursor(self) -> MissingChunkCursor: ...
@@ -182,51 +110,12 @@ def mismatched_active_chunks(ctx: MismatchContext) -> set[str]:
             pass
     for lease in leases:
         view = views.get(lease.chunk_id)
-        if view is None:
-            if lease.pid is None and lease.chunk_id != confirmed:
-                result.add(lease.chunk_id)
-            continue
-        if (
-            view.route_id is None
-            and view.route_runner_id is None
-            and (view.status == ChunkStatus.READY or view.status in TERMINAL_STATUSES)
-        ):
-            continue
-        bindings = bindings_by_chunk.get(lease.chunk_id, [])
-        # Ownership reconciliation may abandon the old lease only when no held
-        # local environment can belong to the replacement route.
-        if (
-            view.route_runner_id is not None
-            and view.route_runner_id != runner_id
-            and view.route_id is not None
-            and view.route_workspace_id is not None
-            and view.route_environment_ids
-            and all(
-                binding.workspace_id is not None
-                and (
-                    binding.workspace_id != view.route_workspace_id
-                    or binding.environment_id not in view.route_environment_ids
-                )
-                for binding in bindings
-            )
-        ):
-            continue
-        if (
-            view.status != ChunkStatus.RUNNING
-            or view.route_runner_id != runner_id
-            or (lease.pid is None and view.route_id is None)
-            or view.route_workspace_id is None
-            or view.route_environment_ids is None
-            or (lease.pid is None and (view.pause is not None or view.decision is not None))
-        ):
-            if lease.pid is None:
-                result.add(lease.chunk_id)
-            continue
-        if (
-            not view.route_environment_ids
-            or len(bindings) != len(view.route_environment_ids)
-            or set(view.route_environment_ids) != {row.environment_id for row in bindings}
-            or any(row.workspace_id != view.route_workspace_id for row in bindings)
+        if mismatch_held(
+            lease,
+            runner_id,
+            bindings_by_chunk.get(lease.chunk_id, []),
+            view,
+            confirmed_missing=lease.chunk_id == confirmed,
         ):
             result.add(lease.chunk_id)
     return result
@@ -390,7 +279,7 @@ class BindingRecoverySweep:
                 return
             identified = ctx.stores.environments.identified_held_bindings(item.chunk_id)
             bindings = [row.binding for row in identified]
-            handoff = _replacement_handoff(view, item, runner_id, bindings)
+            handoff = replacement_handoff(view, item, runner_id, bindings)
             if active is not None and not handoff:
                 return
             if not handoff and not {row.binding_id for row in identified}.issubset(item.binding_ids):
@@ -446,7 +335,7 @@ class BindingRecoverySweep:
                     return
             if view is not None:
                 bindings = [row.binding for row in identified]
-                if not _old_tenure_ended(view, item, runner_id, bindings) and not _replacement_mismatch_handoff(
+                if not old_tenure_ended(view, item, runner_id, bindings) and not replacement_mismatch_handoff(
                     view, item, runner_id, bindings
                 ):
                     return
@@ -476,8 +365,8 @@ class BindingRecoverySweep:
                 if view is None and not ctx.hub.chunk_definitively_missing(item.chunk_id):
                     return
                 if view is not None:
-                    mismatch_handoff = _replacement_mismatch_handoff(view, item, runner_id, bindings)
-                    if not _old_tenure_ended(view, item, runner_id, bindings) and not mismatch_handoff:
+                    mismatch_handoff = replacement_mismatch_handoff(view, item, runner_id, bindings)
+                    if not old_tenure_ended(view, item, runner_id, bindings) and not mismatch_handoff:
                         return
                 else:
                     mismatch_handoff = False
@@ -502,7 +391,7 @@ class BindingRecoverySweep:
                     )
                 ctx.chunk_views.invalidate(item.chunk_id)
                 return
-            handoff = view is not None and _replacement_handoff(view, item, runner_id, bindings)
+            handoff = view is not None and replacement_handoff(view, item, runner_id, bindings)
             if not handoff and (
                 not {row.binding_id for row in identified}.issubset(item.binding_ids)
                 or ctx.stores.lease_record.active_lease_for_chunk(item.chunk_id) is not None
@@ -570,40 +459,10 @@ class BindingRecoverySweep:
     def _candidate(
         self, lease: Lease, runner_id: str, identified: tuple[IdentifiedBinding, ...], view: ChunkState | None
     ) -> BindingRecovery | None:
-        ctx = self.ctx
-        bindings = [row.binding for row in identified]
-        ids = tuple(row.binding_id for row in identified)
-        if any(b.workspace_id is None for b in bindings):
+        item = recovery_candidate(lease, runner_id, identified, view)
+        if item is None:
             return None
-        if (
-            view is None
-            or view.status != ChunkStatus.RUNNING
-            or view.route_runner_id != runner_id
-            or view.route_id is None
-            or view.route_workspace_id is None
-            or view.route_environment_ids is None
-            or view.latest_epoch is None
-            or view.pause is not None
-            or view.decision is not None
-        ):
-            return None
-        if (
-            view.route_environment_ids
-            and len(bindings) == len(view.route_environment_ids)
-            and set(view.route_environment_ids) == {b.environment_id for b in bindings}
-            and all(b.workspace_id == view.route_workspace_id for b in bindings)
-        ):
-            return None
-        return BindingRecovery(
-            chunk_id=lease.chunk_id,
-            lease_id=lease.lease_id,
-            route_id=view.route_id,
-            epoch=view.latest_epoch,
-            workspace_id=view.route_workspace_id,
-            environment_ids=tuple(view.route_environment_ids),
-            binding_ids=ids,
-            attempt_id=Id.mint(_ATTEMPT_ID_PREFIX, ctx.clock).value,
-        )
+        return replace(item, attempt_id=Id.mint(_ATTEMPT_ID_PREFIX, self.ctx.clock).value)
 
     def _replay(self, item: BindingRecovery, runner_id: str) -> None:
         ctx = self.ctx
@@ -668,14 +527,14 @@ class BindingRecoverySweep:
                     self._cleanup(item)
                     return
             bindings = [row.binding for row in ctx.stores.environments.identified_held_bindings(item.chunk_id)]
-            handoff = _replacement_handoff(view, item, runner_id, bindings)
+            handoff = replacement_handoff(view, item, runner_id, bindings)
             if (replacement_lease or (lease is None and old_closure != LeaseClosureReason.RELEASED)) and not handoff:
                 return
             if not handoff and not set(ctx.stores.environments.held_binding_ids(item.chunk_id)).issubset(
                 item.binding_ids
             ):
                 return
-            if not _old_tenure_ended(view, item, runner_id, bindings):
+            if not old_tenure_ended(view, item, runner_id, bindings):
                 return
         except HubClientError:
             return
@@ -704,9 +563,9 @@ class BindingRecoverySweep:
             runner_id = registered_runner_id(ctx.identity)
             if runner_id is None or (view is None and not missing):
                 return
-            if view is not None and not _old_tenure_ended(view, item, runner_id, bindings):
+            if view is not None and not old_tenure_ended(view, item, runner_id, bindings):
                 return
-            handoff = view is not None and _replacement_handoff(view, item, runner_id, bindings)
+            handoff = view is not None and replacement_handoff(view, item, runner_id, bindings)
             if not handoff and not {row.binding_id for row in identified}.issubset(item.binding_ids):
                 return
             for workspace_id in workspace_ids:

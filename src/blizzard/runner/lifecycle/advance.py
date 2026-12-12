@@ -148,14 +148,31 @@ class AdvanceSweep:
                 continue
             if lease.chunk_id in mismatched:
                 ask = ctx.stores.asks.unforwarded_ask(lease.lease_id)
-                if (
+                complete = lease.pid is not None and lease.process_start_time is not None and lease.pgid is not None
+                dormant = (
                     ask is not None
+                    and complete
                     and lease.pid is not None
                     and lease.process_start_time is not None
                     and lease.pgid is not None
                     and not ctx.process.is_alive(lease.pid, lease.process_start_time)
                     and not ctx.process.group_alive(lease.pgid)
-                ):
+                )
+                move = advance_move(
+                    lease,
+                    taken_over=False,
+                    resume_marked=False,
+                    pending_submission=False,
+                    pause_parked=False,
+                    ask_parked=False,
+                    backing_off=False,
+                    alive=False,
+                    recovering=False,
+                    mismatched=True,
+                    dormant=dormant,
+                    unforwarded_ask=ask is not None,
+                )
+                if move is AdvanceMove.PARK_MISMATCHED_ASK and ask is not None:
                     DormantSession(ctx, lease).park_on_ask(ask)
                 continue
             park = open_parks.get(lease.lease_id)

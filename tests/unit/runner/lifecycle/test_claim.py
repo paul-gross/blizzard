@@ -20,6 +20,7 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.claim_denials import ClaimDenialReason
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
 from blizzard.runner.harness.adapter import WorkerHandle
+from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
 from blizzard.runner.hub.client import (
     ClaimConflict,
@@ -50,6 +51,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
     serving,
 )
+from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -378,6 +380,67 @@ def test_reconcile_releases_a_reclaim_whose_environment_another_runner_holds_for
     assert store.held_environment_ids() == []
     assert other.held_environment_ids() == ["e1"]
     assert len(_records(logs, "releasing binding held by another runner or chunk")) == 1
+
+
+@pytest.mark.parametrize(("demand", "released"), [(None, False), (2, True)])
+def test_reconcile_ready_binding_requires_known_complete_demand(demand: int | None, released: bool):
+    store, hub, views, ctx = _setup([])
+    _bound(store, hub, ChunkState(chunk_id="ch_1", status=ChunkStatus.READY))
+    hub.chunks["ch_1"] = replace(hub.chunks["ch_1"], environments_wanted=demand)
+
+    InterruptedClaims(ctx).reconcile()
+
+    assert hub.claims == []
+    assert store.held_environment_ids() == ([] if released else ["e1"])
+    assert ctx.workspaces.provider("ws1").released == (["e1"] if released else [])
+    assert views.invalidated == []
+
+
+def test_reconcile_nonready_without_route_releases_binding():
+    store, hub, views, ctx = _setup([])
+    _bound(store, hub, ChunkState(chunk_id="ch_1", status=ChunkStatus.NEEDS_HUMAN))
+
+    InterruptedClaims(ctx).reconcile()
+
+    assert store.held_environment_ids() == []
+    assert ctx.workspaces.provider("ws1").released == ["e1"]
+    assert hub.claims == []
+    assert views.invalidated == []
+
+
+@pytest.mark.parametrize("requeued", [False, True])
+def test_reconcile_open_takeover_holds_interrupted_binding(requeued: bool):
+    store, hub, views, ctx = _setup([])
+    _bound(
+        store,
+        hub,
+        ChunkState(
+            chunk_id="ch_1",
+            status=ChunkStatus.RUNNING,
+            route_runner_id=FIXTURE_RUNNER_ID,
+            route_workspace_id="ws1",
+            route_environment_ids=["e1"],
+            latest_epoch=1,
+        ),
+    )
+    if requeued:
+        store.record_requeue(chunk_id="ch_1", at=_NOW)
+    record_takeover_in_unit(
+        store,
+        takeover_id="takeover",
+        chunk_id="ch_1",
+        lease_id=None,
+        workdir="/ws/e1",
+        fence_epoch=None,
+        opened_at=_NOW,
+        session=SessionReference("cc", "session"),
+    )
+    InterruptedClaims(ctx).reconcile()
+
+    assert store.held_environment_ids() == ["e1"]
+    assert ctx.workspaces.provider("ws1").released == []
+    assert hub.claims == []
+    assert views.invalidated == []
 
 
 @pytest.mark.parametrize(

@@ -66,6 +66,7 @@ from blizzard.runner.lifecycle.model import (
 )
 from blizzard.runner.lifecycle.orphan import OrphanContext, OrphanHarnesses, OrphanStores
 from blizzard.runner.lifecycle.registration import registered_runner_id
+from blizzard.runner.lifecycle.route_binding import holds_route
 from blizzard.runner.lifecycle.session import HarnessSelector, ResumedSession, SessionResolver, SkippedHarness
 from blizzard.runner.lifecycle.shell_runs import ShellRunContext
 from blizzard.runner.node_steps.chunk_state import ChunkState
@@ -294,11 +295,8 @@ class Spawner:
         matches = (
             runner_id is not None
             and view.route_runner_id == runner_id
-            and view.route_workspace_id is not None
+            and holds_route(view, bindings)
             and view.route_environment_ids is not None
-            and bool(bindings)
-            and all(binding.workspace_id == view.route_workspace_id for binding in bindings)
-            and {binding.environment_id for binding in bindings} == set(view.route_environment_ids)
             and {environment.environment_id for environment in environments} == set(view.route_environment_ids)
         )
         return view if matches else None
