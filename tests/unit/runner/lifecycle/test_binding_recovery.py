@@ -119,7 +119,9 @@ def test_sweep_records_only_identifiable_mismatched_routes(
         takeover=takeover,
         escalations=SimpleNamespace(open_escalation_chunk_ids=Mock(return_value=set())),
         lease_record=SimpleNamespace(
-            list_active_leases=Mock(return_value=[lease]), active_lease_for_chunk=Mock(return_value=lease)
+            list_active_leases=Mock(return_value=[lease]),
+            active_lease_for_chunk=Mock(return_value=lease),
+            shell_attempts=Mock(return_value={}),
         ),
         environments=SimpleNamespace(
             identified_held_bindings_for=Mock(return_value={"c": (binding,)}),
