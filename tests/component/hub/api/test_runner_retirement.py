@@ -19,7 +19,7 @@ from blizzard.hub.domain.execution.detach import DetachService
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.wire.route import RouteClaimPausedDenial
+from blizzard.wire.route import ClaimRunnerRetiredProblem
 from tests.support.route_classes import api_routes, dependency_names
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease, runner_token
 
@@ -356,7 +356,7 @@ def test_unknown_runner_is_404_on_every_verb(tmp_path: Path) -> None:
     assert hub.client.post("/api/runners/ghost/token-revocations", json={"by": "op"}).status_code == 404
 
 
-def test_the_retired_claim_refusal_parses_as_the_paused_denial_older_runners_read(tmp_path: Path) -> None:
+def test_the_retired_claim_refusal_is_a_retired_runner_problem(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _register(hub)
     assert hub.client.post("/api/graphs", json={"definition_yaml": _YAML}).status_code == 201
@@ -375,8 +375,9 @@ def test_the_retired_claim_refusal_parses_as_the_paused_denial_older_runners_rea
     )
 
     assert resp.status_code == 403
-    denial = RouteClaimPausedDenial.model_validate(resp.json())
-    assert (denial.chunk_id, denial.runner_id) == (chunk_id, "runner-a")
+    denial = ClaimRunnerRetiredProblem.model_validate(resp.json())
+    assert (denial.status, denial.instance) == (403, "/api/fleet/routes")
+    assert "runner-a" in denial.detail
     assert "retired" in denial.detail
 
 

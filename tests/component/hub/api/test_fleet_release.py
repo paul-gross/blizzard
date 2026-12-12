@@ -305,9 +305,10 @@ def test_a_stale_epoch_is_refused_409_naming_stale(tmp_path: Path) -> None:
     assert resp.headers["content-type"] == "application/problem+json"
     body = ReleaseProblem.model_validate(resp.json())
     assert body.type == RELEASE_REFUSAL
-    assert resp.json()["chunk_id"] == chunk_id
+    assert "chunk_id" not in resp.json()
     assert body.instance == f"/api/fleet/chunks/{chunk_id}/release"
-    assert resp.json()["reason"] == "stale"
+    assert body.reason == "stale"
+    assert body.detail == f"chunk {chunk_id}: release refused: stale"
     assert _status(hub, chunk_id) == "running"
 
 

@@ -46,7 +46,8 @@ def test_release_refusals_leave_the_claim_unchanged(tmp_path: Path) -> None:
 
     stale = hub.client.post(path, json={"runner_id": "r1", "epoch": 0, "reason": "throttled", "route_token": token})
     assert stale.json()["reason"] == "stale"
-    assert stale.json()["chunk_id"] == chunk
+    assert "chunk_id" not in stale.json()
+    assert stale.json()["detail"] == f"chunk {chunk}: release refused: stale"
     _observe(hub, stale, "release", 409, ReleaseProblem)
 
     other = hub.client.post(path, json={"runner_id": "r2", "epoch": 1, "reason": "throttled", "route_token": token})
@@ -75,7 +76,8 @@ def test_release_at_a_future_epoch_is_stale_and_leaves_the_route_held(tmp_path: 
 
     _observe(hub, response, "release", 409, ReleaseProblem)
     assert response.json()["reason"] == "stale"
-    assert response.json()["chunk_id"] == chunk
+    assert "chunk_id" not in response.json()
+    assert response.json()["detail"] == f"chunk {chunk}: release refused: stale"
     assert hub.client.get(f"/api/chunks/{chunk}").json() == before
     assert hub.client.get("/api/activity").json() == activity
     accepted = hub.client.post(

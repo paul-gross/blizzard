@@ -187,7 +187,7 @@ def test_a_referrer_naming_a_credential_of_another_forge_is_refused_and_nothing_
         refused = _apply(hub, document, dry_run=dry_run)
 
         assert refused.status_code == 422, refused.text
-        (detail,) = refused.json()["detail"]
+        (detail,) = refused.json()["errors"]
         assert (detail["loc"], detail["type"]) == (["body", section, 0, "credential"], "credential_forge_mismatch")
     assert _change_rows(hub) == before
 
@@ -196,7 +196,7 @@ def test_a_referrer_naming_an_unknown_credential_is_refused_at_its_credential(hu
     refused = _apply(hub, {"forges": [_FORGE], "repositories": [{**_REPO, "credential": "nope"}]})
 
     assert refused.status_code == 422, refused.text
-    (detail,) = refused.json()["detail"]
+    (detail,) = refused.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["body", "repositories", 0, "credential"], "credential_unavailable")
 
 
@@ -213,7 +213,7 @@ def test_a_version_3_referrer_with_an_old_secret_field_is_an_invalid_document(
 
     assert refused.status_code == 422
     assert refused.json()["type"] == CONFIG_DOCUMENT_INVALID
-    (detail,) = refused.json()["detail"]
+    (detail,) = refused.json()["errors"]
     assert detail["loc"] == ["body", section, 0, next(iter(stray))]
     assert _change_rows(hub) == before
 
@@ -226,7 +226,7 @@ def test_a_credential_entry_changing_its_forge_or_binding_is_refused(hub: HubHar
     refused = _apply(hub, {"credentials": [{**_CREDENTIAL, field: value}]})
 
     assert refused.status_code == 422, refused.text
-    (detail,) = refused.json()["detail"]
+    (detail,) = refused.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["body", "credentials", 0, field], "credential_binding_immutable")
     assert _change_rows(hub) == before
 
@@ -282,7 +282,7 @@ def test_a_credential_entry_taking_an_authority_another_credential_holds_is_refu
     refused = _apply(hub, {"credentials": [{**_CREDENTIAL, "slug": "twin", "name": "twin"}]})
 
     assert refused.status_code == 422, refused.text
-    (detail,) = refused.json()["detail"]
+    (detail,) = refused.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["body", "credentials", 0, "secret"], "credential_authority_taken")
 
 
@@ -296,5 +296,5 @@ def test_the_credentials_schema_is_served_at_version_3_and_every_other_version_i
     for path, version in itertools.product(("/api/config/schema/credentials", "/api/config/export"), (2, 4)):
         refused = hub.client.get(path, params={"version": version})
         assert refused.status_code == 422
-        (detail,) = refused.json()["detail"]
+        (detail,) = refused.json()["errors"]
         assert (detail["loc"], detail["type"]) == (["query", "version"], "config_version_retired")
