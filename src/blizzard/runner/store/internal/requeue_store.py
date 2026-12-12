@@ -13,16 +13,17 @@ from blizzard.runner.operator.requeue import ChunkNotRequeueable, RequeueBlocked
 from blizzard.runner.store.internal.base import (
     HELD_BINDING,
     LIVE_ESCALATION,
+    UNCONSUMED_REQUEUE,
     UNRESOLVED_ESCALATION,
     Unclosed,
-    Unsuperseded,
     insert_fact_row,
     lock_identity_row,
+    pending_recovery,
+    pending_release,
 )
 from blizzard.runner.store.schema import (
     binding_recoveries,
     binding_recovery_completions,
-    binding_release_completions,
     binding_release_intents,
     env_bindings,
     lease_closures,
@@ -35,13 +36,6 @@ from blizzard.runner.store.scoped import RunnerStoreConnections
 
 _log = get_logger("blizzard.runner.store")
 
-# A mint consumes only a mark appended before it: the spawn the mark itself triggered is minted after it, at whatever
-# instant (pinned by tests/unit/runner/store/test_pin.py::test_a_same_instant_mint_consumes_its_requeue_mark).
-_UNCONSUMED_REQUEUE = Unsuperseded(
-    leases.c.lease_id,
-    (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
-)
-
 
 class RequeueStore:
     """Read-write requeue adapter over the runner store engine."""
@@ -51,7 +45,7 @@ class RequeueStore:
 
     def pending_requeue_chunk_ids(self) -> set[str]:
         stmt = (
-            self._store.select(requeues, requeues.c.chunk_id).where(_UNCONSUMED_REQUEUE.clause(self._store)).distinct()
+            self._store.select(requeues, requeues.c.chunk_id).where(UNCONSUMED_REQUEUE.clause(self._store)).distinct()
         )
         return {str(r.chunk_id) for r in self._store.all(stmt)}
 
@@ -64,25 +58,11 @@ class RequeueStore:
             )
             if conn.execute(takeover).first() is not None:
                 raise RequeueBlockedByOpenTakeover(f"chunk {chunk_id} has an open takeover")
-            completed = self._store.exists(
-                binding_recovery_completions,
-                binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
-                binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
-                binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
-                binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
-            )
             pending = self._store.select(binding_recoveries).where(
-                binding_recoveries.c.chunk_id == chunk_id, ~completed
-            )
-            release_completed = self._store.exists(
-                binding_release_completions,
-                binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
-                binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
-                binding_release_completions.c.route_id == binding_release_intents.c.route_id,
-                binding_release_completions.c.epoch == binding_release_intents.c.epoch,
+                binding_recoveries.c.chunk_id == chunk_id, pending_recovery(self._store)
             )
             release_pending = self._store.select(binding_release_intents).where(
-                binding_release_intents.c.chunk_id == chunk_id, ~release_completed
+                binding_release_intents.c.chunk_id == chunk_id, pending_release(self._store)
             )
             held = self._store.select(env_bindings).where(
                 env_bindings.c.chunk_id == chunk_id, HELD_BINDING.clause(self._store)

@@ -20,12 +20,17 @@ from blizzard.runner.leases.asks import (
     newest_unforwarded,
     open_asks_of,
 )
-from blizzard.runner.store.internal.base import Unclosed, Unsuperseded, lock_identity_row, pause_parked_lease_ids
+from blizzard.runner.store.internal.base import (
+    Unclosed,
+    Unsuperseded,
+    lock_identity_row,
+    pause_parked_lease_ids,
+    pending_recovery,
+    pending_release,
+)
 from blizzard.runner.store.schema import (
     asks,
     binding_recoveries,
-    binding_recovery_completions,
-    binding_release_completions,
     binding_release_intents,
     lease_closures,
     leases,
@@ -156,25 +161,11 @@ class AskStore:
                 leases.c.chunk_id == chunk_id,
                 Unclosed(leases.c.lease_id, lease_closures.c.lease_id).clause(self._store),
             )
-            completed = self._store.exists(
-                binding_recovery_completions,
-                binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
-                binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
-                binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
-                binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
-            )
             pending = self._store.select(binding_recoveries).where(
-                binding_recoveries.c.chunk_id == chunk_id, ~completed
-            )
-            release_completed = self._store.exists(
-                binding_release_completions,
-                binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
-                binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
-                binding_release_completions.c.route_id == binding_release_intents.c.route_id,
-                binding_release_completions.c.epoch == binding_release_intents.c.epoch,
+                binding_recoveries.c.chunk_id == chunk_id, pending_recovery(self._store)
             )
             release_pending = self._store.select(binding_release_intents).where(
-                binding_release_intents.c.chunk_id == chunk_id, ~release_completed
+                binding_release_intents.c.chunk_id == chunk_id, pending_release(self._store)
             )
             if (
                 conn.execute(active).first() is None

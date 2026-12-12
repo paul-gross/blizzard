@@ -19,21 +19,21 @@ from blizzard.runner.lifecycle.takeover import ITakeoverUnit, IWriteTakeoverRepo
 from blizzard.runner.store.internal.base import (
     HELD_BINDING,
     LIVE_ESCALATION,
+    UNCONSUMED_REQUEUE,
     UNRESOLVED_ESCALATION,
     TakeoverUnit,
     Unclosed,
-    Unsuperseded,
     insert_outbox_row,
     lease_select,
     lock_identity_row,
+    pending_recovery,
+    pending_release,
     row_to_lease,
     takeover_unit_conn,
 )
 from blizzard.runner.store.schema import (
     asks,
     binding_recoveries,
-    binding_recovery_completions,
-    binding_release_completions,
     binding_release_intents,
     env_bindings,
     lease_closures,
@@ -79,14 +79,9 @@ class TakeoverStore:
             yield TakeoverUnit(conn, self._store)
 
     def binding_recovery_pending(self, chunk_id: str, *, unit: ITakeoverUnit) -> bool:
-        closed = self._store.exists(
-            binding_recovery_completions,
-            binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
-            binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
-            binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
-            binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
+        stmt = self._store.select(binding_recoveries).where(
+            binding_recoveries.c.chunk_id == chunk_id, pending_recovery(self._store)
         )
-        stmt = self._store.select(binding_recoveries).where(binding_recoveries.c.chunk_id == chunk_id, ~closed)
         conn = takeover_unit_conn(self._store, unit)
         if conn.execute(stmt).first() is not None:
             return True
@@ -95,26 +90,15 @@ class TakeoverStore:
         )
         if conn.execute(quarantined).first() is not None:
             return True
-        released = self._store.exists(
-            binding_release_completions,
-            binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
-            binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
-            binding_release_completions.c.route_id == binding_release_intents.c.route_id,
-            binding_release_completions.c.epoch == binding_release_intents.c.epoch,
-        )
         stmt = self._store.select(binding_release_intents).where(
-            binding_release_intents.c.chunk_id == chunk_id, ~released
+            binding_release_intents.c.chunk_id == chunk_id, pending_release(self._store)
         )
         return conn.execute(stmt).first() is not None
 
     def takeover_scope_current(self, scope: TakeoverOpenScope, *, unit: ITakeoverUnit) -> bool:
         conn = takeover_unit_conn(self._store, unit)
         pending_requeue = self._store.select(requeues).where(
-            requeues.c.chunk_id == scope.chunk_id,
-            Unsuperseded(
-                leases.c.lease_id,
-                (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
-            ).clause(self._store),
+            requeues.c.chunk_id == scope.chunk_id, UNCONSUMED_REQUEUE.clause(self._store)
         )
         if conn.execute(pending_requeue).first() is not None:
             return False
@@ -162,11 +146,7 @@ class TakeoverStore:
         if row is None or row_to_lease(row) != lease:
             return False
         pending_requeue = self._store.select(requeues).where(
-            requeues.c.chunk_id == lease.chunk_id,
-            Unsuperseded(
-                leases.c.lease_id,
-                (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
-            ).clause(self._store),
+            requeues.c.chunk_id == lease.chunk_id, UNCONSUMED_REQUEUE.clause(self._store)
         )
         if conn.execute(pending_requeue).first() is not None:
             return False
@@ -198,11 +178,7 @@ class TakeoverStore:
             Unclosed(leases.c.lease_id, lease_closures.c.lease_id).clause(self._store),
         )
         pending = self._store.select(requeues).where(
-            requeues.c.chunk_id == chunk_id,
-            Unsuperseded(
-                leases.c.lease_id,
-                (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
-            ).clause(self._store),
+            requeues.c.chunk_id == chunk_id, UNCONSUMED_REQUEUE.clause(self._store)
         )
         escalation = self._store.select(
             lease_closures.join(leases, leases.c.lease_id == lease_closures.c.lease_id)

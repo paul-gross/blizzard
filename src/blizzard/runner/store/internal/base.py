@@ -25,6 +25,10 @@ from blizzard.runner.lifecycle.takeover import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.store.schema import (
     OUTBOX_LANE_OUTBOUND,
     OUTBOX_LANE_TRANSCRIPT,
+    binding_recoveries,
+    binding_recovery_completions,
+    binding_release_completions,
+    binding_release_intents,
     binding_releases,
     env_bindings,
     escalation_closures,
@@ -36,6 +40,7 @@ from blizzard.runner.store.schema import (
     outbox_counters,
     pause_park_resumes,
     pause_parks,
+    requeues,
     resume_clears,
     resume_intents,
     runner_identity,
@@ -202,6 +207,36 @@ UNRESOLVED_ESCALATION = Unsuperseded(
         escalation_closures.c.closed_at > lease_closures.c.closed_at,
     ),
 )
+
+
+# A mint consumes only a mark appended before it: the spawn the mark itself triggered is minted after it, at whatever
+# instant (pinned by tests/unit/runner/store/test_pin.py::test_a_same_instant_mint_consumes_its_requeue_mark).
+UNCONSUMED_REQUEUE = Unsuperseded(
+    leases.c.lease_id,
+    (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
+)
+
+
+def pending_recovery(store: RunnerStoreConnections) -> ColumnElement[bool]:
+    """A binding recovery stands until a completion of the same attempt, lease and route."""
+    return ~store.exists(
+        binding_recovery_completions,
+        binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
+        binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
+        binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
+        binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
+    )
+
+
+def pending_release(store: RunnerStoreConnections) -> ColumnElement[bool]:
+    """A binding release intent stands until a completion of the same attempt, route and epoch."""
+    return ~store.exists(
+        binding_release_completions,
+        binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
+        binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
+        binding_release_completions.c.route_id == binding_release_intents.c.route_id,
+        binding_release_completions.c.epoch == binding_release_intents.c.epoch,
+    )
 
 
 def lease_select(store: RunnerStoreConnections) -> Select[Any]:
