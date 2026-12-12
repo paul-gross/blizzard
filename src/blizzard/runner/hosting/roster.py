@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -43,6 +43,11 @@ class HostRoster:
         """The ids of the runners the store hosts through a store door — retired, or hosted beside the host file — none
         of which a ``[[runner]]`` being joined can be."""
         return frozenset(runner_id for runner_id in self.hosted if self._through_a_door(runner_id))
+
+    def named_beside(self, siblings: Collection[str]) -> str | None:
+        """The oldest named runner not claimed by a sibling or hosted through a store door."""
+        taken = self.through_a_door() | frozenset(siblings)
+        return next((runner_id for runner_id in self.named if runner_id not in taken), None)
 
     def _through_a_door(self, runner_id: str) -> bool:
         return runner_id in self.retired or runner_id in self.beside_the_file

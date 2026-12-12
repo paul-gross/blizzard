@@ -22,3 +22,18 @@ def test_an_empty_roster_holds_no_runner_through_a_door() -> None:
 def test_a_runner_is_named_by_its_stored_name_else_its_id() -> None:
     roster = HostRoster(names={"rn_a": "alpha"})
     assert (roster.name_of("rn_a"), roster.name_of("rn_b")) == ("alpha", "rn_b")
+
+
+def test_named_beside_skips_siblings_and_store_doors_and_picks_oldest() -> None:
+    roster = HostRoster(
+        named=("rn_sibling", "rn_retired", "rn_beside", "rn_oldest", "rn_newer"),
+        hosted=frozenset({"rn_retired", "rn_beside"}),
+        split=HostedRoster(retired=frozenset({"rn_retired"})),
+        beside_the_file=frozenset({"rn_beside"}),
+    )
+    assert roster.named_beside({"rn_sibling"}) == "rn_oldest"
+    assert roster.named_beside({"rn_sibling", "rn_oldest", "rn_newer"}) is None
+
+
+def test_named_beside_on_empty_roster() -> None:
+    assert HostRoster().named_beside(set()) is None
