@@ -61,7 +61,7 @@ def test_opencode_health_probe_declares_the_pinned_versions_absences() -> None:
 
 
 def test_claude_code_health_probe_declares_an_admitted_range_and_no_degradations() -> None:
-    probe = ClaudeCodeHealthProbe("claude", versions=version_probe())
+    probe = ClaudeCodeHealthProbe("claude", credentials_path="/nonexistent/credentials", versions=version_probe())
 
     assert probe.supported_version() == ADMITTED_CLAUDE_CODE_RANGE
     assert probe.classifies_offline() is False
