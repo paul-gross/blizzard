@@ -59,6 +59,11 @@
   box-shadow: 0 16px 48px var(--overlay-40);
 }
 
+/* Focusable only to hold focus a disabled control dropped (kit-dialog.ts), so it draws no ring. */
+.panel:focus {
+  outline: none;
+}
+
 .p-hdr {
   flex: none;
   padding: 12px 16px;

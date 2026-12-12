@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
 import { KIT_DIALOG_HOST } from './kit-dialog-host';
@@ -25,6 +33,10 @@ import { KIT_DIALOG_HOST } from './kit-dialog-host';
  * contains it, so one listener catches it regardless of which control inside currently
  * holds focus.
  *
+ * A consumer that disables the focused control while it saves leaves focus on `<body>`, out of the scrim's reach. The
+ * open dialog then takes focus back onto its panel, so Escape works again. Only focus that was last in this panel and
+ * now rests on `<body>` moves: a field focused for its error, a popup, or any other deliberate target keeps it.
+ *
  * `open` gates rendering outright (`@if`) rather than a `hidden`/`display:none` toggle,
  * so a closed dialog contributes no element — and no trapped focus — to the page at
  * all, and every open re-mounts a fresh focus-trap capture.
@@ -44,6 +56,7 @@ import { KIT_DIALOG_HOST } from './kit-dialog-host';
   selector: 'fleet-kit-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus],
+  host: { '(document:focusin)': 'onDocumentFocusin($event)' },
   providers: [{ provide: KIT_DIALOG_HOST, useValue: true }],
   templateUrl: './kit-dialog.html',
   styleUrl: './kit-dialog.css',
@@ -67,6 +80,30 @@ export class KitDialog {
   /** Whether a click on the scrim outside the panel also asks to close — for a read-only, informational dialog
    * with no input to lose. Off by default, so a stray click never discards a form. */
   readonly dismissOnScrim = input(false);
+
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
+  /** Whether the last element to take focus was in this dialog's panel — not one of a dialog nested inside it. */
+  private focusLastInPanel = false;
+
+  constructor() {
+    afterEveryRender(() => this.restoreLostFocus());
+  }
+
+  protected onDocumentFocusin(event: FocusEvent): void {
+    const target = event.target as Element;
+    this.focusLastInPanel = target.closest('[role="dialog"]') === this.panel()?.nativeElement;
+  }
+
+  private restoreLostFocus(): void {
+    const panel = this.panel()?.nativeElement;
+    if (panel === undefined) {
+      this.focusLastInPanel = false;
+      return;
+    }
+    const doc = panel.ownerDocument;
+    if (this.focusLastInPanel && doc.activeElement === doc.body) panel.focus({ preventScroll: true });
+  }
 
   protected onEscape(): void {
     this.closed.emit();
