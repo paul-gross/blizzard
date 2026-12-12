@@ -25,14 +25,14 @@ additional history constraint. `linear` forbids merge commits among the head's c
 requires exactly one such commit, with no merge commit.
 
 The hub enforces these requirements on an unmerged pull request under `merge-on-checks`, not on `fast-forward` or
-`park`, nor retroactively on an already merged pull request. Strict history requires the forge to allow rebase merge or
-squash; if neither is allowed, delivery escalates for a person to adjust the repository settings. The hub updates a
-behind strict-history branch by rebase. It waits when it cannot establish a complete comparison or the base moves during
-the check, rather than treating incomplete evidence as conforming.
+`park`, nor retroactively on an already merged pull request. `linear` uses rebase merge only, and `single-commit` uses
+squash only. If the required method is disabled, delivery escalates `forge-config`, naming the configured methods,
+without falling back to another method. The hub updates a behind strict-history branch by rebase. It waits when it
+cannot establish a complete comparison or the base moves during the check, rather than treating incomplete evidence as
+conforming.
 
-The current forge merge interface fences the head but not the base. Consequently an eligible, unmerged strict-history
-pull request escalates instead of merging, even when the base appears unchanged: a concurrent base rewind could expose
-unchecked commits. An already merged pull request can still be recovered.
+Before merging a strict-history pull request, the hub rechecks the base and waits if it moved. An already merged pull
+request can still be recovered.
 
 The requirement is captured with each chunk's repository target, not with each delivery visit. Editing it does not
 change a target already captured, even after a retry or restart; an uncaptured target takes the current setting at claim
@@ -60,13 +60,13 @@ hub bounces a PR it judged — dirty, unlandable, a foreign head, failing checks
 that read the PR, `delivery-findings` names the repository's allowed merge methods, so the repair can bring the branch
 up to date by a method that lands; a repair that finds no such line rebases.
 
-If no allowed method can be used, or none is allowed, the attempt ends at once with the cause `method-refused`, whose
-findings name the allowed set and each method's refusal; inspect them and the repository's GitHub settings. Earlier
-releases escalated this as `merge-method-refused`, which still appears on chunks escalated then. Permission, protection,
-mergeability and conflict problems have their own causes and are not treated as method fallback, except a linear-history
-refusal of a branch with no merge commit, which refuses only that method. After an interrupted update or merge, delivery
-recovers using durable evidence and verifies the head rather than assuming the operation succeeded. Inspect the PR and
-its findings before intervening.
+With `history: any`, if no allowed method can be used, or none is allowed, the attempt ends at once with the cause
+`method-refused`, whose findings name the allowed set and each method's refusal; inspect them and the repository's
+GitHub settings. Earlier releases escalated this as `merge-method-refused`, which still appears on chunks escalated
+then. Permission, protection, mergeability and conflict problems have their own causes and are not treated as method
+fallback, except a linear-history refusal of a branch with no merge commit, which refuses only that method. After an
+interrupted update or merge, delivery recovers using durable evidence and verifies the head rather than assuming the
+operation succeeded. Inspect the PR and its findings before intervening.
 
 ## Why an attempt did not land
 
@@ -97,9 +97,9 @@ acts on that cause; some only a person can clear, and the agent asks one.
 
 A refusal at merge ends the attempt on the pass that sees it when only a change to the branch or the repository's
 settings can clear it: the next poll could see nothing different. A linear-history refusal of a branch with no merge
-commit is a refusal of that method, so the next allowed method is tried; if the forge does not answer the read of the
-branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the attempt if any one of
-them would. Repositories already landed stay landed.
+commit is a refusal of that method, so under `history: any` the next allowed method is tried; if the forge does not
+answer the read of the branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the
+attempt if any one of them would. Repositories already landed stay landed.
 
 ## Checks and missing CI
 

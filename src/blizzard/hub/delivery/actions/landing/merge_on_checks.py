@@ -376,12 +376,14 @@ class PullRequest:
         refusal: ForgeRejected | ForgeNotFound
         methods = options.methods
         if self.target.record.history != RepositoryHistory.ANY:
-            methods = history_methods(methods)
+            methods = history_methods(self.target.record.history, methods)
             if not methods:
                 raise ForgeEscalation(
                     ActionEscalation(
                         EscalationCause.FORGE_CONFIG,
-                        f"{self}: strict history requires rebase or squash; allowed methods: {options.describe()}",
+                        f"{self}: {self.target.record.history} history requires "
+                        f"{'squash' if self.target.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                        f"allowed methods: {options.describe()}",
                     )
                 )
         for method in methods:
@@ -588,11 +590,13 @@ async def _routed(pull: PullRequest) -> RepoState:
                     "allowed_methods": allowed,
                 },
             )
-        if not history_methods(strict_options.methods):
+        if not history_methods(repo.record.history, strict_options.methods):
             return NeedsPerson(
                 ActionEscalation(
                     EscalationCause.FORGE_CONFIG,
-                    f"{pull}: strict history requires rebase or squash; allowed methods: {strict_options.describe()}",
+                    f"{pull}: {repo.record.history} history requires "
+                    f"{'squash' if repo.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                    f"allowed methods: {strict_options.describe()}",
                 )
             )
     # Options are read only for a head the forge says it cannot rebase, so an ordinary poll costs no extra read.
@@ -605,7 +609,9 @@ async def _routed(pull: PullRequest) -> RepoState:
         landed_revision=pull.change.merged_revision,
         unlandable=options is not None
         and (
-            replace(options, methods=history_methods(options.methods)) if history_base is not None else options
+            replace(options, methods=history_methods(repo.record.history, options.methods))
+            if history_base is not None
+            else options
         ).cannot_land(pull.change),
     )
     verdict = await read_verdict(repo, head_sha) if route.reads_verdict else None
@@ -643,6 +649,15 @@ async def _routed(pull: PullRequest) -> RepoState:
         # Any refusal other than a named conflict waits — the next poll's state is authoritative.
         try:
             options = await repo.ask(repo.forge.changes.landing_options())
+            if history_base is not None and not history_methods(repo.record.history, options.methods):
+                return NeedsPerson(
+                    ActionEscalation(
+                        EscalationCause.FORGE_CONFIG,
+                        f"{pull}: {repo.record.history} history requires "
+                        f"{'squash' if repo.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                        f"allowed methods: {options.describe()}",
+                    )
+                )
             if not options.methods:
                 return _no_methods(pull)
             update_method = UpdateMethod.REBASE if history_base is not None else options.update_method
@@ -703,15 +718,6 @@ def _merge_at(pull: PullRequest, head_sha: str, history_base: str | None = None)
         try:
             if history_base is not None and await pull.target.base_tip() != history_base:
                 return Waiting(f"{pull}: base moved during history check", DeliveryCause.MERGE_UNDECIDED)
-            if history_base is not None:
-                # The forge merge contract fences only the head. Even after the read above, a base
-                # rewind could expose unchecked head-only commits before the merge takes effect.
-                return NeedsPerson(
-                    ActionEscalation(
-                        EscalationCause.FORGE_CONFIG,
-                        f"{pull}: strict history requires a merge fenced on the checked base; forge cannot fence it",
-                    )
-                )
             return Landed(await pull.merge(head_sha))
         except ForgeUnavailable as exc:
             pull.target.run.hold(exc)

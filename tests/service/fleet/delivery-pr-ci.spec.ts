@@ -294,10 +294,52 @@ test('test_pr_ci_escalates_linear_history_with_merge_only_settings', async ({ re
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
   const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
   expect(escalated.escalation).not.toBeNull();
-  expect(escalated.escalation!.detail).toContain('strict history requires rebase or squash');
+  expect(escalated.escalation!.detail).toContain('linear history requires rebase');
   expect(escalated.landed).toBe(false);
   expect((await pulls(forge, repo))[0]!.merged).toBe(false);
   expect(await host.originHead(repo.name, 'main')).toBe(before);
+});
+
+for (const [history, disabled, required] of [
+  ['linear', 'rebase_merge_disallowed', 'rebase'],
+  ['single-commit', 'squash_merge_disallowed', 'squash'],
+] as const) {
+  test(`test_pr_ci_escalates_${history}_when_required_${required}_is_disabled`, async ({ repository, issue, api, forge, runnerHosts }) => {
+    test.slow();
+    const repo = await repository();
+    const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+    const before = await host.originHead(repo.name, 'main');
+    expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history } })).status).toBe(200);
+    await lever(forge, repo, disabled);
+    await createGraph(api, repo, 'default-delivery', 86400);
+    const { chunk } = await issue('required method disabled', { repository: repo });
+    expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+    const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
+    expect(escalated.escalation?.cause).toBe('forge-config');
+    expect(escalated.escalation?.detail).toContain(`${history} history requires ${required}`);
+    expect(escalated.landed).toBe(false);
+    expect((await pulls(forge, repo))[0]!.merged).toBe(false);
+    expect(await host.originHead(repo.name, 'main')).toBe(before);
+  });
+}
+
+test('test_pr_ci_squashes_single_commit_history_even_when_other_methods_are_allowed', async ({ repository, issue, api, forge, runnerHosts }) => {
+  test.slow();
+  const repo = await repository();
+  const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+  const before = await host.originHead(repo.name, 'main');
+  expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'single-commit' } })).status).toBe(200);
+  await createGraph(api, repo);
+  const { chunk } = await issue('single commit squash', { repository: repo });
+  expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+  const done = await drive(host, api, chunk.chunk_id, (s) => ['done', 'needs_human'].includes(s.status));
+  expect(done.status).toBe('done');
+  const opened = (await pulls(forge, repo))[0]!;
+  expect(opened.merged).toBe(true);
+  const landed = await host.originHead(repo.name, 'main');
+  expect(landed).not.toBe(opened.head.sha);
+  expect((await host.originLog(repo.name, 'main'))![0]!.parents).toEqual([before]);
+  expect(done.landed_repos[0]!.commit_hash).toBe(landed);
 });
 
 test('test_pr_ci_rebases_a_behind_linear_head_even_when_merge_is_allowed', async ({ repository, issue, api, forge, runnerHosts }) => {
