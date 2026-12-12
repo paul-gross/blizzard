@@ -123,6 +123,7 @@ from tests.support.scaffolding import (
     ensure_fixture_forge,
     fixture_repository,
     hub_scoped,
+    read_daemon_log,
     seed_drainable_history,
 )
 
@@ -3697,8 +3698,12 @@ def test_kill9_at_escalate_crash_point(crash_env: CrashEnv, tmp_path: Path, poin
         _assert_invariants(runner_dir, hub_dir, when=f"immediately after kill at {point}", after_recovery=False)
 
         runner_proc = start_runner(runner_dir, crash_point=None)
+        await_host(runner_dir, runner_proc)  # keeps the restart's own startup out of the convergence budget
         status = wait_status(hub, chunk_id, {"done", "stopped", "needs_human"})
-        assert status == "needs_human", f"chunk did not escalate after kill at {point} (last {status!r})"
+        assert status == "needs_human", (
+            f"chunk did not escalate after kill at {point} (last {status!r}, runner exit {runner_proc.poll()}):\n"
+            f"{read_daemon_log(runner_dir / 'daemon.log')[-20_000:]}"
+        )
 
         leases = leases_for_chunk(runner_dir, chunk_id)
         assert len(leases) == 1, f"retries are exhausted by the first failure, yet the chunk minted {leases}"
