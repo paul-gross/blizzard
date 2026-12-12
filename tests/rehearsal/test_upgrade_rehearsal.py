@@ -22,10 +22,10 @@ from tests.rehearsal.comparison import (
 from tests.rehearsal.installation import Hub, Leg
 from tests.rehearsal.journey import Rehearsal
 from tests.rehearsal.stores import (
-    postgres_database,
     reflect,
 )
 from tests.support.fleet_launchers import mock_bin_dir
+from tests.support.migrations.store_backends import postgres_database
 from tests.support.repo_files import repo_root
 
 _GATE = "BLIZZARD_REHEARSAL"
@@ -104,7 +104,11 @@ def test_a_supported_release_upgrades_to_the_candidate_and_walks_back(
         baseline_tag, download_release(baseline_tag, work_root / "releases" / baseline_tag), root / "venv"
     )
     with ExitStack() as stack:
-        db_url = stack.enter_context(postgres_database(server_url)) if server_url and backend == "postgres" else None
+        db_url = (
+            stack.enter_context(postgres_database(server_url, prefix="rehearsal"))
+            if server_url and backend == "postgres"
+            else None
+        )
         Rehearsal(Leg(baseline_tag, backend), baseline, candidate, mock_bin, forge_bin, root, db_url, stack).run()
         if server_url and backend == "postgres":
             _reflect_an_empty_postgres_store(Leg(baseline_tag, backend), candidate, root, server_url, stack)
@@ -114,7 +118,7 @@ def _reflect_an_empty_postgres_store(
     leg: Leg, candidate: Installation, root: Path, server_url: str, stack: ExitStack
 ) -> None:
     """The candidate's migrations on an empty Postgres store reflect to the committed hub document."""
-    url = stack.enter_context(postgres_database(server_url))
+    url = stack.enter_context(postgres_database(server_url, prefix="rehearsal"))
     Hub(root / "empty-hub", url).init(candidate)
     committed = json.loads((repo_root() / "contracts" / "store" / "hub.json").read_text())
     drift = reflection_drift(reflect(url, "hub"), committed)

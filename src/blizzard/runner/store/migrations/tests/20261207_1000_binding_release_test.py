@@ -1,21 +1,19 @@
 """The lease-less release journal migrates without disturbing existing rows."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = pytest.mark.component
 _PARENT = "20261206_1000_binding_recovery"
 _REVISION = "20261207_1000_binding_release"
 
 
-def test_upgrade_downgrade_and_rerun(tmp_path: Path) -> None:
-    config = init_host(tmp_path)
+def test_upgrade_downgrade_and_rerun(runner_host: RunnerHost) -> None:
+    config = runner_host()
     migration = runtime.migration_runner(config)
     migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 from weakref import WeakKeyDictionary
@@ -34,6 +35,8 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.binding_selection import BindingSelection, IVersionProbe, select_bindings
 from blizzard.runner.harness.wiring import harness_families
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_file import write_scaffold
+from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.store.schema import metadata as runner_metadata
@@ -221,9 +224,14 @@ def init_host(
     projects: tuple[str, ...] | None = None,
     holder: Callable[[Path], str | None] | None = None,
     versions: IVersionProbe | None = None,
+    db_url: str | None = None,
 ) -> HostConfig:
     """:func:`blizzard.runner.runtime.init_environment` with the suite's inputs; ``versions`` is what the runners'
-    binaries report."""
+    binaries report. ``db_url`` puts the host's store there, in a host file scaffolded ahead of ``init``."""
+    if db_url is not None:
+        layout = HostLayout(root.resolve())
+        scaffold = HostConfig.scaffold(layout.root, hub_url=hub_url, projects=projects)
+        write_scaffold(layout, replace(scaffold, db_url=db_url).to_toml())
     return host_runtime_of(root, hub_url=hub_url, projects=projects, holder=holder).init(selector_over(versions))
 
 
