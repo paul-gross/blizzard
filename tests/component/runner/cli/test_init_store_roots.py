@@ -3,8 +3,9 @@ sets the store aside mid-join, after a root has read it, records the joined runn
 
 from __future__ import annotations
 
+import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,44 @@ def _init(hub: FakeInitHub, root: Path, *args: str) -> Result:
 def _identity_rows(store: Path) -> list[tuple[str, str]]:
     with closing(sqlite3.connect(store)) as conn:
         return [(row[0], row[1]) for row in conn.execute("SELECT runner_id, runner_name FROM runner_identity")]
+
+
+def _lose_the_key(key: Path) -> None:
+    key.unlink()
+
+
+def _make_the_key_unreadable(key: Path) -> None:
+    key.chmod(0)
+
+
+@pytest.mark.parametrize(
+    ("damage", "reason"),
+    [(_lose_the_key, "is missing from"), (_make_the_key_unreadable, "Permission denied")],
+    ids=["current-key-gone", "current-key-unreadable"],
+)
+def test_a_key_that_cannot_seal_refuses_a_readd_before_the_hub_add_and_the_set_aside(
+    tmp_path: Path, fake_init_hub: FakeInitHub, damage: Callable[[Path], None], reason: str
+) -> None:
+    if damage is _make_the_key_unreadable and os.geteuid() == 0:
+        pytest.skip("root reads a file whatever its mode")
+    root = tmp_path / "host"
+    assert _init(fake_init_hub, root).exit_code == 0
+    db_url = load_host_config(root).db_url
+    store = sqlite_store_file(db_url)
+    HostLayout(root).config_path.unlink()
+    drop_sealed_tokens(db_url)
+    (key,) = HostLayout(root).secret_keys_dir.glob("*.key")
+    damage(key)
+
+    refused = _init(fake_init_hub, root, "--allow-readd")
+
+    assert refused.exit_code == 1, refused.output
+    assert isinstance(refused.exception, SystemExit), refused.exception
+    assert "Error: " in refused.output
+    assert reason in refused.output
+    assert [added.runner_id for added in fake_init_hub.admin.added] == ["rn_init1"]
+    assert len(fake_init_hub.admin.hosts) == 1
+    assert [p for p in store.parent.iterdir() if p.name.startswith("host.db.")] == []
 
 
 def test_a_readd_setting_the_store_aside_after_a_root_read_it_records_the_identity_row_in_the_fresh_store(

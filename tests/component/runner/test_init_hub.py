@@ -17,6 +17,7 @@ from click.testing import Result
 from blizzard.cli.main import blizzard
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
+from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_file import write_runner_id
 from blizzard.runner.host_layout import HostLayout
@@ -264,10 +265,14 @@ def test_init_whose_host_key_cannot_seal_refuses_before_anything_is_added(
 def test_init_whose_seal_fails_after_the_add_says_how_to_retire_the_added_runner(
     tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(self: HubTokens, runner_id: str, token: str) -> None:
-        raise ConfigError("the host key cannot seal")
+    seal_first = HubTokens.seal_first
 
-    monkeypatch.setattr(HubTokens, "seal_first", refuse)
+    def refuse_once_added(self: HubTokens, runner_id: str, token: str) -> SealedValue:
+        if fake_init_hub.admin.added:
+            raise ConfigError("the host key cannot seal")
+        return seal_first(self, runner_id, token)
+
+    monkeypatch.setattr(HubTokens, "seal_first", refuse_once_added)
     result = _init(fake_init_hub, tmp_path / "runner")
     assert result.exit_code != 0
     assert "the host key cannot seal" in result.output

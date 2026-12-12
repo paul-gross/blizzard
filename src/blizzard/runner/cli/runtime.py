@@ -561,9 +561,9 @@ def _ready_to_seal(config: HostConfig, clock: IClock) -> None:
     ``init`` before any runner is added at the hub."""
     with (
         _store_root(config, clock, {"tokens": HubTokens}) as opened,
-        click_exception_on(ConfigError),
+        click_exception_on(ConfigError, OSError),
     ):
-        cast(HubTokens, opened["tokens"]).ready_to_seal()
+        cast(HubTokens, opened["tokens"]).proven_to_seal()
 
 
 def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeStore, rerun: _Rerun) -> None:
