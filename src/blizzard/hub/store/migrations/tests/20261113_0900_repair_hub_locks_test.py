@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.domain.kernel.locks import HubLock
 from blizzard.hub.store.locking import lock_hub
+from tests.support.migrations.historical_hub_cases import seed_repository
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 
@@ -31,25 +31,21 @@ def _assert_locks(engine: sa.Engine) -> None:
 
 
 @pytest.mark.parametrize("old_revision", [_OLD_CI, _PARENT])
-def test_old_stamped_store_is_repaired(tmp_path: Path, old_revision: str) -> None:
-    runner, engine = migrate_to(tmp_path, old_revision)
+def test_old_stamped_store_is_repaired(migrated_hub: MigratedHub, old_revision: str) -> None:
+    runner, engine = migrated_hub(old_revision)
+    tenant, project = seed_repository(engine)
     with engine.begin() as conn:
         conn.execute(sa.text("DROP TABLE hub_locks"))
         if old_revision == _OLD_CI:
             conn.execute(sa.text("DROP TABLE chunk_repository_targets"))
             conn.execute(sa.text("ALTER TABLE project_repository_links DROP COLUMN base_branch"))
-        conn.execute(
-            sa.text(
-                "INSERT INTO project_repository_links (project_id, repository_id, revision, tenant_id) "
-                "VALUES ('project', 'repo', 1, 'tenant')"
-            )
-        )
+    insert(engine, "project_repository_links", [{"project_id": project, "repository_id": "repo", "tenant_id": tenant}])
 
     runner.upgrade("head")
     _assert_locks(engine)
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT project_id, base_branch FROM project_repository_links")).all() == [
-            ("project", None)
+            (project, None)
         ]
         assert sa.inspect(conn).has_table("chunk_repository_targets")
 
@@ -59,8 +55,8 @@ def test_old_stamped_store_is_repaired(tmp_path: Path, old_revision: str) -> Non
     _assert_locks(engine)
 
 
-def test_existing_table_and_rows_survive_upgrade_downgrade_and_rerun(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_existing_table_and_rows_survive_upgrade_downgrade_and_rerun(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     with engine.begin() as conn:
         conn.execute(sa.text("INSERT INTO hub_locks (name) VALUES ('extra')"))
         conn.execute(sa.text("DELETE FROM hub_locks WHERE name = 'identity'"))
@@ -77,6 +73,6 @@ def test_existing_table_and_rows_survive_upgrade_downgrade_and_rerun(tmp_path: P
     assert _snapshot(engine) == before
 
 
-def test_fresh_store_has_usable_locks(tmp_path: Path) -> None:
-    _, engine = migrate_to(tmp_path, "head")
+def test_fresh_store_has_usable_locks(migrated_hub: MigratedHub) -> None:
+    _, engine = migrated_hub("head")
     _assert_locks(engine)

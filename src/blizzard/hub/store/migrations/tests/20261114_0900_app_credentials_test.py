@@ -4,14 +4,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from tests.support.migrations.project_columns_migration import insert, query
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -85,8 +85,8 @@ def _rows(engine: sa.Engine) -> list[tuple[object, ...]]:
     return [tuple(r) for r in query(engine, "SELECT credential_id, binding, settings FROM credentials ORDER BY 1")]
 
 
-def test_the_upgrade_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_upgrade_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = _snapshot(engine)
 
     runner.upgrade(_REVISION)
@@ -95,8 +95,8 @@ def test_the_upgrade_changes_nothing(tmp_path: Path) -> None:
     assert _snapshot(engine) == before
 
 
-def test_the_downgrade_is_refused_naming_an_app_credential_and_writes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_is_refused_naming_an_app_credential_and_writes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _seed(engine, tenant)
     runner.upgrade(_REVISION)
@@ -112,8 +112,8 @@ def test_the_downgrade_is_refused_naming_an_app_credential_and_writes_nothing(tm
     assert _rows(engine) == rows
 
 
-def test_the_downgrade_passes_once_no_app_credential_remains(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_passes_once_no_app_credential_remains(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
     runner.upgrade(_REVISION)
     with engine.begin() as connection:

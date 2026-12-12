@@ -1,12 +1,12 @@
 """The egress ordering migration preserves history and is reversible and rerunnable."""
 
-from pathlib import Path
+from datetime import UTC, datetime
 
 import pytest
 import sqlalchemy as sa
 
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 _PARENT = "20261114_0900_app_credentials"
@@ -17,31 +17,36 @@ _COLUMNS = (
 )
 
 
+def _instant(value: str | datetime) -> datetime:
+    instant = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant.astimezone(UTC)
+
+
 def _assert_selected_checkpoints(conn: sa.Connection, *, upgraded: bool) -> None:
     expected = {
         "steps": (
             10,
-            "2026-01-03",
+            "2026-01-03 12:34:56.123456",
             "chunk-a",
             2,
             "decision-a",
-            "2026-01-04",
+            "2026-01-04 12:34:56.123456",
             41,
             12,
             '["steps-a.parquet"]',
-            "2026-02-01",
+            "2026-02-01 12:34:56.123456",
         ),
         "events": (
             30,
-            "2026-01-07",
+            "2026-01-07 12:34:56.123456",
             "chunk-c",
             4,
             "decision-c",
-            "2026-01-08",
+            "2026-01-08 12:34:56.123456",
             43,
             36,
             '["events.parquet"]',
-            "2026-03-01",
+            "2026-03-01 12:34:56.123456",
         ),
     }
     selections = [("", "recorded_at DESC, id DESC"), (" AND files != '[]'", "recorded_at DESC, id DESC")]
@@ -57,22 +62,27 @@ def _assert_selected_checkpoints(conn: sa.Connection, *, upgraded: bool) -> None
                 ),
                 {"dataset": dataset},
             ).one()
-            assert row == checkpoint
+            timestamp_columns = {1, 5, 9}
+            normalized = tuple(_instant(value) if i in timestamp_columns else value for i, value in enumerate(row))
+            expected_row = tuple(
+                _instant(value) if i in timestamp_columns else value for i, value in enumerate(checkpoint)
+            )
+            assert normalized == expected_row
 
 
-def test_upgrade_rerun_and_downgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_upgrade_rerun_and_downgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     with engine.begin() as conn:
         conn.execute(
             sa.text(
                 f"INSERT INTO egress_cursor ({_COLUMNS}) VALUES "
-                "(10, 'steps', '2026-01-03', 'chunk-a', 2, 'decision-a', '2026-01-04', 41, "
-                "12, '[\"steps-a.parquet\"]', '2026-02-01', 'segment-a', 'v1', 'tenant-a'), "
-                "(20, 'steps', '2026-01-05', 'chunk-b', 3, 'decision-b', '2026-01-06', 42, "
-                "24, '[\"steps-b.parquet\",\"steps-c.parquet\"]', '2026-01-01', 'segment-b', 'v2', 'tenant-b'), "
-                "(30, 'events', '2026-01-07', 'chunk-c', 4, 'decision-c', '2026-01-08', 43, "
-                "36, '[\"events.parquet\"]', '2026-03-01', 'segment-c', 'v3', 'tenant-c')"
+                "(10, 'steps', '2026-01-03 12:34:56.123456', 'chunk-a', 2, 'decision-a', '2026-01-04 12:34:56.123456', 41, "
+                "12, '[\"steps-a.parquet\"]', '2026-02-01 12:34:56.123456', 'segment-a', 'v1', 'tenant-a'), "
+                "(20, 'steps', '2026-01-05 12:34:56.123456', 'chunk-b', 3, 'decision-b', '2026-01-06 12:34:56.123456', 42, "
+                "24, '[\"steps-b.parquet\",\"steps-c.parquet\"]', '2026-01-01 12:34:56.123456', 'segment-b', 'v2', 'tenant-b'), "
+                "(30, 'events', '2026-01-07 12:34:56.123456', 'chunk-c', 4, 'decision-c', '2026-01-08 12:34:56.123456', 43, "
+                "36, '[\"events.parquet\"]', '2026-03-01 12:34:56.123456', 'segment-c', 'v3', 'tenant-c')"
             )
         )
         original = conn.execute(sa.text(f"SELECT {_COLUMNS} FROM egress_cursor ORDER BY id")).all()
@@ -101,9 +111,12 @@ def test_upgrade_rerun_and_downgrade(tmp_path: Path) -> None:
             ).scalar_one()
             == 10
         )
+        if conn.dialect.name == "postgresql":
+            conn.execute(sa.text("SET LOCAL enable_seqscan = off"))
+        explain = "EXPLAIN QUERY PLAN" if conn.dialect.name == "sqlite" else "EXPLAIN"
         plan = conn.execute(
             sa.text(
-                "EXPLAIN QUERY PLAN SELECT id FROM egress_cursor WHERE dataset='steps' ORDER BY append_order DESC, recorded_at DESC, id DESC LIMIT 1"
+                f"{explain} SELECT id FROM egress_cursor WHERE dataset='steps' ORDER BY append_order DESC, recorded_at DESC, id DESC LIMIT 1"
             )
         ).all()
         assert any("ix_egress_cursor_dataset_append_order_recorded_at_id" in str(row) for row in plan)

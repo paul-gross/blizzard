@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from datetime import datetime
 
 import pytest
 import sqlalchemy as sa
 
+from tests.support.migrations.historical_hub_cases import seed_chunk, seed_repository
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 
@@ -21,18 +23,14 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def test_repair_old_shape_and_repeat(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_repair_old_shape_and_repeat(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     expected = _snapshot(engine)
+    tenant, project = seed_repository(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"DROP TABLE {_TABLE}"))
         conn.execute(sa.text("ALTER TABLE project_repository_links DROP COLUMN base_branch"))
-        conn.execute(
-            sa.text(
-                "INSERT INTO project_repository_links (project_id, repository_id, revision, tenant_id) "
-                "VALUES ('project', 'repo', 1, 'tenant')"
-            )
-        )
+    insert(engine, "project_repository_links", [{"project_id": project, "repository_id": "repo", "tenant_id": tenant}])
 
     runner.upgrade(_REVISION)
     assert _snapshot(engine) == expected
@@ -45,16 +43,24 @@ def test_repair_old_shape_and_repeat(tmp_path: Path) -> None:
     assert _snapshot(engine) == expected
 
 
-def test_normal_store_and_downgrade_preserve_schema_and_data(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
-    with engine.begin() as conn:
-        conn.execute(
-            sa.text(
-                "INSERT INTO chunk_repository_targets "
-                "(chunk_id, repository_id, base_branch, inherited, captured_at, tenant_id) "
-                "VALUES ('chunk', 'repo', 'main', 1, '2026-11-12 00:00:00', 'tenant')"
-            )
-        )
+def test_normal_store_and_downgrade_preserve_schema_and_data(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    tenant, project = seed_repository(engine)
+    seed_chunk(engine, tenant, project)
+    insert(
+        engine,
+        "chunk_repository_targets",
+        [
+            {
+                "chunk_id": "chunk",
+                "repository_id": "repo",
+                "base_branch": "main",
+                "inherited": True,
+                "captured_at": datetime(2026, 11, 12),
+                "tenant_id": tenant,
+            }
+        ],
+    )
     before = _snapshot(engine)
     runner.upgrade(_REVISION)
     runner.downgrade(_PARENT)
