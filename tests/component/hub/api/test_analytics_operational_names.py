@@ -15,7 +15,8 @@ import sqlalchemy as sa
 from blizzard.auth_core import Role
 from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
 from blizzard.hub.store import schema
-from blizzard.hub.store.internal.analytics_operational_store import graph_names_stmt, node_names_stmt
+from blizzard.hub.store.internal.analytics_operational_store import graph_names_stmt
+from blizzard.hub.store.internal.node_names import node_names_stmt
 from tests.support.analytics_durations_world import complete_node, mint_chunk, seeded_hub
 from tests.support.hub_request_auth import cookie
 from tests.support.scaffolding import (

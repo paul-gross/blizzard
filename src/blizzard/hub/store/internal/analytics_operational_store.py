@@ -38,6 +38,7 @@ from blizzard.hub.domain.observability.analytics.operational import (
 )
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
+from blizzard.hub.store.internal.node_names import node_name_columns, node_names_stmt
 from blizzard.hub.store.internal.project_reach import chunks_of_project
 from blizzard.hub.store.internal.usage_aggregate import usage_aggregate_columns
 from blizzard.hub.store.scoped import ScopedConnections, ScopedStatements
@@ -206,24 +207,9 @@ def spend_group_stmt(stmts: ScopedStatements, criteria: OperationalCriteria, *, 
     return stmt.group_by(group_col).order_by(group_col.asc())
 
 
-def _node_names(stmts: ScopedStatements, node_id: Any) -> tuple[Any, Any]:
-    """Scalar lookups of a node's graph name and its own name by primary key, correlated to
-    ``node_id`` — null where the id no longer resolves (``usage_facts.node_id`` has no foreign
-    key). Scalar subqueries, not joins: ``tests/component/hub/store/internal/test_chunk_fact_table_indexes.py``
-    pins the plan."""
-    gn, g = s.graph_nodes, s.graphs
-    graph_name = (
-        stmts.select(stmts.scope_join(g, gn, g.c.graph_id == gn.c.graph_id), g.c.name)
-        .where(gn.c.node_id == node_id)
-        .scalar_subquery()
-    )
-    node_name = stmts.select(gn, gn.c.name).where(gn.c.node_id == node_id).scalar_subquery()
-    return graph_name, node_name
-
-
 def spend_by_node_stmt(stmts: ScopedStatements, criteria: OperationalCriteria) -> Select[Any]:
     """Each node row names the node and the graph that node belongs to."""
-    graph_name, node_name = _node_names(stmts, s.usage_facts.c.node_id)
+    graph_name, node_name = node_name_columns(stmts, s.usage_facts.c.node_id)
     stmt = spend_filtered_stmt(
         stmts,
         criteria,
@@ -389,16 +375,6 @@ def graph_entry_nodes_stmt(stmts: ScopedStatements, criteria: OperationalCriteri
     g = s.graphs
     graph_ids = candidate_graph_ids_stmt(stmts, criteria)
     return stmts.select(g, g.c.graph_id, g.c.entry_node_id).where(g.c.graph_id.in_(graph_ids))
-
-
-def node_names_stmt(stmts: ScopedStatements, node_ids: Sequence[str]) -> Select[Any]:
-    """Each of ``node_ids``' own name and its graph's, by primary key — an id that no longer
-    resolves returns no row."""
-    gn, g = s.graph_nodes, s.graphs
-    joined = stmts.scope_join(gn, g, gn.c.graph_id == g.c.graph_id)
-    return stmts.select(joined, gn.c.node_id, gn.c.name.label("node_name"), g.c.name.label("graph_name")).where(
-        gn.c.node_id.in_(node_ids)
-    )
 
 
 def graph_names_stmt(stmts: ScopedStatements, graph_ids: Sequence[str]) -> Select[Any]:

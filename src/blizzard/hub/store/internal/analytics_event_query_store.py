@@ -19,6 +19,7 @@ from blizzard.hub.domain.observability.analytics.queries import (
 )
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
+from blizzard.hub.store.internal.node_names import node_name_columns
 from blizzard.hub.store.internal.project_reach import chunks_of_project
 from blizzard.hub.store.scoped import ScopedConnections, ScopedStatements
 
@@ -103,14 +104,9 @@ def counts_stmt(
 
 
 def counts_by_node_stmt(stmts: ScopedStatements, criteria: EventQueryCriteria) -> Select[Any]:
-    """Counts by node id, naming each node and graph as ``_node_names`` does."""
-    t, gn, g = s.transcript_events, s.graph_nodes, s.graphs
-    graph_name = (
-        stmts.select(stmts.scope_join(g, gn, g.c.graph_id == gn.c.graph_id), g.c.name)
-        .where(gn.c.node_id == t.c.node_id)
-        .scalar_subquery()
-    )
-    node_name = stmts.select(gn, gn.c.name).where(gn.c.node_id == t.c.node_id).scalar_subquery()
+    """Counts by node id, each row naming the node and the graph that node belongs to."""
+    t = s.transcript_events
+    graph_name, node_name = node_name_columns(stmts, t.c.node_id)
     cols = (
         t.c.node_id.label("key"),
         graph_name.label("graph_name"),
