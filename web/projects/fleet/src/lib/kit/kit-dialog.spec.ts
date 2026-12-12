@@ -91,6 +91,55 @@ describe('KitDialog', () => {
     expect(el.querySelector('[data-testid="test-dialog"]')).not.toBeNull();
   });
 
+  describe('focus dropped to <body>', () => {
+    async function mountFocused() {
+      const fixture = TestBed.createComponent(Host);
+      const el = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(el);
+      fixture.componentInstance.isOpen = true;
+      await fixture.whenStable();
+      const footer = el.querySelector<HTMLElement>('[data-testid="footer-content"]')!;
+      footer.focus();
+      /** Any change detection pass, as a save's refusal brings one. */
+      const render = async () => {
+        fixture.componentRef.changeDetectorRef.markForCheck();
+        await fixture.whenStable();
+      };
+      return { fixture, el, footer, render };
+    }
+
+    afterEach(() => document.body.replaceChildren());
+
+    it('returns to the panel on the next render', async () => {
+      const { el, footer, render } = await mountFocused();
+      footer.blur();
+      await render();
+
+      expect(document.activeElement).toBe(el.querySelector('[data-testid="test-dialog"]'));
+    });
+
+    it('is left alone when it moved to another element instead', async () => {
+      const { render } = await mountFocused();
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.focus();
+      await render();
+      expect(document.activeElement).toBe(outside);
+
+      outside.blur();
+      await render();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('stays on <body> once the dialog is closed', async () => {
+      const { fixture, footer, render } = await mountFocused();
+      footer.blur();
+      fixture.componentInstance.isOpen = false;
+      await render();
+
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
   describe('with dismissOnScrim', () => {
     /** A press that goes down on `down` and whose click lands on `click` — a browser fires the click on the
      * nearest common ancestor of where the press started and ended. */

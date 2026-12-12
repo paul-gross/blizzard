@@ -64,4 +64,8 @@ test('test_gardening_scope_edit_browser', async ({ api, page, project, wideViewp
   expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(
     'their version of the beds',
   );
+
+  // The refused save disabled the focused Save button; focus comes back into the dialog, so Escape closes it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gardening-scope-edit-dialog')).toHaveCount(0);
 });

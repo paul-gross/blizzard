@@ -1,8 +1,13 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { form, FormField, submit } from '@angular/forms/signals';
 import { page, userEvent } from 'vitest/browser';
 
+import { KitButton } from './kit-button';
 import { KitDialog } from './kit-dialog';
+import { KitField } from './kit-field';
+import { KitForm } from './kit-form';
+import { KitTextInput } from './kit-text-input';
 
 /**
  * `KitDialog`'s own half of `web:shell-sweep`
@@ -12,7 +17,8 @@ import { KitDialog } from './kit-dialog';
  * panel centres itself and its own `.body` scrolls a tall projection while the page
  * behind it does not, and `CdkTrapFocus` — a real focus-management directive, not a
  * plain DOM assertion — keeps repeated real `Tab` presses cycling inside the panel
- * rather than escaping to the page.
+ * rather than escaping to the page. A second claim is real-browser only too: a control disabled while it holds focus
+ * drops focus to `<body>`, so after a refused save a real Escape still closes only because the dialog takes focus back.
  *
  * Excluded from the default `ng test fleet` run (`angular.json`'s `test.exclude`)
  * because it needs `--browsers=ChromiumHeadless`, not jsdom — run it via
@@ -96,5 +102,138 @@ describe('KitDialog shell sweep (web:shell-sweep, blizzard#399 D6)', () => {
     }
 
     expect(pageErrors, `page errors fired during the sweep: ${pageErrors.join('; ')}`).toEqual([]);
+  });
+});
+
+/** A dialog saving through `KitForm`: `refuse` settles the save its Save started with a refusal on the field or on
+ * the form line, focusing a field it names as `submitForm` does. */
+@Component({
+  imports: [KitDialog, KitForm, KitField, KitTextInput, FormField],
+  template: `
+    <fleet-kit-dialog [open]="true" ariaLabel="Form dialog" testid="form-dialog" (closed)="closes += 1">
+      <fleet-kit-form [form]="tree" testid="refused" (save)="save()">
+        <fleet-kit-field label="Name" [field]="tree.name">
+          <fleet-kit-text-input [formField]="tree.name" testid="refused-name" ariaLabel="Name" />
+        </fleet-kit-field>
+      </fleet-kit-form>
+    </fleet-kit-dialog>
+  `,
+})
+class FormHost {
+  closes = 0;
+  refuse!: (on: 'field' | 'form') => void;
+  protected readonly tree = form(signal({ name: 'first' }));
+
+  protected async save(): Promise<void> {
+    let namesField = false;
+    await submit(this.tree, async () => {
+      const on = await new Promise<'field' | 'form'>((resolve) => (this.refuse = resolve));
+      namesField = on === 'field';
+      return [{ kind: 'hub', fieldTree: namesField ? this.tree.name : this.tree, message: 'Refused.' }];
+    });
+    if (namesField) this.tree.name().focusBoundControl();
+  }
+}
+
+/** A dialog whose footer disables its own plain buttons while it saves, with no `KitForm`. `release` lets them go
+ * again unless `stays` is set. */
+@Component({
+  imports: [KitDialog, KitButton],
+  template: `
+    <fleet-kit-dialog [open]="true" ariaLabel="Footer dialog" testid="footer-dialog" (closed)="closes += 1">
+      <p>{{ line() }}</p>
+      <fleet-kit-button fleetKitDialogFooter testid="footer-cancel" [disabled]="busy()">Cancel</fleet-kit-button>
+      <fleet-kit-button fleetKitDialogFooter testid="footer-save" [disabled]="busy()" (click)="busy.set(true)">Save</fleet-kit-button>
+    </fleet-kit-dialog>
+  `,
+})
+class FooterHost {
+  closes = 0;
+  protected readonly busy = signal(false);
+  protected readonly line = signal('');
+
+  release(stays = false): void {
+    this.line.set('Refused.');
+    this.busy.set(stays);
+  }
+}
+
+describe('KitDialog focus after a refused save (web:shell-sweep)', () => {
+  let root: HTMLElement;
+
+  async function mount<T>(host: Type<T>) {
+    await TestBed.configureTestingModule({ imports: [host], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(host);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await settle();
+    const el = <E extends HTMLElement = HTMLElement>(testid: string) => root.querySelector<E>(`[data-testid="${testid}"]`)!;
+    return { fixture, host: fixture.componentInstance, el };
+  }
+
+  /** Lets change detection run and the browser render twice, where Chromium moves focus off a disabled control. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  afterEach(() => root.remove());
+
+  async function expectEscapeCloses(panel: HTMLElement, host: { closes: number }): Promise<void> {
+    expect(document.activeElement, 'focus returns to the panel').toBe(panel);
+    expect(getComputedStyle(panel).outlineStyle, 'the panel draws no focus ring').toBe('none');
+    await userEvent.keyboard('{Escape}');
+    expect(host.closes).toBe(1);
+  }
+
+  it('closes on Escape after a form-line refusal of a KitForm save', async () => {
+    const { host, el } = await mount(FormHost);
+
+    await userEvent.click(el('refused-save'));
+    await settle();
+    host.refuse('form');
+    await settle();
+
+    expect(root.textContent).toContain('Refused.');
+    await expectEscapeCloses(el('form-dialog'), host);
+  });
+
+  it('leaves focus on the field a refusal names', async () => {
+    const { host, el } = await mount(FormHost);
+
+    await userEvent.click(el('refused-save'));
+    await settle();
+    host.refuse('field');
+    await settle();
+
+    expect(document.activeElement).toBe(el('refused-name'));
+    await userEvent.keyboard('{Escape}');
+    expect(host.closes).toBe(1);
+  });
+
+  it('does not pull back focus moved deliberately during the save', async () => {
+    const { host, el } = await mount(FormHost);
+
+    await userEvent.click(el('refused-save'));
+    await settle();
+    await userEvent.click(el('refused-name'));
+    host.refuse('form');
+    await settle();
+
+    expect(document.activeElement).toBe(el('refused-name'));
+  });
+
+  it.each([
+    { name: 'its buttons enabled again', stays: false },
+    { name: 'every action still disabled', stays: true },
+  ])('closes on Escape after a refusal in a footer of plain buttons, with $name', async ({ stays }) => {
+    const { host, el } = await mount(FooterHost);
+
+    await userEvent.click(el('footer-save').querySelector('button') ?? el('footer-save'));
+    await settle();
+    host.release(stays);
+    await settle();
+
+    await expectEscapeCloses(el('footer-dialog'), host);
   });
 });
