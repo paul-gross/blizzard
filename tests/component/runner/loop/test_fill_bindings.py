@@ -471,7 +471,6 @@ def test_duplicate_only_route_blocks_continued_launch(tmp_path: Path, path: str)
     lease = store.latest_lease_for_chunk("ch_a")
     assert lease is not None
     bindings = store.bindings_for_chunk("ch_a")
-    wake_result = None
     if path == "apply":
         HeldChunk(ctx, "ch_a").apply(
             ApplyOutcome.NEXT, make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES), bindings
@@ -481,10 +480,8 @@ def test_duplicate_only_route_blocks_continued_launch(tmp_path: Path, path: str)
     elif path == "restart":
         Attempt(ctx, lease).reenter()
     else:
-        wake_result = DormantSession(ctx, lease)._wake("resume", bindings, harness=harness)  # pyright: ignore[reportPrivateUsage]
+        DormantSession(ctx, lease).resume_on_unmet_produces("resume", bindings)
     assert harness.spawns == [] and harness.resumed_identity == []
-    if path == "wake":
-        assert wake_result is None
     latest = store.latest_lease_for_chunk("ch_a")
     assert latest is not None and latest.lease_id == lease.lease_id
     assert len(store.bindings_for_chunk("ch_a")) == 2
