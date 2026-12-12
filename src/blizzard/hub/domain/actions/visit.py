@@ -108,7 +108,7 @@ def resolve_visit(
         resolution = replace(
             resolution,
             targets=tuple(
-                replace(target, history=histories.get(target.record, "any")) for target in resolution.targets
+                replace(target, history=histories.get(target.record, target.history)) for target in resolution.targets
             ),
         )
     if resolution.outcome in _REFUSED_OUTCOMES:

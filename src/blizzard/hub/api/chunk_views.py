@@ -11,6 +11,7 @@ from typing import Final, TypedDict
 from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.instants import iso_utc
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.roles import dto
 from blizzard.hub.api import problems
 from blizzard.hub.api.flow_places import FlowLineReads
@@ -433,7 +434,7 @@ def repository_target_views(
             repository_slug=record.slug,
             base_branch=target.base_branch,
             inherited=target.inherited,
-            history=target.history,
+            history=open_value(RepositoryHistory, target.history),
             captured_at=iso_utc(target.captured_at) if target.captured_at is not None else None,
         )
         for target, record in chunk_repository_targets(TargetChunk(chunk.chunk_id, chunk.project_id), captured, config)

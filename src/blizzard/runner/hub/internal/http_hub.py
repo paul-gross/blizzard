@@ -1142,7 +1142,7 @@ def _repository_target(wire: RepositoryTarget) -> WorktreeTarget:
         repo=wire.repo,
         base_branch=wire.base_branch,
         inherited=wire.inherited,
-        history=wire.history,
+        history=str(wire.history),
     )
 
 

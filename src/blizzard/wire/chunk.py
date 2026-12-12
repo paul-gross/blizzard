@@ -15,6 +15,7 @@ from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import ChunkDeleteRefusal, ChunkStatus
 from blizzard.foundation.graph_progress_state import GraphProgressState
 from blizzard.foundation.migration_source import MigrationSource
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.foundation.usage_kind import UsageKind
 from blizzard.foundation.wait_kinds import WaitKind
@@ -200,7 +201,7 @@ class ChunkRepositoryTargetView(WireModel):
     repository_slug: str
     base_branch: str
     inherited: bool
-    history: str = "any"
+    history: Annotated[RepositoryHistory | Unrecognized, OPEN] = RepositoryHistory.ANY
     captured_at: str | None = None
 
 

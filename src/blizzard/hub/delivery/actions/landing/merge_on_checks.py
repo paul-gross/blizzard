@@ -703,6 +703,15 @@ def _merge_at(pull: PullRequest, head_sha: str, history_base: str | None = None)
         try:
             if history_base is not None and await pull.target.base_tip() != history_base:
                 return Waiting(f"{pull}: base moved during history check", DeliveryCause.MERGE_UNDECIDED)
+            if history_base is not None:
+                # The forge merge contract fences only the head. Even after the read above, a base
+                # rewind could expose unchecked head-only commits before the merge takes effect.
+                return NeedsPerson(
+                    ActionEscalation(
+                        EscalationCause.FORGE_CONFIG,
+                        f"{pull}: strict history requires a merge fenced on the checked base; forge cannot fence it",
+                    )
+                )
             return Landed(await pull.merge(head_sha))
         except ForgeUnavailable as exc:
             pull.target.run.hold(exc)

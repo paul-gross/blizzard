@@ -984,10 +984,7 @@ export type ChunkRepositoryTargetView = {
      * Captured At
      */
     captured_at: string | null;
-    /**
-     * History
-     */
-    history: string;
+    history: RepositoryHistoryName;
     /**
      * Inherited
      */
@@ -4335,6 +4332,24 @@ export const RenewalResult = {
  * or its outcome lost to a crash or a failed write.
  */
 export type RenewalResult = typeof RenewalResult[keyof typeof RenewalResult];
+
+/**
+ * RepositoryHistoryName
+ *
+ * History shapes accepted by a repository.
+ */
+export const RepositoryHistoryName = {
+    ANY: 'any',
+    LINEAR: 'linear',
+    SINGLE_COMMIT: 'single-commit'
+} as const;
+
+/**
+ * RepositoryHistoryName
+ *
+ * History shapes accepted by a repository.
+ */
+export type RepositoryHistoryName = typeof RepositoryHistoryName[keyof typeof RepositoryHistoryName];
 
 /**
  * RequeueResponse

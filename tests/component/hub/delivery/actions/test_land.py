@@ -1135,7 +1135,7 @@ def test_history_violation_waits_if_actual_methods_cannot_be_read() -> None:
     assert not double.named("merge") and not double.named("update_from_base")
 
 
-def test_strict_history_prefers_rebase_over_merge_and_squash() -> None:
+def test_strict_history_refuses_unfenced_base_even_when_unchanged() -> None:
     double = _forge(
         compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
         replies={
@@ -1145,8 +1145,22 @@ def test_strict_history_prefers_rebase_over_merge_and_squash() -> None:
         },
     )
     answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
-    assert answer.choice == "landed"
-    assert double.named("merge")[0][1]["method"] is MergeMethod.REBASE
+    assert answer.escalation is not None and answer.escalation.cause is EscalationCause.FORGE_CONFIG
+    assert "fenced on the checked base" in answer.escalation.detail
+    assert not double.named("merge")
+
+
+@pytest.mark.parametrize("behind", [False, True])
+def test_strict_history_base_movement_waits_before_merge_or_update(behind: bool) -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND if behind else Mergeability.MERGEABLE,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "old"),))},
+        replies={"branch_tip": ["base-tip", "rewound-base"]},
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge") and not double.named("update_from_base")
+    assert not any(name.startswith("rewrite-intent/") for name in sink.markers())
 
 
 def test_strict_history_refuses_merge_only_configuration() -> None:

@@ -128,6 +128,35 @@ def test_a_claim_prepared_at_stale_targets_is_refused_targets(tmp_path: Path) ->
     assert [t["captured_at"] for t in detail["repository_targets"]] == [None]
 
 
+def test_a_claim_prepared_at_stale_history_is_refused_targets(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    token = _token(hub)
+    _ingest(hub, "1")
+    [entry] = _peek(hub, token, opt_in=True)
+    [target] = entry["repository_targets"]
+    updated = hub.client.patch(f"/api/repositories/{_REPOSITORY}", json={"history": "linear"})
+    assert updated.status_code == 200, updated.text
+
+    resp = _claim(
+        hub,
+        token,
+        entry["chunk_id"],
+        [
+            {
+                "repository_id": target["repository_id"],
+                "base_branch": target["base_branch"],
+                "history": target["history"],
+            }
+        ],
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["reason"] == "targets"
+    detail = hub.client.get(f"/api/chunks/{entry['chunk_id']}").json()
+    assert detail["status"] == "ready"
+    assert [t["captured_at"] for t in detail["repository_targets"]] == [None]
+
+
 def test_a_claim_naming_no_targets_is_refused_only_while_a_link_names_its_own_branch(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     token = _token(hub)
