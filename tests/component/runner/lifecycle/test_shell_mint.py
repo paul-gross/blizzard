@@ -10,6 +10,7 @@ import pytest
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.leases import LeaseClosureReason
+from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.hub.client import FactPushAck, HubClientError, PushedFact
 from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.leases.model import Lease, NewLease, NewMint, ShellAttempt, ShellSupervisor
@@ -19,10 +20,20 @@ from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
 from blizzard.runner.lifecycle.claim import InterruptedClaims
 from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.reap import ReapSweep
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import supervisor_for
-from tests.support.runner_fakes import FakeHub, make_store
+from tests.support.runner_fakes import (
+    FIXTURE_RUNNER_ID,
+    FakeHarness,
+    FakeHub,
+    FakeProbe,
+    FakeProvider,
+    make_context,
+    make_envelope,
+    make_store,
+)
 from tests.support.scaffolding import count_queries
 from tests.support.shell_fixture import mint
 
@@ -312,3 +323,48 @@ def test_incomplete_binding_cannot_be_released_and_claimed_clean() -> None:
     BindingRecoverySweep(ctx).run()
     assert ctx.stores.lease_record.closure_reason(lease.lease_id) == SHELL_QUARANTINED
     assert ctx.stores.environments.bindings_for_chunk("ch")
+
+
+@pytest.mark.parametrize("missing", ["workspace", "environments"])
+def test_leaseless_interrupted_claim_holds_binding_when_route_identity_is_missing(missing: str) -> None:
+    store = make_store("sqlite://")
+    hub = FakeHub()
+    provider = FakeProvider({"e1": "/ws/e1"})
+    harness = FakeHarness(handle=WorkerHandle("unused", 1, "1", 1), verdict=None)
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=harness,
+    )
+    store.record_binding(
+        chunk_id="ch",
+        environment_id="e1",
+        workdir="/ws/e1",
+        bound_at=ctx.clock.now(),
+        workspace_id="ws1",
+        project_id="project",
+    )
+    hub.chunks["ch"] = ChunkState(
+        "ch",
+        ChunkStatus.RUNNING,
+        FIXTURE_RUNNER_ID,
+        "route",
+        None if missing == "environments" else ["e1"],
+        None if missing == "workspace" else "ws1",
+        latest_epoch=1,
+        project_id="project",
+    )
+    hub.envelopes["ch"] = make_envelope("ch", "check", node_id="node", choices=[])
+    held = store.bindings_for_chunk("ch")
+    assert len(held) == 1
+
+    InterruptedClaims(ctx).reconcile()
+
+    assert store.bindings_for_chunk("ch") == held
+    assert not store.list_active_leases()
+    assert not harness.spawns
+    assert not harness.resumed
+    assert not hub.releases
+    assert not provider.released
