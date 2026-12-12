@@ -20,10 +20,9 @@ from blizzard.runner.cli.host_directories import HostDirectories, HostDirectoryC
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.client import IHostRecordReader
-from blizzard.runner.runner_ingest import IngestOptions, OfflineStoreFiles
+from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.store import wiring as store
 from blizzard.runner.transfer import wiring as transfer
-from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.transfer.ingest import RunnerIngest
 from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
@@ -73,7 +72,6 @@ def ingest_root(
                 supply(port(HostConfig), host),
                 supply(port(IHostRecordReader), hub_client),
                 supply(port(IngestOptions), options),
-                supply(port(IHostStoreFiles), OfflineStoreFiles()),
                 supply(port(IClock), clock),
             )
         ),

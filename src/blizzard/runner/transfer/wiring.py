@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.transfer.host_files import IHostFiles, IHostStoreFiles
+from blizzard.runner.transfer.host_files import IHostFiles
 from blizzard.runner.transfer.ingest import IIngestStores
 from blizzard.runner.transfer.internal.host_files import HostFiles
 from blizzard.runner.transfer.rows import IReadHostIngestRepository, IWriteHostIngestRepository
@@ -11,8 +11,7 @@ from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
 
 def register_host_files(registry: Registry) -> None:
-    """Declare an ingest's file operations on the host's disk, over the store-file operations the verb lends."""
-    registry.context(port(IHostStoreFiles), lifetime=Lifetime.COMMAND)
+    """Declare an ingest's file operations on the host's disk, over the store-file operations its root registers."""
     files = registry.service(HostFiles, lifetime=Lifetime.COMMAND)
     registry.alias(port(IHostFiles), files)
 
