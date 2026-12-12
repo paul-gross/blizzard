@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { ViewportService } from 'fleet/viewport';
 import { TAB_TENANT_KEY } from '../../core/auth/tenant-context';
-import { configChangesPage, OPERATOR_ME_RESPONSE, settle, stubError, stubHubClient, type RequestClientStub } from 'fleet/testing';
+import { configChangesPage, OPERATOR_ME_RESPONSE, settle, stubError, stubHubClient, type RequestClientStub, type StubDetailBody, type StubHttpError } from 'fleet/testing';
 import { UrgencyDetail } from './urgency-detail';
 import { hubConfigRecordKey, hubUrgencyIconKey } from '../../core/query-keys';
 
@@ -14,11 +14,11 @@ const urgency = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emo
 describe('UrgencyDetail writes', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });
-  async function open(retired = false, refuse = false, held?: Promise<typeof urgency>, emoji: string | null = null) {
+  async function open(retired = false, refuse = false, held?: Promise<typeof urgency | StubHttpError<number, StubDetailBody>>, emoji: string | null = null) {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit', 'chunk:control'] }),
       'GET /api/urgencies': () => ({ urgencies: [urgency] }),
-      'GET /api/urgencies/{key}': () => ({ ...urgency, retired, emoji }),
+      'GET /api/urgencies/{key}': (_request, { key }) => ({ ...urgency, urgency_id: key, retired, emoji }),
       'GET /api/config/changes': () => configChangesPage(),
       'PATCH /api/urgencies/{key}': () => held ?? (refuse ? stubError(409, { detail: 'stale edit' }) : urgency),
       'POST /api/urgencies/{key}/enable': () => refuse ? stubError(409, { detail: 'enable refused' }) : urgency,
@@ -104,6 +104,34 @@ describe('UrgencyDetail writes', () => {
     expect(stub.forRoute('/api/urgencies/u', 'PATCH')).toHaveLength(1);
     release(urgency);
     await vi.waitFor(async () => { await settle(harness.fixture); expect(document.querySelector('[data-testid="admin-urgency-edit-dialog"]')).toBeNull(); });
+  });
+  it.each(['succeeds', 'is refused'])('leaves another urgency\'s edit alone when the save it navigated away from %s', async (answer) => {
+    let release!: (value: typeof urgency | StubHttpError<number, StubDetailBody>) => void;
+    const held = new Promise<typeof urgency | StubHttpError<number, StubDetailBody>>((resolve) => { release = resolve; });
+    const harness = await open(false, false, held);
+    const startEdit = async () => {
+      (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgency-edit"]')!.click();
+      await settle(harness.fixture);
+    };
+    const name = () => document.querySelector<HTMLInputElement>('[data-testid="admin-urgency-edit-field-name"]')!;
+    await startEdit();
+    name().value = 'Later'; name().dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!.click();
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect(stub.forRoute('/api/urgencies/u', 'PATCH')).toHaveLength(1); });
+    void harness.navigateByUrl('/setup/urgencies/v');
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect(document.querySelector('[data-testid="admin-urgency-edit-dialog"]')).toBeNull(); expect(stub.forRoute('/api/urgencies/v', 'GET')).toHaveLength(1); });
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect((harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="admin-urgency-edit"]')?.disabled).toBe(false); });
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgency-edit"]')!.click();
+    harness.fixture.detectChanges();
+    release(answer === 'succeeds' ? urgency : stubError(409, { detail: 'stale edit' }));
+    await settle(harness.fixture);
+    expect(document.querySelector('[data-testid="admin-urgency-edit-dialog"]')).not.toBeNull();
+    expect(name().value).toBe('Soon');
+    // A form line shows only once the form is touched.
+    name().dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(document.body.textContent).not.toContain('stale edit');
   });
   it('enables using the shown revision and surfaces a refusal', async () => {
     const harness = await open(true, true);
