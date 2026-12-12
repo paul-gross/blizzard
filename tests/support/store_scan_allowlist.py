@@ -699,6 +699,12 @@ HUB_ALLOWED_SCANS: list[Allowance] = [
     ),
     IndexWalkAllowance(
         IReadChunkFactsRepository,
+        "delivering_chunk_ids",
+        ("chunks",),
+        _TENANT_SNAPSHOT_REASON,
+    ),
+    IndexWalkAllowance(
+        IReadChunkFactsRepository,
         "load_live_statuses",
         (
             "chunk_migrations",

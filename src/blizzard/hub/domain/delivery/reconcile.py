@@ -11,7 +11,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.event_log import EventLogKind
 from blizzard.foundation.hub_event_types import FlowChangeKind
@@ -155,12 +154,7 @@ class FlowLineReconciler:
         submission at or above ``floor`` whose chunk has left its visit. A submission with an open turn is left to
         that turn's end."""
         open_subs = self._flows.open_submissions_from(floor)
-        live = [
-            chunk_id
-            for chunk_id, status in self._facts.load_live_statuses().items()
-            if status is ChunkStatus.DELIVERING
-        ]
-        facts_by_id = self._facts.load_facts_for(live)
+        facts_by_id = self._facts.load_facts_for(self._facts.delivering_chunk_ids())
         in_line = {(sub.chunk_id, sub.node_id, sub.epoch) for sub in open_subs}
         visits = [
             standing

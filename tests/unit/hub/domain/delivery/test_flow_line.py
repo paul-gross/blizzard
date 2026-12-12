@@ -578,6 +578,9 @@ class _Facts:
     def load_live_statuses(self, *, transaction: object = None) -> dict[str, ChunkStatus]:
         raise NotImplementedError
 
+    def delivering_chunk_ids(self) -> list[str]:
+        raise NotImplementedError
+
     def status_counts(self, *, project: ProjectId | None = None) -> dict[ChunkStatus, int]:
         raise NotImplementedError
 

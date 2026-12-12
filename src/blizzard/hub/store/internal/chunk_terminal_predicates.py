@@ -195,3 +195,15 @@ def done_completed_at(stmts: ScopedStatements) -> ColumnElement[datetime]:
         terminal.c.chunk_id == chunk_id, *_unsuperseded_terminal(stmts, terminal)
     )
     return func.coalesce(completion.scalar_subquery(), transition.scalar_subquery())
+
+
+def has_terminal_transition(stmts: ScopedStatements) -> ColumnElement[bool]:
+    """The chunk has some transition into the reserved terminal, correlated to ``chunks`` — what separates
+    :func:`maybe_live`'s residue, the chunks that still need deriving, from the candidates SQL settles as open: a
+    chunk :func:`maybe_live` keeps has no stop or completion, so only a terminal transition that a later movement
+    supersedes, or that ties one, can leave it non-live. Without one the chunk derives non-terminal, exactly."""
+    return stmts.exists(
+        s.transitions,
+        s.transitions.c.chunk_id == s.chunks.c.chunk_id,
+        s.transitions.c.to_node_id == RESERVED_TERMINAL,
+    )

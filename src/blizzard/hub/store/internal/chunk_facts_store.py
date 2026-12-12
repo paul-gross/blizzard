@@ -39,6 +39,7 @@ from blizzard.hub.store.internal.chunk_terminal_predicates import (
     settled_done,
     settled_stopped,
 )
+from blizzard.hub.store.internal.hub_step_predicate import standing_at_hub_step
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.store.transactions import connection_in
 
@@ -117,6 +118,22 @@ class ChunkFactsStore:
         with connection_in(self._store, transaction, "load_live_statuses") as conn:
             statuses = self._maybe_live_statuses(conn)
         return {chunk_id: status for chunk_id, status in statuses.items() if status not in TERMINAL_STATUSES}
+
+    def delivering_chunk_ids(self) -> list[str]:
+        """See :meth:`~blizzard.hub.domain.chunk.ports.facts.IReadChunkFactsRepository.delivering_chunk_ids` — the
+        :func:`maybe_live` candidates are narrowed by :func:`standing_at_hub_step` before any fact loads
+        (``bzh:live-set-read``), and the derivation settles the residue the narrowing keeps. Status derivation
+        stays in ``src/blizzard/hub/domain/chunk/model.py``."""
+        with self._store.read("delivering_chunk_ids") as conn:
+            candidates = self._store.select(s.chunks, s.chunks.c.chunk_id).where(
+                maybe_live(self._store),
+                standing_at_hub_step(self._store),
+                s.chunks.c.chunk_id.not_in(ephemeral_ids_select(self._store)),
+            )
+            facts_by_id = load_chunk_facts(
+                conn, [r.chunk_id for r in conn.execute(candidates)], families=STATUS_FAMILIES
+            )
+        return sorted(chunk_id for chunk_id, facts in facts_by_id.items() if facts.status() is ChunkStatus.DELIVERING)
 
     def status_counts(self, *, project: ProjectId | None = None) -> dict[ChunkStatus, int]:
         """See :meth:`~blizzard.hub.domain.chunk.ports.facts.IReadChunkFactsRepository.status_counts`."""
