@@ -1000,8 +1000,7 @@ export const listDecisionsApiDecisionsGet = <ThrowOnError extends boolean = fals
  *
  * Resolve an open decision, first-write-wins CAS.
  *
- * ``resolved_by`` is taken from the authenticated session identity, never the request
- * body's ``resolved_by`` field — a spoofed value there is silently ignored.
+ * ``resolved_by`` is the authenticated session's username.
  */
 export const resolveDecisionApiDecisionsDecisionIdResolutionsPost = <ThrowOnError extends boolean = false>(options: Options<ResolveDecisionApiDecisionsDecisionIdResolutionsPostData, ThrowOnError>): RequestResult<ResolveDecisionApiDecisionsDecisionIdResolutionsPostResponses, ResolveDecisionApiDecisionsDecisionIdResolutionsPostErrors, ThrowOnError> => (options.client ?? client).post<ResolveDecisionApiDecisionsDecisionIdResolutionsPostResponses, ResolveDecisionApiDecisionsDecisionIdResolutionsPostErrors, ThrowOnError>({
     url: '/api/decisions/{decision_id}/resolutions',
@@ -2599,8 +2598,7 @@ export const askQuestionApiQuestionsPost = <ThrowOnError extends boolean = false
  *
  * Answer a question first-write-wins; 409 carries the winning answer.
  *
- * ``answered_by`` is taken from the authenticated session identity, never the request
- * body's ``answered_by`` field — a spoofed value there is silently ignored.
+ * ``answered_by`` is the authenticated session's username.
  */
 export const answerQuestionApiQuestionsQuestionIdAnswersPost = <ThrowOnError extends boolean = false>(options: Options<AnswerQuestionApiQuestionsQuestionIdAnswersPostData, ThrowOnError>): RequestResult<AnswerQuestionApiQuestionsQuestionIdAnswersPostResponses, AnswerQuestionApiQuestionsQuestionIdAnswersPostErrors, ThrowOnError> => (options.client ?? client).post<AnswerQuestionApiQuestionsQuestionIdAnswersPostResponses, AnswerQuestionApiQuestionsQuestionIdAnswersPostErrors, ThrowOnError>({
     url: '/api/questions/{question_id}/answers',
