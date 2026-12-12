@@ -28,6 +28,7 @@ from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
 from blizzard.runner.harness.claude_code.normalizer import NORMALIZER_VERSION
 from blizzard.runner.harness.claude_code.section import (
     CLAUDE_CODE_HARNESS_ID,
+    CLAUDE_CONFIG_DIR_VARIABLE,
     WORKER_SETTINGS_FILENAME,
     ClaudeCodeSection,
 )
@@ -98,6 +99,9 @@ class ClaudeCodeDeclaration:
     ) -> HarnessAssembly:
         # Claude Code admits by its own version range, not a committed corpus — `corpus` goes unread.
         del clock, monotonic_clock, corpus
+        configured_home = shared.worker_env.variables.get(CLAUDE_CONFIG_DIR_VARIABLE)
+        if configured_home and not Path(configured_home).is_absolute():
+            raise ValueError("worker CLAUDE_CONFIG_DIR must be an absolute path")
         projects_root = shared.transcripts_root or str(_config_home(shared) / "projects")
         transcript_source = ClaudeCodeTranscriptSource(
             projects_root, TranscriptErrorFactory(get_logger("blizzard.runner.harness.transcript"))

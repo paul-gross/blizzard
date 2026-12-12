@@ -460,15 +460,18 @@ def test_claude_login_uses_worker_config_home_unless_explicitly_overridden(
     home.joinpath(".claude").mkdir(parents=True)
     config.mkdir()
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config) if mode != "home" else "")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
     shared = dataclasses.replace(
-        shared_inputs(_settings(tmp_path)), worker_env=AllowlistedEnv.of(("CLAUDE_CONFIG_DIR",))
+        shared_inputs(_settings(tmp_path)),
+        worker_env=AllowlistedEnv.of(() if mode == "home" else ("CLAUDE_CONFIG_DIR",)),
     )
     selected = (
         override if mode == "override" else (home / ".claude" if mode == "home" else config) / ".credentials.json"
     )
     other = home / ".claude" / ".credentials.json" if mode != "home" else config / ".credentials.json"
     other.write_text('{"claudeAiOauth":{"accessToken":"other"}}')
+    if mode == "override":
+        (config / ".credentials.json").write_text('{"claudeAiOauth":{"accessToken":"config"}}')
     assembly = CLAUDE_CODE_DECLARATION.assemble(
         ClaudeCodeSection(credentials_path=str(override) if mode == "override" else None),
         shared,
@@ -486,6 +489,28 @@ def test_claude_login_uses_worker_config_home_unless_explicitly_overridden(
     assert all(probe.probe_authentication() for probe in assembly.health_probes)
     other.unlink()
     assert all(probe.probe_authentication() for probe in assembly.health_probes)
+
+
+def test_relative_worker_claude_config_dir_is_refused(
+    tmp_path: Path, spawn_executor: Executor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "relative-config")
+    shared = dataclasses.replace(
+        shared_inputs(_settings(tmp_path)), worker_env=AllowlistedEnv.of(("CLAUDE_CONFIG_DIR",))
+    )
+    with pytest.raises(ValueError, match="worker CLAUDE_CONFIG_DIR must be an absolute path"):
+        CLAUDE_CODE_DECLARATION.assemble(
+            ClaudeCodeSection(),
+            shared,
+            process=LinuxProcessProbe(),
+            launcher=_launcher(spawn_executor),
+            children=_RefusingChildren(),
+            clock=SystemClock(),
+            monotonic_clock=ManualMonotonicClock(),
+            health_roots=(str(tmp_path / "one"), str(tmp_path / "two")),
+            corpus=CommittedCorpus(),
+            versions=FakeVersionProbe("2.1.0"),
+        )
 
 
 @pytest.mark.parametrize(
