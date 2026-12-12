@@ -27,3 +27,13 @@ describe('fieldDiffRows', () => {
     ]);
   });
 });
+
+it('prefers explicit labels, then catalogue names, then raw or unset values', () => {
+  expect(fieldDiffRows([
+    { field: 'forge', old: 'f1', new: 'f2', old_label: 'Explicit', new_label: null },
+    { field: 'other', old: null, new: 'unknown', old_label: null, new_label: null },
+  ], new Map([['f1', 'Ignored'], ['f2', 'Catalogue']]))).toEqual([
+    { field: 'forge', old: 'Explicit', new: 'Catalogue' },
+    { field: 'other', old: '—', new: 'unknown' },
+  ]);
+});

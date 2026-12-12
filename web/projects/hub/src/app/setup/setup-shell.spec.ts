@@ -60,7 +60,7 @@ describe('SetupShell', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 
-  async function open(slug: string | null, permissions: typeof OPERATOR_ME_RESPONSE.permissions) {
+  async function open(slug: string | null, permissions: typeof OPERATOR_ME_RESPONSE.permissions, total?: number) {
     stub = stubHubClient({
       'GET /api/me': () => {
         const tenants = OPERATOR_ME_RESPONSE.tenants.map((tenant) => ({ ...tenant, permissions }));
@@ -75,7 +75,7 @@ describe('SetupShell', () => {
         urgencies: [URGENCY, { ...URGENCY, urgency_id: 'u_high', slug: 'high' }, { ...URGENCY, urgency_id: 'u_retired', slug: 'retired', retired: true }],
       }),
       'GET /api/credentials': () => ({ credentials: [credentialSummary(), credentialSummary({ credential_id: 'cred_b' })], bindings: [], forge_bindings: [] }),
-      'GET /api/config/changes': () => configChangesPage({ total: slug === null ? 42 : 7 }),
+      'GET /api/config/changes': () => configChangesPage({ total: total ?? (slug === null ? 42 : 7) }),
       'GET /api/projects/{project}/source-links': () => ({
         source_links: [
           sourceLinkView({ project_id: 'proj_w', name: 'hub', slug: 'hub', built_in: true, revision: null }),
@@ -131,6 +131,11 @@ describe('SetupShell', () => {
     expect(count(el, 'secrets')).toBe('1');
     expect(count(el, 'urgencies')).toBe('2');
     expect(count(el, 'changes')).toBe('42');
+  });
+
+  it('shows a zero Changes total once the server answers', async () => {
+    const el = await open(null, OPERATOR_ME_RESPONSE.permissions, 0);
+    expect(count(el, 'changes')).toBe('0');
   });
 
   it('counts what the lensed project links', async () => {

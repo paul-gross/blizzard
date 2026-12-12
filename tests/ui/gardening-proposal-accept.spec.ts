@@ -8,7 +8,7 @@ test.use({ isolation: 'fresh-tenant' });
 
 type Closure = { closure: string; reason: string | null; item_outcome: string; source: string | null; ref: string | null };
 
-test('test_gardening_proposal_accept_dialog_mints_declines_and_recovers_from_a_closure', async ({ api, page, project, wideViewport }) => {
+test('test_gardening_proposal_accept_dialog_mints_declines_and_recovers_from_a_closure', async ({ api, page, project, wideViewport, narrowViewport }) => {
   expect((await api.post('/api/urgencies', { data: { slug: 'expedite', name: 'Expedite' } })).status).toBe(201);
   const seed = async (title: string) => {
     const created = await api.post(`/api/projects/${project.slug}/garden-proposals`, {
@@ -35,6 +35,12 @@ test('test_gardening_proposal_accept_dialog_mints_declines_and_recovers_from_a_c
 
   // Mint: the body arrives prefilled from the proposal; the edit and the picked urgency are what the hub records.
   await open(minted);
+  await page.setViewportSize(narrowViewport);
+  const urgencies = (await api.get('/api/urgencies')).body.urgencies as { name: string; default: boolean; retired: boolean }[];
+  const defaultName = urgencies.find((urgency) => urgency.default && !urgency.retired)?.name;
+  expect(defaultName).toBeTruthy();
+  await expect(dialog.getByTestId('proposal-accept-urgency')).toContainText(`Tenant default (${defaultName})`);
+  await page.setViewportSize(wideViewport);
   await expect(dialog.getByTestId('proposal-accept-mode-mint')).toBeChecked();
   await expect(body).toHaveValue('the mint me body');
   await body.fill('an edited work item body');

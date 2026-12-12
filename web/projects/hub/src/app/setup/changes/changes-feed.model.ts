@@ -5,7 +5,7 @@ import { type KitChipOption } from 'fleet/kit/chips';
 import type { RecordCardCatalogues } from '../cards/record-cards.model';
 import type { ConfigChange, ConfigRecordKind } from '../../core/config-history/config-history.domain';
 import { changeActor } from '../../core/config-history/config-history.model';
-import { formatDiffValue } from '../../core/config-history/config-field-diff.model';
+import { fieldDiffRows } from '../../core/config-history/config-field-diff.model';
 import { recordKindLabel, recordRoute } from '../config-links.model';
 
 /** The glyph a change's op shows — the op's own, or a neutral dot for an op this build does not know. */
@@ -93,11 +93,7 @@ export function feedChange(change: ConfigChange, names: ReadonlyMap<string, stri
     applyId: change.apply_id,
     at: change.recorded_at,
     created: change.op === 'create',
-    fields: change.diff.map((d) => ({
-      field: d.field,
-      old: formatDiffValue(d.old_label ?? names.get(String(d.old)) ?? d.old),
-      new: formatDiffValue(d.new_label ?? names.get(String(d.new)) ?? d.new),
-    })),
+    fields: fieldDiffRows(change.diff, names),
     note: change.op === 'replace' && change.diff.length === 0 ? `value r${change.revision - 1} → r${change.revision}` : null,
     keys: [String(change.id), ...(change.apply_id ? [`apply-${change.apply_id}`] : [])],
   };

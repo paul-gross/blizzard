@@ -71,6 +71,8 @@ describe('urgency lifecycle', () => {
 
   it('preselects the default destination, else none', () => {
     expect(defaultDestination([plain, other])).toBe('o');
+    expect(defaultDestination([{ ...other, retired: true }, other])).toBe('o');
+    expect(defaultDestination([{ ...other, retired: true }])).toBe('');
     expect(defaultDestination([plain])).toBe('');
     expect(defaultDestination([])).toBe('');
   });

@@ -198,17 +198,20 @@ export function repositoryLinkRows(
   const byId = new Map(repositories.map((repository) => [repository.id, repository]));
   return links
     .filter((link) => link.linked)
-    .map((link) => ({
-      key: link.repository_id,
-      name: link.slug,
-      builtIn: false,
-      revision: link.revision,
-      branch: linkBranch(link, byId.get(link.repository_id)),
-      card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), byId.get(link.repository_id), {
-        name: link.effective_base_branch,
-        marker: link.base_branch === null ? 'inherited' : 'override',
-      }),
-    }));
+    .map((link) => {
+      const repository = byId.get(link.repository_id);
+      const branch = linkBranch(link, repository);
+      return {
+        key: link.repository_id,
+        name: link.slug,
+        builtIn: false,
+        revision: link.revision,
+        branch,
+        card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), repository, {
+          name: branch.name, marker: branch.marker,
+        }),
+      };
+    });
 }
 
 /** One record a link dialog offers. */

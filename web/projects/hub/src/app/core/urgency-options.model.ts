@@ -1,5 +1,6 @@
 import type { Urgency } from 'fleet/core';
 import type { KitChipOption } from 'fleet/kit/chips';
+import { activeDefaultUrgency } from './urgency-default.domain';
 
 /** How a picker treats retired urgencies: drop them, keep them, or keep only
  * the one its current value names (by id or by slug). */
@@ -25,7 +26,7 @@ export function urgencyOptions(urgencies: readonly Urgency[], config: UrgencyOpt
   return [{ value: '', label: inherit.name === null ? inherit.label : `${inherit.label} (${inherit.name})` }, ...options];
 }
 
-/** The name of the tenant's default urgency, or null when none is marked default. */
+/** The name of the tenant's active default urgency, or null when there is none. */
 export function defaultUrgencyName(urgencies: readonly Urgency[]): string | null {
-  return urgencies.find((u) => u.default)?.name ?? null;
+  return activeDefaultUrgency(urgencies)?.name ?? null;
 }

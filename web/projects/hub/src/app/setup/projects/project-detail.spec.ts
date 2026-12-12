@@ -615,6 +615,18 @@ describe('ProjectDetail', () => {
       expect(text(el, 'admin-projects-repositories-branch-core')).toContain('override');
     });
 
+    it.each([null, 'override-value'])('renders the effective branch with override %s when the repository is unresolved', async (override) => {
+      const { harness, el } = await open('/setup/projects/proj_b', [], {
+        'GET /api/repositories': () => ({ repositories: [] }),
+        'GET /api/projects/{project}/repository-links': () => ({
+          repository_links: [{ ...CORE_LINK, base_branch: override, effective_base_branch: 'effective-branch' }],
+        }),
+      });
+      await click(harness, el, 'admin-projects-tab-repositories');
+      expect(text(el, 'admin-projects-repositories-branch-core')).toContain('effective-branch');
+      expect(text(el, 'admin-projects-repositories-branch-core')).toContain(override === null ? 'inherited' : 'override');
+    });
+
     it('clears an override with Inherit, so the row inherits the repository branch again', async () => {
       const { harness, el } = await open('/setup/projects/proj_b', [], linkRoutes());
       await openBranchDialog(harness, el);

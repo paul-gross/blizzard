@@ -108,6 +108,9 @@ describe('glanceListGroups', () => {
     }
     expect(list.ready.find((row) => row.chunkId === 'ch_known')?.blocked).toMatchObject({ state: 'running' });
     expect(list.ready.find((row) => row.chunkId === 'ch_absent')?.blocked).toMatchObject({ state: null });
+    expect(list.ready.find((row) => row.chunkId === 'ch_default')?.blocked).toEqual({
+      label: 'C-NGDA', counted: false, title: prereq, state: 'running',
+    });
   });
   it('leads with needs, then waiting, then running, then an unknown status', () => {
     const list = groups([

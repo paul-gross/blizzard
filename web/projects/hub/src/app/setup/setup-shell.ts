@@ -1,3 +1,4 @@
+import { changesTotal } from '../core/config-history/config-history.model';
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AppLink } from 'fleet/shell';
@@ -7,7 +8,7 @@ import { SETUP_SECTIONS, type SetupSectionKey } from '../core/sections.model';
 import { injectDomainUrgenciesQuery } from '../core/urgencies.query';
 import { injectProjectDomainsQuery } from '../core/projects.query';
 import { tabCount } from '../core/tab-count';
-import { changesTotal, linkedTabCount, liveUrgencyCount } from './setup-shell.model';
+import { linkedTabCount, liveUrgencyCount } from './setup-shell.model';
 import { injectConfigChangesQuery } from './changes/changes.query';
 import { injectCredentialsQuery } from './credentials/credentials.query';
 import { injectForgeListQuery } from './forges/forges.query';

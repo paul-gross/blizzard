@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { asyncState } from 'fleet/core';
-import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
+import { injectMeQuery } from '../../core/auth/me.query';
+import { injectNavAccess } from '../../core/auth/nav-access';
 import { editBaseOf, groupsOf, hasUnsaved, withDraft, saveOf, withoutError, type SettingDraft } from './hub-settings-draft.model';
 import { changesOf, revisionsOf } from './hub-settings.model';
 import { injectHubSettingsHistoryQuery, injectHubSettingsQuery } from './hub-settings.query';
@@ -13,7 +14,8 @@ import { HubSettingsView } from './hub-settings-view';
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' } })
 export class HubSettingsPage {
   protected readonly me = injectMeQuery();
-  protected readonly allowed = computed(() => hasPermission(this.me.data(), 'settings:admin'));
+  private readonly access = injectNavAccess();
+  protected readonly allowed = computed(() => this.access().hubSettings);
   protected readonly settings = injectHubSettingsQuery(() => this.allowed());
   protected readonly history = injectHubSettingsHistoryQuery(() => this.allowed());
   protected readonly writer = injectHubSettingsWriter();

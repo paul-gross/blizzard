@@ -36,6 +36,7 @@ describe('new hub item dialog shell sweep', () => {
           await page.viewport(width, 800);
           fixture.detectChanges();
           const dialog = root.querySelector<HTMLElement>('[data-testid="new-hub-item-dialog"]')!;
+          expect(root.querySelector<HTMLElement>('[data-testid="new-hub-item-urgency"]')!.textContent).toContain('Standard');
           const rect = dialog.getBoundingClientRect();
           expect(rect.left).toBeGreaterThanOrEqual(0);
           expect(rect.right).toBeLessThanOrEqual(width);
