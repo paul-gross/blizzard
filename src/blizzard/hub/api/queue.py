@@ -19,6 +19,7 @@ from blizzard.auth_core import Permission
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.claim_pass_reason import ClaimPassReason
 from blizzard.foundation.queue_policy import QueueMatchPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.roles import dto
 from blizzard.hub.api import chunk_events, problems, problems_chunks
 from blizzard.hub.api.auth import reject_runner_principal
@@ -111,6 +112,7 @@ from blizzard.wire.queue import (
     RepositoryTarget,
 )
 from blizzard.wire.runner import RunnerCapability as WireRunnerCapability
+from blizzard.wire.vocabulary import open_value
 
 router = APIRouter(
     prefix="/api", tags=["queue"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -629,7 +631,7 @@ class QueueViewAssembler:
                 repo=record.fields.repo,
                 base_branch=target.base_branch,
                 inherited=target.inherited,
-                history=target.history,
+                history=open_value(RepositoryHistory, target.history),
             )
             for target, record in with_records(targets, records)
         ]

@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import Field
 
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.repository_history import RepositoryHistory
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.forge import DEPRECATED_FIELD, MovedFieldsRequest, OldFieldWarning
 from blizzard.wire.problem import ProblemDetails
+from blizzard.wire.vocabulary import OPEN
 
 
 class RepositorySummary(WireModel):
@@ -28,7 +30,7 @@ class RepositorySummary(WireModel):
     base_branch: str
     #: How the repository's changes land; a policy this build does not know is passed through as it reads.
     landing_policy: str
-    history: str = "any"
+    history: Annotated[RepositoryHistory | Unrecognized, OPEN] = RepositoryHistory.ANY
     allow_no_ci: bool = False
     #: How long a parked change may wait, in hours; ``None`` reads as the default.
     park_timeout_hours: int | None = None

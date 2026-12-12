@@ -1652,9 +1652,9 @@
             "title": "Captured At"
           },
           "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
             "default": "any",
-            "title": "History",
-            "type": "string"
+            "x-blizzard-open": true
           },
           "inherited": {
             "title": "Inherited",
@@ -7299,6 +7299,16 @@
           "unrecorded"
         ],
         "title": "RenewalResult",
+        "type": "string"
+      },
+      "RepositoryHistoryName": {
+        "description": "History shapes accepted by a repository.",
+        "enum": [
+          "any",
+          "linear",
+          "single-commit"
+        ],
+        "title": "RepositoryHistoryName",
         "type": "string"
       },
       "RequeueResponse": {

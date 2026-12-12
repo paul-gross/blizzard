@@ -27,8 +27,12 @@ requires exactly one such commit, with no merge commit.
 The hub enforces these requirements on an unmerged pull request under `merge-on-checks`, not on `fast-forward` or
 `park`, nor retroactively on an already merged pull request. Strict history requires the forge to allow rebase merge or
 squash; if neither is allowed, delivery escalates for a person to adjust the repository settings. The hub updates a
-behind branch by rebase and only lands with rebase merge or squash. It waits when it cannot establish a complete
-comparison or the base moves during the check, rather than treating incomplete evidence as conforming.
+behind strict-history branch by rebase. It waits when it cannot establish a complete comparison or the base moves during
+the check, rather than treating incomplete evidence as conforming.
+
+The current forge merge interface fences the head but not the base. Consequently an eligible, unmerged strict-history
+pull request escalates instead of merging, even when the base appears unchanged: a concurrent base rewind could expose
+unchecked commits. An already merged pull request can still be recovered.
 
 The requirement is captured with each chunk's repository target, not with each delivery visit. Editing it does not
 change a target already captured, even after a retry or restart; an uncaptured target takes the current setting at claim
@@ -36,17 +40,17 @@ or first delivery ([repositories](./repositories.md#how-delivery-uses-a-record))
 
 ## Automatic pull request landing
 
-On GitHub, `merge-on-checks` chooses among the repository's allowed merge methods: merge commit first, then rebase
-merge, then squash. If a method is specifically refused as incompatible, it tries the next allowed method at the same
-checked head. Repository settings govern availability; they are not additional Blizzard policy settings or changes to
-the forge's capabilities.
+With `history: any` on GitHub, `merge-on-checks` chooses among the repository's allowed merge methods: merge commit
+first, then rebase merge, then squash. If a method is specifically refused as incompatible, it tries the next allowed
+method at the same checked head. Repository settings govern availability; they are not additional Blizzard policy
+settings or changes to the forge's capabilities.
 
-When a PR is behind, the hub updates it by merge when merge commits are enabled, otherwise by rebase, including for a
-squash-only repository. An automatic rebase is admitted only when the hub can prove the rewritten commits correspond to
-the authorized work; an unsupported or unprovable rewrite does not land. The hub reads checks for the rewritten head
-independently; it does not reuse the prior head's results. Its checks must pass or be neutral, or a successful empty
-read must be permitted by `allow_no_ci`, before landing. Rebase merge and squash can produce a different landed
-revision; the hub records that actual revision without running checks again on it.
+With `history: any`, when a PR is behind, the hub updates it by merge when merge commits are enabled, otherwise by
+rebase, including for a squash-only repository. An automatic rebase is admitted only when the hub can prove the
+rewritten commits correspond to the authorized work; an unsupported or unprovable rewrite does not land. The hub reads
+checks for the rewritten head independently; it does not reuse the prior head's results. Its checks must pass or be
+neutral, or a successful empty read must be permitted by `allow_no_ci`, before landing. Rebase merge and squash can
+produce a different landed revision; the hub records that actual revision without running checks again on it.
 
 The first allowed method is the one the repository lands by, and no later method stands in for it on a head it cannot
 land. When that method is rebase merge and GitHub reads the PR as not rebaseable — typically a branch that carries merge

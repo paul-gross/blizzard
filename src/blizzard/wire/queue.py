@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from blizzard.foundation.claim_pass_reason import ClaimPassReason
 from blizzard.foundation.queue_policy import QueueMatchPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.chunk import BlockedView, WorkRefModel
@@ -28,7 +29,7 @@ class RepositoryTarget(WireModel):
     repo: str
     base_branch: str
     inherited: bool
-    history: str = "any"
+    history: Annotated[RepositoryHistory | Unrecognized, OPEN] = RepositoryHistory.ANY
 
 
 class QueuePeekEntry(WireModel):
