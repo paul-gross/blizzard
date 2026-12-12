@@ -1,5 +1,6 @@
 import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record.domain';
-import type { Scope, ScopeRoutine } from '../core/scope.domain';
+import type { Scope, ScopeDescriptionBaseline, ScopeRoutine } from '../core/scope.domain';
+import { scopeDescriptionBaseline } from '../core/scope.translate';
 import type { ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import type { ScopeSweptVm } from './scope-list';
 import type { RelatedRoutineVm, ScopePanelVm } from './scope-panel';
@@ -71,6 +72,11 @@ export function sameSlugProjects(scope: Scope | null, tenantScopes: readonly Sco
 /** What tells one scope record from another: its slug names it only inside its project. */
 export function scopeIdentity(scope: Scope | null): string | null {
   return scope === null ? null : `${scope.projectId ?? ''}/${scope.slug}`;
+}
+
+/** What a description edit of `scope` would start from; `null` with no scope, or one with no revision to guard it. */
+export function scopeEditBaseline(scope: Scope | null): ScopeDescriptionBaseline | null {
+  return scope === null ? null : scopeDescriptionBaseline(scope);
 }
 
 /** The scope and revision a retire or enable confirmation acts on, captured as it opens: the scope's whole reference,

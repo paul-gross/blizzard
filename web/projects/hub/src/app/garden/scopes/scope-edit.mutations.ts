@@ -10,13 +10,15 @@ import { hubScopesKey } from '../../core/query-keys';
 export interface ScopeEditVars {
   /** The scope, by its own project and slug — never the lens's project. */
   readonly scope: GardenRecordRef;
+  /** The revision the description was read at. */
+  readonly revision: number;
   readonly description: string;
 }
 
 /**
- * `PATCH /api/projects/{project}/scopes/{slug}` with `{ description }`, inside the scope's own project — through the generated client
- * (bzh:generated-client). On success it re-reads the scope list, since it is every
- * consumer's only scope read today.
+ * `PATCH /api/projects/{project}/scopes/{slug}` with `{ description }` and `If-Match: <revision>`, inside the scope's
+ * own project — through the generated client (bzh:generated-client). An edit made against a stale read is refused with
+ * a 409. On settling it re-reads the scope list, since it is every consumer's only scope read today.
  */
 export function injectEditScopeMutation() {
   const queryClient = inject(QueryClient);
@@ -25,6 +27,7 @@ export function injectEditScopeMutation() {
     mutationFn: async (vars: ScopeEditVars): Promise<void> => {
       const { error } = await editProjectScopeApiProjectsProjectScopesSlugPatch({
         path: { project: recordProject(vars.scope), slug: vars.scope.slug },
+        headers: { 'if-match': vars.revision },
         body: { description: vars.description },
         throwOnError: false,
       });

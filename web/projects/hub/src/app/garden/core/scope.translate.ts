@@ -2,7 +2,15 @@
 import type { RefusalMap } from 'fleet/forms';
 import type { RoutineView, RunRowView, ScopeView } from 'fleet/hub-api';
 
-import type { Scope, ScopeDescriptionDraft, ScopeRoutine, ScopeSweep } from './scope.domain';
+import { recordKey, recordRef } from './garden-record.domain';
+import {
+  type Scope,
+  type ScopeDescriptionBaseline,
+  type ScopeDescriptionDraft,
+  scopeDescriptionDraft,
+  type ScopeRoutine,
+  type ScopeSweep,
+} from './scope.domain';
 
 /** A scope as the domain holds it. A project's name falls back to its slug, so a chip never shows a bare id. */
 export function fromScopeView(wire: ScopeView): Scope {
@@ -10,7 +18,7 @@ export function fromScopeView(wire: ScopeView): Scope {
     slug: wire.slug,
     description: wire.description,
     retired: wire.retired ?? false,
-    revision: wire.revision,
+    revision: wire.revision ?? null,
     projectId: wire.project_id ?? null,
     projectSlug: wire.project_slug ?? null,
     projectName: wire.project_name ?? wire.project_slug ?? null,
@@ -35,6 +43,16 @@ export function toScopeSweep(wire: RunRowView): ScopeSweep {
     projectSlug: wire.project_slug ?? null,
     mintedAt: wire.minted_at,
   };
+}
+
+/**
+ * What an edit of `scope`'s description starts from: its reference, the revision it was read at, and its draft, from
+ * that one read. `null` when the scope has no revision — nothing to guard an edit with, so none is offered.
+ */
+export function scopeDescriptionBaseline(scope: Scope): ScopeDescriptionBaseline | null {
+  if (scope.revision === null) return null;
+  const ref = recordRef(scope, scope.slug);
+  return { id: recordKey(ref), scope: ref, revision: scope.revision, draft: scopeDescriptionDraft(scope) };
 }
 
 /** What a description edit is sent as: the trimmed description. */

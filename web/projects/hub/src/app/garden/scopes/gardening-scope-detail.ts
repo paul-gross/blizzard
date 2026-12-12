@@ -11,15 +11,15 @@ import {
 import { submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { FleetScopePanel, type RelatedRoutineVm, type ScopePanelVm } from './scope-panel';
-import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeEditBaseline, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ScopeEditVars } from './scope-edit.mutations';
-import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, scopeDescriptionDraft } from '../core/scope.domain';
+import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, type ScopeDescriptionBaseline } from '../core/scope.domain';
 import { createScopeDescriptionEditor, type ScopeDescriptionEditor } from './scope-description-editor';
 import { injectScopeService } from './scope.service';
 import { injectHubRoutinesAsScopeRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery, injectHubScopeRoutinesQuery } from '../core/scopes.query';
-import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record.domain';
+import { type GardenRecordRef, qualifierOf, recordKey, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { injectScopeLifecycleMutation, type ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import { editScopeMutationKey, scopeLifecycleMutationKey } from '../../core/mutation-keys';
@@ -110,6 +110,11 @@ export class GardeningScopeDetail {
    * same permission the scope write routes require server-side); `null`/pending
    * resolves to `false`, `graph-detail.ts`'s own `canEdit`. */
   protected readonly canEditScopes = computed(() => hasPermission(this.meQuery.data(), 'graph:edit'));
+
+  /** What an edit of the selected scope would start from now; `null` with none to guard it. */
+  private readonly selectedBaseline = computed(() => scopeEditBaseline(this.selectedScope()));
+
+  protected readonly canEditDescription = computed(() => this.canEditScopes() && this.selectedBaseline() !== null);
 
   /** The selected scope's related routines, each resolved to a name and its
    * default-ness off the already-held routines list — `null` until both that
@@ -208,25 +213,28 @@ export class GardeningScopeDetail {
     this.editingScope.set(null);
     if (this.editor().form().submitting()) return;
     this.editor().refusal.clear();
+    this.editor().baseline.set(null);
     this.editor().draft.set(EMPTY_SCOPE_DESCRIPTION_DRAFT);
   }
 
   protected onEditStart(): void {
-    const scope = this.selectedScope();
     const identity = this.selectedIdentity();
-    if (scope === null || identity === null) return;
+    const baseline = this.selectedBaseline();
+    if (identity === null || baseline === null) return;
     const inFlight = this.saving.get(identity);
-    if (inFlight === undefined) this.openFresh(scope);
+    if (inFlight === undefined) this.openFresh(baseline);
     else this.editor.set(inFlight);
     this.editingScope.set(identity);
   }
 
-  /** Opens a draft on the scope's description, on the shown editor unless that is mid-save for another scope. */
-  private openFresh(scope: Scope): void {
+  /** Opens a working copy of the baseline's description, on the shown editor unless that is mid-save for another
+   * scope. The editor keeps the baseline until it closes, whatever a re-read brings (`bzh:frontend-edit-baseline`). */
+  private openFresh(baseline: ScopeDescriptionBaseline): void {
     let editor = this.editor();
     if (editor.form().submitting()) editor = createScopeDescriptionEditor(this.injector);
     editor.refusal.clear();
-    editor.draft.set(scopeDescriptionDraft(scope));
+    editor.baseline.set(baseline);
+    editor.draft.set({ ...baseline.draft });
     editor.form().reset();
     this.editor.set(editor);
   }
@@ -236,14 +244,15 @@ export class GardeningScopeDetail {
   }
 
   protected async onSaveDescription(): Promise<void> {
-    const scope = this.selectedScope();
     const identity = this.selectedIdentity();
-    if (scope === null || identity === null || !this.isEditing() || this.saving.has(identity)) return;
+    if (identity === null || !this.isEditing() || this.saving.has(identity)) return;
     const editor = this.editor();
+    const baseline = editor.baseline();
+    if (baseline === null) return;
     this.saving.set(identity, editor);
     const ok = await submitForm(
       editor.form,
-      (draft) => this.scopeService.editDescription(recordRef(scope, scope.slug), draft),
+      (draft) => this.scopeService.editDescription(baseline, draft),
       { refusalState: editor.refusal, isCurrent: () => this.editingScope() === identity },
     );
     this.saving.delete(identity);

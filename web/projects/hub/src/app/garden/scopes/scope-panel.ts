@@ -94,8 +94,11 @@ export class FleetScopePanel {
   readonly recordProject = input<string | null>(null);
 
   /** Whether the current identity may author scopes (`graph:edit`) — withholds the
-   * description editor and the retire/enable controls when `false`. */
+   * Edit and the retire/enable controls when `false`. */
   readonly canEdit = input(false);
+
+  /** Whether the description can be edited: Edit is offered only when this and {@link canEdit} hold. */
+  readonly canEditDescription = input(false);
 
   /** Set on a failed edit/retire/enable; rendered beside the controls that raise it. */
   readonly actionError = input<string | null>(null);

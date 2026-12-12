@@ -24,6 +24,7 @@ describe('FleetScopePanel', () => {
     vm?: ScopePanelVm | null;
     state?: 'loading' | 'error' | 'empty' | 'ready';
     canEdit?: boolean;
+    canEditDescription?: boolean;
     actionError?: string | null;
     editPending?: boolean;
     editing?: boolean;
@@ -40,6 +41,7 @@ describe('FleetScopePanel', () => {
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
     fixture.componentRef.setInput('hasProject', true);
     fixture.componentRef.setInput('canEdit', inputs.canEdit ?? false);
+    fixture.componentRef.setInput('canEditDescription', inputs.canEditDescription ?? true);
     fixture.componentRef.setInput('actionError', inputs.actionError ?? null);
     fixture.componentRef.setInput('editPending', inputs.editPending ?? false);
     fixture.componentRef.setInput('editing', inputs.editing ?? false);

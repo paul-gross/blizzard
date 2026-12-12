@@ -1,6 +1,7 @@
 // bzh:frontend-domain-boundary — a scope as the hub reads it and as its description form edits it; no wire, no Angular.
 
-import type { GardenProjectOwned } from './garden-record.domain';
+import type { EditBaseline } from 'fleet/forms';
+import type { GardenProjectOwned, GardenRecordRef } from './garden-record.domain';
 
 /** A scope as the hub reads it. A scope's slug names it only inside its project. */
 export interface Scope {
@@ -25,6 +26,11 @@ export interface ScopeDescriptionDraft {
 /** The draft the editor opens on a scope with: its current description. */
 export function scopeDescriptionDraft(scope: { readonly description: string }): ScopeDescriptionDraft {
   return { description: scope.description };
+}
+
+/** What a description edit starts from, with the scope's own reference: the edit's path needs project and slug. */
+export interface ScopeDescriptionBaseline extends EditBaseline<ScopeDescriptionDraft> {
+  readonly scope: GardenRecordRef;
 }
 
 /** The draft of no scope open. */

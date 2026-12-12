@@ -45,6 +45,7 @@ async function render(inputs: { vm: ScopePanelVm | null; state: 'loading' | 'emp
   fixture.componentRef.setInput('relatedRoutinesState', inputs.vm?.relatedRoutines?.length ? 'ready' : 'empty');
   fixture.componentRef.setInput('sameSlugIn', ['Winter']);
   fixture.componentRef.setInput('canEdit', true);
+  fixture.componentRef.setInput('canEditDescription', true);
   fixture.componentRef.setInput(
     'descriptionForm',
     TestBed.runInInjectionContext(() => form(signal({ description: inputs.vm?.description ?? '' }), SCOPE_DESCRIPTION_RULES)),

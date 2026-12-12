@@ -1,7 +1,7 @@
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import { describe, expect, it } from 'vitest';
 
-import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeEditBaseline, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 
 const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
 const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
@@ -135,5 +135,13 @@ describe('scopeLifecycleCapture', () => {
     expect(scopeLifecycleCapture(winter)).toEqual({ scope: { project: 'winter', slug: 'blizzard' }, revision: null });
     expect(scopeLifecycleCapture(BLIZZARD)).toEqual({ scope: { project: null, slug: 'blizzard' }, revision: 1 });
     expect(scopeLifecycleCapture(null)).toBeNull();
+  });
+});
+
+describe('scopeEditBaseline', () => {
+  it('is the scope’s baseline, and none with no scope or no revision', () => {
+    expect(scopeEditBaseline(BLIZZARD)?.revision).toBe(1);
+    expect(scopeEditBaseline(null)).toBeNull();
+    expect(scopeEditBaseline({ ...BLIZZARD, revision: null })).toBeNull();
   });
 });

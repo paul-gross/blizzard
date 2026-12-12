@@ -50,4 +50,18 @@ test('test_gardening_scope_edit_browser', async ({ api, page, project, wideViewp
   await expect(input).toHaveCount(0);
   await page.getByTestId('gardening-scope-panel-edit').click();
   await expect(input).toHaveValue('the replanted beds');
+
+  // Someone else moves the scope while the dialog is open: the save is refused on the form line, their write stands
+  // and the typed text stays.
+  await input.fill('my version of the beds');
+  const theirs = await api.patch(`/api/projects/${project.slug}/scopes/${slug}`, {
+    data: { description: 'their version of the beds' },
+  });
+  expect(theirs.status).toBe(200);
+  await page.getByTestId('gardening-scope-panel-description-save').click();
+  await expect(page.getByTestId('gardening-scope-panel-description-line')).not.toBeEmpty();
+  await expect(input).toHaveValue('my version of the beds');
+  expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(
+    'their version of the beds',
+  );
 });
