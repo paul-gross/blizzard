@@ -20,6 +20,7 @@ __all__ = [
     "BindingCompletion",
     "EnvBinding",
     "EnvironmentHeldError",
+    "HostEnvBinding",
     "IReadEnvironmentRepository",
     "IReadIdentifiedBindings",
     "IWriteEnvironmentRepository",
@@ -35,7 +36,7 @@ __all__ = [
 
 
 class EnvironmentHeldError(RuntimeError):
-    """A chunk tried to bind an environment another chunk still holds."""
+    """A chunk tried to bind an environment another runner or chunk still holds."""
 
     def __init__(self, environment_id: str, holder_chunk_id: str) -> None:
         super().__init__(f"environment {environment_id!r} is still held by chunk {holder_chunk_id!r}")
@@ -48,7 +49,7 @@ class EnvironmentHeldError(RuntimeError):
 class EnvBinding:
     """A chunk→env binding fact: an environment is held by at most one chunk at a time.
 
-    ``free`` -> ``held`` by binding (:func:`require_unheld` refuses one another chunk holds); ``held`` ->
+    ``free`` -> ``held`` by binding (:func:`require_unheld` refuses one another claim holds); ``held`` ->
     ``free`` by releasing (:func:`release_instants`), a no-op on an already-free environment."""
 
     chunk_id: str
@@ -154,23 +155,32 @@ def _resolved(workdir: str) -> str:
     return normpath(workdir)
 
 
-def _holders_other_than(chunk_id: str, held: Sequence[EnvBinding]) -> dict[str, str]:
-    """Each environment id in ``held`` mapped to the chunk holding it, ``chunk_id``'s own bindings excluded."""
-    return {binding.environment_id: binding.chunk_id for binding in held if binding.chunk_id != chunk_id}
+def _holders_other_than(runner_id: str, chunk_id: str, held: Sequence[HostEnvBinding]) -> dict[str, str]:
+    """Each environment id in ``held`` mapped to the chunk holding it, excluding the bindings that are
+    ``runner_id``'s own for ``chunk_id`` — the pool is shared by every runner of the host."""
+    return {
+        row.binding.environment_id: row.binding.chunk_id
+        for row in held
+        if row.runner_id != runner_id or row.binding.chunk_id != chunk_id
+    }
 
 
-def releasable_after_refusal(chunk_id: str, environment_ids: Iterable[str], held: Sequence[EnvBinding]) -> list[str]:
-    """The ``environment_ids`` ``chunk_id`` may give back after :func:`require_unheld` refused it:
-    those no other chunk holds in ``held``, in the order given. An environment another chunk holds
-    stays with its holder — releasing it would free it under that chunk."""
-    holders = _holders_other_than(chunk_id, held)
+def releasable_after_refusal(
+    runner_id: str, chunk_id: str, environment_ids: Iterable[str], held: Sequence[HostEnvBinding]
+) -> list[str]:
+    """The ``environment_ids`` ``runner_id``'s ``chunk_id`` may give back after :func:`require_unheld` refused it:
+    those no other runner or chunk holds in ``held``, in the order given. An environment another holds
+    stays with its holder — releasing it would free it under that claim."""
+    holders = _holders_other_than(runner_id, chunk_id, held)
     return [environment_id for environment_id in environment_ids if environment_id not in holders]
 
 
-def require_unheld(chunk_id: str, environment_ids: Iterable[str], held: Sequence[EnvBinding]) -> None:
-    """Refuse to let ``chunk_id`` bind any of ``environment_ids`` that another chunk holds in
-    ``held`` (:class:`EnvironmentHeldError`)."""
-    holders = _holders_other_than(chunk_id, held)
+def require_unheld(
+    runner_id: str, chunk_id: str, environment_ids: Iterable[str], held: Sequence[HostEnvBinding]
+) -> None:
+    """Refuse to let ``runner_id``'s ``chunk_id`` bind any of ``environment_ids`` that another runner or
+    chunk holds in ``held`` (:class:`EnvironmentHeldError`)."""
+    holders = _holders_other_than(runner_id, chunk_id, held)
     for environment_id in environment_ids:
         holder = holders.get(environment_id)
         if holder is not None:

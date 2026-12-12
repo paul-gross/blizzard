@@ -90,6 +90,25 @@ def test_throttled_release_sends_exact_route_identity() -> None:
     assert json.loads(requests[0].content) == {"epoch": 3, "route_id": "route", "route_token": "token"}
 
 
+def test_active_dormant_release_sends_exact_route_and_environments() -> None:
+    requests: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json={})
+
+    client = _client(handler)
+    assert client.release_active_dormant("ch", epoch=3, route_id="route", workspace_id="ws", environment_ids=["e1"])
+    assert requests[0].url.path == "/api/fleet/chunks/ch/release-incomplete-binding"
+    assert json.loads(requests[0].content) == {
+        "kind": "active-dormant",
+        "epoch": 3,
+        "route_id": "route",
+        "workspace_id": "ws",
+        "environment_ids": ["e1"],
+    }
+
+
 @pytest.mark.parametrize("status", [403, 404, 409])
 def test_throttled_release_reports_definitive_refusals(status: int) -> None:
     client = _client(lambda _: httpx2.Response(status, json={"detail": "refused"}))

@@ -116,7 +116,12 @@ from blizzard.wire.host import (
 )
 from blizzard.wire.question import QuestionView
 from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse, RepositoryTarget
-from blizzard.wire.release import IncompleteBindingReleaseRequest, ReleaseRequest
+from blizzard.wire.release import (
+    ActiveDormantReleaseRequest,
+    IncompleteBindingReleaseRequest,
+    ReleaseRequest,
+    ThrottleReleaseRequest,
+)
 from blizzard.wire.route import (
     ClaimedRepositoryTarget,
     RouteClaim,
@@ -608,21 +613,19 @@ class HttpHubClient:
         self, chunk_id: str, *, epoch: int, route_id: str, workspace_id: str, environment_ids: list[str]
     ) -> bool:
         path = f"{_FLEET_API}/chunks/{chunk_id}/release-incomplete-binding"
-        return self._release_request(
-            chunk_id,
-            path,
-            {
-                "kind": "active-dormant",
-                "epoch": epoch,
-                "route_id": route_id,
-                "workspace_id": workspace_id,
-                "environment_ids": environment_ids,
-            },
-        )
+        body = ActiveDormantReleaseRequest(
+            kind="active-dormant",
+            epoch=epoch,
+            route_id=route_id,
+            workspace_id=workspace_id,
+            environment_ids=environment_ids,
+        ).model_dump(mode="json")
+        return self._release_request(chunk_id, path, body)
 
     def release_throttled(self, chunk_id: str, *, epoch: int, route_id: str, route_token: str) -> bool:
         path = f"{_FLEET_API}/chunks/{chunk_id}/release-throttled"
-        return self._release_request(chunk_id, path, {"epoch": epoch, "route_id": route_id, "route_token": route_token})
+        body = ThrottleReleaseRequest(epoch=epoch, route_id=route_id, route_token=route_token).model_dump(mode="json")
+        return self._release_request(chunk_id, path, body)
 
     def _release_request(self, chunk_id: str, path: str, body: dict[str, Any]) -> bool:
         try:
