@@ -176,7 +176,7 @@ def test_a_cli_sign_in_belongs_to_the_person_and_no_tenant(tmp_path: Path) -> No
     assert {t["tenant_id"] for t in me["tenants"]} == {default_tenant(hub.engine), bravo.tenant}
     assert me["role"] is None
     assert unnamed.status_code == 409
-    assert unnamed.json()["detail"]["code"] == "tenant_required"
+    assert unnamed.json()["type"] == "urn:blizzard:problem:tenant-required"
     for tenant in (default_tenant(hub.engine), bravo.tenant):
         assert hub.client.get("/api/chunks", headers={**bearer, TENANT_HEADER: tenant}).status_code == 200
 

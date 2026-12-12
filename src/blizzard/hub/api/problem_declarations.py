@@ -54,7 +54,7 @@ from blizzard.wire.config import (
 )
 from blizzard.wire.decision import DecisionResolutionConflict
 from blizzard.wire.egress import EgressBackfillFailure
-from blizzard.wire.flags import FlagOffProblem
+from blizzard.wire.flags import HubFlagOffProblem
 from blizzard.wire.graph import GraphValidationReport
 from blizzard.wire.host import HostNameTakenProblem, HostRetiredProblem
 from blizzard.wire.hub_settings import SettingNotLiveProblem, SettingsInvalidProblem, SettingUnknownProblem
@@ -713,7 +713,7 @@ OPERATOR_DEPENDENCY_DECLARATIONS = (
         )
     ),
     *(ProblemDeclaration(method, path, 422, ProjectRequiredProblem) for method, path in _OPERATOR_PROJECT_OPERATIONS),
-    *(ProblemDeclaration(method, path, 404, FlagOffProblem) for method, path in _FLAG_GUARDED_OPERATIONS),
+    *(ProblemDeclaration(method, path, 404, HubFlagOffProblem) for method, path in _FLAG_GUARDED_OPERATIONS),
     *(ProblemDeclaration(method, path, 503, HubStoreUnavailableProblem) for method, path in _OPERATOR_OPERATIONS),
 )
 

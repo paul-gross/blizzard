@@ -43,6 +43,7 @@ from blizzard.runner.lifecycle.identity_check import IdentityCheck, ProxyIdentit
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.tick import tick
+from blizzard.wire.runner import RUNNER_IDENTITY
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -523,13 +524,13 @@ def test_the_hub_proxy_forwards_nothing_while_the_hub_has_no_identity_read(tmp_p
     resp, _, _ = _proxied(tmp_path, forwarded, identity=httpx2.Response(404, json={"detail": "Not Found"}))
 
     assert resp.status_code == 503
-    assert resp.json()["detail"].startswith("runner_identity_unverified")
+    assert resp.json()["detail"] == "the hub is unreachable"
     assert forwarded == []
 
 
 def test_the_hub_proxy_names_the_hubs_typed_refusal_of_the_token_and_forwards_nothing(tmp_path: Path) -> None:
     forwarded: list[str] = []
-    refused = httpx2.Response(401, json={"reason": "revoked", "runner_id": "r1"})
+    refused = httpx2.Response(401, json={"type": RUNNER_IDENTITY, "reason": "revoked", "runner_id": "r1"})
     resp, verdict, _ = _proxied(tmp_path, forwarded, identity=refused)
 
     assert resp.status_code == 503

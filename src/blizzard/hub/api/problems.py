@@ -165,7 +165,6 @@ from blizzard.wire.tenant import (
     NO_SUCH_TENANT,
     TenantCredentialMismatchProblem,
     TenantNotFoundProblem,
-    TenantRequiredDetail,
     TenantRequiredProblem,
 )
 from blizzard.wire.traces import TraceReplayFailure
@@ -176,7 +175,8 @@ def unknown_query_project_problem(value: str, *, instance: str) -> UnknownProjec
     return UnknownProjectProblem(
         type=project_wire.UNKNOWN_PROJECT,
         title="Unknown project",
-        detail=[
+        detail=f"unknown project {value!r}",
+        errors=[
             UnknownProjectDetail(loc=["query", "project"], msg=f"unknown project {value!r}", type="unknown_project")
         ],
         instance=instance,
@@ -311,7 +311,6 @@ def login_failed_problem(*, instance: str) -> LoginFailedProblem:
         detail="login_failed",
         instance=instance,
         status=400,
-        error="login_failed",
     )
 
 
@@ -322,7 +321,6 @@ def sso_refused_problem(*, instance: str) -> SsoRefusedProblem:
         detail="sso_refused",
         instance=instance,
         status=400,
-        error="sso_refused",
     )
 
 
@@ -332,7 +330,7 @@ def tenant_required_problem(*, instance: str) -> TenantRequiredProblem:
         title="Tenant required",
         instance=instance,
         status=409,
-        detail=TenantRequiredDetail(code="tenant_required", message="name the tenant to act in with X-Blizzard-Tenant"),
+        detail="name the tenant to act in with X-Blizzard-Tenant",
     )
 
 
@@ -552,7 +550,12 @@ def project_required_problem(exc: ProjectRequired, *, instance: str) -> ProjectR
 def project_choice_problem(detail: ProjectRequiredBody, *, instance: str) -> ProjectRequiredProblem:
     """The ``project_required`` refusal carrying ``detail``, the projects a caller chooses among."""
     return ProjectRequiredProblem(
-        type=project_wire.PROJECT_REQUIRED, title="Project required", instance=instance, status=422, detail=detail
+        type=project_wire.PROJECT_REQUIRED,
+        title="Project required",
+        instance=instance,
+        status=422,
+        detail=detail.message,
+        projects=detail.projects,
     )
 
 
@@ -635,20 +638,19 @@ def claim_conflict_problem(exc: ClaimConflict, *, chunk_id: str, instance: str) 
         title="Claim conflict",
         detail="chunk already claimed",
         instance=instance,
-        chunk_id=chunk_id,
-        held_by_runner_id=exc.held_by_runner_id,
+        status=409,
     )
 
 
 def claim_terminal_problem(exc: ClaimDeniedTerminal, *, instance: str) -> RouteClaimTerminalProblem:
-    """Preserve the released chunk-status string, not the HTTP status."""
+    """Name the chunk status separately from the HTTP status."""
     return RouteClaimTerminalProblem(
         type=CLAIM_TERMINAL,
         title="Claim denied: terminal chunk",
         detail="chunk is terminal",
         instance=instance,
-        chunk_id=exc.chunk_id,
-        status=exc.status.value,
+        chunk_status=exc.status.value,
+        status=409,
     )
 
 
@@ -658,20 +660,19 @@ def claim_not_ready_problem(exc: ClaimDeniedNotReady, *, instance: str) -> Route
         title="Claim denied: chunk not ready",
         detail=str(exc),
         instance=instance,
-        chunk_id=exc.chunk_id,
-        status=exc.status.value,
+        chunk_status=exc.status.value,
+        status=409,
     )
 
 
 def claim_dependency_problem(exc: ClaimDeniedDependency, *, instance: str) -> RouteClaimDependencyProblem:
-    """Map an unmet prerequisite without adding a status member."""
+    """Map an unmet prerequisite."""
     return RouteClaimDependencyProblem(
         type=CLAIM_DEPENDENCY,
         title="Claim denied: unmet prerequisite",
         detail="chunk depends on an unmet prerequisite",
         instance=instance,
-        chunk_id=exc.chunk_id,
-        prerequisite_chunk_id=exc.prerequisite_chunk_id,
+        status=409,
     )
 
 
@@ -702,8 +703,7 @@ def claim_incompatible_problem(
         title="Claim denied: incompatible runner",
         detail=detail,
         instance=instance,
-        chunk_id=exc.chunk_id,
-        incompatible_runner_id=exc.runner_id,
+        status=409,
         reason=reason,
     )
 
@@ -715,8 +715,6 @@ def claim_paused_problem(exc: ClaimDeniedPaused, *, chunk_id: str, instance: str
         detail="runner is paused at the hub",
         instance=instance,
         status=403,
-        chunk_id=chunk_id,
-        runner_id=exc.runner_id,
     )
 
 
@@ -727,8 +725,6 @@ def claim_runner_retired_problem(exc: RunnerRetired, *, chunk_id: str, instance:
         detail=str(exc),
         instance=instance,
         status=403,
-        chunk_id=chunk_id,
-        runner_id=exc.runner_id,
     )
 
 
@@ -741,8 +737,6 @@ def claim_runner_unregistered_problem(
         detail=str(exc),
         instance=instance,
         status=403,
-        chunk_id=chunk_id,
-        runner_id=exc.runner_id,
     )
 
 
@@ -755,8 +749,6 @@ def claim_runner_version_problem(
         detail=str(exc),
         instance=instance,
         status=403,
-        chunk_id=chunk_id,
-        runner_id=exc.runner_id,
     )
 
 
@@ -801,7 +793,6 @@ def release_problem(exc: ReleaseRefused, *, instance: str) -> ReleaseProblem | N
         detail=str(exc),
         instance=instance,
         status=409,
-        chunk_id=exc.chunk_id,
         reason=reason,
     )
 
@@ -974,14 +965,15 @@ def pointer_already_held_problem(
 def dependent_not_editable_problem(
     chunk_id: str, chunk_status: ChunkStatus, *, instance: str
 ) -> DependentNotEditableView:
-    """Carries the released chunk-status string as ``status``, so the HTTP status is the caller's."""
+    """Name the chunk's status separately from the HTTP status."""
     return DependentNotEditableView(
         type=chunk_wire.DEPENDENT_NOT_EDITABLE,
         title="Dependent not editable",
         detail="dependent chunk is not editable at this status",
         instance=instance,
         chunk_id=chunk_id,
-        status=chunk_status,
+        status=409,
+        chunk_status=chunk_status,
     )
 
 
@@ -1049,7 +1041,8 @@ def config_document_invalid_problem(errors: list[dict[str, object]], *, instance
     return ConfigDocumentInvalidProblem(
         type=config_wire.CONFIG_DOCUMENT_INVALID,
         title="Configuration document invalid",
-        detail=[ConfigDocumentError.model_validate(error) for error in errors],
+        detail="configuration document invalid",
+        errors=[ConfigDocumentError.model_validate(error) for error in errors],
         instance=instance,
         status=422,
     )

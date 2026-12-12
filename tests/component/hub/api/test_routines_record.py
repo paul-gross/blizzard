@@ -160,7 +160,8 @@ def test_null_clears_effort_and_is_refused_elsewhere_naming_the_field(hub: HubHa
     assert hub.client.patch(path, json={"default_effort": None}).json()["default_effort"] is None
     refused = hub.client.patch(path, json={"graph_name": None})
     assert refused.status_code == 422
-    assert refused.json()["detail"][0]["loc"] == ["body", "graph_name"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "graph_name"]
 
 
 def test_a_slug_change_and_an_unknown_field_are_refused(hub: HubHarness) -> None:

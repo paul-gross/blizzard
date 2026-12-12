@@ -1,7 +1,7 @@
 """The hub's route guard: one declaration holds a route behind a flag (``bzh:flag-hides-behavior``).
 
 ``@router.get("/x", **flag_guard("name"))`` adds the dependency that raises while the flag is off and the ``404`` the
-route's OpenAPI entry declares; the app's one handler serves it as a :class:`~blizzard.wire.flags.FlagOff`."""
+route's OpenAPI entry declares; the app's one handler serves it as a :class:`~blizzard.wire.flags.HubFlagOffProblem`."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from blizzard.foundation.flags import FlagOffError, Flags
 from blizzard.hub.api.problem_rendering import problem_response
-from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem, FlagOffResponse
+from blizzard.wire.flags import FLAG_OFF, FlagOff, HubFlagOffProblem
 
 
 def flag_guard(
@@ -28,19 +28,26 @@ def flag_guard(
 
     return {
         "dependencies": [*dependencies, Depends(hold)],
-        "responses": {**(responses or {}), status.HTTP_404_NOT_FOUND: {"model": FlagOffResponse}},
+        "responses": {
+            **(responses or {}),
+            status.HTTP_404_NOT_FOUND: {
+                "model": HubFlagOffProblem,
+                "description": "The route is held behind a flag that is off.",
+                "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/HubFlagOffProblem"}}},
+            },
+        },
     }
 
 
 def refuse_flag_off(request: Request, exc: Exception) -> JSONResponse:
-    """Answer a held route while its flag is off: a ``404`` problem whose ``detail`` is the
-    ``flag_off`` object naming the flag."""
+    """Answer a held route while its flag is off with a ``404`` problem naming the flag."""
     assert isinstance(exc, FlagOffError)
     return problem_response(
-        FlagOffProblem(
+        HubFlagOffProblem(
             type=FLAG_OFF,
             title="Not available yet",
-            detail=FlagOff.of(exc.flag),
+            detail=FlagOff.of(exc.flag).message,
+            flag=exc.flag,
             instance=request.url.path,
             status=status.HTTP_404_NOT_FOUND,
         )

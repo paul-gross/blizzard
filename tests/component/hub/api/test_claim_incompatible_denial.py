@@ -7,14 +7,27 @@ skew in reported capabilities can never slip an incompatible chunk through."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
 import pytest
 from pydantic import BaseModel
 
 from blizzard.foundation.claim_denials import ClaimDenialReason
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.hub.domain.runners.registration import RunnerCapability
-from blizzard.wire.route import RouteClaimIncompatibleDenial
+from blizzard.hub.domain.runners.version_window import VersionWindow
+from blizzard.wire.vocabulary import OPEN
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+
+
+class RouteClaimIncompatibleDenial(BaseModel):
+    """The old runner's incompatible-denial response, retained as a compatibility fixture."""
+
+    chunk_id: str
+    incompatible_runner_id: str
+    detail: str = "runner capabilities no longer satisfy the chunk's reachable lineage"
+    reason: Annotated[ClaimDenialReason | Unrecognized, OPEN] = ClaimDenialReason.CAPABILITY
+
 
 #: Satisfies a chunk with no declared harness preference, via its ``default`` binding.
 _MATCHING_CAPABILITY: list[dict[str, object]] = [{"harness_id": "claude", "default": True}]
@@ -56,13 +69,12 @@ def test_claim_denied_when_capabilities_no_longer_satisfy_the_chunk(tmp_path: Pa
 
     assert resp.status_code == 409, resp.text
     body = resp.json()
-    assert body["chunk_id"] == chunk_id
-    assert body["incompatible_runner_id"] == "r1"
     assert body["reason"] == "capability"
     assert body["detail"] == RouteClaimIncompatibleDenial.model_fields["detail"].default
     # Distinguishable from the other three 409 shapes.
     assert "held_by_runner_id" not in body
-    assert "status" not in body
+    assert body["status"] == 409
+    assert "chunk_status" not in body
     assert "prerequisite_chunk_id" not in body
     # The claim did not sneak a route onto the denied chunk before refusing.
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["route"] is None
@@ -114,7 +126,7 @@ def test_registration_with_no_capabilities_is_refused(tmp_path: Path) -> None:
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
 
     assert resp.status_code == 409, resp.text
-    assert resp.json()["incompatible_runner_id"] == "r1"
+    assert resp.json()["reason"] == "capability"
 
 
 def test_claim_denied_when_the_only_satisfying_capability_is_unavailable(tmp_path: Path) -> None:
@@ -128,7 +140,7 @@ def test_claim_denied_when_the_only_satisfying_capability_is_unavailable(tmp_pat
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
 
     assert resp.status_code == 409, resp.text
-    assert resp.json()["incompatible_runner_id"] == "r1"
+    assert resp.json()["reason"] == "capability"
 
 
 def test_claim_allowed_when_available_defaults_true_on_an_unset_field(tmp_path: Path) -> None:
@@ -156,7 +168,7 @@ def test_claim_denied_once_capabilities_regress_between_registration_and_claim(t
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
 
     assert resp.status_code == 409, resp.text
-    assert resp.json()["incompatible_runner_id"] == "r1"
+    assert resp.json()["reason"] == "capability"
 
 
 def test_claim_denied_when_the_runner_does_not_serve_the_chunks_project(tmp_path: Path) -> None:
@@ -168,7 +180,7 @@ def test_claim_denied_when_the_runner_does_not_serve_the_chunks_project(tmp_path
 
     assert resp.status_code == 409, resp.text
     body = resp.json()
-    assert (body["chunk_id"], body["incompatible_runner_id"], body["reason"]) == (chunk_id, "r1", "project")
+    assert body["reason"] == "project"
     assert "default" in body["detail"]
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["route"] is None
 
@@ -220,17 +232,21 @@ def test_a_project_denial_body_carries_exactly_its_denial_keys(tmp_path: Path) -
     assert resp.json() == {
         "type": "urn:blizzard:problem:claim-incompatible",
         "title": "Claim denied: incompatible runner",
+        "status": 409,
         "instance": "/api/fleet/routes",
-        "chunk_id": chunk_id,
-        "incompatible_runner_id": "r1",
         "reason": "project",
         "detail": "runner does not serve the chunk's project default",
     }
 
 
 def test_a_project_denial_reads_as_an_incompatible_denial_to_a_runner_predating_its_reason(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path)
-    seed_runner(hub, "r1", projects=())
+    hub = build_hub(tmp_path, hub_version="0.6", version_window=VersionWindow(floor="0.5"))
+    seed_runner(hub, "r1", projects=(), register=False)
+    registration = hub.client.post(
+        "/api/fleet/runners",
+        json={"runner_id": "r1", "workspace_id": "w1", "version": "0.5.0", "projects": []},
+    )
+    assert registration.status_code == 201, registration.text
     chunk_id = _ingest(hub, "1")
 
     body = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id)).json()

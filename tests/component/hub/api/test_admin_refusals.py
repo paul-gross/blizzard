@@ -1,5 +1,5 @@
 """The configuration-record, secret, member, invitation, tenant, hub-administrator, user and graph refusals answer
-typed problems whose ``detail`` is the value the bare 4xx carried (component tier)."""
+typed problems with string details and typed diagnostic extensions (component tier)."""
 
 from __future__ import annotations
 
@@ -157,8 +157,11 @@ def test_a_query_naming_an_unknown_work_source_is_a_problem_locating_it(tmp_path
         422,
         work_source_wire.UnknownWorkSourceProblem,
         work_source_wire.UNKNOWN_WORK_SOURCE,
-        [{"loc": ["query", "source"], "msg": "unknown work source 'nope'", "type": "unknown_work_source"}],
+        "unknown work source 'nope'",
     )
+    assert response.json()["errors"] == [
+        {"loc": ["query", "source"], "msg": "unknown work source 'nope'", "type": "unknown_work_source"}
+    ]
 
 
 def test_a_project_body_naming_an_unknown_project_is_the_unknown_project_problem(tmp_path: Path) -> None:
@@ -168,7 +171,9 @@ def test_a_project_body_naming_an_unknown_project_is_the_unknown_project_problem
 
     body = response.json()
     assert (response.status_code, body["type"]) == (422, "urn:blizzard:problem:unknown-project")
-    assert body["detail"] == [{"loc": ["body", "project"], "msg": "unknown project 'nope'", "type": "unknown_project"}]
+    assert body["status"] == 422
+    assert body["detail"] == "unknown project 'nope'"
+    assert body["errors"] == [{"loc": ["body", "project"], "msg": "unknown project 'nope'", "type": "unknown_project"}]
 
 
 def test_a_taken_or_stale_configuration_write_is_a_problem(tmp_path: Path) -> None:
@@ -206,7 +211,7 @@ def test_a_taken_or_stale_configuration_write_is_a_problem(tmp_path: Path) -> No
         )
         == []
     )
-    assert invalid.json()["detail"][0]["loc"] == ["body", "slug"]
+    assert invalid.json()["errors"][0]["loc"] == ["body", "slug"]
 
     forge = {"slug": "ghe", "kind": "github", "api_base": "https://ghe.example/api/v3"}
     assert hub.client.post("/api/forges", json=forge).status_code == 201
@@ -219,8 +224,9 @@ def test_a_taken_or_stale_configuration_write_is_a_problem(tmp_path: Path) -> No
         409,
         forge_wire.ForgeSlugTakenProblem,
         forge_wire.FORGE_SLUG_TAKEN,
-        {"code": "forge_slug_taken", "message": "forge ghe already exists", "slug": "ghe"},
+        "forge ghe already exists",
     )
+    assert again.json()["slug"] == "ghe"
     stale_forge = hub.client.patch("/api/forges/ghe", json={}, headers={"If-Match": "9"})
     _refused(
         hub,
@@ -230,12 +236,9 @@ def test_a_taken_or_stale_configuration_write_is_a_problem(tmp_path: Path) -> No
         409,
         forge_wire.ForgeRevisionConflictProblem,
         forge_wire.FORGE_REVISION_CONFLICT,
-        {
-            "code": "revision_conflict",
-            "message": stale_forge.json()["detail"]["message"],
-            "current": 1,
-        },
+        stale_forge.json()["detail"],
     )
+    assert stale_forge.json()["current"] == 1
 
 
 def test_a_refused_secret_write_is_a_problem(tmp_path: Path) -> None:
@@ -283,7 +286,7 @@ def test_a_tenant_refusal_is_a_problem(tmp_path: Path) -> None:
         409,
         tenant_wire.LastTenantProblem,
         tenant_wire.LAST_TENANT,
-        {"code": "last_tenant", "message": "the hub's only open tenant cannot be deleted"},
+        "the hub's only open tenant cannot be deleted",
     )
     nobody = hub.client.post(
         "/api/admin/tenants", json={"name": "acme", "admin_user_id": "usr_nobody"}, headers=headers

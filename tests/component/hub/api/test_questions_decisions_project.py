@@ -165,7 +165,7 @@ def test_a_list_naming_an_unknown_project_answers_422(hub: HubHarness, route: st
     response = hub.client.get(f"/api/{route}", params={"project": "nope"})
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["type"] == "unknown_project"
+    assert response.json() == {"detail": "unknown project 'nope'"}
 
 
 def test_every_view_names_the_chunks_project(hub: HubHarness) -> None:

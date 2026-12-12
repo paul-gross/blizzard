@@ -119,8 +119,8 @@ test('test_a_refused_and_a_not_held_runner_halt_alone_while_the_held_runner_work
   expect((await standalone.leases()).body.items).toEqual([]);
 });
 
-for (const legacy of [false, true]) test(`test_a_version_refused_runner_halts_alone_while_its_sibling_keeps_leasing[${legacy ? 'legacy' : 'problem'}]`, async ({ mockHub, runnerHosts }) => {
-  await seedProject(mockHub, 'p-b');
+for (const legacy of [false, true]) test(`test_a_version_refusal_and_recovery[${legacy ? 'untyped' : 'problem'}]`, async ({ mockHub, runnerHosts }) => {
+  const projectB = await seedProject(mockHub, 'p-b');
   const host = await runnerHosts.create({ runnerStarted: false, runnerConfig: { runner: [second] } });
   const refused = host.runners['runner-b']!;
   const detail = "runner 0.1.4 is below hub 0.3.0's floor 0.2; upgrade it";
@@ -129,9 +129,19 @@ for (const legacy of [false, true]) test(`test_a_version_refused_runner_halts_al
   await host.restart();
   await host.stepHost();
   await host.step('runner-b');
-  expect((await refused.status()).body.identity?.state).toBe('version_refused');
-  expect((await host.api.runners()).body.items.find((item) => item.runner_id === refused.id)).toMatchObject({ state: 'halted', halted_reasons: [detail] });
+  if (legacy) {
+    expect((await refused.status()).body.identity?.state).not.toBe('version_refused');
+    expect(host.log().split('\n').some((line) => line.includes('"operation": "POST /api/fleet/runners"') && line.includes('"status": 409') && line.includes('"event": "hub call failed"'))).toBe(true);
+  } else {
+    expect((await refused.status()).body.identity?.state).toBe('version_refused');
+    expect((await host.api.runners()).body.items.find((item) => item.runner_id === refused.id)).toMatchObject({ state: 'halted', halted_reasons: [detail] });
+  }
   const first = await seedChunk(mockHub);
   await passesUntil(host, 'runner-local', () => leased(host, 'runner-local', first));
   expect((await refused.leases()).body.items).toEqual([]);
+  await mockHub.levers.clear('version_refused');
+  if (legacy) await mockHub.levers.clear('legacy_version_refusals');
+  const recoveryChunk = await seedChunk(mockHub, projectB);
+  await passesUntil(host, 'runner-b', () => leased(host, 'runner-b', recoveryChunk));
+  expect((await refused.status()).body.identity?.state).not.toBe('version_refused');
 });

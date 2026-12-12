@@ -110,7 +110,7 @@ def test_an_open_minting_accept_stating_an_unknown_urgency_is_422_and_closes_not
     resp = hub.client.post("/api/garden-proposals/gprop_1/accept", json={"mint_work_item": True, "urgency": "nope"})
 
     assert resp.status_code == 422, resp.text
-    assert "urgency_unknown" in resp.text
+    assert resp.json()["detail"] == "no urgency nope"
     assert hub.client.get("/api/garden-proposals/gprop_1").json()["closure"] is None
 
 

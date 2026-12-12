@@ -98,7 +98,11 @@ def cross_check(entries: Sequence[BreakEntry], notes: Sequence[Note], inherited:
         elif (entry.surface, entry.where) not in shipped:
             unnamed.append(entry)
     recorded = {(e.surface, e.where) for e in entries}
-    unrecorded = sorted({pair for pairs in declared.values() for pair in pairs} - recorded)
+    unrecorded_pairs: set[tuple[str, str]] = set()
+    for pairs in declared.values():
+        recorded_names = {where for _, where in pairs & recorded}
+        unrecorded_pairs.update(pair for pair in pairs if pair[1] not in recorded_names)
+    unrecorded = sorted(unrecorded_pairs)
     return BreaksCheck(tuple(named), tuple(unnamed), tuple(unrecorded))
 
 

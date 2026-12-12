@@ -22,7 +22,7 @@ from blizzard.foundation.work_items import WorkItemPriority
 from blizzard.wire.base import WireModel
 from blizzard.wire.decision import DecisionView
 from blizzard.wire.flow import ChunkFlowPlaceView, FlowFactView
-from blizzard.wire.problem import ProblemDetails, ProblemMembers
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.question import QuestionView
 from blizzard.wire.urgency import UrgencyRef
 from blizzard.wire.vocabulary import OPEN
@@ -834,12 +834,11 @@ class ChunkDependencyEdgeView(WireModel):
     released_by: str | None = None
 
 
-class DependentNotEditableView(ProblemMembers[Literal["urn:blizzard:problem:dependent-not-editable"]]):
-    """The 409 problem: the dependent chunk has left its declarable window — no longer
-    ``not_ready`` or ``ready``. Its released ``status`` is the chunk's status, not the HTTP status."""
+class DependentNotEditableView(ProblemDetails[Literal["urn:blizzard:problem:dependent-not-editable"]]):
+    """The dependent chunk has left its declarable window."""
 
     chunk_id: str
-    status: Annotated[ChunkStatus | Unrecognized, OPEN]
+    chunk_status: Annotated[ChunkStatus | Unrecognized, OPEN]
 
 
 class DependencyWouldCloseCycleView(ProblemDetails[Literal["urn:blizzard:problem:dependency-would-close-cycle"]]):

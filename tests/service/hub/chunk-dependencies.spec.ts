@@ -21,7 +21,9 @@ test('releasing a dependency removes the block and permits a claim', async ({ ap
   const blocked = await claim();
   expect(blocked.status).toBe(409);
   expect(blocked.headers['content-type']).toContain('application/problem+json');
-  expect(blocked.body).toMatchObject({ type: 'urn:blizzard:problem:claim-dependency', chunk_id: dependent, prerequisite_chunk_id: prerequisite });
+  expect(blocked.body).toMatchObject({ type: 'urn:blizzard:problem:claim-dependency', status: 409, instance: '/api/fleet/routes' });
+  expect(blocked.body.chunk_id).toBeUndefined();
+  expect(blocked.body.prerequisite_chunk_id).toBeUndefined();
   expect((await api.get(`/api/chunks/${dependent}`)).body.route).toBeNull();
 
   const released = await api.post(`${path}/release`, { data: { ...data, by: 'carol' } });

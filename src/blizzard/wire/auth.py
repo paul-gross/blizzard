@@ -2,8 +2,6 @@
 
 from typing import Final, Literal
 
-from pydantic import Field
-
 from blizzard.wire.problem import ProblemDetails
 
 
@@ -74,13 +72,9 @@ class LoginThrottledProblem(ProblemDetails[Literal["urn:blizzard:problem:login-t
 class LoginFailedProblem(ProblemDetails[Literal["urn:blizzard:problem:login-failed"]]):
     """A provider callback failed without exposing which check failed."""
 
-    error: Literal["login_failed"] = Field(deprecated=True)
-
 
 class SsoRefusedProblem(ProblemDetails[Literal["urn:blizzard:problem:sso-refused"]]):
     """A provider callback's state belongs to a different provider."""
-
-    error: Literal["sso_refused"] = Field(deprecated=True)
 
 
 AUTHENTICATION_REQUIRED: Final = "urn:blizzard:problem:authentication-required"

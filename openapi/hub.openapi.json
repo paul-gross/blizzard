@@ -25,12 +25,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -46,7 +42,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "AbsorberNotLiveProblem",
         "type": "object"
@@ -1362,12 +1359,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -1383,7 +1376,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "AuthenticationRequiredProblem",
         "type": "object"
@@ -1401,12 +1395,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -1422,7 +1412,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "AuthenticationRevokedProblem",
         "type": "object"
@@ -1440,12 +1431,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -1461,7 +1448,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "AuthenticationUnresolvedProblem",
         "type": "object"
@@ -1714,12 +1702,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -1735,7 +1719,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "BlankEditValueProblem",
         "type": "object"
@@ -1982,12 +1967,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -2003,7 +1984,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CadenceAdmissionRefusedProblem",
         "type": "object"
@@ -2336,12 +2318,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -2357,7 +2335,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CadenceNotFoundProblem",
         "type": "object"
@@ -2424,12 +2403,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -2445,7 +2420,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CadenceSlugTakenProblem",
         "type": "object"
@@ -2853,12 +2829,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -2874,7 +2846,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkAlreadyMovedProblem",
         "type": "object"
@@ -4033,12 +4006,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4054,7 +4023,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkHasDependentsProblem",
         "type": "object"
@@ -4108,12 +4078,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4130,6 +4096,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "existing_chunk_id",
           "source",
           "ref",
@@ -4297,12 +4264,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4318,7 +4281,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotDeletableProblem",
         "type": "object"
@@ -4336,12 +4300,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4357,7 +4317,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotDemotableProblem",
         "type": "object"
@@ -4375,12 +4336,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4396,7 +4353,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotEditableProblem",
         "type": "object"
@@ -4414,12 +4372,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4435,7 +4389,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotEscalatedProblem",
         "type": "object"
@@ -4453,12 +4408,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4474,7 +4425,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotFoundProblem",
         "type": "object"
@@ -4492,12 +4444,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4513,7 +4461,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotGroupableProblem",
         "type": "object"
@@ -4531,12 +4480,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4552,7 +4497,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotPausableProblem",
         "type": "object"
@@ -4570,12 +4516,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4591,7 +4533,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotPromotableProblem",
         "type": "object"
@@ -4609,12 +4552,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4630,7 +4569,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotRestartableProblem",
         "type": "object"
@@ -4648,12 +4588,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4669,7 +4605,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotRoutedProblem",
         "type": "object"
@@ -4687,12 +4624,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -4708,7 +4641,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunkNotStoppableProblem",
         "type": "object"
@@ -5739,12 +5673,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -5760,7 +5690,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ChunksInDifferentProjectsProblem",
         "type": "object"
@@ -5831,11 +5762,6 @@
         "additionalProperties": true,
         "description": "A claim from a retired runner.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -5844,18 +5770,9 @@
             "title": "Instance",
             "type": "string"
           },
-          "runner_id": {
-            "deprecated": true,
-            "title": "Runner Id",
-            "type": "string"
-          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -5868,12 +5785,11 @@
           }
         },
         "required": [
-          "chunk_id",
-          "runner_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "ClaimRunnerRetiredProblem",
         "type": "object"
@@ -5882,11 +5798,6 @@
         "additionalProperties": true,
         "description": "A claim from a runner not registered at the hub.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -5895,18 +5806,9 @@
             "title": "Instance",
             "type": "string"
           },
-          "runner_id": {
-            "deprecated": true,
-            "title": "Runner Id",
-            "type": "string"
-          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -5919,12 +5821,11 @@
           }
         },
         "required": [
-          "chunk_id",
-          "runner_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "ClaimRunnerUnregisteredProblem",
         "type": "object"
@@ -5933,11 +5834,6 @@
         "additionalProperties": true,
         "description": "A claim from a runner refused by the hub's version window.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -5946,18 +5842,9 @@
             "title": "Instance",
             "type": "string"
           },
-          "runner_id": {
-            "deprecated": true,
-            "title": "Runner Id",
-            "type": "string"
-          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -5970,12 +5857,11 @@
           }
         },
         "required": [
-          "chunk_id",
-          "runner_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "ClaimRunnerVersionRefusedProblem",
         "type": "object"
@@ -6012,12 +5898,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6033,7 +5915,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CliPkceRequiredProblem",
         "type": "object"
@@ -6051,12 +5934,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6072,7 +5951,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CliRedirectRefusedProblem",
         "type": "object"
@@ -6090,12 +5970,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6111,7 +5987,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CliTokenRefusedProblem",
         "type": "object"
@@ -6443,12 +6320,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6464,7 +6337,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ConfigApplyConflictProblem",
         "type": "object"
@@ -6722,13 +6596,17 @@
       },
       "ConfigDocumentInvalidProblem": {
         "additionalProperties": true,
-        "description": "A configuration document, or the version a read names, the hub refuses; ``detail`` locates every error.",
+        "description": "A configuration document, or the version a read names, the hub refuses.",
         "properties": {
           "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
             "items": {
               "$ref": "#/components/schemas/ConfigDocumentError"
             },
-            "title": "Detail",
+            "title": "Errors",
             "type": "array"
           },
           "instance": {
@@ -6736,12 +6614,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6757,7 +6631,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "errors"
         ],
         "title": "ConfigDocumentInvalidProblem",
         "type": "object"
@@ -6884,13 +6760,17 @@
       },
       "ConfigFieldInvalidProblem": {
         "additionalProperties": true,
-        "description": "A configured record's field cannot mean anything; ``detail`` locates it in the body.",
+        "description": "A configured record's field cannot mean anything.",
         "properties": {
           "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
             "items": {
               "$ref": "#/components/schemas/ValidationEntry"
             },
-            "title": "Detail",
+            "title": "Errors",
             "type": "array"
           },
           "instance": {
@@ -6898,12 +6778,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6919,7 +6795,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "errors"
         ],
         "title": "ConfigFieldInvalidProblem",
         "type": "object"
@@ -6937,12 +6815,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6958,7 +6832,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ConfigMediaTypeUnsupportedProblem",
         "type": "object"
@@ -6976,12 +6851,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -6997,7 +6868,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ConfigSchemaNotFoundProblem",
         "type": "object"
@@ -7096,12 +6968,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7117,7 +6985,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ContradictoryPlacementProblem",
         "type": "object"
@@ -7143,12 +7012,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7165,6 +7030,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "holder",
           "authority"
         ],
@@ -7225,12 +7091,8 @@
             "type": "array"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7247,6 +7109,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "referrers",
           "missing"
         ],
@@ -7602,12 +7465,8 @@
             "type": "array"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7624,6 +7483,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "referrers"
         ],
         "title": "CredentialInUseProblem",
@@ -7739,12 +7599,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7760,7 +7616,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CredentialNotFoundProblem",
         "type": "object"
@@ -7783,12 +7640,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7812,6 +7665,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "code",
           "uses"
         ],
@@ -7970,12 +7824,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -7992,6 +7842,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "slug"
         ],
         "title": "CredentialSlugTakenProblem",
@@ -8144,12 +7995,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8165,7 +8012,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "CurrentNodeNotOnGraphProblem",
         "type": "object"
@@ -8214,12 +8062,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8235,7 +8079,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "DecisionClosedProblem",
         "type": "object"
@@ -8253,12 +8098,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8274,7 +8115,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "DecisionNotFoundProblem",
         "type": "object"
@@ -8354,12 +8196,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8376,6 +8214,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "decision_id",
           "already_resolved_by",
           "resolved_choice",
@@ -8757,12 +8596,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8778,7 +8613,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "DefaultGraphRetiredProblem",
         "type": "object"
@@ -8909,12 +8745,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8931,6 +8763,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "dependent_chunk_id",
           "prerequisite_chunk_id"
         ],
@@ -8939,11 +8772,15 @@
       },
       "DependentNotEditableView": {
         "additionalProperties": true,
-        "description": "The 409 problem: the dependent chunk has left its declarable window \u2014 no longer\n``not_ready`` or ``ready``. Its released ``status`` is the chunk's status, not the HTTP status.",
+        "description": "The dependent chunk has left its declarable window.",
         "properties": {
           "chunk_id": {
             "title": "Chunk Id",
             "type": "string"
+          },
+          "chunk_status": {
+            "$ref": "#/components/schemas/ChunkStatus",
+            "x-blizzard-open": true
           },
           "detail": {
             "title": "Detail",
@@ -8954,8 +8791,8 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/ChunkStatus",
-            "x-blizzard-open": true
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -8972,8 +8809,9 @@
           "title",
           "detail",
           "instance",
+          "status",
           "chunk_id",
-          "status"
+          "chunk_status"
         ],
         "title": "DependentNotEditableView",
         "type": "object"
@@ -9009,12 +8847,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9031,6 +8865,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "field",
           "harness_id"
         ],
@@ -9050,12 +8885,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9071,7 +8902,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "DuplicateFindingProblem",
         "type": "object"
@@ -9089,12 +8921,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9110,7 +8938,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "DuplicateReorderIdsProblem",
         "type": "object"
@@ -9163,12 +8992,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9185,6 +9010,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "cause",
           "datasets"
         ],
@@ -9263,12 +9089,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9284,7 +9106,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "EgressBackfillUnavailableProblem",
         "type": "object"
@@ -9302,12 +9125,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9323,7 +9142,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "EgressBackfillWindowRefusedProblem",
         "type": "object"
@@ -9379,12 +9199,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9400,7 +9216,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "EgressResetRefusedProblem",
         "type": "object"
@@ -9479,12 +9296,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -9500,7 +9313,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "EgressResetUnavailableProblem",
         "type": "object"
@@ -10540,12 +10354,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -10561,7 +10371,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "EqualPlacementBoundsProblem",
         "type": "object"
@@ -10961,12 +10772,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -10982,7 +10789,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FederationClientRefusedProblem",
         "type": "object"
@@ -11000,12 +10808,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11021,7 +10825,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FederationNoProviderProblem",
         "type": "object"
@@ -11039,12 +10844,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11060,7 +10861,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FederationResponseModeProblem",
         "type": "object"
@@ -11561,12 +11363,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11582,7 +11380,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingNotFoundProblem",
         "type": "object"
@@ -11600,12 +11399,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11621,7 +11416,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingNotInChunkProblem",
         "type": "object"
@@ -11639,12 +11435,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11660,7 +11452,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingNoteRequiredProblem",
         "type": "object"
@@ -11740,12 +11533,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11761,7 +11550,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingSupersedesItselfProblem",
         "type": "object"
@@ -11823,12 +11613,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -11844,7 +11630,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingTransitionRefusedProblem",
         "type": "object"
@@ -12061,12 +11848,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -12082,7 +11865,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FindingWriteContendedProblem",
         "type": "object"
@@ -12418,12 +12202,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -12439,7 +12219,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FlowNotFoundProblem",
         "type": "object"
@@ -12779,12 +12560,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -12800,7 +12577,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "FoldWouldCloseCycleProblem",
         "type": "object"
@@ -13210,16 +12988,16 @@
         "title": "ForgeEntry",
         "type": "object"
       },
-      "ForgeInUseDetail": {
+      "ForgeInUseProblem": {
+        "additionalProperties": true,
+        "description": "Enabled records still name the forge.",
         "properties": {
-          "code": {
-            "const": "forge_in_use",
-            "default": "forge_in_use",
-            "title": "Code",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
-          "message": {
-            "title": "Message",
+          "instance": {
+            "title": "Instance",
             "type": "string"
           },
           "referrers": {
@@ -13228,34 +13006,10 @@
             },
             "title": "Referrers",
             "type": "array"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "referrers"
-        ],
-        "title": "ForgeInUseDetail",
-        "type": "object"
-      },
-      "ForgeInUseProblem": {
-        "additionalProperties": true,
-        "description": "Enabled records still name the forge.",
-        "properties": {
-          "detail": {
-            "$ref": "#/components/schemas/ForgeInUseDetail"
-          },
-          "instance": {
-            "title": "Instance",
-            "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13271,7 +13025,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "referrers"
         ],
         "title": "ForgeInUseProblem",
         "type": "object"
@@ -13289,12 +13045,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13310,59 +13062,35 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ForgeNotFoundProblem",
-        "type": "object"
-      },
-      "ForgeOriginTakenDetail": {
-        "properties": {
-          "api_base": {
-            "title": "Api Base",
-            "type": "string"
-          },
-          "code": {
-            "const": "forge_origin_taken",
-            "default": "forge_origin_taken",
-            "title": "Code",
-            "type": "string"
-          },
-          "holder": {
-            "title": "Holder",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "holder",
-          "api_base"
-        ],
-        "title": "ForgeOriginTakenDetail",
         "type": "object"
       },
       "ForgeOriginTakenProblem": {
         "additionalProperties": true,
         "description": "Another forge holds the API origin.",
         "properties": {
+          "api_base": {
+            "title": "Api Base",
+            "type": "string"
+          },
           "detail": {
-            "$ref": "#/components/schemas/ForgeOriginTakenDetail"
+            "title": "Detail",
+            "type": "string"
+          },
+          "holder": {
+            "title": "Holder",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13378,7 +13106,10 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "holder",
+          "api_base"
         ],
         "title": "ForgeOriginTakenProblem",
         "type": "object"
@@ -13464,49 +13195,25 @@
         "title": "ForgeReferenceView",
         "type": "object"
       },
-      "ForgeRevisionConflictDetail": {
-        "properties": {
-          "code": {
-            "const": "revision_conflict",
-            "default": "revision_conflict",
-            "title": "Code",
-            "type": "string"
-          },
-          "current": {
-            "title": "Current",
-            "type": "integer"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "current"
-        ],
-        "title": "ForgeRevisionConflictDetail",
-        "type": "object"
-      },
       "ForgeRevisionConflictProblem": {
         "additionalProperties": true,
         "description": "A forge write read a revision the store no longer holds.",
         "properties": {
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
           "detail": {
-            "$ref": "#/components/schemas/ForgeRevisionConflictDetail"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13522,34 +13229,11 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "current"
         ],
         "title": "ForgeRevisionConflictProblem",
-        "type": "object"
-      },
-      "ForgeSlugTakenDetail": {
-        "properties": {
-          "code": {
-            "const": "forge_slug_taken",
-            "default": "forge_slug_taken",
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "slug"
-        ],
-        "title": "ForgeSlugTakenDetail",
         "type": "object"
       },
       "ForgeSlugTakenProblem": {
@@ -13557,19 +13241,20 @@
         "description": "Another forge holds the slug.",
         "properties": {
           "detail": {
-            "$ref": "#/components/schemas/ForgeSlugTakenDetail"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13585,7 +13270,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "slug"
         ],
         "title": "ForgeSlugTakenProblem",
         "type": "object"
@@ -13933,12 +13620,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -13954,7 +13637,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "GardenProposalAlreadyClosedProblem",
         "type": "object"
@@ -14298,12 +13982,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -14319,7 +13999,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "GardenProposalInvalidProblem",
         "type": "object"
@@ -14346,12 +14027,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -14367,7 +14044,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "GardenProposalNotFoundProblem",
         "type": "object"
@@ -14596,12 +14274,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -14617,7 +14291,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "GardenWindowInvalidProblem",
         "type": "object"
@@ -14998,12 +14673,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15019,7 +14690,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "GraphNotFoundProblem",
         "type": "object"
@@ -15284,12 +14956,8 @@
             "type": "boolean"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15314,6 +14982,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "ok",
           "errors",
           "warnings"
@@ -15678,12 +15347,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15699,7 +15364,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostHoldsRoutesProblem",
         "type": "object"
@@ -15717,12 +15383,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15738,7 +15400,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostLifecycleConflictProblem",
         "type": "object"
@@ -15762,12 +15425,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15783,7 +15442,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostNameTakenProblem",
         "type": "object"
@@ -15801,12 +15461,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15822,7 +15478,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostNotEnrolledProblem",
         "type": "object"
@@ -15840,12 +15497,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -15861,7 +15514,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostNotFoundProblem",
         "type": "object"
@@ -16236,12 +15890,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -16257,7 +15907,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostRetiredProblem",
         "type": "object"
@@ -16275,12 +15926,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -16296,7 +15943,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostRetirementInterruptedProblem",
         "type": "object"
@@ -16314,12 +15962,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -16335,7 +15979,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HostRetirementUnfinishedProblem",
         "type": "object"
@@ -16909,12 +16554,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -16930,7 +16571,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "HubStoreUnavailableProblem",
         "type": "object"
@@ -16992,12 +16634,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17013,7 +16651,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "IdpDisabledProblem",
         "type": "object"
@@ -17097,12 +16736,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17118,7 +16753,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "IngestEmptyProblem",
         "type": "object"
@@ -17136,12 +16772,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17157,7 +16789,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "IngestItemProjectMismatchProblem",
         "type": "object"
@@ -17175,12 +16808,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17196,7 +16825,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "IngestTokenUnclaimedProblem",
         "type": "object"
@@ -17282,12 +16912,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17303,7 +16929,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "InvalidHarnessesProblem",
         "type": "object"
@@ -17345,12 +16972,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17367,6 +16990,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "code"
         ],
         "title": "InvariantsInProgressProblem",
@@ -17401,12 +17025,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17422,7 +17042,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "InvitationAlreadyResolvedProblem",
         "type": "object"
@@ -17501,12 +17122,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17522,7 +17139,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "InvitationNotFoundProblem",
         "type": "object"
@@ -17727,44 +17345,21 @@
         "title": "LandingFactsPage",
         "type": "object"
       },
-      "LandingOrderConflictDetail": {
-        "properties": {
-          "code": {
-            "const": "landing_order_conflict",
-            "default": "landing_order_conflict",
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "LandingOrderConflictDetail",
-        "type": "object"
-      },
       "LandingOrderConflictProblem": {
         "additionalProperties": true,
         "description": "Concurrent landing-order writes kept changing the order.",
         "properties": {
           "detail": {
-            "$ref": "#/components/schemas/LandingOrderConflictDetail"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17780,7 +17375,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LandingOrderConflictProblem",
         "type": "object"
@@ -17887,12 +17483,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17908,7 +17500,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LastAdminKeptProblem",
         "type": "object"
@@ -17926,12 +17519,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -17947,29 +17536,10 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LastHubAdminProblem",
-        "type": "object"
-      },
-      "LastTenantDetail": {
-        "properties": {
-          "code": {
-            "const": "last_tenant",
-            "default": "last_tenant",
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "LastTenantDetail",
         "type": "object"
       },
       "LastTenantProblem": {
@@ -17977,19 +17547,16 @@
         "description": "The hub's only open tenant cannot be deleted.",
         "properties": {
           "detail": {
-            "$ref": "#/components/schemas/LastTenantDetail"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18005,7 +17572,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LastTenantProblem",
         "type": "object"
@@ -18023,12 +17591,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18044,7 +17608,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LeaseOwnershipProblem",
         "type": "object"
@@ -18111,12 +17676,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18132,7 +17693,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LoginDisabledProblem",
         "type": "object"
@@ -18145,23 +17707,13 @@
             "title": "Detail",
             "type": "string"
           },
-          "error": {
-            "const": "login_failed",
-            "deprecated": true,
-            "title": "Error",
-            "type": "string"
-          },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18178,7 +17730,7 @@
           "title",
           "detail",
           "instance",
-          "error"
+          "status"
         ],
         "title": "LoginFailedProblem",
         "type": "object"
@@ -18196,12 +17748,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18217,7 +17765,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LoginProviderUnknownProblem",
         "type": "object"
@@ -18235,12 +17784,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18256,7 +17801,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "LoginThrottledProblem",
         "type": "object"
@@ -18274,12 +17820,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18295,7 +17837,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "MachineCredentialForbiddenProblem",
         "type": "object"
@@ -18313,12 +17856,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18334,7 +17873,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "MalformedCursorProblem",
         "type": "object"
@@ -18478,12 +18018,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18499,7 +18035,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "MemberNotFoundProblem",
         "type": "object"
@@ -18606,12 +18143,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18627,7 +18160,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "MembershipChangeRefusedProblem",
         "type": "object"
@@ -18665,12 +18199,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -18686,7 +18216,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "MigrationTargetIsCurrentPinProblem",
         "type": "object"
@@ -19145,12 +18676,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19166,7 +18693,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NoAnsweredProposalProblem",
         "type": "object"
@@ -19184,12 +18712,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19205,7 +18729,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NoCurrentNodeProblem",
         "type": "object"
@@ -19223,12 +18748,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19244,7 +18765,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NoRunContextProblem",
         "type": "object"
@@ -19270,12 +18792,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19292,6 +18810,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "dependent_chunk_id",
           "prerequisite_chunk_id"
         ],
@@ -19576,12 +19095,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19597,7 +19112,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NodeNotOnGraphProblem",
         "type": "object"
@@ -19615,12 +19131,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19636,7 +19148,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NodeStepNotFoundProblem",
         "type": "object"
@@ -19654,12 +19167,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19675,7 +19184,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NotADecisionChoiceProblem",
         "type": "object"
@@ -19693,12 +19203,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -19714,7 +19220,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "NotInListProblem",
         "type": "object"
@@ -19983,12 +19490,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20004,7 +19507,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "PermissionRequiredProblem",
         "type": "object"
@@ -20022,12 +19526,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20043,7 +19543,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "PinnedGraphMissingProblem",
         "type": "object"
@@ -20061,12 +19562,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20082,7 +19579,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "PlacementBoundsReversedProblem",
         "type": "object"
@@ -20100,12 +19598,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20121,7 +19615,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "PlacementGapNotAdjacentProblem",
         "type": "object"
@@ -20240,12 +19735,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20262,6 +19753,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "chunk_id"
         ],
         "title": "PrerequisiteIsEphemeralView",
@@ -20526,12 +20018,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20547,7 +20035,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ProjectLinkNotFoundProblem",
         "type": "object"
@@ -20565,12 +20054,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20586,7 +20071,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ProjectNotFoundProblem",
         "type": "object"
@@ -20698,22 +20184,26 @@
       },
       "ProjectRequiredProblem": {
         "additionalProperties": true,
-        "description": "A project must be selected; its released detail includes the choices.",
+        "description": "A project must be selected.",
         "properties": {
           "detail": {
-            "$ref": "#/components/schemas/ProjectRequiredBody"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20729,7 +20219,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "projects"
         ],
         "title": "ProjectRequiredProblem",
         "type": "object"
@@ -20747,12 +20239,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20768,7 +20256,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ProjectSlugTakenProblem",
         "type": "object"
@@ -20897,12 +20386,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -20923,6 +20408,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "won",
           "question_id",
           "answer",
@@ -21122,12 +20608,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -21143,7 +20625,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "QuestionClosedProblem",
         "type": "object"
@@ -21161,12 +20644,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -21182,7 +20661,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "QuestionNotFoundProblem",
         "type": "object"
@@ -21398,12 +20878,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -21419,7 +20895,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "QuestionWriteFencedProblem",
         "type": "object"
@@ -21746,12 +21223,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -21767,7 +21240,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ReDeriveScopeRefusedProblem",
         "type": "object"
@@ -21925,13 +21399,8 @@
       },
       "ReleaseProblem": {
         "additionalProperties": true,
-        "description": "A release refusal with its released discriminator fields.",
+        "description": "A release refusal with its reason.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -21942,16 +21411,11 @@
           },
           "reason": {
             "$ref": "#/components/schemas/ReleaseRefusalReason",
-            "deprecated": true,
             "x-blizzard-open": true
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -21968,7 +21432,7 @@
           "title",
           "detail",
           "instance",
-          "chunk_id",
+          "status",
           "reason"
         ],
         "title": "ReleaseProblem",
@@ -22064,12 +21528,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -22085,7 +21545,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RepositoryCoordinateTakenProblem",
         "type": "object"
@@ -22368,12 +21829,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -22389,7 +21846,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RepositoryNotFoundProblem",
         "type": "object"
@@ -22524,12 +21982,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -22545,7 +21999,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RepositorySlugTakenProblem",
         "type": "object"
@@ -22837,12 +22292,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -22858,7 +22309,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RestartGraphPinChangedProblem",
         "type": "object"
@@ -23006,12 +22458,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23027,7 +22475,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RevisionConflictProblem",
         "type": "object"
@@ -23071,12 +22520,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23092,7 +22537,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RoleNotAssignableProblem",
         "type": "object"
@@ -23185,30 +22631,19 @@
       },
       "RouteClaimConflictProblem": {
         "additionalProperties": true,
-        "description": "A lost claim race; status is deliberately absent.",
-        "not": {
-          "required": [
-            "status"
-          ]
-        },
+        "description": "A lost claim race.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
-            "type": "string"
-          },
-          "held_by_runner_id": {
-            "deprecated": true,
-            "title": "Held By Runner Id",
             "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23221,30 +22656,19 @@
           }
         },
         "required": [
-          "chunk_id",
-          "held_by_runner_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "RouteClaimConflictProblem",
         "type": "object"
       },
       "RouteClaimDependencyProblem": {
         "additionalProperties": true,
-        "description": "An unmet prerequisite; status is deliberately absent.",
-        "not": {
-          "required": [
-            "status"
-          ]
-        },
+        "description": "An unmet prerequisite.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -23253,10 +22677,9 @@
             "title": "Instance",
             "type": "string"
           },
-          "prerequisite_chunk_id": {
-            "deprecated": true,
-            "title": "Prerequisite Chunk Id",
-            "type": "string"
+          "status": {
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23269,37 +22692,21 @@
           }
         },
         "required": [
-          "chunk_id",
-          "prerequisite_chunk_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "RouteClaimDependencyProblem",
         "type": "object"
       },
       "RouteClaimIncompatibleProblem": {
         "additionalProperties": true,
-        "description": "A runner unable to execute a claim; status is deliberately absent.",
-        "not": {
-          "required": [
-            "status"
-          ]
-        },
+        "description": "A runner unable to execute a claim.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
-            "type": "string"
-          },
-          "incompatible_runner_id": {
-            "deprecated": true,
-            "title": "Incompatible Runner Id",
             "type": "string"
           },
           "instance": {
@@ -23308,9 +22715,11 @@
           },
           "reason": {
             "$ref": "#/components/schemas/ClaimDenialReason",
-            "default": "capability",
-            "deprecated": true,
             "x-blizzard-open": true
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23323,24 +22732,22 @@
           }
         },
         "required": [
-          "chunk_id",
-          "incompatible_runner_id",
-          "detail",
-          "reason",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status",
+          "reason"
         ],
         "title": "RouteClaimIncompatibleProblem",
         "type": "object"
       },
       "RouteClaimNotReadyProblem": {
         "additionalProperties": true,
-        "description": "A claim denied for now, retaining the released chunk-status string.",
+        "description": "A claim denied for now.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
+          "chunk_status": {
+            "title": "Chunk Status",
             "type": "string"
           },
           "detail": {
@@ -23352,9 +22759,8 @@
             "type": "string"
           },
           "status": {
-            "deprecated": true,
             "title": "Status",
-            "type": "string"
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23367,12 +22773,12 @@
           }
         },
         "required": [
-          "chunk_id",
-          "status",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status",
+          "chunk_status"
         ],
         "title": "RouteClaimNotReadyProblem",
         "type": "object"
@@ -23381,11 +22787,6 @@
         "additionalProperties": true,
         "description": "A runner barred from claiming.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
-            "type": "string"
-          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -23394,18 +22795,9 @@
             "title": "Instance",
             "type": "string"
           },
-          "runner_id": {
-            "deprecated": true,
-            "title": "Runner Id",
-            "type": "string"
-          },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23418,12 +22810,11 @@
           }
         },
         "required": [
-          "chunk_id",
-          "runner_id",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status"
         ],
         "title": "RouteClaimPausedProblem",
         "type": "object"
@@ -23471,11 +22862,10 @@
       },
       "RouteClaimTerminalProblem": {
         "additionalProperties": true,
-        "description": "A claim denial whose legacy status is a chunk status, not HTTP status.",
+        "description": "A claim denial for a terminal chunk.",
         "properties": {
-          "chunk_id": {
-            "deprecated": true,
-            "title": "Chunk Id",
+          "chunk_status": {
+            "title": "Chunk Status",
             "type": "string"
           },
           "detail": {
@@ -23487,9 +22877,8 @@
             "type": "string"
           },
           "status": {
-            "deprecated": true,
             "title": "Status",
-            "type": "string"
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23502,12 +22891,12 @@
           }
         },
         "required": [
-          "chunk_id",
-          "status",
-          "detail",
           "type",
           "title",
-          "instance"
+          "detail",
+          "instance",
+          "status",
+          "chunk_status"
         ],
         "title": "RouteClaimTerminalProblem",
         "type": "object"
@@ -23525,12 +22914,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23546,7 +22931,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RouteNotFoundProblem",
         "type": "object"
@@ -23564,12 +22950,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23585,7 +22967,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RouteNotHeldProblem",
         "type": "object"
@@ -23603,12 +22986,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23624,7 +23003,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RouteTerminalProblem",
         "type": "object"
@@ -23830,12 +23210,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -23851,7 +23227,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RoutineDefinitionInvalidProblem",
         "type": "object"
@@ -24070,12 +23447,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -24091,7 +23464,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RoutineNotFoundProblem",
         "type": "object"
@@ -24109,12 +23483,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -24130,7 +23500,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RoutineNotRunnableProblem",
         "type": "object"
@@ -24289,12 +23660,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -24310,7 +23677,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RoutineScopeNotRelatedProblem",
         "type": "object"
@@ -24662,12 +24030,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -24683,7 +24047,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunNotFoundProblem",
         "type": "object"
@@ -24869,12 +24234,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -24890,7 +24251,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerAlreadyHostedProblem",
         "type": "object"
@@ -25109,12 +24471,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25130,7 +24488,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerCredentialForbiddenProblem",
         "type": "object"
@@ -25349,12 +24708,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25370,7 +24725,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerHoldsRoutesProblem",
         "type": "object"
@@ -25406,12 +24762,8 @@
             "title": "Runner Id"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25428,6 +24780,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "reason",
           "runner_id"
         ],
@@ -25499,12 +24852,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25520,7 +24869,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerLifecycleConflictProblem",
         "type": "object"
@@ -25544,12 +24894,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25565,7 +24911,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerNotEnrolledProblem",
         "type": "object"
@@ -25583,12 +24930,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25604,7 +24947,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerNotFoundProblem",
         "type": "object"
@@ -25622,12 +24966,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25643,7 +24983,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerNotRegisteredProblem",
         "type": "object"
@@ -25661,12 +25002,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25682,7 +25019,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerNotRetiredProblem",
         "type": "object"
@@ -25700,12 +25038,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -25721,7 +25055,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerOwnershipProblem",
         "type": "object"
@@ -26386,12 +25721,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -26407,7 +25738,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerReinstateInterruptedProblem",
         "type": "object"
@@ -26425,12 +25757,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -26446,7 +25774,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerRetireInterruptedProblem",
         "type": "object"
@@ -26498,12 +25827,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -26519,7 +25844,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "RunnerRetiredProblem",
         "type": "object"
@@ -26609,12 +25935,8 @@
             "title": "Runner Version"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -26631,6 +25953,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "reason",
           "runner_version",
           "hub_version",
@@ -26960,12 +26283,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -26981,7 +26300,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ScopeNotFoundProblem",
         "type": "object"
@@ -26999,12 +26319,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27020,7 +26336,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "ScopeSlugInvalidProblem",
         "type": "object"
@@ -27161,12 +26478,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27182,7 +26495,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SecretAlreadyExistsProblem",
         "type": "object"
@@ -27208,16 +26522,16 @@
         "title": "SecretCreateRequest",
         "type": "object"
       },
-      "SecretInUseDetail": {
+      "SecretInUseProblem": {
+        "additionalProperties": true,
+        "description": "Active records still reference the secret.",
         "properties": {
-          "code": {
-            "const": "secret_in_use",
-            "default": "secret_in_use",
-            "title": "Code",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
-          "message": {
-            "title": "Message",
+          "instance": {
+            "title": "Instance",
             "type": "string"
           },
           "referrers": {
@@ -27226,34 +26540,10 @@
             },
             "title": "Referrers",
             "type": "array"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "referrers"
-        ],
-        "title": "SecretInUseDetail",
-        "type": "object"
-      },
-      "SecretInUseProblem": {
-        "additionalProperties": true,
-        "description": "Active records still reference the secret.",
-        "properties": {
-          "detail": {
-            "$ref": "#/components/schemas/SecretInUseDetail"
-          },
-          "instance": {
-            "title": "Instance",
-            "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27269,7 +26559,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "referrers"
         ],
         "title": "SecretInUseProblem",
         "type": "object"
@@ -27287,12 +26579,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27308,7 +26596,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SecretNameInvalidProblem",
         "type": "object"
@@ -27326,12 +26615,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27347,7 +26632,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SecretNotFoundProblem",
         "type": "object"
@@ -27381,12 +26667,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27402,7 +26684,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SecretRetiredProblem",
         "type": "object"
@@ -27420,12 +26703,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27441,7 +26720,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SecretValueBlankProblem",
         "type": "object"
@@ -27526,12 +26806,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27547,7 +26823,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SelfAnchoredMoveProblem",
         "type": "object"
@@ -27655,12 +26932,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27677,6 +26950,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "code",
           "errors"
         ],
@@ -27709,12 +26983,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27731,6 +27001,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "code",
           "errors"
         ],
@@ -27782,12 +27053,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -27804,6 +27071,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "code",
           "errors"
         ],
@@ -28066,12 +27334,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28087,7 +27351,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SpendInstantInvalidProblem",
         "type": "object"
@@ -28100,23 +27365,13 @@
             "title": "Detail",
             "type": "string"
           },
-          "error": {
-            "const": "sso_refused",
-            "deprecated": true,
-            "title": "Error",
-            "type": "string"
-          },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28133,7 +27388,7 @@
           "title",
           "detail",
           "instance",
-          "error"
+          "status"
         ],
         "title": "SsoRefusedProblem",
         "type": "object"
@@ -28151,12 +27406,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28172,7 +27423,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SubmissionNotFoundProblem",
         "type": "object"
@@ -28538,12 +27790,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28559,7 +27807,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SweepNotFoundProblem",
         "type": "object"
@@ -28622,12 +27871,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28643,7 +27888,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SweepServesNoTenantProblem",
         "type": "object"
@@ -28661,12 +27907,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28682,7 +27924,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "SystemArtifactNotFoundProblem",
         "type": "object"
@@ -28719,12 +27962,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28740,7 +27979,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TargetGraphRetiredProblem",
         "type": "object"
@@ -28786,12 +28026,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28807,7 +28043,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TenantCredentialMismatchProblem",
         "type": "object"
@@ -28825,12 +28062,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28846,7 +28079,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TenantDeletedProblem",
         "type": "object"
@@ -28937,12 +28171,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28958,7 +28188,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TenantNameRefusedProblem",
         "type": "object"
@@ -28968,7 +28199,6 @@
         "description": "A nonexistent or inaccessible tenant, indistinguishable on the wire.",
         "properties": {
           "detail": {
-            "const": "no such tenant",
             "title": "Detail",
             "type": "string"
           },
@@ -28977,12 +28207,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -28998,7 +28224,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TenantNotFoundProblem",
         "type": "object"
@@ -29020,44 +28247,21 @@
         "title": "TenantRenameRequest",
         "type": "object"
       },
-      "TenantRequiredDetail": {
-        "description": "The released object carried in the tenant-selection refusal's detail.",
-        "properties": {
-          "code": {
-            "const": "tenant_required",
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "TenantRequiredDetail",
-        "type": "object"
-      },
       "TenantRequiredProblem": {
         "additionalProperties": true,
         "description": "The request must select one of several tenants.",
         "properties": {
           "detail": {
-            "$ref": "#/components/schemas/TenantRequiredDetail"
+            "title": "Detail",
+            "type": "string"
           },
           "instance": {
             "title": "Instance",
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -29073,7 +28277,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TenantRequiredProblem",
         "type": "object"
@@ -29259,12 +28464,8 @@
             "type": "integer"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "steps": {
             "title": "Steps",
@@ -29285,6 +28486,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "steps",
           "spans",
           "batches",
@@ -29367,12 +28569,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -29388,7 +28586,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TraceReplayUnavailableProblem",
         "type": "object"
@@ -29406,12 +28605,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -29427,7 +28622,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TraceReplayWindowRefusedProblem",
         "type": "object"
@@ -29817,12 +29013,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -29838,7 +29030,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "TranscriptSegmentNotFoundProblem",
         "type": "object"
@@ -30414,10 +29607,14 @@
         "description": "A query names a project the tenant does not hold.",
         "properties": {
           "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
             "items": {
               "$ref": "#/components/schemas/UnknownProjectDetail"
             },
-            "title": "Detail",
+            "title": "Errors",
             "type": "array"
           },
           "instance": {
@@ -30425,12 +29622,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30446,7 +29639,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "errors"
         ],
         "title": "UnknownProjectProblem",
         "type": "object"
@@ -30464,12 +29659,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30485,7 +29676,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "UnknownRoleProblem",
         "type": "object"
@@ -30503,12 +29695,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30524,7 +29712,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "UnknownServedProjectProblem",
         "type": "object"
@@ -30562,10 +29751,14 @@
         "description": "A query names a work source the tenant does not hold.",
         "properties": {
           "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
             "items": {
               "$ref": "#/components/schemas/UnknownWorkSourceDetail"
             },
-            "title": "Detail",
+            "title": "Errors",
             "type": "array"
           },
           "instance": {
@@ -30573,12 +29766,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30594,7 +29783,9 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status",
+          "errors"
         ],
         "title": "UnknownWorkSourceProblem",
         "type": "object"
@@ -30775,12 +29966,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30796,7 +29983,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "UrgencyIconNotFoundProblem",
         "type": "object"
@@ -30841,12 +30029,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30863,6 +30047,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "slug",
           "open_chunks"
         ],
@@ -30886,12 +30071,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30908,6 +30089,7 @@
           "title",
           "detail",
           "instance",
+          "status",
           "slug"
         ],
         "title": "UrgencyIsDefaultProblem",
@@ -30926,12 +30108,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -30947,7 +30125,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "UrgencyNotFoundProblem",
         "type": "object"
@@ -31400,12 +30579,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -31421,7 +30596,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "UserNotFoundProblem",
         "type": "object"
@@ -31996,12 +31172,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32017,7 +31189,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkItemFieldBlankProblem",
         "type": "object"
@@ -32035,12 +31208,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32056,7 +31225,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkItemHeldByDependentsProblem",
         "type": "object"
@@ -32074,12 +31244,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32095,7 +31261,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkItemHeldByLiveChunkProblem",
         "type": "object"
@@ -32113,12 +31280,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32134,7 +31297,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkItemNotEditableProblem",
         "type": "object"
@@ -32152,12 +31316,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32173,7 +31333,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkItemNotFoundProblem",
         "type": "object"
@@ -32574,12 +31735,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32595,7 +31752,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkSourceLocatorTakenProblem",
         "type": "object"
@@ -32613,12 +31771,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32634,7 +31788,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkSourceNoEditorProblem",
         "type": "object"
@@ -32652,12 +31807,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32673,7 +31824,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkSourceNotFoundProblem",
         "type": "object"
@@ -32776,12 +31928,8 @@
             "type": "string"
           },
           "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Status"
+            "title": "Status",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -32797,7 +31945,8 @@
           "type",
           "title",
           "detail",
-          "instance"
+          "instance",
+          "status"
         ],
         "title": "WorkSourceSlugTakenProblem",
         "type": "object"
@@ -33038,7 +32187,7 @@
   },
   "info": {
     "title": "blizzard-hub",
-    "version": "0.5.0"
+    "version": "0.6.0.dev0"
   },
   "openapi": "3.1.0",
   "paths": {

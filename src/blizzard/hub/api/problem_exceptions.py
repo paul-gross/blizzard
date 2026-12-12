@@ -14,11 +14,11 @@ from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from blizzard.hub.api.problem_rendering import declared_problem_response
-from blizzard.wire.problem import CommonProblemMembers
+from blizzard.wire.problem import ProblemDetails
 
 
 class ProblemFactory(Protocol):
-    def __call__(self, *, instance: str) -> CommonProblemMembers[Any, Any]: ...
+    def __call__(self, *, instance: str) -> ProblemDetails[Any]: ...
 
 
 class ProblemHTTPException(HTTPException):

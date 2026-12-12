@@ -1,7 +1,7 @@
 """The release — the holding runner's own mid-graph giving back of a chunk's route.
 
 ``POST /api/fleet/chunks/{chunk_id}/release`` answers ``200`` with the ``route_released`` row's id,
-``409`` with :class:`ReleaseRefusal`, ``403`` when the caller does not hold the chunk's route or
+``409`` with :class:`ReleaseProblem`, ``403`` when the caller does not hold the chunk's route or
 presents a route token that does not match it, and ``404`` for a chunk the tenant does not hold."""
 
 from __future__ import annotations
@@ -68,19 +68,10 @@ class ReleaseResponse(WireModel):
     released_id: int
 
 
-class ReleaseRefusal(WireModel):
-    """The ``409`` body: the chunk's state refuses the release."""
+class ReleaseProblem(ProblemDetails[Literal["urn:blizzard:problem:release-refusal"]]):
+    """A release refusal with its reason."""
 
-    chunk_id: str
     reason: Annotated[ReleaseRefusalReason | Unrecognized, OPEN]
-    detail: str
-
-
-class ReleaseProblem(ReleaseRefusal, ProblemDetails[Literal["urn:blizzard:problem:release-refusal"]]):
-    """A release refusal with its released discriminator fields."""
-
-    chunk_id: str = Field(deprecated=True)
-    reason: Annotated[ReleaseRefusalReason | Unrecognized, OPEN] = Field(deprecated=True)
 
 
 RELEASE_REFUSAL: Final = "urn:blizzard:problem:release-refusal"

@@ -60,7 +60,8 @@ def test_a_claim_through_a_workspace_the_host_has_not_reported_is_refused_until_
     assert refused.status_code == 409, refused.text
     assert _recorded(world, "second") == before  # no route, no minted token, no epoch
     assert refused.json()["reason"] == "binding"
-    assert refused.json()["incompatible_runner_id"] == world.runner_id
+    assert refused.json()["type"] == "urn:blizzard:problem:claim-incompatible"
+    assert "claimed workspace" in refused.json()["detail"]
     assert _route(world, "second") is None
     assert world.hub.client.get(f"/api/chunks/{world.chunks['second']}").json()["status"] == "ready"
 

@@ -96,6 +96,11 @@ describe('FORGE_REFUSALS through readRefusal', () => {
     expect(readRefusal(error, FORGE_REFUSALS)).toEqual({ ok: false, fields: { apiBase: 'not a URL' }, form: null });
   });
 
+  it('lands a typed configuration diagnostic on the API base', () => {
+    const error = { type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid configuration.', errors: [{ loc: ['body', 'api_base'], msg: 'not a URL' }] };
+    expect(readRefusal(error, FORGE_REFUSALS)).toEqual({ ok: false, fields: { apiBase: 'not a URL' }, form: null });
+  });
+
   it('lands slug-taken on the slug and origin-taken on the API base', () => {
     expect(readRefusal({ type: 'urn:blizzard:problem:forge-slug-taken', detail: 'taken' }, FORGE_REFUSALS))
       .toEqual({ ok: false, fields: { slug: 'taken' }, form: null });

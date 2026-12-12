@@ -80,4 +80,4 @@ export function daemonEnv(extra: Record<string, string> = {}, configHome?: strin
 }
 
 /** A version a test runner reports at registration: a line inside the hub's window, whose floor refuses an unversioned runner. */
-export const RUNNER_VERSION = '0.5.0';
+export const RUNNER_VERSION = '0.6.0';

@@ -5,6 +5,29 @@ breaking: true
 breaks:
   - the --by option of the blizzard hub verbs, except blizzard hub finding supersede --by
   - the by, answered_by and resolved_by actor fields on hub requests
+  - "hub chunk delete --by"
+  - "hub chunk depend --by"
+  - "hub chunk done --by"
+  - "hub chunk pause --by"
+  - "hub chunk release-dependency --by"
+  - "hub chunk restart --by"
+  - "hub chunk resume --by"
+  - "hub chunk stop --by"
+  - "hub decision resolve --by"
+  - "hub question answer --by"
+  - "hub routine enable --by"
+  - "hub routine retire --by"
+  - "hub runner pause --by"
+  - "hub runner reinstate --by"
+  - "hub runner resume --by"
+  - "hub runner retire --by"
+  - "hub runner revoke-token --by"
+  - "hub runner-host adopt --by"
+  - "hub runner-host release --by"
+  - "hub runner-host retire --by"
+  - "hub runner-host revoke-token --by"
+  - "hub scope enable --by"
+  - "hub scope retire --by"
 retires: deprecate-request-actor-fields
 upgrade-guide: request-actor-fields-removed
 ---

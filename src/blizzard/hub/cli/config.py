@@ -94,12 +94,15 @@ def _refusal(reading: ProblemReading) -> str:
     """The hub's refusal, each entry of an invalid document located by its path inside the document
     (``work_sources.1.provider: …``)."""
     if reading.type == CONFIG_DOCUMENT_INVALID:
+        errors = reading.members.get("errors", reading.detail)
         lines: list[str] = []
-        for entry in cast(list[ValidationEntry], reading.detail):
-            where = ".".join(str(part) for part in entry.get("loc", [])[1:])
-            at = f" (line {entry.get('line')}, column {entry['column']})" if entry.get("line") is not None else ""
-            lines.append(f"{where}: {entry['msg']}{at}" if where else f"{entry['msg']}{at}")
-        return "; ".join(lines)
+        if isinstance(errors, list):
+            for entry in cast(list[ValidationEntry], errors):
+                where = ".".join(str(part) for part in entry.get("loc", [])[1:])
+                at = f" (line {entry.get('line')}, column {entry['column']})" if entry.get("line") is not None else ""
+                lines.append(f"{where}: {entry['msg']}{at}" if where else f"{entry['msg']}{at}")
+        if lines:
+            return "; ".join(lines)
     return reading.message or str(reading.type)
 
 

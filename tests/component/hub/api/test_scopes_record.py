@@ -57,7 +57,8 @@ def test_null_and_an_unknown_field_are_refused(hub: HubHarness) -> None:
     refused = hub.client.patch("/api/scopes/blizzard", json={"description": None})
 
     assert refused.status_code == 422
-    assert refused.json()["detail"][0]["loc"] == ["body", "description"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "description"]
     assert hub.client.patch("/api/scopes/blizzard", json={"slug": "x"}).status_code == 422
 
 
@@ -111,7 +112,7 @@ def test_a_call_needing_a_project_in_a_tenant_of_two_is_refused_with_the_project
 
     for refused in (created, read):
         assert refused.status_code == 422, refused.text
-        detail = refused.json()["detail"]
-        assert detail["code"] == "project_required"
+        detail = refused.json()
+        assert detail["type"] == "urn:blizzard:problem:project-required"
         assert {(p["project_id"], p["slug"]) for p in detail["projects"]} == {(default, "default"), (second, "second")}
     assert [scope["slug"] for scope in hub.client.get("/api/scopes").json()] == ["blizzard"]

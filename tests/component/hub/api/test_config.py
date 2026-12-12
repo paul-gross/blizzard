@@ -203,7 +203,7 @@ def test_the_create_422s_name_the_offending_field(hub: HubHarness) -> None:
     for overrides, field in cases:
         resp = hub.client.post("/api/work-sources", json={**_DEMO, **overrides})
         assert resp.status_code == 422, (overrides, resp.text)
-        assert resp.json()["detail"][0]["loc"][-1] == field, overrides
+        assert resp.json()["errors"][0]["loc"][-1] == field, overrides
     assert hub.client.post("/api/work-sources", json={**_DEMO, "bogus": 1}).status_code == 422
     assert _changes(hub, record_kind="work_source") == []
 
@@ -217,7 +217,7 @@ def test_a_retired_credential_is_a_422_on_create_and_on_enable(hub: HubHarness) 
     assert _create(hub, slug="other", locator="acme/other").status_code == 422
     enabled = hub.client.post("/api/work-sources/demo/enable")
     assert enabled.status_code == 422
-    assert enabled.json()["detail"][0]["loc"][-1] == "credential"
+    assert enabled.json()["errors"][0]["loc"][-1] == "credential"
     # A retired record keeps naming the credential it named, retired or not.
     assert hub.client.patch("/api/work-sources/demo", json={"annotate": False}).status_code == 200
 
@@ -304,11 +304,11 @@ def test_patch_is_sparse_and_tells_absent_from_null(hub: HubHarness) -> None:
     ):
         resp = hub.client.patch("/api/work-sources/demo", json=body)
         assert resp.status_code == 422, body
-        assert resp.json()["detail"][0]["loc"][-1] == field
+        assert resp.json()["errors"][0]["loc"][-1] == field
     for body, field in (({"slug": None}, "slug"), ({"slug": "hub"}, "slug"), ({"name": None}, "name")):
         resp = hub.client.patch("/api/work-sources/demo", json=body)
         assert resp.status_code == 422, body
-        assert resp.json()["detail"][0]["loc"][-1] == field
+        assert resp.json()["errors"][0]["loc"][-1] == field
     assert hub.client.patch("/api/work-sources/nope", json={}).status_code == 404
     assert hub.client.get("/api/work-sources/demo").json()["revision"] == 2
 
@@ -370,7 +370,7 @@ def test_a_referenced_secret_cannot_be_retired_and_shows_its_references(hub: Hub
     assert hub.client.get("/api/secrets").json()[0]["references"] == shown["references"]
     refused = hub.client.post("/api/secrets/gh/retire")
     assert refused.status_code == 409
-    assert "work_source demo" in refused.json()["detail"]["message"]
+    assert "work_source demo" in refused.json()["detail"]
     assert hub.client.get("/api/secrets/gh").json()["retired"] is False
     hub.client.post("/api/work-sources/demo/retire")
     assert [ref["kind"] for ref in hub.client.get("/api/secrets/gh").json()["references"]] == ["credential"] * 2
@@ -595,7 +595,7 @@ def test_the_repository_create_422s_name_the_offending_field(hub: HubHarness) ->
     for overrides, field in cases:
         resp = hub.client.post("/api/repositories", json={**_REPO, **overrides})
         assert resp.status_code == 422, (overrides, resp.text)
-        assert resp.json()["detail"][0]["loc"][-1] == field, overrides
+        assert resp.json()["errors"][0]["loc"][-1] == field, overrides
     assert hub.client.post("/api/repositories", json={**_REPO, "bogus": 1}).status_code == 422
     assert _changes(hub, record_kind="repository") == []
 
@@ -645,7 +645,7 @@ def test_a_repository_patch_is_sparse_and_refuses_every_null(hub: HubHarness) ->
     for field in ("forge_api_url", "owner", "repo", "base_branch", "credential", "secret_name"):
         resp = hub.client.patch("/api/repositories/blizzard", json={field: None})
         assert resp.status_code == 422, field
-        assert resp.json()["detail"][0]["loc"][-1] == field
+        assert resp.json()["errors"][0]["loc"][-1] == field
     assert hub.client.patch("/api/repositories/blizzard", json={"slug": "Not A Slug"}).status_code == 422
     assert hub.client.patch("/api/repositories/blizzard", json={"slug": None}).status_code == 422
     assert hub.client.patch("/api/repositories/blizzard", json={"name": None}).status_code == 422
@@ -675,7 +675,7 @@ def test_repository_retire_and_enable_move_the_revision_and_guard_the_secret(hub
     ]
     refused = hub.client.post("/api/secrets/gh/retire")
     assert refused.status_code == 409
-    assert "repository blizzard" in refused.json()["detail"]["message"]
+    assert "repository blizzard" in refused.json()["detail"]
 
     retired = hub.client.post("/api/repositories/blizzard/retire").json()
     assert (retired["revision"], retired["retired"]) == (2, True)
@@ -686,7 +686,7 @@ def test_repository_retire_and_enable_move_the_revision_and_guard_the_secret(hub
     assert hub.client.post("/api/secrets/gh/retire").status_code == 200
     enabled = hub.client.post("/api/repositories/blizzard/enable")
     assert enabled.status_code == 422
-    assert enabled.json()["detail"][0]["loc"][-1] == "credential"
+    assert enabled.json()["errors"][0]["loc"][-1] == "credential"
     assert [c["op"] for c in _changes(hub, record_kind="repository")] == ["retire", "create"]
 
 
@@ -882,15 +882,15 @@ def test_refusals_carry_their_status_and_entry_and_leave_the_store_unchanged(hub
     before = _changes(hub)
     missing = _apply_json(hub, {"version": 3, "secrets": ["nope"], "work_sources": [_DEMO]})
     assert missing.status_code == 422
-    assert missing.json()["detail"][0]["loc"] == ["body", "secrets", 0]
+    assert missing.json()["errors"][0]["loc"] == ["body", "secrets", 0]
 
     unknown = _apply_json(hub, {"version": 3, "work_sources": [{**_DEMO, "credential": "nope"}]})
     assert unknown.status_code == 422
-    assert unknown.json()["detail"][0]["loc"] == ["body", "work_sources", 0, "credential"]
+    assert unknown.json()["errors"][0]["loc"] == ["body", "work_sources", 0, "credential"]
 
     unnamed = _apply_json(hub, {"version": 3, "work_sources": [{k: v for k, v in _DEMO.items() if k != "credential"}]})
     assert unnamed.status_code == 422
-    assert unnamed.json()["detail"][0]["loc"] == ["body", "work_sources", 0, "credential"]
+    assert unnamed.json()["errors"][0]["loc"] == ["body", "work_sources", 0, "credential"]
 
     for section, entry, field in (
         ("work_sources", _DEMO, "secret"),
@@ -898,7 +898,7 @@ def test_refusals_carry_their_status_and_entry_and_leave_the_store_unchanged(hub
     ):
         for sent in ({**entry, field: "gh"}, {k: v for k, v in {**entry, field: "gh"}.items() if k != "credential"}):
             old = _apply_json(hub, {"version": 3, section: [sent]})
-            detail = old.json()["detail"][0]
+            detail = old.json()["errors"][0]
             assert (old.status_code, detail["type"], detail["loc"]) == (
                 422,
                 "field_moved_to_credential",
@@ -907,14 +907,14 @@ def test_refusals_carry_their_status_and_entry_and_leave_the_store_unchanged(hub
             assert "`credential`" in detail["msg"]
 
     invalid = _apply_json(hub, {"version": 3, "work_sources": [_DEMO, {**_DEMO, "slug": "b", "provider": "x"}]})
-    assert invalid.json()["detail"][0]["loc"] == ["body", "work_sources", 1, "provider"]
+    assert invalid.json()["errors"][0]["loc"] == ["body", "work_sources", 1, "provider"]
 
     shape = _apply_json(hub, {"version": 4})
     assert shape.status_code == 422
-    assert shape.json()["detail"][0]["loc"] == ["body", "version"]
+    assert shape.json()["errors"][0]["loc"] == ["body", "version"]
 
     twice = _apply_json(hub, {"version": 3, "work_sources": [_DEMO, _DEMO]})
-    assert twice.status_code == 422 and twice.json()["detail"][0]["loc"][:3] == ["body", "work_sources", 1]
+    assert twice.status_code == 422 and twice.json()["errors"][0]["loc"][:3] == ["body", "work_sources", 1]
 
     clash = _apply_json(hub, {"version": 3, "work_sources": [_DEMO, {**_DEMO, "slug": "other"}]})
     spec = app_spec(hub.client)
@@ -923,11 +923,11 @@ def test_refusals_carry_their_status_and_entry_and_leave_the_store_unchanged(hub
 
     built_in = _apply_json(hub, {"version": 3, "work_sources": [{**_DEMO, "slug": "hub"}]})
     assert built_in.status_code == 422
-    assert built_in.json()["detail"][0]["loc"] == ["body", "work_sources", 0, "slug"]
+    assert built_in.json()["errors"][0]["loc"] == ["body", "work_sources", 0, "slug"]
 
     unslugged = _apply_json(hub, {"version": 3, "work_sources": [{k: v for k, v in _DEMO.items() if k != "slug"}]})
     assert unslugged.status_code == 422
-    assert unslugged.json()["detail"][0]["loc"] == ["body", "work_sources", 0, "slug"]
+    assert unslugged.json()["errors"][0]["loc"] == ["body", "work_sources", 0, "slug"]
     assert _changes(hub) == before
     assert hub.client.get("/api/work-sources/demo").status_code == 404
 
@@ -937,7 +937,7 @@ def test_a_malformed_body_is_422_and_an_unknown_media_type_is_415(hub: HubHarnes
     broken = hub.client.post("/api/config/apply", content=b"a: [", headers={"Content-Type": _YAML})
     assert declared_refusal_mismatches(spec, broken, "post", _APPLY, 422, ConfigDocumentInvalidProblem) == []
     assert broken.json()["type"] == CONFIG_DOCUMENT_INVALID
-    assert broken.json()["detail"][0]["line"] is not None
+    assert broken.json()["errors"][0]["line"] is not None
     plain = hub.client.post("/api/config/apply", content=b"version: 1", headers={"Content-Type": "text/plain"})
     assert declared_refusal_mismatches(spec, plain, "post", _APPLY, 415, ConfigMediaTypeUnsupportedProblem) == []
     assert (plain.json()["type"], plain.json()["detail"]) == (
@@ -1156,7 +1156,7 @@ def test_a_routine_entry_without_a_slug_is_refused_at_its_slug_and_writes_nothin
         refused = _apply_json(hub, document, dry_run=dry_run)
 
         assert refused.status_code == 422, refused.text
-        assert refused.json()["detail"][0]["loc"] == ["body", "routines", 1, "slug"]
+        assert refused.json()["errors"][0]["loc"] == ["body", "routines", 1, "slug"]
     assert hub.client.get("/api/routines", params={"include_retired": "true"}).json() == []
 
     assert _rows(_apply_json(hub, {"version": 3, "scopes": [_SCOPE_ENTRY], "routines": [valid]}))
@@ -1167,20 +1167,20 @@ def test_garden_refusals_are_located_at_their_entry_and_leave_the_store_unchange
     before = _changes(hub)
     unknown_default = _apply_json(hub, {"version": 3, "routines": [_ROUTINE_ENTRY]})
     assert unknown_default.status_code == 422
-    assert unknown_default.json()["detail"][0]["loc"] == ["body", "routines", 0, "default_scope_slug"]
+    assert unknown_default.json()["errors"][0]["loc"] == ["body", "routines", 0, "default_scope_slug"]
 
     unknown_linked = _apply_json(hub, {"version": 3, "scopes": [_SCOPE_ENTRY], "routines": [_ROUTINE_ENTRY]})
-    assert unknown_linked.json()["detail"][0]["loc"] == ["body", "routines", 0, "scopes"]
+    assert unknown_linked.json()["errors"][0]["loc"] == ["body", "routines", 0, "scopes"]
 
     no_graph = _apply_json(hub, {**_GARDEN, "routines": [{**_ROUTINE_ENTRY, "graph_name": "missing"}]})
     assert no_graph.status_code == 422
-    assert no_graph.json()["detail"][0]["loc"] == ["body", "routines", 0, "graph_name"]
+    assert no_graph.json()["errors"][0]["loc"] == ["body", "routines", 0, "graph_name"]
 
     bad_slug = _apply_json(hub, {"version": 3, "scopes": [_SCOPE_ENTRY, {"slug": "Not A Slug"}]})
-    assert bad_slug.json()["detail"][0]["loc"] == ["body", "scopes", 1, "slug"]
+    assert bad_slug.json()["errors"][0]["loc"] == ["body", "scopes", 1, "slug"]
 
     twice = _apply_json(hub, {"version": 3, "scopes": [_SCOPE_ENTRY, _SCOPE_ENTRY]})
-    assert twice.json()["detail"][0]["loc"][:3] == ["body", "scopes", 1]
+    assert twice.json()["errors"][0]["loc"][:3] == ["body", "scopes", 1]
 
     assert _changes(hub) == before
     assert hub.client.get("/api/scopes/core").status_code == 404

@@ -150,7 +150,8 @@ deliberate edit to the dictionary.
 
 A hub accepts runners of any line from the window's `floor` up to its own, at any patch, and never requires a runner
 newer than itself; the hub is upgraded first and its runners after it. The `floor` is declared in
-[`src/blizzard/wire/window.toml`](../src/blizzard/wire/window.toml).
+[`src/blizzard/wire/window.toml`](../src/blizzard/wire/window.toml). Before 1.0, a CLI is supported only with a hub of
+the same minor; upgrade the CLI with the hub.
 
 Before 1.0, the `floor` rises only in the change that removes surface a released minor deprecated, to the line that
 deprecated it, so the window spans every minor since the last removal. From 1.0, a runner works against any hub of its
@@ -164,8 +165,9 @@ other runners carry on, and retries registration on its tick; its panel's host p
 ([`docs/remote-runner.md`](./remote-runner.md)); a hub whose own line is below `floor` refuses to start. What is checked
 is every committed surface document against every supported release: `blizzard:compat` (`bzh:released-surface-additive`)
 fails a pull request or a push that breaks one unless the break is one the window admits, or one a recorded allowance
-admits because that release line's consumers survive it ([`contracts/compat/README.md`](../contracts/compat/README.md)),
-and `release.yml` runs it again at a tag. [`docs/ci.md`](./ci.md) owns where each run happens.
+admits because that release line's supported consumers survive it
+([`contracts/compat/README.md`](../contracts/compat/README.md)), and `release.yml` runs it again at a tag.
+[`docs/ci.md`](./ci.md) owns where each run happens.
 
 A vocabulary field a response carries is open: a client reads a value outside the vocabulary it knows as unrecognized
 and carries the raw string on, instead of failing. A response field is declared closed only where acting without knowing
@@ -202,17 +204,12 @@ authoritative registry. Operation response declarations and the OpenAPI document
 return. Clients dispatch on `type`, not prose or legacy field presence; an unknown present type is an unexpected
 refusal, not a reason to guess a known outcome.
 
-Each problem carries `type`, `title`, `detail` and `instance`. Ordinarily `detail` is a string and `status`, when
-present, is a numeric HTTP status. HTTP status is authoritative. For compatibility, terminal and not-ready claim
-refusals instead carry a required string `status` describing the chunk; claim race, dependency and incompatible refusals
-omit `status` entirely, not even `null`. Tenant-required, project-required and flag-off refusals retain an object-valued
-`detail`, and unknown-project refusals (an unheld `?project=`, as on `GET /api/fleet/queue/peek`) a list-valued,
-validation-shaped one. Other refusals keep the structured `detail` they released: lists for `config-document-invalid`,
-`unknown-work-source` and `config-field-invalid`; objects for `landing-order-conflict`, `last-tenant`, the `forge-*`
-refusals and `secret-in-use`. These exceptions mean the bodies are not strictly RFC 9457 compliant. Other released
-fields and their meanings remain in the response, including nullable fields. Unknown-tenant bootstrap retains the string
-`detail` the `tenant-not-found` problem names in [`src/blizzard/wire/tenant.py`](../src/blizzard/wire/tenant.py).
-Authentication and throttling responses preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
+Hub problems carry `type`, `title`, string `detail`, `instance` and numeric HTTP `status`. HTTP status is authoritative.
+Structured validation information moves to the `errors` extension, and other structured diagnostics use named
+extensions. Terminal and not-ready claims name the chunk's state `chunk_status`. For a registered 0.5 runner, the claim
+endpoint retains the legacy claim refusal shapes, including string chunk `status` or absent `status` where those runners
+expect them. This seam preserves the runner skew window; it is not the shape for other clients. Authentication and
+throttling responses preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
 
 A runner's local API refuses with the same registered `urn:blizzard:problem:<refusal-name>` types: opening and ending a
 takeover, requeueing a chunk, clearing a usage-limit floor, starting a selftest, replaying traces, reading a transcript
@@ -221,12 +218,10 @@ segment, stepping a pass, checking the host's invariants, and a route held behin
 `detail` of `slug` and `message`, and a failed trace replay keeps `leases`, `spans` and `batches`. The runner verbs
 dispatch on `type`; a refusal with no type, or one a verb does not know, is shown in the runner's own words.
 
-Domain `422` refusals use problem media with a string detail, except the project-required and unknown-project refusals
-above; FastAPI request-validation `422` responses remain distinct, sanitized validation bodies, not problems. The legacy
-fields and the runner's absent-`type` old-hub fallback are deprecated in the `runner-refusal-problem-details` change
-note, with removal targeted for `0.6`. Only an absent `type` invokes that fallback; retiring it or removing legacy
-fields is a separate compatibility-judged change, not a skew-window floor raise here. Current problem details and
-diagnostic information are not scheduled for deletion.
+Domain `422` refusals use problem media with a string detail; FastAPI request-validation `422` responses remain
+distinct, sanitized validation bodies, not problems. The deprecated legacy claim refusal fields and the runner's
+absent-`type` old-hub fallback are retired, apart from the 0.5 runner claim seam above. The CLI retains its separate
+older-daemon refusal fallbacks.
 
 ## What a tag publishes
 
@@ -254,6 +249,11 @@ can point to that same commit: [`scripts/check-version-tag.sh`](../scripts/check
 suffix when checking against `pyproject.toml`, while the release wheel stamps the full tag version. On `master`, dev
 wheels and images target the *next* minor as `X.(Y+1).0.dev<run>+g<sha>`; while the window sets `opening = "X"`, they
 target the open major as `X.0.0.dev<run>+g<sha>`.
+
+An editable source install reports the explicit `_EDITABLE_VERSION` in `src/blizzard/__init__.py` instead of the
+distribution metadata's last-cut version. After cutting a release branch, advance the marker on `master` to the next
+train; the release branch keeps its own train. This affects source installs only: a wheel always reports its stamped
+distribution version. The marker is independent of the compatibility window's floor.
 
 Release notes are assembled from the tag's `changes/<X.Y.Z>/` notes and the Conventional Commits since the previous tag
 by [`blizzard-change-notes render`](../changes/README.md#cutting-and-rendering). A line-opening release leads with

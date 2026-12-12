@@ -117,10 +117,8 @@ def declare_dependency(
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except DependentNotEditable as exc:
-        # Its ``status`` member is the released chunk status, so the HTTP status is named here.
         return problem_response(
             problems.dependent_not_editable_problem(exc.chunk_id, exc.status, instance=http_request.url.path),
-            status_code=status.HTTP_409_CONFLICT,
         )
     except DependencyWouldCloseCycle as exc:
         raise ProblemHTTPException(

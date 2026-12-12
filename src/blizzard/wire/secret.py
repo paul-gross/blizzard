@@ -10,7 +10,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, SecretStr
 
 from blizzard.wire.base import WireModel
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.record_referrer import RecordReferrer
 
 
@@ -94,10 +94,10 @@ class SecretInUseDetail(WireModel):
     referrers: list[RecordReferrer]
 
 
-class SecretInUseProblem(CommonProblemMembers[Literal["urn:blizzard:problem:secret-in-use"], SecretInUseDetail]):
+class SecretInUseProblem(ProblemDetails[Literal["urn:blizzard:problem:secret-in-use"]]):
     """Active records still reference the secret."""
 
-    status: int | None = None
+    referrers: list[RecordReferrer]
 
 
 SECRET_PROBLEM_TYPES: frozenset[str] = frozenset(

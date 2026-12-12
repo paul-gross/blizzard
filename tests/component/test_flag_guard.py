@@ -19,10 +19,11 @@ from blizzard.runner.api.wiring import bind_runner
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, runner_prefix
-from blizzard.wire.flags import FLAG_OFF, FlagOff
+from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem, HubFlagOffProblem
 from tests.support.config_inputs import create_hub_app, create_runner_app
 from tests.support.flag_guard import REGISTRY
 from tests.support.flag_guard import flags_for as _flags
+from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.runner_client import sole_runner_id
 
 
@@ -102,12 +103,7 @@ def _declared_path(app: FastAPI, path: str) -> str:
 
 
 def _declared_404(app: FastAPI) -> dict[str, Any]:
-    document = app.openapi()
-    held = document["paths"][_declared_path(app, "/api/held")]
-    (media,) = held["get"]["responses"]["404"]["content"].values()
-    schema = media["schema"]
-    response = document["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]]
-    return document["components"]["schemas"][response["properties"]["detail"]["$ref"].rsplit("/", 1)[-1]]
+    return app.openapi()["paths"][_declared_path(app, "/api/held")]["get"]["responses"]["404"]
 
 
 @pytest.mark.parametrize(("build", "side", "flag"), [(_hub, "hub", "hub-thing"), (_runner, "runner", "runner-thing")])
@@ -121,10 +117,14 @@ def test_a_held_route_is_declared_answers_404_with_the_flag_while_off_and_answer
     assert served.status_code == 404
     assert served.headers["content-type"] == "application/problem+json"
     assert served.json()["type"] == FLAG_OFF
-    body = served.json()["detail"]
-    assert body == FlagOff.of(flag).model_dump()
-    assert set(body) == set(declared["properties"])
-    assert FlagOff.model_validate(body).flag == flag
+    model = HubFlagOffProblem if side == "hub" else FlagOffProblem
+    assert declared_refusal_mismatches(off.openapi(), served, "get", _declared_path(off, "/api/held"), 404, model) == []
+    body = served.json()
+    if side == "hub":
+        assert body["flag"] == flag
+        assert body["detail"] == FlagOff.of(flag).message
+    else:
+        assert body["detail"] == FlagOff.of(flag).model_dump()
 
     held_on = build(_flags(side, **{flag: True}))
     on = TestClient(held_on).get(_path(held_on, "/api/held"))

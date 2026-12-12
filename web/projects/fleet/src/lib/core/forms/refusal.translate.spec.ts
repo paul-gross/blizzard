@@ -15,6 +15,15 @@ const MAP: RefusalMap<Draft> = {
 };
 
 describe('readRefusal', () => {
+  it('reads typed diagnostic extensions and leaves unrelated extensions alone', () => {
+    const errors = [{ loc: ['body', 'name'], msg: 'required' }];
+    expect(readRefusal({ type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid.', errors }, MAP))
+      .toEqual({ ok: false, fields: { name: 'required' }, form: null });
+    expect(readRefusal({ type: 'urn:other', detail: 'Other.', errors }, MAP))
+      .toEqual({ ok: false, fields: {}, form: 'Other.' });
+    expect(readRefusal({ type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid.', errors: [{}] }, MAP))
+      .toEqual({ ok: false, fields: {}, form: 'Invalid.' });
+  });
   it('maps nested and dotted paths to a field', () => {
     for (const loc of [['body', 'schedule', 'cron'], ['body', 'schedule.cron']]) {
       expect(readRefusal({ detail: [{ loc, msg: 'bad cron' }] }, MAP)).toEqual({

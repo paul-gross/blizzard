@@ -54,14 +54,15 @@ def test_closed_tenant_race_is_a_host_refusal(tmp_path: Path) -> None:
     assert refusal.detail == "no such tenant"
 
 
-def test_legacy_untyped_404_remains_a_host_refusal() -> None:
+def test_legacy_untyped_404_is_an_unexpected_hub_failure() -> None:
     def respond(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(404, json={"detail": "no such tenant"})
 
-    with httpx2.Client(transport=httpx2.MockTransport(respond), base_url="http://hub") as transport:
-        refusal = HttpHostHubClient(transport, token="host-token").record()
-    assert isinstance(refusal, HostRefused)
-    assert refusal.reason == HostRefusalReason.NOT_FOUND
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond), base_url="http://hub") as transport,
+        pytest.raises(HubClientError),
+    ):
+        HttpHostHubClient(transport, token="host-token").record()
 
 
 def test_host_client_does_not_treat_an_unrelated_typed_404_as_missing() -> None:

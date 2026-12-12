@@ -8,7 +8,7 @@ from typing import Final, Literal, Self
 from pydantic import BaseModel
 
 from blizzard.wire.base import WireModel
-from blizzard.wire.problem import CommonProblemMembers
+from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
 
 
 class FlagsResponse(BaseModel):
@@ -43,6 +43,12 @@ class FlagOffProblem(CommonProblemMembers[Literal["urn:blizzard:problem:flag-off
     carried, which a client before problem details reads."""
 
     status: int | None = None
+
+
+class HubFlagOffProblem(ProblemDetails[Literal["urn:blizzard:problem:flag-off"]]):
+    """A hub route is held behind a disabled flag."""
+
+    flag: str
 
 
 FLAG_OFF: Final = "urn:blizzard:problem:flag-off"

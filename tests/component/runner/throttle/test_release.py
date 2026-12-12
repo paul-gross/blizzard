@@ -31,6 +31,9 @@ from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, RunnerBrakes
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
 from blizzard.runner.throttle.usage_limits import FloorClear
+from blizzard.wire.chunk import CHUNK_NOT_FOUND
+from blizzard.wire.release import RELEASE_REFUSAL
+from blizzard.wire.route import ROUTE_NOT_HELD
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -62,7 +65,8 @@ def _http(status: int, seen: list[httpx2.Request] | None = None) -> HttpHubClien
     def handler(request: httpx2.Request) -> httpx2.Response:
         if seen is not None:
             seen.append(request)
-        body = {"chunk_id": "ch_1", "released_id": 7} if status == 200 else {"detail": "no"}
+        kinds = {409: RELEASE_REFUSAL, 403: ROUTE_NOT_HELD, 404: CHUNK_NOT_FOUND}
+        body = {"chunk_id": "ch_1", "released_id": 7} if status == 200 else {"type": kinds[status], "detail": "no"}
         return httpx2.Response(status, json=body)
 
     return HttpHubClient(httpx2.Client(base_url="http://hub.test", transport=httpx2.MockTransport(handler)))
@@ -246,7 +250,7 @@ def test_refused_release_unfences_step_when_floor_clears(status: int, monkeypatc
 
 @pytest.mark.parametrize("status", [404, 409, 403])
 def test_a_hub_answering_the_route_with_a_refusal_leaves_the_runner_holding(status: int) -> None:
-    """A hub that predates the route answers it ``404``: the runner keeps its environments and runs no completion."""
+    """A typed refusal leaves the runner holding its environments."""
     store, hub = make_store("sqlite://"), FakeHub()
     ctx = dataclasses.replace(_ctx(store, hub, _ON_DECLINE), hub=_http(status))
     _advanced_chunk(store, hub)

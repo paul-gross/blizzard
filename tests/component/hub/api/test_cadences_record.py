@@ -117,7 +117,11 @@ def test_a_create_that_cannot_mean_anything_is_422_naming_the_field(
     resp = _post(hub, {"slug": "evening", "spacing": "1d", **fields})
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"] == ["body", field]
+    if field == "anchor":
+        assert resp.json()["detail"][0]["loc"] == ["body", field]
+    else:
+        assert resp.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+        assert resp.json()["errors"][0]["loc"] == ["body", field]
     assert _changes(hub) == []
 
 
@@ -169,7 +173,7 @@ def test_a_patch_edits_only_its_fields_keeps_a_kept_chores_id_and_409s_on_a_stal
         declared_refusal_mismatches(spec, stale, "patch", "/api/cadences/{cadence_id}", 409, RevisionConflictProblem)
         == []
     )
-    assert stale.json()["type"] == REVISION_CONFLICT
+    assert stale.json().get("type") == REVISION_CONFLICT
 
 
 def test_a_create_or_edit_whose_chores_name_no_urgency_reads_urgencies_only_for_its_view(hub: HubHarness) -> None:
@@ -196,10 +200,12 @@ def test_a_patch_clears_a_field_with_null_and_refuses_a_null_name(hub: HubHarnes
 
     refused = hub.client.patch(url, json={"name": None})
     assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"][0]["loc"] == ["body", "name"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "name"]
     emptied = hub.client.patch(url, json={"schedule": None})
     assert emptied.status_code == 422, emptied.text
-    assert emptied.json()["detail"][0]["loc"] == ["body", "schedule"]
+    assert emptied.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert emptied.json()["errors"][0]["loc"] == ["body", "schedule"]
 
 
 def test_a_null_chores_is_422_on_chores_and_changes_nothing(hub: HubHarness) -> None:
@@ -209,7 +215,8 @@ def test_a_null_chores_is_422_on_chores_and_changes_nothing(hub: HubHarness) -> 
     refused = hub.client.patch(url, json={"chores": None})
 
     assert refused.status_code == 422, refused.text
-    assert [(d["loc"], d["msg"]) for d in refused.json()["detail"]] == [(["body", "chores"], "must not be null")]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    assert [(d["loc"], d["msg"]) for d in refused.json()["errors"]] == [(["body", "chores"], "must not be null")]
     reread = hub.client.get(url).json()
     assert (reread["revision"], reread["chores"]) == (created["revision"], created["chores"])
 
