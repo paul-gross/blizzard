@@ -108,7 +108,7 @@ class RunnerDaemon:
             except InvalidURL:
                 # Neither the URL nor the parse error is shown: an unparseable URL has no userinfo to cut out reliably.
                 raise click.ClickException(f"{verb}: the runner URL is not a valid URL") from None
-            return cls(verb, client, _printable(runner_url), runner)
+            return cls(verb, client, peer_address(runner_url), runner)
 
         if directory is None:
             raise ValueError("a runner daemon is reached by a directory or a URL, and neither was named")
@@ -190,7 +190,8 @@ class RunnerDaemon:
         return f"{words} ({reading.type})" if reading.type else words
 
     def refused(self, response: Response, reading: ProblemReading) -> click.ClickException:
-        """The one exit for a refusal a verb does not know by its ``type``."""
+        """A refusal a verb does not know by its ``type``, as an error led by the verb; a verb with its own lead-in
+        words one through ``refusal_words``."""
         return click.ClickException(f"{self.verb}: {self.refusal_words(response, reading)}")
 
     def decode_answer[T](self, response: Response, adapter: TypeAdapter[T]) -> tuple[Any, T]:
@@ -256,13 +257,6 @@ class RunnerDaemon:
                 raise click.ClickException(reading.message)
             raise self.refused(resp, reading)
         return resp
-
-
-def _printable(runner_url: str) -> str:
-    """``runner_url`` as a diagnostic names it: without credentials, whether or not it was written with a scheme."""
-    if "://" in runner_url:
-        return peer_address(runner_url)
-    return runner_url.rpartition("@")[2]
 
 
 def _named(items: list[HostRunnerView]) -> str:

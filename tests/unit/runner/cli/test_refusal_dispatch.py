@@ -1,5 +1,6 @@
-"""The runner verbs that dispatch a refusal on its problem ``type`` (unit tier): a typed refusal takes the verb's own
-wording, and an untyped body with the same status takes the one shared path — the runner's own message, exit 1."""
+"""How the runner verbs end a refusal or a failed connection (unit tier): a refusal a verb knows by its problem
+``type`` takes the verb's own wording and any other the shared one; no diagnostic shows a URL's credentials; and a
+takeover ended elsewhere keeps its session's exit code."""
 
 from __future__ import annotations
 
@@ -109,6 +110,13 @@ def test_a_refusal_of_a_raising_verb_shows_the_runners_reason_and_type(verb: str
     assert result.output == f"Error: {verb}: the runner's reason ({_UNKNOWN})\n"
 
 
+def test_settings_names_the_http_status_of_a_refusal_with_no_message() -> None:
+    result = _invoke(httpx2.Response(403), "settings", "get")
+
+    assert result.exit_code == 1, result.output
+    assert result.output == "Error: settings get: HTTP 403 Forbidden\n"
+
+
 def test_settings_shows_the_message_then_each_failing_setting_then_the_type() -> None:
     body = {**_body(_UNKNOWN), "errors": [{"key": "agents", "why": "too many"}]}
 
@@ -139,6 +147,24 @@ def test_an_unparseable_url_is_refused_without_any_of_it(url: str) -> None:
 
     assert result.exit_code == 1, result.output
     assert result.output == "Error: status: the runner URL is not a valid URL\n"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://user:12#sekret@runner.local:1",
+        "http://user:12?sekret@runner.local:1",
+        "http://sekret/en+9==@runner.local:1",
+    ],
+)
+def test_a_password_that_parses_as_the_host_is_not_printed_as_one(url: str) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused")
+
+    result = bind_transport(handler).runner.invoke(runner_group, ["status", "--runner-url", url])
+
+    assert result.exit_code == 1, result.output
+    assert result.output == "Error: status: could not reach the runner at http://runner.local:1 (refused)\n"
 
 
 def test_a_credentialed_url_authenticates_while_diagnostics_name_only_the_address() -> None:

@@ -1,6 +1,49 @@
 id: bzh:cli-refusal-body-confined
 snapshots:
   ? |
+    def answer(daemon, resp):
+        if daemon.refusal(resp) is not None:
+            raise click.ClickException(resp.json())
+  : labels:
+    - source: resp.json()
+      style: primary
+      start: 102
+      end: 113
+    - source: daemon.refusal(resp)
+      style: secondary
+      start: 33
+      end: 53
+    - source: daemon.refusal(resp)
+      style: secondary
+      start: 33
+      end: 53
+    - source: |-
+        if daemon.refusal(resp) is not None:
+                raise click.ClickException(resp.json())
+      style: secondary
+      start: 30
+      end: 114
+  ? |
+    def answer(daemon, resp):
+        if daemon.refusal(resp) is not None:
+            return resp.status_code
+  : labels:
+    - source: resp.status_code
+      style: primary
+      start: 82
+      end: 98
+    - source: daemon.refusal(resp)
+      style: secondary
+      start: 33
+      end: 53
+    - source: |-
+        def answer(daemon, resp):
+            if daemon.refusal(resp) is not None:
+                return resp.status_code
+      style: secondary
+      start: 0
+      end: 98
+  ? |
     def check(daemon):
         with daemon.client:
             resp = daemon.client.get("/invariants")

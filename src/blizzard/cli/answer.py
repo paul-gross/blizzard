@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlsplit
 
 import click
 from pydantic import TypeAdapter, ValidationError
@@ -13,15 +12,25 @@ from blizzard.cli.collaborators import Response
 
 
 def peer_address(where: str) -> str:
-    """The socket or URL origin identifying a daemon, without URL credentials or other secrets."""
-    if "://" not in where:
-        return where
-    parts = urlsplit(where)
-    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}"
+    """The socket or URL origin identifying a daemon, without URL credentials or other secrets.
+
+    A URL's host is what follows its last ``@``: a password written with an unencoded ``/``, ``?`` or ``#`` would
+    otherwise read as the host. Plain string handling, so a URL nothing can parse is still safe to name."""
+    scheme, separator, rest = where.partition("://")
+    if not separator:
+        return where if _is_socket_path(where) else where.rpartition("@")[2]
+    return f"{scheme.lower()}://{_AUTHORITY_END.split(rest.rpartition('@')[2], maxsplit=1)[0]}"
 
 
-#: The userinfo of a URL written anywhere inside a text: everything up to the last ``@`` before the path begins.
-_URL_USERINFO = re.compile(r"(?<=://)[^/?#\s]*@")
+def _is_socket_path(where: str) -> bool:
+    """Whether a ``where`` with no scheme is a socket path, whose ``@`` is part of a directory's name."""
+    return where.endswith(".sock") or (where.startswith(("/", "./", "../")) and not where.startswith("//"))
+
+
+_AUTHORITY_END = re.compile(r"[/?#]")
+
+#: The userinfo of a URL written anywhere inside a text: everything up to the last ``@`` of its unbroken run.
+_URL_USERINFO = re.compile(r"(?<=://)\S*@")
 
 
 def redact_credentials(text: str) -> str:

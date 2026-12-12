@@ -3,6 +3,5 @@ kind: changed
 surfaces: [cli]
 ---
 
-Refusals from `blizzard runner settings`, `add`, `retire`, the `workspace` and `subscription` verbs and `token set`
-share one wording: the message, failing settings, then problem type, with the HTTP status when the host gives no
-message.
+Every `blizzard runner` verb words a refusal it has no wording of its own for the same way: the runner's message, any
+failing settings, then the problem type, with the HTTP status when the runner gives no message.

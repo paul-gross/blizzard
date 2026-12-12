@@ -7,7 +7,8 @@ message: >-
   A refusal body is read only by blizzard.cli.refusal, the CLI trees' one problem-details adapter. A command asks
   `refusal_of(resp)` for the refusal's `type`, `message`, and `members`, and dispatches on the type
   (bzh:clients-read-problem-types) — it neither reads `detail` itself, nor re-reads the body with `resp.json()` inside a
-  `refusal_of` dispatch, nor reads the status code of a response it passed to `refusal_of`, nor compares the status code
+  `refusal_of` dispatch, nor reads the status code of a response it passed to `refusal_of` (or `daemon.refusal`,
+  which the same two clauses match), nor compares the status code
   of a runner-local send's answer.
 files:
   - src/blizzard/cli/**
@@ -29,13 +30,15 @@ rule:
               pattern: $BODY = $RESPONSE.json()
               stopBy: end
             stopBy: end
-    # The status code of a response the function also hands to the adapter.
+    # The status code of a response the function also hands to the adapter, itself or through the daemon.
     - all:
         - pattern: $R.status_code
         - inside:
             kind: function_definition
             has:
-              pattern: refusal_of($R)
+              any:
+                - pattern: refusal_of($R)
+                - pattern: daemon.refusal($R)
               stopBy: end
             stopBy: end
     # A comparison of the status code of a runner-local send's answer: the runner refuses with a problem type, so a
@@ -74,6 +77,8 @@ rule:
             has:
               field: condition
               has:
-                pattern: refusal_of($R)
+                any:
+                  - pattern: refusal_of($R)
+                  - pattern: daemon.refusal($R)
                 stopBy: end
             stopBy: end
