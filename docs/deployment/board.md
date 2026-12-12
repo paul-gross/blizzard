@@ -212,9 +212,9 @@ the scopes picked from a list. Each edit carries the revision the detail read, a
 read when its confirmation opened, so one made against a cadence someone else has since changed is refused and says so
 rather than overwriting it.
 
-A scope's detail edits its description, and retires and re-enables the scope, the same way: the edit carries the revision
-read when its dialog opened, and a retire or re-enable the revision read when its confirmation opened, so one made
-against a scope someone else has since changed is refused and says so rather than overwriting it.
+A scope's detail edits its description, and retires and re-enables the scope, the same way: the edit carries the
+revision read when its dialog opened, and a retire or re-enable the revision read when its confirmation opened, so one
+made against a scope someone else has since changed is refused and says so rather than overwriting it.
 
 A routine's detail shows its graph, linked, and its default urgency, and edits both in one dialog opened from **Edit**;
 it also retires and re-enables the routine. Each carries the revision the detail read when the edit or the confirmation
