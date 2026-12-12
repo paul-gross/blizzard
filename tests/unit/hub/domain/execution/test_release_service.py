@@ -293,3 +293,35 @@ def test_incomplete_release_does_not_override_other_human_holds(holding: str) ->
             local_workspace_ids=[],
         )
     assert repo.released == []
+
+
+@pytest.mark.parametrize("variant", ["active-dormant", "incomplete-binding"])
+@pytest.mark.parametrize("bad_token", [False, True])
+def test_recovery_overlap_refusal_writes_nothing(variant: str, bad_token: bool) -> None:
+    facts = replace(_FACTS, pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")])
+    service, repo, _ = _service(route=replace(_ROUTE, route_id="current"), facts=facts)
+    args: dict[str, Any] = {
+        "runner_id": "rn_1",
+        "epoch": 0,
+        "route_id": "old",
+        "workspace_id": "ws_1",
+        "environment_ids": ["env_1"],
+    }
+    with pytest.raises(ReleaseRefused) as refused:
+        if variant == "active-dormant":
+            service.release_active_dormant(_CHUNK, **args)
+        else:
+            service.release_incomplete_binding(
+                _CHUNK,
+                **args,
+                route_token="bad" if bad_token else _TOKEN,
+                local_environment_ids=[],
+                local_workspace_ids=[],
+            )
+    expected = (
+        ReleaseRefusalKind.NOT_HOLDER
+        if variant == "incomplete-binding" and bad_token
+        else ReleaseRefusalKind.NOT_RUNNING
+    )
+    assert refused.value.kind is expected
+    assert repo.released == []

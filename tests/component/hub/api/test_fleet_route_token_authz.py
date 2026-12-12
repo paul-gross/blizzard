@@ -428,7 +428,7 @@ def test_rekey_lost_route_race_returns_typed_refusal(
     chunk_id, _ = _ingest(hub)
     _claim(hub, chunk_id)
 
-    def refuse(*args: object) -> str:
+    def refuse(*args: object, runner_id: str) -> str:
         raise RekeyDeniedNotHolder(chunk_id=chunk_id, holder=holder)
 
     monkeypatch.setattr(hub.default_adapter(ClaimService), "rekey", refuse)
@@ -453,7 +453,7 @@ def test_rekey_terminal_refusal_is_typed(tmp_path: Path, monkeypatch: pytest.Mon
     chunk_id, _ = _ingest(hub)
     _claim(hub, chunk_id)
 
-    def refuse(*args: object) -> str:
+    def refuse(*args: object, runner_id: str) -> str:
         raise RekeyDeniedTerminal(chunk_id=chunk_id, status=ChunkStatus.DONE)
 
     monkeypatch.setattr(hub.default_adapter(ClaimService), "rekey", refuse)

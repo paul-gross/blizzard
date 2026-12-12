@@ -236,9 +236,17 @@ def refuse_unadmitted_binding(
         )
 
 
-def refuse_rekey(route: Route, facts: ChunkFacts) -> None:
+def refuse_rekey(
+    route: Route | None, facts: ChunkFacts, *, chunk_id: str, runner_id: str, expected_route_id: str | None = None
+) -> None:
     """Refuse rotating ``route``'s token once its chunk has ended (:class:`RekeyDeniedTerminal`):
     a route left on a stopped or done chunk confers no tenure, so no token is minted for it."""
+    if (
+        route is None
+        or route.runner_id != runner_id
+        or (expected_route_id is not None and route.route_id != expected_route_id)
+    ):
+        raise RekeyDeniedNotHolder(chunk_id=chunk_id, holder=None if route is None else route.runner_id)
     status = facts.status()
     if not verb_legal_from(ChunkVerb.REKEY_ROUTE_TOKEN, status):
         raise RekeyDeniedTerminal(chunk_id=route.chunk_id, status=status)
@@ -490,26 +498,22 @@ class ClaimService:
         )
         return ClaimResult(route=route, envelope=envelope, route_token=route_token, route_id=route_id)
 
-    def rekey(self, route: Route, *, expected_route_id: str | None = None) -> str:
+    def rekey(self, route: Route, *, runner_id: str, expected_route_id: str | None = None) -> str:
         """Rotate a live route's capability token — the lost-plaintext recovery: a claim whose route-token
         response was never read back has no other way to learn it. Appends a new ``route_token_minted`` fact
         (``bzh:facts-not-status``), newest-fact-wins, re-run idempotent. The holder and the ended-chunk guards
         are re-read under the chunk-row lock (``bzh:store-exclusive-write``): :class:`RekeyDeniedNotHolder` when
-        the route moved off ``route``'s runner since the caller read it, :func:`refuse_rekey` for an ended chunk."""
-        self._retired.refuse_if_retired(route.runner_id, action="route-token rekey")
+        the current route is not held by the caller, :func:`refuse_rekey` for an ended chunk."""
+        self._retired.refuse_if_retired(runner_id, action="route-token rekey")
         with self._transactions.begin() as unit:
             transaction = unit.lock_chunks([route.chunk_id])
             current = self._route.route_of(route.chunk_id, transaction=transaction)
-            if (
-                current is None
-                or current.runner_id != route.runner_id
-                or (expected_route_id is not None and current.route_id != expected_route_id)
-            ):
-                raise RekeyDeniedNotHolder(
-                    chunk_id=route.chunk_id, holder=None if current is None else current.runner_id
-                )
             refuse_rekey(
-                current, ChunkFacts.or_default(self._facts.load_facts(route.chunk_id, transaction=transaction))
+                current,
+                ChunkFacts.or_default(self._facts.load_facts(route.chunk_id, transaction=transaction)),
+                chunk_id=route.chunk_id,
+                runner_id=runner_id,
+                expected_route_id=expected_route_id,
             )
             route_token = secrets.token_urlsafe(_ROUTE_TOKEN_BYTES)
             self._route.record_route_token(

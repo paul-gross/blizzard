@@ -1,16 +1,12 @@
-"""Chunk release — the holding runner's own mid-graph giving back of its route.
-
-Behaves as detach does in everything but who asks: one ``route.released`` fact, recording the
-cause and the caller's reason, so the chunk re-derives ``ready`` at its current node
-(``bzh:facts-not-status``). The refusals guard only who holds the chunk at which epoch; none
-judges whether letting go is wise, and the reason is recorded, never read."""
+"""Chunk release — see ``blizzard-context:/domain/execution/recovery.md`` §Release."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 
-from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb, RouteReleaseCause
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
@@ -40,16 +36,58 @@ class ReleaseRefused(Exception):
         self.kind = kind
 
 
-def refuse_release(route: Route | None, facts: ChunkFacts, *, runner_id: str, epoch: int) -> ReleaseRefusalKind | None:
-    """Why ``runner_id`` may not release ``route`` at ``epoch``, or ``None`` when it may: it
-    still holds the route, :attr:`ChunkVerb.RELEASE` is legal from the derived status, and
-    ``epoch`` is the chunk's latest."""
+@domain_model
+@dataclass(frozen=True)
+class ObservedBinding:
+    """A recovery caller's observed route and unordered environment binding."""
+
+    route_id: str
+    workspace_id: str
+    environment_ids: frozenset[str]
+
+    def matches(self, route: Route) -> bool:
+        return (
+            self.route_id == route.route_id
+            and self.workspace_id == route.workspace_id
+            and self.environment_ids == frozenset(route.environment_ids)
+        )
+
+
+def refuse_release(
+    route: Route | None,
+    facts: ChunkFacts,
+    *,
+    runner_id: str,
+    epoch: int,
+    verb: ChunkVerb = ChunkVerb.RELEASE,
+    expected_route_id: str | None = None,
+    observed_binding: ObservedBinding | None = None,
+    local_environment_ids: frozenset[str] = frozenset(),
+    local_workspace_ids: frozenset[str | None] = frozenset(),
+) -> ReleaseRefusalKind | None:
+    """Decide release against loaded facts, in holder, eligibility, epoch, binding order."""
     status = facts.status()
-    if not releasable_by(route, status, runner_id=runner_id):
+    recovery = verb != ChunkVerb.RELEASE
+    if (
+        route is None
+        or route.runner_id != runner_id
+        or (not recovery and not releasable_by(route, status, runner_id=runner_id))
+    ):
         return ReleaseRefusalKind.NOT_HOLDER
-    if not facts.admits(ChunkVerb.RELEASE):
+    if not facts.admits(verb) or (
+        recovery and (facts.open_pause() is not None or facts.current_visit_decision() is not None)
+    ):
         return ReleaseRefusalKind.NOT_RUNNING
     if epoch != (facts.latest_epoch() or 0):
+        return ReleaseRefusalKind.STALE
+    if expected_route_id is not None and route.route_id != expected_route_id:
+        return ReleaseRefusalKind.STALE
+    if observed_binding is not None and not observed_binding.matches(route):
+        return ReleaseRefusalKind.STALE
+    route_workspace_ids: frozenset[str | None] = frozenset([route.workspace_id])
+    if verb == ChunkVerb.RELEASE_INCOMPLETE_BINDING and (
+        frozenset(route.environment_ids) == local_environment_ids and local_workspace_ids == route_workspace_ids
+    ):
         return ReleaseRefusalKind.STALE
     return None
 
@@ -98,11 +136,13 @@ class ReleaseService:
             ).rejection(mode=route_token_mode)
             if token_rejection is not None:
                 raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.NOT_HOLDER, token_rejection)
-            refusal = refuse_release(route, facts, runner_id=runner_id, epoch=epoch)
+            refusal = refuse_release(
+                route, facts, runner_id=runner_id, epoch=epoch, expected_route_id=expected_route_id
+            )
             if refusal is not None:
+                if refusal is ReleaseRefusalKind.STALE and epoch == (facts.latest_epoch() or 0):
+                    raise ReleaseRefused(chunk.chunk_id, refusal, "route observation changed")
                 raise ReleaseRefused(chunk.chunk_id, refusal, f"release refused: {refusal}")
-            if expected_route_id is not None and (route is None or route.route_id != expected_route_id):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.STALE, "route observation changed")
             return self._route.record_route_released(
                 chunk.chunk_id,
                 at=self._clock.now(),
@@ -135,26 +175,29 @@ class ReleaseService:
                 submission_runner_id=runner_id,
                 route_runner_id=route.runner_id if route is not None else None,
             ).rejection(mode=ROUTE_TOKEN_ENFORCE)
-            if token_rejection is not None or route is None or route.runner_id != runner_id:
+            if token_rejection is not None:
                 raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.NOT_HOLDER, "route not held")
-            if epoch != (facts.latest_epoch() or 0):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.STALE, "stale epoch")
-            if (
-                facts.status() not in (ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN)
-                or facts.open_pause() is not None
-                or facts.current_visit_decision() is not None
-            ):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.NOT_RUNNING, "recovery refused")
-            if (
-                route.route_id != route_id
-                or route.workspace_id != workspace_id
-                or set(route.environment_ids) != set(environment_ids)
-                or (
-                    set(route.environment_ids) == set(local_environment_ids)
-                    and set(local_workspace_ids) == {route.workspace_id}
+            refusal = refuse_release(
+                route,
+                facts,
+                runner_id=runner_id,
+                epoch=epoch,
+                verb=ChunkVerb.RELEASE_INCOMPLETE_BINDING,
+                observed_binding=ObservedBinding(route_id, workspace_id, frozenset(environment_ids)),
+                local_environment_ids=frozenset(local_environment_ids),
+                local_workspace_ids=frozenset(local_workspace_ids),
+            )
+            if refusal is not None:
+                detail = (
+                    "route not held"
+                    if refusal is ReleaseRefusalKind.NOT_HOLDER
+                    else "recovery refused"
+                    if refusal is ReleaseRefusalKind.NOT_RUNNING
+                    else "stale epoch"
+                    if epoch != (facts.latest_epoch() or 0)
+                    else "binding observation changed"
                 )
-            ):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.STALE, "binding observation changed")
+                raise ReleaseRefused(chunk.chunk_id, refusal, detail)
             return self._route.record_route_released(
                 chunk.chunk_id,
                 at=self._clock.now(),
@@ -178,21 +221,21 @@ class ReleaseService:
             transaction = unit.lock_chunks([chunk.chunk_id])
             route = self._route.route_of(chunk.chunk_id, transaction=transaction)
             facts = ChunkFacts.or_default(self._facts.load_facts(chunk.chunk_id, transaction=transaction))
-            if route is None or route.runner_id != runner_id:
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.NOT_HOLDER, "route not held")
-            if (
-                epoch != (facts.latest_epoch() or 0)
-                or route.route_id != route_id
-                or route.workspace_id != workspace_id
-                or set(route.environment_ids) != set(environment_ids)
-            ):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.STALE, "binding observation changed")
-            if (
-                facts.status() != ChunkStatus.RUNNING
-                or facts.open_pause() is not None
-                or facts.current_visit_decision() is not None
-            ):
-                raise ReleaseRefused(chunk.chunk_id, ReleaseRefusalKind.NOT_RUNNING, "recovery refused")
+            refusal = refuse_release(
+                route,
+                facts,
+                runner_id=runner_id,
+                epoch=epoch,
+                verb=ChunkVerb.RELEASE_ACTIVE_DORMANT,
+                observed_binding=ObservedBinding(route_id, workspace_id, frozenset(environment_ids)),
+            )
+            if refusal is not None:
+                detail = {
+                    ReleaseRefusalKind.NOT_HOLDER: "route not held",
+                    ReleaseRefusalKind.NOT_RUNNING: "recovery refused",
+                    ReleaseRefusalKind.STALE: "binding observation changed",
+                }[refusal]
+                raise ReleaseRefused(chunk.chunk_id, refusal, detail)
             return self._route.record_route_released(
                 chunk.chunk_id,
                 at=self._clock.now(),

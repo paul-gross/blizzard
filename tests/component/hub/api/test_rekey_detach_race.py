@@ -71,7 +71,7 @@ def _token_facts(hub: Any, chunk_id: str) -> int:
 
 
 def _rekey_held_between_read_and_write(
-    hub: Any, chunk_id: str, monkeypatch: pytest.MonkeyPatch, interleave: Callable[[], object]
+    hub: Any, chunk_id: str, monkeypatch: pytest.MonkeyPatch, interleave: Callable[[], object], *, recovery: bool
 ) -> int:
     reached = threading.Event()
     release = threading.Event()
@@ -91,8 +91,11 @@ def _rekey_held_between_read_and_write(
     result: dict[str, int] = {}
 
     def _rekey() -> None:
+        path = f"/api/fleet/chunks/{chunk_id}/route-token"
+        if recovery:
+            path += f"/recovery?route_id={real_route_of(chunk_id).route_id}"
         resp = hub.client.post(
-            f"/api/fleet/chunks/{chunk_id}/route-token",
+            path,
             headers={"Authorization": f"Bearer {runner_token('runner-a')}"},
         )
         result["status"] = resp.status_code
@@ -108,23 +111,29 @@ def _rekey_held_between_read_and_write(
     return result["status"]
 
 
+@pytest.mark.parametrize("recovery", [False, True])
 def test_a_detach_between_the_rekeys_read_and_write_refuses_it_and_mints_no_token(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recovery: bool
 ) -> None:
     hub = build_hub(tmp_path)
     chunk_id = _claimed_chunk(hub)
     before = _token_facts(hub, chunk_id)
 
     status = _rekey_held_between_read_and_write(
-        hub, chunk_id, monkeypatch, lambda: hub.client.post(f"/api/chunks/{chunk_id}/detach").raise_for_status()
+        hub,
+        chunk_id,
+        monkeypatch,
+        lambda: hub.client.post(f"/api/chunks/{chunk_id}/detach").raise_for_status(),
+        recovery=recovery,
     )
 
     assert status == 404
     assert _token_facts(hub, chunk_id) == before
 
 
+@pytest.mark.parametrize("recovery", [False, True])
 def test_a_detach_and_reclaim_by_another_runner_refuses_the_former_holders_rekey(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recovery: bool
 ) -> None:
     hub = build_hub(tmp_path)
     chunk_id = _claimed_chunk(hub)
@@ -134,10 +143,27 @@ def test_a_detach_and_reclaim_by_another_runner_refuses_the_former_holders_rekey
         hub.client.post(f"/api/chunks/{chunk_id}/detach").raise_for_status()
         _claim(hub, chunk_id, "runner-b")
 
-    status = _rekey_held_between_read_and_write(hub, chunk_id, monkeypatch, _detach_and_reclaim)
+    status = _rekey_held_between_read_and_write(hub, chunk_id, monkeypatch, _detach_and_reclaim, recovery=recovery)
 
     assert status == 403
     assert _token_facts(hub, chunk_id) == before + 1
+
+
+@pytest.mark.parametrize(("recovery", "expected"), [(False, 200), (True, 403)])
+def test_same_runner_replacement_is_fenced_only_for_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recovery: bool, expected: int
+) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = _claimed_chunk(hub)
+    before = _token_facts(hub, chunk_id)
+
+    def replace_route() -> None:
+        hub.client.post(f"/api/chunks/{chunk_id}/detach").raise_for_status()
+        _claim(hub, chunk_id, "runner-a")
+
+    status = _rekey_held_between_read_and_write(hub, chunk_id, monkeypatch, replace_route, recovery=recovery)
+    assert status == expected
+    assert _token_facts(hub, chunk_id) == before + 1 + (not recovery)
 
 
 def test_a_sequential_rekey_of_a_held_chunk_mints_a_token(tmp_path: Path) -> None:

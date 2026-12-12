@@ -34,6 +34,7 @@ from blizzard.hub.domain.execution.claim import (
     ClaimDeniedUnregistered,
     ClaimDeniedVersionRefused,
     ClaimService,
+    RekeyDeniedNotHolder,
     RekeyDeniedTerminal,
     first_unmet_prerequisite,
     refuse_paused_runner,
@@ -174,14 +175,27 @@ _HELD = replace(_READY, routes_created=[RouteCreatedFact(created_at=_T0)])
 )
 def test_a_route_left_on_an_ended_chunk_is_not_rekeyed(facts: ChunkFacts, status: ChunkStatus) -> None:
     with pytest.raises(RekeyDeniedTerminal) as refused:
-        refuse_rekey(_route(), facts)
+        refuse_rekey(_route(), facts, chunk_id="chk_1", runner_id="runner-b")
     assert (refused.value.chunk_id, refused.value.status) == ("chk_1", status)
     assert str(refused.value) == f"chunk chk_1 is {status.value}, its route confers no tenure"
 
 
 def test_a_route_on_a_live_chunk_is_rekeyed() -> None:
     assert _HELD.status() is ChunkStatus.RUNNING
-    refuse_rekey(_route(), _HELD)
+    refuse_rekey(_route(), _HELD, chunk_id="chk_1", runner_id="runner-b")
+
+
+def test_rekey_judges_the_caller_not_the_observed_route_owner() -> None:
+    with pytest.raises(RekeyDeniedNotHolder) as refused:
+        refuse_rekey(_route("runner-b"), _HELD, chunk_id="chk_1", runner_id="runner-a")
+    assert refused.value.holder == "runner-b"
+
+
+def test_recovery_rekey_fences_a_replacement_route() -> None:
+    current = replace(_route("runner-a"), route_id="route-new")
+    with pytest.raises(RekeyDeniedNotHolder):
+        refuse_rekey(current, _HELD, chunk_id="chk_1", runner_id="runner-a", expected_route_id="route-old")
+    refuse_rekey(current, _HELD, chunk_id="chk_1", runner_id="runner-a")
 
 
 def test_a_held_route_is_a_lost_race_before_the_status_window() -> None:
