@@ -12,7 +12,6 @@ from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.cadence import CadenceDocument
-from blizzard.wire.forge import DEPRECATED_FIELD, OldFieldWarning
 from blizzard.wire.problem import ProblemDetails, ValidationEntry
 from blizzard.wire.routine import RoutineDocument
 from blizzard.wire.scope import ScopeDocument
