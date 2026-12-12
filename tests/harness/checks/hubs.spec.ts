@@ -19,7 +19,7 @@ test('a request that names no tenant is answered 409 tenant_required', async ({ 
   const hub = shared.coordinates();
   const answer = await new HubInternal(hub.url).probe('GET', '/api/chunks');
   expect(answer.status).toBe(409);
-  expect(answer.body).toMatchObject({ detail: { code: 'tenant_required' } });
+  expect(answer.body).toMatchObject({ type: 'urn:blizzard:problem:tenant-required' });
 });
 
 test('the common tenant is furnished: one work source, linked to the default project', async ({ hub: shared }) => {

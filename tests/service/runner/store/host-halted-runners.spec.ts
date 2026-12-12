@@ -82,13 +82,13 @@ test('test_a_host_with_a_token_reports_itself_and_records_its_identity', async (
   }
 });
 
-test('test_against_a_hub_with_no_hosts_both_runners_work_and_the_host_buffers_its_facts', async ({ mockHub, runnerHosts }) => {
+test('test_against_an_untyped_missing_host_plane_both_runners_work_and_the_host_buffers_its_facts', async ({ mockHub, runnerHosts }) => {
   const project = (await mockHub.seed.project({ slug: 'p-b', name: 'p-b' })).body.project_id;
   const host = await runnerHosts.create({ runnerStarted: false, runnerConfig: { runner: [{ name: 'runner-b', projects: [{ project: 'p-b', workspace: 'workspace-local' }] }] } });
   await mockHub.levers.arm('host_plane_absent');
   await host.restart();
   expect((await host.stepHost()).outcome).toBe('completed');
-  expect((await host.api.registration()).body.state).toBe('no_hosts');
+  expect((await host.api.registration()).body.state).toBe('unreachable');
   const chunk = { entry: 'build', nodes: { build: { executor: 'runner', prompt: "print('worked')\n", judgement_prompt: "verdict('pass', 'worked')\n", choices: [{ name: 'pass', to: 'done', description: 'worked' }] } } };
   const first = (await mockHub.seed.chunk(chunk)).body.chunk_id;
   await host.step('runner-local');

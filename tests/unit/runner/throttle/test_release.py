@@ -24,6 +24,9 @@ from blizzard.runner.throttle.release import (
     releases_usage_limited,
 )
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
+from blizzard.wire.chunk import CHUNK_NOT_FOUND
+from blizzard.wire.release import RELEASE_REFUSAL
+from blizzard.wire.route import ROUTE_NOT_HELD
 from tests.support.runner_fakes import (
     FakeHub,
     ReleaseCall,
@@ -145,7 +148,8 @@ def _http(status: int, seen: list[httpx2.Request] | None = None) -> HttpHubClien
     def handler(request: httpx2.Request) -> httpx2.Response:
         if seen is not None:
             seen.append(request)
-        body = {"chunk_id": "ch_1", "released_id": 7} if status == 200 else {"detail": "no"}
+        kinds = {409: RELEASE_REFUSAL, 403: ROUTE_NOT_HELD, 404: CHUNK_NOT_FOUND}
+        body = {"chunk_id": "ch_1", "released_id": 7} if status == 200 else {"type": kinds.get(status), "detail": "no"}
         return httpx2.Response(status, json=body)
 
     return HttpHubClient(httpx2.Client(base_url="http://hub.test", transport=httpx2.MockTransport(handler)))
@@ -164,6 +168,16 @@ def test_the_client_posts_the_release_and_reads_200_as_accepted() -> None:
 @pytest.mark.parametrize("status", [409, 403, 404])
 def test_the_client_reads_each_refusal_as_held(status: int) -> None:
     assert _http(status).release("ch_1", epoch=3, route_token=None, reason="throttled") is False
+
+
+@pytest.mark.parametrize("status", [403, 404, 409])
+def test_the_client_treats_an_untyped_refusal_as_a_failure(status: int) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json={"detail": "no"})
+
+    client = HttpHubClient(httpx2.Client(base_url="http://hub.test", transport=httpx2.MockTransport(handler)))
+    with pytest.raises(HubClientError):
+        client.release("ch_1", epoch=3, route_token=None, reason="throttled")
 
 
 def test_the_client_raises_on_a_hub_failure_and_a_transport_error() -> None:
