@@ -22,6 +22,7 @@ class Call(NamedTuple):
     status: int
     response: Any
     body: Any = None
+    if_match: str | None = None
 
 
 def check(
@@ -37,8 +38,10 @@ def check(
     if reference and "--reference" in sys.argv:
         programs.append([ROOT / ".venv/bin/blizzard", "hub"])
     requests: list[tuple[str, str, object, str | None, str | None]] = []
+    revisions: list[str | None] = []
     for program in programs:
         requests.clear()
+        revisions.clear()
 
         class Peer(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args: Any) -> None:
@@ -55,6 +58,7 @@ def check(
                         self.headers.get("Authorization"),
                     )
                 )
+                revisions.append(self.headers.get("If-Match"))
                 if len(requests) > len(script):
                     self.send_error(500)
                     return
@@ -94,6 +98,9 @@ def check(
                 thread.join()
             expected = [(c.method, c.path, c.body, "team", None) for c in script]
             assert requests == expected, (result, requests, expected)
+            for call, revision in zip(script, revisions, strict=True):
+                if call.if_match is not None:
+                    assert revision == call.if_match, (result, call, revision)
             expected_stdout = (
                 stdout
                 if len(program) == 1
@@ -499,8 +506,64 @@ def direct_work() -> None:
     )
 
 
+def project_checks() -> None:
+    local = {"slug": "test", "command": "old", "policy": "always"}
+    effective = dict(local, source="link", overrides=True)
+    collection = {"revision": 7, "local": [local], "effective": [effective]}
+    path = "/api/projects/alpha/repository-links/backend/checks"
+    for option in ("--repo", "--repository"):
+        base = "project check"
+        scope = f"{option} backend"
+        get = Call("GET", path, 200, collection)
+        check(f"{base} list alpha {scope}", get, stdout="checks  revision 7\ntest  always  link (override)  old\n")
+        check(f"{base} get alpha test {scope}", get, stdout="test  always  link (override)  old\n")
+        check(
+            f"{base} add alpha test --command new {scope}",
+            get,
+            Call("POST", path, 201, collection, {"slug": "test", "command": "new", "policy": "always"}, "7"),
+            stdout="check test added at revision 7\n",
+        )
+        check(
+            f"{base} edit alpha test --command new --if-match 7 {scope}",
+            get,
+            Call("PUT", f"{path}/test", 200, collection, {"slug": "test", "command": "new", "policy": "always"}, "7"),
+            stdout="check test edited at revision 7\n",
+        )
+        check(
+            f"{base} remove alpha test {scope}",
+            get,
+            Call("DELETE", f"{path}/test", 200, collection, if_match="7"),
+            stdout="check test removed at revision 7\n",
+        )
+        check(
+            f"{base} add alpha test --command new --if-match 7 {scope}",
+            Call("POST", path, 201, collection, {"slug": "test", "command": "new", "policy": "always"}, "7"),
+            stdout="check test added at revision 7\n",
+        )
+        check(
+            f"{base} remove alpha test --if-match 7 {scope}",
+            Call("DELETE", f"{path}/test", 200, collection, if_match="7"),
+            stdout="check test removed at revision 7\n",
+        )
+    check(
+        "project check edit alpha test --repo backend --command new --if-match 6",
+        Call("GET", path, 200, collection),
+        code=1,
+        stderr="Error: Expected revision 6, found 7. Reload the checks.\n",
+        reference=False,
+    )
+    check(
+        "project check edit alpha test --repo backend --command new --if-match 7",
+        Call("GET", path, 200, dict(collection, local=[])),
+        code=1,
+        stderr="Error: No local check named test. Use add to create a definition or override.\n",
+        reference=False,
+    )
+
+
 if __name__ == "__main__":
     queue()
     submit()
     registry()
     direct_work()
+    project_checks()

@@ -29,14 +29,41 @@ from tests.support.runner_fakes import (
     FakeHub,
     FakeProbe,
     FakeProvider,
+    SqlAlchemyRunnerStore,
     make_context,
     make_envelope,
     make_store,
+    runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def test_unspawned_release_does_not_free_another_holders_environment(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
+    other = SqlAlchemyRunnerStore(store.engine, runner_store_errors(), "other")
+    other.record_binding(chunk_id="another", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    hub = FakeHub()
+    hub.chunks["ch"] = ChunkState(chunk_id="ch", status=ChunkStatus.READY)
+    provider = FakeProvider({"old": "/old"})
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
+    )
+
+    ReapSweep(ctx).run()
+
+    assert store.active_lease_for_chunk("ch") is None
+    assert store.bindings_for_chunk("ch") == []
+    assert other.held_environment_ids() == ["old"]
+    assert provider.released == []
 
 
 @pytest.mark.parametrize("status", [ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN])
@@ -846,6 +873,39 @@ def test_duplicate_held_rows_for_reused_environment_remain_ambiguous(tmp_path: P
     store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
     BindingRecoverySweep(ctx).run()
     assert store.pending_binding_releases() == [intent]
+    assert provider.released == []
+
+
+def test_duplicate_only_replacement_keeps_release_intent_after_restart(tmp_path: Path) -> None:
+    path = tmp_path / "runner.db"
+    store = make_store(f"sqlite:///{path}")
+    for _ in range(2):
+        store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
+    with store.locked_takeover() as unit:
+        store.record_binding_release(intent, recorded_at=_NOW, unit=unit)
+    hub = FakeHub()
+    hub.chunks["ch"] = ChunkState(
+        chunk_id="ch",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=hub.default_runner_id,
+        route_id="new-route",
+        route_workspace_id="ws1",
+        route_environment_ids=["old"],
+        latest_epoch=3,
+    )
+    provider = FakeProvider({"old": "/old"})
+    reopened = make_store(f"sqlite:///{path}")
+    ctx = make_context(
+        reopened,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
+    )
+    BindingRecoverySweep(ctx).run()
+    assert reopened.pending_binding_releases() == [intent]
+    assert len(reopened.bindings_for_chunk("ch")) == 2
     assert provider.released == []
 
 

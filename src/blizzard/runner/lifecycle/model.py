@@ -21,10 +21,11 @@ from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.runner_event_types import LeaseChangeCause
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.environments.repository import OpenLeaseHold
+from blizzard.runner.environments.repository import EnvBinding, OpenLeaseHold
 from blizzard.runner.hub.client import QueueEntry
 from blizzard.runner.leases.closure import ESCALATION_MINT
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.lifecycle.route_binding import holds_route
 from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkSpend, ChunkState
 from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode
@@ -314,9 +315,35 @@ class InterruptedClaimMove(StrEnum):
     HOLD_STATUS_UNRECOGNIZED = "hold-status-unrecognized"
     #: Keep the binding — an adopt a person's open takeover holds the workdir against.
     HOLD_TAKEN_OVER = "hold-taken-over"
+    RELEASE_INCOMPLETE = "release-incomplete"
+    RELEASE_CONFLICT = "release-conflict"
+    RECOVER_MISMATCH = "recover-mismatch"
 
 
-def interrupted_claim_move(
+def _interrupted_binding_move(
+    move: InterruptedClaimMove, view: ChunkState, bindings: Sequence[EnvBinding], *, conflict: bool = False
+) -> InterruptedClaimMove:
+    """Resolve binding-specific holds and releases after the route-level move."""
+    if move is InterruptedClaimMove.RECLAIM:
+        if view.environments_wanted is None:
+            return InterruptedClaimMove.HOLD
+        if (
+            len(bindings) != view.environments_wanted
+            or len({binding.environment_id for binding in bindings}) != len(bindings)
+            or len({binding.workspace_id for binding in bindings}) != 1
+        ):
+            return InterruptedClaimMove.RELEASE_INCOMPLETE
+        if conflict:
+            return InterruptedClaimMove.RELEASE_CONFLICT
+    if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED):
+        if view.route_environment_ids is None or view.route_workspace_id is None:
+            return InterruptedClaimMove.RECOVER_MISMATCH
+        if not holds_route(view, bindings):
+            return InterruptedClaimMove.RECOVER_MISMATCH
+    return move
+
+
+def _interrupted_claim_route_move(
     view: ChunkState,
     *,
     runner_id: str,
@@ -330,6 +357,8 @@ def interrupted_claim_move(
     owns its node entry, a check against local epochs made only for this arm; a ready one is claimed
     again unless a brake or the throttle gate holds new claims. An adopt holds while ``takeover`` holds the chunk at the
     hub's latest epoch — it would spawn into the person's workdir; no other arm reads the takeover."""
+    if requeued and takeover is not None:
+        return InterruptedClaimMove.HOLD_TAKEN_OVER
     ours = view.route_runner_id == runner_id
     if requeued:
         if not ours:
@@ -352,6 +381,21 @@ def interrupted_claim_move(
     if view.route_runner_id is None:
         return InterruptedClaimMove.RELEASE_NO_ROUTE
     return InterruptedClaimMove.HOLD
+
+
+def interrupted_claim_move(
+    view: ChunkState,
+    *,
+    runner_id: str,
+    requeued: bool,
+    braked: bool,
+    takeover: OpenTakeover | None = None,
+    bindings: Sequence[EnvBinding] | None = None,
+    conflict: bool = False,
+) -> InterruptedClaimMove:
+    """Decide an interrupted claim, including binding outcomes when the bindings are loaded."""
+    move = _interrupted_claim_route_move(view, runner_id=runner_id, requeued=requeued, braked=braked, takeover=takeover)
+    return _interrupted_binding_move(move, view, bindings, conflict=conflict) if bindings is not None else move
 
 
 def recovery_owner(latest: Lease | None) -> str | None:
@@ -932,6 +976,9 @@ def lease_reconcile_move(
 
 
 class AdvanceMove(StrEnum):
+    SKIP_RECOVERING = "skip-recovering"
+    HOLD_MISMATCH = "hold-mismatch"
+    PARK_MISMATCHED_ASK = "park-mismatched-ask"
     SKIP_TAKEN_OVER = "skip-taken-over"
     SKIP_UNSPAWNED = "skip-unspawned"
     SKIP_RESUME_MARKED = "skip-resume-marked"
@@ -953,11 +1000,27 @@ def advance_move(
     ask_parked: bool,
     backing_off: bool,
     alive: bool,
+    recovering: bool = False,
+    mismatched: bool = False,
+    dormant: bool = False,
+    unforwarded_ask: bool = False,
 ) -> AdvanceMove:
     """ADVANCE's per-lease dispatch, in precedence order. A pause park is finished before an ask
     park is polled, and both before an overload backoff — an operator's resume is an explicit go
     that skips the rest of the wait. A backing-off lease is checked before liveness, since its
     worker has already exited."""
+    if recovering:
+        return AdvanceMove.SKIP_RECOVERING
+    if mismatched:
+        if (
+            unforwarded_ask
+            and lease.pid is not None
+            and lease.process_start_time is not None
+            and lease.pgid is not None
+            and dormant
+        ):
+            return AdvanceMove.PARK_MISMATCHED_ASK
+        return AdvanceMove.HOLD_MISMATCH
     if taken_over:
         return AdvanceMove.SKIP_TAKEN_OVER
     if not spawned(lease):

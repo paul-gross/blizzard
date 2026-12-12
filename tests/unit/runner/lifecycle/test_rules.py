@@ -324,6 +324,21 @@ def test_requeued_resume_waits_out_pause_and_terminal() -> None:
     assert move(_view()) is InterruptedClaimMove.RESUME_REQUEUED
 
 
+def test_interrupted_claim_precedence_when_route_and_holds_overlap() -> None:
+    gate = ChunkGate(decision_id="dc_1", node_id="nd_gate", epoch=1)
+    held = replace(_takeover(), hold_epoch=1)
+
+    def move(view: ChunkState, *, requeued: bool = False, braked: bool = False) -> InterruptedClaimMove:
+        return interrupted_claim_move(view, runner_id=_ME, requeued=requeued, braked=braked, takeover=held)
+
+    assert move(_view(route="r2", pause=_PAUSE, decision=gate), requeued=True) is (InterruptedClaimMove.HOLD_TAKEN_OVER)
+    assert move(_view(decision=gate), requeued=True, braked=True) is InterruptedClaimMove.HOLD_TAKEN_OVER
+    assert move(_view(route="r2", decision=gate)) is InterruptedClaimMove.HOLD
+    assert move(_view(ChunkStatus.READY, route="r2"), braked=False) is InterruptedClaimMove.RECLAIM
+    assert move(_view(ChunkStatus.READY, route="r2"), braked=True) is InterruptedClaimMove.HOLD
+    assert move(_view(), braked=True) is InterruptedClaimMove.HOLD_TAKEN_OVER
+
+
 def test_owns_node_entry_epochs() -> None:
     def owns(view: ChunkState, *, local: int, tenure: bool = True) -> bool:
         return owns_node_entry(view, local_epoch=local, open_escalation_epoch=None, lease_in_binding_tenure=tenure)
@@ -832,6 +847,30 @@ def test_advance_move_precedence() -> None:
     assert move(backing_off=True, alive=True) is AdvanceMove.ON_OVERLOAD_BACKOFF
     assert move(alive=True) is AdvanceMove.RUNNING
     assert move() is AdvanceMove.EXITED
+
+
+def test_mismatched_advance_parks_only_a_dead_identified_worker_with_an_ask() -> None:
+    lease = replace(_lease(), pid=123, process_start_time="start", pgid=123)
+    flags = {
+        "taken_over": True,
+        "resume_marked": True,
+        "pending_submission": True,
+        "pause_parked": True,
+        "ask_parked": True,
+        "backing_off": True,
+        "alive": False,
+        "mismatched": True,
+        "dormant": True,
+        "unforwarded_ask": True,
+    }
+    assert advance_move(lease, **flags) is AdvanceMove.PARK_MISMATCHED_ASK
+    assert advance_move(lease, **(flags | {"recovering": True})) is AdvanceMove.SKIP_RECOVERING
+    assert advance_move(lease, **(flags | {"dormant": False})) is AdvanceMove.HOLD_MISMATCH
+    assert advance_move(lease, **(flags | {"unforwarded_ask": False})) is AdvanceMove.HOLD_MISMATCH
+    assert advance_move(replace(lease, pgid=None), **flags) is AdvanceMove.HOLD_MISMATCH
+    assert advance_move(replace(lease, pid=None, process_start_time=None, pgid=None), **flags) is (
+        AdvanceMove.HOLD_MISMATCH
+    )
 
 
 def test_free_slots_never_read_below_zero() -> None:

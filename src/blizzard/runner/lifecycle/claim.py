@@ -474,21 +474,11 @@ class InterruptedClaims:
             return
         except HubClientError:
             return  # hub unreachable — the binding is durable; retry next tick
-        # An open human takeover protects its workdir even after a requeue mark.
-        if requeued and takeover is not None:
-            return
-        if view.status != ChunkStatus.RUNNING:
+        if not requeued and view.status != ChunkStatus.RUNNING:
             takeover = None
-        move = interrupted_claim_move(view, runner_id=runner_id, requeued=requeued, braked=braked, takeover=takeover)
-        if move is InterruptedClaimMove.RECLAIM and view.environments_wanted is None:
-            return
-        if move is InterruptedClaimMove.RECLAIM and (
-            len(bindings) != view.environments_wanted
-            or len({binding.environment_id for binding in bindings}) != len(bindings)
-            or len({binding.workspace_id for binding in bindings}) != 1
-        ):
-            self._release(chunk_id, "releasing incomplete unclaimed binding")
-            return
+        move = interrupted_claim_move(
+            view, runner_id=runner_id, requeued=requeued, braked=braked, takeover=takeover, bindings=bindings
+        )
         if move is InterruptedClaimMove.RECLAIM:
             held = [
                 row
@@ -498,15 +488,22 @@ class InterruptedClaims:
             try:
                 require_unheld(runner_id, chunk_id, [b.environment_id for b in bindings], held)
             except EnvironmentHeldError:
-                self._release(chunk_id, "releasing binding held by another runner or chunk")
-                return
-        if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED) and (
-            view.route_environment_ids is None
-            or view.route_workspace_id is None
-            or len(view.route_environment_ids) != len(bindings)
-            or set(view.route_environment_ids) != {binding.environment_id for binding in bindings}
-            or any(binding.workspace_id != view.route_workspace_id for binding in bindings)
-        ):
+                move = interrupted_claim_move(
+                    view,
+                    runner_id=runner_id,
+                    requeued=requeued,
+                    braked=braked,
+                    takeover=takeover,
+                    bindings=bindings,
+                    conflict=True,
+                )
+        if move is InterruptedClaimMove.RELEASE_INCOMPLETE:
+            self._release(chunk_id, "releasing incomplete unclaimed binding")
+            return
+        if move is InterruptedClaimMove.RELEASE_CONFLICT:
+            self._release(chunk_id, "releasing binding held by another runner or chunk")
+            return
+        if move is InterruptedClaimMove.RECOVER_MISMATCH:
             self._recover_mismatched_route(chunk_id, view)
             return
         if move is InterruptedClaimMove.HOLD_TAKEN_OVER and takeover is not None:

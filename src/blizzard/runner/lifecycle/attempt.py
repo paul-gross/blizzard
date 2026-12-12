@@ -8,7 +8,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
@@ -40,6 +39,7 @@ from blizzard.runner.lifecycle.model import (
     shell_retry_still_owned,
 )
 from blizzard.runner.lifecycle.orphan import orphan_session
+from blizzard.runner.lifecycle.recovery_decisions import unspawned_release_safe
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.session import SkippedHarness
 from blizzard.runner.lifecycle.shell_runs import cancel_shell
@@ -745,23 +745,7 @@ class Attempt:
                 return self.ctx.hub.chunk_definitively_missing(self.lease.chunk_id)
         except HubClientError:
             return False
-        if view.route_id is None and view.route_runner_id is None:
-            return view.status == ChunkStatus.READY or view.status in TERMINAL_STATUSES
-        return (
-            view.route_id is not None
-            and view.route_runner_id is not None
-            and view.route_runner_id != runner_id
-            and view.route_workspace_id is not None
-            and bool(view.route_environment_ids)
-            and all(
-                binding.workspace_id is not None
-                and (
-                    binding.workspace_id != view.route_workspace_id
-                    or binding.environment_id not in view.route_environment_ids
-                )
-                for binding in bindings
-            )
-        )
+        return unspawned_release_safe(view, runner_id, bindings)
 
     def detached(self) -> bool:
         """True iff the hub no longer routes this chunk here, or it is gone outright.
