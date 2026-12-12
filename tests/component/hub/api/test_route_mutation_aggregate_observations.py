@@ -140,8 +140,9 @@ nodes:
 @pytest.mark.parametrize("suffix", ["release-incomplete-binding", "release-throttled"])
 def test_fenced_release_problem_variants_are_aggregated(tmp_path: Path, suffix: str) -> None:
     hub = build_hub(tmp_path)
-    seed_runner(hub, "holder")
+    holder = seed_runner(hub, "holder")
     seed_runner(hub, "other")
+    _, revoked, retired = seed_credential_runners(hub)
     chunk = ingest(hub, [{"source": "default", "ref": "fenced-release"}])
     claim = hub.client.post(
         "/api/fleet/routes",
@@ -176,4 +177,34 @@ def test_fenced_release_problem_variants_are_aggregated(tmp_path: Path, suffix: 
     observe_refusal(observations, hub.client.post(url, json=body), "post", path, 409, ReleaseProblem)
     assert hub.client.get(f"/api/chunks/{chunk}").json()["status"] == "running"
     assert hub.app is not None
+    client = TestClient(hub.app)
+    tenant = hub.add_tenant("other-tenant")
+    for headers, status, model in (
+        ({}, 401, AuthenticationRequiredProblem),
+        (bearer("invalid"), 401, AuthenticationUnresolvedProblem),
+        (bearer(revoked), 401, AuthenticationRevokedProblem),
+        (bearer(retired), 403, RunnerRetiredProblem),
+        ({**bearer(holder), "X-Blizzard-Tenant": tenant.tenant}, 400, TenantCredentialMismatchProblem),
+    ):
+        observe_refusal(observations, client.post(url, json=body, headers=headers), "post", path, status, model)
+    with store_free(hub.app):
+        observe_refusal(
+            observations,
+            client.post(url, json=body, headers=bearer(holder)),
+            "post",
+            path,
+            503,
+            HubStoreUnavailableProblem,
+        )
+
+    def close_before_resolution(request: Request) -> AdmittedTenant:
+        principal = RunnerAuth.of(request, machine_for(hub.process)).demand()
+        close_tenant(hub.engine, principal.tenant_id)
+        hub.resolve_hub(OpenTenants).refresh()
+        return admission_for(request, hub.process)
+
+    hub.app.dependency_overrides[resolve_tenant] = close_before_resolution
+    observe_refusal(
+        observations, client.post(url, json=body, headers=bearer(holder)), "post", path, 404, TenantNotFoundProblem
+    )
     assert coverage_mismatches(hub.app.openapi(), {("post", path)}, observations) == []

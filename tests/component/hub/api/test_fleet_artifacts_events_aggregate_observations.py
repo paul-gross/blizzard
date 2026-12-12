@@ -34,6 +34,7 @@ from tests.support.store_free_process import store_free
     [
         ("get", "/api/fleet/system-artifacts"),
         ("get", "/api/fleet/system-artifacts/{name}"),
+        ("get", "/api/fleet/chunks/{chunk_id}/artifacts"),
         ("post", "/api/fleet/events"),
     ],
 )
@@ -43,7 +44,7 @@ def test_fleet_artifacts_and_events_refusals(tmp_path: Path, method: str, path: 
     client = TestClient(hub.app)
     live, revoked, retired = seed_credential_runners(hub)
     other = hub.add_tenant("other")
-    url = path.format(name="missing/ghost")
+    url = path.format(name="missing/ghost", chunk_id="ch_missing")
     observations: list[RefusalObservation] = []
 
     def observe(response: Response, status: int, model: type[BaseModel]) -> None:
@@ -63,6 +64,8 @@ def test_fleet_artifacts_and_events_refusals(tmp_path: Path, method: str, path: 
 
     if path.endswith("{name}"):
         observe(request(bearer(live)), 404, SystemArtifactNotFoundProblem)
+    if path.endswith("/artifacts"):
+        observe(request(bearer(live)), 404, ChunkNotFoundProblem)
 
     with store_free(hub.app):
         observe(request(bearer(live)), 503, HubStoreUnavailableProblem)
@@ -76,14 +79,3 @@ def test_fleet_artifacts_and_events_refusals(tmp_path: Path, method: str, path: 
     hub.app.dependency_overrides[resolve_tenant] = close_before_resolution
     observe(request(bearer(live)), 404, TenantNotFoundProblem)
     assert coverage_mismatches(hub.app.openapi(), {(method, path)}, observations) == []
-
-
-def test_chunk_artifacts_not_found_refusal(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path)
-    assert hub.app is not None
-    live, _, _ = seed_credential_runners(hub)
-    path = "/api/fleet/chunks/{chunk_id}/artifacts"
-    response = TestClient(hub.app).get(path.format(chunk_id="ch_missing"), headers=bearer(live))
-    observations: list[RefusalObservation] = []
-    observe_refusal(observations, response, "get", path, 404, ChunkNotFoundProblem)
-    assert coverage_mismatches(hub.app.openapi(), {("get", path)}, observations) == []
