@@ -3186,6 +3186,7 @@ _ACTION_FOUNDATION = frozenset(
         "flow_outcomes",
         "garden_proposals",
         "landing_policy",
+        "repository_history",
         "repo_ref",
     )
 )
@@ -3464,6 +3465,11 @@ def _plant_actions(tmp_path: Path, files: Mapping[str, str]) -> list[str]:
         ("blizzard/hub/domain/actions/visit.py", "import os\n\nKEY = os.environ", True),
         ("blizzard/hub/domain/actions/visit.py", "from os import environ", True),
         ("blizzard/hub/delivery/actions/a.py", "from blizzard.foundation import roles", False),
+        (
+            "blizzard/hub/delivery/actions/a.py",
+            "from blizzard.foundation.repository_history import RepositoryHistory",
+            False,
+        ),
         ("blizzard/hub/delivery/actions/a.py", "from .clean import take", False),
         ("blizzard/hub/delivery/actions/a.py", "import asyncio\n\nasyncio.sleep(0)", False),
         ("blizzard/hub/delivery/actions/a.py", "from difflib import SequenceMatcher", False),
@@ -3474,6 +3480,17 @@ def test_the_hub_action_purity_gate_judges_each_planted_module(
 ) -> None:
     violations = _plant_actions(tmp_path, {rel: f"{text}\n"})
     assert bool(violations) is caught, violations
+
+
+def test_repository_history_remains_subject_to_the_action_transitive_gate(tmp_path: Path) -> None:
+    violations = _plant_actions(
+        tmp_path,
+        {
+            "blizzard/hub/delivery/actions/a.py": "from blizzard.foundation.repository_history import RepositoryHistory\n",
+            "blizzard/foundation/repository_history.py": "import subprocess\n",
+        },
+    )
+    assert violations
 
 
 def test_the_hub_action_purity_gate_follows_an_allowlisted_module_through_another(tmp_path: Path) -> None:
