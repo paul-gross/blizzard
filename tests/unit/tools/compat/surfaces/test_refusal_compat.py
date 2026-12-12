@@ -3,21 +3,33 @@
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
 from pydantic import BaseModel
 
+from blizzard.foundation.release_refusals import ReleaseRefusalReason
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.tools.compat import allowances, gate
 from blizzard.tools.compat.surfaces.api import classify_api
 from blizzard.tools.compat.surfaces.wire import classify_spec_diff, is_wire_operation
-from blizzard.wire.release import ReleaseProblem, ReleaseRefusal
+from blizzard.wire.base import WireModel
+from blizzard.wire.release import ReleaseProblem
 from blizzard.wire.runner import (
     RunnerIdentityProblem,
     RunnerIdentityRefusal,
     RunnerVersionProblem,
     RunnerVersionRefusal,
 )
+from blizzard.wire.vocabulary import OPEN
+
+
+class ReleaseRefusal(WireModel):
+    """The historical 409 body used to reconstruct the released contract."""
+
+    chunk_id: str
+    reason: Annotated[ReleaseRefusalReason | Unrecognized, OPEN]
+    detail: str
 
 
 def _spec(path: str = "/api/fleet/things") -> dict[str, Any]:

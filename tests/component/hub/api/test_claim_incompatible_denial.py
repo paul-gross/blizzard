@@ -7,15 +7,27 @@ skew in reported capabilities can never slip an incompatible chunk through."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
 import pytest
 from pydantic import BaseModel
 
 from blizzard.foundation.claim_denials import ClaimDenialReason
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.hub.domain.runners.registration import RunnerCapability
 from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.wire.route import RouteClaimIncompatibleDenial
+from blizzard.wire.vocabulary import OPEN
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+
+
+class RouteClaimIncompatibleDenial(BaseModel):
+    """The old runner's incompatible-denial response, retained as a compatibility fixture."""
+
+    chunk_id: str
+    incompatible_runner_id: str
+    detail: str = "runner capabilities no longer satisfy the chunk's reachable lineage"
+    reason: Annotated[ClaimDenialReason | Unrecognized, OPEN] = ClaimDenialReason.CAPABILITY
+
 
 #: Satisfies a chunk with no declared harness preference, via its ``default`` binding.
 _MATCHING_CAPABILITY: list[dict[str, object]] = [{"harness_id": "claude", "default": True}]
