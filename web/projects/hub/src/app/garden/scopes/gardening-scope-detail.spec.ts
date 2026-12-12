@@ -638,6 +638,45 @@ describe('GardeningScopeDetail', () => {
       expect(sent()[2].headers['if-match']).toBe('2');
     });
 
+    it('reopens a save in flight on the baseline it was opened with, not a newer read', async () => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const { fixture, served, part, sent } = await renderMoving(async () => {
+        await held;
+        return stubError(409, { detail: 'the scope changed since revision 1' });
+      });
+      /** The held save keeps the app unstable, so the in-flight steps tick by hand rather than `settle`. */
+      const tick = async () => {
+        for (let i = 0; i < 4; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          fixture.detectChanges();
+        }
+      };
+      const click = async (testid: string) => {
+        part(testid)!.click();
+        await tick();
+      };
+      const reselect = async (scopeSlug: string | null) => {
+        paramMap$.next(convertToParamMap(scopeSlug === null ? {} : { scopeSlug }));
+        await tick();
+      };
+
+      await click('edit');
+      await click('description-save');
+      served.revision = 2;
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
+      await tick();
+      await reselect(null);
+      await reselect('blizzard');
+      await click('edit');
+      release();
+      await settle(fixture);
+      await click('description-save');
+      await settle(fixture);
+
+      expect(sent().map((call) => call.headers['if-match'])).toEqual(['1', '1']);
+    });
+
     it('offers no Edit, and still Retire, for a scope with no revision', async () => {
       const { part, served } = await renderMoving();
       served.revision = null;
