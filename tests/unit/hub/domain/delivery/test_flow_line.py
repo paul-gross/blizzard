@@ -550,6 +550,11 @@ class _Flows:
 
 @dataclass
 class _Facts:
+    def owns_shell_lease(
+        self, chunk_id: str, epoch: int, runner_id: str, lease_id: str, *, transaction: object
+    ) -> bool:
+        raise NotImplementedError
+
     by_id: dict[str, ChunkFacts]
 
     def load_facts_for(

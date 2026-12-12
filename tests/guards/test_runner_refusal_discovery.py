@@ -86,6 +86,7 @@ EXPECTED_OPERATIONS = {
 """,
         "POST": """
 /api/fleet/chunks/{chunk_id}/artifact-check
+/api/fleet/chunks/{chunk_id}/check-plan
 /api/fleet/chunks/{chunk_id}/completions
 /api/fleet/chunks/{chunk_id}/decisions
 /api/fleet/chunks/{chunk_id}/hub-advance

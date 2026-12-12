@@ -44,8 +44,9 @@ class IReadChunkArtifactsRepository(Protocol):
         (``bzh:transaction-participation``)."""
         ...
 
-    def load_latest_artifacts(self, chunk_id: str) -> list[StoredArtifact]:
-        """One row of the chunk per ``(node_name, name)`` — the highest epoch, then within it the earliest
+    def load_latest_artifacts(self, chunk_id: str, *, through_epoch: int | None = None) -> list[StoredArtifact]:
+        """One row per ``(node_name, name)`` through the optional inclusive epoch ceiling.
+        Keep the highest eligible epoch, then within it the earliest
         ``(seq, artifact_id)`` — returned in ``(seq, artifact_id)`` order."""
         ...
 

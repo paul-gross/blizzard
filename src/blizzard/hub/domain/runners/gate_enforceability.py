@@ -1,6 +1,6 @@
-"""Which of a runner's configured gates no graph will ever run on a runner.
+"""Which of a runner's configured gates cannot park a chunk.
 
-A runner's gate set covers only the nodes the runner executes, and the hub never enforces it. Nothing here is stored:
+A runner's gate set covers only agent steps, and the hub never enforces it. Nothing here is stored:
 the flag is derived on every read from the tenant's current graphs, so a graph that gains the node later clears it. A
 flagged gate is never refused — it is only reported."""
 
@@ -8,10 +8,19 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from typing import Protocol
 
 from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.node_steps import Executor
+from blizzard.foundation.node_steps import Executor, RunnerMode
 from blizzard.foundation.roles import domain_model
+
+
+class INodeExecution(Protocol):
+    @property
+    def executor(self) -> Executor: ...
+
+    @property
+    def mode(self) -> RunnerMode | None: ...
 
 
 @domain_model
@@ -24,17 +33,20 @@ class UnenforceableGate:
 
 
 def flag_unenforceable_gates(
-    gates: Collection[str], executors_by_node: Mapping[str, Collection[Executor]]
+    gates: Collection[str], executors_by_node: Mapping[str, Collection[INodeExecution]]
 ) -> list[UnenforceableGate]:
-    """The gates in ``gates`` no non-retired graph will run on a runner, in the order given.
+    """The gates no non-retired graph runs as an agent step, in the order given.
 
-    ``executors_by_node`` maps a node name to the executors it has across every non-retired graph. A node that any
-    graph runs on a runner is enforceable, however many others run it on the hub."""
+    Any agent occurrence makes a name enforceable, even if other graphs run it on the hub or in shell mode."""
     flagged: list[UnenforceableGate] = []
     for gate in gates:
         executors = executors_by_node.get(gate)
         if not executors:
             flagged.append(UnenforceableGate(gate, UnenforceableGateReason.UNKNOWN_NODE))
-        elif Executor.RUNNER not in executors:
+            continue
+        runner_modes = {e.mode for e in executors if e.executor is Executor.RUNNER}
+        if not runner_modes:
             flagged.append(UnenforceableGate(gate, UnenforceableGateReason.HUB_EXECUTED))
+        elif runner_modes == {"shell"}:
+            flagged.append(UnenforceableGate(gate, UnenforceableGateReason.SHELL_EXECUTED))
     return flagged

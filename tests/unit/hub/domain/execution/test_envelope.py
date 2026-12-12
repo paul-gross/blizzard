@@ -449,6 +449,21 @@ def test_arrival_of_a_transition_into_the_current_node_is_the_edges_addendum() -
     assert Arrival.of_facts(_addended_graph(), facts).addendum == "RE-ENTER"
 
 
+@pytest.mark.parametrize("choice", ["pass", "fail"])
+@pytest.mark.parametrize("session", [SessionMode.FRESH, SessionMode.RESUME])
+def test_shell_arrival_names_the_accepted_report_without_embedding_it(choice: str, session: SessionMode) -> None:
+    source = replace(_node(), name="review", node_id="nd_review", mode="shell")
+    successor = replace(_node(), session=session)
+    edge = Edge("nd_review", "cho_1" if choice == "pass" else "cho_2", "build", "RE-ENTER")
+    graph = replace(_graph(), nodes=[source, successor], edges=[edge])
+    transition = replace(_transition_into_build(), choice_name=choice)
+    facts = ChunkFacts(minted=True, transitions=[transition])
+    artifact = replace(_row("check-report", 2, node_name="review", node_id="nd_review"), data="UNTRUSTED")
+    prompt = Envelope.current(_chunk(), graph, facts, [artifact]).prompt
+    assert prompt is not None and "RE-ENTER" in prompt and "UNTRUSTED" not in prompt
+    assert "at epoch 2" in prompt and "artifact get check-report --node review --epoch 2 --content" in prompt
+
+
 def test_arrival_is_nothing_once_a_restart_supersedes_the_transition() -> None:
     restart = RestartFact(to_node_id="nd_build", from_node_id="nd_build", graph_id="gr_1", epoch=3, recorded_at=_T1)
     facts = ChunkFacts(minted=True, transitions=[_transition_into_build()], restarts=[restart])

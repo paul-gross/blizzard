@@ -96,6 +96,7 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from tests.support.shell_claim import incompatible_holder
 
 
 def test_direct_problem_responses_and_dependencies() -> None:
@@ -157,9 +158,9 @@ def test_rekey_problem_variants() -> None:
     for status, expected in (
         ("403", {"RunnerRetiredProblem", "RouteNotHeldProblem"}),
         ("404", {"TenantNotFoundProblem", "RouteNotFoundProblem"}),
+        ("409", {"RouteTerminalProblem", "RouteClaimIncompatibleProblem"}),
     ):
         assert {r["$ref"].split("/")[-1] for r in responses[status]["content"][media]["schema"]["anyOf"]} == expected
-    assert responses["409"]["content"][media]["schema"] == {"$ref": "#/components/schemas/RouteTerminalProblem"}
     assert responses["422"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/HTTPValidationError"
     }
@@ -955,9 +956,14 @@ nodes:
         "post", path, 409, response.headers["content-type"], RouteTerminalProblem, response.json()
     )
     assert refusal_mismatches(hub.app.openapi(), observation) == []
-    assert (
-        unobserved_variants(hub.app.openapi(), "post", path, 409, "application/problem+json", {RouteTerminalProblem})
-        == set()
+    incompatible = incompatible_holder(tmp_path, "route-token")
+    assert incompatible.status_code == 409, incompatible.text
+    refusal = RefusalObservation(
+        "post", path, 409, incompatible.headers["content-type"], RouteClaimIncompatibleProblem, incompatible.json()
+    )
+    assert refusal_mismatches(hub.app.openapi(), refusal) == []
+    assert not unobserved_variants(
+        hub.app.openapi(), "post", path, 409, "application/problem+json", {observation.model, refusal.model}
     )
 
 

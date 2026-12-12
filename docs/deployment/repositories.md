@@ -17,6 +17,9 @@ blizzard hub repo get blizzard
 [forges.md](./forges.md) owns the forge record: its kind, its API and web origins, and the doors it is managed through.
 A repository stores the forge's id, and a forge in use cannot be retired.
 
+Use `blizzard hub repo check` to manage [named checks](../runner-checks.md#manage-checks-from-the-cli) inherited by
+projects that link the repository.
+
 ## Naming a repository
 
 A repository carries three names, each with one job:
@@ -171,13 +174,14 @@ links it ([projects.md](./projects.md#links)).
 
 A chunk's **effective branch** for a repository is its project's link branch when the link names one
 ([projects.md](./projects.md#a-links-base-branch)), else the record's `base_branch`. The chunk captures it once: at its
-claim, for every repository its project links, or at its first `deliver` step for a repository it has not captured yet —
-a chunk claimed before the repository was linked, or by a hub release that captured none. From then on every lease,
-retry, restart and landing of that chunk uses the captured branch, so an edit to the link's or the record's branch
-reaches only chunks that have not yet captured that repository. `blizzard hub chunk get` and `GET /api/chunks/{id}` list
-each repository's branch in `repository_targets`, marked `inherited` or `override`; `captured_at` is `null` while it is
-a preview the next edit still moves. Chunks landing on different branches of one repository take turns on separate
-flows, and chunks of any projects landing on the same branch share one ([flows.md](./flows.md)).
+claim for every repository its project links. For a repository still uncaptured (for example, one linked later), the
+first shell check selection matching it or the first `deliver` step captures the branch, whichever comes first. From
+then on every lease, retry, restart and landing of that chunk uses the captured branch, so an edit to the link's or the
+record's branch reaches only chunks that have not yet captured that repository. `blizzard hub chunk get` and
+`GET /api/chunks/{id}` list each repository's branch in `repository_targets`, marked `inherited` or `override`;
+`captured_at` is `null` while it is a preview the next edit still moves. Chunks landing on different branches of one
+repository take turns on separate flows, and chunks of any projects landing on the same branch share one
+([flows.md](./flows.md)).
 
 The target also captures the repository's `history` at the same time as its branch; a history edit reaches only chunks
 that have not captured that repository. Targets captured before the history setting existed retain `any`. The target

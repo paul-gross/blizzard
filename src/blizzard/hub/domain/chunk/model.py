@@ -504,6 +504,9 @@ class EscalationFact:
     detail: str | None = None
     #: The recorded row's identity — what keys the activity feed's row for this fact; ``None`` when unhydrated.
     id: int | None = None
+    #: Completion identity; absent for legacy rows and escalations outside completion.
+    source_node_id: str | None = None
+    choice: str | None = None
 
 
 @domain_model

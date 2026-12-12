@@ -31,11 +31,13 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
+from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.usage.recorder import UsageRecorder
+from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FIXTURE_RUNNER_ID,
@@ -116,6 +118,7 @@ def _ctx(
     registry = harnesses if harnesses is not None else _claude_code_registry()
     hub_client = HttpHubClient(hub.client)
     return LoopContext(
+        shell_runs=ShellRuns(CHECKS),
         stores=make_stores(store),
         host_stores=make_host_stores(store),
         clock=hub.clock,
@@ -480,6 +483,9 @@ class _UnreadableOnce:
             self.armed = False
             raise HubClientError("chunk view unreadable")
         return self.inner.get(chunk_id)
+
+    def get_many(self, chunk_ids: Any) -> dict[str, Any]:
+        return self.inner.get_many(chunk_ids)
 
     def prime(self, chunk_ids: Any) -> None:
         self.inner.prime(chunk_ids)

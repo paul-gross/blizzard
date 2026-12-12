@@ -67,6 +67,8 @@ from blizzard.runner.lifecycle.model import (
 from blizzard.runner.lifecycle.orphan import OrphanContext, OrphanHarnesses, OrphanStores
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.session import HarnessSelector, ResumedSession, SessionResolver, SkippedHarness
+from blizzard.runner.lifecycle.shell_runs import ShellRunContext
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.process.worker_scratch import IWorkerScratchDirs
@@ -204,7 +206,7 @@ class SpawnHarnesses(OrphanHarnesses, IHarnessKnownRegistry, Protocol):
     """What spawning reads of the registry: orphan's slices plus the known ids that bind the default owner."""
 
 
-class SpawnContext(TranscriptPumpContext, GateContext, OrphanContext, Protocol):
+class SpawnContext(TranscriptPumpContext, GateContext, OrphanContext, ShellRunContext, Protocol):
     """What a spawn and an attempt read."""
 
     @property
@@ -280,13 +282,16 @@ class Spawner:
 
     def route_matches(self, chunk_id: str, environments: Sequence[AcquiredEnvironment]) -> bool:
         """A continued launch needs the full binding named by the current route."""
+        return self._matching_route(chunk_id, environments) is not None
+
+    def _matching_route(self, chunk_id: str, environments: Sequence[AcquiredEnvironment]) -> ChunkState | None:
         try:
             view = self.ctx.chunk_views.get(chunk_id)
         except HubClientError:
-            return False
+            return None
         bindings = self.ctx.stores.environments.bindings_for_chunk(chunk_id)
         runner_id = registered_runner_id(self.ctx.identity)
-        return (
+        matches = (
             runner_id is not None
             and view.route_runner_id == runner_id
             and view.route_workspace_id is not None
@@ -296,6 +301,7 @@ class Spawner:
             and {binding.environment_id for binding in bindings} == set(view.route_environment_ids)
             and {environment.environment_id for environment in environments} == set(view.route_environment_ids)
         )
+        return view if matches else None
 
     def brakes(self) -> RunnerBrakes:
         """This runner's two brakes, read together."""
@@ -350,7 +356,7 @@ class Spawner:
                 status=str(view.status),
             )
             return Suppression(SuppressionCause.CHUNK_PAUSED)
-        if start is StartKind.ESCALATION:
+        if start in (StartKind.ESCALATION, StartKind.SHELL):
             return None
         gate = ThrottleGate(self.ctx)
         # A continuation answers to the floor alone, so no lever is read for it.
@@ -384,6 +390,16 @@ class Spawner:
         Always its caller's final statement, with no post-spawn logic after it — that is what
         lets the brake stay a silent ``None`` return no caller can misread as "spawn failed".
         The sole funnel into the resolved owner's ``.spawn``, so a re-spawn joins its pool."""
+        if envelope.node.mode == "shell":
+            if self.suppressed(start=StartKind.SHELL, via=via, chunk_id=chunk_id):
+                return
+            view = self._matching_route(chunk_id, environments)
+            if view is None or not view.route_id:
+                return
+            self._mint(
+                chunk_id, envelope, resume=None, harness_id=None, at=self.ctx.clock.now(), shell_route_id=view.route_id
+            )
+            return
         if self.suppressed(start=StartKind.STEP, via=via, chunk_id=chunk_id):
             return
         # A retry (`Attempt.requeue`) or a recovery mints under its own prior owner — not a selection
@@ -612,6 +628,9 @@ class Spawner:
         to resolve right now escalates the chunk in place instead of spawning — an operation on
         an existing recorded session no other runner can resume, so nothing here loops a
         blocked mint forever or substitutes a different harness for it."""
+        if envelope.node.mode == "shell":
+            self.spawn(chunk_id, envelope, environments, via=via)
+            return
         spawn_cwd = SpawnCwd(
             self.ctx.workspaces.spawn_root(self.lease_workspace(chunk_id)),
             environments[0].workdir if environments else None,
@@ -676,6 +695,9 @@ class Spawner:
         does not, and selects as an ordinary mint when no owner is carried. Retry and
         interrupted-claim recovery go through here; a continuation or node entry goes through
         ``spawn`` or ``enter_node`` and is never guarded."""
+        if envelope.node.mode == "shell":
+            self.spawn(chunk_id, envelope, environments, via=via)
+            return
         acceptable = envelope.node.session_harnesses
         move = carried_owner_move(carried_owner, acceptable)
         if move is CarriedOwnerMove.REFUSE:
@@ -704,20 +726,32 @@ class Spawner:
         Mints an owner-less, never-spawned lease purely to give
         ``Attempt.escalate_no_acceptable_harness`` an existing lease to close — reached alike
         from a fresh mint's exhausted selection and a retry whose recorded owner fell out of the set."""
-        if self.suppressed(start=StartKind.ESCALATION, via=via, chunk_id=chunk_id):
+        lease = self._ownerless_escalation_lease(chunk_id, envelope, via=via)
+        if lease is None:
             return
-        if not escalation_mint_admitted(self.ctx.stores.escalations.open_escalation_for_chunk(chunk_id)):
-            return  # already escalated — nothing here supersedes it
-        now = self.ctx.clock.now()
-        minted = self._mint(chunk_id, envelope, resume=None, harness_id=None, at=now, retries_max=0)
-        _CP_AFTER_MINT.reached()
-        lease = self.ctx.stores.lease_record.active_lease(minted.lease_id)
-        assert lease is not None  # just minted above, and nothing else has touched it yet
-        # Deferred: `blizzard.runner.lifecycle.attempt` imports `Spawner` at module scope, so
-        # importing `Attempt` back at module scope here would cycle.
         from blizzard.runner.lifecycle.attempt import Attempt
 
         Attempt(self.ctx, lease).escalate_no_acceptable_harness(attempted=attempted, skipped=skipped, via=via)
+
+    def quarantine_shell_handoff(self, chunk_id: str, envelope: Envelope) -> None:
+        """Give an incomplete handoff the same durable hold as a shell lease that lost its binding."""
+        lease = self._ownerless_escalation_lease(chunk_id, envelope, via="binding-recovery")
+        if lease is None:
+            return
+        from blizzard.runner.lifecycle.attempt import Attempt
+
+        Attempt(self.ctx, lease).quarantine_shell("Incomplete shell route binding")
+
+    def _ownerless_escalation_lease(self, chunk_id: str, envelope: Envelope, *, via: str) -> Lease | None:
+        if self.suppressed(start=StartKind.ESCALATION, via=via, chunk_id=chunk_id):
+            return None
+        if not escalation_mint_admitted(self.ctx.stores.escalations.open_escalation_for_chunk(chunk_id)):
+            return None
+        minted = self._mint(chunk_id, envelope, resume=None, harness_id=None, at=self.ctx.clock.now(), retries_max=0)
+        _CP_AFTER_MINT.reached()
+        lease = self.ctx.stores.lease_record.active_lease(minted.lease_id)
+        assert lease is not None  # just minted above, and nothing else has touched it yet
+        return lease
 
     def _resolve_harness(self, harness_id: str, *, via: str) -> IHarnessWorkerLifecycle | None:
         """Resolve ``harness_id``, logging and returning ``None`` — never raising — when it
@@ -819,6 +853,7 @@ class Spawner:
         harness_id: str | None,
         at: datetime,
         retries_max: int | None = None,
+        shell_route_id: str | None = None,
     ) -> MintedLease:
         """Pin the mint's graph artifacts, record the lease, stash its capability-token hash, and
         buffer the hub's fact. ``retries_max`` overrides the node's own declared budget when given
@@ -861,7 +896,7 @@ class Spawner:
                     node_name=node.node_name,
                     epoch=epoch,
                     retries_max=budget,
-                    session_name=node.session_name,
+                    session_name=None if node.mode == "shell" else node.session_name,
                     resolved_model=model,
                     resolved_effort=effort,
                     resolved_compaction_window=compaction_window,
@@ -875,6 +910,8 @@ class Spawner:
                 token_hash=token_hash,
                 fact_kind=fact_kind,
                 fact_payload=fact_payload,
+                shell=node.mode == "shell",
+                shell_route_id=shell_route_id,
             )
         )
         facts.published(seq, fact_kind, chunk_id, lease_id)

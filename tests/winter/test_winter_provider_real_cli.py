@@ -10,10 +10,12 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.runner.environments.checks import CheckTarget
 from blizzard.runner.environments.internal.git import ENV_GIT_TIMEOUT
 from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli, WinterCliError
 from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from tests.support.child_launch import CHILDREN, env_git, tool_env
+from blizzard.runner.environments.provider import WorktreeTarget
+from tests.support.child_launch import CHILDREN, env_git, inspection, tool_env
 from tests.winter.support import require_winter_source, winter_binding_gate
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
@@ -63,6 +65,33 @@ def _init_workspace_or_skip(workspace: Path) -> None:
         cli.run(workspace, ["ws", "init"])
     except WinterCliError as exc:  # environment-specific winter failure
         pytest.skip(f"winter ws init failed in this environment: {exc}")
+
+
+def test_check_binding_uses_real_winter_worktree_and_full_origin(tmp_path: Path) -> None:
+    workspace = _make_workspace(tmp_path)
+    _init_workspace_or_skip(workspace)
+    provider = WinterWorkspaceProvider(
+        str(workspace),
+        env_pool=["e1"],
+        spawn_root=str(workspace),
+        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        git=env_git(ENV_GIT_TIMEOUT),
+        inspection=inspection(),
+    )
+    acquired = provider.acquire("ch_check", 1, held_ids=[])[0]
+    root = Path(acquired.workdir)
+    repo = root / "toy"
+    # Give the local fixture a forge identity after acquisition; inspection is offline.
+    _git(repo, "remote", "set-url", "origin", "git@forge.example:group/toy.git")
+    target = CheckTarget(WorktreeTarget("r", "toy", "group", "toy", "main", True), ("ssh://forge.example/group/toy",))
+    assert provider.check_root("e1", None) == root
+    assert provider.check_root("e1", target) == repo
+    assert not provider.changed("e1", target)
+    (repo / "new.txt").touch()
+    assert provider.changed("e1", target)
+    provider.release("e1")
+    with pytest.raises(RuntimeError, match="held"):
+        provider.check_root("e1", None)
 
 
 def test_real_winter_acquire_returns_clean_worktree_and_resets(tmp_path: Path) -> None:

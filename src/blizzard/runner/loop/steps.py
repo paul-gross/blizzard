@@ -149,7 +149,7 @@ class Fill(Step):
         if declining is not None:
             hold = declining.floor.hold
             _log.info(
-                "declining — no new claims this tick",
+                "declining model work — only shell claims this tick",
                 runner_name=ctx.config.runner_name,
                 declining=[
                     answer.lever.value if isinstance(answer, LeverAnswer) else DeclaredLever.FLOOR.value
@@ -159,8 +159,7 @@ class Fill(Step):
                 hold=hold.kind if hold is not None else None,
                 expected_reset=iso_utc(hold.expected_reset) if hold is not None else None,
             )
-            return
-        BindingFill(ctx).fill()
+        BindingFill(ctx).fill(shell_only=declining is not None)
 
 
 class Advance(Step):

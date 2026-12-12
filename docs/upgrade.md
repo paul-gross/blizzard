@@ -21,6 +21,13 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Named shell checks
+
+Upgrade the hub first. Let chunks finish before upgrading the runner that holds their workspace. The new runner records
+directory identities at acquisition and cannot run [named checks](./runner-checks.md) in an older workspace without that
+record. Stop the runner host, back up its store and run `blizzard runner migrate --dir <host-directory>` before
+restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
+
 ### Request actor fields removed
 
 The `blizzard hub` verbs no longer accept `--by`, except `blizzard hub finding supersede --by`, which names the

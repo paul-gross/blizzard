@@ -23,10 +23,13 @@ from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.foundation.runner_version import VersionRefusalReason
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
+from blizzard.runner.hub.check_plan import PlanRequest
 from blizzard.runner.hub.client import (
+    CheckPlanRefused,
     ChunkEndedError,
     ChunkNotFoundError,
     ClaimRequest,
+    CompletionRefused,
     HostAddRefusalReason,
     HostAddRefused,
     HostRunnerRetireRefused,
@@ -622,7 +625,7 @@ def test_register_runner_posts_registration() -> None:
         seen.update(json.loads(request.content))
         return httpx2.Response(201, json={"runner_id": "rn_1", "runner_name": "r-claude", "first_registration": True})
 
-    reply = _client(handler).register_runner("r-claude", "ws1", env_capacity=4)
+    reply = _client(handler).register_runner("r-claude", "ws1", env_capacity=4, shell_checks=True)
     # The body declares the name and never an id — the hub takes the id from the token; url/redirect_uris,
     # capabilities, and subscriptions default to null/empty when the caller omits them.
     assert reply == RegistrationReply(runner_id="rn_1", runner_name="r-claude", first_registration=True)
@@ -634,6 +637,7 @@ def test_register_runner_posts_registration() -> None:
         "declining": None,
         "workspace_id": "ws1",
         "env_capacity": 4,
+        "shell_checks": True,
         "agents": None,
         "url": None,
         "redirect_uris": [],
@@ -709,6 +713,7 @@ def test_register_runner_sends_null_capacity_when_unset() -> None:
         "declining": None,
         "workspace_id": "ws1",
         "env_capacity": None,
+        "shell_checks": False,
         "agents": None,
         "url": None,
         "redirect_uris": [],
@@ -991,11 +996,42 @@ def test_incomplete_release_serializes_fences_and_handles_refusals(
     )
 
 
-def test_409_on_a_route_that_does_not_opt_in_stays_a_plain_hub_client_error() -> None:
-    client = _client(_refusing(409, json={"detail": "chunk ch_1 is done"}))
-    with pytest.raises(HubClientError) as raised:
+@pytest.mark.parametrize(
+    ("status", "problem", "ownership"),
+    [
+        (403, "route-not-held", True),
+        (409, "stale-check-attempt", True),
+        (401, "unauthorized", False),
+        (403, "runner-retired", False),
+        (404, "chunk-not-found", False),
+        (409, "route-not-held", False),
+        (500, "unreadable-check-config", False),
+    ],
+)
+def test_only_plan_ownership_refusals_request_reconciliation(status: int, problem: str, ownership: bool) -> None:
+    client = _client(_refusing(status, json={"type": f"urn:blizzard:problem:{problem}", "detail": "private-command"}))
+    with capture_logs() as logs, pytest.raises(HubClientError) as error:
+        client.check_plan("ch_1", PlanRequest("private-token", "lease", 1, "node"))
+    assert isinstance(error.value, CheckPlanRefused) is ownership
+    assert "private-" not in str(logs) + str(error.value)
+
+
+@pytest.mark.parametrize(
+    "status,kind", [(403, "route-not-held"), (404, "chunk-not-found"), (409, "stale-check-attempt")]
+)
+def test_completion_refusal_is_distinct_from_transport_failure(status: int, kind: str) -> None:
+    client = _client(_refusing(status, json={"type": f"urn:blizzard:problem:{kind}"}))
+    with pytest.raises(CompletionRefused):
+        client.submit_completion("ch_1", Completion(choice="pass", epoch=1, from_node_id="nd_build"))
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 408, 409, 413, 422, 425, 429, 500, 503])
+def test_retryable_completion_status_stays_a_plain_hub_client_error(status: int) -> None:
+    client = _client(_refusing(status, json={"type": "urn:blizzard:problem:future", "detail": "private-command"}))
+    with capture_logs() as logs, pytest.raises(HubClientError) as raised:
         client.submit_completion("ch_1", Completion(choice="pass", epoch=1, from_node_id="nd_build"))
     assert type(raised.value) is HubClientError
+    assert "private-command" not in str(logs) + str(raised.value)
 
 
 def test_identity_presents_the_runner_token_and_reads_its_runner() -> None:

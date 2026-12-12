@@ -22,7 +22,7 @@ from blizzard.hub.domain.chunk.model import (
     ChunkFacts,
 )
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_fact_loading import (
@@ -32,7 +32,7 @@ from blizzard.hub.store.internal.chunk_fact_loading import (
     load_chunk_facts,
     load_pinned_chunk_facts,
 )
-from blizzard.hub.store.internal.chunk_rows import ephemeral_ids_select
+from blizzard.hub.store.internal.chunk_rows import ephemeral_ids_select, epoch_owner, owning_lease_id
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
     done_completed_at,
     maybe_live,
@@ -50,6 +50,25 @@ class ChunkFactsStore:
     def __init__(self, store: ScopedConnections, clock: IClock) -> None:
         self._store = store
         self._clock = clock
+
+    def owns_shell_lease(
+        self, chunk_id: str, epoch: int, runner_id: str, lease_id: str, *, transaction: LockedTransaction
+    ) -> bool:
+        with connection_in(self._store, transaction, "owns_shell_lease") as conn:
+            owner = epoch_owner(conn, chunk_id, epoch)
+            if owner is None or owner.runner_id != runner_id or not lease_id:
+                return False
+            if owning_lease_id(conn, chunk_id, epoch) != lease_id:
+                return False
+            # Arrival consumes the source attempt even when the route and epoch floor
+            # are unchanged. A self-loop also needs a new mint before another plan.
+            unconsumed = and_(
+                *(
+                    ~self._store.exists(table, table.c.chunk_id == chunk_id, table.c.epoch >= epoch)
+                    for table in (s.transitions, s.chunk_migrations, s.chunk_restarts)
+                )
+            )
+            return bool(conn.execute(select(unconsumed)).scalar_one())
 
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None:
         connection = connection_in(self._store, transaction, "load_facts")

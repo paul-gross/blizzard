@@ -1,4 +1,21 @@
-import type { GraphNode } from './graph.domain';
+import { openWord } from 'fleet/core';
+import type { GraphEdge, GraphNode } from './graph.domain';
+
+export function executorLabel(node: GraphNode): string {
+  if (node.executor !== 'runner') return openWord(node.executor);
+  if (node.mode === 'shell') return `shell: ${listOrDash(node.checks)}`;
+  if (node.mode && node.mode !== 'agent') return openWord(node.mode);
+  return `agent: ${sessionLabel(node) || 'resume'}`;
+}
+
+/** Unlike diagram edges, a shell outcome also needs to show an escalation. */
+export function shellDestinations(node: GraphNode, edges: readonly GraphEdge[]): string[] {
+  return edges.filter((edge) => edge.fromNodeId === node.nodeId).map((edge) => {
+    const choice = node.choices.find((item) => item.choiceId === edge.choiceId);
+    const target = edge.targetKind === 'node' ? edge.toNodeName : edge.targetGraph ?? openWord(edge.targetKind);
+    return `${choice?.name ?? edge.choiceId} → ${target}`;
+  });
+}
 
 /** A node's `session:` in the form it was **authored** — `resume:<node>` for a targeted
  * resume, `fresh:<session>` / `resume:<session>` for a graph-level named
@@ -8,10 +25,8 @@ import type { GraphNode } from './graph.domain';
  * operator cannot tell a targeted resume from a plain one. Recombining the two covers
  * all five forms with no branching: `sessionSource` is null exactly for the two bare
  * ones. The target name alone does not say whether it is a declared session or a node —
- * the graph's Sessions table (`graph-session-table.ts`) is what resolves that. Shared so
- * the detail table's Session column (`graph-node-table.ts`) and the diagram's meta line
- * (`graph-layout.ts`) can't drift on how the two fields recombine. */
-export function sessionLabel(node: GraphNode): string {
+ * the graph's Sessions table (`graph-session-table.ts`) is what resolves that. */
+function sessionLabel(node: GraphNode): string {
   return node.sessionSource ? `${node.session}:${node.sessionSource}` : node.session;
 }
 

@@ -22,14 +22,16 @@ from blizzard.hub.domain.chunk.event_log import EventLogService, close_skipped_e
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRefLabel, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
 from blizzard.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.escalations import IWriteChunkEscalationsRepository
+from blizzard.hub.domain.chunk.ports.escalations import EscalationWrite, IWriteChunkEscalationsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository
+from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.execution.auth.commit_pointer import CommitPointerPolicy
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_WARN
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN, RouteToken
+from blizzard.hub.domain.execution.auth.shell import ShellAdmission, ShellAttempt, ShellNotHeld, StaleCheckAttempt
 from blizzard.hub.domain.execution.completion import (
     CompletionPlan,
     CompletionRefused,
@@ -38,6 +40,7 @@ from blizzard.hub.domain.execution.completion import (
     MigrationTargets,
     NextStep,
     NextStepKind,
+    RefusedHandoff,
     ReplayedMigration,
     UnresolvableTarget,
     re_escalates,
@@ -45,7 +48,9 @@ from blizzard.hub.domain.execution.completion import (
     refuse_incoherent_attempt,
     refuse_unconsumed_gate,
     refuse_unresolving,
+    replayed_escalation,
     replayed_migration,
+    require_shell_evidence,
     stored_artifacts,
     visit_gate,
 )
@@ -53,7 +58,7 @@ from blizzard.hub.domain.execution.envelope import Arrival, Envelope
 from blizzard.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from blizzard.hub.domain.execution.submissions import Completion, CompletionArtifact
 from blizzard.hub.domain.graph.model import Edge, Graph, Node
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from blizzard.hub.domain.runners.registration import RetiredRunnerGuard
 
 # The cross-graph migration crash window (``bzh:crash-point-registry``): the whole
@@ -193,6 +198,8 @@ class ApplyService:
         self,
         *,
         facts: IReadChunkFactsRepository,
+        records: IReadChunkRecordRepository,
+        shell: ShellAdmission,
         movement: IWriteChunkMovementRepository,
         decisions: IWriteChunkDecisionsRepository,
         escalations: IWriteChunkEscalationsRepository,
@@ -207,6 +214,8 @@ class ApplyService:
         events: EventLogService,
     ) -> None:
         self._facts = facts
+        self._records = records
+        self._shell = shell
         self._events = events
         self._movement = movement
         self._decisions = decisions
@@ -268,17 +277,21 @@ class ApplyService:
             return self._respond(chunk, graph, from_node, submission, to_node_id=replayed, is_fresh_apply=False)
 
         edge = graph.edge_for_choice(from_node.node_id, submission.choice)
+        recorded = replayed_escalation(facts, from_node, submission, edge)
+        if recorded is not None:
+            return ApplyResult.escalated(recorded)
         re_escalating = re_escalates(
             facts,
             edge,
             targets,
             epoch=submission.epoch,
-            taken=EscalateChoice.of(from_node, submission.choice),
             node=from_node,
             choice=submission.choice,
         )
         try:
             refuse_hub_executed(from_node)
+            if from_node.mode == "shell":
+                require_shell_evidence(from_node, submission)
             refuse_incoherent_attempt(
                 facts, graph, from_node=from_node, epoch=submission.epoch, re_escalating=re_escalating
             )
@@ -348,13 +361,29 @@ class ApplyService:
         submission: Completion,
         locked: ChunkFacts,
         *,
-        transaction: Transaction,
+        transaction: LockedTransaction,
         re_escalating: bool = False,
     ) -> ApplyResult | None:
         """The failure the facts re-read under the chunk's lock answer this exit with, or ``None`` to
         write it (``bzh:write-reestablishes-read``): an incoherent attempt, then gate legality —
         visit membership, closure, resolution and the chosen choice — re-derived from those facts and
         the decision read in the same unit, never from the pre-lock plan."""
+        edge = graph.edge_for_choice(from_node.node_id, submission.choice)
+        recorded = replayed_escalation(locked, from_node, submission, edge)
+        if recorded is not None:
+            return ApplyResult.escalated(recorded)
+        if from_node.mode == "shell" and not re_escalating:
+            current = self._records.get(chunk.chunk_id, transaction=transaction)
+            attempt = ShellAttempt(
+                submission.runner_id, submission.route_token, submission.lease_id, submission.epoch, from_node.node_id
+            )
+            pinned = graph if current is not None and current.graph_id == graph.graph_id else None
+            try:
+                self._shell.admit(chunk.chunk_id, attempt, locked, pinned, transaction)
+            except ShellNotHeld as refusal:
+                return ApplyResult.failure(str(refusal))
+            except StaleCheckAttempt:
+                return ApplyResult.failure("stale shell attempt or missing credentials")
         try:
             refuse_incoherent_attempt(
                 locked, graph, from_node=from_node, epoch=submission.epoch, re_escalating=re_escalating
@@ -462,6 +491,8 @@ class ApplyService:
         if targets.cross_graph is not None:
             landing = Landing.authored(edge, targets.cross_graph, from_node)
             return self._land_migration(chunk, graph, from_node, submission, landing, artifacts)
+        draft = UnresolvableTarget.of(from_node, submission.choice, edge)
+        shell = from_node.mode == "shell"
         return self._escalate(
             chunk,
             graph,
@@ -469,8 +500,9 @@ class ApplyService:
             submission,
             edge,
             targets,
-            UnresolvableTarget.of(from_node, submission.choice, edge),
-            answer=ApplyResult.unresolved_target(edge.target_graph),
+            draft,
+            answer=ApplyResult.escalated(draft.detail) if shell else ApplyResult.unresolved_target(edge.target_graph),
+            artifact_rows=self._artifact_rows(chunk, from_node, submission.epoch, artifacts) if shell else (),
         )
 
     def _escalate_choice(
@@ -505,7 +537,7 @@ class ApplyService:
         submission: Completion,
         edge: Edge,
         targets: MigrationTargets,
-        draft: EscalateChoice | UnresolvableTarget,
+        draft: EscalateChoice | UnresolvableTarget | RefusedHandoff,
         *,
         answer: ApplyResult,
         artifact_rows: Sequence[StoredArtifact] = (),
@@ -528,7 +560,6 @@ class ApplyService:
                     edge,
                     targets,
                     epoch=submission.epoch,
-                    taken=draft if isinstance(draft, EscalateChoice) else None,
                     node=from_node,
                     choice=submission.choice,
                 )
@@ -538,21 +569,8 @@ class ApplyService:
                 if refused is not None:
                     return refused
                 if not re_escalating:
-                    # Hub-authored: no runner runtime dir to compose a wrapped takeover command from.
-                    escalated = self._escalations.record_escalation(
-                        chunk.chunk_id,
-                        epoch=submission.epoch,
-                        admission=EpochAdmission.CURRENT,
-                        terminal=ChunkFacts.terminal_verdict(facts),
-                        claimant=self._exit_claimant(facts, chunk.chunk_id, submission, transaction=locked),
-                        takeover_command=draft.takeover_command,
-                        at=self._clock.now(),
-                        decision_id=submission.decision_id,
-                        cause=draft.cause,
-                        detail=draft.detail,
-                        artifacts=artifact_rows,
-                        close_decision=decide_close_enqueue(chunk.work_refs, self._closer_available),
-                        transaction=locked,
+                    escalated = self._record_escalation(
+                        chunk, from_node, submission, facts, draft, artifact_rows, locked
                     )
                     if isinstance(escalated, FenceRefusal):
                         return ApplyResult.failure(escalated.detail)
@@ -561,6 +579,34 @@ class ApplyService:
         if raced is not None:
             return self._answer_raced(chunk, graph, from_node, submission, raced)
         return answer
+
+    def _record_escalation(
+        self,
+        chunk: Chunk,
+        from_node: Node,
+        submission: Completion,
+        facts: ChunkFacts,
+        draft: EscalateChoice | UnresolvableTarget | RefusedHandoff,
+        artifact_rows: Sequence[StoredArtifact],
+        transaction: LockedTransaction,
+    ) -> EscalationWrite | FenceRefusal:
+        return self._escalations.record_escalation(
+            chunk.chunk_id,
+            epoch=submission.epoch,
+            admission=EpochAdmission.CURRENT,
+            terminal=ChunkFacts.terminal_verdict(facts),
+            claimant=self._exit_claimant(facts, chunk.chunk_id, submission, transaction=transaction),
+            takeover_command=draft.takeover_command,
+            at=self._clock.now(),
+            decision_id=submission.decision_id,
+            cause=draft.cause,
+            detail=draft.detail,
+            source_node_id=from_node.node_id,
+            choice=submission.choice,
+            artifacts=artifact_rows,
+            close_decision=decide_close_enqueue(chunk.work_refs, self._closer_available),
+            transaction=transaction,
+        )
 
     def _land_migration(
         self,
@@ -574,6 +620,7 @@ class ApplyService:
         """Record the migration atomically (fact + re-pin + artifacts + route
         release/retain + intent clear), then govern by the landed node's executor."""
         artifact_rows = self._artifact_rows(chunk, from_node, submission.epoch, artifacts)
+        refusal: RefusedHandoff | None = None
         migration_id = Id.mint(IdPrefix.MIGRATION, self._clock).value
         close_skipped: tuple[int, ...] = ()
         with self._transactions.begin() as unit:
@@ -586,6 +633,17 @@ class ApplyService:
                 refused = self._refuse_under_lock(chunk, graph, from_node, submission, locked, transaction=transaction)
                 if refused is not None:
                     return refused
+                refusal = self._shell.handoff_refusal(
+                    chunk.chunk_id, landing, from_node, submission.choice, transaction
+                )
+                if refusal is not None:
+                    escalated = self._record_escalation(
+                        chunk, from_node, submission, locked, refusal, artifact_rows, transaction
+                    )
+                    if isinstance(escalated, FenceRefusal):
+                        return ApplyResult.failure(escalated.detail)
+                    close_skipped = escalated.close_skipped
+            if landed is None and refusal is None:
                 outcome = self._movement.record_migration(
                     chunk.chunk_id,
                     from_node_id=from_node.node_id,
@@ -625,6 +683,8 @@ class ApplyService:
         self._events.publish(*close_skipped_events(close_skipped, chunk=chunk))
         if isinstance(landed, _Raced):
             return self._answer_raced(chunk, graph, from_node, submission, landed)
+        if refusal is not None:
+            return ApplyResult.escalated(refusal.detail)
         _CP_MIGRATE_AFTER_RECORD.reached()
         landed_node = landing.node
         if not landing.releases_route:
@@ -701,15 +761,21 @@ class ApplyService:
             chunk=chunk,
             graph=graph,
             node=step.node,
-            artifacts=self._artifacts.load_artifacts(chunk.chunk_id),
+            # Resolve latest-per-name as of this visit, even if a later visit has already published.
+            artifacts=self._artifacts.load_latest_artifacts(chunk.chunk_id, through_epoch=submission.epoch),
             epoch=submission.epoch,
-            arrival_addendum=arrival.addendum,
+            arrival_addendum=Arrival(arrival.edge, submission.epoch).instructions(graph),
             label=self._label,
         )
         return ApplyResult.advance(envelope, transition_id)
 
     def _check_route_token(
-        self, chunk: Chunk, facts: ChunkFacts, submission: Completion, *, route_token_mode: str
+        self,
+        chunk: Chunk,
+        facts: ChunkFacts,
+        submission: Completion,
+        *,
+        route_token_mode: str,
     ) -> ApplyResult | None:
         route = self._route.route_of(chunk.chunk_id)
         detail = RouteToken(

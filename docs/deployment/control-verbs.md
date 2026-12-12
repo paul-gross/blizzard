@@ -12,15 +12,20 @@ cross-verb distinctions the help text does not draw.
 
 ## Pause and resume
 
-`chunk pause`, or Pause in the ⋯ actions menu of the board's chunk detail, targets one chunk: on a live claim the runner
-interrupts that chunk's worker but keeps the claim — lease, route, epoch, held environments, and retry budget all
-survive; only the process ends. The worker gets a brief grace period to wind down on its own, the same one a graceful
-restart's drain gives, so it can still write its own usage record before exiting; only a survivor past that grace period
-is force-stopped, and the paused generation's usage is recorded when the chunk resumes, just as a drained worker's is. A
-pause never waits inside a tick: the park lands on the tick that discovers the pause, and the process is checked on the
-ticks after. Pause is also allowed on a still-unclaimed `ready` chunk, where it holds the chunk out of the queue: the
-chunk derives `paused` and FILL skips it until resumed. Pause is refused (409) on a `done`, `stopped`, or `delivering`
-chunk, and deliberately allowed on `waiting_on_human` and `needs_human` — it is a broad lever.
+`chunk pause`, or Pause in the ⋯ actions menu of the board's chunk detail, targets one chunk. During a shell step, the
+runner cancels the current command and skips the remaining launches. It keeps the workspace. On resume, an interrupted
+list can run again from the beginning; a saved result is delivered instead. See
+[interrupted checks](../runner-checks.md#recover-interrupted-checks).
+
+During an agent step on a live claim the runner interrupts that chunk's worker but keeps the claim — lease, route,
+epoch, held environments, and retry budget all survive; only the process ends. The worker gets a brief grace period to
+wind down on its own, the same one a graceful restart's drain gives, so it can still write its own usage record before
+exiting; only a survivor past that grace period is force-stopped, and the paused generation's usage is recorded when the
+chunk resumes, just as a drained worker's is. A pause never waits inside a tick: the park lands on the tick that
+discovers the pause, and the process is checked on the ticks after. Pause is also allowed on a still-unclaimed `ready`
+chunk, where it holds the chunk out of the queue: the chunk derives `paused` and FILL skips it until resumed. Pause is
+refused (409) on a `done`, `stopped`, or `delivering` chunk, and deliberately allowed on `waiting_on_human` and
+`needs_human` — it is a broad lever.
 
 A pause-parked chunk still occupies an agent slot: FILL claims only into open slots, and a `chunk pause` deliberately
 keeps the lease active with environments held warm for the in-place resume, so a paused lease counts against the
@@ -296,7 +301,7 @@ as before.
 ## Runner gates
 
 A runner can hold named nodes for a human decision. Set `gates` in its toml, or `BZ_RUNNER_GATES` as a comma-separated
-list of node names, and restart the runner. When the runner finishes a step at one of those nodes it submits a decision
+list of node names, and restart the runner. When the runner finishes an agent step at a named node it submits a decision
 instead of a transition, and the chunk waits for a person. Only the runner enforces its gates; the hub never reads them
 to route or claim. A chunk detached or released at a gate keeps its decision; the next runner to claim it carries the
 decision on, whatever its own `gates` are, without rerunning the step.
@@ -306,11 +311,16 @@ The runner reports its gates on every registration, so they show in two places:
 - the Fleet tab's runner rows, as a "Gates:" badge row beside the harness badges;
 - the runner's row on the runner panel's host page.
 
-A gate can name a node that no graph will ever run on a runner: a node the hub executes, or one no active graph has. The
-hub flags such a gate as not enforceable, with the reason `hub-executed` or `unknown-node`, in the registry read
-(`GET /api/runners` and `GET /api/runners/{id}`). It works the flag out from the current graphs on every read, so a
-graph that adds the node as a runner node clears it. The hub refuses no gate; the flag only reports it. The Fleet tab's
-and runner Host page's Gates badges mark a flagged gate "not enforceable" and show the reason beside the node name.
+Shell steps cannot submit decisions. If no non-retired graph runs a named node as an agent step, the hub flags the gate
+as "not enforceable" at registration and on each registry read (`GET /api/runners` and `GET /api/runners/{id}`). The
+Gates badges on the Fleet tab and runner Host page show the reason beside the node name:
+
+- `shell-executed`: every runner step with that name is a shell step, even if the hub also uses the name.
+- `hub-executed`: only the hub executes nodes with that name.
+- `unknown-node`: no non-retired graph has that name.
+
+The hub accepts the gate. Adding an agent step with the same name in any non-retired graph clears the flag on the next
+read.
 
 An open gate decision shows wherever a waiting chunk does, derived from the decision rather than from the registration:
 

@@ -24,6 +24,8 @@ class _RecordingGit:
 
     def capture(self, cwd: Path, *args: str) -> str:
         self.calls.append(args)
+        if args[:3] == ("worktree", "add", "--detach"):
+            Path(args[3]).mkdir()
         return ""
 
 

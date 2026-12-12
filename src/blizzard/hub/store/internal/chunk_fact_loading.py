@@ -214,6 +214,8 @@ def _load_batch(
                     wrapped_takeover_command=e.wrapped_takeover_command or "",
                     cause=e.cause,
                     detail=e.detail,
+                    source_node_id=e.source_node_id,
+                    choice=e.choice,
                     id=e.id,
                 )
             )

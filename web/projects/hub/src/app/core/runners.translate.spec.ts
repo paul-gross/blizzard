@@ -51,12 +51,14 @@ describe('hub runner translation', () => {
     const runner = toHubRunner(wire({
       runner_id: 'r', version_standing: 'in_window',
       declining: [{ lever_kind: 'pace', detail: 'd', subscription: null, until: null }],
-      unenforceable_gates: [{ node: 'deliver', reason: 'hub-executed' }, { node: 'x', reason: 'unknown-node' }],
+      unenforceable_gates: [
+        { node: 'deliver', reason: 'hub-executed' }, { node: 'verify', reason: 'shell-executed' }, { node: 'x', reason: 'unknown-node' },
+      ],
     }));
     expect(runner.version_standing).toBe('in_window');
     expect(runner.version_refusal).toBeNull();
     expect(runner.declining[0].lever_kind).toBe('pace');
-    expect(runner.unenforceable_gates.map((gate) => gate.reason)).toEqual(['hub-executed', 'unknown-node']);
+    expect(runner.unenforceable_gates.map((gate) => gate.reason)).toEqual(['hub-executed', 'shell-executed', 'unknown-node']);
   });
 });
 

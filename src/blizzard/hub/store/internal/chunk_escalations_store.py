@@ -62,6 +62,8 @@ class ChunkEscalationsStore:
         wrapped_takeover_command: str = "",
         cause: str | None,
         detail: str | None,
+        source_node_id: str | None = None,
+        choice: str | None = None,
         artifacts: Sequence[StoredArtifact] = (),
         close_decision: CloseEnqueueDecision | None = None,
         transaction: LockedTransaction,
@@ -79,6 +81,8 @@ class ChunkEscalationsStore:
                 decision_id=decision_id,
                 cause=cause,
                 detail=detail,
+                source_node_id=source_node_id,
+                choice=choice,
                 recorded_at=at,
             )
         )

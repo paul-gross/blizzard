@@ -32,6 +32,7 @@ from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
 from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IHubStepRefusals, IWriteFlows
 from blizzard.hub.domain.execution.apply import IHubStepWake
+from blizzard.hub.domain.execution.auth.shell import ShellAdmission
 from blizzard.hub.domain.garden.delivery.service import GardenDeliveryRecorder
 from blizzard.hub.domain.garden.review.service import ReviewFindingsRecorder
 from blizzard.hub.domain.garden.run_context import IReadRunContextRepository
@@ -146,6 +147,7 @@ def hub_node_router(
     decisions: IWriteChunkDecisionsRepository,
     graphs: IReadGraphRepository,
     facts: IReadChunkFactsRepository,
+    shell: ShellAdmission,
     config: HubConfig,
 ) -> HubNodeRouter:
     """The tenant's hub-node router, following the latest graph as the boot config says."""
@@ -167,6 +169,7 @@ def hub_node_router(
         decisions=decisions,
         graphs=graphs,
         facts=facts,
+        shell=shell,
         follow_latest_default=config.follow_latest,
     )
 

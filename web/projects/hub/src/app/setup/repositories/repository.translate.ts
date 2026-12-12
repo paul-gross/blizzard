@@ -8,6 +8,7 @@ import type {
 } from 'fleet/hub-api';
 
 import {
+  type CheckPolicy,
   draftParks,
   KNOWN_LANDING_POLICIES,
   type KnownLandingPolicy,
@@ -16,12 +17,23 @@ import {
   PARK_TIMEOUT_MESSAGE,
   readParkTimeoutHours,
   type Repository,
+  type RepositoryCheck,
   type RepositoryDraft,
 } from './repository.domain';
 
 /** A wire landing policy as the domain's open vocabulary: a value this build does not list is kept raw. */
 export function fromLandingPolicyName(raw: string): LandingPolicy {
   return (KNOWN_LANDING_POLICIES as readonly string[]).includes(raw) ? (raw as KnownLandingPolicy) : openUnknown(raw);
+}
+
+/** Keep policies introduced by a newer hub readable. */
+export function fromCheckPolicy(raw: string): CheckPolicy {
+  return raw === 'always' || raw === 'changed' ? raw : openUnknown(raw);
+}
+
+/** Only the effective definitions apply to this repository. */
+export function fromRepositoryChecks(wire: hubApi.CheckCollection): readonly RepositoryCheck[] {
+  return wire.effective.map(({ slug, command, policy }) => ({ slug, command, policy: fromCheckPolicy(policy) }));
 }
 
 /** A repository read as the board's domain. */

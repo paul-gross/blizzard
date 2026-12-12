@@ -285,8 +285,10 @@ class ProjectLinkStore:
     def sources_of(self, project_id: ProjectId) -> list[SourceLink]:
         return self.sources_of_projects([project_id]).get(project_id, [])
 
-    def repositories_of(self, project_id: ProjectId) -> list[RepositoryLink]:
-        return self.repositories_of_projects([project_id]).get(project_id, [])
+    def repositories_of(
+        self, project_id: ProjectId, *, transaction: ReadTransaction | None = None
+    ) -> list[RepositoryLink]:
+        return self.repositories_of_projects([project_id], transaction=transaction).get(project_id, [])
 
     def projects_linking_source(self, work_source_id: str) -> list[ProjectId]:
         return self.projects_linking_sources([work_source_id]).get(work_source_id, [])

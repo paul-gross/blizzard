@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from blizzard.hub.api.auth import RunnerAuth
 from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from blizzard.hub.domain.config.check_definitions import CheckConfigurationError, IReadCheckRepository
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.open_tenants import OpenTenants
 from blizzard.wire.auth import (
@@ -17,9 +18,9 @@ from blizzard.wire.auth import (
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
-from blizzard.wire.chunk import ChunkNotFoundProblem
+from blizzard.wire.chunk import ChunkNotFoundProblem, StaleCheckAttemptProblem, UnreadableCheckConfigProblem
 from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.route import PinnedGraphMissingProblem
+from blizzard.wire.route import PinnedGraphMissingProblem, RouteClaimIncompatibleProblem, RouteNotHeldProblem
 from blizzard.wire.runner import RunnerRetiredProblem
 from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.credential_runners import seed_credential_runners
@@ -27,10 +28,11 @@ from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
 from tests.support.scaffolding import build_hub, close_tenant
+from tests.support.shell_claim import claim_shell, incompatible_holder
 from tests.support.store_free_process import store_free
 
 
-@pytest.mark.parametrize("suffix", ["hub-advance", "completions", "decisions"])
+@pytest.mark.parametrize("suffix", ["hub-advance", "completions", "decisions", "check-plan"])
 def test_chunk_mutation_problem_variants_are_aggregated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str
 ) -> None:
@@ -38,11 +40,14 @@ def test_chunk_mutation_problem_variants_are_aggregated(
     assert hub.app is not None
     client = TestClient(hub.app)
     live, revoked, retired = seed_credential_runners(hub)
-    chunk = hub.client.post("/api/chunks", json={"tokens": ["default:1"]}).json()["chunk_id"]
-    other = hub.add_tenant("other")
     path = f"/api/fleet/chunks/{{chunk_id}}/{suffix}"
     url = path.format(chunk_id="ch_missing")
-    body = {"from_node_id": "node", "epoch": 1, "choice": "pass"}
+    body: dict[str, object] = {"from_node_id": "node", "epoch": 1, "choice": "pass"}
+    if suffix == "check-plan":
+        chunk, body = claim_shell(hub)
+    else:
+        chunk = hub.client.post("/api/chunks", json={"tokens": ["default:1"]}).json()["chunk_id"]
+    other = hub.add_tenant("other")
     observations: list[RefusalObservation] = []
 
     def observe(response: Response, status: int, model: type[BaseModel]) -> None:
@@ -61,11 +66,31 @@ def test_chunk_mutation_problem_variants_are_aggregated(
     def missing_graph(_graph_id: str) -> None:
         return None
 
-    with monkeypatch.context() as patch:
-        patch.setattr(hub.default_adapter(IReadGraphRepository), "get", missing_graph)
-        observe(
-            client.post(path.format(chunk_id=chunk), json=body, headers=bearer(live)), 500, PinnedGraphMissingProblem
-        )
+    target = path.format(chunk_id=chunk)
+    if suffix == "check-plan":
+        observe(client.post(target, json=body, headers=bearer(live)), 403, RouteNotHeldProblem)
+        observe(hub.client.post(target, json=body), 409, StaleCheckAttemptProblem)
+        fact = {"seq": 1, "kind": "lease.minted", "payload": {**body, "chunk_id": chunk}}
+        ack = hub.client.post("/api/fleet/events", json={"facts": [fact]})
+        assert ack.json()["applied"] == [1], ack.text
+
+        def unreadable(*args: object, **kwargs: object) -> None:
+            raise CheckConfigurationError("private configuration")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(hub.default_adapter(IReadCheckRepository), "for_project", unreadable)
+            failed = hub.client.post(target, json=body)
+            observe(failed, 500, UnreadableCheckConfigProblem)
+            assert "private configuration" not in failed.text
+        downgraded = hub.client.post("/api/fleet/runners", json={"workspace_id": "w1", "shell_checks": False})
+        assert downgraded.status_code == 201, downgraded.text
+        observe(hub.client.post(target, json=body), 409, RouteClaimIncompatibleProblem)
+    else:
+        with monkeypatch.context() as patch:
+            patch.setattr(hub.default_adapter(IReadGraphRepository), "get", missing_graph)
+            observe(client.post(target, json=body, headers=bearer(live)), 500, PinnedGraphMissingProblem)
+    if suffix == "completions":
+        observe(incompatible_holder(tmp_path, suffix), 409, RouteClaimIncompatibleProblem)
 
     with store_free(hub.app):
         observe(client.post(url, json=body, headers=bearer(live)), 503, HubStoreUnavailableProblem)

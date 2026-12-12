@@ -38,6 +38,7 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.queue import QueueList
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from blizzard.hub.domain.execution.eligibility import requires_shell
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from blizzard.hub.domain.operations.claim_explanation import ClaimExplanation, explain_next_claim
@@ -334,6 +335,7 @@ class MatchedPeek:
                     chunk_id=chunk.chunk_id,
                     graph_id=chunk.graph_id,
                     position=self.entry.position,
+                    shell_node=self.entry.shell_node,
                     environments_wanted=chunk.environments_wanted,
                     work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
                     # A matched entry is, by construction, never blocked (`select_matched_entry`'s own
@@ -448,6 +450,18 @@ class QueueViewAssembler:
         self._targets = targets
         self._repositories = repositories
 
+    def legacy_peek(self, statuses: Mapping[str, ChunkStatus], *, project: ProjectId | None) -> QueuePeekResponse:
+        """GET carries no capability opt-in. Preserve the visible entries' original ranks."""
+        ready = self.ready(statuses, project=project).view
+        graphs = self._graphs.get_many(sorted({entry.graph_id for entry in ready.entries}))
+        return QueuePeekResponse(
+            entries=[
+                entry
+                for entry in ready.entries
+                if entry.graph_id in graphs and not requires_shell(graphs[entry.graph_id])
+            ]
+        )
+
     def ready(self, statuses: Mapping[str, ChunkStatus], *, project: ProjectId | None = None) -> ReadyQueue:
         """The ready queue in claim order (urgency before rank)."""
         return self.ready_ranked(self._order.claim_ordered_ready(statuses=statuses), statuses, project=project)
@@ -531,6 +545,8 @@ class QueueViewAssembler:
             graphs=walk.graphs,
             facts=walk.facts,
             capabilities=_domain_capabilities(request.capabilities),
+            shell_checks=request.shell_checks and eligibility is not None and eligibility.registration.shell_checks,
+            shell_only=request.shell_only,
             blocked=walk.markings,
             policy=policy,
             hold_per_project=per_project,
@@ -574,6 +590,7 @@ class QueueViewAssembler:
             graphs=walk.graphs,
             facts=walk.facts,
             capabilities=capabilities,
+            shell_checks=eligibility is not None and eligibility.registration.shell_checks,
             blocked=walk.markings,
         )
         explanation = explain(excluded=excluded)

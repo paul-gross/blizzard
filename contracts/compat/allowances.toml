@@ -1,5 +1,19 @@
 # Recorded allowances for blizzard-compat, each keyed on a release line. README.md beside this file owns the format.
 
+[[allowance]]
+line = "0.5"
+surface = "wire"
+where = "GET /api/fleet/chunks/{chunk_id}/envelope 409 application/problem+json"
+reason = "response property type changed"
+because = "The original no-current-node response remains. Only a shell graph can add claim-incompatible, and a 0.5 runner cannot opt into one. On downgrade the sole consumer, the runner, recognizes only no-current-node as terminal here (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:411-417,637-646). An unfamiliar typed 409 stays a HubClientError, so recovery keeps the binding and retries instead of launching or releasing it (v0.5.0:src/blizzard/runner/lifecycle/claim.py:573-578, v0.5.0:src/blizzard/runner/lifecycle/held_chunk.py:199-205)."
+
+[[allowance]]
+line = "0.5"
+surface = "wire"
+where = "POST /api/fleet/chunks/{chunk_id}/route-token 409 application/problem+json"
+reason = "response property type changed"
+because = "The original route-terminal response remains. The sole consumer, the runner, checks the problem type before treating a 409 as terminal (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:546-553,637-646). The added claim-incompatible problem therefore stays a HubClientError on downgrade; adoption keeps the binding and retries without replacing the token (v0.5.0:src/blizzard/runner/lifecycle/claim.py:475-482)."
+
 
 [[allowance]]
 line = "0.5"

@@ -6,7 +6,28 @@
   }
 </div>
 @if (isAsset()) {
-  @if (body() === 'full') {
+  @if (checkReport(); as report) {
+    <div class="report-summary">
+      {{ artifact().node_name }} · visit {{ artifact().epoch }} · {{ report.outcome }} · {{ report.summary }}
+    </div>
+    @if (body() === 'full') {
+      <div class="report" [attr.data-testid]="contentTestid()">
+        @for (row of report.rows; track row) {
+          <section>
+            <strong>{{ row.label }}</strong>
+            @if (row.qualifier) { ({{ row.qualifier }}) }
+            · {{ row.verdict }} · {{ row.status }}
+            @for (stream of row.streams; track stream.name) {
+              <details>
+                <summary>{{ stream.name }}{{ stream.truncated ? ' (truncated)' : '' }}</summary>
+                <pre class="a-content">{{ stream.text }}</pre>
+              </details>
+            }
+          </section>
+        }
+      </div>
+    }
+  } @else if (body() === 'full') {
     @if (parsedDelta(); as delta) {
       <fleet-chunk-artifact-delta [delta]="delta" [raw]="artifact().content ?? ''" [testid]="testid()" />
     } @else if (parsedSurvey(); as survey) {

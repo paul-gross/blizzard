@@ -78,10 +78,16 @@ class GraphDetail:
         yield f"{body.graph_id}  name={body.name}  {marker}  entry={body.entry_node_id}"
         for session in body.sessions:
             yield f"  session {session.name}  {_session_summary(session)}"
+        shell_choices: dict[str, str] = {}
         for node in body.nodes:
-            yield f"  node {node.node_id}  name={node.name}  executor={node.executor}"
+            line = f"  node {node.node_id}  name={node.name}  executor={node.executor}"
+            if node.mode == "shell":
+                line += f"  mode=shell  checks=[{', '.join(node.checks)}]"
+                shell_choices.update((choice.choice_id, choice.name) for choice in node.choices)
+            yield line
         for edge in body.edges:
-            yield f"  edge {edge.from_node_id} --[{edge.choice_id}]--> {edge.to_node_name}"
+            label = shell_choices.get(edge.choice_id, edge.choice_id)
+            yield f"  edge {edge.from_node_id} --[{label}]--> {edge.to_node_name}"
 
 
 def _session_summary(session: GraphSessionView) -> str:

@@ -2050,6 +2050,7 @@ def _caps_config(caps: TranscriptCaps | None) -> TranscriptCapsConfig:
 def build_hub(
     tmp_path: Path,
     *,
+    migrated_engine: Engine | None = None,
     work_sources: dict[str, FakeWorkSource] | None = None,
     link: bool = True,
     repositories: Sequence[RepositorySeed] | None = None,
@@ -2089,7 +2090,7 @@ def build_hub(
     them unstored and the repositories unlinked. ``forges`` and ``credential_probes`` replace the registered forge
     registry and credential checks; ``graphs`` replaces the packaged graph set; ``with_settings`` supplies the
     settings graph as ``hub host`` does; ``overrides`` adds the test's own replacements to the registered graph's."""
-    db_url = f"sqlite:///{tmp_path / 'hub.db'}"
+    db_url = str(migrated_engine.url) if migrated_engine is not None else f"sqlite:///{tmp_path / 'hub.db'}"
     config = HubConfig(
         root=tmp_path,
         db_url=db_url,
@@ -2108,11 +2109,14 @@ def build_hub(
     # A second build over the same ``tmp_path`` reopens the store the first one wrote;
     # copying over it would discard that state, so only a fresh directory takes the copy.
     db_path = tmp_path / "hub.db"
-    if db_path.exists():
-        Migrations(config, MIGRATION_CLOCK).runner.upgrade("head")
+    if migrated_engine is not None:
+        engine = migrated_engine
     else:
-        shutil.copyfile(hub_migration_prototype(), db_path)
-    engine = create_engine_from_url(db_url)
+        if db_path.exists():
+            Migrations(config, MIGRATION_CLOCK).runner.upgrade("head")
+        else:
+            shutil.copyfile(hub_migration_prototype(), db_path)
+        engine = create_engine_from_url(db_url)
     seed_repositories(
         engine, DEFAULT_FIXTURE_REPOSITORIES if repositories is None else repositories, tmp_path=tmp_path, link=link
     )

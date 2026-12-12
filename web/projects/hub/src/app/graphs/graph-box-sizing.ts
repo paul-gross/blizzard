@@ -1,5 +1,5 @@
 import { openWord } from 'fleet/core';
-import { sessionLabel } from './graph-node';
+import { executorLabel } from './graph-node';
 import type { GraphNode } from './graph.domain';
 
 /**
@@ -51,10 +51,10 @@ export type TextMeasurer = (text: string, kind: TextKind) => number;
 
 /** The meta line's segments, in render order — the atoms wrapping packs into lines.
  * `session` renders in its authored form (`resume:<node>` for a targeted resume) via
- * the shared {@link sessionLabel}, so the diagram and the detail table agree. */
+ * the shared {@link executorLabel}, so the diagram and the detail table agree. */
 function nodeMetaSegments(node: GraphNode): string[] {
   const meta: string[] = [];
-  if (node.session) meta.push(sessionLabel(node));
+  if (node.executor === 'runner') meta.push(executorLabel(node));
   if (node.judgedBy === 'human') meta.push('judged: human');
   if (node.retriesMax !== undefined && node.retriesMax !== null) meta.push(`retries ${node.retriesMax}`);
   if (node.produces.length > 0) {

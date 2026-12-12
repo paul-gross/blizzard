@@ -18,9 +18,12 @@ from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.internal.http_hub import chunk_state
+from blizzard.runner.hub.node_steps import envelope_of
 from blizzard.runner.loop.steps import BindingRecovery, Fill
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkStatusView
+from blizzard.wire.envelope import NodeEnvelope
 from blizzard.wire.release import RELEASE_REFUSAL, ReleaseProblem
 from blizzard.wire.route import ROUTE_NOT_HELD, RouteNotHeldProblem
 from tests.support.runner_fakes import FakeHarness, FakeHub, FakeProbe, FakeProvider, make_context, make_store
@@ -239,6 +242,11 @@ def test_requeued_incomplete_route_releases_hub_then_whole_local_set(tmp_path: P
     assert report_escalation(hub, chunk_id, epoch=1, seq=1)["applied"] == [1]
 
     class Hub(FakeHub):
+        def get_envelope(self, chunk_id: str) -> Envelope:
+            response = hub.client.get(f"/api/fleet/chunks/{chunk_id}/envelope")
+            assert response.status_code == 200, response.text
+            return envelope_of(NodeEnvelope.model_validate(response.json()))
+
         def chunk_statuses(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
             response = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": list(chunk_ids)})
             return {row["chunk_id"]: chunk_state(ChunkStatusView.model_validate(row)) for row in response.json()}

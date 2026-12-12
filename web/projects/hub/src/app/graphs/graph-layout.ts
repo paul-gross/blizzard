@@ -60,6 +60,7 @@ export interface LaidOutNode {
   readonly id: string;
   readonly name: string;
   readonly executor: GraphNode['executor'];
+  readonly mode?: GraphNode['mode'];
   /** The meta line, already wrapped to the box: one entry per rendered line, empty
    * when the node has no meta at all. */
   readonly metaLines: readonly string[];
@@ -248,6 +249,7 @@ export function layoutGraph(graph: Graph, measure: TextMeasurer): LayoutOutcome 
         id: n.nodeId,
         name: n.name,
         executor: n.executor,
+        mode: n.mode,
         metaLines: box.metaLines,
         x: pos.x - box.width / 2,
         y: pos.y - box.height / 2,

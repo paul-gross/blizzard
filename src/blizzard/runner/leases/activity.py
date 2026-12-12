@@ -205,6 +205,7 @@ class LeaseActivity:
     #: The chunk's project, as the hub names it; ``None`` until a binding of the chunk names one.
     project_id: str | None = None
     stamps: LeaseStamps = NO_STAMPS
+    shell_phase: str | None = None
 
     @classmethod
     def of(
@@ -221,6 +222,7 @@ class LeaseActivity:
         human: OpenHumanFacts = NO_HUMAN_FACTS,
         project_id: str | None = None,
         stamps: LeaseStamps = NO_STAMPS,
+        shell_phase: str | None = None,
     ) -> LeaseActivity:
         """Assemble ``lease``'s activity from facts already read: its liveness facts (``None``
         when it has none yet), the parked and backing-off lease ids, its chunk's held bindings,
@@ -240,6 +242,7 @@ class LeaseActivity:
             human=human,
             project_id=project_id,
             stamps=stamps,
+            shell_phase=shell_phase,
         )
 
     @property
@@ -264,6 +267,10 @@ class LeaseActivity:
             return "parked"
         if self.backing_off:
             return "backing-off"
+        if self.shell_phase == "running":
+            return "stale" if self.stale else "running"
+        if self.shell_phase in ("submitted", "denied", "route_ended"):
+            return "exited"
         if self.lease.pid is None or self.lease.session_id is None:
             return "spawning"
         if not self.alive:
@@ -416,6 +423,7 @@ class LocalLeaseService:
         parked = self._asks.parked_lease_ids()
         backing_off = backing_off_facts(self._overload, self._liveness, self._elicitations)
         facts_by_lease = self._liveness.liveness_facts([lease.lease_id for lease in leases])
+        shells = self._lease_record.shell_phases([lease.lease_id for lease in leases if lease.pid is None])
         bindings_by_chunk = group_bindings_by_chunk(self._environments.held_bindings())
         projects = self._environments.chunk_project_ids(sorted({lease.chunk_id for lease in leases}))
         return [
@@ -431,6 +439,7 @@ class LocalLeaseService:
                 human=human.of_chunk(lease.chunk_id),
                 project_id=projects.get(lease.chunk_id),
                 stamps=stamps.get(lease.lease_id, NO_STAMPS),
+                shell_phase=shells.get(lease.lease_id),
             )
             for lease in leases
         ]

@@ -24,6 +24,8 @@
   --snow: #eef4fb;
   --cyan: #5cd1e5;
   --cyan-dim: #2b6675;
+  --violet: #a78bfa;
+  --magenta: #ed83cf;
   --red: #f05c6c;
   --red-dim: #7a3540;
   /* Text color for a `--red-dim` background wash (a degrade banner over a filled

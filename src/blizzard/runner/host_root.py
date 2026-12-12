@@ -255,6 +255,7 @@ HOST_EAGER: tuple[Any, ...] = (
     hosting.RetirementNotices,
     process.IProcessProbe,
     process.IChildProcesses,
+    process.ICheckSupervision,
     HostWorkspaces,
 )
 

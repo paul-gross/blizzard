@@ -22,10 +22,12 @@ from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.session import HarnessSelector
+from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.throttle.pause import PauseService
+from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -144,6 +146,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
         [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
     )
     ctx = LoopContext(
+        shell_runs=ShellRuns(CHECKS),
         stores=make_stores(store),
         host_stores=make_host_stores(store),
         clock=hub.clock,

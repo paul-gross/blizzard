@@ -107,6 +107,11 @@ class _FakeChunkRecords:
 
 @dataclass
 class _FakeChunkFacts:
+    def owns_shell_lease(
+        self, chunk_id: str, epoch: int, runner_id: str, lease_id: str, *, transaction: object
+    ) -> bool:
+        raise NotImplementedError
+
     facts: dict[str, ChunkFacts] = field(default_factory=dict[str, ChunkFacts])
 
     def load_facts(self, chunk_id: str, *, transaction: object = None) -> ChunkFacts | None:

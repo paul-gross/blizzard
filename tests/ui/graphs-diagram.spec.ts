@@ -69,7 +69,7 @@ const startLanding = (svg: unknown): string | null => {
   const path = root.querySelector('[data-testid="graph-diagram-start-path"]')!;
   const end = path.getPointAtLength(path.getTotalLength());
   for (const g of root.querySelectorAll('[data-testid="graph-diagram-node"]')) {
-    const box = g.querySelector('path.node-box')!.getBBox();
+    const box = g.querySelector('.node-box')!.getBBox();
     const withinX = end.x >= box.x && end.x <= box.x + box.width;
     const atTop = end.y <= box.y + box.height && end.y >= box.y - 20;
     if (withinX && atTop) return g.getAttribute('data-node-id');
@@ -206,7 +206,7 @@ test('test_diagram_geometry_matches_the_rendered_text', async ({ api, page, wide
     const targeted = graph.nodes.filter((node: { session: string; session_source: string | null }) => node.session === 'resume' && node.session_source);
     if (targeted.length > 0) {
       targetedResumeSomewhere = true;
-      await expect(svg.locator('text.node-meta').filter({ hasText: /^resume:/ }).first(), `${graph.name} renders no resume:<node> meta line`).toBeVisible();
+      await expect(svg.locator('text.node-meta').filter({ hasText: /^agent: resume:/ }).first(), `${graph.name} renders no targeted agent resume`).toBeVisible();
     }
   }
   expect(targetedResumeSomewhere, 'no shipped graph exercised targeted-resume metadata').toBe(true);

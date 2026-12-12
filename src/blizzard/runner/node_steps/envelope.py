@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
+from blizzard.foundation.node_steps import Executor, JudgedBy, RunnerMode, SessionMode
 from blizzard.foundation.roles import domain_model
 
 
@@ -73,6 +73,7 @@ class EnvelopeNode:
     produces: list[ProducesSpec] = field(default_factory=list[ProducesSpec])
     retries_max: int | None = None
     choices: list[Choice] = field(default_factory=list[Choice])
+    mode: RunnerMode = "agent"
 
 
 @domain_model

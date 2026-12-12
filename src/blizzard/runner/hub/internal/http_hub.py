@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import Any
 from urllib.parse import urlencode
 
@@ -27,13 +28,17 @@ from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.untyped import as_table
 from blizzard.runner.environments.provider import WorktreeTarget
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
+from blizzard.runner.hub.check_plan import Candidate, Plan, PlanRequest
 from blizzard.runner.hub.client import (
     BindingDeclaration,
+    CheckPlanDeferred,
+    CheckPlanRefused,
     ChunkEndedError,
     ChunkNotFoundError,
     ClaimConflict,
     ClaimedRoute,
     ClaimRequest,
+    CompletionRefused,
     DecliningDeclaration,
     DependencyDenial,
     FactPushAck,
@@ -94,6 +99,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkS
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
 from blizzard.wire import auth as auth_wire
+from blizzard.wire import check_plan as plan_wire
 from blizzard.wire import chunk as chunk_wire
 from blizzard.wire import host as host_wire
 from blizzard.wire import problem
@@ -215,6 +221,19 @@ def _claim_refusal(body: dict[str, Any], chunk_id: str) -> RouteClaimOutcome | N
     return RouteClaimOutcome(denied_paused=PausedDenial(chunk_id=chunk_id, runner_id=None, detail=wire.detail))
 
 
+def _completion_refusal(response: httpx2.Response) -> HubClientError:
+    # Only a recognized attempt refusal can retire buffered shell evidence.
+    # A proxy, credential outage or newer hub may also return a 4xx.
+    _, kind = _problem_type(response)
+    if (response.status_code, kind) not in (
+        (HTTPStatus.FORBIDDEN, route_wire.ROUTE_NOT_HELD),
+        (HTTPStatus.NOT_FOUND, chunk_wire.CHUNK_NOT_FOUND),
+        (HTTPStatus.CONFLICT, chunk_wire.STALE_CHECK_ATTEMPT),
+    ):
+        return HubClientError(f"Completion unavailable (HTTP {response.status_code})")
+    return CompletionRefused(f"Completion refused (HTTP {response.status_code})")
+
+
 def _retire_held(operation: str, resp: httpx2.Response) -> HubClientError | None:
     """A retire under the host refused with a runner retirement conflict (409)."""
     present, kind = _problem_type(resp)
@@ -267,12 +286,16 @@ class HttpHubClient:
         policy: QueueMatchPolicy,
         projects: Sequence[str] | None = None,
         repository_targets: bool = False,
+        shell_checks: bool = False,
+        shell_only: bool = False,
     ) -> list[QueueEntry]:
         request = QueuePeekRequest(
             capabilities=[_capability(c) for c in capabilities],
             policy=policy,
             projects=None if projects is None else list(projects),
             repository_targets=repository_targets,
+            shell_checks=shell_checks,
+            shell_only=shell_only,
         )
         resp = self._post(f"{_FLEET_API}/queue/peek", request.model_dump(mode="json"))
         return _queue(QueuePeekResponse.model_validate(resp.json()))
@@ -282,6 +305,7 @@ class HttpHubClient:
             chunk_id=claim.chunk_id,
             workspace_id=claim.workspace_id,
             environment_ids=claim.environment_ids,
+            shell_checks=claim.shell_checks,
             repository_targets=[
                 ClaimedRepositoryTarget(
                     repository_id=target.repository_id, base_branch=target.base_branch, history=target.history
@@ -314,7 +338,7 @@ class HttpHubClient:
 
     def submit_completion(self, chunk_id: str, completion: Completion) -> ApplyReply:
         body = completion_submission(completion).model_dump(mode="json")
-        resp = self._post(f"{_FLEET_API}/chunks/{chunk_id}/completions", body)
+        resp = self._post(f"{_FLEET_API}/chunks/{chunk_id}/completions", body, refused=_completion_refusal)
         return apply_reply_of(ApplyResponse.model_validate(resp.json()))
 
     def submit_decision(self, chunk_id: str, gate: GateSubmission) -> ApplyReply:
@@ -349,6 +373,16 @@ class HttpHubClient:
             capped=ack.capped,
             refused=ack.refused,
         )
+
+    def check_plan(self, chunk_id: str, request: PlanRequest) -> Plan:
+        path = f"{_FLEET_API}/chunks/{chunk_id}/check-plan"
+        body = plan_wire.PlanRequest.model_validate(request, from_attributes=True)
+        resp = self._post(path, body.model_dump(), refused=_plan_refusal)
+        try:
+            plan = plan_wire.Plan.model_validate_json(resp.content)
+        except ValueError:
+            raise HubClientError("Malformed check plan") from None
+        return Plan(plan.project_id, tuple(_candidate(item) for item in plan.candidates), plan.timeout_seconds)
 
     def check_artifact(self, chunk_id: str, name: str, content: str) -> str | None:
         operation = f"POST {_FLEET_API}/chunks/{chunk_id}/artifact-check"
@@ -407,6 +441,7 @@ class HttpHubClient:
         url: str | None = None,
         redirect_uris: tuple[str, ...] = (),
         capabilities: tuple[HarnessCapability, ...] = (),
+        shell_checks: bool = False,
         subscriptions: tuple[SubscriptionDeclaration, ...] | None = (),
         gates: tuple[str, ...] = (),
         projects: tuple[str, ...] | None = None,
@@ -424,6 +459,7 @@ class HttpHubClient:
                 url=url,
                 redirect_uris=list(redirect_uris),
                 capabilities=[_capability(c) for c in capabilities],
+                shell_checks=shell_checks,
                 subscriptions=(
                     [
                         RunnerSubscriptionDeclaration(slug=d.slug, name=d.name, provider=d.provider)
@@ -1008,6 +1044,7 @@ def _capability(capability: HarnessCapability) -> RunnerCapability:
 def _queue(wire: QueuePeekResponse) -> list[QueueEntry]:
     return [
         QueueEntry(
+            shell_node=e.shell_node,
             chunk_id=e.chunk_id,
             graph_id=e.graph_id,
             position=e.position,
@@ -1023,6 +1060,31 @@ def _queue(wire: QueuePeekResponse) -> list[QueueEntry]:
         )
         for e in wire.entries
     ]
+
+
+def _plan_refusal(response: httpx2.Response) -> HubClientError:
+    _, kind = _problem_type(response)
+    if response.status_code == 409 and kind == route_wire.CLAIM_INCOMPATIBLE:
+        return CheckPlanDeferred("Shell holder temporarily incompatible")
+    ownership = (response.status_code == 403 and kind == route_wire.ROUTE_NOT_HELD) or (
+        response.status_code == 409 and kind == chunk_wire.STALE_CHECK_ATTEMPT
+    )
+    error = CheckPlanRefused if ownership else HubClientError
+    return error(f"Check plan unavailable (HTTP {response.status_code})")
+
+
+def _candidate(item: plan_wire.Candidate) -> Candidate:
+    if item.policy not in ("always", "changed"):
+        raise HubClientError("Unsupported check selection policy")
+    target = _repository_target(item.target) if item.target is not None else None
+    if target is None:
+        if item.origins or item.repository_name is not None or item.policy != "always":
+            raise HubClientError("Inconsistent workspace check target")
+    elif not item.origins or not item.repository_name:
+        raise HubClientError("Incomplete repository check target")
+    return Candidate(
+        item.slug, item.command, item.policy, target, tuple(item.origins), item.repository_name, item.timeout_seconds
+    )
 
 
 def _repository_target(wire: RepositoryTarget) -> WorktreeTarget:

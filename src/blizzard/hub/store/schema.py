@@ -156,6 +156,7 @@ graph_nodes = Table(
     # Null uses the env workdir / default check timeout (#114).
     Column("checks_cwd", String, nullable=True),
     Column("checks_timeout", Integer, nullable=True),
+    Column("mode", String, nullable=True),
     # The kick-back cap (#64) — null accepts the fleet default (``graph.DEFAULT_BOUNCE_CAP``).
     Column("bounce_cap", Integer, nullable=True),
     # Pending-poll cadence (#66); null uses the executor defaults.
@@ -270,6 +271,8 @@ Index("ix_graph_policy_facts_tenant_id", graph_policy_facts.c.tenant_id)
 projects = Table(
     "projects",
     metadata,
+    Column("check_definitions", Text, nullable=False, server_default="[]"),
+    Column("checks_revision", Integer, nullable=False, server_default="0"),
     Column("project_id", String, nullable=False, info={"hub_unique": True}),  # proj_<ulid>
     Column("slug", String, nullable=False),
     Column("name", String, nullable=False),
@@ -581,6 +584,8 @@ Index("ix_work_source_lifecycle_facts_tenant_id", work_source_lifecycle_facts.c.
 repositories = Table(
     "repositories",
     metadata,
+    Column("check_definitions", Text, nullable=False, server_default="[]"),
+    Column("checks_revision", Integer, nullable=False, server_default="0"),
     Column("repository_id", String, nullable=False, info={"hub_unique": True}),  # repo_<ulid>
     Column("slug", String, nullable=False),
     Column("name", String, nullable=False),
@@ -715,6 +720,8 @@ Index(
 project_repository_links = Table(
     "project_repository_links",
     metadata,
+    Column("check_definitions", Text, nullable=False, server_default="[]"),
+    Column("checks_revision", Integer, nullable=False, server_default="0"),
     Column(
         "project_id",
         String,
@@ -737,6 +744,11 @@ project_repository_links = Table(
     ),
 )
 # Which projects link repository X.
+Index(
+    "ix_project_repository_links_tenant_project",
+    project_repository_links.c.tenant_id,
+    project_repository_links.c.project_id,
+)
 Index(
     "ix_project_repository_links_tenant_repository",
     project_repository_links.c.tenant_id,
@@ -1571,6 +1583,7 @@ route_created = Table(
     "route_created",
     metadata,
     Column("route_id", String, primary_key=True, info={"hub_unique": True}),
+    Column("shell_checks", Boolean, nullable=False, server_default=false()),
     Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
     Column("runner_id", String, nullable=False),
     Column("workspace_id", String, nullable=False),
@@ -2112,6 +2125,8 @@ escalations = Table(
     # Set only when a gate's resolved choice migrated to an unresolvable target, so the
     # gate's decision derives closed here too. Null otherwise.
     Column("decision_id", String, nullable=True),
+    Column("source_node_id", String, nullable=True),
+    Column("choice", String, nullable=True),
     Column("cause", Text, nullable=True),
     Column("detail", Text, nullable=True),
     Column("recorded_at", UtcDateTime, nullable=False),
@@ -2539,6 +2554,7 @@ runner_registrations = Table(
     # The runner's configured environment-pool size — nullable when the runner
     # reports none. Refreshed in place on each re-registration.
     Column("env_capacity", Integer, nullable=True),
+    Column("shell_checks", Boolean, nullable=False, server_default=false()),
     # The runner's own browser-reachable base URL — nullable: a runner that
     # registers none cannot be a federation target. Refreshed in place.
     Column("public_url", Text, nullable=True),

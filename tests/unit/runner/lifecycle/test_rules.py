@@ -727,7 +727,7 @@ def test_a_billed_only_row_set_never_marks_partial() -> None:
 def test_reap_move_table() -> None:
     def move(lease: Lease, **kw: bool) -> ReapMove:
         flags = {"taken_over": False, "parked": False, "alive": True, "stale": False, "braked": False, **kw}
-        return reap_move(lease, **flags)
+        return reap_move(lease, shell_phase=None, **flags)
 
     assert move(_lease(), taken_over=True, stale=True) is ReapMove.SKIP
     assert move(_lease(), parked=True, stale=True) is ReapMove.SKIP  # the reap clock is stopped

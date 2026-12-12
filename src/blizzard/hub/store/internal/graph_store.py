@@ -21,6 +21,8 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.graph.model import (
+    DEFAULT_SHELL_TIMEOUT,
+    CheckSpec,
     Choice,
     ChoiceTarget,
     Edge,
@@ -30,6 +32,7 @@ from blizzard.hub.domain.graph.model import (
     IReadGraphBodies,
     IWriteGraphRepository,
     Node,
+    NodeExecution,
     ProducesSpec,
     RotatePolicy,
     SessionDecl,
@@ -208,6 +211,7 @@ class NodeRow:
             "graph_id": graph_id,
             "name": node.name,
             "executor": node.executor.value,
+            "mode": node.mode if node.mode == "shell" else None,
             "prompt": node.prompt,
             "judgement_prompt": node.judgement_prompt,
             "session": node.session.value,
@@ -216,7 +220,12 @@ class NodeRow:
             "retries_max": node.retries_max,
             "retries_exhausted": node.retries_exhausted,
             "produces": PRODUCES.encode(node.produces),
-            "checks": TEXTS.encode(list(node.checks)),
+            "checks": json.dumps(
+                [
+                    {"slug": item.slug, "timeout": item.timeout} if isinstance(item, CheckSpec) else item
+                    for item in node.checks
+                ]
+            ),
             "checks_cwd": node.checks_cwd,
             "checks_timeout": node.checks_timeout,
             "bounce_cap": node.bounce_cap,
@@ -232,8 +241,14 @@ class NodeRow:
             graph_id=row.graph_id,
             name=row.name,
             executor=Executor(row.executor),
+            mode=row.mode,
             prompt=row.prompt,
-            checks=TEXTS.decode(row.checks),
+            checks=[
+                CheckSpec.of(item, row.checks_timeout or DEFAULT_SHELL_TIMEOUT, "stored shell checks")
+                for item in json.loads(row.checks or "[]")
+            ]
+            if row.mode == "shell"
+            else TEXTS.decode(row.checks),
             checks_cwd=row.checks_cwd,
             checks_timeout=row.checks_timeout,
             produces=PRODUCES.decode(row.produces),
@@ -360,17 +375,17 @@ class GraphStore:
                 )
         return found
 
-    def executors_by_node_name(self) -> dict[str, frozenset[Executor]]:
+    def executors_by_node_name(self) -> dict[str, frozenset[NodeExecution]]:
         """One select over every node of a graph outside :func:`newest_retired_select`'s retired set."""
         retired = newest_retired_select(self._store, graph_lifecycle_facts, graph_lifecycle_facts.c.graph_id)
-        found: defaultdict[str, set[Executor]] = defaultdict(set)
+        found: defaultdict[str, set[NodeExecution]] = defaultdict(set)
         with self._store.read("executors_by_node_name") as conn:
-            for name, executor in conn.execute(
-                self._store.select(graph_nodes, graph_nodes.c.name, graph_nodes.c.executor)
+            for name, executor, mode in conn.execute(
+                self._store.select(graph_nodes, graph_nodes.c.name, graph_nodes.c.executor, graph_nodes.c.mode)
                 .where(graph_nodes.c.graph_id.not_in(retired))
                 .distinct()
             ):
-                found[str(name)].add(Executor(executor))
+                found[str(name)].add(NodeExecution(Executor(executor), mode))
         return {name: frozenset(executors) for name, executors in found.items()}
 
     def graph_id_of_enabled_name(self, name: str, *, transaction: ReadTransaction | None = None) -> str | None:

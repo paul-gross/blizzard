@@ -41,13 +41,16 @@ from blizzard.hub.domain.execution.completion import (
     NextStep,
     NextStepKind,
     OpenQuestion,
+    RefusedHandoff,
     ReplayedMigration,
+    UnresolvableTarget,
     competing_gate,
     decision_choices,
     gate_refusal,
     refuse_hub_executed,
     refuse_incoherent_attempt,
     refuse_unresolving,
+    replayed_escalation,
     replayed_migration,
     stored_artifacts,
     visit_gate,
@@ -75,6 +78,26 @@ from tests.support.completion_facts import (
 from tests.support.scaffolding import make_graph
 
 # --- Attempt coherence -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "cause", [EscalationCause.SHELL_HANDOFF_REFUSED, EscalationCause.MIGRATION_TARGET_UNRESOLVABLE]
+)
+def test_only_legacy_escalations_can_replay_by_detail(cause: EscalationCause) -> None:
+    node = replace(BUILD, mode="shell")
+    edge = Edge(node.node_id, "ch_hand", "graph:delivery", target_graph="delivery")
+    submission = completion_submission("pass")
+    detail = (
+        RefusedHandoff.source(node, "pass") + " to delivery"
+        if cause == EscalationCause.SHELL_HANDOFF_REFUSED
+        else UnresolvableTarget.of(node, "pass", edge).detail
+    )
+    legacy = EscalationFact(epoch=1, recorded_at=T1, cause=cause, detail=detail)
+    facts = replace(AT_BUILD, escalations=[legacy])
+    assert replayed_escalation(facts, node, submission, edge) == detail
+    for source, choice in [("other", "pass"), (node.node_id, "fail"), (node.node_id, None), (None, "pass")]:
+        conflicting = replace(legacy, source_node_id=source, choice=choice)
+        assert replayed_escalation(replace(facts, escalations=[conflicting]), node, submission, edge) is None
 
 
 def test_a_report_at_the_current_epoch_must_come_from_the_current_node() -> None:

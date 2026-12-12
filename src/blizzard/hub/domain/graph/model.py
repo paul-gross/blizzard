@@ -8,7 +8,7 @@ compiles into at mint. Every type is dependency-free (``bzh:domain-core``)."""
 from __future__ import annotations
 
 from collections.abc import Buffer, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -19,7 +19,7 @@ from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.graph_lifecycle import GraphLifecycle
 from blizzard.foundation.graph_targets import ChoiceTargetKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
+from blizzard.foundation.node_steps import Executor, JudgedBy, RunnerMode, SessionMode
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.graph.actions import ArtifactFormat, HubActionCatalogue
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
@@ -336,6 +336,32 @@ class ProducesSpec:
         return cls(name=name, kind=kind)
 
 
+DEFAULT_SHELL_TIMEOUT = 30 * 60
+
+
+@domain_model
+@dataclass(frozen=True)
+class CheckSpec:
+    """A named shell check, with its effective per-command limit in seconds."""
+
+    slug: str
+    timeout: int
+
+    @classmethod
+    def of(cls, raw: object, default: int, where: str) -> CheckSpec:
+        if isinstance(raw, str):
+            return cls(raw, default)
+        if not _is_mapping(raw) or set(raw) - {"slug", "timeout"}:
+            raise GraphParseError(f"{where}: expected a slug or a mapping with `slug` and optional `timeout`")
+        slug = raw.get("slug")
+        timeout = raw.get("timeout", default)
+        if not isinstance(slug, str):
+            raise GraphParseError(f"{where}: `slug` must be a string")
+        if type(timeout) is not int or timeout <= 0:
+            raise GraphParseError(f"{where}: `timeout` must be a positive integer")
+        return cls(slug, timeout)
+
+
 class NodeShape:
     """What the authored and the reified node share — the one owner of the predicate
     keyed on that pair."""
@@ -354,7 +380,7 @@ class NodeDoc(NodeShape):
     name: str
     executor: Executor
     prompt: str | None
-    checks: list[str]
+    checks: Sequence[CheckSpec | str]
     produces: list[ProducesSpec]
     session: SessionMode
     retries_max: int | None
@@ -386,14 +412,73 @@ class NodeDoc(NodeShape):
     # The retired keys this node still declares — recorded, not refused, so validation
     # can name each one.
     retired_keys: tuple[str, ...] = ()
+    mode: RunnerMode | None = None
+    # Presence matters even for null, empty and false values that otherwise parse as defaults.
+    forbidden_shell_fields: tuple[str, ...] = ()
+
+    def outputs(self) -> list[ProducesSpec]:
+        return [ProducesSpec("check-report")] if self.mode == "shell" else list(self.produces)
+
+    def canonical(self) -> NodeDoc:
+        if self.executor is Executor.RUNNER and self.mode == "agent":
+            return replace(self, mode=None)
+        return self
+
+    @staticmethod
+    def _mode(body: Parser) -> RunnerMode | None:
+        if "mode" not in body.body:
+            return None
+        mode = body.get("mode")
+        if mode == "agent":
+            return "agent"
+        if mode == "shell":
+            return "shell"
+        raise GraphParseError(f"{body.where}: `mode` must be `agent` or `shell`, got {mode!r}")
+
+    @staticmethod
+    def _shell_fields(body: Parser) -> tuple[str, ...]:
+        checks = body.get("checks")
+        if not _is_list(checks):
+            raise GraphParseError(f"{body.where}: shell `checks` must be a list of check slugs")
+        if "checks_timeout" in body.body and type(body.get("checks_timeout")) is not int:
+            raise GraphParseError(f"{body.where}: shell `checks_timeout` must be a positive integer")
+        forbidden = (
+            "prompt",
+            "session",
+            "checks_cwd",
+            "produces",
+            "action",
+            "with",
+            "run",
+            "poll_interval",
+            "poll_timeout",
+            "requires_checks",
+        )
+        fields = [key for key in forbidden if key in body.body]
+        judgement = body.get("judgement")
+        if _is_mapping(judgement):
+            for key in ("prompt", "requires_checks"):
+                if key in judgement:
+                    fields.append(f"judgement.{key}")
+            choices = judgement.get("choices")
+            if _is_mapping(choices):
+                for name, choice in choices.items():
+                    if _is_mapping(choice) and "requires_checks" in choice:
+                        fields.append(f"judgement.choices.{name}.requires_checks")
+        return tuple(fields)
 
     @classmethod
     def of(cls, key: object, raw: object) -> NodeDoc:
         name = str(key)
         body = Parser.of(raw, f"node {name!r}")
         executor = Executor(str(body.get("executor", Executor.RUNNER.value)))
+        mode = cls._mode(body)
+        forbidden = cls._shell_fields(body) if mode == "shell" and executor is Executor.RUNNER else ()
+        if forbidden:
+            # Keep all field names for validation without interpreting forbidden values as
+            # session references, command steps, action arguments or artifact declarations.
+            body = Parser({k: v for k, v in body.body.items() if k not in forbidden}, body.where)
         session = SessionRef.of(str(body.get("session", SessionMode.RESUME.value)))
-        checks = [str(c) for c in body.items("checks")]
         produces = [ProducesSpec.of(p, node=name) for p in body.items("produces")]
         retries_max, retries_exhausted = cls._retries(body.get("retries"))
         bounce_cap = body.number("bounce_cap")
@@ -401,11 +486,21 @@ class NodeDoc(NodeShape):
         poll_timeout_seconds = body.number("poll_timeout")
         checks_cwd = body.text("checks_cwd")
         checks_timeout = body.number("checks_timeout")
+        checks: Sequence[CheckSpec | str]
+        if mode == "shell":
+            checks = [
+                CheckSpec.of(item, checks_timeout or DEFAULT_SHELL_TIMEOUT, f"{body.where} checks[{i}]")
+                for i, item in enumerate(body.items("checks"))
+            ]
+        else:
+            checks = [str(c) for c in body.items("checks")]
         run = [RunStepDoc.of(r, node=name) for r in body.items("run")]
         action_args, malformed_action_args = cls._action_args(body.get("with"), node=name)
         return cls(
             name=name,
             executor=executor,
+            mode=mode,
+            forbidden_shell_fields=forbidden,
             prompt=body.text("prompt"),
             checks=checks,
             produces=produces,
@@ -600,7 +695,10 @@ class GraphDoc:
     def differs_from(self, minted: GraphDoc | None) -> bool:
         """Whether this definition is a new graph against ``minted``, the newest of its name —
         compared parsed, so a reorder or a comment alone is no change; nothing minted yet is one."""
-        return minted is None or minted != self
+        return minted is None or self._canonical() != minted._canonical()
+
+    def _canonical(self) -> GraphDoc:
+        return replace(self, nodes=[node.canonical() for node in self.nodes])
 
     def node(self, name: str) -> NodeDoc | None:
         return next((n for n in self.nodes if n.name == name), None)
@@ -652,7 +750,7 @@ class Node(NodeShape):
     name: str
     executor: Executor
     prompt: str | None
-    checks: list[str]
+    checks: Sequence[CheckSpec | str]
     produces: list[ProducesSpec]
     session: SessionMode
     judged_by: JudgedBy
@@ -675,6 +773,18 @@ class Node(NodeShape):
     # See ``NodeDoc.checks_cwd`` / ``NodeDoc.checks_timeout``.
     checks_cwd: str | None = None
     checks_timeout: int | None = None
+    mode: RunnerMode | None = None
+
+    def __post_init__(self) -> None:
+        if self.executor is Executor.RUNNER and self.mode is None:
+            object.__setattr__(self, "mode", "agent")
+
+    def check_names(self) -> list[str]:
+        """Legacy graph and envelope projections carry names or inline agent commands."""
+        return [item.slug if isinstance(item, CheckSpec) else item for item in self.checks]
+
+    def shell_checks(self) -> list[CheckSpec]:
+        return [item for item in self.checks if isinstance(item, CheckSpec)]
 
 
 @domain_model
@@ -1006,11 +1116,20 @@ class IReadGraphBodies(Protocol):
         ...
 
 
+@domain_model
+@dataclass(frozen=True)
+class NodeExecution:
+    """One execution configuration in the node census. Omitted runner mode means agent."""
+
+    executor: Executor
+    mode: RunnerMode | None = None
+
+
 class IReadNodeExecutors(Protocol):
     """The executor census: where each node name runs, across the tenant's graphs."""
 
-    def executors_by_node_name(self) -> dict[str, frozenset[Executor]]:
-        """Node name to the executors it has across every non-retired graph in the tenant, answered in one statement.
+    def executors_by_node_name(self) -> dict[str, frozenset[NodeExecution]]:
+        """Executors and modes by name across every non-retired graph in the tenant, answered in one statement.
         A name no non-retired graph has is absent."""
         ...
 

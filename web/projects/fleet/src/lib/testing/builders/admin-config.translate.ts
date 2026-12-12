@@ -54,6 +54,7 @@ export function repositoryLinkView(overrides: Partial<RepositoryLinkView> = {}):
     revision: 1,
     base_branch: null,
     effective_base_branch: 'main',
+    check_slugs: [],
     ...overrides,
   };
 }

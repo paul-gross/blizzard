@@ -29,6 +29,8 @@ from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.registration import registered_runner_id
+from blizzard.runner.lifecycle.shell_recovery import recovery_owns
+from blizzard.runner.lifecycle.shell_runs import cancel_shell
 from blizzard.runner.lifecycle.spawn import SpawnHostStores, SpawnStores
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
 from blizzard.runner.node_steps.chunk_state import ChunkState
@@ -288,6 +290,7 @@ class BindingRecoverySweep:
         takeovers = ctx.stores.takeover.open_takeover_chunk_ids()
         escalations = ctx.stores.escalations.open_escalation_chunk_ids()
         leases = ctx.stores.lease_record.list_active_leases()
+        shells = ctx.stores.lease_record.shell_attempts([lease.lease_id for lease in leases])
         eligible: list[Lease] = []
         for lease in leases:
             if (
@@ -309,6 +312,17 @@ class BindingRecoverySweep:
             views = {}
         for lease in eligible:
             item = self._candidate(lease, runner_id, identified.get(lease.chunk_id, ()), views.get(lease.chunk_id))
+            if item is not None and lease.lease_id in shells:
+                # A clean re-claim would erase the working changes the shell was selected to check.
+                if shells[lease.lease_id].phase == "running" and recovery_owns(
+                    ctx, lease, shells[lease.lease_id], retry=False
+                ):
+                    continue
+                if cancel_shell(ctx, lease):
+                    Attempt(ctx, lease, journal=shells[lease.lease_id]).quarantine_shell(
+                        "Incomplete shell route binding"
+                    )
+                continue
             if item is not None and self._admit(item, lease):
                 _CP_INTENT.reached()
                 pending[item.chunk_id] = item

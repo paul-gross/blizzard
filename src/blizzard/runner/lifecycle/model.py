@@ -260,6 +260,19 @@ def reclaim_verdict(outcome: RouteClaimOutcome) -> ClaimVerdict:
     return ClaimVerdict.LOST
 
 
+def shell_retry_still_owned(view: ChunkState, lease: Lease, *, runner_id: str, route_id: str) -> bool:
+    """A denied mint advanced only the local epoch. The same live route can still owe its retry."""
+    return (
+        view.status == ChunkStatus.RUNNING
+        and view.route_runner_id == runner_id
+        and view.route_id == route_id
+        and view.pause is None
+        and view.decision is None
+        and (view.latest_epoch or 0) <= lease.epoch
+        and not any(epoch >= lease.epoch for epoch in view.restart_epochs)
+    )
+
+
 def owns_node_entry(
     view: ChunkState,
     *,
@@ -820,6 +833,7 @@ def spend_cap_detail(cost: ChunkSpend, cap: float) -> str:
 class ReapMove(StrEnum):
     #: A takeover holds it, or it is parked — the reap clock is stopped.
     SKIP = "skip"
+    SHELL_RECOVERY = "shell-recovery"
     REAP_UNSPAWNED = "reap-unspawned"
     #: Exited — ADVANCE's (exit is the done declaration).
     LEAVE_EXITED = "leave-exited"
@@ -829,11 +843,23 @@ class ReapMove(StrEnum):
     RUN_ON = "run-on"
 
 
-def reap_move(lease: Lease, *, taken_over: bool, parked: bool, alive: bool, stale: bool, braked: bool) -> ReapMove:
+def reap_move(
+    lease: Lease,
+    *,
+    taken_over: bool,
+    parked: bool,
+    alive: bool,
+    stale: bool,
+    braked: bool,
+    shell_phase: str | None = None,
+    pending_submission: bool = False,
+) -> ReapMove:
     """An unspawned lease is reaped even under the brake — crash residue with no live work. A
     stalled live worker is reaped unless the brake holds the kill; a pause is not a drain."""
-    if taken_over or parked:
+    if taken_over or parked or pending_submission:
         return ReapMove.SKIP
+    if shell_phase is not None:
+        return ReapMove.SHELL_RECOVERY if shell_phase == "running" else ReapMove.SKIP
     if not spawned(lease):
         return ReapMove.DEFER if braked and brake_defers(LeaseMove.REAP_UNSPAWNED) else ReapMove.REAP_UNSPAWNED
     if not alive:

@@ -44,6 +44,10 @@ class BindingRelease:
 
 
 class IReadBindingRecoveryRepository(Protocol):
+    def pending_intent_chunks(self) -> set[str]: ...
+
+    def quarantined_chunks(self) -> set[str]: ...
+
     def pending_binding_recoveries(self) -> list[BindingRecovery]:
         """Read pending recovery intents for this runner."""
         ...
@@ -80,6 +84,4 @@ class IWriteBindingRecoveryRepository(IReadBindingRecoveryRepository, Protocol):
 
 
 def pending_recovery_chunks(repository: IReadBindingRecoveryRepository) -> set[str]:
-    return {item.chunk_id for item in repository.pending_binding_recoveries()} | {
-        item.chunk_id for item in repository.pending_binding_releases()
-    }
+    return repository.quarantined_chunks() | repository.pending_intent_chunks()

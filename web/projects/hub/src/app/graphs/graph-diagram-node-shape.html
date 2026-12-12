@@ -1,4 +1,4 @@
-<svg:path class="node-box" [attr.d]="boxPath()" />
+<svg:rect class="node-box" [attr.x]="node().x" [attr.y]="node().y" [attr.width]="node().width" [attr.height]="node().height" />
 <svg:rect class="node-stripe" [attr.x]="node().x" [attr.y]="node().y" width="4" [attr.height]="node().height" />
 <svg:text class="node-name" [attr.x]="node().x + 14" [attr.y]="node().y + 24" data-testid="graph-diagram-node-name">
   {{ node().name }}

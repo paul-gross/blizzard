@@ -8287,6 +8287,481 @@
           "path": "hub project base",
           "short_help": "Set the branch PROJECT's chunks start from and land into in REPOSITORY (--branch), or clear it so the link inherits the repository's base branch again (--inherit)."
         },
+        "check": {
+          "aliases": [
+            "show",
+            "read"
+          ],
+          "commands": {
+            "add": {
+              "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Target this project's repository link.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "repo",
+                  "opts": [
+                    "--repo",
+                    "--repository"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Shell command to run noninteractively.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "command",
+                  "opts": [
+                    "--command"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Workspace checks only allow always.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "policy",
+                  "opts": [
+                    "--policy"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "choice"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub project check add",
+              "short_help": "Add a local check (default: always)."
+            },
+            "edit": {
+              "help": "Change a local definition, preserving any omitted command or policy.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Target this project's repository link.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "repo",
+                  "opts": [
+                    "--repo",
+                    "--repository"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Replace the shell command.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "command",
+                  "opts": [
+                    "--command"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Workspace checks only allow always.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "policy",
+                  "opts": [
+                    "--policy"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "choice"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub project check edit",
+              "short_help": "Change a local definition, preserving any omitted command or policy."
+            },
+            "get": {
+              "help": "Show the effective command, policy and source for SLUG.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Target this project's repository link.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "repo",
+                  "opts": [
+                    "--repo",
+                    "--repository"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub project check get",
+              "short_help": "Show the effective command, policy and source for SLUG."
+            },
+            "list": {
+              "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Target this project's repository link.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "repo",
+                  "opts": [
+                    "--repo",
+                    "--repository"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub project check list",
+              "short_help": "List effective checks."
+            },
+            "remove": {
+              "help": "Remove a local check. Removing an override restores inheritance.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Target this project's repository link.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "repo",
+                  "opts": [
+                    "--repo",
+                    "--repository"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub project check remove",
+              "short_help": "Remove a local check."
+            }
+          },
+          "help": "Manage workspace checks or --repo link overrides.",
+          "params": [],
+          "path": "hub project check",
+          "short_help": "Manage workspace checks or --repo link overrides."
+        },
         "create": {
           "help": "Create project SLUG at revision 1, named NAME, else its slug. It draws work only from the built-in hub\nsource until a work source or repository is linked to it. Refused when SLUG is another project's current slug.",
           "params": [
@@ -9320,6 +9795,416 @@
         "read"
       ],
       "commands": {
+        "check": {
+          "aliases": [
+            "show",
+            "read"
+          ],
+          "commands": {
+            "add": {
+              "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Shell command to run noninteractively.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "command",
+                  "opts": [
+                    "--command"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Workspace checks only allow always.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "policy",
+                  "opts": [
+                    "--policy"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "choice"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub repo check add",
+              "short_help": "Add a local check (default: always)."
+            },
+            "edit": {
+              "help": "Change a local definition, preserving any omitted command or policy.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Replace the shell command.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "command",
+                  "opts": [
+                    "--command"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Workspace checks only allow always.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "policy",
+                  "opts": [
+                    "--policy"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "choice"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub repo check edit",
+              "short_help": "Change a local definition, preserving any omitted command or policy."
+            },
+            "get": {
+              "help": "Show the effective command, policy and source for SLUG.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub repo check get",
+              "short_help": "Show the effective command, policy and source for SLUG."
+            },
+            "list": {
+              "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub repo check list",
+              "short_help": "List effective checks."
+            },
+            "remove": {
+              "help": "Remove a local check. Removing an override restores inheritance.",
+              "params": [
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "owner",
+                  "opts": [
+                    "owner"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_key"
+                },
+                {
+                  "hidden": false,
+                  "kind": "argument",
+                  "name": "slug",
+                  "opts": [
+                    "slug"
+                  ],
+                  "required": true,
+                  "secondary_opts": [],
+                  "type": "_slug"
+                },
+                {
+                  "help": "Require this check collection revision (default: read it first).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "if_match",
+                  "opts": [
+                    "--if-match"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "integer range"
+                },
+                {
+                  "help": "Print the raw response body as JSON.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "as_json",
+                  "opts": [
+                    "--json"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                },
+                {
+                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "tenant",
+                  "opts": [
+                    "--tenant"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "hub_url",
+                  "opts": [
+                    "--hub-url"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                }
+              ],
+              "path": "hub repo check remove",
+              "short_help": "Remove a local check."
+            }
+          },
+          "help": "Manage repository checks.",
+          "params": [],
+          "path": "hub repo check",
+          "short_help": "Manage repository checks."
+        },
         "create": {
           "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another repository's\ncurrent slug, when the forge, owner and repo are already taken \u2014 a retired repository keeps its claim \u2014 when the\ncredential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a\nchunk's commits against the record on its next deliver.",
           "params": [

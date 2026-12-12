@@ -8,6 +8,7 @@ import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
+from blizzard.hub.cli.checks import check_group
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.views import Listing
@@ -65,6 +66,9 @@ class RepoListing(Listing):
 @click.group("repo", cls=GetGroup)
 def repo_group() -> None:
     """Manage the tenant's repository records."""
+
+
+repo_group.add_command(check_group(project=False))
 
 
 @repo_group.command("create", cls=FleetCommand)

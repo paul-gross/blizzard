@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.runner.environments.recovery import IWriteBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.environments.repository import EnvBinding, IWriteEnvironmentRepository, group_bindings_by_chunk
 from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
@@ -44,6 +45,9 @@ from blizzard.runner.lifecycle.model import (
     exited_worker_settled_move,
 )
 from blizzard.runner.lifecycle.orphan import orphan_resultless_exit
+from blizzard.runner.lifecycle.shell_recovery import recovery_owns
+from blizzard.runner.lifecycle.shell_run import ShellContext, ShellStores, advance_shell
+from blizzard.runner.lifecycle.shell_runs import cancel_shell
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
 from blizzard.runner.lifecycle.usage_limit import classify_worker_usage_limit, mark_and_park_worker
@@ -51,7 +55,7 @@ from blizzard.runner.throttle.overload import classify_worker_overload, record_w
 from blizzard.runner.throttle.pause import IWritePauseRepository, PausePark, RunnerBrakes
 
 
-class AdvanceStores(DormantStores, RecoveryStores, Protocol):
+class AdvanceStores(DormantStores, RecoveryStores, ShellStores, Protocol):
     """The repositories the sweep's own body reads, each at the type its base already declares."""
 
     @property
@@ -78,7 +82,7 @@ class AdvanceStores(DormantStores, RecoveryStores, Protocol):
     def lease_record(self) -> IWriteLeaseRecordRepository: ...
 
 
-class AdvanceContext(JudgementContext, HeldChunkContext, Protocol):
+class AdvanceContext(JudgementContext, HeldChunkContext, ShellContext, Protocol):
     """What the ADVANCE sweep reads: every collaborator's context, and the stores it reads itself."""
 
     @property
@@ -113,8 +117,34 @@ class AdvanceSweep:
         backing_off = backing_off_facts(ctx.stores.overload, ctx.stores.liveness, ctx.stores.elicitations)
         resume_intents = ctx.stores.resume_intent.resume_intent_lease_ids()
         takeovers = TakeoverHolds.of(ctx.stores.takeover.open_takeovers())
-        for lease in ctx.stores.lease_record.list_active_leases():
+        active = ctx.stores.lease_record.list_active_leases()
+        shells = ctx.stores.lease_record.shell_attempts([lease.lease_id for lease in active])
+        for lease in active:
             if lease.chunk_id in recovering:
+                continue
+            journal = shells.get(lease.lease_id)
+            if journal is not None:
+                phase = journal.phase
+                if lease.lease_id in pending or phase == "submitted":
+                    continue
+                if phase == "route_ended":
+                    attempt = Attempt(ctx, lease, journal=journal)
+                    if attempt.detached():
+                        attempt.abandon(via="shell route ended")
+                    else:
+                        attempt.close(LeaseClosureReason.PREEMPTED, ctx.clock.now())
+                elif lease.chunk_id in mismatched or takeovers.holds_lease(lease):
+                    cancel_shell(ctx, lease)
+                elif phase == "denied":
+                    Attempt(ctx, lease, journal=journal).reject_shell(via="shell mint denied")
+                elif phase in ("admitted", "running"):
+                    if phase == "running" and recovery_owns(ctx, lease, journal, retry=True):
+                        continue
+                    if lease.lease_id in ctx.shell_runs.active or Spawner(ctx).brakes().starts_processes:
+                        advance_shell(ctx, lease, journal)
+                        worker = ctx.shell_runs.active.get(lease.lease_id)
+                        if worker is not None and not worker.cancel.is_set() and not worker.done.is_set():
+                            ctx.stores.liveness.record_heartbeat(lease_id=lease.lease_id, beat_at=ctx.clock.now())
                 continue
             if lease.chunk_id in mismatched:
                 ask = ctx.stores.asks.unforwarded_ask(lease.lease_id)
@@ -169,15 +199,27 @@ class AdvanceSweep:
                     brakes = None
 
             # One lease's refused launch escalates that lease alone; the pass goes on to the rest.
-            if Attempt(ctx, lease).escalating_refused_launch(drive, via=f"advance-{move.value}"):
+            if Attempt(ctx, lease, journal=journal).escalating_refused_launch(drive, via=f"advance-{move.value}"):
                 brakes = None  # the handler it cut short may have engaged a brake, as the exited path does
 
         # Read AFTER the loop above, not the same set it started with (`bzh:bulk-reconstitution`):
         # that loop can close a lease whose chunk this one must now drive in the same pass.
         active_chunk_ids = ctx.stores.lease_record.active_lease_chunk_ids()
-        for chunk_id in ctx.stores.environments.live_tenure_chunk_ids():
-            if chunk_id not in active_chunk_ids and chunk_id not in recovering and chunk_id not in mismatched:
-                HeldChunk(ctx, chunk_id).drive(takeovers)
+        held = [
+            chunk_id
+            for chunk_id in ctx.stores.environments.live_tenure_chunk_ids()
+            if chunk_id not in active_chunk_ids and chunk_id not in recovering and chunk_id not in mismatched
+        ]
+        # Only re-drive failures that predate this sweep. A just-failed attempt already tried its envelope once.
+        retries = ctx.stores.lease_record.interrupted_shell_retries(set(held) - {lease.chunk_id for lease in active})
+        for chunk_id in held:
+            if chunk_id in retries:
+                failed, route_id = retries[chunk_id]
+                if failed.lease_id in pending or takeovers.covers(chunk_id):
+                    continue
+                if Attempt(ctx, failed).recover_shell_retry(route_id):
+                    continue
+            HeldChunk(ctx, chunk_id).drive(takeovers)
 
     def _advance_exited_worker(
         self, lease: Lease, bindings: list[EnvBinding], hoisted_elicitation: PendingElicitation | None

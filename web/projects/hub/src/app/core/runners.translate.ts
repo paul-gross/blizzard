@@ -37,7 +37,7 @@ const levers = openLookup<DeclaredLever, DeclaredLeverKind>(
   openUnknown,
 );
 const gateReasons = openLookup<hubApi.UnenforceableGateReason, UnenforceableGate['reason']>(
-  { 'hub-executed': 'hub-executed', 'unknown-node': 'unknown-node' },
+  { 'hub-executed': 'hub-executed', 'shell-executed': 'shell-executed', 'unknown-node': 'unknown-node' },
   openUnknown,
 );
 

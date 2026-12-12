@@ -145,6 +145,7 @@ _DEDICATED_PREFIXES = (
     "nudge.",
     "declare-commit.",
     "checks.",
+    "shell.",
     "preempt.",
     "close.",
     "usagelimit.",
@@ -188,6 +189,7 @@ _NUDGE_POINTS = [p for p in _ALL_POINTS if p.startswith("nudge.")]
 # `checks.*` fires in the RUNNER's ADVANCE step for a node's `checks:` command (#114).
 # Swept by `test_kill9_at_checks_crash_point`.
 _CHECKS_POINTS = [p for p in _ALL_POINTS if p.startswith("checks.")]
+_SHELL_POINTS = [p for p in _ALL_POINTS if p.startswith("shell.")]
 # `preempt.*` fires in the RUNNER's PULL step, inside the teardown an operator restart forces
 # (#370). Swept by `test_kill9_at_preempt_crash_point`.
 _PREEMPT_POINTS = [p for p in _ALL_POINTS if p.startswith("preempt.")]
@@ -285,6 +287,14 @@ _NUDGE_CI_SUBSET = ("nudge.after-fired-fact.before-resume",)
 # The checks CI subset (#114): the family's recovery-critical member — the results-before-marker
 # window — is its own CI representative.
 _CHECKS_CI_SUBSET = ("checks.after-results.before-marker",)
+_SHELL_CI_SUBSET = (
+    "shell.after-mint-response.before-ack",
+    "shell.after-ready.before-running",
+    "shell.active-command",
+    "shell.after-buffer.before-flush",
+    "shell.after-apply.before-disposition",
+    "shell.after-disposition.before-ack",
+)
 
 # The preempt CI subset (#370): the family's lone member is its own CI representative.
 _PREEMPT_CI_SUBSET = ("preempt.after-kill.before-closure",)
@@ -361,6 +371,7 @@ _MIGRATE_SWEEP = _select(_MIGRATE_POINTS, _MIGRATE_CI_SUBSET)
 _ATTACH_SWEEP = _select(_ATTACH_POINTS, _ATTACH_CI_SUBSET)
 _NUDGE_SWEEP = _select(_NUDGE_POINTS, _NUDGE_CI_SUBSET)
 _CHECKS_SWEEP = _select(_CHECKS_POINTS, _CHECKS_CI_SUBSET)
+_SHELL_SWEEP = _select(_SHELL_POINTS, _SHELL_CI_SUBSET)
 _DECLARE_COMMIT_SWEEP = _select(_DECLARE_COMMIT_POINTS, _DECLARE_COMMIT_CI_SUBSET)
 _PREEMPT_SWEEP = _select(_PREEMPT_POINTS, _PREEMPT_CI_SUBSET)
 _CLOSE_SWEEP = _select(_CLOSE_POINTS, _CLOSE_CI_SUBSET)
@@ -425,6 +436,7 @@ def test_ci_subset_covers_every_family(monkeypatch: pytest.MonkeyPatch) -> None:
         | set(_select(_ATTACH_POINTS, _ATTACH_CI_SUBSET))
         | set(_select(_NUDGE_POINTS, _NUDGE_CI_SUBSET))
         | set(_select(_CHECKS_POINTS, _CHECKS_CI_SUBSET))
+        | set(_select(_SHELL_POINTS, _SHELL_CI_SUBSET))
         | set(_select(_DECLARE_COMMIT_POINTS, _DECLARE_COMMIT_CI_SUBSET))
         | set(_select(_PREEMPT_POINTS, _PREEMPT_CI_SUBSET))
         | set(_select(_CLOSE_POINTS, _CLOSE_CI_SUBSET))
@@ -1242,6 +1254,55 @@ def test_kill9_at_nudge_crash_point(crash_env: CrashEnv, tmp_path: Path, point: 
         hub.close()
         terminate(runner_proc)
         terminate(hub_proc)
+
+
+@pytest.mark.parametrize("point", _SHELL_SWEEP)
+def test_shell_recovery(tmp_path: Path, point: str) -> None:
+    """Recover a shell lease across process loss, using the same durable runner store."""
+    cmd = [sys.executable, "-m", "tests.crash.shell_runner", str(tmp_path), point]
+    env = {**os.environ, ENV_CRASH_POINT: point, ENV_CRASH_FENCE: "1"}
+    first = subprocess.run(cmd, env=env, timeout=40, check=False)
+    assert first.returncode == -signal.SIGKILL, point
+    env.pop(ENV_CRASH_POINT)
+    subprocess.run(cmd, env=env, timeout=40, check=True)
+    assert not (tmp_path / "overlap").exists()
+    launches = (tmp_path / "launches").read_text().splitlines()
+    assert len(launches) == len(set(launches))
+    accepted = list(tmp_path.glob("accepted-*"))
+    assert len(accepted) == 1
+    completion = json.loads(accepted[0].read_text())
+    assert completion["choice"] == "pass"
+    submissions = [json.loads(line) for line in (tmp_path / "submits").read_text().splitlines()]
+    assert submissions and all(submission == completion for submission in submissions)
+    if point == "shell.after-apply.before-disposition":
+        assert len(submissions) == 2
+    report = json.loads(completion["artifacts"][0]["content"])
+    assert [result["slug"] for result in report["results"]] == ["first", "last"]
+    epoch = completion["epoch"]
+    plans = [json.loads(line) for line in (tmp_path / "plans").read_text().splitlines()]
+    if point == "shell.after-ready.before-running":
+        assert epoch == 1 and plans == [[epoch, completion["lease_id"]]] * 2
+        assert launches == ["1:first", "1:last"]
+    else:
+        assert len({lease for _, lease in plans}) == len(plans)
+    assert plans[-1] == [epoch, completion["lease_id"]]
+    assert launches[-2:] == [f"{epoch}:first", f"{epoch}:last"]
+    if point == "shell.after-mint-response.before-ack":
+        denied = int((tmp_path / "denied").read_text())
+        pushes = [json.loads(line) for line in (tmp_path / "pushes").read_text().splitlines()]
+        assert pushes[:2] == [[denied], [denied]]
+        assert epoch > 1
+        assert len(plans) == 1
+    if point in {"shell.after-running.before-release", "shell.active-command", "shell.after-capture.before-buffer"}:
+        assert epoch > 1
+        assert len(plans) == 2
+    if point in {
+        "shell.after-buffer.before-flush",
+        "shell.after-apply.before-disposition",
+        "shell.after-disposition.before-ack",
+    }:
+        assert epoch == 1
+        assert len(launches) == 2
 
 
 def _ingest_checks_chunk(hub: httpx2.Client, forge: httpx2.Client, landed_file: str) -> str:

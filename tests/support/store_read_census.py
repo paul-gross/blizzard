@@ -88,6 +88,8 @@ from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsReposito
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.carry_over import IReadConfigImports
 from blizzard.hub.domain.config.changes import ChangeContext, Door, IReadConfigChanges, RecordKind
+from blizzard.hub.domain.config.check_definitions import CheckOwner
+from blizzard.hub.domain.config.check_definitions import IReadCheckRepository as IReadNamedChecks
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import (
     CredentialDraft,
@@ -943,6 +945,13 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     ),
     (IReadClosedLeaseRepository, "closure_reason"): lambda w: w.read.lease_record.closure_reason(w.lease_1),
     (IReadLeaseRecordRepository, "list_active_leases"): lambda w: w.read.lease_record.list_active_leases(),
+    (IReadLeaseRecordRepository, "shell_phase"): lambda w: w.read.lease_record.shell_phase(w.lease_1),
+    (IReadLeaseRecordRepository, "shell_route_id"): lambda w: w.read.lease_record.shell_route_id(w.lease_1),
+    (IReadLeaseRecordRepository, "shell_phases"): lambda w: w.read.lease_record.shell_phases([w.lease_1]),
+    (IReadLeaseRecordRepository, "shell_attempts"): lambda w: w.read.lease_record.shell_attempts([w.lease_1]),
+    (IReadLeaseRecordRepository, "interrupted_shell_retries"): lambda w: w.read.lease_record.interrupted_shell_retries(
+        [w.chunk_1]
+    ),
     (IReadLeaseRecordRepository, "active_lease_for_chunk"): lambda w: w.read.lease_record.active_lease_for_chunk(
         w.chunk_1
     ),
@@ -1010,6 +1019,10 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadIdentifiedBindings, "identified_held_bindings_for"): lambda w: (
         w.read.environments.identified_held_bindings_for([w.chunk_1])
     ),
+    (IReadBindingRecoveryRepository, "quarantined_chunks"): lambda w: w.read.binding_recovery.quarantined_chunks(),
+    (IReadBindingRecoveryRepository, "pending_intent_chunks"): lambda w: (
+        w.read.binding_recovery.pending_intent_chunks()
+    ),
     (IReadBindingRecoveryRepository, "pending_binding_recoveries"): lambda w: (
         w.read.binding_recovery.pending_binding_recoveries()
     ),
@@ -1063,6 +1076,9 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadTokenRepository, "lease_for_token_hash"): lambda w: w.read.tokens.lease_for_token_hash("absent"),
     (IReadWorkspacePromptRepository, "workspace_prompt_override"): lambda w: (
         w.host_read.workspace_prompt.workspace_prompt_override(w.workspace_id)
+    ),
+    (IReadOutboundRepository, "pending_shell_chunks"): lambda w: w.read.outbound.pending_shell_chunks(
+        after=0, limit=10
     ),
     (IReadOutboundRepository, "submission_buffered"): lambda w: w.read.outbound.submission_buffered(w.lease_2),
     (IReadOutboundRepository, "pending_submission_lease_ids"): lambda w: w.read.outbound.pending_submission_lease_ids(),
@@ -2762,7 +2778,17 @@ def _loaded(chunk: Chunk | None) -> Chunk:
     return chunk
 
 
+def _owns_shell_lease(w: HubWorld) -> bool:
+    with chunk_unit(w.store_connections, w.chunk_route_a) as transaction:
+        return w.read.facts.owns_shell_lease(w.chunk_route_a, 1, HUB_RUNNER_ID, "lease", transaction=transaction)
+
+
 HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
+    (IReadChunkFactsRepository, "owns_shell_lease"): _owns_shell_lease,
+    (IReadNamedChecks, "get"): lambda w: w.hub.default_adapter(IReadNamedChecks).get(
+        CheckOwner(project_id=w.project_id)
+    ),
+    (IReadNamedChecks, "for_project"): lambda w: w.hub.default_adapter(IReadNamedChecks).for_project(w.project_id),
     (IReadHubSettings, "revision"): lambda w: HubSettingsStore(
         hub_level_connections(w.engine), w.clock, lambda _: {}
     ).revision(),

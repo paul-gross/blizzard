@@ -5716,7 +5716,11 @@ export type TurnSegmentView = {
 /**
  * UnenforceableGateReason
  */
-export const UnenforceableGateReason = { HUB_EXECUTED: 'hub-executed', UNKNOWN_NODE: 'unknown-node' } as const;
+export const UnenforceableGateReason = {
+    HUB_EXECUTED: 'hub-executed',
+    SHELL_EXECUTED: 'shell-executed',
+    UNKNOWN_NODE: 'unknown-node'
+} as const;
 
 /**
  * UnenforceableGateReason
@@ -5726,8 +5730,8 @@ export type UnenforceableGateReason = typeof UnenforceableGateReason[keyof typeo
 /**
  * UnenforceableGateView
  *
- * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` on a
- * runner, so the gate can never park a chunk. The hub never refuses a gate; this only reports one.
+ * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` as
+ * an agent step, so the gate cannot park a chunk. The hub never refuses a gate; this only reports one.
  */
 export type UnenforceableGateView = {
     /**

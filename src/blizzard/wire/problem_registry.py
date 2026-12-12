@@ -3,6 +3,7 @@
 from blizzard.wire.analytics import ANALYTICS_PROBLEM_TYPES
 from blizzard.wire.auth import AUTH_PROBLEM_TYPES
 from blizzard.wire.cadence import CADENCE_PROBLEM_TYPES
+from blizzard.wire.check_definitions import CHECK_PROBLEM_TYPES
 from blizzard.wire.chunk import CHUNK_PROBLEM_TYPES
 from blizzard.wire.config import CONFIG_PROBLEM_TYPES
 from blizzard.wire.credential import CREDENTIAL_PROBLEM_TYPES
@@ -78,6 +79,7 @@ ALL_PROBLEM_TYPES: frozenset[str] = (
     | QUEUE_PROBLEM_TYPES
     | RELEASE_PROBLEM_TYPES
     | REPOSITORY_PROBLEM_TYPES
+    | CHECK_PROBLEM_TYPES
     | ROUTE_PROBLEM_TYPES
     | ROUTINE_PROBLEM_TYPES
     | RUNNER_PROBLEM_TYPES

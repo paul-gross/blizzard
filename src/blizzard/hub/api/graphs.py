@@ -36,6 +36,7 @@ from blizzard.hub.domain.graph.model import (
 from blizzard.hub.domain.graph.validation import GraphValidationError
 from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncStatus
 from blizzard.wire.graph import (
+    GraphCheckView,
     GraphChoiceView,
     GraphEdgeView,
     GraphFlagsPatchRequest,
@@ -67,6 +68,7 @@ Reconciliation = FromDishka[GraphReconciliation]
 def _node_view(node: Node) -> GraphNodeView:
     return GraphNodeView(
         node_id=node.node_id,
+        mode=node.mode,
         name=node.name,
         executor=node.executor,
         session=node.session,
@@ -75,7 +77,8 @@ def _node_view(node: Node) -> GraphNodeView:
         retries_max=node.retries_max,
         retries_exhausted=node.retries_exhausted,
         prompt=node.prompt,
-        checks=list(node.checks),
+        checks=node.check_names(),
+        check_specs=[GraphCheckView(slug=c.slug, timeout=c.timeout) for c in node.shell_checks()],
         checks_cwd=node.checks_cwd,
         checks_timeout=node.checks_timeout,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],

@@ -1638,6 +1638,37 @@ export type CadenceView = {
 };
 
 /**
+ * Candidate
+ */
+export type Candidate = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Origins
+     */
+    origins: Array<string>;
+    /**
+     * Policy
+     */
+    policy: string;
+    /**
+     * Repository Name
+     */
+    repository_name: string | null;
+    /**
+     * Slug
+     */
+    slug: string;
+    target: RepositoryTarget | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number;
+};
+
+/**
  * CapturedLandingTermsView
  *
  * Repository terms captured by the submission's first turn.
@@ -1660,6 +1691,120 @@ export type CapturedLandingTermsView = {
      * Repository Id
      */
     repository_id: string;
+};
+
+/**
+ * CheckCollection
+ */
+export type CheckCollection = {
+    /**
+     * Effective
+     */
+    effective: Array<EffectiveCheck>;
+    /**
+     * Local
+     */
+    local: Array<CheckDefinition>;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * CheckDefinition
+ */
+export type CheckDefinition = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Policy
+     */
+    policy: 'always' | 'changed';
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * CheckDefinitionRequest
+ */
+export type CheckDefinitionRequest = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Policy
+     */
+    policy?: 'always' | 'changed';
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * CheckExistsProblem
+ */
+export type CheckExistsProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Field
+     */
+    field: 'slug';
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:check-exists';
+    [key: string]: unknown;
+};
+
+/**
+ * CheckNotFoundProblem
+ *
+ * No active owner or no local definition with this slug.
+ */
+export type CheckNotFoundProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:check-not-found';
+    [key: string]: unknown;
 };
 
 /**
@@ -5796,6 +5941,32 @@ export type DuplicateReorderIdsProblem = {
 };
 
 /**
+ * EffectiveCheck
+ */
+export type EffectiveCheck = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Overrides
+     */
+    overrides: boolean;
+    /**
+     * Policy
+     */
+    policy: 'always' | 'changed';
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Source
+     */
+    source: 'repository' | 'link' | 'workspace';
+};
+
+/**
  * EgressBackfillCount
  *
  * One dataset's rows and data files — written, or with ``dry_run`` that would be.
@@ -6713,6 +6884,7 @@ export const EscalationCause = {
     SPEND_CAP: 'spend-cap',
     BOUNCE_CAP: 'bounce-cap',
     MIGRATION_TARGET_UNRESOLVABLE: 'migration-target-unresolvable',
+    SHELL_HANDOFF_REFUSED: 'shell-handoff-refused',
     HUB_ACTION_MISSING: 'hub-action-missing',
     HUB_ACTION_STUCK: 'hub-action-stuck',
     UNROUTABLE_OUTCOME: 'unroutable-outcome',
@@ -9216,6 +9388,20 @@ export type GraphArtifact = {
 };
 
 /**
+ * GraphCheckView
+ */
+export type GraphCheckView = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Timeout
+     */
+    timeout: number;
+};
+
+/**
  * GraphChoiceView
  *
  * One selectable outcome of a node's judgement.
@@ -9331,6 +9517,10 @@ export type GraphNodeView = {
         [key: string]: Array<string>;
     };
     /**
+     * Check Specs
+     */
+    check_specs: Array<GraphCheckView>;
+    /**
      * Checks
      */
     checks: Array<string>;
@@ -9352,6 +9542,10 @@ export type GraphNodeView = {
      * Judgement Prompt
      */
     judgement_prompt: string | null;
+    /**
+     * Mode
+     */
+    mode: 'agent' | 'shell' | null;
     /**
      * Name
      */
@@ -10890,6 +11084,37 @@ export type IntendedMigrationView = {
 };
 
 /**
+ * InvalidCheckProblem
+ */
+export type InvalidCheckProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Field
+     */
+    field: 'slug' | 'command' | 'policy' | 'If-Match';
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:invalid-check';
+    [key: string]: unknown;
+};
+
+/**
  * InvalidHarnessesProblem
  *
  * A harness preference contains a blank or a duplicate.
@@ -12278,6 +12503,10 @@ export type NodeConfig = {
     executor: Executor;
     judged_by: JudgedBy;
     /**
+     * Mode
+     */
+    mode: 'agent' | 'shell' | null;
+    /**
      * Node Id
      */
     node_id: string;
@@ -12804,6 +13033,46 @@ export type PlacementRequest = {
     } & BetweenPlacement) | ({
         kind: 'gap';
     } & GapPlacement);
+};
+
+/**
+ * Plan
+ */
+export type Plan = {
+    /**
+     * Candidates
+     */
+    candidates: Array<Candidate>;
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number;
+};
+
+/**
+ * PlanRequest
+ */
+export type PlanRequest = {
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * From Node Id
+     */
+    from_node_id: string;
+    /**
+     * Lease Id
+     */
+    lease_id: string;
+    /**
+     * Route Token
+     */
+    route_token: string;
 };
 
 /**
@@ -13667,6 +13936,10 @@ export type QueuePeekEntry = {
      * Repository Targets
      */
     repository_targets: Array<RepositoryTarget> | null;
+    /**
+     * Shell Node
+     */
+    shell_node: boolean;
     urgency: UrgencyRef | null;
     /**
      * Work Refs
@@ -13699,6 +13972,14 @@ export type QueuePeekRequest = {
      * Repository Targets
      */
     repository_targets?: boolean;
+    /**
+     * Shell Checks
+     */
+    shell_checks?: boolean;
+    /**
+     * Shell Only
+     */
+    shell_only?: boolean;
 };
 
 /**
@@ -13886,6 +14167,9 @@ export const RecordKind = {
     PROJECT: 'project',
     PROJECT_SOURCE_LINK: 'project_source_link',
     PROJECT_REPOSITORY_LINK: 'project_repository_link',
+    REPOSITORY_CHECKS: 'repository_checks',
+    WORKSPACE_CHECKS: 'workspace_checks',
+    LINK_CHECKS: 'link_checks',
     URGENCY: 'urgency',
     URGENCY_ORDER: 'urgency_order',
     TENANT_SETTINGS: 'tenant_settings'
@@ -14289,6 +14573,10 @@ export type RepositoryLinkView = {
      * Base Branch
      */
     base_branch: string | null;
+    /**
+     * Check Slugs
+     */
+    check_slugs: Array<string>;
     /**
      * Effective Base Branch
      */
@@ -14863,6 +15151,10 @@ export type RouteClaim = {
      * Repository Targets
      */
     repository_targets?: Array<ClaimedRepositoryTarget> | null;
+    /**
+     * Shell Checks
+     */
+    shell_checks?: boolean;
     /**
      * Workspace Id
      */
@@ -16580,6 +16872,10 @@ export type RunnerRegistrationRequest = {
      */
     redirect_uris?: Array<string>;
     /**
+     * Shell Checks
+     */
+    shell_checks?: boolean;
+    /**
      * Subscription
      */
     subscription?: string | null;
@@ -18003,6 +18299,66 @@ export type SsoRefusedProblem = {
 };
 
 /**
+ * StaleCheckAttemptProblem
+ *
+ * The attempted shell check no longer owns the chunk's current node.
+ */
+export type StaleCheckAttemptProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:stale-check-attempt';
+    [key: string]: unknown;
+};
+
+/**
+ * StaleChecksProblem
+ */
+export type StaleChecksProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:stale-checks';
+    [key: string]: unknown;
+};
+
+/**
  * SubmissionNotFoundProblem
  *
  * The named flow submission does not belong to the chunk.
@@ -19389,7 +19745,11 @@ export type TurnSegmentViewOutput = {
 /**
  * UnenforceableGateReason
  */
-export const UnenforceableGateReason = { HUB_EXECUTED: 'hub-executed', UNKNOWN_NODE: 'unknown-node' } as const;
+export const UnenforceableGateReason = {
+    HUB_EXECUTED: 'hub-executed',
+    SHELL_EXECUTED: 'shell-executed',
+    UNKNOWN_NODE: 'unknown-node'
+} as const;
 
 /**
  * UnenforceableGateReason
@@ -19399,8 +19759,8 @@ export type UnenforceableGateReason = typeof UnenforceableGateReason[keyof typeo
 /**
  * UnenforceableGateView
  *
- * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` on a
- * runner, so the gate can never park a chunk. The hub never refuses a gate; this only reports one.
+ * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` as
+ * an agent step, so the gate cannot park a chunk. The hub never refuses a gate; this only reports one.
  */
 export type UnenforceableGateView = {
     /**
@@ -19571,6 +19931,35 @@ export type UnknownWorkSourceProblem = {
      * Type
      */
     type: 'urn:blizzard:problem:unknown-work-source';
+    [key: string]: unknown;
+};
+
+/**
+ * UnreadableCheckConfigProblem
+ *
+ * A consistent check plan cannot be produced.
+ */
+export type UnreadableCheckConfigProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:unreadable-check-config';
     [key: string]: unknown;
 };
 
@@ -27903,6 +28292,64 @@ export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses = {
 
 export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponse = GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses[keyof GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses];
 
+export type CheckPlanApiFleetChunksChunkIdCheckPlanPostData = {
+    body: PlanRequest;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/chunks/{chunk_id}/check-plan';
+};
+
+export type CheckPlanApiFleetChunksChunkIdCheckPlanPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem | TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: StaleCheckAttemptProblem | RouteClaimIncompatibleProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    500: UnreadableCheckConfigProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type CheckPlanApiFleetChunksChunkIdCheckPlanPostError = CheckPlanApiFleetChunksChunkIdCheckPlanPostErrors[keyof CheckPlanApiFleetChunksChunkIdCheckPlanPostErrors];
+
+export type CheckPlanApiFleetChunksChunkIdCheckPlanPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: Plan;
+};
+
+export type CheckPlanApiFleetChunksChunkIdCheckPlanPostResponse = CheckPlanApiFleetChunksChunkIdCheckPlanPostResponses[keyof CheckPlanApiFleetChunksChunkIdCheckPlanPostResponses];
+
 export type SubmitCompletionApiFleetChunksChunkIdCompletionsPostData = {
     body: CompletionSubmission;
     path: {
@@ -27932,6 +28379,10 @@ export type SubmitCompletionApiFleetChunksChunkIdCompletionsPostErrors = {
      * Problem
      */
     404: ChunkNotFoundProblem | TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: RouteClaimIncompatibleProblem;
     /**
      * Validation Error
      */
@@ -28043,7 +28494,7 @@ export type GetEnvelopeApiFleetChunksChunkIdEnvelopeGetErrors = {
     /**
      * Problem
      */
-    409: NoCurrentNodeProblem;
+    409: NoCurrentNodeProblem | RouteClaimIncompatibleProblem;
     /**
      * Validation Error
      */
@@ -28746,7 +29197,7 @@ export type RekeyRouteTokenApiFleetChunksChunkIdRouteTokenPostErrors = {
     /**
      * Problem
      */
-    409: RouteTerminalProblem;
+    409: RouteTerminalProblem | RouteClaimIncompatibleProblem;
     /**
      * Validation Error
      */
@@ -28805,7 +29256,7 @@ export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPos
     /**
      * Problem
      */
-    409: RouteTerminalProblem;
+    409: RouteClaimIncompatibleProblem | RouteTerminalProblem;
     /**
      * Validation Error
      */
@@ -32306,6 +32757,260 @@ export type CreateProjectCadenceApiProjectsProjectCadencesPostResponses = {
 
 export type CreateProjectCadenceApiProjectsProjectCadencesPostResponse = CreateProjectCadenceApiProjectsProjectCadencesPostResponses[keyof CreateProjectCadenceApiProjectsProjectCadencesPostResponses];
 
+export type GetWorkspaceChecksApiProjectsProjectChecksGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project
+         */
+        project: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/checks';
+};
+
+export type GetWorkspaceChecksApiProjectsProjectChecksGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type GetWorkspaceChecksApiProjectsProjectChecksGetError = GetWorkspaceChecksApiProjectsProjectChecksGetErrors[keyof GetWorkspaceChecksApiProjectsProjectChecksGetErrors];
+
+export type GetWorkspaceChecksApiProjectsProjectChecksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type GetWorkspaceChecksApiProjectsProjectChecksGetResponse = GetWorkspaceChecksApiProjectsProjectChecksGetResponses[keyof GetWorkspaceChecksApiProjectsProjectChecksGetResponses];
+
+export type CreateWorkspaceCheckApiProjectsProjectChecksPostData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Project
+         */
+        project: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/checks';
+};
+
+export type CreateWorkspaceCheckApiProjectsProjectChecksPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | CheckExistsProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type CreateWorkspaceCheckApiProjectsProjectChecksPostError = CreateWorkspaceCheckApiProjectsProjectChecksPostErrors[keyof CreateWorkspaceCheckApiProjectsProjectChecksPostErrors];
+
+export type CreateWorkspaceCheckApiProjectsProjectChecksPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: CheckCollection;
+};
+
+export type CreateWorkspaceCheckApiProjectsProjectChecksPostResponse = CreateWorkspaceCheckApiProjectsProjectChecksPostResponses[keyof CreateWorkspaceCheckApiProjectsProjectChecksPostResponses];
+
+export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Project
+         */
+        project: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/checks/{slug}';
+};
+
+export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteError = DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteErrors[keyof DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteErrors];
+
+export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteResponse = DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteResponses[keyof DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteResponses];
+
+export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Project
+         */
+        project: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/checks/{slug}';
+};
+
+export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutError = ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutErrors[keyof ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutErrors];
+
+export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutResponse = ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutResponses[keyof ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutResponses];
+
 export type ListProjectFindingsApiProjectsProjectFindingsGetData = {
     body?: never;
     path: {
@@ -32876,6 +33581,276 @@ export type LinkRepositoryApiProjectsProjectRepositoryLinksRepositoryPutResponse
 };
 
 export type LinkRepositoryApiProjectsProjectRepositoryLinksRepositoryPutResponse = LinkRepositoryApiProjectsProjectRepositoryLinksRepositoryPutResponses[keyof LinkRepositoryApiProjectsProjectRepositoryLinksRepositoryPutResponses];
+
+export type GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project
+         */
+        project: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/repository-links/{repository}/checks';
+};
+
+export type GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetError = GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetErrors[keyof GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetErrors];
+
+export type GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetResponse = GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetResponses[keyof GetLinkChecksApiProjectsProjectRepositoryLinksRepositoryChecksGetResponses];
+
+export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Project
+         */
+        project: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/repository-links/{repository}/checks';
+};
+
+export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | CheckExistsProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostError = CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostErrors[keyof CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostErrors];
+
+export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: CheckCollection;
+};
+
+export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostResponse = CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostResponses[keyof CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPostResponses];
+
+export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Project
+         */
+        project: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/repository-links/{repository}/checks/{slug}';
+};
+
+export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteError = DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteErrors[keyof DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteErrors];
+
+export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteResponse = DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteResponses[keyof DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugDeleteResponses];
+
+export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Project
+         */
+        project: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/projects/{project}/repository-links/{repository}/checks/{slug}';
+};
+
+export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | ProjectNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutError = ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutErrors[keyof ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutErrors];
+
+export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutResponse = ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutResponses[keyof ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlugPutResponses];
 
 export type UnlinkRepositoryApiProjectsProjectRepositoryLinksRepositoryRetirePostData = {
     body?: never;
@@ -34387,6 +35362,260 @@ export type PatchRepositoryApiRepositoriesRepositoryPatchResponses = {
 };
 
 export type PatchRepositoryApiRepositoriesRepositoryPatchResponse = PatchRepositoryApiRepositoriesRepositoryPatchResponses[keyof PatchRepositoryApiRepositoriesRepositoryPatchResponses];
+
+export type GetRepositoryChecksApiRepositoriesRepositoryChecksGetData = {
+    body?: never;
+    path: {
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/repositories/{repository}/checks';
+};
+
+export type GetRepositoryChecksApiRepositoriesRepositoryChecksGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type GetRepositoryChecksApiRepositoriesRepositoryChecksGetError = GetRepositoryChecksApiRepositoriesRepositoryChecksGetErrors[keyof GetRepositoryChecksApiRepositoriesRepositoryChecksGetErrors];
+
+export type GetRepositoryChecksApiRepositoriesRepositoryChecksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type GetRepositoryChecksApiRepositoriesRepositoryChecksGetResponse = GetRepositoryChecksApiRepositoriesRepositoryChecksGetResponses[keyof GetRepositoryChecksApiRepositoriesRepositoryChecksGetResponses];
+
+export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/repositories/{repository}/checks';
+};
+
+export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | CheckExistsProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostError = CreateRepositoryCheckApiRepositoriesRepositoryChecksPostErrors[keyof CreateRepositoryCheckApiRepositoriesRepositoryChecksPostErrors];
+
+export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: CheckCollection;
+};
+
+export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostResponse = CreateRepositoryCheckApiRepositoriesRepositoryChecksPostResponses[keyof CreateRepositoryCheckApiRepositoriesRepositoryChecksPostResponses];
+
+export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/repositories/{repository}/checks/{slug}';
+};
+
+export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteError = DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteErrors[keyof DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteErrors];
+
+export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteResponse = DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteResponses[keyof DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteResponses];
+
+export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutData = {
+    body: CheckDefinitionRequest;
+    headers: {
+        /**
+         * If-Match
+         */
+        'If-Match': string;
+        /**
+         * X-Blizzard-Door
+         */
+        'x-blizzard-door'?: string | null;
+    };
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Repository
+         */
+        repository: string;
+    };
+    query?: never;
+    url: '/api/repositories/{repository}/checks/{slug}';
+};
+
+export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: RunnerCredentialForbiddenProblem | PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | CheckNotFoundProblem | RepositoryNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | StaleChecksProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutError = ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutErrors[keyof ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutErrors];
+
+export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheckCollection;
+};
+
+export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutResponse = ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutResponses[keyof ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutResponses];
 
 export type EnableRepositoryApiRepositoriesRepositoryEnablePostData = {
     body?: never;

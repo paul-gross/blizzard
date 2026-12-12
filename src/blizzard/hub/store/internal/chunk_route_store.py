@@ -149,6 +149,7 @@ class ChunkRouteStore:
                 chunk_id=route.chunk_id,
                 runner_id=route.runner_id,
                 workspace_id=route.workspace_id,
+                shell_checks=route.shell_checks,
                 created_at=at,
                 seq=next_route_seq(conn, route.chunk_id),
             )

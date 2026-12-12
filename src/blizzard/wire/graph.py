@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.graph_lifecycle import GraphLifecycle
 from blizzard.foundation.graph_targets import ChoiceTargetKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
+from blizzard.foundation.node_steps import Executor, JudgedBy, RunnerMode, SessionMode
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.problem import ProblemDetails
@@ -108,12 +108,18 @@ class GraphSessionView(WireModel):
     harnesses: list[str] = []
 
 
+class GraphCheckView(WireModel):
+    slug: str
+    timeout: int = Field(gt=0)
+
+
 class GraphNodeView(WireModel):
     """A reified node in a minted graph — the full immutable definition."""
 
     node_id: str
     name: str
     executor: Annotated[Executor | Unrecognized, OPEN]
+    mode: Annotated[RunnerMode | Unrecognized | None, OPEN] = None
     session: Annotated[SessionMode | Unrecognized, OPEN]
     # The session reference target: ``None`` for a bare reference,
     # otherwise the declared session or node name it targets. Read with ``session``.
@@ -123,6 +129,7 @@ class GraphNodeView(WireModel):
     retries_exhausted: str | None = None
     prompt: str | None = None
     checks: list[str] = []
+    check_specs: list[GraphCheckView] = []
     # Where this node's checks run, and the per-check timeout.
     checks_cwd: str | None = None
     checks_timeout: int | None = None

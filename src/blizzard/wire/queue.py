@@ -52,6 +52,7 @@ class QueuePeekEntry(WireModel):
     urgency: UrgencyRef | None = None
     #: The chunk's repository targets, named by the matched peek alone; ``None`` otherwise and from an older hub.
     repository_targets: list[RepositoryTarget] | None = None
+    shell_node: bool = False
 
 
 class QueuePeekResponse(WireModel):
@@ -72,6 +73,9 @@ class QueuePeekRequest(BaseModel):
     stops at an unusable head; any other value, including an unrecognized one, is pass-over."""
 
     capabilities: list[RunnerCapability] = []
+    shell_checks: bool = False
+    #: Offer only a current shell node. Capabilities still describe every reachable agent lineage.
+    shell_only: bool = False
     policy: Annotated[PeekPolicy, ToleratedRequestVocabulary("Policy")] = QueueMatchPolicy.PASS_OVER
     #: Narrows the peek to these projects of the runner's declaration, each by the entry as declared or the id it
     #: resolved to, and — under ``policy="hold"`` — holds per project rather than across them. ``None`` peeks every

@@ -13,6 +13,7 @@ one file that owns it.
 | [`verifying.md`](./verifying.md)                              | You are checking that a release is what blizzard built — its image, files, and bills of materials                            |
 | [`backup.md`](./backup.md)                                    | You are snapshotting or restoring durable state                                                                              |
 | [`remote-runner.md`](./remote-runner.md)                      | You are adding a runner on a machine that is not the hub's                                                                   |
+| [`runner-checks.md`](./runner-checks.md)                      | You want the runner to verify a workspace and route failures back to an agent                                                |
 | [`deployment.md`](./deployment.md)                            | You want the colocated wheel + systemd install instead, or any operator concern that is not specific to one deployment shape |
 | [`ci.md`](./ci.md)                                            | You are touching a GitHub Actions workflow, or reproducing the merge gate locally                                            |
 | [`packaging/docker/README.md`](../packaging/docker/README.md) | You need the container image's own mount and environment-variable reference                                                  |

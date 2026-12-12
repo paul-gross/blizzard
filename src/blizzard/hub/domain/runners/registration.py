@@ -200,6 +200,7 @@ class RunnerRegistration:
     subscription_usage_misses: tuple[SubscriptionUsageMiss, ...] = ()
     #: The runner's reported capability snapshot — every harness/tier it can execute right now.
     capabilities: tuple[RunnerCapability, ...] = ()
+    shell_checks: bool = False
     #: The declared subscription roster — ``None`` for no roster, ``()`` for none declared.
     declared_subscriptions: tuple[DeclaredSubscription, ...] | None = None
     #: The roster a hosted runner's usage is rendered against — its host's entry for the slug it registered — in place
@@ -273,6 +274,7 @@ class RunnerRegistration:
             or report.public_url != self.public_url
             or report.redirect_uris != self.redirect_uris
             or report.capabilities != self.capabilities
+            or report.shell_checks != self.shell_checks
             or report.subscriptions != self.declared_subscriptions
             or report.gates != self.gates
             or report.bindings != self.bindings
@@ -419,6 +421,7 @@ class RunnerReport:
     subscription: str | None
     agents: int | None = None
     declining: tuple[RunnerDeclining, ...] | None = None
+    shell_checks: bool = False
 
 
 @domain_model
@@ -829,6 +832,7 @@ class IWriteRunnerRegistry(IReadRunnerRegistry, Protocol):
         public_url: str | None = None,
         redirect_uris: tuple[str, ...] = (),
         capabilities: tuple[RunnerCapability, ...] = (),
+        shell_checks: bool = False,
         subscriptions: tuple[DeclaredSubscription, ...] | None = None,
         gates: tuple[str, ...] = (),
         projects: tuple[ServedEntry, ...] | None = None,

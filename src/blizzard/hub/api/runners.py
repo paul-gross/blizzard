@@ -21,7 +21,6 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.foundation.hub_event_types import RunnerChangeKind
 from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.node_steps import Executor
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.hub.api import chunk_events, problems, problems_runners
 from blizzard.hub.api import queue as queue_api
@@ -40,7 +39,7 @@ from blizzard.hub.domain.execution.fleet import (
     RetireInterrupted,
     RetireOutcome,
 )
-from blizzard.hub.domain.graph.model import IReadNodeExecutors
+from blizzard.hub.domain.graph.model import IReadNodeExecutors, NodeExecution
 from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
 from blizzard.hub.domain.runners.bindings import (
     BindingFlags,
@@ -228,7 +227,7 @@ def runner_view(
 
 def executors_for(
     executors: IReadNodeExecutors, registrations: Iterable[RunnerRegistration]
-) -> Mapping[str, Collection[Executor]]:
+) -> Mapping[str, Collection[NodeExecution]]:
     """Where each node name runs across the tenant's graphs — read only when some registration declares a gate, since
     nothing else consults it."""
     if not any(r.gates for r in registrations):
@@ -237,9 +236,9 @@ def executors_for(
 
 
 def unenforceable_views(
-    gates: Collection[str], executors: Mapping[str, Collection[Executor]]
+    gates: Collection[str], executors: Mapping[str, Collection[NodeExecution]]
 ) -> list[UnenforceableGateView]:
-    """The wire flags for those of ``gates`` no graph runs on a runner (:func:`flag_unenforceable_gates`)."""
+    """The wire flags for gates no graph runs as an agent step (:func:`flag_unenforceable_gates`)."""
     return [UnenforceableGateView(node=g.node, reason=g.reason) for g in flag_unenforceable_gates(gates, executors)]
 
 
@@ -249,7 +248,7 @@ def registry_view(
     now: datetime,
     projects: Mapping[ProjectId, Project],
     hosts: Mapping[str, Host],
-    executors: Mapping[str, Collection[Executor]],
+    executors: Mapping[str, Collection[NodeExecution]],
 ) -> RunnerRegistryView:
     """One runner as the operator registry shows it — a never-connected runner included, with
     no workspace, registration, contact or capabilities until it first registers. ``projects``

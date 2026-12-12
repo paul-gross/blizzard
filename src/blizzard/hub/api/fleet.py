@@ -22,6 +22,7 @@ from blizzard.foundation.claim_denials import ClaimDenialReason
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.hub.api import chunk_events, node_steps, problems, runner_old_form
 from blizzard.hub.api import chunk_statuses as chunk_statuses_api
@@ -70,11 +71,14 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from blizzard.hub.domain.config.check_definitions import CheckConfigurationError
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
 from blizzard.hub.domain.delivery.flows import Flow, describe_standing
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
 from blizzard.hub.domain.execution.apply import ApplyService
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
+from blizzard.hub.domain.execution.auth.shell import ShellAttempt, ShellNotHeld, StaleCheckAttempt
+from blizzard.hub.domain.execution.check_plan import CheckPlans, UnknownPlanChunk
 from blizzard.hub.domain.execution.claim import (
     ClaimConflict,
     ClaimDeniedDependency,
@@ -111,6 +115,7 @@ from blizzard.hub.domain.observability.transcripts import (
     refuse_foreign_lease_read,
 )
 from blizzard.hub.domain.operations.pause import PauseService
+from blizzard.hub.domain.projects.checks import SelectedCheck
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from blizzard.hub.domain.runners.bindings import WorkEligibility, flag_bindings, offered_projects
 from blizzard.hub.domain.runners.host import IReadHostRegistry
@@ -133,6 +138,7 @@ from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.wire.analytics import AnalyticsCountsResponse, AnalyticsSpendResponse
 from blizzard.wire.attachments import ArtifactCheckRequest, ArtifactCheckResponse
+from blizzard.wire.check_plan import Candidate, Plan, PlanRequest
 from blizzard.wire.chunk import (
     ChunkDetail,
     ChunkStatusView,
@@ -151,7 +157,7 @@ from blizzard.wire.finding import FindingView
 from blizzard.wire.fleet import FleetSummaryView
 from blizzard.wire.garden_proposal import GardenProposalsPageView, GardenProposalView
 from blizzard.wire.question import QuestionView
-from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse
+from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse, RepositoryTarget
 from blizzard.wire.release import (
     ActiveDormantReleaseRequest,
     IncompleteBindingReleaseRequest,
@@ -173,6 +179,7 @@ from blizzard.wire.runner import (
 from blizzard.wire.scope import ScopeView
 from blizzard.wire.system_artifact import SystemArtifactView
 from blizzard.wire.transcript_segment import LeaseTranscriptView, TranscriptSegmentAck, TranscriptSegmentBatch
+from blizzard.wire.vocabulary import open_value
 
 _log = get_logger("blizzard.hub.fleet")
 
@@ -330,12 +337,11 @@ def peek_queue(
     facts: FromDishka[IReadChunkFactsRepository],
     project: QueryProject,
 ) -> QueuePeekResponse:
-    """The runner's FILL read — the whole ready queue in claim order (urgency before rank): a filling runner needs every
-    ready chunk in one read. Kept as-is for a previous-minor caller;
-    ``POST /queue/peek`` below is the matched counterpart. ``?project=`` narrows it to that
-    project's chunks at their whole-queue positions, never reranked."""
+    """Legacy ready queue in claim order (urgency before rank), excluding graphs with shell nodes.
+    ``?project=`` narrows it to that project's chunks. Both filters preserve whole-queue positions.
+    Use ``POST /queue/peek`` for capability matching and shell work."""
     statuses = facts.load_live_statuses()
-    return queues.ready(statuses, project=project).view
+    return queues.legacy_peek(statuses, project=project)
 
 
 @router.post("/queue/peek", response_model=QueuePeekResponse)
@@ -517,16 +523,23 @@ def get_chunk_artifacts(
     return node_steps.carried_artifacts(LatestArtifacts.of(artifacts.load_latest_artifacts(chunk_id)).carried)
 
 
+def _incompatible_holder(exc: ClaimDeniedIncompatible, request: Request) -> JSONResponse:
+    return problem_response(problems.claim_incompatible_problem(exc, instance=request.url.path))
+
+
 @router.get("/chunks/{chunk_id}/envelope", response_model=NodeEnvelope)
 @inject_sync
 def get_envelope(
     chunk_id: str,
+    claims: Claims,
+    http_request: Request,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
     records: Records,
     graphs: Graphs,
     facts: FromDishka[IReadChunkFactsRepository],
     artifacts: FromDishka[IReadChunkArtifactsRepository],
     label: FromDishka[WorkRefLabel],
-) -> NodeEnvelope:
+) -> NodeEnvelope | JSONResponse:
     """The chunk's current node envelope, idempotent — the lost-apply re-read."""
     chunk = records.get(chunk_id)
     if chunk is None:
@@ -543,9 +556,73 @@ def get_envelope(
             artifacts.load_latest_artifacts(chunk_id),
             label=label,
         )
+        claims.require_compatible_holder(envelope, runner_id=fleet.caller_id())
+    except ClaimDeniedIncompatible as exc:
+        return _incompatible_holder(exc, http_request)
     except NoCurrentNode as exc:
         raise ProblemHTTPException(partial(problems.no_current_node_problem, exc)) from exc
     return node_steps.node_envelope(envelope)
+
+
+def _candidate(item: SelectedCheck) -> Candidate:
+    repo = item.repository
+    branch = item.branch
+    target = None
+    if repo is not None and branch is not None:
+        target = RepositoryTarget(
+            repository_id=repo.repository_id,
+            repository_slug=repo.repository_slug,
+            owner=repo.owner,
+            repo=repo.repo,
+            base_branch=branch.base_branch,
+            inherited=branch.inherited,
+            history=open_value(RepositoryHistory, branch.history),
+        )
+    return Candidate(
+        slug=item.definition.slug,
+        timeout_seconds=item.timeout_seconds,
+        command=item.definition.command,
+        policy=item.definition.policy,
+        target=target,
+        origins=list(item.origins),
+        repository_name=repo.repository_name if repo else None,
+    )
+
+
+@router.post("/chunks/{chunk_id}/check-plan", response_model=Plan)
+@inject_sync
+def check_plan(
+    chunk_id: str,
+    body: PlanRequest,
+    http_request: Request,
+    response: Response,
+    plans: FromDishka[CheckPlans],
+    records: Records,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+) -> Plan | JSONResponse:
+    """Resolve command definitions only for the authenticated current shell attempt."""
+    chunk = records.get(chunk_id)
+    if chunk is None:
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    attempt = ShellAttempt(fleet.caller_id(), body.route_token, body.lease_id, body.epoch, body.from_node_id)
+    try:
+        plan = plans.resolve(chunk, attempt)
+    except ClaimDeniedIncompatible as exc:
+        return _incompatible_holder(exc, http_request)
+    except UnknownPlanChunk as exc:
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id)) from exc
+    except ShellNotHeld as exc:
+        raise ProblemHTTPException(problems.check_plan_not_held_problem) from exc
+    except StaleCheckAttempt as exc:
+        raise ProblemHTTPException(problems.stale_check_attempt_problem) from exc
+    except CheckConfigurationError as exc:
+        raise ProblemHTTPException(problems.unreadable_check_config_problem) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return Plan(
+        project_id=plan.project_id,
+        candidates=[_candidate(c) for c in plan.candidates],
+        timeout_seconds=plan.timeout_seconds,
+    )
 
 
 @router.post("/chunks/{chunk_id}/artifact-check", response_model=ArtifactCheckResponse)
@@ -956,6 +1033,7 @@ def claim_route(
             graph,
             runner_id=runner_id,
             workspace_id=claim.workspace_id,
+            shell_checks=claim.shell_checks,
             environment_ids=claim.environment_ids,
             repository_targets=(
                 {
@@ -1112,6 +1190,8 @@ def rekey_route_token(
         )
     try:
         route_token = claims.rekey(route, runner_id=fleet.caller_id())
+    except ClaimDeniedIncompatible as exc:
+        return _incompatible_holder(exc, http_request)
     except RekeyDeniedNotHolder as exc:
         return problem_response(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path),
@@ -1140,6 +1220,8 @@ def rekey_route_token_for_recovery(
         )
     try:
         token = claims.rekey(route, runner_id=fleet.caller_id(), expected_route_id=route_id)
+    except ClaimDeniedIncompatible as exc:
+        return _incompatible_holder(exc, http_request)
     except RekeyDeniedNotHolder as exc:
         return problem_response(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path)
@@ -1284,6 +1366,8 @@ def release_incomplete_binding(
 @inject_sync
 def submit_completion(
     chunk_id: str,
+    claims: Claims,
+    http_request: Request,
     submission: CompletionSubmission,
     applies: Applies,
     records: Records,
@@ -1292,7 +1376,7 @@ def submit_completion(
     chunk_facts: FromDishka[IReadChunkFactsRepository],
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
-) -> ApplyResponse:
+) -> ApplyResponse | JSONResponse:
     """Apply a node-step's completion atomically; reply carries the next envelope; 403 when the
     submitting runner is retired."""
     runner_id = fleet.caller_id()
@@ -1308,15 +1392,18 @@ def submit_completion(
     facts = chunk_facts.load_facts(chunk_id)
     prev_status = None if facts is None else facts.status().value
     change = chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=prev_status)
-    result = applies.apply(
-        chunk,
-        graph,
-        facts,
-        completion,
-        route_token_mode=fleet.route_token_mode,
-        produces_mode=fleet.produces_mode,
-        targets=targets,
-    )
+    try:
+        result = applies.apply(
+            chunk,
+            graph,
+            facts,
+            completion,
+            route_token_mode=fleet.route_token_mode,
+            produces_mode=fleet.produces_mode,
+            targets=targets,
+        )
+    except ClaimDeniedIncompatible as exc:
+        return _incompatible_holder(exc, http_request)
     fresh_migration = result.fresh_migration
     cause = "migrated" if fresh_migration else "node-completed"
     # `key` names the fact this call wrote, per each cause's own mapped fact table:
@@ -1334,6 +1421,11 @@ def submit_completion(
         events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph
     # A completion landing on a human-judged node opens a graph gate: surface it.
     chunks_api.OpenDecision(events).publish(chunk_id, state.facts, state.chunk)
+    if result.envelope is not None:
+        try:
+            claims.require_compatible_holder(result.envelope, runner_id=runner_id)
+        except ClaimDeniedIncompatible as exc:
+            return _incompatible_holder(exc, http_request)
     return node_steps.apply_response(result.outcome, detail=result.detail, envelope=result.envelope)
 
 
@@ -1503,6 +1595,7 @@ def register_runner(
             public_url=request.url,
             redirect_uris=tuple(request.redirect_uris),
             capabilities=capabilities,
+            shell_checks=request.shell_checks,
             subscriptions=subscriptions,
             gates=tuple(request.gates),
             projects=request.projects,

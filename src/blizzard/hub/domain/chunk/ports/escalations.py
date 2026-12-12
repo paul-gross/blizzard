@@ -89,6 +89,8 @@ class IWriteChunkEscalationsRepository(IReadChunkEscalationsRepository, Protocol
         wrapped_takeover_command: str = "",
         cause: str | None,
         detail: str | None,
+        source_node_id: str | None = None,
+        choice: str | None = None,
         artifacts: Sequence[StoredArtifact] = (),
         close_decision: CloseEnqueueDecision | None = None,
         transaction: LockedTransaction,

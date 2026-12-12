@@ -42,6 +42,7 @@ from blizzard.hub.domain.tenancy.administration import IReadTenantDirectory
 from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
 from blizzard.hub.open_tenants import IReadOpenTenants
 from blizzard.hub.settings.model import IReadHubSettingsAdmin
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository
 from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames
 from blizzard.runner.hosting.roster import IReadHostRoster
@@ -204,6 +205,13 @@ _RARE_OPERATOR_EVENT_REASON = (
 )
 
 RUNNER_ALLOWED_SCANS: list[Allowance] = [
+    # Recovery must discover every unfinished intent, including chunks without an active lease.
+    *[
+        MethodScopedAllowance(
+            IReadBindingRecoveryRepository, "pending_intent_chunks", table, 200, _ENV_SCOPED_HISTORY_REASON
+        )
+        for table in ("binding_release_intents", "binding_recoveries")
+    ],
     # A settings snapshot reads the finite key vocabulary; provenance joins those keys to their changes.
     *[
         MethodScopedAllowance(

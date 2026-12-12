@@ -148,7 +148,9 @@ class _Links(IReadProjectLinks):
     def __init__(self, linked: set[str]) -> None:
         self.linked = linked
 
-    def repositories_of(self, project_id: ProjectId) -> list[RepositoryLink]:
+    def repositories_of(
+        self, project_id: ProjectId, *, transaction: ReadTransaction | None = None
+    ) -> list[RepositoryLink]:
         return [
             RepositoryLink(project_id=project_id, repository_id=RepositoryId(f"repo_{name}"), revision=1)
             for name in sorted(self.linked)

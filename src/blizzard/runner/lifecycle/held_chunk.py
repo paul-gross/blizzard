@@ -54,11 +54,14 @@ def _release(ctx: HeldChunkContext, chunk_id: str) -> bool:
     )
 
 
-def offer_between_steps(ctx: HeldChunkContext, chunk_id: str, *, epoch: int, via: str) -> bool:
-    """Give ``chunk_id`` back to the queue ahead of entering its next step, when the gate declines that step and the
-    runner is set to release on a decline; True when the offer or its replay holds this node back. Asked ahead of the
-    envelope fetch, so a released chunk costs no read of a node this runner will not run."""
-    if not releases_on_decline(ctx.config.throttle):
+def offer_between_steps(ctx: HeldChunkContext, envelope: Envelope, *, epoch: int, via: str) -> bool:
+    """Hold back a declined agent step while offering its route. Neither side of a shell handoff can be released."""
+    if envelope.node.mode == "shell" or not releases_on_decline(ctx.config.throttle):
+        return False
+    chunk_id = envelope.chunk_id
+    latest = ctx.stores.lease_record.latest_lease_for_chunk(chunk_id)
+    if latest is not None and ctx.stores.lease_record.shell_phase(latest.lease_id) is not None:
+        # A fresh claim cannot restore worktree edits carried through this shell visit.
         return False
     suppression = Spawner(ctx).suppression(start=StartKind.STEP, via=via, chunk_id=chunk_id)
     declined = suppression is not None and suppression.cause is SuppressionCause.DECLINED
@@ -203,8 +206,6 @@ class HeldChunk:
         if not bindings:
             _log.warning("held chunk advanced with no bound env — cannot spawn", chunk_id=self.chunk_id)
             return
-        if offer_between_steps(self.ctx, self.chunk_id, epoch=latest_epoch, via="advance"):
-            return
         try:
             with self.ctx.tracer.under(step_root(StepKey.attempt(self.chunk_id, latest_epoch))):
                 envelope = self.ctx.hub.get_envelope(self.chunk_id)
@@ -214,6 +215,8 @@ class HeldChunk:
             return
         except HubClientError:
             return  # hub unreachable — the transition is durable at the hub; retry next tick
+        if offer_between_steps(self.ctx, envelope, epoch=latest_epoch, via="advance"):
+            return
         _log.info("hub advanced held chunk into a fresh node — spawning", chunk_id=self.chunk_id)
         Spawner(self.ctx).enter_node(self.chunk_id, envelope, Environments(bindings).acquired, via="advance")
 

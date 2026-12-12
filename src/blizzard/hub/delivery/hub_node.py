@@ -58,6 +58,7 @@ from blizzard.hub.domain.config.repositories import (
 from blizzard.hub.domain.delivery.flows import TURN_ESCALATED
 from blizzard.hub.domain.delivery.landing_projects import read_landing_project
 from blizzard.hub.domain.delivery.ports.flows import IHubStepRefusals
+from blizzard.hub.domain.execution.auth.shell import ShellAdmission
 from blizzard.hub.domain.execution.completion import Landing, MigrationTargets, UnresolvableTarget
 from blizzard.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from blizzard.hub.domain.graph.actions import LAND
@@ -290,9 +291,11 @@ class HubNodeRouter:
         decisions: IWriteChunkDecisionsRepository,
         graphs: IReadGraphRepository,
         facts: IReadChunkFactsRepository,
+        shell: ShellAdmission,
         follow_latest_default: bool,
     ) -> None:
         self._facts = facts
+        self._shell = shell
         self._follow_latest_default = follow_latest_default
         self._artifacts = artifacts
         self._hub_exec = hub_exec
@@ -489,7 +492,7 @@ class HubNodeRouter:
         end; the close-skip events it wrote, to publish once the transaction commits."""
         hub_epoch = epoch + 1
         cause, envelope = bounce
-        artifacts: list[StoredArtifact] = []
+        bounce_artifact: StoredArtifact | None = None
         landing: Landing | None = None
         if destination.drift is not None:
             # The decision re-establishes its read (`bzh:write-reestablishes-read`): a visit no longer standing, or a
@@ -515,25 +518,11 @@ class HubNodeRouter:
                 ),
             )
         if envelope is not None:
+            bounce_artifact = self._envelope_artifact(chunk, node, hub_epoch=hub_epoch, envelope=envelope)
             if self._bounce(handle, chunk, node, hub_epoch=hub_epoch, cause=cause, envelope=envelope):
-                # The envelope rides on the escalation too: it is what marks this node's exit at the epoch, so a
-                # replay of the crossing is recognised by `record_bounce`'s guard and counts nothing twice.
-                written = self._artifacts.record_hub_artifact(
-                    chunk.chunk_id,
-                    node_id=node.node_id,
-                    node_name=node.name,
-                    epoch=hub_epoch,
-                    admission=EpochAdmission.AT_OR_ABOVE,
-                    terminal=terminal_under_lock(self._facts, chunk.chunk_id, transaction=handle),
-                    name="bounce-envelope",
-                    content=envelope,
-                    at=self._clock.now(),
-                    close_decision=close,
-                    transaction=handle,
-                )
+                logged = self._escalated_envelope(handle, chunk, bounce_artifact, close)
                 ending.end(handle, outcome=TURN_ESCALATED, closure=None)
-                return list(close_skipped_events(written.close_skipped, chunk=chunk))
-            artifacts.append(self._envelope_artifact(chunk, node, hub_epoch=hub_epoch, envelope=envelope))
+                return logged
         if landing is not None:
             return self._migrate_on(
                 handle,
@@ -544,7 +533,7 @@ class HubNodeRouter:
                 choice=choice,
                 close=close,
                 ending=ending,
-                artifacts=artifacts,
+                bounce_artifact=bounce_artifact,
             )
         written = self._hub_exec.record_hub_step_transition(
             chunk.chunk_id,
@@ -557,7 +546,7 @@ class HubNodeRouter:
             runner_id=_HUB_RUNNER_ID,
             transition_id=Id.mint(IdPrefix.TRANSITION, self._clock).value,
             at=self._clock.now(),
-            artifacts=artifacts,
+            artifacts=[bounce_artifact] if bounce_artifact is not None else [],
             release_route=destination.to_node_id == RESERVED_TERMINAL,
             close_decision=close,
             transaction=handle,
@@ -589,11 +578,18 @@ class HubNodeRouter:
         choice: str,
         close: CloseEnqueueDecision,
         ending: ITurnEnd,
-        artifacts: list[StoredArtifact] | None = None,
+        bounce_artifact: StoredArtifact | None = None,
     ) -> list[LoggedEvent]:
         """The migration onto ``landing`` at the visit's own ``epoch`` — it mints none — a standing intent staying
-        parked, and the landed node's gate opened. ``artifacts`` ride on the migration's own transaction. Answers the
+        parked, and the landed node's gate opened. A bounce rides on the migration or its refusal. Answers the
         close-skip events it wrote, to publish once the transaction commits."""
+        refusal = self._shell.handoff_refusal(chunk.chunk_id, landing, node, choice, handle)
+        if refusal is not None:
+            escalation = ActionEscalation(refusal.cause, refusal.detail)
+            self._escalated_on(handle, chunk, escalation, epoch=epoch, ending=ending)
+            if bounce_artifact is not None:
+                return self._escalated_envelope(handle, chunk, bounce_artifact, close)
+            return []
         outcome = self._movement.record_migration(
             chunk.chunk_id,
             from_node_id=node.node_id,
@@ -608,7 +604,7 @@ class HubNodeRouter:
             terminal=terminal_under_lock(self._facts, chunk.chunk_id, transaction=handle),
             claimant=None,
             at=self._clock.now(),
-            artifacts=artifacts or [],
+            artifacts=[bounce_artifact] if bounce_artifact is not None else [],
             source=landing.source,
             release_route=landing.releases_route,
             clear_intent=landing.clear_intent,
@@ -1047,6 +1043,29 @@ class HubNodeRouter:
         crossed = f"bounce cap ({cap}) crossed after {facts.bounce_count()} bounces"
         self._escalate(handle, chunk, EscalationCause.BOUNCE_CAP, crossed, epoch=hub_epoch)
         return True
+
+    def _escalated_envelope(
+        self,
+        handle: LockedTransaction,
+        chunk: Chunk,
+        artifact: StoredArtifact,
+        close: CloseEnqueueDecision,
+    ) -> list[LoggedEvent]:
+        """Mark this node's exit so a replay of the escalation counts the bounce only once."""
+        written = self._artifacts.record_hub_artifact(
+            chunk.chunk_id,
+            node_id=artifact.node_id,
+            node_name=artifact.node_name,
+            epoch=artifact.epoch,
+            admission=EpochAdmission.AT_OR_ABOVE,
+            terminal=terminal_under_lock(self._facts, chunk.chunk_id, transaction=handle),
+            name=artifact.name,
+            content=artifact.data,
+            at=self._clock.now(),
+            close_decision=close,
+            transaction=handle,
+        )
+        return list(close_skipped_events(written.close_skipped, chunk=chunk))
 
     def _envelope_artifact(self, chunk: Chunk, node: Node, *, hub_epoch: int, envelope: str) -> StoredArtifact:
         return StoredArtifact(

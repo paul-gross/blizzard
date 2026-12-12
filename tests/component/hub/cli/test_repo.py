@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.hub.cli import hub as hub_group
 from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.scaffolding import retire_credential
-from tests.support.worker_http import Bound, bind_stubs
+from tests.support.worker_http import Bound, bind_stubs, bind_transport
 
 _HUB = "http://hub.local:8421"
 _SENTINEL = "tok-planted-repo"
@@ -107,6 +108,68 @@ def test_list_shows_configured_history_in_text_and_json(client: TestClient, hist
     shown_json = json.loads(_repo(["get", "blizzard", "--json"]).stdout)
     assert shown_json == client.get("/api/repositories/blizzard").json()
     assert shown_json["history"] == history
+
+
+def test_named_checks_inherit_override_and_restore(client: TestClient) -> None:
+    _seed()
+    assert _cli("project", ["create", "example"]).exit_code == 0
+    assert _cli("project", ["link", "example", "--repository", "blizzard"]).exit_code == 0
+    path = "/api/repositories/blizzard/checks"
+    link = "/api/projects/example/repository-links/blizzard/checks"
+    target = ["example", "test", "--repo", "blizzard"]
+    created = _repo(["check", "add", "blizzard", "test", "--command", "uv run pytest", "--policy", "changed", "--json"])
+    assert created.exit_code == 0, created.output
+    assert json.loads(created.stdout) == client.get(path).json()
+    assert "test  changed  repository  uv run pytest" in _repo(["check", "list", "blizzard"]).output
+    assert _repo(["check", "add", "blizzard", "test", "--command", "false"]).exit_code != 0
+    inherited = _cli("project", ["check", "get", *target, "--json"])
+    assert json.loads(inherited.stdout) == client.get(link).json()["effective"][0]
+    assert _cli("project", ["check", "edit", *target, "--command", "true"]).exit_code != 0
+    assert _cli("project", ["check", "add", *target, "--command", "custom"]).exit_code == 0
+    assert "link (override)" in _cli("project", ["check", "get", *target]).output
+    edited = _repo(["check", "edit", "blizzard", "test", "--command", "new", "--if-match", "1", "--json"])
+    assert json.loads(edited.stdout)["local"] == [{"slug": "test", "command": "new", "policy": "changed"}]
+    stale = _repo(["check", "remove", "blizzard", "test", "--if-match", "1"])
+    assert stale.exit_code != 0 and "Reload" in stale.output
+    removed = _cli("project", ["check", "remove", *target, "--json"])
+    assert json.loads(removed.stdout) == client.get(link).json()
+    assert "test  changed  repository  new" in _cli("project", ["check", "get", *target]).output
+    assert _repo(["check", "remove", "blizzard", "test"]).exit_code == 0
+    assert _repo(["check", "get", "blizzard", "test"]).exit_code != 0
+
+
+def test_check_get_and_edit_preserve_newer_hub_values() -> None:
+    local = {"slug": "test", "command": "old", "policy": "future-policy"}
+    effective = {**local, "source": "repository", "overrides": False, "new_field": "kept"}
+    writes: list[dict[str, str]] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "PUT":
+            writes.append(json.loads(request.content))
+        return httpx2.Response(200, json={"revision": 1, "local": [local], "effective": [effective]})
+
+    runner = bind_transport(respond).runner
+    got = runner.invoke(hub_group, ["repo", "check", "get", "backend", "test", "--json"], env={"BZ_HUB_URL": _HUB})
+    assert json.loads(got.stdout) == effective
+    edited = runner.invoke(
+        hub_group, ["repo", "check", "edit", "backend", "test", "--command", "new"], env={"BZ_HUB_URL": _HUB}
+    )
+    assert edited.exit_code == 0, edited.output
+    assert writes == [{**local, "command": "new"}]
+
+
+def test_workspace_check_collection_and_partial_edits(client: TestClient) -> None:
+    assert _cli("project", ["create", "example"]).exit_code == 0
+    add = ["check", "add", "example", "lint", "--command", "echo hello\nexit 0"]
+    assert _cli("project", [*add, "--policy", "changed"]).exit_code != 0
+    assert _cli("project", [*add, "--if-match", "0"]).exit_code == 0
+    edited = _cli("project", ["check", "edit", "example", "lint", "--policy", "always", "--json"])
+    assert json.loads(edited.stdout)["local"][0]["command"] == "echo hello\nexit 0"
+    listing = _cli("project", ["check", "list", "example", "--json"])
+    assert json.loads(listing.stdout) == client.get("/api/projects/example/checks").json()
+    assert _cli("project", ["check", "edit", "example", "lint"]).exit_code == 2
+    assert _cli("project", ["check", "remove", "example", "lint"]).exit_code == 0
+    assert "no checks defined" in _cli("project", ["check", "list", "example"]).output
 
 
 def test_forge_cli_create_edit_show_and_lifecycle(client: TestClient) -> None:

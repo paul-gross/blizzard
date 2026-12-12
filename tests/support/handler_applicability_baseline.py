@@ -20,8 +20,8 @@ blizzard.hub.tenancy.UnknownTenant -> blizzard.hub.api.auth_session.refuse_close
 blizzard.hub.tenancy.UnknownTenant -> blizzard.hub.api.auth_session.refuse_closed_tenant transitive 7514a5edd4ca8dbca5e2b0046e90c985370bf463e2422b81688a83ac9ebd5837
 builtins.Exception -> blizzard.hub.app._log_unhandled_request_error 3c9fb426644d5b065e019bc44b5a62ef1f0d4187613215789f0cada4610d8345
 builtins.Exception -> blizzard.hub.app._log_unhandled_request_error transitive 048a87f614b3110f4c354790a858a463b2b5bc21988211b6abcfc7ddf6503b1a
-fastapi.exceptions.RequestValidationError -> blizzard.hub.app._validation_error bd0ba020511fdcf118ec1663cac4550c8f291f88e9ce203d4ddedf1ec29e93d7
-fastapi.exceptions.RequestValidationError -> blizzard.hub.app._validation_error transitive a9d8f8f1c3da295a8eef9a3643fb9483a39bc4427fa881c0caecc3cc5a50b750
+fastapi.exceptions.RequestValidationError -> blizzard.hub.app._validation_error ec35dbd53feccdad334301e4a7afb30a7a0e8800fc58c7cb35453bb871a1229e
+fastapi.exceptions.RequestValidationError -> blizzard.hub.app._validation_error transitive e04d874154eae7e1b252b57c71e25ea8288b707973563f2a27bfedccef36f04f
 fastapi.exceptions.WebSocketRequestValidationError -> fastapi.exception_handlers.websocket_request_validation_exception_handler 32773212f2be401c23e7d840347d435f9498bb340584921433d4b18aa2b229d6
 starlette.exceptions.HTTPException -> blizzard.hub.api.problem_exceptions.problem_http_exception b7a7604130ccac17c4e52f4a950fead605e0d4b271b0e4dc2ddd0d4f5ce34075
 starlette.exceptions.HTTPException -> blizzard.hub.api.problem_exceptions.problem_http_exception transitive a372a4b8d48707bfaab77eb0cfbb015ad6cda9a8524c9cc4b4ae6d0d9ff7cb46
@@ -80,6 +80,7 @@ POST /api/fleet/runners
 POST /api/fleet/transcripts
 POST /api/hosts
 POST /api/fleet/chunks/{chunk_id}/artifact-check
+POST /api/fleet/chunks/{chunk_id}/check-plan
 """.splitlines()
     for method, _, path in [line.partition(" ")]
 }
@@ -87,6 +88,7 @@ POST /api/fleet/chunks/{chunk_id}/artifact-check
 HTTP_HANDLER = "blizzard.hub.api.problem_exceptions.problem_http_exception"
 PROBLEM_EXCEPTION = "blizzard.hub.api.problem_exceptions.ProblemHTTPException"
 DIRECT_ENDPOINTS = {
+    ("POST", "/api/fleet/chunks/{chunk_id}/check-plan"): ("check_plan", PROBLEM_EXCEPTION),
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"): ("check_artifact", PROBLEM_EXCEPTION),
     ("POST", "/api/fleet/chunks/{chunk_id}/hub-advance"): ("hub_advance", PROBLEM_EXCEPTION),
     ("GET", "/api/fleet/chunks/{chunk_id}/findings/{finding_id}"): ("get_chunk_finding", PROBLEM_EXCEPTION),

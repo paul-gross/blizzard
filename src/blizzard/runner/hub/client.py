@@ -22,6 +22,7 @@ from blizzard.foundation.runner_version import VersionRefusalReason
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.environments.provider import WorktreeTarget
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
+from blizzard.runner.hub.check_plan import Plan, PlanRequest
 from blizzard.runner.hub.served_projects import ServedProject
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
@@ -33,6 +34,18 @@ class HubClientError(RuntimeError):
 
     A 409 route conflict and a 403 paused denial are **not** errors — they are expected
     claim outcomes returned as :class:`RouteClaimOutcome`."""
+
+
+class CheckPlanDeferred(HubClientError):
+    """The holder can resume selection on the same lease after registration recovers."""
+
+
+class CheckPlanRefused(HubClientError):
+    """The request's ownership fence no longer admits shell execution."""
+
+
+class CompletionRefused(HubClientError):
+    """The hub definitively refused the completion; reconcile the visit before disposing it."""
 
 
 class ChunkNotFoundError(HubClientError):
@@ -277,6 +290,7 @@ class QueueEntry:
     project_id: str | None = None
     #: The chunk's repository targets, as the hub names them; ``None`` from a hub that does not say.
     repository_targets: tuple[WorktreeTarget, ...] | None = None
+    shell_node: bool = False
 
 
 @domain_model
@@ -346,6 +360,7 @@ class ClaimRequest:
     environment_ids: list[str]
     #: ``None`` when it prepared at none — the hub then admits the claim only while no target is a link's own branch.
     repository_targets: tuple[WorktreeTarget, ...] | None = None
+    shell_checks: bool = False
 
 
 @domain_model
@@ -645,7 +660,15 @@ class IBindingRecoveryHub(Protocol):
     ) -> bool: ...
 
 
-class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindingRecoveryHub, Protocol):
+class ICheckPlanner(Protocol):
+    """The only hub operation a shell worker needs."""
+
+    def check_plan(self, chunk_id: str, request: PlanRequest) -> Plan:
+        """Resolve effective commands for the admitted attempt."""
+        ...
+
+
+class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindingRecoveryHub, ICheckPlanner, Protocol):
     """The runner's client of the hub API. Outbound-only."""
 
     def peek_queue(
@@ -655,6 +678,8 @@ class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindi
         policy: QueueMatchPolicy,
         projects: Sequence[str] | None = None,
         repository_targets: bool = False,
+        shell_checks: bool = False,
+        shell_only: bool = False,
     ) -> list[QueueEntry]:
         """``POST /api/fleet/queue/peek`` — at most one queue entry matching ``capabilities``
         under ``policy``, narrowed to the ``projects`` it names, whose per-project hold
@@ -707,6 +732,7 @@ class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindi
         url: str | None = None,
         redirect_uris: tuple[str, ...] = (),
         capabilities: tuple[HarnessCapability, ...] = (),
+        shell_checks: bool = False,
         subscriptions: tuple[SubscriptionDeclaration, ...] | None = (),
         gates: tuple[str, ...] = (),
         projects: tuple[str, ...] | None = None,

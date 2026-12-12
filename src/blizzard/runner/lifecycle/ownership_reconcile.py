@@ -17,6 +17,7 @@ from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
 from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.model import Fenced, LeaseReconcileMove, TakeoverHolds, lease_reconcile_move
 from blizzard.runner.lifecycle.registration import registered_runner_id
+from blizzard.runner.lifecycle.shell_recovery import recovery_owns
 from blizzard.runner.lifecycle.spawn import SpawnStores
 from blizzard.runner.lifecycle.takeover import (
     IWriteTakeoverRepository,
@@ -78,15 +79,23 @@ class OwnershipReconcile:
         recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
         recovering |= mismatched_active_chunks(ctx)
         fenced = Fenced(TakeoverHolds.of(takeovers))
-        for lease in ctx.stores.lease_record.list_active_leases():
+        active = ctx.stores.lease_record.list_active_leases()
+        shells = ctx.stores.lease_record.shell_attempts([lease.lease_id for lease in active])
+        for lease in active:
             if lease.chunk_id in recovering:
                 continue
+            journal = shells.get(lease.lease_id)
+            if journal is not None:
+                if journal.phase in ("submitted", "denied", "route_ended"):
+                    continue
+                if journal.phase == "running" and recovery_owns(ctx, lease, journal, retry=False):
+                    continue
             try:
                 view = ctx.chunk_views.get(lease.chunk_id)
             except ChunkNotFoundError:
                 # Terminal, not retryable. Ordered before the HubClientError arm
                 # because it subclasses it, or the 404 would be swallowed as "hub unreachable".
-                Attempt(ctx, lease).abandon(via="pull")
+                Attempt(ctx, lease, journal=journal).abandon(via="pull")
                 continue
             except HubClientError:
                 continue  # hub unreachable — last-known directive holds; keep working
@@ -98,11 +107,11 @@ class OwnershipReconcile:
                 fenced=fenced.out(view, lease),
             )
             if move is LeaseReconcileMove.ABANDON:
-                Attempt(ctx, lease).abandon(via="pull")
+                Attempt(ctx, lease, journal=journal).abandon(via="pull")
             elif move is LeaseReconcileMove.PARK:
-                Attempt(ctx, lease).park_paused(via="pull")
+                Attempt(ctx, lease, journal=journal).park_paused(via="pull")
             elif move is LeaseReconcileMove.PREEMPT:
-                Attempt(ctx, lease).preempt(via="pull")
+                Attempt(ctx, lease, journal=journal).preempt(via="pull")
 
     def _reconcile_escalations(self, takeovers: list[OpenTakeover]) -> None:
         """Close every open local escalation its chunk's view supersedes, from one

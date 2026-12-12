@@ -26,6 +26,7 @@ describe('fromIdentityVerdictView', () => {
 describe('fromUnenforceableGateView', () => {
   it('carries a known reason and maps an unforeseen one onto unknown', () => {
     expect(fromUnenforceableGateView({ node: 'deliver', reason: 'hub-executed' })).toEqual({ node: 'deliver', reason: 'hub-executed' });
+    expect(fromUnenforceableGateView({ node: 'verify', reason: 'shell-executed' }).reason).toBe('shell-executed');
     expect(fromUnenforceableGateView({ node: 'deliver', reason: 'retired' as never }).reason).toEqual({ kind: 'unknown', raw: 'retired' });
   });
 });

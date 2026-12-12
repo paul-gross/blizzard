@@ -79,6 +79,11 @@ describe('RepositoryDetail', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit'] }),
       'GET /api/repositories/{repository}': (_request, { repository }) => (repository === 'repo_d' ? { ...record, repository_id: 'repo_d' } : record),
+      'GET /api/repositories/{repository}/checks': (_request, { repository }) => {
+        const local = repository === 'repo_c'
+          ? [{ slug: 'test', command: 'npm test\nprintf "<done>"', policy: 'changed' as const }] : [];
+        return { revision: 1, local, effective: local.map((row) => ({ ...row, source: 'repository' as const, overrides: false })) };
+      },
       'PATCH /api/repositories/{repository}': () => patch() as never,
       'GET /api/config/changes': () => HISTORY,
       'POST /api/credentials/{credential}/checks': () => CHECK,
@@ -109,6 +114,18 @@ describe('RepositoryDetail', () => {
     const text = (harness.routeNativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('core');
     expect(text).toContain('Core');
+  });
+
+  it('shows check commands on Overview and clears them when navigating to an empty repository', async () => {
+    const { harness } = await open('/setup/repositories/repo_c');
+    const section = () => harness.routeNativeElement!.querySelector('[data-testid="repository-checks-overview"]')!;
+    expect(section().querySelector('strong')?.textContent).toBe('test');
+    expect(section().textContent).toContain('changed');
+    expect(section().querySelector('pre')?.textContent).toBe('npm test\nprintf "<done>"');
+    await harness.navigateByUrl('/setup/repositories/repo_d');
+    await settle(harness.fixture);
+    expect(section().textContent).toContain('No checks defined.');
+    expect(section().querySelector('pre')).toBeNull();
   });
 
   it('edits by id at the shown revision, sending only the slug it changed', async () => {

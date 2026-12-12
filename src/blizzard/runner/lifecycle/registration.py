@@ -15,7 +15,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.runner.environments.workspaces import IWorkspaceHomes
+from blizzard.runner.environments.workspaces import IWorkspaceHomes, IWorkspaceProviders
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
 from blizzard.runner.hub.client import (
     BindingDeclaration,
@@ -37,11 +37,26 @@ from blizzard.runner.hub.identity import (
 )
 from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository
 from blizzard.runner.lifecycle.identity_check import log_transition
+from blizzard.runner.lifecycle.shell_runs import ShellRunContext
+from blizzard.runner.process.check_supervisor import ICheckSupervision
 from blizzard.runner.throttle.gate import GateConfig, GateContext, GateStores, GateSubscription, ThrottleGate
 from blizzard.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
 from blizzard.runner.throttle.report import declining_report
 
 _log = get_logger("blizzard.runner.loop")
+
+
+def shell_capable(
+    workspaces: IWorkspaceProviders, workspace_ids: Sequence[str], supervision: ICheckSupervision
+) -> bool:
+    """A runner-wide promise must hold for every binding, not just its home."""
+    if not workspace_ids:
+        return False
+    for workspace_id in set(workspace_ids):
+        provider = workspaces.provider(workspace_id)
+        if provider is None or provider.check_profile() is None:
+            return False
+    return supervision.supported()
 
 
 def registered_runner_id(identity: ICurrentRunnerIdentity) -> str | None:
@@ -103,7 +118,7 @@ class RegistrationConfig(GateConfig, Protocol):
     def declares_subscriptions(self) -> bool: ...
 
 
-class RegistrationContext(GateContext, Protocol):
+class RegistrationContext(GateContext, ShellRunContext, Protocol):
     """What the registration step reads and writes — and the throttle gate's readings, from which it reports why the
     runner is declining."""
 
@@ -157,6 +172,9 @@ class Registration:
                 url=ctx.config.public_url or None,
                 redirect_uris=ctx.config.redirect_uris,
                 capabilities=ctx.capability_snapshot(),
+                shell_checks=shell_capable(
+                    ctx.workspaces, ctx.config.bound_workspace_ids or (workspace_id,), ctx.shell_runs.supervision
+                ),
                 # A registered host reports the roster itself, so its runners send none.
                 subscriptions=(
                     tuple(

@@ -372,6 +372,7 @@ def _register_config(registry: RecordingRegistry) -> None:
         registry,
         work_sources=refs.work_sources,
         repositories=refs.repositories,
+        checks=refs.checks,
         forges=refs.forges,
         credentials=refs.credentials,
         secrets=refs.secrets,

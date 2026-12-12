@@ -181,6 +181,11 @@ class ClockRequest:
         return cls(asked=environ.get(ENV_CLOCK) == "controlled", fenced=environ.get(ENV_CLOCK_FENCE) == "1")
 
 
+def resolve_monotonic_clock() -> IMonotonicClock:
+    """Elapsed-time source for standalone process roots with no serving host's clock to inherit."""
+    return SystemMonotonicClock()
+
+
 def resolve_clock(environ: Mapping[str, str]) -> ControlledClock | SystemClock:
     """The clock a serving composition root runs on, chosen once at boot: a ``ControlledClock`` anchored at the
     machine's time when it is asked for and fenced, else the ``SystemClock``. Asked for without the fence, it warns."""

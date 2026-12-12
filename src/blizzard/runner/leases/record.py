@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.leases.model import ClosedLease, Lease, NewMint
+from blizzard.runner.leases.model import ClosedLease, Lease, NewMint, ShellAttempt
 
 
 @domain_model
@@ -24,6 +24,18 @@ class ClosureFact:
 
 class IReadLeaseRecordRepository(Protocol):
     """Read-only lease-identity queries — mint, closure, and lookups by lease or chunk."""
+
+    def shell_phase(self, lease_id: str) -> str | None: ...
+
+    def shell_route_id(self, lease_id: str) -> str | None: ...
+
+    def shell_phases(self, lease_ids: Collection[str]) -> dict[str, str]: ...
+
+    def shell_attempts(self, lease_ids: Collection[str]) -> dict[str, ShellAttempt]: ...
+
+    def interrupted_shell_retries(self, chunk_ids: Collection[str]) -> dict[str, tuple[Lease, str]]:
+        """Latest retry-consuming shell failures not superseded by a new mint or binding release."""
+        ...
 
     def list_active_leases(self) -> list[Lease]:
         """Leases with no closure fact — the attempts currently in flight."""
@@ -139,6 +151,10 @@ class IReadChunkLeaseRepository(IReadLeaseRecordRepository, IReadClosedLeaseRepo
 
 class IWriteLeaseRecordRepository(IReadChunkLeaseRepository, Protocol):
     """Read-write lease-identity store — held only by the domain (the loop steps)."""
+
+    def record_shell_running(
+        self, lease_id: str, *, supervisor_pid: int, boot_id: str, start_ticks: int, incarnation: str, at: datetime
+    ) -> None: ...
 
     def record_mint(self, mint: NewMint) -> int:
         """Persist a lease mint whole, in one transaction: the lease and its context, the mint owner

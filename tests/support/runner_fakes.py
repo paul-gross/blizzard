@@ -34,6 +34,7 @@ from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.usage_kind import UsageKind
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.environments import checks
 from blizzard.runner.environments.provider import (
     AcquiredEnvironment,
     EnvironmentPreparationError,
@@ -65,6 +66,7 @@ from blizzard.runner.harness.session_settings import SessionEnvironment, Session
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.hub.check_plan import Plan, PlanRequest
 from blizzard.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
 from blizzard.runner.hub.client import (
     BindingDeclaration,
@@ -103,6 +105,7 @@ from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome, IChec
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.routing import RoutedBinding
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
+from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
 from blizzard.runner.loop_wiring import UsageRegistryLookup
 from blizzard.runner.node_steps.chunk_state import ChunkState
@@ -180,6 +183,7 @@ from blizzard.runner.usage.repository import IWriteUsageRepository, derive_invoc
 from blizzard.tools.invariants import runner_invariants
 from blizzard.wire.transcript_segment import TranscriptSegmentRecord
 from tests.support import engine_lifecycle
+from tests.support.child_launch import CHECKS
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_process import StandaloneRunner, build_runner_process
 
@@ -532,6 +536,8 @@ class PeekCall:
     project: str | None = None
     projects: list[str] | None = None
     repository_targets: bool = False
+    shell_checks: bool = False
+    shell_only: bool = False
 
 
 #: The bearer token a :class:`FakeHub` client presents unless a test hands it another.
@@ -620,6 +626,8 @@ class FakeHub:
         # The runner id this client's token was issued to — what a registration replies, and what the
         # unscripted `chunk_statuses` fallback's route reports as holding the chunk.
         self.default_runner_id = default_runner_id
+        self.check_plans: dict[str, Plan] = {}
+        self.check_plan_calls: list[tuple[str, PlanRequest]] = []
         # The bearer token this client presents, and the tokens the hub holds, each to the runner id it
         # was issued to: a fleet call resolves its caller from the presented token, refusing an unheld one with 401.
         self.scripted_token = FAKE_RUNNER_TOKEN
@@ -682,6 +690,7 @@ class FakeHub:
         self.registered_redirect_uris: list[tuple[str, ...]] = []  # redirect_uris per register call
         # capabilities per register call
         self.registered_capabilities: list[tuple[HarnessCapability, ...]] = []
+        self.registered_shell_checks: list[bool] = []
         # subscriptions per register call
         self.registered_subscriptions: list[tuple[SubscriptionDeclaration, ...] | None] = []
         self.registered_gates: list[tuple[str, ...]] = []
@@ -730,6 +739,8 @@ class FakeHub:
         project: str | None = None,
         projects: Sequence[str] | None = None,
         repository_targets: bool = False,
+        shell_checks: bool = False,
+        shell_only: bool = False,
     ) -> list[QueueEntry]:
         self.peek_queue_calls += 1
         self.peek_queue_requests.append(
@@ -739,9 +750,13 @@ class FakeHub:
                 project=project,
                 projects=None if projects is None else list(projects),
                 repository_targets=repository_targets,
+                shell_checks=shell_checks,
+                shell_only=shell_only,
             )
         )
         entries = self.queue_responses.pop(0) if self.queue_responses else list(self.queue)
+        if shell_only and self.narrows_peek:
+            entries = [entry for entry in entries if entry.shell_node]
         if projects is not None and self.narrows_peek:
             if len(projects) == 1:
                 project = projects[0]  # a scripted entry naming no project is taken as the lone named one's own
@@ -890,6 +905,12 @@ class FakeHub:
             raise HubClientError("fake hub is down")
         return None
 
+    def check_plan(self, chunk_id: str, request: PlanRequest) -> Plan:
+        self.check_plan_calls.append((chunk_id, request))
+        if self.down:
+            raise HubClientError("fake hub is down")
+        return self.check_plans[chunk_id]
+
     def get_question(self, question_id: str) -> HubQuestion:
         self.get_question_calls.append(question_id)
         return self.questions[question_id]
@@ -903,6 +924,7 @@ class FakeHub:
         url: str | None = None,
         redirect_uris: tuple[str, ...] = (),
         capabilities: tuple[HarnessCapability, ...] = (),
+        shell_checks: bool = False,
         subscriptions: tuple[SubscriptionDeclaration, ...] | None = (),
         gates: tuple[str, ...] = (),
         projects: tuple[str, ...] | None = None,
@@ -919,6 +941,7 @@ class FakeHub:
         self.registered_urls.append(url)
         self.registered_redirect_uris.append(redirect_uris)
         self.registered_capabilities.append(capabilities)
+        self.registered_shell_checks.append(shell_checks)
         self.registered_subscriptions.append(subscriptions)
         self.registered_gates.append(gates)
         self.registered_projects.append(projects)
@@ -1083,7 +1106,7 @@ class FakeHub:
         return True
 
 
-class FakeProvider:
+class FakeProvider(checks.CheckOperations):
     """A scriptable :class:`IWorkspaceProvider` over a fixed pool of workdirs.
 
     ``repos`` scripts the per-env manifest, defaulting to the stock ``toy-api`` repo.
@@ -1100,7 +1123,9 @@ class FakeProvider:
         repos: dict[str, Sequence[tuple[str, str]]] | None = None,
         spawn_root: str = "",
         honors_targets: bool = True,
+        inspection: checks.ICheckInspection | None = None,
     ) -> None:
+        super().__init__(inspection)
         self._pool = pool  # env_id -> workdir
         self._spawn_root = spawn_root
         self.refuse = refuse
@@ -2004,6 +2029,7 @@ def make_context(
             )
     publisher = RunnerEventPublisher(events, FIXTURE_RUNNER_ID) if events is not None else None
     context = LoopContext(
+        shell_runs=ShellRuns(CHECKS),
         stores=_stores,
         host_stores=make_host_stores(store, _clock),
         clock=_clock,

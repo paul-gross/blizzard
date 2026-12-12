@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Protocol
 
 from blizzard.foundation.untyped import as_list, as_table
+from blizzard.runner.environments.checks import CheckOperations, ICheckInspection
+from blizzard.runner.environments.internal import check_manifest
 from blizzard.runner.environments.internal.git import EnvGitError
 from blizzard.runner.environments.provider import (
     AcquiredEnvironment,
@@ -39,7 +41,7 @@ class _CaptureGit(Protocol):
     def capture(self, cwd: Path, *args: str) -> str: ...
 
 
-class BasicWorkspaceProvider:
+class BasicWorkspaceProvider(CheckOperations):
     """Allocate clean worktrees, retaining released folders until capacity pressure.
 
     Injected held ids are the capacity and manifest authority; without them an active marker is."""
@@ -53,7 +55,9 @@ class BasicWorkspaceProvider:
         base_branch: str = "main",
         held_ids: Callable[[], list[str]] | None = None,
         git: _CaptureGit,
+        inspection: ICheckInspection | None = None,
     ) -> None:
+        super().__init__(inspection)
         self._root = Path(workspace_root).resolve()
         self._repos = tuple(repos)
         self._cap = max_environments
@@ -100,6 +104,7 @@ class BasicWorkspaceProvider:
         if env.exists():
             shutil.rmtree(env)
         self._manifest_path(env).unlink(missing_ok=True)
+        check_manifest.manifest_path(env).unlink(missing_ok=True)
 
     def honors_targets(self) -> bool:
         return True
@@ -174,6 +179,7 @@ class BasicWorkspaceProvider:
             ) from exc
 
     def _prepare(self, env: Path, chunk_id: str, targets: Sequence[WorktreeTarget]) -> None:
+        self.reset_checks(env.name)
         if (env / _MANAGED).exists():
             self._remove(env)
         env.mkdir(exist_ok=True)
@@ -200,6 +206,11 @@ class BasicWorkspaceProvider:
             self._git(clone, "worktree", "add", "--detach", str(env / repo.name), f"origin/{branch}")
         self._manifest_path(env).parent.mkdir(exist_ok=True)
         self._manifest_path(env).write_text(json.dumps([{"name": repo.name, "url": repo.url} for repo in self._repos]))
+        if self._inspection is not None:
+            try:
+                check_manifest.capture(env, (repo.name for repo in self._repos), self.inspection)
+            except RuntimeError as exc:
+                raise WorkspaceAcquisitionError(str(exc)) from exc
 
     def _remote_has(self, clone: Path, branch: str) -> bool:
         """Whether ``clone``'s origin holds ``branch`` now."""
@@ -213,6 +224,13 @@ class BasicWorkspaceProvider:
         env = self._root / environment_id
         if (env / _MANAGED).exists():
             (env / _ACTIVE).unlink(missing_ok=True)
+
+    def require_held(self, environment_id: str) -> dict[Path, tuple[int, int]]:
+        held = self._held_ids() if self._held_ids else None
+        active = (self._root / environment_id / _ACTIVE).is_file() if held is None else environment_id in held
+        if not active:
+            raise RuntimeError(f"{environment_id}: environment not held")
+        return check_manifest.validate(self._root / environment_id, self.inspection)
 
     def repos(self, environment_id: str) -> list[RepoBinding]:
         env = self._root / environment_id

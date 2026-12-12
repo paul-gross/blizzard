@@ -69,6 +69,10 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     "record_mint": Published(
         RunnerEventType.LEASE_CHANGED, "Spawner._mint (runner/lifecycle/spawn.py) — cause='created', after the commit"
     ),
+    "record_shell_running": Published(
+        RunnerEventType.LEASE_CHANGED,
+        "advance_shell (runner/lifecycle/shell_run.py) — cause='spawned', after recording the supervisor identity.",
+    ),
     "record_spawn": Published(
         RunnerEventType.LEASE_CHANGED,
         "Spawner.spawn (runner/lifecycle/spawn.py) and DormantSession._wake (runner/lifecycle/dormant.py) "
@@ -263,6 +267,10 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "FactChangedPayload carries no acked state itself (D6), but the fact log's own ✓/· "
         "flush marker reads `acked_at` off the row this re-read fetches, so leaving this "
         "silent stales that marker until the next backstop poll.",
+    ),
+    "ack_shell_mint": Published(
+        RunnerEventType.FACT_CHANGED,
+        "OutboundDrain._flush_run (runner/lifecycle/drain.py) — isolated mint disposition and ack committed.",
     ),
     "ack_outbound_batch": Published(
         RunnerEventType.FACT_CHANGED,

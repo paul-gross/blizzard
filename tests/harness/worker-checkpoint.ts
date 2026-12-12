@@ -11,6 +11,8 @@ export interface WorkerCheckpoint {
   snippet(name: string): string;
   /** Resolves once a worker is at the named checkpoint; resolves at once if one already arrived. */
   reached(name: string): Promise<void>;
+  /** Count every arrival, including visits after release. */
+  arrivals(name: string): number;
   /** Lets the worker at the named checkpoint go on; a worker arriving later passes straight through. */
   release(name: string): void;
   /** Releases every worker still held, then stops serving. */
@@ -18,6 +20,7 @@ export interface WorkerCheckpoint {
 }
 
 interface Point {
+  arrivals: number;
   arrived: Promise<void>;
   arrive(): void;
   released: boolean;
@@ -31,7 +34,7 @@ export async function startWorkerCheckpoint(): Promise<WorkerCheckpoint> {
     if (found === undefined) {
       let arrive!: () => void;
       const arrived = new Promise<void>((resolve) => (arrive = resolve));
-      found = { arrived, arrive, released: false, held: [] };
+      found = { arrivals: 0, arrived, arrive, released: false, held: [] };
       points.set(name, found);
     }
     return found;
@@ -43,6 +46,7 @@ export async function startWorkerCheckpoint(): Promise<WorkerCheckpoint> {
   const server = http.createServer((request, response) => {
     const name = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname.slice(1));
     const here = point(name);
+    here.arrivals++;
     here.arrive();
     if (here.released) return answer(response);
     here.held.push(response);
@@ -63,6 +67,7 @@ export async function startWorkerCheckpoint(): Promise<WorkerCheckpoint> {
         '',
       ].join('\n'),
     reached: (name) => point(name).arrived,
+    arrivals: (name) => point(name).arrivals,
     release,
     close: async () => {
       for (const name of points.keys()) release(name);

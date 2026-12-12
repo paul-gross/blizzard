@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import Connection, and_, func, or_
 
 from blizzard.runner.hub.outbound_buffer import (
+    COMPLETION_KIND,
     SUBMISSION_KINDS,
     BufferedFact,
     IWriteOutboundRepository,
@@ -14,7 +15,7 @@ from blizzard.runner.hub.outbound_buffer import (
 )
 from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.store.internal.base import insert_outbox_row, unit_conn
-from blizzard.runner.store.schema import lease_closures, outbound_buffer
+from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_attempt_events
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
 # See IWriteOutboundRepository.prune_outbound's own docstring for the retention contract.
@@ -48,12 +49,44 @@ class OutboundStore:
         )
         return bool(rows)
 
-    def pending_outbound(self, *, limit: int | None = None) -> list[BufferedFact]:
+    def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:
+        st = self._store
+        facts = outbound_buffer.c
+        events = shell_attempt_events.c
+        stmt = st.select(outbound_buffer, facts.seq, facts.chunk_id).where(
+            facts.seq > after,
+            facts.acked_at.is_(None),
+            facts.kind == COMPLETION_KIND,
+            facts.chunk_id.is_not(None),
+            st.exists(shell_attempt_events, events.lease_id == facts.lease_id, events.kind == "submitted"),
+            ~st.exists(lease_closures, lease_closures.c.lease_id == facts.lease_id),
+        )
+        return {int(row.seq): str(row.chunk_id) for row in st.all(stmt.order_by(facts.seq).limit(limit))}
+
+    def pending_outbound(
+        self,
+        *,
+        limit: int | None = None,
+        after: int = 0,
+        through: int | None = None,
+        defer_submissions: set[str] | None = None,
+    ) -> list[BufferedFact]:
         stmt = (
             self._store.select(outbound_buffer)
-            .where(outbound_buffer.c.acked_at.is_(None))
+            .where(outbound_buffer.c.acked_at.is_(None), outbound_buffer.c.seq > after)
             .order_by(outbound_buffer.c.seq)
         )
+        if through is not None:
+            stmt = stmt.where(outbound_buffer.c.seq <= through)
+        if defer_submissions:
+            facts = outbound_buffer.c
+            stmt = stmt.where(
+                or_(
+                    facts.kind.not_in(SUBMISSION_KINDS),
+                    facts.chunk_id.is_(None),
+                    facts.chunk_id.not_in(defer_submissions),
+                )
+            )
         if limit is not None:
             stmt = stmt.limit(limit)
         return [
@@ -104,10 +137,35 @@ class OutboundStore:
             "payload": payload,
             "created_at": created_at,
         }
-        if unit is not None:
-            return insert_outbox_row(self._store, unit_conn(self._store, unit, lease_id), outbound_buffer, **values)
-        with self._store.begin() as conn:
+
+        def enqueue(conn: Connection) -> int:
+            if kind == COMPLETION_KIND and lease_id is not None:
+                events = shell_attempt_events
+                waiting = self._store.select(events).where(events.c.lease_id == lease_id, events.c.kind == "waiting")
+                if conn.execute(waiting).first() is not None:
+                    conn.execute(self._store.insert(events).values(lease_id=lease_id, kind="submitted", at=created_at))
             return insert_outbox_row(self._store, conn, outbound_buffer, **values)
+
+        if unit is not None:
+            return enqueue(unit_conn(self._store, unit, lease_id))
+        with self._store.begin() as conn:
+            return enqueue(conn)
+
+    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None:
+        with self._store.begin() as conn:
+            ack = conn.execute(
+                self._store.update(outbound_buffer)
+                .where(
+                    outbound_buffer.c.seq == seq,
+                    outbound_buffer.c.lease_id == lease_id,
+                    outbound_buffer.c.acked_at.is_(None),
+                )
+                .values(acked_at=acked_at)
+            )
+            if ack.rowcount:
+                conn.execute(
+                    self._store.insert(shell_attempt_events).values(lease_id=lease_id, kind=disposition, at=acked_at)
+                )
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
         self.ack_outbound_batch([seq], acked_at=acked_at)

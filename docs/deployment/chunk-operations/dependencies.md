@@ -77,16 +77,17 @@ check-then-act runs inside, rather than trusted from an earlier read, so a peek-
 chunk through. A runner whose registered capabilities can no longer run every statically reachable node from the chunk's
 current position is denied the same way, with its own `409` naming `chunk_id` and `incompatible_runner_id` in place of
 the marking's `prerequisite_chunk_id` — re-derived fresh under the same row lock, for the same reason: a capability
-change landing between a runner's peek and its claim is denied rather than raced. A registration carrying no
-capabilities at all fits no chunk, so every claim it makes meets this denial.
+change landing between a runner's peek and its claim is denied rather than raced. A runner with no model capabilities
+can still take shell work when no reachable agent requires one. Any graph containing shell nodes requires explicit
+`shell_checks` support at registration, matched peek and claim, even if the current step runs an agent.
 
 A runner's own FILL step does not have to run into that denial to make progress. The legacy `GET /api/fleet/queue/peek`
-carries the marking on every entry it returns, and a runner filling from that unfiltered order reaches past a marked
-head for the first unmarked entry in the peeked list by default, rather than spending a claim attempt it already knows
-will be refused. A runner peeking matched to its own capability snapshot (`POST /api/fleet/queue/peek`) gets at most one
-entry back instead, with that same hold-or-pass-over choice already applied hub-side to the blocked marking and to
-capability eligibility together — there is no local list left to scan, so the runner's own reach-ahead plays no part on
-that path.
+omits graphs containing shell nodes without renumbering the remaining entries. It carries the marking on every entry it
+returns, and a runner filling from that order reaches past a marked head for the first unmarked entry in the peeked list
+by default, rather than spending a claim attempt it already knows will be refused. A runner peeking matched to its own
+capability snapshot (`POST /api/fleet/queue/peek`) gets at most one entry back instead, with that same hold-or-pass-over
+choice already applied hub-side to the blocked marking and to capability eligibility together — there is no local list
+left to scan, so the runner's own reach-ahead plays no part on that path.
 
 `[runner.queue] strict = true` under the runner's `[[runner]]` is the hold half of that choice on either verb: set, a
 runner filling from the legacy order lets a marked head yield no entry and idles the tick rather than trying a later

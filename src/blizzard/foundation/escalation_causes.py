@@ -13,6 +13,7 @@ class EscalationCause(StrEnum):
     SPEND_CAP = "spend-cap"
     BOUNCE_CAP = "bounce-cap"
     MIGRATION_TARGET_UNRESOLVABLE = "migration-target-unresolvable"
+    SHELL_HANDOFF_REFUSED = "shell-handoff-refused"
     HUB_ACTION_MISSING = "hub-action-missing"
     HUB_ACTION_STUCK = "hub-action-stuck"
     UNROUTABLE_OUTCOME = "unroutable-outcome"

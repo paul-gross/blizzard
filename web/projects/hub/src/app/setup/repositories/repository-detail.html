@@ -14,6 +14,11 @@
   testidPrefix="admin-repository"
 >
   <app-credential-check recordHeaderActions [target]="check()" [name]="vm()?.name ?? ''" />
+  <ng-container ngProjectAs="[recordOverviewEnd]">
+    @if (checksRepositoryId()) {
+      <app-repository-checks [rows]="checks()" [state]="checksState()" />
+    }
+  </ng-container>
 </app-config-record-panel>
 @if (editBaseline(); as base) {
   <app-config-field-tree-dialog

@@ -12,6 +12,7 @@ export function queuePeekEntry(
     project_name: null,
     project_slug: null,
     repository_targets: null,
+    shell_node: false,
     urgency: null,
     work_refs: [],
     ...overrides,

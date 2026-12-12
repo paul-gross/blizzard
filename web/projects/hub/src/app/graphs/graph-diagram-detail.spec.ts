@@ -112,8 +112,7 @@ describe('GraphDiagramDetail', () => {
 
     const text = node.textContent ?? '';
     expect(text).toContain('build');
-    expect(text).toContain('runner');
-    expect(text).toContain('resume:code');
+    expect(text).toContain('agent: resume:code');
     expect(text).toContain('worker');
     expect(text).toContain('2 → fail');
     expect(text).toContain('lint, test');

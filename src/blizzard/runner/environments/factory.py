@@ -7,11 +7,15 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.environments.provider import IWorkspaceProvider, WorkspaceRepo
 from blizzard.runner.process.child_env import IToolProfile
 from blizzard.runner.process.child_processes import IChildProcesses
+
+if TYPE_CHECKING:
+    from blizzard.runner.environments.checks import ICheckInspection
 
 
 @domain_model
@@ -44,6 +48,12 @@ type HeldIds = Callable[[], list[str]] | None
 type WorkspaceProviderBuilder = Callable[[WorkspaceSettings, HeldIds, WorkspaceLaunch], IWorkspaceProvider]
 
 
+def check_inspection(launch: WorkspaceLaunch) -> ICheckInspection:
+    from blizzard.runner.environments.internal.check_inspection import LocalCheckInspection
+
+    return LocalCheckInspection(launch)
+
+
 def _build_basic(settings: WorkspaceSettings, held_ids: HeldIds, launch: WorkspaceLaunch) -> IWorkspaceProvider:
     # Imported at build time: a binding loads only once it is the one selected.
     from blizzard.runner.environments.internal.basic_provider import CLONE_TIMEOUT, BasicWorkspaceProvider
@@ -55,6 +65,7 @@ def _build_basic(settings: WorkspaceSettings, held_ids: HeldIds, launch: Workspa
         max_environments=settings.max_environments,
         base_branch=settings.base_branch,
         held_ids=held_ids,
+        inspection=check_inspection(launch),
         git=SubprocessEnvGit(children=launch.children, env=launch.env, timeout=CLONE_TIMEOUT),
     )
 
@@ -69,6 +80,8 @@ def _build_winter(settings: WorkspaceSettings, held_ids: HeldIds, launch: Worksp
         env_pool=settings.env_pool,
         base_branch=settings.base_branch,
         spawn_root=settings.workspace_root,
+        held_ids=held_ids,
+        inspection=check_inspection(launch),
         winter=SubprocessWinterCli(children=launch.children, env=launch.env),
         git=SubprocessEnvGit(children=launch.children, env=launch.env),
     )

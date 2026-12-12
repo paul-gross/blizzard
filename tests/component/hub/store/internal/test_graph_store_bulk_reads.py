@@ -16,7 +16,7 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.graph.model import Graph, Node, graph_name_lock
+from blizzard.hub.domain.graph.model import Graph, Node, NodeExecution, graph_name_lock
 from blizzard.hub.store.internal.graph_store import GraphStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import count_queries, hub_store_connections, migrate_to
@@ -291,9 +291,9 @@ def test_executors_by_node_name_spans_non_retired_graphs_and_ignores_retired_one
     found = store.executors_by_node_name()
 
     assert found == {
-        "build": frozenset({Executor.RUNNER}),
-        "deliver": frozenset({Executor.HUB}),
-        "shared": frozenset({Executor.RUNNER, Executor.HUB}),
+        "build": frozenset({NodeExecution(Executor.RUNNER)}),
+        "deliver": frozenset({NodeExecution(Executor.HUB)}),
+        "shared": frozenset({NodeExecution(Executor.RUNNER), NodeExecution(Executor.HUB)}),
     }
 
 

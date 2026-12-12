@@ -38,7 +38,7 @@ _T0 = datetime(2026, 3, 1, tzinfo=UTC)
 
 
 def _migrated(tmp_path: Path) -> Engine:
-    _, engine = migrate_to(tmp_path, _PERMITS.down_revision)
+    _, engine = migrate_to(tmp_path, "head")
     with engine.begin() as conn, Operations.context(MigrationContext.configure(conn)):
         _PERMITS.upgrade()
         _PERMIT_REVISION.upgrade()

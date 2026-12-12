@@ -521,6 +521,36 @@ def system_artifact_not_found_problem(name: str, *, instance: str) -> SystemArti
     )
 
 
+def check_plan_not_held_problem(*, instance: str) -> RouteNotHeldProblem:
+    return RouteNotHeldProblem(
+        type=ROUTE_NOT_HELD,
+        title="Route not held",
+        detail="A live route token is required.",
+        instance=instance,
+        status=403,
+    )
+
+
+def stale_check_attempt_problem(*, instance: str) -> chunk_wire.StaleCheckAttemptProblem:
+    return chunk_wire.StaleCheckAttemptProblem(
+        type=chunk_wire.STALE_CHECK_ATTEMPT,
+        title="Stale check attempt",
+        detail="This shell attempt is not current.",
+        instance=instance,
+        status=409,
+    )
+
+
+def unreadable_check_config_problem(*, instance: str) -> chunk_wire.UnreadableCheckConfigProblem:
+    return chunk_wire.UnreadableCheckConfigProblem(
+        type=chunk_wire.UNREADABLE_CHECK_CONFIG,
+        title="Check configuration unavailable",
+        detail="Could not resolve all required check definitions and targets.",
+        instance=instance,
+        status=500,
+    )
+
+
 def no_current_node_problem(exc: NoCurrentNode, *, instance: str) -> NoCurrentNodeProblem:
     return NoCurrentNodeProblem(
         type=chunk_wire.NO_CURRENT_NODE, title="No current node", detail=str(exc), instance=instance, status=409

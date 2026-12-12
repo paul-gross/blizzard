@@ -18,6 +18,7 @@ from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
 from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.model import ReapMove, TakeoverHolds, reap_move
 from blizzard.runner.lifecycle.registration import registered_runner_id
+from blizzard.runner.lifecycle.shell_recovery import recovery_owns
 from blizzard.runner.lifecycle.spawn import Spawner, SpawnStores
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 
@@ -65,36 +66,47 @@ class ReapSweep:
         parked = ctx.stores.asks.parked_lease_ids()
         takeovers = TakeoverHolds.of(ctx.stores.takeover.open_takeovers())
         active_leases = ctx.stores.lease_record.list_active_leases()
+        shells = ctx.stores.lease_record.shell_attempts([lease.lease_id for lease in active_leases])
+        pending = ctx.stores.outbound.pending_submission_lease_ids()
         recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
         recovering |= mismatched_active_chunks(ctx)
         # One bulk read for every candidate's heartbeat/spawn/evidence (`bzh:bulk-reconstitution`).
-        liveness_facts = ctx.stores.liveness.liveness_facts([lease.lease_id for lease in active_leases])
+        liveness_facts = ctx.stores.liveness.liveness_facts(
+            [lease.lease_id for lease in active_leases if lease.lease_id not in shells]
+        )
         deferred = 0
         for lease in active_leases:
             if lease.chunk_id in recovering:
                 continue
+            journal = shells.get(lease.lease_id)
+            phase = journal.phase if journal else None
             facts = liveness_facts.get(lease.lease_id)
-            liveness = Liveness.of_facts(lease, facts)
             move = reap_move(
                 lease,
                 taken_over=takeovers.holds_lease(lease),
                 parked=lease.lease_id in parked,
-                alive=lease.pid is not None and ctx.process.is_alive(lease.pid, lease.process_start_time or ""),
-                stale=liveness.stale(now),
+                shell_phase=phase,
+                pending_submission=lease.lease_id in pending,
+                alive=phase is None
+                and lease.pid is not None
+                and ctx.process.is_alive(lease.pid, lease.process_start_time or ""),
+                stale=phase is None and Liveness.of_facts(lease, facts).stale(now),
                 braked=braked,
             )
-            if move is ReapMove.REAP_UNSPAWNED:
+            if move is ReapMove.SHELL_RECOVERY:
+                recovery_owns(ctx, lease, shells[lease.lease_id], retry=True)
+            elif move is ReapMove.REAP_UNSPAWNED:
                 if lease.pid is not None:
                     # A durably-provisional generation: close it unidentified before
                     # failing the attempt, so REAP doesn't leave the generation ambiguously open.
                     ctx.stores.liveness.record_identity_failed(lease.lease_id, at=now)
                 _log.info("reaping unspawned lease", lease_id=lease.lease_id, chunk_id=lease.chunk_id)
-                Attempt(ctx, lease, braked).fail(reason=LeaseClosureReason.REAPED, via="reap")
+                Attempt(ctx, lease, braked, journal=journal).fail(reason=LeaseClosureReason.REAPED, via="reap")
             elif move is ReapMove.DEFER:
                 deferred += 1
             elif move is ReapMove.REAP_STALLED:
                 _log.info("reaping stalled worker", lease_id=lease.lease_id, chunk_id=lease.chunk_id, pid=lease.pid)
-                Attempt(ctx, lease, braked).fail(reason=LeaseClosureReason.REAPED, via="reap")
+                Attempt(ctx, lease, braked, journal=journal).fail(reason=LeaseClosureReason.REAPED, via="reap")
         if deferred:
             _log.info("reap deferred — locally paused", runner_name=ctx.config.runner_name, count=deferred)
         _CP_REAP_AFTER.reached()

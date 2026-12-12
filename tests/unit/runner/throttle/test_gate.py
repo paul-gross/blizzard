@@ -50,7 +50,7 @@ _NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _SLUG = "team-plan"
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
-_DECLINING = "declining — no new claims this tick"
+_DECLINING = "declining model work — only shell claims this tick"
 _PAUSED = "paused — no new claims this tick"
 
 
@@ -65,13 +65,13 @@ def test_an_open_floor_admits_every_kind_of_start_and_declines_nothing() -> None
     assert all(verdict.admits(kind) for kind in StartKind)
 
 
-def test_a_held_floor_declines_claims_steps_and_continuations_but_never_an_escalation() -> None:
+def test_a_held_floor_blocks_agent_work_but_not_shell_or_escalation() -> None:
     floor = FloorAnswer(admits=False, slug=_SLUG)
     verdict = GateVerdict(floor=floor)
 
     assert (verdict.admits_claim, verdict.admits_step, verdict.admits_continuation) == (False, False, False)
     assert verdict.declining == (floor,)
-    assert [kind for kind in StartKind if verdict.admits(kind)] == [StartKind.ESCALATION]
+    assert {kind for kind in StartKind if verdict.admits(kind)} == {StartKind.SHELL, StartKind.ESCALATION}
 
 
 # --- the gate's readings ---------------------------------------------------------------------------------------------

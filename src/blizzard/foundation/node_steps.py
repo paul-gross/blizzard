@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
+
+RunnerMode = Literal["agent", "shell"]
 
 # The authored-tier prefix — unprefixed is a harness-native name, never guessed.
 TIER_PREFIX = "blizzard:"

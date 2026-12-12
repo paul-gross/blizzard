@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.runner.process.check_supervisor import ICheckSupervision
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from blizzard.runner.process.probe import IProcessProbe
@@ -39,6 +40,10 @@ def register_process_probe(registry: Registry) -> None:
 
 
 def register_host_infrastructure(registry: Registry) -> None:
+    from blizzard.runner.process.internal.linux_check_channel import LinuxCheckSupervision
+
     register_process_probe(registry)
     launch = registry.service(SubprocessChildProcesses, lifetime=Lifetime.PROCESS)
     registry.alias(port(IChildProcesses), launch)
+    checks = registry.service(LinuxCheckSupervision, lifetime=Lifetime.PROCESS)
+    registry.alias(port(ICheckSupervision), checks)

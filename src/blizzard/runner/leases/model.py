@@ -57,6 +57,42 @@ class NewMint:
     token_hash: str
     fact_kind: str
     fact_payload: str
+    shell: bool = False
+    shell_route_id: str | None = None
+
+
+@domain_model
+@dataclass(frozen=True)
+class ShellSupervisor:
+    """The process behind a released shell barrier, fenced against reboot and PID reuse."""
+
+    supervisor_pid: int
+    boot_id: str
+    start_ticks: int
+    incarnation: str
+
+
+@domain_model
+@dataclass(frozen=True)
+class ShellAttempt:
+    """One journal snapshot for a sweep, including the original route and any released supervisor."""
+
+    phase: str
+    route_id: str | None
+    supervisor: ShellSupervisor | None
+
+
+def shell_phase(kinds: set[str], *, pending: bool, closed: bool) -> str | None:
+    """Journal order is causal, independent of timestamp ties and clock changes."""
+    if "waiting" not in kinds:
+        return None
+    if closed:
+        return "closed"
+    if pending:
+        return "submitted"
+    return next(
+        kind for kind in ("submitted", "route_ended", "denied", "running", "admitted", "waiting") if kind in kinds
+    )
 
 
 @domain_model

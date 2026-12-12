@@ -13,6 +13,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from blizzard import __version__ as HUB_VERSION
+from blizzard.foundation.check_definitions import valid_check_slug
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.artifact.model import is_valid_graph_artifact_name
@@ -114,7 +115,17 @@ class Validator:
         self._check_reserved_names()
         self._check_sessions()
         self._check_artifacts()
+        shell_names = {node.name for node in self.doc.nodes if node.mode == "shell"}
         for node in self.doc.nodes:
+            if node.session_source in shell_names:
+                self.errors.append(f"node `{node.name}`: `session` cannot reference shell node `{node.session_source}`")
+            if node.judgement is not None:
+                for choice in node.judgement.choices:
+                    if choice.to in shell_names and choice.prompt_addendum is not None:
+                        self.errors.append(
+                            f"node `{node.name}` choice `{choice.name}`: `prompt_addendum` cannot target "
+                            f"shell node `{choice.to}`"
+                        )
             check = NodeCheck.of(
                 node, catalogue=self.catalogue, node_names=self.node_names, session_names=self.session_names
             )
@@ -181,7 +192,7 @@ class Validator:
         name — both scopes are retrieved through the one artifact CLI, so a shared name would be
         genuinely ambiguous, not a legal shadow — and carries content rather than an unresolved
         file path."""
-        produces_names = {spec.name for node in self.doc.nodes for spec in node.produces}
+        produces_names = {spec.name for node in self.doc.nodes for spec in node.outputs()}
         for name, content in self.doc.artifacts.items():
             if not is_valid_graph_artifact_name(name):
                 self.errors.append(
@@ -219,16 +230,38 @@ class NodeCheck:
         return check
 
     def _check(self) -> None:
-        self._check_run()
-        self._check_action()
+        if self.node.executor is Executor.HUB and self.node.mode is not None:
+            self.errors.append(f"hub node `{self.node.name}`: `mode` is only legal on runner nodes")
+        if self.node.mode == "shell":
+            self._check_shell()
+        else:
+            self._check_run()
+            self._check_action()
+            self._check_poll()
+            self._check_judgement_kind()
+            self._check_checks_gating()
         self._check_reserved_waits()
-        self._check_poll()
-        self._check_judgement_kind()
-        self._check_checks_gating()
         self._check_choice_targets()
         self._check_session_ref()
         self._check_retries()
         self._check_retired_keys()
+
+    def _check_shell(self) -> None:
+        node = self.node
+        where = f"shell node `{node.name}`"
+        for key in node.forbidden_shell_fields:
+            self.errors.append(f"{where}: must not declare `{key}`")
+        for index, item in enumerate(node.checks):
+            name = item if isinstance(item, str) else item.slug
+            if not valid_check_slug(name):
+                self.errors.append(f"{where}: `checks[{index}]` must be a check slug, got {name!r}")
+        if node.checks_timeout is not None and node.checks_timeout <= 0:
+            self.errors.append(f"{where}: `checks_timeout` must be a positive integer")
+        judgement = node.judgement
+        if judgement is None or judgement.by is not JudgedBy.WORKER:
+            self.errors.append(f"{where}: `judgement` must be by `worker`")
+        if judgement is None or {choice.name for choice in judgement.choices} != {"pass", "fail"}:
+            self.errors.append(f"{where}: `judgement.choices` must be exactly `pass` and `fail`")
 
     def _check_run(self) -> None:
         # Refused here, at mint, rather than in parsing, so a stored version that carried

@@ -8,6 +8,7 @@ import {
   landingPolicyOptions,
   repositoryBadges,
   repositoryFieldViews,
+  activeRepositoryId,
   repositoryRecordVm,
   repositoryRows,
 } from './repositories.model';
@@ -44,6 +45,12 @@ describe('repositoryRows', () => {
   it('titles a row by slug and shows a name that differs from it', () => {
     expect(repositoryRows([OLD], 'all')[0]).toMatchObject({ title: 'old', sub: ['Old one', 'paul-gross/blizzard', 'base master'] });
   });
+});
+
+it('only queries checks for a selected, active repository', () => {
+  expect(activeRepositoryId(undefined)).toBeNull();
+  expect(activeRepositoryId(OLD)).toBeNull();
+  expect(activeRepositoryId(BLIZZARD)).toBe(BLIZZARD.id);
 });
 
 describe('repositoryRecordVm', () => {

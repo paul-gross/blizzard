@@ -16,6 +16,7 @@ import pytest
 
 from blizzard.hub.delivery import hub_node
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from blizzard.hub.store import schema as s
 from tests.support.hub_command_graphs import (
     ALWAYS_PENDING_GRAPH_YAML,
     HUB_CMD_GRAPH_YAML,
@@ -23,7 +24,8 @@ from tests.support.hub_command_graphs import (
     submit_build_pass,
     to_merge_node,
 )
-from tests.support.scaffolding import HubHarness, build_hub
+from tests.support.scaffolding import HubHarness, build_hub, chunk_rows
+from tests.support.shell_visit import SHELL_GRAPH
 
 _CROSS = HUB_CMD_GRAPH_YAML.replace(
     "description: Landed.\n          to: done", "description: Landed.\n          to: graph:@TARGET@"
@@ -253,6 +255,49 @@ def _migrations(hub: HubHarness, chunk_id: str) -> list[object]:
     return list(facts.migrations)
 
 
+@pytest.mark.parametrize("drift", [False, True], ids=["authored", "follow-latest"])
+@pytest.mark.parametrize("retain", [False, True], ids=["shell-landing", "hub-before-shell"])
+def test_hub_refuses_unsafe_shell_migration_at_source(tmp_path: Path, drift: bool, retain: bool) -> None:
+    hub = build_hub(tmp_path)
+    source = _FL_YAML if drift else _CROSS.replace("@TARGET@", "triage")
+    chunk_id, build, graph = to_merge_node(hub, graph_yaml=source)
+    post_build_pass(hub, chunk_id, build, 1)
+    if drift:
+        _policy(hub, graph.graph_id, True)
+        hub.clock.advance(timedelta(minutes=1))
+    target = SHELL_GRAPH
+    if retain:
+        target = SHELL_GRAPH.replace("entry: verify", "entry: merge").replace(
+            "nodes:",
+            """nodes:
+  merge:
+    executor: hub
+    action: pass
+    judgement:
+      choices:
+        success: {description: Check., to: verify}
+        failure: {description: Retry., to: merge}""",
+        )
+        if drift:
+            target = target.replace("merge", "after")
+    if not drift:
+        target = target.replace("default-delivery", "triage")
+    target_id = _mint_graph(hub, target)
+    if not drift:
+        patched = hub.client.patch(f"/api/chunks/{chunk_id}", json={"intended_migration": {"to_graph": target_id}})
+        assert patched.status_code == 202, patched.text
+    before = _detail(hub, chunk_id)
+    hub.settle_turns()
+    detail = _detail(hub, chunk_id)
+    assert detail["status"] == "needs_human"
+    assert detail["escalation"]["cause"] == "shell-handoff-refused"
+    assert detail["current_node_name"] == "merge"
+    assert detail["graph_id"] == graph.graph_id
+    assert detail["intended_migration"] == before["intended_migration"]
+    assert not _migrations(hub, chunk_id)
+    assert chunk_rows(hub, s.route_released, chunk_id) == 0
+
+
 def test_a_hub_exit_on_a_follow_latest_pin_migrates_onto_the_newer_mint_instead_of_transitioning(
     tmp_path: Path,
 ) -> None:
@@ -369,7 +414,8 @@ def test_a_failure_exit_on_a_follow_latest_pin_migrates(tmp_path: Path) -> None:
     assert len(_migrations(hub, chunk_id)) == 1
 
 
-def test_a_poll_timeout_exit_on_a_follow_latest_pin_migrates_and_keeps_its_bounce(tmp_path: Path) -> None:
+@pytest.mark.parametrize("shell", [False, True])
+def test_a_poll_timeout_exit_on_a_follow_latest_pin_keeps_its_bounce(tmp_path: Path, shell: bool) -> None:
     hub = build_hub(tmp_path)
     graph_yaml = ALWAYS_PENDING_GRAPH_YAML.replace(
         "description: Red.\n          to: build", "description: Red.\n          to: after"
@@ -378,14 +424,19 @@ def test_a_poll_timeout_exit_on_a_follow_latest_pin_migrates_and_keeps_its_bounc
     _policy(hub, graph.graph_id, True)
     submit_build_pass(hub, chunk_id, build_node_id, 1)
     hub.clock.advance(timedelta(minutes=1))
-    v2 = _mint_graph(hub, graph_yaml.replace("Build the change.", "Better."))
+    v2 = _mint_graph(hub, SHELL_GRAPH if shell else graph_yaml.replace("Build the change.", "Better."))
     for _ in range(3):
         hub.clock.advance(timedelta(seconds=31))
         hub.turn_outcome(chunk_id)
 
     detail = _detail(hub, chunk_id)
-    assert detail["graph_id"] == v2
-    assert len(_migrations(hub, chunk_id)) == 1
+    if shell:
+        assert detail["graph_id"] == graph.graph_id
+        assert detail["escalation"]["cause"] == "shell-handoff-refused"
+        assert not _migrations(hub, chunk_id)
+    else:
+        assert detail["graph_id"] == v2
+        assert len(_migrations(hub, chunk_id)) == 1
     assert any(a["name"] == "bounce-envelope" for a in detail["artifacts"])
 
 

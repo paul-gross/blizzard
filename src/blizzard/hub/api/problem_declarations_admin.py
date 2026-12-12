@@ -4,6 +4,7 @@ tenants, hub administrators, users and graphs."""
 from __future__ import annotations
 
 from blizzard.hub.api.problem_declaration import ProblemDeclaration
+from blizzard.wire import check_definitions as checks_wire
 from blizzard.wire import config as config_wire
 from blizzard.wire import credential as credential_wire
 from blizzard.wire import forge as forge_wire
@@ -148,7 +149,39 @@ _MEMBERSHIP_CHANGE_OPERATIONS = (
     ("POST", "/api/users/{user_id}/role"),
 )
 
+CHECK_OPERATIONS = tuple(
+    (method, f"/api/{owner}/checks{suffix}")
+    for owner in (
+        "repositories/{repository}",
+        "projects/{project}",
+        "projects/{project}/repository-links/{repository}",
+    )
+    for method, suffix in (("GET", ""), ("POST", ""), ("PUT", "/{slug}"), ("DELETE", "/{slug}"))
+)
+
 ADMIN_FAMILY_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
+    *(ProblemDeclaration(method, path, 404, checks_wire.CheckNotFoundProblem) for method, path in CHECK_OPERATIONS),
+    *(
+        ProblemDeclaration(method, path, 404, project_wire.ProjectNotFoundProblem)
+        for method, path in CHECK_OPERATIONS
+        if "{project}" in path
+    ),
+    *(
+        ProblemDeclaration(method, path, 404, repository_wire.RepositoryNotFoundProblem)
+        for method, path in CHECK_OPERATIONS
+        if "{repository}" in path
+    ),
+    *(
+        ProblemDeclaration(method, path, 409, checks_wire.CheckExistsProblem)
+        for method, path in CHECK_OPERATIONS
+        if method == "POST"
+    ),
+    *(
+        ProblemDeclaration(method, path, status, model)
+        for method, path in CHECK_OPERATIONS
+        if method != "GET"
+        for status, model in ((409, checks_wire.StaleChecksProblem), (422, checks_wire.InvalidCheckProblem))
+    ),
     *(
         ProblemDeclaration(method, path, 404, project_wire.ProjectNotFoundProblem)
         for method, path in _PROJECT_PATH_OPERATIONS

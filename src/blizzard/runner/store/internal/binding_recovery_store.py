@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from typing import Literal, cast
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Exists
 
 from blizzard.runner.environments.recovery import (
     BindingRecovery,
@@ -14,12 +14,14 @@ from blizzard.runner.environments.recovery import (
     IRecoveryUnit,
     IWriteBindingRecoveryRepository,
 )
+from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.store.internal.base import recovery_unit_conn
 from blizzard.runner.store.schema import (
     binding_recoveries,
     binding_recovery_completions,
     binding_release_completions,
     binding_release_intents,
+    lease_closures,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -28,17 +30,36 @@ class BindingRecoveryStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def pending_binding_releases(self) -> list[BindingRelease]:
-        closed = self._store.exists(
+    def quarantined_chunks(self) -> set[str]:
+        stmt = self._store.select(lease_closures, lease_closures.c.chunk_id).where(
+            lease_closures.c.reason == SHELL_QUARANTINED
+        )
+        return {row.chunk_id for row in self._store.all(stmt)}
+
+    def pending_intent_chunks(self) -> set[str]:
+        """A single key projection for both journals; only replay needs the full JSON bindings."""
+        releases = self._store.select(binding_release_intents, binding_release_intents.c.chunk_id).where(
+            ~self._release_completed()
+        )
+        recoveries = self._store.select(binding_recoveries, binding_recoveries.c.chunk_id).where(
+            ~self._recovery_completed()
+        )
+        with self._store.connect() as conn:
+            return {row.chunk_id for row in conn.execute(releases.union_all(recoveries))}
+
+    def _release_completed(self) -> Exists:
+        return self._store.exists(
             binding_release_completions,
             binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
             binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
             binding_release_completions.c.route_id == binding_release_intents.c.route_id,
             binding_release_completions.c.epoch == binding_release_intents.c.epoch,
         )
+
+    def pending_binding_releases(self) -> list[BindingRelease]:
         rows = self._store.all(
             self._store.select(binding_release_intents)
-            .where(~closed)
+            .where(~self._release_completed())
             .order_by(binding_release_intents.c.chunk_id, binding_release_intents.c.attempt_id)
         )
         return [
@@ -140,17 +161,19 @@ class BindingRecoveryStore:
                 )
             )
 
-    def pending_binding_recoveries(self) -> list[BindingRecovery]:
-        closed = self._store.exists(
+    def _recovery_completed(self) -> Exists:
+        return self._store.exists(
             binding_recovery_completions,
             binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
             binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
             binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
             binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
         )
+
+    def pending_binding_recoveries(self) -> list[BindingRecovery]:
         rows = self._store.all(
             self._store.select(binding_recoveries)
-            .where(~closed)
+            .where(~self._recovery_completed())
             .order_by(binding_recoveries.c.chunk_id, binding_recoveries.c.lease_id)
         )
         return [

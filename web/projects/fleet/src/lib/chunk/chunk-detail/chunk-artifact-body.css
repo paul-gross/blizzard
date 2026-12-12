@@ -15,6 +15,22 @@
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
+.report-summary,
+.report {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.report {
+  overflow: auto;
+}
+.report section {
+  margin-top: 12px;
+}
+.report summary {
+  cursor: pointer;
+  color: var(--cyan);
+  padding: 4px 0;
+}
 .a-kind {
   color: var(--label-dim);
   font-size: var(--fs-label);

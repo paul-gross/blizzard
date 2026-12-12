@@ -51,6 +51,10 @@ class RecordKind(StrEnum):
     PROJECT = "project"
     PROJECT_SOURCE_LINK = "project_source_link"
     PROJECT_REPOSITORY_LINK = "project_repository_link"
+    # Local check collections share owner keys, but advance their own revisions.
+    REPOSITORY_CHECKS = "repository_checks"
+    WORKSPACE_CHECKS = "workspace_checks"
+    LINK_CHECKS = "link_checks"
     URGENCY = "urgency"
     URGENCY_ORDER = "urgency_order"
     TENANT_SETTINGS = "tenant_settings"

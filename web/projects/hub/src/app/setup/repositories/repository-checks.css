@@ -1,0 +1,28 @@
+section {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+h3 {
+  margin: 0 0 8px;
+  font-size: inherit;
+}
+strong,
+pre {
+  overflow-wrap: anywhere;
+}
+pre {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  white-space: pre-wrap;
+  background: var(--overlay-30);
+  padding: 8px;
+  margin: 0;
+}

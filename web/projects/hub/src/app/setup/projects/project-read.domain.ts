@@ -19,6 +19,7 @@ export interface ProjectRepositoryLink {
   readonly position: number | null;
   readonly base_branch: string | null;
   readonly effective_base_branch: string;
+  readonly checkSlugs?: readonly string[];
 }
 
 export interface ProjectChunkCounts {

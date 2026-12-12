@@ -1,0 +1,13 @@
+<section aria-label="Checks" data-testid="repository-checks-overview">
+  <h3>Checks</h3>
+  <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading checks…"
+    emptyText="No checks defined." errorText="Could not load checks.">
+    @for (row of rows(); track row.slug) {
+      <div class="check">
+        <strong>{{ row.slug }}</strong>
+        <fleet-kit-badge tone="idle" variant="soft">{{ openWord(row.policy) }}</fleet-kit-badge>
+        <pre>{{ row.command }}</pre>
+      </div>
+    }
+  </fleet-kit-async-state>
+</section>
