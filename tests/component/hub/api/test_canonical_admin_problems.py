@@ -10,9 +10,11 @@ def test_field_and_forge_conflicts_publish_extensions(tmp_path: Path) -> None:
     forge = {"slug": "ghe", "kind": "github", "api_base": "https://ghe.example/api/v3"}
     assert hub.client.post("/api/forges", json=forge).status_code == 201
     assert hub.client.post("/api/secrets", json={"name": "gh", "value": "test-token"}).status_code == 201
+    credential = {"slug": "gh", "forge": "ghe", "binding": "github.token", "secret": "gh"}
+    assert hub.client.post("/api/credentials", json=credential).status_code == 201
     field = hub.client.post(
         "/api/work-sources",
-        json={"slug": "bad:slug", "provider": "github", "locator": "acme/demo", "secret": "gh", "forge": "ghe"},
+        json={"slug": "bad:slug", "provider": "github", "locator": "acme/demo", "credential": "gh", "forge": "ghe"},
     )
     assert field.status_code == 422
     assert field.headers["content-type"].startswith("application/problem+json")
