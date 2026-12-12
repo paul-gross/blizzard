@@ -11,7 +11,7 @@ from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
 
 def register_host_files(registry: Registry) -> None:
-    """Declare an ingest's file operations on the host's disk, over the store-file operations its root registers."""
+    """Declare an ingest's file operations on the host's disk."""
     files = registry.service(HostFiles, lifetime=Lifetime.COMMAND)
     registry.alias(port(IHostFiles), files)
 
