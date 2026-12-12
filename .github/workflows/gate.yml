@@ -6,7 +6,7 @@
 #
 # Every check here is seams-mocked and token-free: it installs dependencies and
 # runs, needing no real forge, no tokens, and no network beyond the package
-# installs and the sibling checkouts the restatement sweep reads
+# installs and the sibling checkouts the restatement sweep and Fleet fixtures read
 # (blizzard-context verification/blizzard/tier-rules.md).
 name: gate
 
@@ -15,7 +15,7 @@ on:
     inputs:
       lint_only:
         description: >-
-          Run only the lint-class jobs and skip the rest by condition, as `pr.yml` asks for a
+          Run the lint-class jobs and full Fleet acceptance and skip the rest by condition, as `pr.yml` asks for a
           `hotfix/` pull request into `master`. A skipped job still reports its check name, so
           the required set on `master` passes on both paths.
         type: boolean
@@ -52,27 +52,47 @@ jobs:
       - name: repo-path pointers (blizzard:pointer-check)
         run: uv run python scripts/repo_pointers.py check
 
-  # Five checks of seconds each share one job, so the gate's opening burst holds one runner for them, not five. Every
-  # check runs once the setup has, whichever check failed before it, so one CI cycle reports every failure.
   repo-checks:
     name: spec drift + change notes + flag lifecycle + dprint
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blizzard
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/blizzard
     steps:
       - uses: actions/checkout@v5
         with:
           # The change notes' `owed` range and the flag lifecycle's release tags may be arbitrarily far back.
+          path: blizzard
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./blizzard/.github/actions/resolve-mock-ref
       - uses: jdx/mise-action@v4
         with:
           version: 2026.9.2
-          install: false
+          working_directory: blizzard
+          install: true
+          install_args: node
       - uses: astral-sh/setup-uv@v7
         with:
+          working-directory: blizzard
           enable-cache: true
           python-version: "3.12"
       - id: sync
         run: uv sync
+      - name: Provision mock fleet and Playwright
+        run: |
+          git config --global user.email ci@blizzard.local
+          git config --global user.name 'Blizzard CI'
+          (cd ../blizzard-mock && uv sync)
+          (cd tests && npm ci)
+      - name: Build pinned Winter and Fleet clients
+        run: |
+          rustup show active-toolchain
+          ./scripts/fleet-cli-setup
+      - name: Fleet client acceptance
+        run: ./scripts/fleet-cli-check full
       - name: dprint check (blizzard:markdown-format)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: mise x dprint@0.55.2 -- dprint check

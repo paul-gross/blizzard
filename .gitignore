@@ -31,3 +31,5 @@ data/
 
 compat-breaks.json
 test-results/
+
+/target/

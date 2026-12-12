@@ -11,14 +11,15 @@ file is the in-repo operator reference for running it.
 every trigger workflow: ruff format+check, the `blizzard:import-boundaries` Ruff import ban
 (`contracts/import-boundaries/`), pyright, the `blizzard:structural-gate` ast-grep scan (`contracts/ast-grep/`), pytest
 (unit + component), compatibility against the supported releases (`gate / compatibility against supported releases`,
-every trigger but a tag — see below), five quick checks sharing one job,
-`gate / spec drift + change notes + flag lifecycle + dprint` — OpenAPI spec drift, contract document drift, the change
-notes under `changes/` (`check` on every trigger and `owed` on pull requests — see below), flag lifecycle (PR-only), and
-the `dprint check` Markdown format (`blizzard:markdown-format`), each a step of its own that still runs when an earlier
-one fails — the Playwright package's static checks (`gate / playwright static`, `mise run playwright-check`: `tsc`,
-eslint with the bans a service spec keeps, and a regenerate-and-diff of the committed wire types; no daemon starts), the
-`web/` frontend checks (eslint, vitest, structural gate, bundle composition, story render, generated-client drift), and
-the Vale prose lint (`gate / process-reference and change-history lint`, `styles/Blizzard/ProcessReference.yml`,
+every trigger but a tag — see below), six checks sharing one job,
+`gate / spec drift + change notes + flag lifecycle + dprint` — full Fleet client acceptance, OpenAPI spec drift,
+contract document drift, the change notes under `changes/` (`check` on every trigger and `owed` on pull requests — see
+below), flag lifecycle (PR-only), and the `dprint check` Markdown format (`blizzard:markdown-format`), each a step of
+its own that still runs when an earlier one fails — the Playwright package's static checks (`gate / playwright static`,
+`mise run playwright-check`: `tsc`, eslint with the bans a service spec keeps, and a regenerate-and-diff of the
+committed wire types; no daemon starts), the `web/` frontend checks (eslint, vitest, structural gate, bundle
+composition, story render, generated-client drift), and the Vale prose lint
+(`gate / process-reference and change-history lint`, `styles/Blizzard/ProcessReference.yml`,
 `styles/Blizzard/ChangeHistory.yml`, `styles/Blizzard/VariantHolder.yml`, `styles/Blizzard/ShortFormPointer.yml`,
 `styles/Blizzard/RouteClause.yml` and `styles/Blizzard/UiSurface.yml` against `.vale.ini`). The
 `mise run process-ref-lint` command covers Markdown, configured Python and `src/` YAML, and web TypeScript/CSS, then
@@ -222,9 +223,9 @@ real-browser shell sweep (`web:shell-sweep`), and the hub image and reference co
 `blizzard:compose-smoke`) as parallel jobs; `crash_sweep_ci: "1"` runs the sweep's bounded profile and an empty value
 the full one. `pr.yml` and `release.yml` pass `full_suite: true` and the full sweep; `push.yml` keeps the service tier
 and the bounded sweep, since the `edge` channel is not held behind the full suite. `lint_only: true`, which only
-`pr.yml` sets, on the hotfix lane below, skips every tier. The two smokes build their own wheel and need only docker,
-compose v2, node and uv, not the mock; the shell sweep needs only node and Chromium. A leading `mock-ref` job resolves
-the mock once, and every tier checks out that commit. The resolution — which mock tag or branch a tag run, a
+`pr.yml` sets, on the hotfix lane below, skips every upper tier. The two smokes build their own wheel and need only
+docker, compose v2, node and uv, not the mock; the shell sweep needs only node and Chromium. A leading `mock-ref` job
+resolves the mock once, and every tier checks out that commit. The resolution — which mock tag or branch a tag run, a
 release-line pull request, and a `master` run each prove against, and when it fails — is owned by
 [`.github/actions/resolve-mock-ref/`](../.github/actions/resolve-mock-ref/action.yml) and its script, which
 `release.yml`'s tier jobs resolve through too. The tiers are winter-free: their runners use the built-in `basic`
@@ -448,11 +449,12 @@ a pull request or a `master` push: `isolation-cross-check` weekly, and `postgres
 A pull request into `master` from a `hotfix/` branch of this repository — never a fork — is the operator's fast lane.
 `pr.yml` sets `gate.yml` and `upper-tiers.yml`'s `lint_only` input, so of their jobs only
 `gate / ruff + pyright + structural gate`, `gate / spec drift + change notes + flag lifecycle + dprint`,
-`gate / process-reference and change-history lint` and `gate / restatement sweep (blizzard:restatement-sweep)` run.
-Every other gate and upper-tier job is skipped by condition and still reports its check name, which passes its required
-check, so one required set on `master` merges both lanes. The `pr.yml` jobs outside those workflows keep their own
-conditions: a hotfix that changes a store revision still runs the store baseline, and one that cuts a release still runs
-the rehearsal. `push.yml` runs its gate and tiers on the landed commit either way.
+`gate / process-reference and change-history lint` and `gate / restatement sweep (blizzard:restatement-sweep)` run. The
+spec drift job (`repo-checks`) includes full Fleet acceptance even on hotfix PRs. Every other gate and upper-tier job,
+including the crash sweep, is skipped by condition and still reports its check name, which passes its required check, so
+one required set on `master` merges both lanes. The `pr.yml` jobs outside those workflows keep their own conditions: a
+hotfix that changes a store revision still runs the store baseline, and one that cuts a release still runs the
+rehearsal. `push.yml` runs its gate and tiers on the landed commit either way.
 
 [`.github/workflows/push.yml`](../.github/workflows/push.yml) (push to `master`) runs the gate, the service tier and the
 bounded crash sweep, and alongside them uploads a dev-build wheel versioned `X.(Y+1).0.dev<run>+g<9-char-sha>` from the
@@ -574,3 +576,27 @@ migration trees, verifies the wheel actually contains them, then proves a Node-f
 
 Setting `BLIZZARD_VERSION=<v>` overrides the wheel version — the dev-build and release `build` jobs set it — and the
 original is restored after the build.
+
+## Rust Fleet CLI acceptance
+
+`gate.yml` runs `./scripts/fleet-cli-check full` in `repo-checks` on both PR lanes, master pushes and release calls.
+`scripts/ci-gate.sh` runs it unconditionally. The required job name stays
+`spec drift + change notes + flag lifecycle + dprint`. Each `upper-tiers.yml` service Playwright shard and both
+`isolation-cross-check.yml` runs (declared and raised, required by release) prepare their own binaries.
+
+Use rustup on PATH (`rust-toolchain.toml` selects Rust, Clippy and rustfmt), Node from mise.toml, provisioned Blizzard
+and sibling blizzard-mock environments and `npm ci` in `tests/`. `scripts/fleet-cli-setup` builds both clients locked
+and the pinned Winter launcher from GitHub or a local git checkout via `WINTER_SOURCE`. Playwright prepares these lazily
+on first fixture use. `cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds
+lint, registration drift and scripted comparisons. Append `hub` or `runner` to narrow the role-specific suites; both
+roles still run the shared success and refusal comparisons. Full also checks schema drift, packaging, handoff and the
+three isolated service specs. Use `scripts/fleet-cli-package hub` or `scripts/fleet-cli-package runner` after setup with
+`XDG_CACHE_HOME` set to the destination cache; select the printed version under `[versions]` in `.winterrc`. To build a
+single executable, use `cargo build --locked -p winter-hub` or `cargo build --locked -p winter-runner`. The executable
+in `target/debug/` embeds its command catalog and API schemas. Runner also embeds the packaged Winter workspace prompt.
+
+The inventory checks 195 Hub commands, 60 Runner commands, 58 hidden aliases and 22 exclusions against Click. Help and
+grammar checks establish command availability. Scripted peers compare 447 successful command and output-mode cases and
+311 spellings on refusal or local validation. Dedicated tests exercise interactive login, logout and takeover. The Fleet
+service spec runs all four Python/Rust client pairings against isolated daemons. It checks that a refused claim starts
+no worker and a refused answer leaves the question open before resuming and completing the work.

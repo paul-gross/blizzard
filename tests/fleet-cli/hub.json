@@ -1,0 +1,468 @@
+{
+  "admin grant": {"evidence": {"peer": ["PUT /api/admin/hub-admins/sample"]},"grammar": "4ddfc1042bb0d30ce2af628079c297e39157aab508ce9f9ffc6583b9e6e605f2", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "admin list": {"evidence": {"peer": ["GET /api/admin/hub-admins"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "admin revoke": {"evidence": {"peer": ["DELETE /api/admin/hub-admins/sample"]},"grammar": "4ddfc1042bb0d30ce2af628079c297e39157aab508ce9f9ffc6583b9e6e605f2", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "admin settings apply": {"evidence": {"peer": ["POST /api/admin/settings/apply"]},"grammar": "2c3e17ae2ff72cda1f397c6263e9bee7cc9cee3fec476141f3bd6f9cb92cd24f", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "admin settings changes": {"evidence": {"peer": ["GET /api/admin/settings/changes"]},"grammar": "4eaa9c045d8b34017db16fd68dbc48b4c5ea8971c4ef03c170004f1523d57bc3", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "admin settings export": {"evidence": {"peer": ["GET /api/admin/settings/export"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "admin settings get": {"evidence": {"peer": ["GET /api/admin/settings"], "launcher": ["GET /api/admin/settings 403 text"]},"grammar": "5c960ee5d876686a7daf76e78a605a41de15dd3ef0218c05e3c506cff5d29ade", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "admin settings set": {"evidence": {"peer": ["GET /api/admin/settings"]},"grammar": "8c8ae5fe623f99d56a638d06b27811ad525cefea924d3c8b67611a42f3e12e45", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "admin settings unset": {"evidence": {"peer": ["GET /api/admin/settings"]},"grammar": "187259901cb568c5316dfd20ccef3170d89c7630354a302ecc2daec36e1c7027", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "analytics events": {"evidence": {"peer": ["GET /api/analytics/events"]},"grammar": "f44b4e55e63423c99a6507f7634b625bc7c56f622c9f346363ad2b5ca63fae3b", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "analytics re-derive": {"evidence": {"peer": ["POST /api/analytics/re-derive"]},"grammar": "f0276d533f75fac1c00543bc42ae3a5bee0af344b52b0051f958dfba9888010d", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "analytics summary": {"evidence": {"peer": ["GET /api/analytics/counts/agent-types"]},"grammar": "a6f47a84f0c85e4141ea936b12143786a3904ba9664a42eab5ac585e637eae34", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "backlog get": {"evidence": {"peer": ["GET /api/backlog"], "launcher": ["GET /api/backlog?limit=1000 403 text"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": ["show", "read"], "owner": "queue", "state": "implemented", "enabled": []},
+  "backlog move": {"evidence": {"peer": ["POST /api/backlog/placement"]},"grammar": "743213a167ced73012717ea203f9d80fbb7d99ca6bdc7310b952e36401a0c8b8", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "backlog set": {"evidence": {"peer": ["PUT /api/backlog"]},"grammar": "cbea36d1ec626450f08d1fdf8bfd5ef408a4c67bbc1d356243acda9dd50bddf1", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "cadence chore add": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "e43d286a92c395923af5e6da7935389a27bf6f176d7c52d553369fbf54671641", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence chore edit": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "efa4dfe60e32a9e761e082d8625cc613fab2ee8a197a675a7c8c3ddd94253308", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence chore remove": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "bec56101fa47c23e5f4f0021feb3ffca0d2332c9a4044d4d8b2802569e722c0d", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence create": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "bcb946465eb25f3f9a395ed800ebda6535f9bc1267a396ad65cc7d0460b85b2f", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence edit": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "396bb8ba6261fad9416832a0ca37869647e3563738759f34f9b4c95f91ef1493", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence enable": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence errands": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence get": {"evidence": {"peer": ["GET /api/projects"], "launcher": ["GET /api/cadences?include_retired=true&project=demo 403 text"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": ["show", "read"], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence list": {"evidence": {"peer": ["GET /api/cadences"], "launcher": ["GET /api/cadences 403 text"]},"grammar": "a393a3a125d9318882121f8c99c8ee6d010271169180ad6546c8bae16f523fd3", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "cadence retire": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "chunk delete": {"evidence": {"peer": ["DELETE /api/chunks/sample"]},"grammar": "42f28729dc70fca149b5fa0d6094539a25a7d8956feda11fdae53b305472c8c0", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk demote": {"evidence": {"peer": ["POST /api/chunks/sample/demote"]},"grammar": "de625358ff1c447e83e943ee228242b467face544d6cd11f6b3c20b15780ff33", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk depend": {"evidence": {"peer": ["POST /api/chunks/sample/dependencies"]},"grammar": "cad86bb9ca26d0572ea3f282e40bfde3ebcc625857ab7d804a7a74eaf87d74c3", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk detach": {"evidence": {"peer": ["POST /api/chunks/sample/detach"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk done": {"evidence": {"peer": ["POST /api/chunks/sample/complete"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk get": {"evidence": {"peer": ["GET /api/chunks/sample"], "launcher": ["GET /api/chunks/sample 403 text"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": ["show", "read"], "owner": "queue", "state": "implemented", "enabled": []},
+  "chunk group": {"evidence": {"peer": ["POST /api/chunks/sample/group"]},"grammar": "bc21aa7035c3fd6d3311069f99c36bca48b03f1d9415349f11353e95f80d7ab7", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk ingest": {"evidence": {"peer": ["POST /api/chunks"]},"grammar": "33cddb17409c5b287caedda4316886665997c8e0df90aa4591f07a74e944c529", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk list": {"evidence": {"peer": ["GET /api/chunks"], "launcher": ["GET /api/chunks?limit=1000 403 text"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "chunk migrate": {"evidence": {"peer": ["PATCH /api/chunks/sample"]},"grammar": "efdfcfa3e694945001820e7c78f33f263031d371db1f4557c3568198d5dfbf6a", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk pause": {"evidence": {"peer": ["POST /api/chunks/sample/pause"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk pm": {"evidence": {"peer": ["GET /api/chunks/sample/work-items"], "launcher": ["GET /api/chunks/sample/work-items 403 text"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": true, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "chunk promote": {"evidence": {"peer": ["POST /api/chunks/sample/promote"]},"grammar": "de625358ff1c447e83e943ee228242b467face544d6cd11f6b3c20b15780ff33", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk release-dependency": {"evidence": {"peer": ["POST /api/chunks/sample/dependencies/release"]},"grammar": "cad86bb9ca26d0572ea3f282e40bfde3ebcc625857ab7d804a7a74eaf87d74c3", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk requeue": {"evidence": {"peer": ["POST /api/chunks/sample/requeues"]},"grammar": "3e720ecd595b17ae1bd39348358eb534c36179a95c6fdfaa64b7ab2e53cc4b94", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk restart": {"evidence": {"peer": ["POST /api/chunks/sample/restart"]},"grammar": "dcccca1ea9f3405ade254b255ad9e1d4d5b1030dbcc243928c79aedfbb4bfa5b", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk resume": {"evidence": {"peer": ["POST /api/chunks/sample/resume"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk set": {"evidence": {"peer": ["PATCH /api/chunks/sample"]},"grammar": "bb20bbe6c1ab0dedf3961844f9f37c540a8af796f424582a4a6e9342791cc263", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "chunk stop": {"evidence": {"peer": ["POST /api/chunks/sample/stop"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "chunk transcript get": {"evidence": {"peer": ["GET /api/chunks/sample/transcripts/sample"], "launcher": ["GET /api/chunks/sample/transcripts/seg 403 text"]},"grammar": "627b3452cdc02bef4d03417701b40e9bb262f919a6880f3e11b673d436697ed4", "hidden": false, "aliases": ["show", "read"], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "chunk transcript list": {"evidence": {"peer": ["GET /api/chunks/sample/transcripts"], "launcher": ["GET /api/chunks/sample/transcripts 403 text"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "chunk work-items": {"evidence": {"peer": ["GET /api/chunks/sample/work-items"], "launcher": ["GET /api/chunks/sample/work-items 403 text"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "config apply": {"evidence": {"peer": ["POST /api/config/apply"]},"grammar": "076bb75233b1ce1bbb144e2af9a56647f5fb9378bcd255da0fc62af14be68577", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "config changes": {"evidence": {"peer": ["GET /api/config/changes"]},"grammar": "88a2a7b9b2cbc41d239ada10ac1a87a2e24e3ac3a4e20bb918f0a9231516511c", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "config check-forges": {"grammar": "3c01e29ac71af8319d2f9e8e2d6f7b9887162ed1ca3f04d91513c21d1316300d", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "config export": {"evidence": {"peer": ["GET /api/config/export/full"]},"grammar": "a856388bae1030941f1a872bb334abe91ed5d85f2e7043533f68de6ccac256a7", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "config import-legacy": {"grammar": "96e366a544c08dc53b1db1715cf0f9b2e44d8ee23fd68ad3405ea633829ba84f", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "credential check": {"evidence": {"peer": ["POST /api/credentials/sample/checks"]},"grammar": "f76a7873a5ff90c0d47f74e509089157c432b04706b9e8f21b55d38b6c20b749", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential create": {"evidence": {"peer": ["POST /api/credentials"]},"grammar": "5642720f1d47baa212855d69b147adae661d72e44248d5ec92a7f5aa77b82630", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential edit": {"evidence": {"peer": ["PATCH /api/credentials/sample"]},"grammar": "d17a61da07f92a6a715382fb3d7e3f5c19a5d3b441c3d38ec96a08423a40b593", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential enable": {"evidence": {"peer": ["POST /api/credentials/sample/enable"]},"grammar": "b6988ea181af107c117d25eeb090cd7c65d78f551888f7b1116a0e4d730ca91d", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential get": {"evidence": {"peer": ["GET /api/credentials/sample"], "launcher": ["GET /api/credentials/sample 403 text"]},"grammar": "83b5210dfe1686f6cb7e4a68a96fead6c7a5ff40d6110dee022e58b575eea8bb", "hidden": false, "aliases": ["show", "read"], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential list": {"evidence": {"peer": ["GET /api/credentials"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "credential retire": {"evidence": {"peer": ["POST /api/credentials/sample/retire"]},"grammar": "b6988ea181af107c117d25eeb090cd7c65d78f551888f7b1116a0e4d730ca91d", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "decision list": {"evidence": {"peer": ["GET /api/decisions"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "decision resolve": {"evidence": {"peer": ["POST /api/decisions/sample/resolutions"]},"grammar": "35192ee36f75b82280afb0e55076967c6fc6367d5f0726504f7a3af379f2a858", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "egress backfill": {"evidence": {"peer": ["POST /api/egress/backfill"]},"grammar": "204c1ef9ffaf05488b140ce227854e999c96b549ea289627a538d0f23b892161", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "egress reset": {"evidence": {"peer": ["POST /api/egress/reset"]},"grammar": "00b75a7f7b18bcb83535b231d711b37834512b23c53cb0e44ae635b42fd28cee", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "egress status": {"evidence": {"peer": ["GET /api/egress/status"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "events": {"evidence": {"peer": ["GET /api/events"]},"grammar": "ddb71c2a6edb93e29c270201199e879cb71715f21d5b5e560faf55ebb4717c8a", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "finding confirm-gone": {"evidence": {"peer": ["POST /api/findings/confirm-gone"]},"grammar": "3c699f9559cf485d2fc8c551b8d0365d0b3eb12dc74a29ec57bd9a6f222d420a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding get": {"evidence": {"peer": ["GET /api/findings/sample"], "launcher": ["GET /api/findings/sample 403 text"]},"grammar": "c9557fad8d74a1820c78dce481f70f8ea31ea904471c86764b69a238b5dba253", "hidden": false, "aliases": ["show", "read"], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding list": {"evidence": {"peer": ["GET /api/findings"]},"grammar": "523b38eec766c26b41aadd9c788a6c73845ec67dcad67a4b74b3a6f991b91ebf", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding not-a-finding": {"evidence": {"peer": ["POST /api/findings/not-a-finding"]},"grammar": "3c699f9559cf485d2fc8c551b8d0365d0b3eb12dc74a29ec57bd9a6f222d420a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding reopen": {"evidence": {"peer": ["POST /api/findings/reopen"]},"grammar": "3c699f9559cf485d2fc8c551b8d0365d0b3eb12dc74a29ec57bd9a6f222d420a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding resolve": {"evidence": {"peer": ["POST /api/findings/resolve"]},"grammar": "3c699f9559cf485d2fc8c551b8d0365d0b3eb12dc74a29ec57bd9a6f222d420a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding supersede": {"evidence": {"peer": ["POST /api/findings/supersede"]},"grammar": "2ae09cca23d0c933805da921a3adebfa28f8f275df41554242e69b6c08e18f7a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "finding wont-fix": {"evidence": {"peer": ["POST /api/findings/wont-fix"]},"grammar": "3c699f9559cf485d2fc8c551b8d0365d0b3eb12dc74a29ec57bd9a6f222d420a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "flow get": {"evidence": {"peer": ["GET /api/flows/sample"], "launcher": ["GET /api/flows/sample 403 text"]},"grammar": "cd8096db02e91bb969c249ec85bb170997555b957517e4026c75cc32653141c9", "hidden": false, "aliases": ["show", "read"], "owner": "queue", "state": "implemented", "enabled": []},
+  "flow list": {"evidence": {"peer": ["GET /api/flows"]},"grammar": "7695ab3d7af199f0d7a21d24015528ce55f0d027d0abd03618876d5a3adc6df6", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "forge create": {"evidence": {"peer": ["POST /api/forges"]},"grammar": "95e255bbf69e70218bd7d214917e5258422870d5fe841e08b1f47c448dc2c60a", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "forge edit": {"evidence": {"peer": ["PATCH /api/forges/sample"]},"grammar": "7859aa16a97c9c4be66170d7e7a52d5eb3c0cf3f547c47c6645f39aea24a32c1", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "forge enable": {"evidence": {"peer": ["POST /api/forges/sample/enable"]},"grammar": "7899ae42457b853242b57f2cab577ab5e270f78dbc1a2e09d1e52dcc739fd7be", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "forge get": {"evidence": {"peer": ["GET /api/forges/sample"], "launcher": ["GET /api/forges/sample 403 text"]},"grammar": "cdd9a91fd8719d2511aa8b115b5d8749f3c222f0c8cbabe62f36e97012bda9d7", "hidden": false, "aliases": ["show", "read"], "owner": "connections", "state": "implemented", "enabled": []},
+  "forge list": {"evidence": {"peer": ["GET /api/forges"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "forge retire": {"evidence": {"peer": ["POST /api/forges/sample/retire"]},"grammar": "7899ae42457b853242b57f2cab577ab5e270f78dbc1a2e09d1e52dcc739fd7be", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "garden-proposal accept": {"evidence": {"peer": ["POST /api/garden-proposals/sample/accept"]},"grammar": "6d0c820f128691fe2872fe85f22a9a6aa2936d608c930e5d53f84a2278b3850a", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal attach": {"evidence": {"peer": ["POST /api/garden-proposals/sample/attach"]},"grammar": "8129c7507bf390f22490a032a56a452fa31c56ce37c5ae8bb01bbfc9396678db", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal create": {"evidence": {"peer": ["POST /api/garden-proposals"]},"grammar": "e17543ad9d3bdaae84073fc4a5827443ede9ad021aceb75a0328fb73b513f8ed", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal detach": {"evidence": {"peer": ["POST /api/garden-proposals/sample/detach"]},"grammar": "8129c7507bf390f22490a032a56a452fa31c56ce37c5ae8bb01bbfc9396678db", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal edit": {"evidence": {"peer": ["PATCH /api/garden-proposals/sample"]},"grammar": "f874c88cca88ad6a328e4efaa82b980b6fcb553763a86dd3b5cdcf778914792b", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal get": {"evidence": {"peer": ["GET /api/garden-proposals/sample"], "launcher": ["GET /api/garden-proposals/sample 403 text"]},"grammar": "a382df758d9d82824e29aeb46d0b0f40f544dc26e5ef6e9537f21e279325c14c", "hidden": false, "aliases": ["show", "read"], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal list": {"evidence": {"peer": ["GET /api/garden-proposals"]},"grammar": "0a7c43be236d59118004317a04d28a0dd8796f70836d6c128f10af6412f12702", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "garden-proposal pass": {"evidence": {"peer": ["POST /api/garden-proposals/sample/pass"]},"grammar": "88acb9bd6470c6664dc47e2dc8b46449dee2fed85d3e6319c02200f1711b51a9", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "graph enable": {"evidence": {"peer": ["POST /api/graphs/sample/enable"]},"grammar": "21f640154ec92074db7647ffba7e7fff68594ef599394c6001a3ae8f9c3b20a0", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph follow-latest": {"evidence": {"peer": ["PATCH /api/graphs/sample"]},"grammar": "c1234e1eab489ffc25238bf7740e51f0a1bb9f44d00ef4b02df785ad56a2636a", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph get": {"evidence": {"peer": ["GET /api/graphs/sample"], "launcher": ["GET /api/graphs/sample 403 text"]},"grammar": "21f640154ec92074db7647ffba7e7fff68594ef599394c6001a3ae8f9c3b20a0", "hidden": false, "aliases": ["show", "read"], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph list": {"evidence": {"peer": ["GET /api/graphs"], "launcher": ["GET /api/graphs 403 text"]},"grammar": "30829d93d663f4e27712cc4a49e8b5e24275355c81108317fb40ee5c30163399", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph mint": {"evidence": {"peer": ["POST /api/graphs"]},"grammar": "6a94cd99d4f66de2c6357f6812d7a521f00a3a5a4c7ace2d6db6af0b1b3987ef", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph retire": {"evidence": {"peer": ["POST /api/graphs/sample/retire"]},"grammar": "21f640154ec92074db7647ffba7e7fff68594ef599394c6001a3ae8f9c3b20a0", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "graph sync": {"evidence": {"peer": ["POST /api/admin/graphs/sync"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "host": {"grammar": "23b0307c2df02f0b19c206a05a13321f5ba7624d59c3fdc58e259482ea1dba75", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "init": {"grammar": "dc95d302d42747df3b3f7f5821bc4477ca44154ee7cbd0866c3ae3d56b371089", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "invite create": {"evidence": {"peer": ["POST /api/invitations"]},"grammar": "c1e626d9a4a44ad1f06b260aabf949c485bc80a4bb569a3b3e25c12abc655bae", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "invite list": {"evidence": {"peer": ["GET /api/invitations"], "launcher": ["GET /api/invitations 403 text"]},"grammar": "30829d93d663f4e27712cc4a49e8b5e24275355c81108317fb40ee5c30163399", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "invite revoke": {"evidence": {"peer": ["POST /api/invitations/sample/revocations"]},"grammar": "a1888067a6e6a5bad9c10bec0ce8c76d4dbb0913897a9bd3f4c713ef18a33eb9", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "item create": {"evidence": {"peer": ["POST /api/work-sources/hub/items"]},"grammar": "b67f4fd98a79fc825e12304db5c3829079d8c91f84d4be849099aa946a1aafd8", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "item delete": {"evidence": {"peer": ["DELETE /api/work-sources/hub/items/example"]},"grammar": "120cfaaa108307d991ace6e2614d208e4ec014906b4926d74952e9f4da741042", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "item edit": {"evidence": {"peer": ["PATCH /api/work-sources/hub/items/example"]},"grammar": "fba8675e1e86f0e7b3619fa212ff84a75af77790b80203f423642cc2bdd8245b", "hidden": false, "aliases": [], "owner": "submit", "state": "implemented", "enabled": []},
+  "login": {"evidence": {"session": "test_login_logout"},"grammar": "33cccd76f6755e9190be34cf7f6ce111c3454769574b2faf1671e5e28dd0be04", "hidden": false, "aliases": [], "owner": "access", "state": "implemented", "enabled": []},
+  "logout": {"evidence": {"session": "test_login_logout"},"grammar": "9137be18c0213124ce1a634ffa9f7e7c2dc950aed142ac21be51adb1810c85fe", "hidden": false, "aliases": [], "owner": "access", "state": "implemented", "enabled": []},
+  "member grant": {"evidence": {"peer": ["PUT /api/members/sample"]},"grammar": "8725c3068e91dd94800ce9f8d86209764fa4a857a16b80e9a644ec3825de6d14", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "member list": {"evidence": {"peer": ["GET /api/members"], "launcher": ["GET /api/members 403 text"]},"grammar": "30829d93d663f4e27712cc4a49e8b5e24275355c81108317fb40ee5c30163399", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "member revoke": {"evidence": {"peer": ["DELETE /api/members/sample"]},"grammar": "7a19be47513fa2e2a0ba2688fecc6912710893db2635547efe7e3190af8d656a", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "migrate": {"grammar": "c72555220ab7a56c6c1b087e1503671b54701ff0a04735170831ff8debdb91f1", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "project base": {"evidence": {"peer": ["PATCH /api/projects/sample/repository-links/sample"]},"grammar": "ba9faafe7cfe8a8ccc709564424f2db7f35a488510dc40a9a2d098a0a449c03d", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project create": {"evidence": {"peer": ["POST /api/projects"]},"grammar": "5500537b2af96ab3a94911f332a557d7dc59d223587a781320d1b9a629752b6f", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project edit": {"evidence": {"peer": ["PATCH /api/projects/sample"]},"grammar": "b1fcccd6ff03e4f0ee86a22ad97e6c08428d21fcbe1354e9d3206e2549b0a3ce", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project get": {"evidence": {"peer": ["GET /api/projects/sample"], "launcher": ["GET /api/projects/sample 403 text"]},"grammar": "1f83f79c06409e6770808ef7ebe4db53985bdedc7c7a5bd302555a90a177c6ac", "hidden": false, "aliases": ["show", "read"], "owner": "projects", "state": "implemented", "enabled": []},
+  "project link": {"evidence": {"peer": ["PUT /api/projects/sample/source-links/sample"]},"grammar": "cf68a936cbf15107ab071db9068a02859cbedc8a67a4a959e9201876cd365c2d", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project list": {"evidence": {"peer": ["GET /api/projects"], "launcher": ["GET /api/projects 403 text"]},"grammar": "30829d93d663f4e27712cc4a49e8b5e24275355c81108317fb40ee5c30163399", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project order": {"evidence": {"peer": ["PUT /api/projects/sample/landing-order"]},"grammar": "ba278c9ab4e24b3c1bfbbc4c842633db231211a23729727ca8ac198ed992ac77", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project position": {"evidence": {"peer": ["POST /api/projects/sample/landing-order/position"]},"grammar": "22cb8287e1dab66364fbf3a4b03b1b5d7f141c7dd7021980b2406fdfcc3f7a7d", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "project unlink": {"evidence": {"peer": ["POST /api/projects/sample/source-links/sample/retire"]},"grammar": "cf68a936cbf15107ab071db9068a02859cbedc8a67a4a959e9201876cd365c2d", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "question answer": {"evidence": {"peer": ["POST /api/questions/sample/answers"], "launcher": ["POST /api/questions/sample/answers 201 json"]},"grammar": "5674a7a914a1b73d3b96bfa5c6aa2e51bfe18f068e0daec21cf80f823a8e5824", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "question list": {"evidence": {"peer": ["GET /api/questions"], "launcher": ["GET /api/questions?project=alpha+%2B 200 json"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": [], "owner": "direct-work", "state": "implemented", "enabled": []},
+  "queue get": {"evidence": {"peer": ["GET /api/queue"], "launcher": ["GET /api/queue?limit=1000 403 text"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": ["show", "read"], "owner": "queue", "state": "implemented", "enabled": []},
+  "queue move": {"evidence": {"peer": ["POST /api/queue/placement"]},"grammar": "743213a167ced73012717ea203f9d80fbb7d99ca6bdc7310b952e36401a0c8b8", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "queue set": {"evidence": {"peer": ["PUT /api/queue"]},"grammar": "cbea36d1ec626450f08d1fdf8bfd5ef408a4c67bbc1d356243acda9dd50bddf1", "hidden": false, "aliases": [], "owner": "queue", "state": "implemented", "enabled": []},
+  "repo create": {"evidence": {"peer": ["POST /api/repositories"]},"grammar": "6e0575ae1b59a11b6f40fdd4280979409064611b89f38e7d1d9fe67479dc3dce", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "repo edit": {"evidence": {"peer": ["PATCH /api/repositories/sample"]},"grammar": "5bc17668a46f8c83da7eede94d6ae4b6513d850a0da584081dfe815af767cdf4", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "repo enable": {"evidence": {"peer": ["POST /api/repositories/sample/enable"]},"grammar": "1a6b8d18fac4e64dbfdc12046e4173802b98f690e5ea3c420b5fa31105f8af8c", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "repo get": {"evidence": {"peer": ["GET /api/repositories/sample"], "launcher": ["GET /api/repositories/sample 403 text"]},"grammar": "310336243be31a5b8c62fcb8f1429406611657afbbfe0905c98c2cda9c439cca", "hidden": false, "aliases": ["show", "read"], "owner": "projects", "state": "implemented", "enabled": []},
+  "repo list": {"evidence": {"peer": ["GET /api/repositories"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "repo retire": {"evidence": {"peer": ["POST /api/repositories/sample/retire"]},"grammar": "1a6b8d18fac4e64dbfdc12046e4173802b98f690e5ea3c420b5fa31105f8af8c", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "rotate-signing-key": {"evidence": {"peer": ["POST /api/auth/rotate-signing-key"]},"grammar": "9137be18c0213124ce1a634ffa9f7e7c2dc950aed142ac21be51adb1810c85fe", "hidden": false, "aliases": [], "owner": "access", "state": "implemented", "enabled": []},
+  "routine create": {"evidence": {"peer": ["POST /api/routines"]},"grammar": "9ecfbebf59acbd3a0d260d79e057a85b413979af90afc63493a938a0ba2e3365", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine edit": {"evidence": {"peer": ["PATCH /api/routines/sample"]},"grammar": "eba2a328e52ca42980d930581651401f5fafe2842d357421f0282bf7330ce74e", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine enable": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "a0b20c60222eee2db568c8efcfa54f5e14c437d89403f41fd573c2a444515bec", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine get": {"evidence": {"peer": ["GET /api/routines/sample"], "launcher": ["GET /api/routines/sample 403 text"]},"grammar": "7126c904e829f086564c10a2d5c4e69158c887d5eb0d1e3135fc80a4e8548447", "hidden": false, "aliases": ["show", "read"], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine list": {"evidence": {"peer": ["GET /api/routines"], "launcher": ["GET /api/routines 403 text"]},"grammar": "a393a3a125d9318882121f8c99c8ee6d010271169180ad6546c8bae16f523fd3", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine proposal-counts": {"evidence": {"peer": ["GET /api/routines/proposal-counts"]},"grammar": "6eff3dff16ee4bf2b51af9adc28441f0018da63f24105e7a8241fe6a0e1ecfaf", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine retire": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "a0b20c60222eee2db568c8efcfa54f5e14c437d89403f41fd573c2a444515bec", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine run": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "93f5141cde7cd08c8469a9d4df91a68f3a2d7d8cb8be05bc50000be632ff31bd", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine scope add": {"evidence": {"peer": ["PUT /api/routines/sample/scopes/sample"]},"grammar": "17cb318372fd9479e99c9228085345da4a9cb58dda1d76a4d1b4c9efbc2f6102", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine scope remove": {"evidence": {"peer": ["DELETE /api/routines/sample/scopes/sample"]},"grammar": "17cb318372fd9479e99c9228085345da4a9cb58dda1d76a4d1b4c9efbc2f6102", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine sweeps": {"evidence": {"peer": ["GET /api/projects"]},"grammar": "a9a2ebc90cbb6b12fc1a56c58d7f4ca8296c321a97ef4d20fb937ab1850e5cf8", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "routine trend": {"evidence": {"peer": ["GET /api/routines/trend"]},"grammar": "4fec64343bd3ba4f8d495dfe0acb4538b81b06e45f3afec63f0ee9c4eae0e564", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "run get": {"evidence": {"peer": ["GET /api/runs/sample"], "launcher": ["GET /api/runs/sample 403 text"]},"grammar": "eac69b212ff6a4f25776d1badb331a2cff709724c6575c095dd118f4ef745dba", "hidden": false, "aliases": ["show", "read"], "owner": "findings", "state": "implemented", "enabled": []},
+  "run list": {"evidence": {"peer": ["GET /api/runs"]},"grammar": "3441ba11f9610d08300fb0ed78af045f401a424745cc6516f312c033f3754ec0", "hidden": false, "aliases": [], "owner": "findings", "state": "implemented", "enabled": []},
+  "runner add": {"evidence": {"peer": ["POST /api/runners"]},"grammar": "01ac7c7dfe791eaaa7d6bf33d0615214fb4b125221b109736ee2d57560d783be", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner enroll": {"evidence": {"peer": ["POST /api/runners/sample/enrollments"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner get": {"evidence": {"peer": ["GET /api/runners/sample"], "launcher": ["GET /api/runners/sample 200 json"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": ["show", "read"], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner list": {"evidence": {"peer": ["GET /api/runners"], "launcher": ["GET /api/runners?include_retired=true 200 json"]},"grammar": "e9d82738acfd8ca3ac2877b623609bb22696e187e954a381199508d724a02caa", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner next": {"evidence": {"peer": ["GET /api/runners/sample/next-claim"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner pause": {"evidence": {"peer": ["POST /api/runners/sample/pause"], "launcher": ["POST /api/runners/sample/pause 200 json"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner reinstate": {"evidence": {"peer": ["POST /api/runners/sample/reinstate"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner resume": {"evidence": {"peer": ["POST /api/runners/sample/resume"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner retire": {"evidence": {"peer": ["POST /api/runners/sample/retire"]},"grammar": "fe4130ead9914e66477bd22ddea23f79719e0022a3d7548c995ea8384ac94127", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner revoke-token": {"evidence": {"peer": ["POST /api/runners/sample/token-revocations"]},"grammar": "efec5b8a616e2bd2d7bbd48a85bea1c81355c5c1f37af1848cd300acf9133ea7", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host add": {"evidence": {"peer": ["POST /api/hosts"]},"grammar": "9c18cf9079709ba48aaeec6e6029c88867495b1d84fcf1062271e1e2eaf32c0c", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host adopt": {"evidence": {"peer": ["POST /api/hosts/sample/adoptions"]},"grammar": "8a6ab82df27a933c85c4730af4e711539af78977ce35baf6d630c1ff6ab5d714", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host enroll": {"evidence": {"peer": ["POST /api/hosts/sample/enrollments"]},"grammar": "6fa4fec574de545e1bd1158d1666d2fa00701e8df8785ac35ff679e8e9da9302", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host get": {"evidence": {"peer": ["GET /api/hosts/sample"], "launcher": ["GET /api/hosts/sample 403 text"]},"grammar": "6fa4fec574de545e1bd1158d1666d2fa00701e8df8785ac35ff679e8e9da9302", "hidden": false, "aliases": ["show", "read"], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host list": {"evidence": {"peer": ["GET /api/hosts"]},"grammar": "e9d82738acfd8ca3ac2877b623609bb22696e187e954a381199508d724a02caa", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host release": {"evidence": {"peer": ["POST /api/hosts/sample/releases"]},"grammar": "8a6ab82df27a933c85c4730af4e711539af78977ce35baf6d630c1ff6ab5d714", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host retire": {"evidence": {"peer": ["POST /api/hosts/sample/retire"]},"grammar": "166247564c9db2649666ba3abe39306b4a87dff794022a0323cea5654b50b3ba", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "runner-host revoke-token": {"evidence": {"peer": ["POST /api/hosts/sample/token-revocations"]},"grammar": "6fa4fec574de545e1bd1158d1666d2fa00701e8df8785ac35ff679e8e9da9302", "hidden": false, "aliases": [], "owner": "registry", "state": "implemented", "enabled": []},
+  "scope create": {"evidence": {"peer": ["POST /api/scopes"]},"grammar": "02dd21ecbefdae339c890f78772af380b355661ba9c38b5ddcc3b559027c240d", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "scope edit": {"evidence": {"peer": ["PATCH /api/scopes/sample"]},"grammar": "d5428f91a94b574888776f6185363a52d9b2e20d46be18dc16d4b3b7f70a038e", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "scope enable": {"evidence": {"peer": ["POST /api/scopes/sample/enable"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "scope get": {"evidence": {"peer": ["GET /api/scopes/sample"], "launcher": ["GET /api/scopes/sample 403 text"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": ["show", "read"], "owner": "automation", "state": "implemented", "enabled": []},
+  "scope list": {"evidence": {"peer": ["GET /api/scopes"], "launcher": ["GET /api/scopes 403 text"]},"grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "scope retire": {"evidence": {"peer": ["POST /api/scopes/sample/retire"]},"grammar": "affcfce02d7994e589c6ee565929c9dfdb2d6f61e0742bfbd8f27ef863d9d89c", "hidden": false, "aliases": [], "owner": "automation", "state": "implemented", "enabled": []},
+  "secret create": {"evidence": {"peer": ["POST /api/secrets"]},"grammar": "bc95d17280f1c52ace7d56e82624988f56867fc150281977fab706c46c6fa187", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "secret enable": {"evidence": {"peer": ["POST /api/secrets/sample/enable"]},"grammar": "bc95d17280f1c52ace7d56e82624988f56867fc150281977fab706c46c6fa187", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "secret get": {"evidence": {"peer": ["GET /api/secrets/sample"], "launcher": ["GET /api/secrets/sample 403 text"]},"grammar": "bc95d17280f1c52ace7d56e82624988f56867fc150281977fab706c46c6fa187", "hidden": false, "aliases": ["show", "read"], "owner": "connections", "state": "implemented", "enabled": []},
+  "secret list": {"evidence": {"peer": ["GET /api/secrets"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "secret retire": {"evidence": {"peer": ["POST /api/secrets/sample/retire"]},"grammar": "bc95d17280f1c52ace7d56e82624988f56867fc150281977fab706c46c6fa187", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "secret rotate-key": {"grammar": "d5f47c4f4effb00047bea592c0e423b3f6efd7476c5c30013ba08a7ddec5f369", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "secret set": {"evidence": {"peer": ["PUT /api/secrets/sample/value"]},"grammar": "bc95d17280f1c52ace7d56e82624988f56867fc150281977fab706c46c6fa187", "hidden": false, "aliases": [], "owner": "connections", "state": "implemented", "enabled": []},
+  "settings changes": {"evidence": {"peer": ["GET /api/config/changes"]},"grammar": "7695ab3d7af199f0d7a21d24015528ce55f0d027d0abd03618876d5a3adc6df6", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings get": {"evidence": {"peer": ["GET /api/settings"], "launcher": ["GET /api/settings 403 text"]},"grammar": "e48a7797514983fc999d1065c61ea52db6bf44b653baedf8c68e20b231ec552d", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings set": {"evidence": {"peer": ["GET /api/settings"]},"grammar": "89c7703575b59f736587da4977077e4ccd7000e859a54ad471ad1819a5e5a4d2", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings unset": {"evidence": {"peer": []},"grammar": "1ea090feed96b66e93fe3c073eab32b533957c964f5431637489044912255cde", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "source create": {"evidence": {"peer": ["POST /api/work-sources"]},"grammar": "c7b50c29758ffa48beea291f4e2e1a22dc8248bf115bc51571a5b1d132d33e19", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "source edit": {"evidence": {"peer": ["PATCH /api/work-sources/sample"]},"grammar": "f53f02ef2f9651256e26916a93a302dd2f9c47bca239e3b725de417ae3c5ad41", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "source enable": {"evidence": {"peer": ["POST /api/work-sources/sample/enable"]},"grammar": "992d46de787eb091ba84c7753212ec241db8635b8b51288e385e3ef76cab3f17", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "source get": {"evidence": {"peer": ["GET /api/work-sources/sample"], "launcher": ["GET /api/work-sources/sample 403 text"]},"grammar": "5faeb297835776234a9c0040048487f8250a4906e07f84291e4e729951e597e2", "hidden": false, "aliases": ["show", "read"], "owner": "projects", "state": "implemented", "enabled": []},
+  "source list": {"evidence": {"peer": ["GET /api/work-sources"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "source retire": {"evidence": {"peer": ["POST /api/work-sources/sample/retire"]},"grammar": "992d46de787eb091ba84c7753212ec241db8635b8b51288e385e3ef76cab3f17", "hidden": false, "aliases": [], "owner": "projects", "state": "implemented", "enabled": []},
+  "status": {"evidence": {"peer": ["GET /api/chunks"]},
+  "grammar": "845d68482a35e309d22511caa20420f23cc6c7c2cf630637765ab8aa1751cf75",
+  "hidden": false,
+  "aliases": [],
+  "owner": "queue",
+  "state": "implemented",
+  "enabled": [],
+  "options": [
+    "--project",
+    "--json",
+    "--tenant",
+    "--hub-url"
+  ],
+  "cases": [
+    "text",
+    "json",
+    "usage",
+    "trace",
+    "error-trace",
+    "suppressed",
+    "late",
+    "typed",
+    "invalid",
+    "transport",
+    "tenant",
+    "tenant-legacy",
+    "tenant-lookup-bad",
+    "tenant-selected",
+    "tenant-unselected",
+    "unknown",
+    "auth",
+    "uncoded401",
+    "uncoded403",
+    "project",
+    "flag",
+    "validation",
+    "no-session",
+    "redirect"
+  ],
+  "branches": {
+    "text": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "json": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "json",
+      "effects": []
+    },
+    "usage": {
+      "authority": "Hub",
+      "calls": [],
+      "output": "text",
+      "effects": []
+    },
+    "trace": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": [
+        "trace"
+      ]
+    },
+    "error-trace": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": [
+        "trace"
+      ]
+    },
+    "suppressed": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "late": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "typed": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "invalid": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "transport": {
+      "authority": "Hub",
+      "calls": [],
+      "output": "text",
+      "effects": []
+    },
+    "tenant": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "me"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "tenant-legacy": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "me"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "tenant-lookup-bad": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "me"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "tenant-selected": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "me"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "tenant-unselected": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "unknown": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "auth": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "uncoded401": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "uncoded403": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "project": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "flag": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "validation": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "no-session": {
+      "authority": "Hub",
+      "calls": [
+        "chunks",
+        "chunks",
+        "runners",
+        "questions",
+        "spend"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "redirect": {
+      "authority": "Hub",
+      "calls": [
+        "chunks"
+      ],
+      "output": "text",
+      "effects": []
+    }
+  }
+},
+  "tenant create": {"evidence": {"peer": ["POST /api/admin/tenants"]},"grammar": "c0b2d71b9dcd9fde619ed12c43ad9c6279066cb23575f761984757afb2b8f4ab", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "tenant delete": {"evidence": {"peer": ["DELETE /api/admin/tenants/sample"]},"grammar": "fe29b4d1f4e0194afafb9f02e1dacafc777fb57d437006172342722dd40aa205", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "tenant list": {"evidence": {"peer": ["GET /api/admin/tenants"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "tenant rename": {"evidence": {"peer": ["PATCH /api/admin/tenants/sample"]},"grammar": "25d6253b205319ec3e9504691333a390860e38a0e21a45f2bdd392deff624eff", "hidden": false, "aliases": [], "owner": "governance", "state": "implemented", "enabled": []},
+  "traces replay": {"evidence": {"peer": ["GET /api/traces/status"]},"grammar": "4aaecb9d0322bb323b4331985de81c52d0783d4c60c0c47626fe751055952f44", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "traces status": {"evidence": {"peer": ["GET /api/traces/status"]},"grammar": "db0eaf385c75c12f6a6ddf8365133db93eaebca647927ee6f9e3ea31947256ae", "hidden": false, "aliases": [], "owner": "diagnostics", "state": "implemented", "enabled": []},
+  "urgency create": {"evidence": {"peer": ["POST /api/urgencies"]},"grammar": "39ced0ee15b76d259fe295b55888ce82334325511d20ca115f90a73e15fe4ddb", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency edit": {"evidence": {"peer": ["PATCH /api/urgencies/sample"]},"grammar": "c99b1802a03e710edb5e9f5d4cc85145906c921f7a40b6cc59ba0006d6e904ea", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency enable": {"evidence": {"peer": ["POST /api/urgencies/sample/enable"]},"grammar": "b8b40502a3eea3bbe8ad5fb306ea229c43b799da86a1844a924134198192d6ec", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency get": {"evidence": {"peer": ["GET /api/urgencies/sample"], "launcher": ["GET /api/urgencies/sample 403 text"]},"grammar": "b8b40502a3eea3bbe8ad5fb306ea229c43b799da86a1844a924134198192d6ec", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency list": {"evidence": {"peer": ["GET /api/urgencies"]},"grammar": "87f7fe8b3ead5bb307258d1e68e21e5b19a583a8aff30d1df9a40980d4db5c5f", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency order": {"evidence": {"peer": ["PUT /api/urgencies/order"]},"grammar": "711173717687a810d7371dbae7426edc6bdad222dff1ccc09a2a87ee8d169c0c", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency position": {"evidence": {"peer": ["POST /api/urgencies/order/position"]},"grammar": "b0312f5f42e5607f7049702b21bd4b7f2b142b46cdd5bfe1e1eceb82a465922a", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "urgency retire": {"evidence": {"peer": ["POST /api/urgencies/sample/retire"]},"grammar": "c0a355f81d3ed560b77258f05e82ebd272219041b0e3f50966732c7ff8c3fc70", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []}
+}

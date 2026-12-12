@@ -1,0 +1,367 @@
+{
+  "add": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces"]},"grammar": "56eb3ae5884c53ba74e759db95840903e7fc5acdc405296e9245326b8a2e57f6", "hidden": false, "aliases": [], "owner": "membership", "state": "implemented", "enabled": []},
+  "analytics counts agent-types": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/counts/agent-types"]},"grammar": "b76acb08ec4ddfc70896f704300f4418123d1001e1d62f225464eb888c500a0b", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "analytics counts files": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/counts/files"]},"grammar": "04cf5d59fbef7ee5ccc42f5ca546df4fd6d778484bb6193d6db16f2ab3d98897", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "analytics counts nodes": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/counts/nodes"]},"grammar": "19410a4c463254e213b2b1315220f923b81ac57201af90462edbb8924e644124", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "analytics counts skills": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/counts/skills"]},"grammar": "b76acb08ec4ddfc70896f704300f4418123d1001e1d62f225464eb888c500a0b", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "analytics spend graphs": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/spend/graphs"]},"grammar": "19410a4c463254e213b2b1315220f923b81ac57201af90462edbb8924e644124", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "analytics spend nodes": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/analytics/spend/nodes"]},"grammar": "19410a4c463254e213b2b1315220f923b81ac57201af90462edbb8924e644124", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "artifact commit": {"evidence": {"peer": ["POST /runners/r1/api/leases/lease/git-commits"]},"grammar": "cf1e8e361358b3713fb0bf63bc9fda7aaab81e41b049806704206db6a9b9bdac", "hidden": false, "aliases": [], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "artifact create": {"evidence": {"peer": ["POST /runners/r1/api/leases/lease/attachments"]},"grammar": "15bc0b6567996a316c17ce30326548d8ab56184ef0fef9740eb5736e73bd31da", "hidden": false, "aliases": [], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "artifact get": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/artifacts/example"]},"grammar": "31f74770d939e7b02fd6648848b4ff533d94187ef6147fb5e627bf8a4cf2fd16", "hidden": false, "aliases": ["show", "read"], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "artifact list": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/artifacts"]},"grammar": "5ddfe882bff92289e018740eb33ec3ceb1326147b42cf402b82be8cfe98f6bf7", "hidden": false, "aliases": [], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "artifact staged": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/attachments"]},"grammar": "82ef8a326074ad27ccb9ca89b8ad721fe5b9da62ebf90f00a3f32c67027e0cb6", "hidden": false, "aliases": [], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "ask": {"evidence": {"peer": ["POST /runners/r1/api/leases/lease/asks"]},"grammar": "5a52e25a5ce77e4a617a126d67ffc069cfd0b63b5ce5cf1aa0ec57abff12a6bd", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "attach": {"evidence": {"peer": ["POST /runners/r1/api/leases/lease/attachments"]},"grammar": "0e80ad1512cc641574fb2c9398cf7665d81bdf35095c7f65981e9a532fd6f5cf", "hidden": true, "aliases": [], "owner": "artifacts", "state": "implemented", "enabled": []},
+  "chunk asks": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/asks"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "chunk history": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/history"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "chunk notes": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/notes"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "clear-floor": {"evidence": {"peer": ["GET /api/host/runners", "POST /runners/r1/api/runner/floor/clear"]},"grammar": "62813adfebb5bb80d9fe8bafcdbdd617836d35c85aa038abcd2d68b6e781fda0", "hidden": false, "aliases": [], "owner": "pause", "state": "implemented", "enabled": []},
+  "external-usage probe": {"grammar": "a4f3c9ccdaeabe4ad8b3825475b14b95ec797ef461f2a665d3908ff17e87b7d2", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "finding get": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/findings/sample"]},"grammar": "09167b8f8d4a7a8938a69fb5122a70560db646d9497207b4bfdaf4cb50802685", "hidden": false, "aliases": ["show", "read"], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "finding list": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/findings"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "garden findings": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/garden/findings"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "garden proposals": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/garden/proposals"]},"grammar": "86a202be95b1d080c2ea7332b40b276ca51bbb66bb1c0ddd940b743f67ec2b73", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "harness status": {"grammar": "f8220f72c2cef54d08ff74e3cb9099227619272ba2b487c1cc0900a0c996653e", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "heartbeat": {"evidence": {"peer": ["POST /runners/r1/api/heartbeat"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "host": {"grammar": "d49690381d4a707c5db8aa7469bfcb5009d9f960e4a526ad24276e4a17bddf75", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "ingest": {"grammar": "a96486df736fc73e917afa7741d4cd78d33205a0f33caf2ba6a1d2e5d02fceb6", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "init": {"grammar": "b3c0efbe9fac7e0c27761d8bd610cf119f5b6b1d645d865a2ed9c16ea8ccb9a6", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "migrate": {"grammar": "7fa150038100ce1227a70d549745d1d2e2180e16b7ba343bea50f0b0e6782262", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "opencode attend": {"grammar": "88d424031f84c227cdea6c55ef85207188aaba15627a3e749ac7de74d9f330bf", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "opencode compatibility": {"grammar": "b8ce0b07b710f1901b984a9bff70e89e14e0f5a8d128c2eeaa2d1a6f8a869051", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "opencode drive": {"grammar": "efcc3409febe854a5b72a837085258321f4d9eddfe36939fc071917ad4aa7066", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "pause": {"evidence": {"peer": ["GET /api/host/runners", "PATCH /runners/r1/api/runner"], "launcher": ["PATCH /api/runner 200 text"]},"grammar": "8b3c58588d79ccd371bdeaa79161333d773585660726c850845a52118aebb11e", "hidden": false, "aliases": [], "owner": "pause", "state": "implemented", "enabled": []},
+  "pm-items": {"evidence": {"peer": ["GET /runners/r1/api/chunks/sample/work-items"]},"grammar": "d936adcfdc528a2883aaf81a275483a78da45b35978ac5d71fd143935bb75e69", "hidden": true, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "prompt clear": {"evidence": {"peer": ["GET /api/host/workspaces"]},"grammar": "e909baa31dc9dac1de9c882c5af1a27d1f1f5ce6bbb74cee92a10d277c00e0b4", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "prompt diff": {"grammar": "f8ae873b3ccd18a388ec42864ec12058999055d5c78e9a14a1e0f99f4ce3715e", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "prompt get": {"grammar": "61baf447f330397a92c2b5fb19ae7de693d5b9d6c2e3d8bb9e0dd6efcf02e925", "hidden": false, "aliases": ["show", "read"], "owner": null, "state": "excluded", "enabled": []},
+  "prompt install": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces"]},"grammar": "28a1dc9d8ce9265b4d1673efa687c827001512b93a2b779effcfd77a39a6204c", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "prompt list": {"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "prompt status": {"grammar": "f8220f72c2cef54d08ff74e3cb9099227619272ba2b487c1cc0900a0c996653e", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "requeue": {"evidence": {"peer": ["GET /api/host/runners", "POST /runners/r1/api/chunks/sample/requeues"]},"grammar": "0f7105df4c7b1df708ef029dd9fc83cca9dc1d11876567570d7a71b8e05561fe", "hidden": false, "aliases": [], "owner": "recovery", "state": "implemented", "enabled": []},
+  "retire": {"evidence": {"peer": ["GET /api/health", "GET /api/host/runners", "POST /api/host/runners/r1/retire"]},"grammar": "b724eae708bd3cdd03496741585654869ebe91d81a052684f013ee6ecb006248", "hidden": false, "aliases": [], "owner": "membership", "state": "implemented", "enabled": []},
+  "scope list": {"evidence": {"peer": ["GET /runners/r1/api/leases/lease/scopes"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "worker-evidence", "state": "implemented", "enabled": []},
+  "selftest": {"evidence": {"peer": ["GET /api/host/runners", "POST /runners/r1/api/selftests"]},"grammar": "ac2766e3530dcc68804c5d99cc5ea5214df58d11c695a5186611d5d395d66eb6", "hidden": false, "aliases": [], "owner": "status", "state": "implemented", "enabled": []},
+  "session-end": {"evidence": {"peer": ["POST /runners/r1/api/leases/lease/session-end"]},"grammar": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "settings apply": {"evidence": {"peer": ["POST /api/host/settings/apply"]},"grammar": "1056518fbcf4070a67ec8c42751c2f0c704266a6b335993d5710bce860859591", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings changes": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/settings/changes"]},"grammar": "12e08c0eedecef46beced370b2d37bf8ad1866104749165cf5e90503e2652600", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings export": {"evidence": {"peer": ["GET /api/host/settings/export"]},"grammar": "c845c6ce1be9ae948dbeac6b4b96d3078c90cada21b91a931b8772bd9246ce1a", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings get": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/settings"], "launcher": ["GET /api/settings 403 text"]},"grammar": "4aee106d69344eb6f92b98be5c6f04bf7bf23f73fff27358b2ec2ea21f637355", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings set": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/settings"]},"grammar": "f9f2bc8f1a12568873b904bb8ba26f2da06a2fa552e9a24e607247fa4e06d215", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "settings unset": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/settings"]},"grammar": "908f1e517decf45d4803b6609b349d388aaa7d96661ace135f20dc731688e8d3", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "start": {"evidence": {"peer": ["GET /api/host/runners", "PATCH /runners/r1/api/runner"]},
+  "grammar": "8b3c58588d79ccd371bdeaa79161333d773585660726c850845a52118aebb11e",
+  "hidden": false,
+  "aliases": [],
+  "owner": "pause",
+  "state": "implemented",
+  "enabled": [],
+  "options": [
+    "--by",
+    "--dir",
+    "--runner-url",
+    "--runner"
+  ],
+  "cases": [
+    "start",
+    "usage",
+    "conflict",
+    "socket",
+    "dir-env",
+    "url-explicit",
+    "actor",
+    "by-id",
+    "hub-pause",
+    "null-id",
+    "empty",
+    "multiple",
+    "ambiguous",
+    "missing",
+    "starting",
+    "halted",
+    "discover-invalid",
+    "discover-typed",
+    "invalid",
+    "typed",
+    "refusal",
+    "lost",
+    "trace",
+    "error-trace",
+    "suppressed",
+    "transport"
+  ],
+  "branches": {
+    "start": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "usage": {
+      "authority": "SelectedRunner",
+      "calls": [],
+      "output": "text",
+      "effects": []
+    },
+    "conflict": {
+      "authority": "SelectedRunner",
+      "calls": [],
+      "output": "text",
+      "effects": []
+    },
+    "socket": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "dir-env": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "url-explicit": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "actor": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "by-id": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "hub-pause": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "null-id": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "empty": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "multiple": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "ambiguous": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "missing": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "starting": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "halted": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "discover-invalid": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "discover-typed": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "invalid": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "typed": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "refusal": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": []
+    },
+    "lost": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "trace": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "trace",
+        "local-resume"
+      ]
+    },
+    "error-trace": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "trace"
+      ]
+    },
+    "suppressed": {
+      "authority": "SelectedRunner",
+      "calls": [
+        "discover",
+        "resume"
+      ],
+      "output": "text",
+      "effects": [
+        "local-resume"
+      ]
+    },
+    "transport": {
+      "authority": "SelectedRunner",
+      "calls": [],
+      "output": "text",
+      "effects": []
+    }
+  }
+},
+  "status": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/runner"], "launcher": ["GET /api/runner 403 text"]},"grammar": "f0cef23fbb57b6cc0ec8c6aa25bba5d1456df1a3871d26397b07188d72312c79", "hidden": false, "aliases": [], "owner": "status", "state": "implemented", "enabled": []},
+  "store reset": {"grammar": "a825ff9444463e5d7198aa2ffd904b7436dfacd4510ba1a4347eaffe03746b82", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "subscription create": {"evidence": {"peer": ["GET /api/health", "POST /api/host/subscriptions"]},"grammar": "48e213804289da48a3b781d3a8546e43aa8e19f2d74882bdb217d0e6700c1d0c", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "subscription edit": {"evidence": {"peer": ["GET /api/health", "GET /api/host/subscriptions/sample"]},"grammar": "770622f7a88225b2e89a7a55a6c69cccfb50afd1eb81131d8a44ee48289d1aa2", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "subscription enable": {"evidence": {"peer": ["GET /api/health", "GET /api/host/subscriptions/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "subscription get": {"evidence": {"peer": ["GET /api/health", "GET /api/host/subscriptions/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "subscription list": {"evidence": {"peer": ["GET /api/health", "GET /api/host/subscriptions"]},"grammar": "9606945efcbb52a1dbbbc727cc42156bde62491feb97163516c902afe0687305", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "subscription retire": {"evidence": {"peer": ["GET /api/health", "GET /api/host/subscriptions/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "takeover": {"evidence": {"peer": ["GET /api/host/runners", "POST /runners/r1/api/chunks/sample/takeovers"]},"grammar": "ea2a12f848db8fc95ee6218deb9dc7232b55e623d2ebbb99fdb4856c81375ccf", "hidden": false, "aliases": [], "owner": "recovery", "state": "implemented", "enabled": []},
+  "tick": {"evidence": {"peer": ["GET /api/health", "GET /api/host/runners", "POST /runners/r1/api/ticks"]},"grammar": "ec1c7a1c6aeaead12ed31281e5d43c16225beeec5845c87aabfd49a15a939d66", "hidden": false, "aliases": [], "owner": "status", "state": "implemented", "enabled": []},
+  "token set": {"evidence": {"peer": ["GET /api/health", "GET /api/host/runners", "PUT /api/host/runners/r1/token"]},"grammar": "a6d31e21ee316e03722c8bd3f2c75cbdfc8b131d034f84b1b36000e0a252f51b", "hidden": false, "aliases": [], "owner": "membership", "state": "implemented", "enabled": []},
+  "traces replay": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/traces/status"]},"grammar": "d6f97e89376789d5b36b1545a47fe913dba684cf0b84002d114c27768730bbac", "hidden": false, "aliases": [], "owner": "recovery", "state": "implemented", "enabled": []},
+  "traces status": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/traces/status"]},"grammar": "f0cef23fbb57b6cc0ec8c6aa25bba5d1456df1a3871d26397b07188d72312c79", "hidden": false, "aliases": [], "owner": "recovery", "state": "implemented", "enabled": []},
+  "transcript backfill": {"grammar": "7bf30db2d4f0524d6c2658d21a91df8bc57f678756ca7d2ae7e7f5a155066635", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "transcript get": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/chunks/sample/transcripts/sample"], "launcher": ["GET /api/chunks/sample/transcripts/seg 403 text"]},"grammar": "2a599dada0aea4a02ada313fa7e7896d483c12981f67789f1d76cfa5cab5c382", "hidden": false, "aliases": ["show", "read"], "owner": "recovery", "state": "implemented", "enabled": []},
+  "transcript list": {"evidence": {"peer": ["GET /api/host/runners", "GET /runners/r1/api/chunks/sample/transcripts"], "launcher": ["GET /api/chunks/sample/transcripts 403 text"]},"grammar": "a9a5a9c93d8e60e3d59f7e94b76c7227448476404091bfac2d6421e0bb1e3a41", "hidden": false, "aliases": [], "owner": "recovery", "state": "implemented", "enabled": []},
+  "transcript reship": {"grammar": "ff3feade0c3caa89850650dce1a746e8b27ee7de469d3343e51559fe09900b3e", "hidden": false, "aliases": [], "owner": null, "state": "excluded", "enabled": []},
+  "work-items": {"evidence": {"peer": ["GET /runners/r1/api/chunks/sample/work-items"]},"grammar": "d936adcfdc528a2883aaf81a275483a78da45b35978ac5d71fd143935bb75e69", "hidden": false, "aliases": [], "owner": "leases", "state": "implemented", "enabled": []},
+  "workspace create": {"evidence": {"peer": ["GET /api/health", "POST /api/host/workspaces"]},"grammar": "48e213804289da48a3b781d3a8546e43aa8e19f2d74882bdb217d0e6700c1d0c", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "workspace edit": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces/sample"]},"grammar": "770622f7a88225b2e89a7a55a6c69cccfb50afd1eb81131d8a44ee48289d1aa2", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "workspace enable": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "workspace get": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": ["show", "read"], "owner": "settings", "state": "implemented", "enabled": []},
+  "workspace list": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces"]},"grammar": "9606945efcbb52a1dbbbc727cc42156bde62491feb97163516c902afe0687305", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []},
+  "workspace retire": {"evidence": {"peer": ["GET /api/health", "GET /api/host/workspaces/sample"]},"grammar": "950183a896c9c935733e49e325ba053c75e7557dd37ea80d8ab131abccb3a32b", "hidden": false, "aliases": [], "owner": "settings", "state": "implemented", "enabled": []}
+}

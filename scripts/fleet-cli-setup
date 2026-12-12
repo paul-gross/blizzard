@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Prepare the same pinned launcher and locked clients for CI and lazy Playwright workers."""
+
+import fcntl
+import os
+import shutil
+import subprocess
+import tomllib
+from pathlib import Path
+
+PIN = "0f2ac79ccc1529e3061c30973ede10e1eb7f5650"
+os.chdir(Path(__file__).resolve().parents[1])
+root = Path("target/fleet").resolve()
+root.mkdir(parents=True, exist_ok=True)
+with (root / "setup.lock").open("w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    src = root / PIN
+    if not src.exists():
+        repo = os.getenv("WINTER_SOURCE") or root / "source"
+        if not os.getenv("WINTER_SOURCE"):
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            subprocess.run(
+                ["git", "-C", repo, "fetch", "--depth=1", "https://github.com/c5xlabs/winter.git", PIN], check=True
+            )
+        temp = root / "unpack"
+        shutil.rmtree(temp, ignore_errors=True)
+        temp.mkdir()
+        archive = subprocess.check_output(["git", "-C", repo, "archive", PIN])
+        subprocess.run(["tar", "-x", "-C", temp], input=archive, check=True)
+        temp.rename(src)
+    subprocess.run(
+        [
+            "cargo",
+            "build",
+            "--locked",
+            "--manifest-path",
+            src / "Cargo.toml",
+            "-p",
+            "winter",
+            "--target-dir",
+            root / "launcher",
+        ],
+        check=True,
+    )
+    subprocess.run(["cargo", "build", "--locked", "--workspace", "--target-dir", "target"], check=True)
+    print(tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"])
