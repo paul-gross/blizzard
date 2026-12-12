@@ -344,21 +344,28 @@ def test_downgrade_fills_all_rows_in_bounded_pages(migrated_hub: MigratedHub) ->
     insert(engine, "work_sources", [_source(f"source{i}", _APP[0], _APP[1]) for i in range(count)])
     runner.upgrade(_REVISION)
     updates: list[str] = []
+    batch_sizes: dict[str, list[int]] = {"repositories": [], "work_sources": []}
 
     def record(
-        conn: object, cursor: object, statement: str, parameters: object, context: object, executemany: bool
+        conn: object, cursor: Any, statement: str, parameters: object, context: object, executemany: bool
     ) -> None:
         lowered = statement.lower()
-        if lowered.startswith("update repositories ") or lowered.startswith("update work_sources "):
-            updates.append(lowered)
+        for table in batch_sizes:
+            if lowered.startswith(f"update {table} "):
+                updates.append(lowered)
+                batch_sizes[table].append(cursor.rowcount)
 
-    event.listen(sa.engine.Engine, "before_cursor_execute", record)
+    event.listen(sa.engine.Engine, "after_cursor_execute", record)
     try:
         runner.downgrade(_PARENT)
     finally:
-        event.remove(sa.engine.Engine, "before_cursor_execute", record)
+        event.remove(sa.engine.Engine, "after_cursor_execute", record)
     assert sum(sql.startswith("update repositories ") for sql in updates) == 2
     assert sum(sql.startswith("update work_sources ") for sql in updates) == 2
+    for sizes in batch_sizes.values():
+        assert all(size <= _MODULE._BATCH_ROWS for size in sizes)
+        assert sum(sizes) == count
+        assert sizes == [_MODULE._BATCH_ROWS, 1]
     assert query(engine, "SELECT secret_name FROM repositories ORDER BY repository_id") == [(_TOKEN[1],)] * count
     assert query(engine, "SELECT secret_name FROM work_sources ORDER BY work_source_id") == [(_APP[1],)] * count
 

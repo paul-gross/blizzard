@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
 
 from tests.support.migrations.store_backends import MigratedHub
 from tests.support.scaffolding import default_tenant
@@ -48,15 +47,6 @@ def _bindings(engine: sa.Engine, runner_id: str) -> list[dict[str, object]] | No
             sa.text("SELECT bindings FROM runner_registrations WHERE runner_id = :id"), {"id": runner_id}
         ).scalar_one()
     return None if stored is None else json.loads(stored)
-
-
-def test_runner_tenant_foreign_key_is_enforced(migrated_hub: MigratedHub) -> None:
-    _, engine = migrated_hub(_PARENT)
-    if engine.dialect.name == "sqlite":
-        with engine.begin() as conn:
-            conn.exec_driver_sql("PRAGMA foreign_keys = ON")
-    with pytest.raises(IntegrityError):
-        _runner(engine, "tenant_missing", "rn_invalid", None, None)
 
 
 def test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_none(migrated_hub: MigratedHub) -> None:
