@@ -891,7 +891,7 @@ def test_duplicate_only_replacement_keeps_release_intent_after_restart(tmp_path:
         route_runner_id=hub.default_runner_id,
         route_id="new-route",
         route_workspace_id="ws1",
-        route_environment_ids=["old", "old"],
+        route_environment_ids=["old"],
         latest_epoch=3,
     )
     provider = FakeProvider({"old": "/old"})

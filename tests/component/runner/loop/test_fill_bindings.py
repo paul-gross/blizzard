@@ -421,23 +421,31 @@ def test_interrupted_duplicate_only_route_is_not_adopted_after_restart(tmp_path:
         route_runner_id=FIXTURE_RUNNER_ID,
         route_id="route_a",
         route_workspace_id="ws_a",
-        route_environment_ids=["a1", "a1"],
-        environments_wanted=2,
+        route_environment_ids=["a1"],
+        environments_wanted=1,
         latest_epoch=2,
     )
+    hub.envelopes["ch_a"] = make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES)
     reopened = make_store(f"sqlite:///{path}")
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = _ctx(reopened, hub, _bindings(), harness=harness)
     Fill(ctx).run()
+    assert harness.spawns == []
     assert reopened.list_active_leases() == []
     assert len(reopened.bindings_for_chunk("ch_a")) == 2
-    assert harness.spawns == []
 
 
 @pytest.mark.parametrize("path", ["apply", "retry", "restart", "wake"])
 def test_duplicate_only_route_blocks_continued_launch(tmp_path: Path, path: str) -> None:
     store = _store(tmp_path)
     _hold_open_lease(store, "ch_a", workspace_id="ws_a", project_id="pr_a")
+    store.record_spawn(
+        "lease_ch_a",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
     store.record_binding(
         chunk_id="ch_a",
         environment_id="a1",
@@ -453,15 +461,17 @@ def test_duplicate_only_route_blocks_continued_launch(tmp_path: Path, path: str)
         route_runner_id=FIXTURE_RUNNER_ID,
         route_id="route_a",
         route_workspace_id="ws_a",
-        route_environment_ids=["a1", "a1"],
-        environments_wanted=2,
+        route_environment_ids=["a1"],
+        environments_wanted=1,
         latest_epoch=1,
     )
+    hub.envelopes["ch_a"] = make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = _ctx(store, hub, _bindings(), harness=harness)
     lease = store.latest_lease_for_chunk("ch_a")
     assert lease is not None
     bindings = store.bindings_for_chunk("ch_a")
+    wake_result = None
     if path == "apply":
         HeldChunk(ctx, "ch_a").apply(
             ApplyOutcome.NEXT, make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES), bindings
@@ -471,11 +481,13 @@ def test_duplicate_only_route_blocks_continued_launch(tmp_path: Path, path: str)
     elif path == "restart":
         Attempt(ctx, lease).reenter()
     else:
-        assert DormantSession(ctx, lease)._wake("resume", bindings, harness=harness) is None  # pyright: ignore[reportPrivateUsage]
+        wake_result = DormantSession(ctx, lease)._wake("resume", bindings, harness=harness)  # pyright: ignore[reportPrivateUsage]
+    assert harness.spawns == [] and harness.resumed_identity == []
+    if path == "wake":
+        assert wake_result is None
     latest = store.latest_lease_for_chunk("ch_a")
     assert latest is not None and latest.lease_id == lease.lease_id
     assert len(store.bindings_for_chunk("ch_a")) == 2
-    assert harness.spawns == [] and harness.resumed_identity == []
 
 
 def test_incomplete_binding_cleanup_waits_for_workspace_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

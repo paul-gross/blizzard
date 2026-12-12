@@ -46,10 +46,10 @@ def test_disjoint_requires_proof(view: ChunkState, bindings: list[EnvBinding], e
     assert route_is_disjoint(view, bindings) is expected
 
 
-def test_interrupted_adopt_recovers_duplicate_route() -> None:
-    view = replace(_VIEW, route_runner_id="r", route_environment_ids=["a", "b", "b"])
+def test_interrupted_adopt_recovers_duplicate_local_binding() -> None:
+    view = replace(_VIEW, route_runner_id="r")
     assert (
-        interrupted_claim_move(view, runner_id="r", requeued=False, braked=False, bindings=[_A, _B])
+        interrupted_claim_move(view, runner_id="r", requeued=False, braked=False, bindings=[_A, _B, _B])
         is InterruptedClaimMove.RECOVER_MISMATCH
     )
 
