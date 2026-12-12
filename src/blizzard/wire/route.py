@@ -78,19 +78,6 @@ class RouteClaimDependencyDenial(BaseModel):
     detail: str = "chunk depends on an unmet prerequisite"
 
 
-class RouteClaimIncompatibleDenial(BaseModel):
-    """The 409 body: the claiming runner's stored capabilities can no longer run every
-    statically reachable runner-owned lineage from the chunk's current node
-    — refused outright, not a race loss. Distinguished by its own
-    ``incompatible_runner_id`` field. ``reason`` says what the runner lacks: the capabilities, or the chunk's
-    project among those it serves — then ``detail`` names the project."""
-
-    chunk_id: str
-    incompatible_runner_id: str
-    detail: str = "runner capabilities no longer satisfy the chunk's reachable lineage"
-    reason: Annotated[ClaimDenialReason | Unrecognized, OPEN] = ClaimDenialReason.CAPABILITY
-
-
 class RouteClaimPausedDenial(BaseModel):
     """The 403 body: the claiming runner itself is refused — paused at the hub registry,
     retired, or not registered there at all — and ``detail`` names which.

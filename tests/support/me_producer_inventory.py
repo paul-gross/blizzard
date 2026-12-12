@@ -13,7 +13,7 @@ REVIEWED = {
         ),
         (
             "blizzard.hub.api.problem_rendering.problem_response",
-            "JSONResponse(content=content, status_code=_http_status(content, status_code), headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
+            "JSONResponse(content=content, status_code=problem.status, headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
         ),
     },
 }
