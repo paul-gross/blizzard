@@ -294,7 +294,7 @@ def test_export_falls_back_only_when_the_full_route_is_missing(
     assert (result.exit_code == 0) is falls_back
     assert ("/api/config/export" in calls) is falls_back
     if falls_back:
-        assert json.loads(result.stdout)["version"] == 2
+        assert json.loads(result.stdout)["version"] == 3
     else:
         assert "refusal" in result.output
 

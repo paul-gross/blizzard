@@ -178,11 +178,10 @@ class MigrationRunner:
     def refuse_below_floor(self, *, store: str, current: str | None = None) -> None:
         """Refuse only revisions the baseline absorbed, before any store write."""
         current = current if current is not None else self.current_revision()
-        if current is None or self.knows_revision(current):
-            return
         floor, absorbed = self._base_metadata()
-        if current in absorbed and floor is not None:
-            raise StoreBelowFloorError(store=store, current=current, floor=floor)
+        for revision in (current or "").split(", "):
+            if revision in absorbed and floor is not None and not self.knows_revision(revision):
+                raise StoreBelowFloorError(store=store, current=revision, floor=floor)
 
     def knows_revision(self, revision: str) -> bool:
         """Whether the code's tree holds ``revision`` — ``False`` for a store a newer build migrated."""
@@ -196,7 +195,7 @@ class MigrationRunner:
         if revision is None:
             return False
         script = ScriptDirectory.from_config(self._config())
-        return floor in {step.revision for step in script.iterate_revisions(revision, "base")}
+        return floor in {step.revision for step in script.iterate_revisions(tuple(revision.split(", ")), "base")}
 
     def current_revision(self) -> str | None:
         """The revision applied to the store, or ``None`` if unmigrated."""
@@ -205,7 +204,7 @@ class MigrationRunner:
         engine = create_engine(self.url, future=True)
         try:
             with engine.connect() as conn:
-                return MigrationContext.configure(conn).get_current_revision()
+                return format_revisions(MigrationContext.configure(conn).get_current_heads())
         finally:
             engine.dispose()
 
@@ -220,6 +219,11 @@ class MigrationRunner:
         if current != expected:
             self.refuse_below_floor(store=f"{store} ({self._store_label()})", current=current)
             raise RevisionMismatchError(store=store, current=current, expected=expected, remedy=remedy)
+
+
+def format_revisions(revisions: tuple[str, ...]) -> str | None:
+    """Represent applied heads deterministically while retaining the single-revision interface."""
+    return ", ".join(sorted(revisions)) or None
 
 
 def migration_clock() -> IClock:

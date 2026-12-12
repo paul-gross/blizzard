@@ -50,13 +50,14 @@ def test_migrate_revision_queries_need_no_runtime_directory(daemon: str, tree: P
     expected = MigrationRunner(tree, "sqlite:////dev/null").script_head()
     assert expected is not None
     parent = ScriptDirectory(str(tree)).get_revision(expected)
-    assert parent is not None and isinstance(parent.down_revision, str)
+    assert parent is not None and parent.down_revision is not None
+    parents = (parent.down_revision,) if isinstance(parent.down_revision, str) else parent.down_revision
     prefix = [daemon, "migrate", "--dir", str(missing)]
 
     head = cli.invoke(blizzard, [*prefix, "--head"])
     assert head.exit_code == 0, head.output
     assert head.stdout == f"{expected}\n"
-    for revision in (expected, parent.down_revision):
+    for revision in (expected, *parents):
         known = cli.invoke(blizzard, [*prefix, "--knows", revision])
         assert known.exit_code == 0, known.output
         assert known.stdout == ""
