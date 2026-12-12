@@ -13,7 +13,15 @@ import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.answer import peer_address, redact_credentials
-from blizzard.cli.collaborators import CliCollaborators, Client, ClientFactory, ConnectError, HTTPError, Response
+from blizzard.cli.collaborators import (
+    CliCollaborators,
+    Client,
+    ClientFactory,
+    ConnectError,
+    HTTPError,
+    InvalidURL,
+    Response,
+)
 from blizzard.cli.operator_trace import ITraceHeaders, OperatorTrace
 from blizzard.cli.param_rank import ParamSource
 from blizzard.cli.refusal import refusal_of
@@ -93,9 +101,13 @@ class RunnerDaemon:
                 "--dir and --runner-url are mutually exclusive: --dir names the socket, --runner-url TCP"
             )
         if runner_url is not None and url_source is not None and (directory is None or url_source > dir_source):
-            client = door.client_factory(
-                base_url=runner_url, timeout=LOCAL_CLIENT_TIMEOUT, headers=door.trace.headers()
-            )
+            try:
+                client = door.client_factory(
+                    base_url=runner_url, timeout=LOCAL_CLIENT_TIMEOUT, headers=door.trace.headers()
+                )
+            except InvalidURL:
+                # Neither the URL nor the parse error is shown: an unparseable URL has no userinfo to cut out reliably.
+                raise click.ClickException(f"{verb}: the runner URL is not a valid URL") from None
             return cls(verb, client, _printable(runner_url), runner)
 
         if directory is None:
