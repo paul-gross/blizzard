@@ -69,12 +69,6 @@ def _title(note: Note, tag: str, prose: str) -> str:
     return f"[{sentence}]({UPGRADE_DOC_URL.format(tag=tag, anchor=guide)})" if isinstance(guide, str) else sentence
 
 
-def _break_entry(named: NamedBreak, tag: str) -> str:
-    entry = named.entry
-    title = _title(named.note, tag, split(named.note)[0])
-    return f"### {title}\n\nBreaks {entry.where} ({entry.surface}) in {entry.release}."
-
-
 def _collapsed(title: str, count: int, tag: str) -> str:
     version = tag.removeprefix("v").split("-", 1)[0]
     entries = "entry" if count == 1 else "entries"
@@ -98,6 +92,10 @@ def render(
     the release's notes until the text fits; :class:`BodyTooLong` when it does not fit even then."""
     grouped: dict[str, list[str]] = {}
     upgrades: list[str] = []
+    by_note: dict[str, list[str]] = {}
+    for named in breaks:
+        entry = named.entry
+        by_note.setdefault(named.note.id, []).append(f"- {entry.where} ({entry.surface}) in {entry.release}")
     for note in sorted(notes, key=lambda n: n.id):
         prose, upgrade = split(note)
         versions = also_in.get(note.id, ())
@@ -105,9 +103,12 @@ def render(
         line = (schedule or {}).get(note.id, note.fields.get("removes-in"))
         trailer = f"Removal planned for {line}." if note.fields["kind"] == Kind.DEPRECATED else ""
         grouped.setdefault(_section_of(note), []).append(_item(prose, marker, trailer))
-        if upgrade:
-            upgrades.append(_upgrade_entry(note, tag, prose, upgrade))
-    upgrades.extend(_break_entry(named, tag) for named in breaks)
+        recorded = by_note.get(note.id, [])
+        if upgrade or recorded:
+            details = "\n\n".join(
+                part for part in (upgrade, "Recorded breaks:\n" + "\n".join(recorded) if recorded else "") if part
+            )
+            upgrades.append(_upgrade_entry(note, tag, prose, details))
     order = ("Breaking changes", "Deprecated", *(title for _, title in _KIND_SECTIONS))
 
     def compose(collapsed: Sequence[str]) -> str:
