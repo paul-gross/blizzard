@@ -8,6 +8,7 @@ Identity resolves through one `Depends(require(...))` now, not a second manual r
 from __future__ import annotations
 
 import inspect
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -17,6 +18,7 @@ from typing import Any
 import pytest
 
 from blizzard.auth_core import Role
+from blizzard.foundation.hub_event_types import HubEventType
 from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
@@ -36,6 +38,7 @@ from tests.support.registry_overrides import owned_ref
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
+    emitted_events,
     ingest,
     report_lease,
     seed_session,
@@ -292,6 +295,99 @@ def test_a_migrating_completion_loads_no_graph_twice_and_re_reads_the_record_onc
     loaded = [graph_id for graph_id, _transaction in reads.graphs]
     assert len(loaded) == len(set(loaded)) == 2
     assert (reads.named_graphs, reads.graph_batches) == ([], [])
+
+
+@pytest.mark.parametrize("history_size", [2, 5])
+def test_completion_batches_uncached_historical_graphs_and_enriches_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, history_size: int
+) -> None:
+    hub = build_hub(tmp_path)
+    graph_ids: list[str] = []
+    for i in range(history_size + 1):
+        name = "default-delivery" if i == 0 else f"history-{i}"
+        target = f"history-{i + 1}" if i < history_size else name
+        definition = f"""
+name: {name}
+entry: build
+nodes:
+  build:
+    executor: runner
+    prompt: Build.
+    judgement:
+      prompt: Assess.
+      choices:
+        repeat:
+          description: Advance.
+          to: stage-{i}
+        pass:
+          description: Review.
+          to: review
+  stage-{i}:
+    executor: runner
+    prompt: Migrate.
+    judgement:
+      prompt: Assess.
+      choices:
+        migrate:
+          description: Migrate.
+          to: graph:{target}
+  review:
+    executor: runner
+    prompt: Review.
+    judgement:
+      prompt: Assess.
+      choices:
+        pass:
+          description: Done.
+          to: done
+"""
+        minted = hub.client.post("/api/graphs", json={"definition_yaml": definition})
+        assert minted.status_code == 201, minted.text
+        graph_ids.append(minted.json()["graph_id"])
+
+    chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
+
+    def complete(choice: str, epoch: int, node_id: str) -> Any:
+        return hub.client.post(
+            f"/api/fleet/chunks/{chunk_id}/completions",
+            json={"choice": choice, "epoch": epoch, "runner_id": "r1", "from_node_id": node_id, "artifacts": []},
+        )
+
+    for i in range(history_size + 1):
+        claim = hub.client.post(
+            "/api/fleet/routes",
+            json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e"]},
+        )
+        assert claim.status_code == 201, claim.text
+        node_id = claim.json()["envelope"]["node"]["node_id"]
+        report_lease(hub, chunk_id, epoch=i + 1, seq=i + 1)
+
+        if i < history_size:
+            repeated = complete("repeat", i + 1, node_id)
+            assert repeated.status_code == 200 and repeated.json()["outcome"] == "next", repeated.text
+            node_id = repeated.json()["next_envelope"]["node"]["node_id"]
+            migrated = complete("migrate", i + 1, node_id)
+            assert migrated.status_code == 200 and migrated.json()["outcome"] == "migrated", migrated.text
+        else:
+            events = emitted_events(hub)
+            before = int(events[-1]["id"]) if events else 0
+            singles = _record_calls(monkeypatch, GraphStore, "get")
+            batches = _record_calls(monkeypatch, GraphStore, "get_many")
+            completed = complete("pass", i + 1, node_id)
+            assert completed.status_code == 200 and completed.json()["outcome"] == "next", completed.text
+            assert [key for key, _ in singles] == [graph_ids[-1]]
+            assert len(batches) == 1
+            assert set(batches[0][0]) == set(graph_ids[:-1])
+            frames = [
+                json.loads(event["data"])
+                for event in emitted_events(hub, since=before)
+                if event["event"] == HubEventType.CHUNK_CHANGED
+            ]
+            frame = next(frame for frame in frames if frame.get("cause") == "node-completed")
+            assert frame["chunk_id"] == chunk_id
+            assert frame["graph_id"] == graph_ids[-1]
+            assert frame["transition_from"] == "build"
+            assert frame["transition_to"] == "review"
 
 
 # --- identity resolves once per request, under auth.mode = "oauth" -----------------
