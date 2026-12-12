@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Generator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
 import pytest
 
@@ -66,6 +67,21 @@ class MigrationCensus:
         self.passed: set[str] = set()
         self.deselected: list[str] = []
         self.collection_problems: list[str] = []
+        self.worker_inventories: dict[str, tuple[list[Case], list[str]]] = {}
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_testnodedown(self, node: Any, error: object) -> None:
+        worker = node.gateway.id
+        output = getattr(node, "workeroutput", {})
+        inventory = output.get("migration_census")
+        if error or inventory is None:
+            self.collection_problems.append(f"worker {worker} did not finish census: {error}")
+            return
+        cases = [
+            Case(case["nodeid"], tuple(case["key"]), case["backend"], case["category"], case["reason"])
+            for case in inventory["cases"]
+        ]
+        self.worker_inventories[worker] = (cases, inventory["problems"])
 
     def pytest_deselected(self, items: list[pytest.Item]) -> None:
         self.deselected.extend(item.nodeid for item in items)
@@ -84,8 +100,15 @@ class MigrationCensus:
                 continue
             callspec = getattr(item, "callspec", None)
             params: dict[str, object] = callspec.params if callspec else {}
-            indices: dict[str, int] = callspec.indices if callspec else {}
-            key = (item.nodeid.split("[", 1)[0], *(sorted((k, v) for k, v in indices.items() if k != "store_backend")))
+            ids = tuple(callspec._idlist) if callspec else ()
+            if "store_backend" in params:
+                # The backend plugin parametrizes first, in its own parametrization call.
+                # Direct argument indices are renumbered over the Cartesian product by pytest.
+                if next(iter(params)) != "store_backend" or not ids or ids[0] != str(params["store_backend"]):
+                    self.collection_problems.append(f"cannot identify backend ID: {item.nodeid}")
+                else:
+                    ids = ids[1:]
+            key = (item.nodeid.split("[", 1)[0], *ids)
             neutral = item.get_closest_marker("migration_no_store")
             only = item.get_closest_marker("migration_backend_only")
             category = (
@@ -118,6 +141,20 @@ class MigrationCensus:
             self.passed.discard(report.nodeid)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
+        workeroutput = getattr(session.config, "workeroutput", None)
+        if workeroutput is not None:
+            workeroutput["migration_census"] = {
+                "cases": [asdict(case) for case in self.cases],
+                "problems": self.collection_problems,
+            }
+            return
+        if self.worker_inventories:
+            inventories = list(self.worker_inventories.items())
+            _, (self.cases, worker_problems) = inventories[0]
+            self.collection_problems.extend(worker_problems)
+            for worker, inventory in inventories[1:]:
+                if inventory != (self.cases, worker_problems):
+                    self.collection_problems.append(f"worker {worker} census inventory differs")
         problems = self.collection_problems + gaps(self.cases, self.passed)
         terminal = session.config.pluginmanager.get_plugin("terminalreporter")
         if terminal:

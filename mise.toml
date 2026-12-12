@@ -33,7 +33,7 @@ description = "Run every case that takes its store from the backend-selecting fi
 run = """
 export BLIZZARD_TEST_STORE_BACKEND=both BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1
 status=0
-uv run --extra postgres pytest --migration-census src/blizzard/hub/store/migrations/tests src/blizzard/runner/store/migrations/tests || status=1
+uv run --extra postgres pytest -n auto --migration-census src/blizzard/hub/store/migrations/tests src/blizzard/runner/store/migrations/tests || status=1
 uv run --extra postgres pytest -n auto -m store_backends || status=1
 exit "$status"
 """

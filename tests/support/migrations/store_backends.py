@@ -193,8 +193,6 @@ def pytest_configure(config: pytest.Config) -> None:
     if config.getoption("--migration-census"):
         from tests.support.migrations.census import ROOTS
 
-        if config.getoption("numprocesses", default=0) not in (None, 0, "0"):
-            raise pytest.UsageError("migration census requires serial execution; do not use xdist")
         if (
             config.option.keyword
             or config.option.markexpr
