@@ -70,8 +70,6 @@ def _code(response: httpx2.Response) -> tuple[int, str]:
     problem = response.json()
     if problem.get("type") == "urn:blizzard:problem:config-field-invalid":
         return response.status_code, cast(str, problem["errors"][0]["type"])
-    if isinstance(problem["detail"], list):
-        return response.status_code, cast(str, problem["detail"][0]["type"])
     return response.status_code, cast(str, problem["type"]).removeprefix("urn:blizzard:problem:")
 
 
@@ -213,7 +211,7 @@ def test_a_create_naming_a_secret_field_is_refused_as_moved_to_the_credential(
 
     refused = hub.client.post(path, json=body)
 
-    assert (_code(refused), refused.json()["detail"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
+    assert (_code(refused), refused.json()["errors"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
     assert hub.client.get(path).status_code == 200
     assert hub.client.get(f"{path}/{body['slug']}").status_code == 404
 
@@ -236,7 +234,7 @@ def test_an_edit_naming_a_secret_field_is_refused_as_moved_to_the_credential(
 
     refused = hub.client.patch(record, json={field: "third-token"})
 
-    assert (_code(refused), refused.json()["detail"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
+    assert (_code(refused), refused.json()["errors"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
     after = hub.client.get(record).json()
     assert (after["revision"], after["credential_slug"], after["warnings"]) == (
         created.json()["revision"],
