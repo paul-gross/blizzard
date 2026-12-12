@@ -1,5 +1,7 @@
 # Forges
 
+See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
+
 A forge is the server that hosts a tenant's repositories and work items, such as github.com or a GitHub Enterprise host.
 A hub holds each one as a stored record, managed with `blizzard hub forge`. A forge holds no credential: every
 [repository](./repositories.md) and [work source](./work-sources.md) names the forge it lives on and a

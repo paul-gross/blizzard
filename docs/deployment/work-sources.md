@@ -1,5 +1,7 @@
 # Work sources
 
+See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
+
 The hub reads every chunk's work item through a configured work source: a credentialed binding to one forge repo, stored
 as a record and managed with `blizzard hub source`. Like a [repository](./repositories.md), each record has a slug you
 type, a display name, and an id the hub mints. Work sources are independent of delivery's forge access: a

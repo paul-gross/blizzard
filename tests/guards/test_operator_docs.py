@@ -5,18 +5,27 @@ carries a ``#fragment``, a heading in that file. Every ``blizzard hub …`` invo
 deployment pages show — in an inline code span or a fenced block — walks to a command in
 ``contracts/cli/hub.json``, and every option it passes is one that command declares. The
 CLI contract is itself pinned to the live tree by ``blizzard:cli-contract``, so a page
-naming a verb or option the hub does not have goes red here."""
+naming a verb or option the hub does not have goes red here. The settings inventory
+is checked against live declarations, their accounts, and reciprocal pairs."""
 
 from __future__ import annotations
 
 import json
 import re
 from collections.abc import Iterator
+from dataclasses import MISSING, fields
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from blizzard.foundation.config_keys import Lifetime
+from blizzard.hub.config_keys import HUB_REGISTRY
+from blizzard.hub.domain.config.forges import ForgeFields
+from blizzard.hub.domain.config.repositories import RepositoryFields
+from blizzard.hub.domain.config.work_sources import WorkSourceFields
+from blizzard.hub.domain.graph.model import NodeDoc
+from blizzard.runner.config_keys import HOST_REGISTRY
 from tests.support.repo_files import repo_root
 
 _DOCS = repo_root() / "docs"
@@ -263,3 +272,458 @@ def _seeded(directory: Path, body: str) -> Path:
     page = directory / "page.md"
     page.write_text(body)
     return page
+
+
+# These live daemon keys have no dedicated account yet. A new key must not be added here.
+UNDOCUMENTED = {
+    ("HUB_REGISTRY", key)
+    for key in [
+        "route_token_mode",
+        "produces_mode",
+        "annotation_interval_seconds",
+        "action_pass_seconds",
+        "runner_offline_after_seconds",
+        "close_forge_writes_enabled",
+        "auth.login_throttle.enabled",
+        "auth.login_throttle.capacity",
+        "auth.login_throttle.refill_seconds",
+        "transcripts.chunk_budget_max_bytes",
+        "transcripts.runner_daily_rate_max_bytes",
+        "tracing.sweep_seconds",
+        "tracing.settle_seconds",
+        "tracing.batch_limit",
+        "tracing.max_lag_seconds",
+        "tracing.replay_max_window",
+        "egress.datasets",
+        "egress.sweep_seconds",
+        "egress.settle_seconds",
+        "egress.batch_limit",
+        "egress.max_rows_per_file",
+        "egress.min_free_bytes",
+        "egress.backfill_max_window",
+        "egress.extractor_versions",
+    ]
+} | {
+    ("HOST_REGISTRY", key)
+    for key in [
+        "tick_seconds",
+        "tracing.sweep_seconds",
+        "tracing.settle_seconds",
+        "tracing.batch_limit",
+        "tracing.max_lag_seconds",
+        "tracing.replay_max_window",
+        "tracing.worker_programs",
+        "tracing.worker_program_services",
+        "tracing.harness_telemetry",
+        "transcripts.ship",
+        "transcripts.chunk_max_bytes",
+        "worker_stdout.retention_days",
+        "tools.path_prepend",
+        "tools.env_passthrough",
+        "subscription[].name",
+        "subscription[].credentials_path",
+        "subscription[].usage_api_base",
+        "subscription[].sample_interval_seconds",
+        "workspace[].root",
+        "workspace[].provider",
+        "workspace[].envs",
+        "workspace[].max_environments",
+        "workspace[].repo[].name",
+        "workspace[].repo[].url",
+        "workspace[].base_branch",
+        "workspace[].prompt",
+        "workspace[].prompt_file",
+        "workspace[].prompt_package",
+        "runner[].name",
+        "runner[].subscription",
+        "runner[].projects[].project",
+        "runner[].projects[].workspace",
+        "runner[].agents",
+        "runner[].gates",
+        "runner[].runner_prompt",
+        "runner[].runner_prompt_file",
+        "runner[].transcripts_root",
+        "runner[].harness.autonomy",
+        "runner[].harness.config_dir",
+        "runner[].worker.env_passthrough",
+        "runner[].worker.path_prepend",
+        "runner[].worker.shell",
+        "runner[].queue.strict",
+        "runner[].cost.chunk_cap_usd",
+        "runner[].cost.runner_ceiling_usd",
+        "runner[].cost.window_hours",
+        "runner[].throttle.pace.window",
+        "runner[].throttle.pace.lead_pct",
+        "runner[].throttle.pace.taper[].from_pct",
+        "runner[].throttle.pace.taper[].lead_pct",
+        "runner[].throttle.utilization.below_pct",
+        "runner[].throttle.utilization.windows",
+        "runner[].throttle.budget.usd",
+        "runner[].throttle.budget.window_hours",
+        "runner[].throttle.schedule.days",
+        "runner[].throttle.schedule.hours",
+        "runner[].throttle.on_decline",
+        "runner[].throttle.on_usage_limit",
+        "runner[].context.warn_tokens",
+        "runner[].context.sample_interval_seconds",
+        "runner[].claude_code.enabled",
+        "runner[].claude_code.binary",
+        "runner[].models.supported",
+        "runner[].models.aliases",
+        "runner[].effort.aliases",
+        "runner[].opencode.enabled",
+        "runner[].opencode.binary",
+        "runner[].opencode.auth_path",
+        "runner[].opencode.worker_config_path",
+        "runner[].opencode.models.supported",
+        "runner[].opencode.models.aliases",
+        "runner[].opencode.effort.aliases",
+    ]
+}
+
+_RECORD_TYPES = (RepositoryFields, ForgeFields, WorkSourceFields, NodeDoc)
+_NOT_KNOBS = {
+    "RepositoryFields": {
+        "forge_id",
+        "owner",
+        "repo",
+        "base_branch",
+        "landing_policy",
+        "allow_no_ci",
+        "credential_id",
+        "history",
+    },
+    "ForgeFields": {"api_base", "web_base"},
+    "WorkSourceFields": {"provider", "locator", "forge_id", "annotate", "credential_id"},
+    "NodeDoc": {
+        "name",
+        "executor",
+        "prompt",
+        "checks",
+        "produces",
+        "session",
+        "retries_exhausted",
+        "judgement",
+        "run",
+        "names_run",
+        "action",
+        "action_args",
+        "malformed_action_args",
+        "session_source",
+        "session_malformed",
+        "checks_cwd",
+        "retired_keys",
+        "mode",
+        "forbidden_shell_fields",
+    },
+}
+_NODE_NAMES = {
+    "retries_max": "retries.max",
+    "poll_interval_seconds": "poll_interval",
+    "poll_timeout_seconds": "poll_timeout",
+}
+_KNOBS: dict[str, set[str]] = {
+    "RepositoryFields": {"park_timeout_hours"},
+    "ForgeFields": set(),
+    "WorkSourceFields": set(),
+    "NodeDoc": {"bounce_cap", "poll_interval_seconds", "poll_timeout_seconds", "retries_max", "checks_timeout"},
+}
+_ACCOUNT_PAGES = {
+    "HUB_REGISTRY": "hub-settings.md",
+    "HOST_REGISTRY": "runner-settings.md",
+    "NodeDoc": "graph-node-keys.md",
+    "RepositoryFields": "repositories.md",
+    "ForgeFields": "forges.md",
+    "WorkSourceFields": "work-sources.md",
+}
+
+
+def _level(registry: str, name: str) -> str:
+    if registry == "hub":
+        return "hub"
+    for prefix, level in (("workspace[]", "workspace"), ("subscription[]", "subscription"), ("runner[]", "runner")):
+        if name.startswith(prefix):
+            return "harness" if any(f".{part}." in name for part in ("harness", "claude_code", "opencode")) else level
+    return "host"
+
+
+def _declarations() -> tuple[dict[tuple[str, str], tuple[object, str]], dict[str, set[str]]]:
+    declared: dict[tuple[str, str], tuple[object, str]] = {}
+    classified: dict[str, set[str]] = {}
+    for registry in (HUB_REGISTRY, HOST_REGISTRY):
+        for key in registry.keys:
+            if key.lifetime in (Lifetime.PASS, Lifetime.SESSION) and not key.deprecated:
+                owner = "HUB_REGISTRY" if registry.name == "hub" else "HOST_REGISTRY"
+                default = "required" if key.required and key.default is None else key.default
+                declared[owner, key.path] = (default, _level(registry.name, key.path))
+    for cls in _RECORD_TYPES:
+        name = cls.__name__
+        classified[name] = set()
+        for item in fields(cls):
+            if item.name in _NOT_KNOBS[name]:
+                classified[name].add(item.name)
+            elif item.name in _KNOBS[name]:
+                authored = _NODE_NAMES.get(item.name, item.name) if cls is NodeDoc else item.name
+                default = item.default if item.default is not MISSING else None
+                level = {
+                    "RepositoryFields": "repository",
+                    "ForgeFields": "forge",
+                    "WorkSourceFields": "work source",
+                    "NodeDoc": "graph node",
+                }[name]
+                declared[name, authored] = (default, level)
+    return declared, classified
+
+
+def _section(text: str, title: str) -> str:
+    match = re.search(rf"^## {re.escape(title)}\s*$([\s\S]*?)(?=^## |\Z)", text, re.MULTILINE)
+    return match.group(1) if match else ""
+
+
+def _table(section: str, columns: tuple[str, ...]) -> list[list[str]]:
+    lines = [line for line in section.splitlines() if line.strip().startswith("|")]
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in lines]
+    if len(rows) < 2 or tuple(rows[0]) != columns or not all(re.fullmatch(r":?-{3,}:?", c) for c in rows[1]):
+        return []
+    return rows[2:]
+
+
+def _code(cell: str) -> str:
+    return cell[1:-1] if cell.startswith("`") and cell.endswith("`") else cell
+
+
+def _target(page: Path, cell: str) -> tuple[Path, str] | None:
+    match = _INLINE_LINK.search(cell)
+    if not match:
+        return None
+    path, _, fragment = match.group(1).partition("#")
+    return ((page.parent / path).resolve() if path else page.resolve(), fragment)
+
+
+def _entry(target: tuple[Path, str], knob: str) -> str | None:
+    path, fragment = target
+    if not path.is_file() or not fragment:
+        return None
+    text = path.read_text()
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        heading = _HEADING.match(line)
+        if heading and _slug(heading.group(1)) == fragment and heading.group(1) == f"`{knob}`":
+            level = len(line.lstrip()) - len(line.lstrip().lstrip("#"))
+            end = index + 1
+            while end < len(lines):
+                next_heading = re.match(r"^\s*(#+)\s", lines[end])
+                if next_heading and len(next_heading.group(1)) <= level:
+                    break
+                end += 1
+            return "\n".join(lines[index + 1 : end])
+    return None
+
+
+def inventory_offenders(
+    page: Path,
+    declared: dict[tuple[str, str], tuple[object, str]],
+    undocumented: set[tuple[str, str]],
+    unclassified: dict[str, set[str]],
+) -> list[str]:
+    text = page.read_text()
+    errors: list[str] = []
+    titles = ("Resolution order", "Every tuning knob", "Pairs", "Left in code")
+    positions = [text.find(f"## {title}\n") for title in titles]
+    if any(pos < 0 for pos in positions) or positions != sorted(positions):
+        errors.append("missing or out-of-order sections")
+    for owner, names in unclassified.items():
+        errors.extend(f"unclassified field {owner}.{name}" for name in sorted(names))
+    errors.extend(f"stale exemption {owner}.{name}" for owner, name in sorted(undocumented - declared.keys()))
+    rows = _table(_section(text, "Every tuning knob"), ("Knob", "Where it lives", "Default", "Level", "Account"))
+    if not rows:
+        errors.append("missing or empty knob table")
+    seen: set[tuple[str, str]] = set()
+    for row in rows:
+        if len(row) != 5:
+            errors.append(f"malformed knob row: {row}")
+            continue
+        knob, owner, default, level, account = row
+        identity = (_code(owner), _code(knob))
+        if identity in seen:
+            errors.append(f"duplicate row {identity}")
+        seen.add(identity)
+        if identity not in declared:
+            errors.append(f"unknown row {identity}")
+            continue
+        expected, expected_level = declared[identity]
+        try:
+            actual = "required" if _code(default) == "required" else json.loads(_code(default))
+        except json.JSONDecodeError:
+            errors.append(f"invalid default {identity}: {default}")
+            continue
+        normalized = json.loads(json.dumps(expected))
+        if type(actual) is not type(normalized) or actual != normalized:
+            errors.append(f"wrong default {identity}: {default}, expected {normalized!r}")
+        if level != expected_level:
+            errors.append(f"wrong level {identity}: {level}, expected {expected_level}")
+        target = _target(page, account)
+        owner_page = (page.parent / _ACCOUNT_PAGES[identity[0]]).resolve()
+        if identity in undocumented:
+            if account != "UNDOCUMENTED" or _entry((owner_page, _slug(f"`{identity[1]}`")), identity[1]) is not None:
+                errors.append(f"stale exemption {identity}: account is written")
+        elif target is None or target[0] != owner_page or _entry(target, identity[1]) is None:
+            errors.append(f"missing account {identity}")
+    errors.extend(f"missing row {identity}" for identity in sorted(declared.keys() - seen))
+    pairs = _table(_section(text, "Pairs"), ("First", "Second", "Rule"))
+    for row in pairs:
+        if len(row) != 3:
+            errors.append(f"malformed pair {row}")
+            continue
+        first, second = (_target(page, cell) for cell in row[:2])
+        if first is None or second is None:
+            errors.append(f"invalid pair {row}")
+            continue
+        for source, target in ((first, second), (second, first)):
+            if not source[0].is_file():
+                errors.append(f"missing pair account {source}")
+                continue
+            name_match = re.search(r"`([^`]+)`", row[0] if source == first else row[1])
+            entry = _entry(source, name_match.group(1)) if name_match else None
+            links = {_target(source[0], m.group(0)) for m in _INLINE_LINK.finditer(entry or "")}
+            if target not in links:
+                errors.append(f"one-way pair {source} -> {target}")
+    return errors
+
+
+def _unclassified() -> dict[str, set[str]]:
+    return {
+        cls.__name__: {f.name for f in fields(cls)} - _NOT_KNOBS[cls.__name__] - _KNOBS[cls.__name__]
+        for cls in _RECORD_TYPES
+    }
+
+
+def test_settings_inventory_matches_live_declarations() -> None:
+    declared, _ = _declarations()
+    offenders = inventory_offenders(_DEPLOYMENT / "settings-resolution.md", declared, UNDOCUMENTED, _unclassified())
+    assert not offenders, "\n".join(offenders)
+
+
+def test_settings_reference_has_resolution_cases_pair_and_backlinks() -> None:
+    page = _DEPLOYMENT / "settings-resolution.md"
+    text = page.read_text()
+    rows = _table(_section(text, "Resolution order"), ("Value", "Precedence, first to last"))
+    assert {row[0] for row in rows if len(row) == 2} == {
+        "Boot key",
+        "Pass or session key",
+        "Node value",
+        "Record field",
+        "Captured landing term",
+        "Worker environment",
+    }
+    pairs = _table(_section(text, "Pairs"), ("First", "Second", "Rule"))
+    expected = {
+        ((_DEPLOYMENT / "hub-settings.md").resolve(), "transcriptsrecord_max_bytes"),
+        ((_DEPLOYMENT / "runner-settings.md").resolve(), "transcriptsrecord_max_bytes"),
+    }
+    assert any(len(row) == 3 and {_target(page, row[0]), _target(page, row[1])} == expected for row in pairs)
+    for name in (
+        "hub-settings.md",
+        "runner-settings.md",
+        "graph-node-keys.md",
+        "repositories.md",
+        "forges.md",
+        "work-sources.md",
+    ):
+        source = _DEPLOYMENT / name
+        targets = {
+            _target(source, m.group(0))
+            for _, line in _prose_lines(source.read_text())
+            for m in _INLINE_LINK.finditer(line)
+        }
+        assert any(target is not None and target[0] == page.resolve() for target in targets), name
+
+
+def _inventory_fixture(root: Path) -> Path:
+    page = root / "settings-resolution.md"
+    page.write_text(
+        "## Resolution order\n\n## Every tuning knob\n\n"
+        "| Knob | Where it lives | Default | Level | Account |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| `a` | `HUB_REGISTRY` | `1` | hub | [Account](./hub-settings.md#a) |\n"
+        "| `b` | `HOST_REGISTRY` | `null` | host | [Account](./runner-settings.md#b) |\n\n"
+        "## Pairs\n\n| First | Second | Rule |\n| --- | --- | --- |\n"
+        "| [`a`](./hub-settings.md#a) | [`b`](./runner-settings.md#b) | bounded |\n\n## Left in code\n"
+    )
+    (root / "hub-settings.md").write_text("## `a`\n\nSee [b](./runner-settings.md#b).\n")
+    (root / "runner-settings.md").write_text("## `b`\n\nSee [a](./hub-settings.md#a).\n")
+    return page
+
+
+_FIXTURE_DECLARED: dict[tuple[str, str], tuple[object, str]] = {
+    ("HUB_REGISTRY", "a"): (1, "hub"),
+    ("HOST_REGISTRY", "b"): (None, "host"),
+}
+
+
+def test_inventory_fixture_is_clean(tmp_path: Path) -> None:
+    assert inventory_offenders(_inventory_fixture(tmp_path), _FIXTURE_DECLARED, set(), {}) == []
+
+
+def test_missing_row_is_reported_even_when_exempt(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    page.write_text(
+        page.read_text().replace("| `b` | `HOST_REGISTRY` | `null` | host | [Account](./runner-settings.md#b) |\n", "")
+    )
+    errors = inventory_offenders(page, _FIXTURE_DECLARED, {("HOST_REGISTRY", "b")}, {})
+    assert errors == ["missing row ('HOST_REGISTRY', 'b')"]
+
+
+def test_missing_account_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    (tmp_path / "hub-settings.md").write_text("# No account\n")
+    errors = inventory_offenders(page, _FIXTURE_DECLARED, set(), {})
+    assert "missing account ('HUB_REGISTRY', 'a')" in errors
+
+
+def test_unclassified_field_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    errors = inventory_offenders(page, _FIXTURE_DECLARED, set(), {"NodeDoc": {"new_field"}})
+    assert "unclassified field NodeDoc.new_field" in errors
+
+
+def test_unknown_row_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    page.write_text(page.read_text().replace("`a` | `HUB_REGISTRY`", "`unknown` | `HUB_REGISTRY`"))
+    assert "unknown row ('HUB_REGISTRY', 'unknown')" in inventory_offenders(page, _FIXTURE_DECLARED, set(), {})
+
+
+def test_wrong_typed_default_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    page.write_text(page.read_text().replace("`1` | hub", "`true` | hub"))
+    assert "wrong default ('HUB_REGISTRY', 'a'): `true`, expected 1" in inventory_offenders(
+        page, _FIXTURE_DECLARED, set(), {}
+    )
+
+
+def test_one_way_pair_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    (tmp_path / "runner-settings.md").write_text("## `b`\n\nNo return link.\n")
+    errors = inventory_offenders(page, _FIXTURE_DECLARED, set(), {})
+    assert errors == [f"one-way pair {(tmp_path / 'runner-settings.md', 'b')} -> {(tmp_path / 'hub-settings.md', 'a')}"]
+
+
+def test_stale_exemption_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    errors = inventory_offenders(page, _FIXTURE_DECLARED, {("host", "removed")}, {})
+    assert errors == ["stale exemption host.removed"]
+
+
+def test_an_account_on_the_wrong_page_is_reported(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    (tmp_path / "other.md").write_text("## `a`\n")
+    page.write_text(page.read_text().replace("[Account](./hub-settings.md#a)", "[Account](./other.md#a)"))
+    assert inventory_offenders(page, _FIXTURE_DECLARED, set(), {}) == ["missing account ('HUB_REGISTRY', 'a')"]
+
+
+def test_an_exemption_is_stale_when_its_owner_page_gains_an_account(tmp_path: Path) -> None:
+    page = _inventory_fixture(tmp_path)
+    page.write_text(page.read_text().replace("[Account](./hub-settings.md#a)", "UNDOCUMENTED"))
+    assert inventory_offenders(page, _FIXTURE_DECLARED, {("HUB_REGISTRY", "a")}, {}) == [
+        "stale exemption ('HUB_REGISTRY', 'a'): account is written"
+    ]

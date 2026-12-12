@@ -1,5 +1,7 @@
 # Repositories
 
+See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
+
 A hub holds the repositories work lands in as stored records, managed with `blizzard hub repo`. Each record names one
 repository on a [forge](./forges.md) and the [credential](./credentials.md) that authenticates against it, and has a
 slug you type, a display name, and an id the hub mints:
@@ -235,3 +237,9 @@ The hub reads records on every step, so an edit or a secret replace reaches the 
 reaches only chunks that have not captured that repository's branch. A hub whose environment still sets `BZ_FORGE_URL`,
 `BZ_FORGE_TOKEN`, `BZ_FORGE_OWNER` or `BZ_FORGE_BASE_BRANCH` refuses to start;
 [install.md](./install.md#work-sources-and-forge-settings-are-records) owns carrying them into records.
+
+## `park_timeout_hours`
+
+Default: unset (`null`), resolving to 168 hours. This is the maximum time a parked landing waits; increasing it allows a
+longer wait and decreasing it escalates sooner. It applies only to parking policies, and is captured on the visit's
+first turn, so edits apply to later visits.
