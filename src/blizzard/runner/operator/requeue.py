@@ -2,8 +2,7 @@
 
 The explicit hand-back after a human worked a needs_human chunk interactively. Appends the clearing fact
 only (``bzh:crash-exemptions-runner``); the route is never released and the retry budget is **carried, not
-reset**: a requeue buys exactly one more try. Legal only from :attr:`RequeueStanding.REQUEUEABLE`; a
-requeue over a pending one changes nothing and writes no mark."""
+reset**: a requeue buys exactly one more try. :meth:`RequeueScope.standing` says when it is legal."""
 
 from __future__ import annotations
 
@@ -16,11 +15,11 @@ from typing import TYPE_CHECKING
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IWriteChunkHoldUnits
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
 
 if TYPE_CHECKING:
     from blizzard.runner.leases.escalations import ParkedEscalation
-    from blizzard.runner.lifecycle.takeover import OpenTakeover
 
 __all__ = [
     "REQUEUE_REFUSALS",
@@ -44,25 +43,33 @@ class RequeueBlockedByOpenTakeover(RequeueError):
 
 
 class ChunkNotRequeueable(RequeueError):
-    """The chunk carries no open escalation this runner can clear — nothing needs_human,
-    or needs_human with no environment held here to spawn the fresh attempt into."""
+    """The chunk carries no escalation this runner can clear now — nothing needs_human, needs_human with no
+    environment held here to spawn the fresh attempt into, a binding recovery or release pending, or an escalation
+    other than the one the operator saw."""
 
 
 class RequeueStanding(StrEnum):
-    """Where a chunk stands for the requeue verb, in the precedence :attr:`RequeueScope.standing` applies."""
+    """Where a chunk stands for the requeue verb, in the precedence :meth:`RequeueScope.standing` applies."""
 
     TAKEN_OVER = "taken-over"
     NOT_NEEDS_HUMAN = "not-needs-human"
     UNHELD = "unheld"
+    #: A requeue is already pending, so a second one changes nothing.
+    PENDING = "pending"
+    RECOVERING = "recovering"
+    ESCALATION_CHANGED = "escalation-changed"
     REQUEUEABLE = "requeueable"
 
 
-#: The refusal each standing raises for a requeue; ``None`` where the verb is legal.
+#: The refusal each standing raises for a requeue; ``None`` where the request is accepted.
 REQUEUE_REFUSALS: Mapping[RequeueStanding, type[RequeueError] | None] = MappingProxyType(
     {
         RequeueStanding.TAKEN_OVER: RequeueBlockedByOpenTakeover,
         RequeueStanding.NOT_NEEDS_HUMAN: ChunkNotRequeueable,
         RequeueStanding.UNHELD: ChunkNotRequeueable,
+        RequeueStanding.PENDING: None,
+        RequeueStanding.RECOVERING: ChunkNotRequeueable,
+        RequeueStanding.ESCALATION_CHANGED: ChunkNotRequeueable,
         RequeueStanding.REQUEUEABLE: None,
     }
 )
@@ -74,6 +81,8 @@ _REFUSAL_TEXT: Mapping[RequeueStanding, str] = MappingProxyType(
         ),
         RequeueStanding.NOT_NEEDS_HUMAN: "chunk {chunk_id} is not needs_human — nothing to requeue",
         RequeueStanding.UNHELD: "chunk {chunk_id} holds no environment on this runner — requeue it at the hub",
+        RequeueStanding.RECOVERING: "chunk {chunk_id} is recovering or releasing its binding — requeue it again after",
+        RequeueStanding.ESCALATION_CHANGED: "chunk {chunk_id}'s escalation changed",
     }
 )
 
@@ -81,31 +90,31 @@ _REFUSAL_TEXT: Mapping[RequeueStanding, str] = MappingProxyType(
 @domain_model
 @dataclass(frozen=True)
 class RequeueScope:
-    """The chunk-keyed facts :func:`requeue_mark` reads (``bzh:domain-takes-objects``): the
-    chunk's open takeover, its open escalation, the environments held for it, and whether a requeue is already
-    pending."""
+    """What the operator's request names (``bzh:domain-takes-objects``): the chunk, and the open escalation observed
+    for it at the edge. Every other fact is read under the lock as
+    :class:`~blizzard.runner.leases.chunk_hold.ChunkHoldFacts`."""
 
     chunk_id: str
-    open_takeover: OpenTakeover | None
     open_escalation: ParkedEscalation | None
-    held_environment_ids: tuple[str, ...]
-    requeue_pending: bool
 
-    @property
-    def standing(self) -> RequeueStanding:
-        """An **open takeover** first, since a live interactive session must end before
-        anything else touches the chunk; then the chunk must carry an **open escalation**
-        — the needs_human shape this verb exists to clear; then it must still hold an
-        environment here, or no fresh attempt could ever spawn."""
-        return self._standing()
-
-    def _standing(self) -> RequeueStanding:
-        if self.open_takeover is not None:
+    def standing(self, facts: ChunkHoldFacts) -> RequeueStanding:
+        """An **open takeover** first, since a live interactive session must end before anything else touches the
+        chunk; then the chunk must carry an **open escalation** — the needs_human shape this verb exists to clear;
+        then it must still hold an environment here, or no fresh attempt could ever spawn. A requeue already
+        **pending** changes nothing, even while a recovery or release is pending; otherwise either one refuses, and
+        so does an escalation that is no longer open."""
+        if facts.takeover_open:
             return RequeueStanding.TAKEN_OVER
         if self.open_escalation is None:
             return RequeueStanding.NOT_NEEDS_HUMAN
-        if not self.held_environment_ids:
+        if not facts.binding_held:
             return RequeueStanding.UNHELD
+        if facts.requeue_pending:
+            return RequeueStanding.PENDING
+        if facts.recovery_pending:
+            return RequeueStanding.RECOVERING
+        if self.open_escalation.lease_id not in facts.escalation_lease_ids:
+            return RequeueStanding.ESCALATION_CHANGED
         return RequeueStanding.REQUEUEABLE
 
 
@@ -118,34 +127,31 @@ class RequeueMark:
     at: datetime
 
 
-def requeue_mark(scope: RequeueScope, *, at: datetime) -> RequeueMark | None:
-    """The mark that clears ``scope``'s local needs_human hold at ``at``; ``None`` where a requeue is already pending,
-    which a second request changes nothing about; or the :class:`RequeueError` its
-    :attr:`~RequeueScope.standing` raises, which precedes both."""
-    standing = scope.standing
+def requeue_mark(scope: RequeueScope, facts: ChunkHoldFacts, *, at: datetime) -> RequeueMark | None:
+    """The mark that clears ``scope``'s local needs_human hold at ``at``; ``None`` where a requeue is already pending;
+    or the :class:`RequeueError` its :meth:`~RequeueScope.standing` raises."""
+    standing = scope.standing(facts)
     refusal = REQUEUE_REFUSALS[standing]
     if refusal is not None:
         raise refusal(_REFUSAL_TEXT[standing].format(chunk_id=scope.chunk_id))
-    if scope.requeue_pending:
+    if standing is RequeueStanding.PENDING:
         return None
     return RequeueMark(chunk_id=scope.chunk_id, at=at)
 
 
 class RequeueService:
-    """Composition-root-wired: the requeue store and the clock."""
+    """Composition-root-wired: the requeue store, the chunk-hold units and the clock."""
 
-    def __init__(self, store: IWriteRequeueRepository, clock: IClock) -> None:
+    def __init__(self, store: IWriteRequeueRepository, holds: IWriteChunkHoldUnits, clock: IClock) -> None:
         self._store = store
+        self._holds = holds
         self._clock = clock
 
     def requeue(self, scope: RequeueScope) -> None:
         """Clear ``scope.chunk_id``'s local needs_human hold, or raise the ``409``-mapped
         refusal :func:`requeue_mark` names. ``scope`` is already resolved by the caller
-        (``bzh:domain-takes-objects``). A requeue already pending writes nothing."""
-        mark = requeue_mark(scope, at=self._clock.now())
-        if mark is None:
-            return
-        assert scope.open_escalation is not None
-        self._store.record_requeue(
-            chunk_id=mark.chunk_id, at=mark.at, escalation_lease_id=scope.open_escalation.lease_id
-        )
+        (``bzh:domain-takes-objects``)."""
+        with self._holds.locked_takeover() as unit:
+            mark = requeue_mark(scope, self._holds.hold_facts(scope.chunk_id, unit=unit), at=self._clock.now())
+            if mark is not None:
+                self._store.record_requeue(chunk_id=mark.chunk_id, at=mark.at, unit=unit)

@@ -96,7 +96,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")  # (pid, start_time) for a running worker
@@ -3746,7 +3746,7 @@ def test_cost_cap_raised_then_requeued_resumes_normally(tmp_path: Path):
         clock=FixedClock(_NOW + timedelta(seconds=1)),
     )
 
-    store.record_requeue(chunk_id="ch_1", at=_NOW + timedelta(seconds=1))
+    record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW + timedelta(seconds=1))
     Fill(ctx2).run()  # the explicit local requeue resumes the current node
 
     lease = store.active_lease_for_chunk("ch_1")

@@ -51,7 +51,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
     serving,
 )
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -424,7 +424,7 @@ def test_reconcile_open_takeover_holds_interrupted_binding(requeued: bool):
         ),
     )
     if requeued:
-        store.record_requeue(chunk_id="ch_1", at=_NOW)
+        record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     record_takeover_in_unit(
         store,
         takeover_id="takeover",
@@ -464,7 +464,7 @@ def test_reconcile_holds_a_binding_without_claiming(view: ChunkState, requeued: 
     store, hub, views, ctx = _setup([])
     _bound(store, hub, view)
     if requeued:
-        store.record_requeue(chunk_id="ch_1", at=_NOW)
+        record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
 
     with capture_logs() as logs:
         InterruptedClaims(ctx).reconcile(braked=braked)

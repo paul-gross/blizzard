@@ -37,6 +37,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE_PID = 100
@@ -115,7 +116,8 @@ def _answered_question(question_id: str = "qn_1") -> HubQuestion:
 def test_exited_worker_with_open_ask_parks_without_a_verdict(tmp_path: Path):
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -151,7 +153,8 @@ def test_ask_during_judgement_parks_instead_of_failing(tmp_path: Path):
     _seed_exited_lease(store)
 
     def _ask_mid_judgement() -> None:
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id="lease_1",
             chunk_id="ch_1",
             question_id="qn_1",
@@ -184,7 +187,8 @@ def test_ask_during_judgement_parks_instead_of_failing(tmp_path: Path):
 def test_park_is_not_repeated_and_never_elicits_a_verdict(tmp_path: Path):
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -209,7 +213,8 @@ def test_park_is_not_repeated_and_never_elicits_a_verdict(tmp_path: Path):
 def test_parked_lease_is_not_reaped_though_pid_reads_alive_and_stale(tmp_path: Path):
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -239,7 +244,8 @@ def test_ask_forwards_correctly_while_a_pause_park_exists(tmp_path: Path):
     pause-parks shared the `park_facts` table; they live in their own table instead."""
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -278,7 +284,8 @@ def test_answer_resumes_the_dormant_session_under_the_same_lease(
     configured, never the environment's own workdir beneath it."""
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -329,7 +336,8 @@ def test_worker_resumed_after_a_park_past_the_threshold_survives_the_next_reap(t
     store = _store(tmp_path)
     _seed_exited_lease(store)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -382,7 +390,8 @@ def test_a_chunk_stopped_hub_side_while_parked_on_an_ask_retires_the_open_park(t
     """
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -420,7 +429,8 @@ def test_a_superseded_ask_is_neither_open_nor_forwarded_once_the_newer_ask_is_pa
     store = _store(tmp_path)
     _seed_exited_lease(store)
     for minute, question_id in enumerate(("qn_old", "qn_new")):
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id="lease_1",
             chunk_id="ch_1",
             question_id=question_id,
@@ -448,7 +458,8 @@ def test_a_parked_ask_whose_fact_is_still_queued_survives_a_newer_ask(tmp_path: 
     the newer one is the lease's unforwarded ask, and the older fact stays pending."""
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_a",
@@ -466,7 +477,8 @@ def test_a_parked_ask_whose_fact_is_still_queued_survives_a_newer_ask(tmp_path: 
     )
     assert store.unforwarded_ask("lease_1") is None
 
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_b",

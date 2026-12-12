@@ -14,7 +14,7 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import make_store, record_usage
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 9, 11, 12, 0, tzinfo=UTC)
 
@@ -71,7 +71,8 @@ def test_equal_raw_session_ids_are_isolated_across_runner_session_repositories(t
             fingerprint=PreambleFingerprint(blizzard=f"b{ordinal}", workspace=f"w{ordinal}"),
             at=at,
         )
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id=lease_id,
             chunk_id="chunk_1",
             question_id=f"question_{ordinal}",

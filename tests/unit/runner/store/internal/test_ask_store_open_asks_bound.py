@@ -11,6 +11,7 @@ from sqlalchemy import Row, Select
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
+from blizzard.runner.store.internal.takeover_store import TakeoverStore
 from blizzard.runner.store.schema import lease_closures
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import (
@@ -21,6 +22,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HISTORY = 25
@@ -42,6 +44,7 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
     create_all(runner_metadata, engine)
     counting = _RowCountingConnections(engine, runner_store_errors(), FIXTURE_RUNNER_ID)
     asks = AskStore(counting)
+    takeover = TakeoverStore(counting)
     leases = LeaseRecordStore(counting)
 
     def mint(lease_id: str, chunk_id: str) -> None:
@@ -63,8 +66,15 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
     for i in range(_HISTORY):
         lease, question = f"lease_old_{i}", f"q_old_{i}"
         mint(lease, "ch_old")
-        asks.record_ask(
-            lease_id=lease, chunk_id="ch_old", question_id=question, question="?", options=[], asked_at=_NOW
+        record_ask_in_unit(
+            asks,
+            holds=takeover,
+            lease_id=lease,
+            chunk_id="ch_old",
+            question_id=question,
+            question="?",
+            options=[],
+            asked_at=_NOW,
         )
         asks.record_park(lease_id=lease, chunk_id="ch_old", question_id=question, parked_at=_NOW)
         asks.record_park_resume(lease_id=lease, question_id=question, resumed_at=_NOW)
@@ -80,8 +90,15 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
                 )
             )
     mint("lease_live", "ch_live")
-    asks.record_ask(
-        lease_id="lease_live", chunk_id="ch_live", question_id="q_live", question="?", options=[], asked_at=_NOW
+    record_ask_in_unit(
+        asks,
+        holds=takeover,
+        lease_id="lease_live",
+        chunk_id="ch_live",
+        question_id="q_live",
+        question="?",
+        options=[],
+        asked_at=_NOW,
     )
     asks.record_park(lease_id="lease_live", chunk_id="ch_live", question_id="q_live", parked_at=_NOW)
     counting.rows_read = 0

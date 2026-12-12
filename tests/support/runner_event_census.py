@@ -204,10 +204,8 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     "locked": Silent("opens the lease-locked unit; it writes no fact itself."),
     "locked_brakes": Silent("opens the locked brake transaction; it writes no fact itself."),
     "locked_takeover": Silent("opens the takeover-locked unit; it writes no fact itself."),
-    "binding_recovery_pending": Silent("reads pending recovery under the takeover lock."),
+    "hold_facts": Silent("reads one chunk's hold facts under the takeover lock."),
     "takeover_scope_current": Silent("reads the current takeover scope under the takeover lock."),
-    "recovery_lease_ask_clear": Silent("reads the lease and ask state under the takeover lock."),
-    "lease_less_release_allowed": Silent("reads whether a lease-less release is allowed under the takeover lock."),
     "local_brake_locked": Silent("a read of the brake on a locked transaction."),
     "record_local_pause_locked": Published(
         RunnerEventType.FACT_CHANGED,

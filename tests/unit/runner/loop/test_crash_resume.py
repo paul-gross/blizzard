@@ -30,6 +30,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_resume_world import running_chunk
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _STALE_LATER = _NOW + timedelta(hours=2)  # past HEARTBEAT_STALENESS_THRESHOLD (~1h)
@@ -271,7 +272,8 @@ def test_skips_parked_pending_and_unspawned(tmp_path: Path):
     store = _store(tmp_path)
     # Parked (dormant on a question) — its resume is the answer, not a restart.
     _seed_running_lease(store, chunk="ch_park", lease="lease_park")
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_park",
         chunk_id="ch_park",
         question_id="qn_1",

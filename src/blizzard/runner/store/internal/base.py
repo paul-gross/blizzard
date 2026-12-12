@@ -19,9 +19,9 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.store.batching import id_batches
+from blizzard.runner.leases.chunk_hold import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.leases.lease_lock import ILeaseUnit, LeaseUnitMisuse
 from blizzard.runner.leases.model import Lease, WorkRefStamp
-from blizzard.runner.lifecycle.takeover import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.store.schema import (
     OUTBOX_LANE_OUTBOUND,
     OUTBOX_LANE_TRANSCRIPT,
@@ -81,7 +81,7 @@ def unit_conn(store: RunnerStoreConnections, unit: ILeaseUnit, lease_id: str | N
 class TakeoverUnit:
     """The concrete takeover-locked unit — the statements it joins run on :attr:`conn`, the transaction the runner's
     identity row was locked on, minted by :attr:`store`.
-    :class:`~blizzard.runner.lifecycle.takeover.ITakeoverUnit` is what the domain holds it as."""
+    :class:`~blizzard.runner.leases.chunk_hold.ITakeoverUnit` is what the domain holds it as."""
 
     conn: Connection
     store: RunnerStoreConnections

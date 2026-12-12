@@ -3654,7 +3654,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "usage",
         }
     ),
-    "operator": frozenset({"hub", "leases", "lifecycle"}),
+    "operator": frozenset({"hub", "leases"}),
     "tracing": frozenset({"harness", "hub", "leases", "route_paths", "transcripts"}),
     "selftest": frozenset({"environments", "harness", "lifecycle", "node_steps", "process"}),
     "status": frozenset({"environments", "harness", "hub", "leases", "lifecycle", "throttle"}),
