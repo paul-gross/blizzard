@@ -1,14 +1,14 @@
 """The fingerprint revision adds a nullable column to both usage tables and preserves their rows both ways."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to, stamp
+from tests.support.scaffolding import stamp
 
 pytestmark = pytest.mark.component
 
@@ -37,8 +37,10 @@ def _fingerprints(conn: sa.Connection) -> dict[str, list[object]]:
     }
 
 
-def test_interrupted_upgrade_resumes_before_revision_stamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_interrupted_upgrade_resumes_before_revision_stamp(
+    migrated_hub: MigratedHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
     from alembic.operations import Operations
 
     add_column = Operations.add_column
@@ -54,6 +56,8 @@ def test_interrupted_upgrade_resumes_before_revision_stamp(tmp_path: Path, monke
 
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one() == _PARENT
+    assert ("fingerprint" in _columns(engine, "host_external_usage")) == (engine.dialect.name == "sqlite")
+    assert "fingerprint" not in _columns(engine, "runner_external_usage")
 
     runner.upgrade(_REVISION)
     with engine.connect() as conn:
@@ -62,8 +66,8 @@ def test_interrupted_upgrade_resumes_before_revision_stamp(tmp_path: Path, monke
         assert [col["name"] for col in sa.inspect(engine).get_columns(table)].count("fingerprint") == 1
 
 
-def test_populated_parent_upgrade_downgrade_upgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_populated_parent_upgrade_downgrade_upgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     with engine.begin() as conn:
         for table, owner in _TABLES.items():

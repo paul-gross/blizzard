@@ -1,22 +1,22 @@
 """Demand expands populated stores and old writers remain compatible."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to, seed_graph, stamp
+from tests.support.scaffolding import seed_graph, stamp
 
 pytestmark = pytest.mark.component
 _PARENT = "20261129_0900_subscription_fingerprint"
 _REVISION = "20261206_0900_chunk_demand"
 
 
-def test_populated_upgrade_and_old_writer(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_populated_upgrade_and_old_writer(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     with engine.begin() as conn:
         seed_graph(conn, "gr_1", at=datetime(2026, 11, 1, tzinfo=UTC))
