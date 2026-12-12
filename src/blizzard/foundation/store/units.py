@@ -10,13 +10,9 @@ from typing import Any
 from sqlalchemy import Connection, Select, event
 from sqlalchemy.exc import IntegrityError
 
+from blizzard.foundation.store.unit_errors import GraduationError, TransactionMisuse
 
-class TransactionMisuse(RuntimeError):
-    """A transaction was used outside its lifetime or without the required authority."""
-
-
-class GraduationError(TransactionMisuse):
-    """A transaction cannot acquire locks after a statement or a prior graduation."""
+__all__ = ["GraduationError", "TransactionMisuse", "UnitState", "accounted", "create_in_unit", "graduate"]
 
 
 class UnitState:

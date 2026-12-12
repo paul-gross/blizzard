@@ -7,6 +7,7 @@ from typing import cast
 
 from sqlalchemy import Connection
 
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.foundation.store.units import UnitState, accounted, graduate
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
 from blizzard.hub.domain.kernel.transactions import (
@@ -15,7 +16,6 @@ from blizzard.hub.domain.kernel.transactions import (
     LockedTransaction,
     ReadTransaction,
     Transaction,
-    TransactionMisuse,
 )
 from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.store.locking import lock_chunk_row, lock_hub, lock_keys

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from typing import Protocol
 
-from blizzard.foundation.store.units import GraduationError, TransactionMisuse
+from blizzard.foundation.store.unit_errors import GraduationError, TransactionMisuse
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
 
 __all__ = [

@@ -273,6 +273,10 @@ _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
     "blizzard.foundation.secrets.rotation": (
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),
+    "blizzard.foundation.store.units": "only the hub reaches it until the runner's units adopt the shared kernel",
+    "blizzard.foundation.store.unit_errors": (
+        "only the hub reaches it until the runner's units adopt the shared kernel"
+    ),
 }
 
 
@@ -3005,9 +3009,20 @@ def _layer_second_spellings(tree: _LayeredTree, importer_roots: Iterable[Path]) 
     return violations
 
 
+_DECLARED_HUB_DOMAIN_REEXPORTS: dict[str, frozenset[str]] = {
+    # The hub's kernel names the shared unit errors so a hub caller catches them through its own transaction port.
+    "blizzard.hub.domain.kernel.transactions": frozenset({"GraduationError", "TransactionMisuse"}),
+}
+
+
 def test_each_hub_domain_name_has_one_import_path() -> None:
     tree = _hub_domain_tree(_HUB_DOMAIN_DIR, _DOMAIN_PACKAGE_LAYERS)
-    violations = _layer_second_spellings(tree, (_SRC_DIR, _TESTS_DIR))
+    declared = {
+        f"imports {name} from {module}" for module, names in _DECLARED_HUB_DOMAIN_REEXPORTS.items() for name in names
+    }
+    violations = [
+        v for v in _layer_second_spellings(tree, (_SRC_DIR, _TESTS_DIR)) if v.split(" ", 1)[1] not in declared
+    ]
     assert not violations, f"import a hub domain name from the module that defines it: {violations}"
 
 
