@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.store.batching import id_batches
+from blizzard.foundation.store.units import create_in_unit
 from blizzard.hub.domain.config.changes import ConfigChange
 from blizzard.hub.domain.config.errors import ConfigRevisionConflict
 from blizzard.hub.domain.garden.routines import IWriteRoutineRepository, Routine, RoutineSlugTakenError
@@ -37,7 +38,7 @@ from blizzard.hub.store.internal.newest_fact import newest_retired_select
 from blizzard.hub.store.internal.scope_store import scope_id_of, scope_ids_of
 from blizzard.hub.store.schema import routine_lifecycle_facts, routine_scopes, routines, scopes
 from blizzard.hub.store.scoped import ScopedConnections, ScopedStatements, statements_of
-from blizzard.hub.store.transactions import connection_in, create_in_unit
+from blizzard.hub.store.transactions import connection_in
 
 
 @adapter_model

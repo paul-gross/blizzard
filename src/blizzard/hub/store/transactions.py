@@ -1,16 +1,15 @@
 """Tenant write units, opaque tokens, and validated adapter participation."""
 
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
-from typing import Any
+from typing import cast
 
-from sqlalchemy import Connection, Select, event
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Connection
 
+from blizzard.foundation.store.units import UnitState, accounted, graduate
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
 from blizzard.hub.domain.kernel.transactions import (
-    GraduationError,
     IHubReadUnits,
     IHubTransactions,
     LockedTransaction,
@@ -25,18 +24,21 @@ from blizzard.hub.tenancy import StoreScope, TenantId
 
 
 class _Unit:
-    def __init__(self, store: ScopedConnections, conn: Connection) -> None:
-        self.store = store
-        self.conn = conn
-        self.active = True
-        self.statements = False
-        self.graduated = False
+    """A hub write unit: the shared kernel's state, scoped by the store that opened it, and its lock coverage."""
+
+    def __init__(self, state: UnitState) -> None:
+        self.state = state
         self.chunks: frozenset[str] = frozenset()
         self.keys: frozenset[LockKey] = frozenset()
         self.hub: frozenset[HubLock] = frozenset()
 
-    def account(self, *args: Any, **kwargs: Any) -> None:
-        self.statements = True
+    @property
+    def store(self) -> ScopedConnections:
+        return cast(ScopedConnections, self.state.scope)
+
+    @property
+    def conn(self) -> Connection:
+        return self.state.conn
 
 
 class _Transaction:
@@ -57,22 +59,23 @@ class _Transaction:
         hub: Sequence[HubLock] = (),
     ) -> LockedTransaction:
         unit = self.unit
-        if not unit.active:
-            raise TransactionMisuse("transaction is no longer active")
-        if unit.statements or unit.graduated:
-            raise GraduationError("locks must be declared once before repository statements")
-        if any(lock is not HubLock.TENANT_LIFECYCLE for lock in hub):
-            raise TransactionMisuse("a tenant unit may name only the tenant lifecycle lock")
-        unit.graduated = True
-        unit.hub = frozenset(hub)
-        unit.chunks = frozenset(chunks)
-        unit.keys = frozenset(keys)
-        for chunk_id in sorted(unit.chunks):
-            lock_chunk_row(unit.conn, chunk_id)
-        for lock_key in sorted(unit.keys):
-            lock_keys(unit.conn, lock_key.namespace, [lock_key.key])
-        for lock in sorted(unit.hub):
-            lock_hub(unit.conn, lock)
+
+        def admit() -> None:
+            if any(lock is not HubLock.TENANT_LIFECYCLE for lock in hub):
+                raise TransactionMisuse("a tenant unit may name only the tenant lifecycle lock")
+
+        def acquire(conn: Connection) -> None:
+            unit.hub = frozenset(hub)
+            unit.chunks = frozenset(chunks)
+            unit.keys = frozenset(keys)
+            for chunk_id in sorted(unit.chunks):
+                lock_chunk_row(conn, chunk_id)
+            for lock_key in sorted(unit.keys):
+                lock_keys(conn, lock_key.namespace, [lock_key.key])
+            for lock in sorted(unit.hub):
+                lock_hub(conn, lock)
+
+        graduate(unit.state, acquire, admit=admit)
         return _LockedTransaction(unit)
 
 
@@ -90,14 +93,8 @@ class HubTransactions:
 
     @contextmanager
     def begin(self) -> Generator[Transaction, None, None]:
-        with self._store.write("hub_transaction") as conn:
-            unit = _Unit(self._store, conn)
-            event.listen(conn, "before_cursor_execute", unit.account)
-            try:
-                yield _Transaction(unit)
-            finally:
-                unit.active = False
-                event.remove(conn, "before_cursor_execute", unit.account)
+        with self._store.write("hub_transaction") as conn, accounted(conn, self._store) as state:
+            yield _Transaction(_Unit(state))
 
 
 @dataclass
@@ -146,9 +143,9 @@ def connection_for(
     if not isinstance(transaction, _Transaction):
         raise TransactionMisuse("transaction was not created by the hub store")
     unit = transaction.unit
-    if not unit.active or not unit.store.same_store_and_scope(store):
+    if not unit.state.active or not unit.store.same_store_and_scope(store):
         raise TransactionMisuse("transaction is inactive or belongs to another store scope")
-    if unit.graduated and not isinstance(transaction, _LockedTransaction):
+    if unit.state.graduated and not isinstance(transaction, _LockedTransaction):
         raise TransactionMisuse("the unlocked token was superseded by graduation")
     if chunk is not None and (not isinstance(transaction, _LockedTransaction) or chunk not in unit.chunks):
         raise TransactionMisuse("transaction does not lock this chunk")
@@ -181,20 +178,6 @@ def connection_in(
             raise TransactionMisuse("transaction was not created by the hub store")
         return nullcontext(connection_for(store, transaction))
     return store.write(operation) if write else store.read(operation)
-
-
-def create_in_unit(
-    conn: Connection, insert: Callable[[Connection], None], *, holder: Select[Any], taken: Exception
-) -> None:
-    """A create inside the caller's unit: a savepoint holds ``insert``, so a concurrent create that took the record's
-    name first raises ``taken`` — when ``holder`` finds the row holding it — and the unit can still be read in."""
-    try:
-        with conn.begin_nested():
-            insert(conn)
-    except IntegrityError as exc:
-        if conn.execute(holder).first() is not None:
-            raise taken from exc
-        raise
 
 
 _transactions_conform: type[IHubTransactions] = HubTransactions
