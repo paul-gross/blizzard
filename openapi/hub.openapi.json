@@ -45413,7 +45413,7 @@
     },
     "/api/decisions/{decision_id}/resolutions": {
       "post": {
-        "description": "Resolve an open decision, first-write-wins CAS.\n\n``resolved_by`` is taken from the authenticated session identity, never the request\nbody's ``resolved_by`` field \u2014 a spoofed value there is silently ignored.",
+        "description": "Resolve an open decision, first-write-wins CAS.\n\n``resolved_by`` is the authenticated session's username.",
         "operationId": "resolve_decision_api_decisions__decision_id__resolutions_post",
         "parameters": [
           {
@@ -62487,7 +62487,7 @@
     },
     "/api/questions/{question_id}/answers": {
       "post": {
-        "description": "Answer a question first-write-wins; 409 carries the winning answer.\n\n``answered_by`` is taken from the authenticated session identity, never the request\nbody's ``answered_by`` field \u2014 a spoofed value there is silently ignored.",
+        "description": "Answer a question first-write-wins; 409 carries the winning answer.\n\n``answered_by`` is the authenticated session's username.",
         "operationId": "answer_question_api_questions__question_id__answers_post",
         "parameters": [
           {

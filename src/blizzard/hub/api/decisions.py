@@ -117,8 +117,7 @@ def resolve_decision(
 ) -> object:
     """Resolve an open decision, first-write-wins CAS.
 
-    ``resolved_by`` is taken from the authenticated session identity, never the request
-    body's ``resolved_by`` field — a spoofed value there is silently ignored."""
+    ``resolved_by`` is the authenticated session's username."""
     pre_decision = decision_reads.get_decision(decision_id)
     if pre_decision is None:
         raise ProblemHTTPException(

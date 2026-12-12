@@ -125,8 +125,7 @@ def answer_question(
 ) -> object:
     """Answer a question first-write-wins; 409 carries the winning answer.
 
-    ``answered_by`` is taken from the authenticated session identity, never the request
-    body's ``answered_by`` field — a spoofed value there is silently ignored."""
+    ``answered_by`` is the authenticated session's username."""
     pre_answer = question_reads.get_question(question_id)
     if pre_answer is None:
         raise ProblemHTTPException(partial(problems.question_not_found_problem, question_id))
