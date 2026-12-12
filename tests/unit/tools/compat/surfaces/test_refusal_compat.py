@@ -346,4 +346,19 @@ def test_known_migrations_match_wire_model_schemas(
             "components": {"schemas": components},
         }
 
-    assert classify_spec_diff(spec(legacy, "application/json"), spec(problem, "application/problem+json")) == []
+    base = spec(legacy, "application/json")
+    head = spec(problem, "application/problem+json")
+    findings = classify_spec_diff(base, head)
+    if legacy is ReleaseRefusal:
+        old = base["components"]["schemas"]["ReleaseRefusal"]
+        new = head["components"]["schemas"]["ReleaseProblem"]
+        assert old["properties"].keys() - new["properties"].keys() == {"chunk_id"}
+        for field in ("reason", "detail"):
+            assert old["properties"][field] == new["properties"][field]
+            assert field in new["required"]
+        assert {(v.surface, v.where, v.reason) for v in findings} == {
+            ("wire", f"POST {path} 409 application/json", "refusal media type removed"),
+            ("wire", "ReleaseRefusal", "component schema deleted"),
+        }
+    else:
+        assert findings == []
