@@ -66,7 +66,7 @@ test.describe('on a fresh auth hub', () => {
     expect((await idp.refuseCallback(true)).status).toBe(200);
     const landed = await people.signIn('refused@example.com');
     expect(landed.status).toBe(400);
-    expect(JSON.parse(landed.body).error).toBe('login_failed');
+    expect(JSON.parse(landed.body).type).toBe('urn:blizzard:problem:login-failed');
     expect(landed.session).toBe(false);
     expect((await anonymous.get('/api/me')).status).toBe(401);
   });
