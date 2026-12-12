@@ -236,6 +236,13 @@ async function openJudge(browser, origin) {
       }
       return [...problems];
     },
+    async faviconLoads() {
+      return page.evaluate(async () => {
+        const icon = document.querySelector('link[rel~="icon"]');
+        if (!(icon instanceof HTMLLinkElement) || !icon.href) return false;
+        return (await fetch(icon.href)).ok;
+      });
+    },
     close: () => context.close(),
   };
 }
@@ -299,6 +306,9 @@ async function main() {
         `${server.origin}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`,
         VERDICT_BOUND_MS,
       );
+      if (story === stories[0] && !await judge.faviconLoads()) {
+        problems.push('preview favicon is missing or failed to load');
+      }
       if (problems.length === 0) {
         rendered++;
         continue;
