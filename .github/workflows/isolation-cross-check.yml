@@ -75,6 +75,11 @@ jobs:
         run: cd blizzard && uv sync
       - name: provision blizzard-mock (mock hub/runner/forge + fixture + mock-claude-code)
         run: cd blizzard-mock && uv sync
+      - name: Build pinned Winter and Fleet clients
+        working-directory: blizzard
+        run: |
+          rustup show active-toolchain
+          ./scripts/fleet-cli-setup
       - name: Node version (the cache key's)
         id: node
         run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"
@@ -152,6 +157,11 @@ jobs:
         run: cd blizzard && uv sync
       - name: provision blizzard-mock (mock hub/runner/forge + fixture + mock-claude-code)
         run: cd blizzard-mock && uv sync
+      - name: Build pinned Winter and Fleet clients
+        working-directory: blizzard
+        run: |
+          rustup show active-toolchain
+          ./scripts/fleet-cli-setup
       - name: Node version (the cache key's)
         id: node
         run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"

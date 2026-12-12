@@ -1,0 +1,18 @@
+[package]
+name = "fleet-cli-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fleet-cli-domain.workspace = true
+chrono.workspace = true
+icu_properties = "2"
+url.workspace = true
+indexmap = { version = "2", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "json", "query"] }
+getrandom = "0.4"
+percent-encoding = "2"

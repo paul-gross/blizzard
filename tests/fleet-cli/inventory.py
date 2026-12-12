@@ -1,0 +1,181 @@
+"""Compare the complete Python registration tree with the checked-in grammar and ownership ledger."""
+
+import hashlib
+import json
+import subprocess
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import click
+
+from blizzard.cli.get_group import GET_ALIASES
+from blizzard.cli.main import blizzard
+
+HERE = Path(__file__).parent
+ROOT = HERE.parents[1]
+
+
+def grammar(command: click.Command) -> str:
+    def describe(p: click.Parameter) -> dict[str, Any]:
+        fields = p.to_info_dict()
+        fields.pop("help", None)
+        fields["callback"] = getattr(p.callback, "__qualname__", None)
+        fields["range"] = [getattr(p.type, k, None) for k in ("min", "max", "min_open", "max_open")]
+        return fields
+
+    data = json.dumps(
+        [describe(p) for p in command.params],
+        sort_keys=True,
+        default=lambda o: getattr(o, "__qualname__", type(o).__qualname__),
+    )
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def live(role: str) -> dict[str, tuple[click.Command, list[str]]]:
+    def walk(group: click.Group, prefix: str) -> Iterator[tuple[str, tuple[click.Command, list[str]]]]:
+        ctx = click.Context(group)
+        for key in group.list_commands(ctx):
+            cmd = group.get_command(ctx, key)
+            assert cmd is not None
+            path = (prefix + " " + key).strip()
+            if isinstance(cmd, click.Group):
+                yield from walk(cmd, path)
+            else:
+                aliases = [a for a in GET_ALIASES if key == "get" and group.get_command(ctx, a) is cmd]
+                yield path, (cmd, aliases)
+
+    group = blizzard.get_command(click.Context(blizzard), role)
+    assert isinstance(group, click.Group)
+    return dict(walk(group, ""))
+
+
+def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    assert len(result) == len(pairs), "duplicate registration or owner"
+    return result
+
+
+def ledger(role: str) -> dict[str, Any]:
+    return json.loads((HERE / f"{role}.json").read_text(), object_pairs_hook=unique)
+
+
+def spellings(key: str, row: dict[str, Any]) -> list[str]:
+    return [key, *(key.removesuffix("get") + a for a in row["aliases"])]
+
+
+def probe(role: str, path: str, arg: str, code: int = 0) -> str:
+    binary = ROOT / "target/debug" / f"winter-{role}"
+    with tempfile.TemporaryDirectory() as home:
+        result = subprocess.run(
+            [binary, *path.split(), arg],
+            env={"HOME": home, "BZ_HUB_URL": "http://127.0.0.1:1", "BZ_RUNNER_URL": "http://127.0.0.1:1"},
+            cwd=home,
+            input="",
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+    assert result.returncode == code and not (result.stdout if code else result.stderr), result
+    return result.stderr if code else result.stdout
+
+
+def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], row: dict[str, Any]) -> None:
+    prefix = f"winter-{role} {path}"
+    ctx = click.Context(cmd, info_name=prefix, terminal_width=500, max_content_width=500)
+    usage = cmd.get_usage(ctx).strip()
+    reference = {
+        name: (p.is_flag, p.required, p.multiple, p.nargs, p.secondary_opts)
+        for p in cmd.get_params(ctx)
+        if isinstance(p, click.Option) and not p.hidden
+        for name in p.opts
+    }
+    options = [p for p in meta["params"] if not p.get("argument") and not p.get("hidden")]
+    declared = {
+        "--" + p["key"]: (
+            p.get("flag", False),
+            p.get("required", False),
+            p.get("multiple", False),
+            p.get("nargs", 1),
+            p.get("secondary", []),
+        )
+        for p in options
+    }
+    declared["--help"] = (True, False, False, 1, [])
+    assert declared == reference, (path, "option drift", declared, reference)
+    text = probe(role, path, "--help")
+    intro, lines = text.rsplit("\nOptions:\n", 1)
+    assert intro.splitlines()[0] == usage, (path, usage, intro)
+    assert intro.split("\n", 1)[1].strip() == meta["help"].strip(), (path, intro)
+    labels = [line.split()[0] for line in lines.splitlines()]
+    assert labels == [*declared], (path, labels, declared)
+    if "options" in row:
+        assert labels == row["options"] + ["--help"], path
+    for p, line in zip(options, lines.splitlines()[:-1], strict=True):
+        assert p.get("help", "") in line and all(s in line.split() for s in p.get("secondary", [])), (path, line)
+
+    # Exercise Click's parser without calling a command or its parameter callbacks.
+    invalid = "--zzzz-fleet-unregistered-zzzz"
+    try:
+        cmd.make_parser(ctx).parse_args([invalid])
+    except click.NoSuchOption as exc:
+        message = exc.format_message()
+    else:
+        raise AssertionError(f"{path} unexpectedly accepts {invalid}")
+    error = probe(role, path, invalid, 2)
+    assert error == f"{usage}\nTry '{prefix} --help' for help.\n\nError: {message}\n", (path, error, message)
+
+
+def reconcile(role: str, cases: list[str]) -> None:
+    saved = ledger(role)
+    registrations = live(role)
+    assert set(registrations) == set(saved), set(registrations) ^ set(saved)
+    catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text(), object_pairs_hook=unique)
+    implemented = {k for k, v in saved.items() if v["state"] == "implemented"}
+    assert implemented == set(catalog), implemented ^ set(catalog)
+    assert len(implemented) == (195 if role == "hub" else 60)
+    excluded = {k for k, v in saved.items() if v["state"] == "excluded"}
+    assert excluded == set(
+        (
+            "host|init|migrate|config check-forges|config import-legacy|secret rotate-key"
+            if role == "hub"
+            else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive"
+        ).split("|")
+    )
+    assert sum(len(v["aliases"]) for v in saved.values() if v["state"] != "excluded") == (46 if role == "hub" else 12)
+    groups: dict[str, set[str]] = {}
+    foundation = "status" if role == "hub" else "start"
+    assert foundation in implemented and len(set(cases)) == len(cases) == (24 if role == "hub" else 26)
+    for key, row in saved.items():
+        cmd, aliases = registrations[key]
+        assert (row["grammar"], row["hidden"], row["aliases"]) == (grammar(cmd), cmd.hidden, aliases), key
+        assert not row["enabled"], key
+        if key in excluded:
+            assert not row["owner"]
+            for path in spellings(key, row):
+                assert "No such command" in probe(role, path, "--help", 2), path
+            continue
+        assert key in implemented and row["owner"], key
+        if key in ("login", "logout"):
+            from admin_commands import AdminCommands
+
+            assert callable(getattr(AdminCommands, row["evidence"]["session"])), key
+        else:
+            assert bool(row["evidence"]["peer"]) == ((role, key) != ("hub", "settings unset")), key
+        meta = catalog[key]
+        assert meta["area"] == row["owner"].replace("-", "_"), key
+        assert meta.get("hidden", False) == cmd.hidden and meta.get("aliases", []) == aliases, key
+        if key == foundation:
+            assert row["owner"] == ("queue" if role == "hub" else "pause")
+            assert set(row["branches"]) == set(row["cases"]) == set(cases) and cases, f"{role} {key}: coverage drift"
+        parts = key.split()
+        for i, name in enumerate(parts):
+            children = groups.setdefault(" ".join(parts[:i]), set())
+            if not cmd.hidden:
+                children.add(name)
+        for path in spellings(key, row):
+            check_leaf(role, path, cmd, meta, row)
+    for path, children in groups.items():
+        names = probe(role, path, "--help").split("Commands:\n")[1].split()
+        assert sorted(names) == sorted(children), (role, path, names, children)

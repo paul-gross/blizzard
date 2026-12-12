@@ -1,0 +1,505 @@
+"""Run against target/debug/winter-hub; pass --reference to also check shared behavior against Python."""
+
+import json
+import shlex
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any, NamedTuple
+
+ROOT = Path(__file__).resolve().parents[2]
+WIRE = json.loads(Path(__file__).with_name("wire.json").read_text())
+PROJECT = {"project_id": "p", "project_slug": "alpha", "project_name": "Café"}
+PROBLEM = "urn:blizzard:problem:"
+
+
+class Call(NamedTuple):
+    method: str
+    path: str
+    status: int
+    response: Any
+    body: Any = None
+
+
+def check(
+    command: str,
+    *script: Call,
+    stdout: str = "",
+    stderr: str = "",
+    code: int = 0,
+    stdin: str = "",
+    reference: bool = True,
+) -> None:
+    programs: list[list[Path | str]] = [[ROOT / "target/debug/winter-hub"]]
+    if reference and "--reference" in sys.argv:
+        programs.append([ROOT / ".venv/bin/blizzard", "hub"])
+    requests: list[tuple[str, str, object, str | None, str | None]] = []
+    for program in programs:
+        requests.clear()
+
+        class Peer(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+            def respond(self) -> None:
+                data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                requests.append(
+                    (
+                        self.command,
+                        self.path,
+                        json.loads(data) if data else None,
+                        self.headers.get("X-Blizzard-Tenant"),
+                        self.headers.get("Authorization"),
+                    )
+                )
+                if len(requests) > len(script):
+                    self.send_error(500)
+                    return
+                call = script[len(requests) - 1]
+                if not call.status:
+                    return
+                self.send_response(call.status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(call.response).encode())
+
+            do_POST = do_GET = do_DELETE = do_PATCH = do_PUT = respond
+
+        with tempfile.TemporaryDirectory() as home, HTTPServer(("127.0.0.1", 0), Peer) as server:
+            env = {
+                "HOME": home,
+                "PATH": "/usr/bin:/bin",
+                "LANG": "C.UTF-8",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "BZ_HUB_URL": f"http://127.0.0.1:{server.server_port}",
+                "BZ_HUB_TENANT": "ambient",
+            }
+            thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            try:
+                result = subprocess.run(
+                    [*program, *shlex.split(command), "--tenant", "team"],
+                    env=env,
+                    cwd=home,
+                    input=stdin,
+                    text=True,
+                    capture_output=True,
+                    timeout=10,
+                )
+            finally:
+                server.shutdown()
+                thread.join()
+            expected = [(c.method, c.path, c.body, "team", None) for c in script]
+            assert requests == expected, (result, requests, expected)
+            expected_stdout = (
+                stdout
+                if len(program) == 1
+                else stdout.replace("`winter runner token set", "`blizzard runner token set")
+            )
+            assert result.returncode == code and result.stdout == expected_stdout, result
+            error = stderr.replace("<origin>", env["BZ_HUB_URL"])
+            assert result.stderr.endswith(error) if code == 2 else result.stderr == error, result
+            assert not any(Path(home).rglob("*")), result
+
+
+def queue() -> None:
+    repeated: dict[str, object] = {"chunks": [], "next_cursor": "again", "board_done_policy": None}
+    check(
+        "status --json",
+        Call("GET", "/api/chunks?limit=1000", 200, repeated),
+        Call("GET", "/api/chunks?limit=1000&cursor=again", 200, repeated),
+        code=1,
+        reference=False,
+        stderr="Error: GET /chunks: repeated pagination cursor\n",
+    )
+    a, b = [
+        dict(
+            PROJECT,
+            chunk_id=name,
+            graph_id="g",
+            position=n,
+            environments_wanted=1,
+            work_refs=[],
+            blocked=None,
+            urgency=None,
+            repository_targets=None,
+        )
+        for n, name in enumerate("ab")
+    ]
+    order = {"entries": [a, b]}
+    check(
+        "queue read --project alpha --json",
+        Call("GET", "/api/queue?project=alpha&limit=1000", 200, {"entries": [a], "next_cursor": "a+"}),
+        Call("GET", "/api/queue?project=alpha&limit=1000&cursor=a%2B", 200, {"entries": [b], "next_cursor": None}),
+        stdout=json.dumps(order) + "\n",
+    )
+    # Opaque cursors must survive form encoding. Reject a non-adjacent cycle
+    # without emitting a partial merged result, even after valid rows.
+    cursor = "雪 ~*+/%"
+    check(
+        "queue read --json",
+        Call("GET", "/api/queue?limit=1000", 200, {"entries": [a], "next_cursor": cursor}),
+        Call(
+            "GET",
+            "/api/queue?limit=1000&cursor=%E9%9B%AA+~%2A%2B%2F%25",
+            200,
+            {"entries": [b], "next_cursor": "other"},
+        ),
+        Call("GET", "/api/queue?limit=1000&cursor=other", 200, {"entries": [], "next_cursor": cursor}),
+        code=1,
+        reference=False,
+        stderr="Error: GET /queue: unreadable answer from the hub at <origin> (1 validation error)\n",
+    )
+    gap = {"chunk_id": "a", "placement": {"kind": "gap", "after_chunk_id": None, "before_chunk_id": "b"}}
+    check(
+        "queue move a --gap x y --gap - b --json",
+        Call("POST", "/api/queue/placement", 200, order, gap),
+        stdout=json.dumps(order) + "\n",
+    )
+    check(
+        "queue move a --gap - b",
+        Call("POST", "/api/queue/placement", 409, {"detail": "stale gap"}, gap),
+        stderr="Error: stale gap (POST /queue/placement: the placement options need a hub that serves it)\n",
+        code=1,
+    )
+    check(
+        "queue move a --gap - b --json",
+        Call("POST", "/api/queue/placement", 200, {"entries": [b]}, gap),
+        stderr="Error: POST /queue/placement: unreadable answer from the hub at <origin> (1 validation error)\n",
+        code=1,
+        reference=False,
+    )
+    check(
+        "backlog move c --between a b",
+        Call(
+            "POST",
+            "/api/backlog/placement",
+            409,
+            {"detail": "bad order"},
+            {"chunk_id": "c", "placement": {"kind": "between", "after_chunk_id": "a", "before_chunk_id": "b"}},
+        ),
+        code=1,
+        stderr="Error: bad order (POST /backlog/placement: the placement options need a hub that serves it)\n",
+    )
+    chunks = [WIRE["ChunkSummary"]]
+    check(
+        "chunk list --json",
+        Call("GET", "/api/chunks?limit=1000", 200, {"chunks": chunks, "next_cursor": None, "board_done_policy": None}),
+        stdout=json.dumps(chunks) + "\n",
+    )
+    check(
+        "queue set a b",
+        Call("PUT", "/api/queue", 200, order, {"chunk_ids": ["a", "b"]}),
+        stdout="queue order set (2 ready chunk(s))\n",
+    )
+    check(
+        "queue move b 99",
+        Call("GET", "/api/queue?limit=1000", 200, {"entries": [b], "next_cursor": "x"}),
+        Call("GET", "/api/queue?limit=1000&cursor=x", 200, {"entries": [a], "next_cursor": None}),
+        Call("POST", "/api/queue/position", 200, order, {"chunk_id": "b", "after_chunk_id": "a"}),
+        stdout="moved b to position 1\n",
+        reference=False,
+        stderr="warning: numeric POSITION is deprecated — use --front, --after, --before, --between or --gap\n",
+    )
+    fact = {
+        "id": 3,
+        "flow_id": "f",
+        "submission_id": "s",
+        "chunk_id": "a",
+        "kind": "submitted",
+        "at": "now",
+        "outcome": None,
+        "revision": None,
+        "verdict": None,
+        "wait": False,
+        "rework": False,
+    }
+    older = dict(fact, id=2)
+    check(
+        "flow get f --record --limit 2 --json",
+        Call("GET", "/api/flows/f/record?limit=2", 200, {"facts": [fact], "next_before": 3}),
+        Call("GET", "/api/flows/f/record?limit=1&before=3", 200, {"facts": [older], "next_before": 2}),
+        stdout=json.dumps({"facts": [fact, older], "next_before": 2}) + "\n",
+    )
+
+
+def submit() -> None:
+    check(
+        "item delete hub#1 --json",
+        stdin="bad\nn\n",
+        code=1,
+        stderr="Aborted!\n",
+        stdout="withdraw hub:1? [y/N]: Error: invalid input\nwithdraw hub:1? [y/N]: ",
+    )
+    check("chunk delete c", code=1, stdout="delete c? this withdraws its hub item(s) too [y/N]: ", stderr="Aborted!\n")
+    check(
+        "item edit bad",
+        code=2,
+        stderr="Error: Invalid value for 'TOKEN': could not resolve 'bad' to a work source and ref (expected <source>:<ref> or <source>#<ref>)\n",
+    )
+    check(
+        "item create --title t --body-file missing",
+        code=1,
+        stderr="Error: failed to read missing: [Errno 2] No such file or directory: 'missing'\n",
+    )
+    author = {
+        "kind": "user",
+        "user_id": "u",
+        "login": "me",
+        "runner_id": None,
+        "runner_name": None,
+        "chunk_id": None,
+        "node_name": None,
+    }
+    item = {
+        "source": "hub",
+        "slug": "hub",
+        "ref": "1",
+        "label": "hub#1",
+        "web_url": None,
+        "author": author,
+        "created_at": "now",
+        "edited_at": "now",
+        "closed_at": None,
+        "closure": None,
+        "title": "t",
+        "body": "a\nb\n",
+        "stated_priority": "normal",
+    }
+    check(
+        "item create --title t --body-file - --project alpha",
+        Call(
+            "POST",
+            "/api/work-sources/hub/items?project=alpha",
+            201,
+            dict(item, chunk_id="c"),
+            {"title": "t", "body": "a\nb\n", "stated_priority": "normal"},
+        ),
+        stdin="a\r\nb\n",
+        stdout="created hub#1 → chunk c\n",
+    )
+    check(
+        "item edit ' hub # 1 ' --json",
+        Call("PATCH", "/api/work-sources/hub/items/1", 200, dict(item, label=None), {}),
+        stdout=json.dumps(dict(item, label=None)) + "\n",
+    )
+    check(
+        "item delete hub:1 --yes", Call("DELETE", "/api/work-sources/hub/items/1", 200, item), stdout="withdrew hub#1\n"
+    )
+    check(
+        "chunk delete c --yes",
+        Call("DELETE", "/api/chunks/c", 202, None, {}),
+        stdout="deleted c — its hub item(s), if any, withdrawn\n",
+    )
+    ingested = dict(PROJECT, chunk_id="c")
+    check(
+        "chunk ingest tracker:41 tracker:42 --project alpha --json",
+        Call("POST", "/api/chunks", 201, ingested, {"tokens": ["tracker:41", "tracker:42"], "project": "alpha"}),
+        stdout=json.dumps(ingested) + "\n",
+    )
+    check(
+        "chunk ingest github:x github:y",
+        Call(
+            "POST",
+            "/api/chunks",
+            409,
+            {
+                "type": PROBLEM + "pointer-already-held",
+                "source": "tracker",
+                "slug": "issues",
+                "ref": "41",
+                "existing_chunk_id": "c",
+            },
+            {"tokens": ["x", "y"]},
+        ),
+        code=1,
+        stderr="warning: the 'github:' pointer prefix is deprecated (in 'github:x') — resolving 'x' on its own\n"
+        "warning: the 'github:' pointer prefix is deprecated (in 'github:y') — resolving 'y' on its own\n"
+        "Error: pointer issues#41 already held by chunk c\n",
+    )
+    changes = {"graph_id": "g", "default_model": ["m2", "m1"], "default_harnesses": ["h2", "h1"]}
+    patched = dict(
+        ingested, **changes, environments_wanted=1, default_effort=None, urgency=None, intended_migration=None
+    )
+    check(
+        "chunk set c --graph old --default-model m2 --default-harnesses h2 --graph g --default-model m1 --default-harnesses h1",
+        Call("PATCH", "/api/chunks/c", 202, patched, changes),
+        stdout="c: graph → g, default model → m2, m1, default harnesses → h2, h1\n",
+    )
+    check(
+        "chunk depend c p",
+        Call(
+            "POST",
+            "/api/chunks/c/dependencies",
+            409,
+            {"type": PROBLEM + "dependency-would-close-cycle", "dependent_chunk_id": "c", "prerequisite_chunk_id": "p"},
+            {"prerequisite_chunk_id": "p"},
+        ),
+        code=1,
+        stderr="Error: declaring c → p would close a cycle in the standing dependency graph\n",
+    )
+    check(
+        "chunk migrate c --cancel",
+        Call("PATCH", "/api/chunks/c", 202, patched, {"intended_migration": None}),
+        stdout="cleared c's standing migration intent\n",
+    )
+
+
+def registry() -> None:
+    token = {"runner_id": "sample", "token": "test-only"}
+    added = dict(token, runner_name="dev-1")
+    check(
+        "runner add dev-1 --project z --host h --project a --json",
+        Call("POST", "/api/runners", 201, added, {"name": "dev-1", "projects": ["z", "a"], "host_id": "h"}),
+        stdout=json.dumps(added) + "\n",
+    )
+    preflight = Call("GET", "/api/runners/sample", 200, WIRE["RunnerRegistryView"])
+    check(
+        "runner enroll sample",
+        preflight,
+        Call("POST", "/api/runners/sample/enrollments", 201, token),
+        reference=False,
+        stdout="enrolled sample — its previous token no longer resolves\n"
+        "bearer token, shown only once — on the runner's host, pipe it on stdin to "
+        "`winter runner token set --runner sample`:\ntest-only\n",
+    )
+    check(
+        "runner enroll sample",
+        preflight,
+        Call("POST", "/api/runners/sample/enrollments", 403, {"detail": "denied"}),
+        reference=False,
+        code=1,
+        stderr="Error: denied\n",
+    )
+    check(
+        "runner enroll sample",
+        Call("GET", "/api/runners/sample", 403, {"detail": "denied"}),
+        reference=False,
+        code=1,
+        stderr="Error: denied\n",
+    )
+    check(
+        "runner add dev-1",
+        Call("POST", "/api/runners", 201, added, {"name": "dev-1"}),
+        stdout="added runner sample (dev-1) — never connected\n"
+        "bearer token, shown only once — on the runner's host, pipe it on stdin to "
+        "`winter runner token set --runner dev-1`:\ntest-only\n",
+    )
+    check(
+        "runner-host enroll h",
+        Call("POST", "/api/hosts/h/enrollments", 0, None),
+        code=1,
+        reference=False,
+        stderr="Error: POST /hosts/h/enrollments: could not reach the hub at <origin>\n",
+    )
+    check(
+        "runner-host adopt h r2 r1",
+        Call("POST", "/api/hosts/h/adoptions", 409, {"detail": "already adopted"}, {"runner_ids": ["r2", "r1"]}),
+        code=1,
+        stderr="Error: already adopted\n",
+    )
+    host = {"host_id": "h", "host_name": "dev", "token": "test-only", "adopted": ["z", "a"]}
+    check(
+        "runner-host add dev --adopt z --adopt a --json",
+        Call("POST", "/api/hosts", 201, host, {"name": "dev", "adopt": ["z", "a"]}),
+        stdout=json.dumps(host) + "\n",
+    )
+    passed = dict(
+        PROJECT,
+        chunk_id="c",
+        graph_id="g",
+        position=1,
+        urgency=None,
+        reason="blocked",
+        prerequisite="p",
+        prerequisite_count=3,
+    )
+    scenario = {
+        "next": None,
+        "passed": [passed],
+        "passed_total": 3,
+        "unserved": 0,
+        "if_holding": None,
+        "held_at": [],
+        "without_repository_targets": None,
+    }
+    check(
+        "runner next sample",
+        Call("GET", "/api/runners/sample/next-claim", 200, scenario),
+        stdout="preparing at repository targets:\nnext  - (nothing in claim order this runner can use)\n  passed  1  c  urgency=-  blocked by p (+2 more)\n  ... and 2 more passed\nnot preparing at repository targets:\n  not reported by this hub\n",
+    )
+
+
+def direct_work() -> None:
+    answer = {"answer": "Keep the current branch"}
+    recorded = dict(answer, won=True, question_id="q", answered_at="now", answered_by="me")
+    check(
+        "question answer q 'Keep the current branch' --json",
+        Call("POST", "/api/questions/q/answers", 201, recorded, answer),
+        stdout=json.dumps(recorded) + "\n",
+    )
+    check(
+        "question answer q yes",
+        Call(
+            "POST",
+            "/api/questions/q/answers",
+            409,
+            dict(recorded, type=PROBLEM + "question-already-answered", won=False),
+            {"answer": "yes"},
+        ),
+        code=1,
+        stderr="Error: already answered by me: 'Keep the current branch'\n",
+    )
+    check(
+        "question answer q yes --by ignored",
+        Call("POST", "/api/questions/q/answers", 201, None, {"answer": "yes"}),
+        stdout="answered q: 'yes' (the runner will resume the session)\n",
+        reference=False,
+        stderr="warning: --by is deprecated and ignored; the hub records the signed-in caller\n",
+    )
+    check(
+        "question answer q 'a\x1bb'",
+        Call("POST", "/api/questions/q/answers", 201, None, {"answer": "a\x1bb"}),
+        stdout="answered q: 'a\\x1bb' (the runner will resume the session)\n",
+    )
+    check(
+        "chunk migrate c --cancel --node n",
+        code=2,
+        stderr="Error: --cancel cannot be combined with --to-graph/--node\n",
+    )
+    choice = {"choice": "ship", "note": "ready"}
+    check(
+        "decision resolve d ship --note ready",
+        Call(
+            "POST",
+            "/api/decisions/d/resolutions",
+            200,
+            dict(choice, decision_id="d", resolved_at="now", resolved_by="me", overrode_red_checks=True),
+            choice,
+        ),
+        stdout="decision d resolved: ship (by me) — overrode red checks\n",
+    )
+    check(
+        "chunk restart sample --note again",
+        Call(
+            "POST",
+            "/api/chunks/sample/restart",
+            202,
+            dict(WIRE["ChunkSummary"], current_node_name="review"),
+            {"node": None, "to_graph": None, "note": "again"},
+        ),
+        stdout="restarted sample at `review` — re-entering on a fresh session\n",
+    )
+    check(
+        "chunk requeue c", Call("POST", "/api/chunks/c/requeues", 202, None), stdout="requeued c at its current node\n"
+    )
+
+
+if __name__ == "__main__":
+    queue()
+    submit()
+    registry()
+    direct_work()

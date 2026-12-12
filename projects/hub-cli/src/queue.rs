@@ -1,0 +1,633 @@
+use crate::api::models::*;
+use crate::api::ports::Queue as Port;
+use crate::listing::{Cursor, list as listing, show};
+use fleet_cli_core::{Answer, Failure, Input, Request, output, segment};
+use serde_json::{Value, json};
+
+fn string(v: &Option<String>) -> Option<&str> {
+    v.as_deref().filter(|s| !s.is_empty())
+}
+fn text(v: &str) -> &str {
+    if v.is_empty() { "-" } else { v }
+}
+fn prefer<'a>(first: &'a Option<String>, second: &'a Option<String>) -> &'a str {
+    string(first).or_else(|| string(second)).unwrap_or("-")
+}
+fn invalid(c: &Port, op: &str) -> Failure {
+    Failure::local(format!(
+        "{op}: unreadable answer from the hub at {} (1 validation error)",
+        c.peer()
+    ))
+}
+struct Entry {
+    chunk_id: String,
+    position: i64,
+    graph_id: String,
+    urgency: Option<UrgencyRef>,
+    blocked: Option<BlockedView>,
+}
+
+impl From<QueuePeekEntry> for Entry {
+    fn from(v: QueuePeekEntry) -> Self {
+        Self {
+            chunk_id: v.chunk_id,
+            position: v.position,
+            graph_id: v.graph_id,
+            urgency: v.urgency,
+            blocked: v.blocked,
+        }
+    }
+}
+impl From<BacklogPeekEntry> for Entry {
+    fn from(v: BacklogPeekEntry) -> Self {
+        Self {
+            chunk_id: v.chunk_id,
+            position: v.position,
+            graph_id: v.graph_id,
+            urgency: v.urgency,
+            blocked: v.blocked,
+        }
+    }
+}
+
+struct Rows<T> {
+    value: Vec<T>,
+    raw: Value,
+}
+
+fn order(req: Request<'_>, queue: bool) -> Result<Rows<Entry>, Failure> {
+    if queue {
+        let Answer { value, raw, .. } = req.decode::<QueuePeekResponse>()?;
+        Ok(Rows {
+            value: value.entries.into_iter().map(Entry::from).collect(),
+            raw,
+        })
+    } else {
+        let Answer { value, raw, .. } = req.decode::<BacklogPeekResponse>()?;
+        Ok(Rows {
+            value: value.entries.into_iter().map(Entry::from).collect(),
+            raw,
+        })
+    }
+}
+
+fn order_pages(c: &Port, path: &str, project: Option<&str>) -> Result<Rows<Entry>, Failure> {
+    if path == "/api/queue" {
+        pages(c, path, project, None, "entries", |p: QueuePageView| {
+            (
+                p.entries.into_iter().map(Entry::from).collect(),
+                p.next_cursor,
+            )
+        })
+    } else {
+        pages(c, path, project, None, "entries", |p: BacklogPageView| {
+            (
+                p.entries.into_iter().map(Entry::from).collect(),
+                p.next_cursor,
+            )
+        })
+    }
+}
+
+fn pages<P: serde::de::DeserializeOwned, T, K>(
+    c: &Port,
+    path: &str,
+    project: Option<&str>,
+    record_limit: Option<usize>,
+    field: &str,
+    split: impl Fn(P) -> (Vec<T>, Option<K>),
+) -> Result<Rows<T>, Failure>
+where
+    K: std::fmt::Display + Ord + Clone + serde::Serialize,
+{
+    let param = if record_limit.is_some() {
+        "before"
+    } else {
+        "cursor"
+    };
+    let mut entries = Vec::new();
+    let mut raw_rows = Vec::new();
+    let mut cursor = Cursor::new();
+    loop {
+        let count = record_limit.map_or(1000, |limit| (limit - entries.len()).min(200));
+        let mut req = c.request("GET", path);
+        if let Some(project) = project {
+            req = req.query("project", project);
+        }
+        req = req.query("limit", count);
+        if let Some(key) = cursor.current() {
+            req = req.query(param, key);
+        }
+        let Answer { value, mut raw, .. } = req.decode::<P>()?;
+        let (mut rows, next) = split(value);
+        let bad = || invalid(c, &format!("GET {}", path.trim_start_matches("/api")));
+        // Preserve additional fields and key order in the combined JSON output.
+        let page_rows = raw
+            .get_mut(field)
+            .and_then(Value::as_array_mut)
+            .ok_or_else(bad)?;
+        if record_limit.is_some() {
+            rows.truncate(count);
+            page_rows.truncate(count);
+        }
+        entries.append(&mut rows);
+        raw_rows.append(page_rows);
+        if !cursor.advance(next, bad)? || record_limit == Some(entries.len()) {
+            break;
+        }
+    }
+    let raw = match field {
+        "facts" => json!({"facts":raw_rows,"next_before":cursor.current()}),
+        "chunks" => Value::Array(raw_rows),
+        _ => json!({"entries":raw_rows}),
+    };
+    Ok(Rows {
+        value: entries,
+        raw,
+    })
+}
+
+use fleet_cli_domain::placement::{self, Location, Move, Ordering, Placement};
+struct Board<'a> {
+    port: &'a Port,
+    path: &'a str,
+}
+impl Ordering for Board<'_> {
+    type Error = Failure;
+    type Receipt = Rows<Entry>;
+    fn ordered_ids(&self) -> Result<Vec<String>, Failure> {
+        Ok(order_pages(self.port, self.path, None)?
+            .value
+            .into_iter()
+            .map(|row| row.chunk_id)
+            .collect())
+    }
+    fn position(&self, id: &str, after: Option<&str>) -> Result<Self::Receipt, Failure> {
+        order(
+            self.port
+                .request("POST", format!("{}/position", self.path))
+                .json(json!({"chunk_id":id,"after_chunk_id":after})),
+            self.path == "/api/queue",
+        )
+    }
+    fn place(&self, id: &str, placement: Placement<'_>) -> Result<Self::Receipt, Failure> {
+        let placement = match placement {
+            Placement::Front => json!({"kind":"front"}),
+            Placement::After(anchor) => json!({"kind":"after","anchor_chunk_id":anchor}),
+            Placement::Before(anchor) => json!({"kind":"before","anchor_chunk_id":anchor}),
+            Placement::Between(after, before) => {
+                json!({"kind":"between","after_chunk_id":after,"before_chunk_id":before})
+            }
+            Placement::Gap { after, before } => {
+                json!({"kind":"gap","after_chunk_id":after,"before_chunk_id":before})
+            }
+        };
+        let endpoint = format!("{}/placement", self.path);
+        order(
+            self.port
+                .request("POST", &endpoint)
+                .json(json!({"chunk_id":id,"placement":placement})),
+            self.path == "/api/queue",
+        )
+        .map_err(|mut error| {
+            if let Failure::Refusal(p) = &mut error {
+                let op = format!("POST {}", endpoint.trim_start_matches("/api"));
+                let headline = p.words.take().unwrap_or_else(|| {
+                    if p.kind == "flag-off" {
+                        "not available yet: its flag is off".to_owned()
+                    } else {
+                        format!("{op}: HTTP {}", p.status)
+                    }
+                });
+                p.words = Some(format!(
+                    "{headline} ({op}: the placement options need a hub that serves it)"
+                ));
+            }
+            error
+        })
+    }
+}
+
+fn move_chunk(i: &Input, c: &Port, path: &str) -> Result<String, Failure> {
+    let id = i.arg("chunk_id").unwrap_or_default();
+    let mut forms = ["front", "after", "before", "gap", "between", "position"]
+        .into_iter()
+        .filter(|key| {
+            if *key == "front" {
+                i.has(key)
+            } else {
+                i.arg(key).is_some()
+            }
+        });
+    let usage = || {
+        Failure::usage(
+            "Name exactly one of --front, --after, --before, --between, --gap or POSITION.",
+        )
+    };
+    let kind = forms.next().ok_or_else(usage)?;
+    if forms.next().is_some() {
+        return Err(usage());
+    }
+    let target = if kind == "position" {
+        let position = i
+            .arg("position")
+            .and_then(|s| s.parse::<i64>().ok())
+            .ok_or_else(|| Failure::usage("POSITION must be an integer"))?;
+        eprintln!(
+            "warning: numeric POSITION is deprecated — use --front, --after, --before, --between or --gap"
+        );
+        Move::Position(position)
+    } else {
+        Move::Relative(match kind {
+            "front" => Placement::Front,
+            "after" => Placement::After(i.arg(kind).ok_or_else(usage)?),
+            "before" => Placement::Before(i.arg(kind).ok_or_else(usage)?),
+            _ => match *i.many(kind).as_slice() {
+                [a, b] if kind == "gap" => Placement::Gap {
+                    after: (a != "-").then_some(a),
+                    before: (b != "-").then_some(b),
+                },
+                [a, b] => Placement::Between(a, b),
+                _ => return Err(usage()),
+            },
+        })
+    };
+    let order = placement::move_chunk(&Board { port: c, path }, id, target)?;
+    let operation = format!(
+        "POST /{}/{}",
+        path.trim_start_matches("/api/"),
+        if kind == "position" {
+            "position"
+        } else {
+            "placement"
+        }
+    );
+    let location = Location::find(
+        id,
+        order
+            .value
+            .iter()
+            .map(|v| (v.chunk_id.as_str(), v.position)),
+    )
+    .ok_or_else(|| invalid(c, &operation))?;
+    if i.has("json") {
+        return Ok(output(&order.raw));
+    }
+    let mut line = format!("moved {id} to position {}", location.position);
+    if kind != "position" {
+        let left = location
+            .previous
+            .map_or_else(|| "at the front".into(), |v| format!("after {}", text(v)));
+        let right = location
+            .next
+            .map_or_else(|| "at the end".into(), |v| format!("before {}", text(v)));
+        line += &format!(" ({left}, {right})");
+    }
+    Ok(line)
+}
+
+fn blocked_id(v: &Option<BlockedView>) -> Option<&str> {
+    v.as_ref()
+        .map(|b| b.prerequisite_chunk_id.as_str())
+        .filter(|s| !s.is_empty())
+}
+fn blocking(v: &Option<BlockedView>) -> String {
+    blocked_id(v)
+        .map(|id| format!("  [blocked on {id}]"))
+        .unwrap_or_default()
+}
+fn entry(v: &Entry) -> String {
+    format!(
+        "{}  {}  urgency={}  graph={}{}",
+        v.position,
+        text(&v.chunk_id),
+        v.urgency.as_ref().map_or("-", |u| text(&u.slug)),
+        text(&v.graph_id),
+        blocking(&v.blocked)
+    )
+}
+fn cost(v: &ChunkUsageTotalView) -> String {
+    let estimate = v.estimated_cost_usd;
+    let sum = v.cost_usd + estimate.unwrap_or_default();
+    format!(
+        "{}${sum:.2}{}",
+        if estimate.is_some() { "~" } else { "" },
+        if v.cost_partial { "+" } else { "" }
+    )
+}
+fn chunk(v: &ChunkSummary) -> String {
+    format!(
+        "{}  {:<16} {:<12} @ {}  {:>10}{}",
+        text(&v.chunk_id),
+        text(&v.status),
+        v.urgency.as_ref().map_or("-", |u| text(&u.slug)),
+        prefer(&v.current_node_name, &v.current_node_id),
+        cost(&v.cost),
+        blocking(&v.blocked)
+    )
+}
+fn pointer(v: &WorkRefView) -> String {
+    string(&v.label)
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("{}#{}", text(&v.source), text(&v.r#ref)))
+}
+fn work_item(v: &WorkItemEntry) -> String {
+    let label = string(&v.label).map(str::to_owned).unwrap_or_else(|| {
+        format!(
+            "{}#{}",
+            string(&v.slug).unwrap_or_else(|| text(&v.source)),
+            text(&v.r#ref)
+        )
+    });
+    if let Some(reason) = string(&v.error) {
+        format!("{label}: error — {reason}")
+    } else {
+        format!("{label}: {}", string(&v.title).unwrap_or("(no title)"))
+    }
+}
+fn branch(slug: &Option<String>, resource: &str, name: &str) -> String {
+    format!(
+        "{}@{}",
+        string(slug).unwrap_or_else(|| text(resource)),
+        text(name)
+    )
+}
+fn place(state: &str, position: i64, next: &Option<String>) -> String {
+    let mut line = format!("{}  position {position}", text(state));
+    if let Some(at) = string(next) {
+        line += &format!("  next poll {at}");
+    }
+    line
+}
+fn fact(v: &FlowFactView) -> String {
+    let id = v.id;
+    let mut line = format!(
+        "{id}  {}  {}  {}",
+        text(&v.at),
+        text(&v.kind),
+        text(&v.chunk_id)
+    );
+    for (key, value) in [("outcome", &v.outcome), ("revision", &v.revision)] {
+        if let Some(s) = string(value) {
+            line += &format!("  {key}={s}");
+        }
+    }
+    line
+}
+fn flow(v: &FlowView) -> String {
+    let mut lines = vec![format!(
+        "{}  {}  turn={}",
+        text(&v.flow_id),
+        branch(&v.repository_slug, &v.resource, &v.branch),
+        v.turn.as_ref().map_or("-", |t| text(&t.chunk_id))
+    )];
+    for row in &v.line {
+        lines.push(format!(
+            "  {}  {}",
+            text(&row.chunk_id),
+            place(&row.state, row.position, &row.next_poll_at)
+        ));
+    }
+    for (label, key) in [
+        ("last verdict", &v.last_verdict),
+        ("last landing", &v.last_landing),
+    ] {
+        if let Some(record) = key {
+            lines.push(format!("  {label}: {}", fact(record)));
+        }
+    }
+    lines.join("\n")
+}
+fn preferences(v: &[String]) -> String {
+    if v.is_empty() {
+        "-".into()
+    } else {
+        v.iter().map(|s| text(s)).collect::<Vec<_>>().join(", ")
+    }
+}
+fn detail(v: &ChunkDetail) -> String {
+    let status = text(&v.status);
+    let mut lines = vec![format!(
+        "{}  status={status}  urgency={}  graph={}",
+        text(&v.chunk_id),
+        v.urgency.as_ref().map_or("-", |u| text(&u.slug)),
+        string(&v.graph_name).unwrap_or_else(|| text(&v.graph_id))
+    )];
+    for row in &v.flow_places {
+        lines.push(format!(
+            "  on {} ({}): {}",
+            branch(&row.repository_slug, &row.resource, &row.branch),
+            text(&row.flow_id),
+            place(&row.state, row.position, &row.next_poll_at)
+        ));
+    }
+    lines.push(format!(
+        "  node: {}",
+        prefer(&v.current_node_name, &v.current_node_id)
+    ));
+    lines.push(format!(
+        "  default model: {}   default effort: {}",
+        preferences(&v.default_model),
+        string(&v.default_effort).unwrap_or("-")
+    ));
+    lines.push(format!(
+        "  default harnesses: {}",
+        preferences(&v.default_harnesses)
+    ));
+    lines.push(format!("  environments wanted: {}", v.environments_wanted));
+    let refs = &v.work_refs;
+    if !refs.is_empty() {
+        lines.push(format!(
+            "  pointers: {}",
+            refs.iter().map(pointer).collect::<Vec<_>>().join(", ")
+        ));
+    }
+
+    if !matches!(status, "done" | "stopped")
+        && let Some(route) = &v.route
+        && !route.runner_id.is_empty()
+    {
+        lines.push(format!(
+            "  runner: {}  environments: {}",
+            route.runner_id,
+            route.environment_ids.len()
+        ));
+    }
+    for target in &v.repository_targets {
+        let origin = if target.inherited {
+            "inherited"
+        } else {
+            "override"
+        };
+        let held = string(&target.captured_at)
+            .map(|s| format!("captured {s}"))
+            .unwrap_or_else(|| "preview".into());
+        lines.push(format!(
+            "  repository {}: {} ({origin}, {held})",
+            text(&target.repository_slug),
+            text(&target.base_branch)
+        ));
+    }
+    if let Some(id) = blocked_id(&v.blocked) {
+        lines.push(format!("  blocked: waiting on {id}"));
+    }
+    for (key, neighbors) in [
+        ("prerequisites", &v.neighborhood.prerequisites),
+        ("dependents", &v.neighborhood.dependents),
+    ] {
+        if !neighbors.is_empty() {
+            let labels = neighbors
+                .iter()
+                .map(|n| {
+                    format!(
+                        "{} ({})",
+                        text(&n.chunk_id),
+                        if n.satisfied {
+                            "satisfied"
+                        } else {
+                            "unsatisfied"
+                        }
+                    )
+                })
+                .collect::<Vec<_>>();
+            lines.push(format!("  {key}: {}", labels.join(", ")));
+        }
+    }
+    let history = &v.history;
+    if !history.is_empty() {
+        lines.push("  history:".into());
+    }
+    for t in history {
+        let reason = string(&t.reason)
+            .map(|s| format!(" — {s}"))
+            .unwrap_or_default();
+        lines.push(format!(
+            "    {} -> {}{reason}",
+            prefer(&t.from_node_name, &t.from_node_id),
+            string(&t.to_node_name).unwrap_or_else(|| text(&t.to_node_id))
+        ));
+    }
+    lines.push(format!("  cost: {}", cost(&v.cost)));
+    if let Some(escalation) = &v.escalation {
+        lines.push(format!(
+            "  escalated: {}",
+            string(&escalation.cause).unwrap_or("unknown cause")
+        ));
+        if let Some(detail) = string(&escalation.detail) {
+            lines.push(format!("    detail: {detail}"));
+        }
+        if let Some(cmd) = [
+            &escalation.wrapped_takeover_command,
+            &escalation.takeover_command,
+        ]
+        .into_iter()
+        .find(|s| !s.is_empty())
+        {
+            lines.push(format!("    takeover: {cmd}"));
+        }
+    }
+    lines.join("\n")
+}
+
+impl<T> Rows<T> {
+    fn show(&self, i: &Input, render: impl FnOnce(&[T]) -> String) -> String {
+        if i.has("json") {
+            output(&self.raw)
+        } else {
+            render(&self.value)
+        }
+    }
+}
+pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
+    let command = i.command();
+    let queue = command.starts_with("queue ");
+    let name = if queue { "queue" } else { "backlog" };
+    let path = format!("/api/{name}");
+    Ok(match command {
+        "queue move" | "backlog move" => return move_chunk(i, c, &path),
+        "queue get" | "backlog get" => order_pages(c, &path, i.arg("project"))?
+            .show(i, |rows| listing(rows, &format!("{name} is empty"), entry)),
+        "queue set" | "backlog set" => {
+            let req = c
+                .request("PUT", path)
+                .json(json!({"chunk_ids":i.many("chunk_ids")}));
+            order(req, queue)?.show(i, |rows| {
+                format!(
+                    "{name} order set ({} {} chunk(s))",
+                    rows.len(),
+                    if queue { "ready" } else { "not-ready" }
+                )
+            })
+        }
+        "chunk list" => pages(
+            c,
+            "/api/chunks",
+            i.arg("project"),
+            None,
+            "chunks",
+            |p: ChunksPageView| (p.chunks, p.next_cursor),
+        )?
+        .show(i, |rows| listing(rows, "no chunks", chunk)),
+        "chunk get" | "chunk work-items" | "chunk pm" => {
+            if command == "chunk pm" {
+                eprintln!(
+                    "warning: `winter hub chunk pm` is deprecated — use `winter hub chunk work-items`"
+                );
+            }
+            let id = segment(i.arg("chunk_id").unwrap_or_default())?;
+            if command == "chunk get" {
+                show(
+                    i,
+                    c.request("GET", format!("/api/chunks/{id}"))
+                        .decode::<ChunkDetail>()?,
+                    detail,
+                )
+            } else {
+                show(
+                    i,
+                    c.request("GET", format!("/api/chunks/{id}/work-items"))
+                        .decode::<WorkItemsView>()?,
+                    |v| listing(&v.items, "no work items", work_item),
+                )
+            }
+        }
+        "flow list" => {
+            let mut req = c.request("GET", "/api/flows");
+            if !i.has("all") {
+                req = req.query("active", true);
+            }
+            show(i, req.decode::<FlowListView>()?, |v| {
+                listing(&v.flows, "no flows", flow)
+            })
+        }
+        "flow get" => {
+            let id = segment(i.arg("flow_id").unwrap_or_default())?;
+            if i.has("record") {
+                let limit = i
+                    .arg("limit")
+                    .unwrap_or("50")
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|&n| n > 0)
+                    .ok_or_else(|| Failure::usage("--limit must be at least 1"))?;
+                pages(
+                    c,
+                    &format!("/api/flows/{id}/record"),
+                    None,
+                    Some(limit),
+                    "facts",
+                    |p: FlowRecordPage| (p.facts, p.next_before),
+                )?
+                .show(i, |rows| listing(rows, "no record", fact))
+            } else {
+                show(
+                    i,
+                    c.request("GET", format!("/api/flows/{id}"))
+                        .decode::<FlowView>()?,
+                    flow,
+                )
+            }
+        }
+        _ => return Err(Failure::usage("unknown queue command")),
+    })
+}

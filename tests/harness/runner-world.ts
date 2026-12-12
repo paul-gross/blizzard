@@ -1,3 +1,4 @@
+import { type FleetCli, fleetClient, type FleetTools, prepareFleet } from './fleet-cli';
 import type { APIRequestContext } from '@playwright/test';
 import { base } from './base';
 import { Ledger } from './client/ledger';
@@ -40,6 +41,7 @@ export interface RunnerBinding {
 }
 
 interface RunnerWorldFixtures extends RunnerHostFixtureOptions {
+  fleetCli: FleetCli;
   /** Internal: the plain request context the world's clients share. */
   worldContext: APIRequestContext;
   /** Internal: where this world's hosts enroll. Each world supplies it; the runner fixtures never choose a hub. */
@@ -74,7 +76,11 @@ interface RunnerWorldFixtures extends RunnerHostFixtureOptions {
  * teardown. It rests on `base` and imports nothing from the hub world; each world extends it with the one fixture it
  * owns, `runnerBinding`, naming the hub a host enrolls at.
  */
-export const runnerWorld = base.extend<RunnerWorldFixtures>({
+export const runnerWorld = base.extend<RunnerWorldFixtures, { fleetTools: FleetTools }>({
+  fleetTools: [async ({}, use) => { await use(await prepareFleet()); }, { scope: 'worker', timeout: 660_000 }],
+  fleetCli: async ({ fleetTools }, use, testInfo) => {
+    await use(fleetClient(fleetTools, testInfo.outputPath('fleet-home')));
+  },
   worldContext: async ({ playwright }, use) => {
     const context = await playwright.request.newContext();
     await use(context);

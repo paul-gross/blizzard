@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case ${1-} in hub|runner) role=$1 ;; *) echo 'expected hub or runner' >&2; exit 2 ;; esac
+version=$(target/debug/winter-"$role" --version | cut -d' ' -f2)
+target=$(rustc -vV | sed -n 's/^host: //p')
+dest=${XDG_CACHE_HOME:?set a component cache}/winter/versions/$role/$version/$target
+mkdir -p "$dest"
+install -m755 "target/debug/winter-$role" "$dest/winter-$role"
+cat >"$dest/component.toml" <<MANIFEST
+role = "$role"
+version = "$version"
+target = "$target"
+handoff = 1
+executable = "winter-$role"
+MANIFEST

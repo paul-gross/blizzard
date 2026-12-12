@@ -1,0 +1,1487 @@
+{
+  "hub admin grant": [
+    "PUT /api/admin/hub-admins/sample"
+  ],
+  "hub admin grant --json": [
+    "PUT /api/admin/hub-admins/sample"
+  ],
+  "hub admin list": [
+    "GET /api/admin/hub-admins"
+  ],
+  "hub admin list --json": [
+    "GET /api/admin/hub-admins"
+  ],
+  "hub admin revoke": [
+    "DELETE /api/admin/hub-admins/sample"
+  ],
+  "hub admin revoke --json": [
+    "DELETE /api/admin/hub-admins/sample"
+  ],
+  "hub admin settings apply": [
+    "POST /api/admin/settings/apply"
+  ],
+  "hub admin settings apply --json": [
+    "POST /api/admin/settings/apply"
+  ],
+  "hub admin settings changes": [
+    "GET /api/admin/settings/changes"
+  ],
+  "hub admin settings changes --json": [
+    "GET /api/admin/settings/changes"
+  ],
+  "hub admin settings export": [
+    "GET /api/admin/settings/export"
+  ],
+  "hub admin settings export --json": [
+    "GET /api/admin/settings/export"
+  ],
+  "hub admin settings get": [
+    "GET /api/admin/settings"
+  ],
+  "hub admin settings get --json": [
+    "GET /api/admin/settings"
+  ],
+  "hub admin settings set": [
+    "GET /api/admin/settings",
+    "PATCH /api/admin/settings"
+  ],
+  "hub admin settings set --json": [
+    "GET /api/admin/settings",
+    "PATCH /api/admin/settings"
+  ],
+  "hub admin settings unset": [
+    "GET /api/admin/settings",
+    "PATCH /api/admin/settings"
+  ],
+  "hub admin settings unset --json": [
+    "GET /api/admin/settings",
+    "PATCH /api/admin/settings"
+  ],
+  "hub analytics events": [
+    "GET /api/analytics/events"
+  ],
+  "hub analytics events --json": [
+    "GET /api/analytics/events"
+  ],
+  "hub analytics re-derive": [
+    "POST /api/analytics/re-derive"
+  ],
+  "hub analytics re-derive --json": [
+    "POST /api/analytics/re-derive"
+  ],
+  "hub analytics summary": [
+    "GET /api/analytics/counts/agent-types"
+  ],
+  "hub analytics summary --json": [
+    "GET /api/analytics/counts/agent-types"
+  ],
+  "hub backlog get": [
+    "GET /api/backlog"
+  ],
+  "hub backlog get --json": [
+    "GET /api/backlog"
+  ],
+  "hub backlog move": [
+    "POST /api/backlog/placement"
+  ],
+  "hub backlog move --json": [
+    "POST /api/backlog/placement"
+  ],
+  "hub backlog set": [
+    "PUT /api/backlog"
+  ],
+  "hub backlog set --json": [
+    "PUT /api/backlog"
+  ],
+  "hub cadence chore add": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence chore add --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence chore edit": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence chore edit --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence chore remove": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence chore remove --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence create": [
+    "GET /api/projects",
+    "POST /api/projects/sample/cadences"
+  ],
+  "hub cadence create --json": [
+    "GET /api/projects",
+    "POST /api/projects/sample/cadences"
+  ],
+  "hub cadence edit": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence edit --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "PATCH /api/cadences/sample"
+  ],
+  "hub cadence enable": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "POST /api/cadences/sample/enable"
+  ],
+  "hub cadence enable --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "POST /api/cadences/sample/enable"
+  ],
+  "hub cadence errands": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "GET /api/cadences/sample/errands"
+  ],
+  "hub cadence errands --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "GET /api/cadences/sample/errands"
+  ],
+  "hub cadence get": [
+    "GET /api/projects",
+    "GET /api/cadences"
+  ],
+  "hub cadence get --json": [
+    "GET /api/projects",
+    "GET /api/cadences"
+  ],
+  "hub cadence list": [
+    "GET /api/cadences"
+  ],
+  "hub cadence list --json": [
+    "GET /api/cadences"
+  ],
+  "hub cadence retire": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "POST /api/cadences/sample/retire"
+  ],
+  "hub cadence retire --json": [
+    "GET /api/projects",
+    "GET /api/cadences",
+    "POST /api/cadences/sample/retire"
+  ],
+  "hub chunk delete": [
+    "DELETE /api/chunks/sample"
+  ],
+  "hub chunk delete --json": [
+    "DELETE /api/chunks/sample"
+  ],
+  "hub chunk demote": [
+    "POST /api/chunks/sample/demote"
+  ],
+  "hub chunk demote --json": [
+    "POST /api/chunks/sample/demote"
+  ],
+  "hub chunk depend": [
+    "POST /api/chunks/sample/dependencies"
+  ],
+  "hub chunk depend --json": [
+    "POST /api/chunks/sample/dependencies"
+  ],
+  "hub chunk detach": [
+    "POST /api/chunks/sample/detach"
+  ],
+  "hub chunk detach --json": [
+    "POST /api/chunks/sample/detach"
+  ],
+  "hub chunk done": [
+    "POST /api/chunks/sample/complete"
+  ],
+  "hub chunk done --json": [
+    "POST /api/chunks/sample/complete"
+  ],
+  "hub chunk get": [
+    "GET /api/chunks/sample"
+  ],
+  "hub chunk get --json": [
+    "GET /api/chunks/sample"
+  ],
+  "hub chunk group": [
+    "POST /api/chunks/sample/group"
+  ],
+  "hub chunk group --json": [
+    "POST /api/chunks/sample/group"
+  ],
+  "hub chunk ingest": [
+    "POST /api/chunks"
+  ],
+  "hub chunk ingest --json": [
+    "POST /api/chunks"
+  ],
+  "hub chunk list": [
+    "GET /api/chunks"
+  ],
+  "hub chunk list --json": [
+    "GET /api/chunks"
+  ],
+  "hub chunk migrate": [
+    "PATCH /api/chunks/sample"
+  ],
+  "hub chunk migrate --json": [
+    "PATCH /api/chunks/sample"
+  ],
+  "hub chunk pause": [
+    "POST /api/chunks/sample/pause"
+  ],
+  "hub chunk pause --json": [
+    "POST /api/chunks/sample/pause"
+  ],
+  "hub chunk pm": [
+    "GET /api/chunks/sample/work-items"
+  ],
+  "hub chunk pm --json": [
+    "GET /api/chunks/sample/work-items"
+  ],
+  "hub chunk promote": [
+    "POST /api/chunks/sample/promote"
+  ],
+  "hub chunk promote --json": [
+    "POST /api/chunks/sample/promote"
+  ],
+  "hub chunk release-dependency": [
+    "POST /api/chunks/sample/dependencies/release"
+  ],
+  "hub chunk release-dependency --json": [
+    "POST /api/chunks/sample/dependencies/release"
+  ],
+  "hub chunk requeue": [
+    "POST /api/chunks/sample/requeues"
+  ],
+  "hub chunk requeue --json": [
+    "POST /api/chunks/sample/requeues"
+  ],
+  "hub chunk restart": [
+    "POST /api/chunks/sample/restart"
+  ],
+  "hub chunk restart --json": [
+    "POST /api/chunks/sample/restart"
+  ],
+  "hub chunk resume": [
+    "POST /api/chunks/sample/resume"
+  ],
+  "hub chunk resume --json": [
+    "POST /api/chunks/sample/resume"
+  ],
+  "hub chunk set": [
+    "PATCH /api/chunks/sample"
+  ],
+  "hub chunk set --json": [
+    "PATCH /api/chunks/sample"
+  ],
+  "hub chunk stop": [
+    "POST /api/chunks/sample/stop"
+  ],
+  "hub chunk stop --json": [
+    "POST /api/chunks/sample/stop"
+  ],
+  "hub chunk transcript get": [
+    "GET /api/chunks/sample/transcripts/sample"
+  ],
+  "hub chunk transcript get --json": [
+    "GET /api/chunks/sample/transcripts/sample"
+  ],
+  "hub chunk transcript list": [
+    "GET /api/chunks/sample/transcripts"
+  ],
+  "hub chunk transcript list --json": [
+    "GET /api/chunks/sample/transcripts"
+  ],
+  "hub chunk work-items": [
+    "GET /api/chunks/sample/work-items"
+  ],
+  "hub chunk work-items --json": [
+    "GET /api/chunks/sample/work-items"
+  ],
+  "hub config apply": [
+    "POST /api/config/apply"
+  ],
+  "hub config apply --json": [
+    "POST /api/config/apply"
+  ],
+  "hub config changes": [
+    "GET /api/config/changes"
+  ],
+  "hub config changes --json": [
+    "GET /api/config/changes"
+  ],
+  "hub config export": [
+    "GET /api/config/export/full"
+  ],
+  "hub config export --json": [
+    "GET /api/config/export/full"
+  ],
+  "hub credential check": [
+    "POST /api/credentials/sample/checks"
+  ],
+  "hub credential check --json": [
+    "POST /api/credentials/sample/checks"
+  ],
+  "hub credential create": [
+    "POST /api/credentials"
+  ],
+  "hub credential create --json": [
+    "POST /api/credentials"
+  ],
+  "hub credential edit": [
+    "PATCH /api/credentials/sample"
+  ],
+  "hub credential edit --json": [
+    "PATCH /api/credentials/sample"
+  ],
+  "hub credential enable": [
+    "POST /api/credentials/sample/enable"
+  ],
+  "hub credential enable --json": [
+    "POST /api/credentials/sample/enable"
+  ],
+  "hub credential get": [
+    "GET /api/credentials/sample"
+  ],
+  "hub credential get --json": [
+    "GET /api/credentials/sample"
+  ],
+  "hub credential list": [
+    "GET /api/credentials"
+  ],
+  "hub credential list --json": [
+    "GET /api/credentials"
+  ],
+  "hub credential retire": [
+    "POST /api/credentials/sample/retire"
+  ],
+  "hub credential retire --json": [
+    "POST /api/credentials/sample/retire"
+  ],
+  "hub decision list": [
+    "GET /api/decisions"
+  ],
+  "hub decision list --json": [
+    "GET /api/decisions"
+  ],
+  "hub decision resolve": [
+    "POST /api/decisions/sample/resolutions"
+  ],
+  "hub decision resolve --json": [
+    "POST /api/decisions/sample/resolutions"
+  ],
+  "hub egress backfill": [
+    "POST /api/egress/backfill"
+  ],
+  "hub egress backfill --json": [
+    "POST /api/egress/backfill"
+  ],
+  "hub egress reset": [
+    "POST /api/egress/reset"
+  ],
+  "hub egress reset --json": [
+    "POST /api/egress/reset"
+  ],
+  "hub egress status": [
+    "GET /api/egress/status"
+  ],
+  "hub egress status --json": [
+    "GET /api/egress/status"
+  ],
+  "hub events": [
+    "GET /api/events"
+  ],
+  "hub events --json": [
+    "GET /api/events"
+  ],
+  "hub finding confirm-gone": [
+    "POST /api/findings/confirm-gone"
+  ],
+  "hub finding confirm-gone --json": [
+    "POST /api/findings/confirm-gone"
+  ],
+  "hub finding get": [
+    "GET /api/findings/sample"
+  ],
+  "hub finding get --json": [
+    "GET /api/findings/sample"
+  ],
+  "hub finding list": [
+    "GET /api/findings"
+  ],
+  "hub finding list --json": [
+    "GET /api/findings"
+  ],
+  "hub finding not-a-finding": [
+    "POST /api/findings/not-a-finding"
+  ],
+  "hub finding not-a-finding --json": [
+    "POST /api/findings/not-a-finding"
+  ],
+  "hub finding reopen": [
+    "POST /api/findings/reopen"
+  ],
+  "hub finding reopen --json": [
+    "POST /api/findings/reopen"
+  ],
+  "hub finding resolve": [
+    "POST /api/findings/resolve"
+  ],
+  "hub finding resolve --json": [
+    "POST /api/findings/resolve"
+  ],
+  "hub finding supersede": [
+    "POST /api/findings/supersede"
+  ],
+  "hub finding supersede --json": [
+    "POST /api/findings/supersede"
+  ],
+  "hub finding wont-fix": [
+    "POST /api/findings/wont-fix"
+  ],
+  "hub finding wont-fix --json": [
+    "POST /api/findings/wont-fix"
+  ],
+  "hub flow get": [
+    "GET /api/flows/sample"
+  ],
+  "hub flow get --json": [
+    "GET /api/flows/sample"
+  ],
+  "hub flow list": [
+    "GET /api/flows"
+  ],
+  "hub flow list --json": [
+    "GET /api/flows"
+  ],
+  "hub forge create": [
+    "POST /api/forges"
+  ],
+  "hub forge create --json": [
+    "POST /api/forges"
+  ],
+  "hub forge edit": [
+    "PATCH /api/forges/sample"
+  ],
+  "hub forge edit --json": [
+    "PATCH /api/forges/sample"
+  ],
+  "hub forge enable": [
+    "POST /api/forges/sample/enable"
+  ],
+  "hub forge enable --json": [
+    "POST /api/forges/sample/enable"
+  ],
+  "hub forge get": [
+    "GET /api/forges/sample"
+  ],
+  "hub forge get --json": [
+    "GET /api/forges/sample"
+  ],
+  "hub forge list": [
+    "GET /api/forges"
+  ],
+  "hub forge list --json": [
+    "GET /api/forges"
+  ],
+  "hub forge retire": [
+    "POST /api/forges/sample/retire"
+  ],
+  "hub forge retire --json": [
+    "POST /api/forges/sample/retire"
+  ],
+  "hub garden-proposal accept": [
+    "POST /api/garden-proposals/sample/accept"
+  ],
+  "hub garden-proposal accept --json": [
+    "POST /api/garden-proposals/sample/accept"
+  ],
+  "hub garden-proposal attach": [
+    "POST /api/garden-proposals/sample/attach"
+  ],
+  "hub garden-proposal attach --json": [
+    "POST /api/garden-proposals/sample/attach"
+  ],
+  "hub garden-proposal create": [
+    "POST /api/garden-proposals"
+  ],
+  "hub garden-proposal create --json": [
+    "POST /api/garden-proposals"
+  ],
+  "hub garden-proposal detach": [
+    "POST /api/garden-proposals/sample/detach"
+  ],
+  "hub garden-proposal detach --json": [
+    "POST /api/garden-proposals/sample/detach"
+  ],
+  "hub garden-proposal edit": [
+    "PATCH /api/garden-proposals/sample"
+  ],
+  "hub garden-proposal edit --json": [
+    "PATCH /api/garden-proposals/sample"
+  ],
+  "hub garden-proposal get": [
+    "GET /api/garden-proposals/sample"
+  ],
+  "hub garden-proposal get --json": [
+    "GET /api/garden-proposals/sample"
+  ],
+  "hub garden-proposal list": [
+    "GET /api/garden-proposals"
+  ],
+  "hub garden-proposal list --json": [
+    "GET /api/garden-proposals"
+  ],
+  "hub garden-proposal pass": [
+    "POST /api/garden-proposals/sample/pass"
+  ],
+  "hub garden-proposal pass --json": [
+    "POST /api/garden-proposals/sample/pass"
+  ],
+  "hub graph enable": [
+    "POST /api/graphs/sample/enable"
+  ],
+  "hub graph enable --json": [
+    "POST /api/graphs/sample/enable"
+  ],
+  "hub graph follow-latest": [
+    "PATCH /api/graphs/sample"
+  ],
+  "hub graph follow-latest --json": [
+    "PATCH /api/graphs/sample"
+  ],
+  "hub graph get": [
+    "GET /api/graphs/sample"
+  ],
+  "hub graph get --json": [
+    "GET /api/graphs/sample"
+  ],
+  "hub graph list": [
+    "GET /api/graphs"
+  ],
+  "hub graph list --json": [
+    "GET /api/graphs"
+  ],
+  "hub graph mint": [
+    "POST /api/graphs"
+  ],
+  "hub graph mint --json": [
+    "POST /api/graphs"
+  ],
+  "hub graph retire": [
+    "POST /api/graphs/sample/retire"
+  ],
+  "hub graph retire --json": [
+    "POST /api/graphs/sample/retire"
+  ],
+  "hub graph sync": [
+    "POST /api/admin/graphs/sync"
+  ],
+  "hub graph sync --json": [
+    "POST /api/admin/graphs/sync"
+  ],
+  "hub invite create": [
+    "POST /api/invitations"
+  ],
+  "hub invite create --json": [
+    "POST /api/invitations"
+  ],
+  "hub invite list": [
+    "GET /api/invitations"
+  ],
+  "hub invite list --json": [
+    "GET /api/invitations"
+  ],
+  "hub invite revoke": [
+    "POST /api/invitations/sample/revocations"
+  ],
+  "hub invite revoke --json": [
+    "POST /api/invitations/sample/revocations"
+  ],
+  "hub item create": [
+    "POST /api/work-sources/hub/items"
+  ],
+  "hub item create --json": [
+    "POST /api/work-sources/hub/items"
+  ],
+  "hub item delete": [
+    "DELETE /api/work-sources/hub/items/example"
+  ],
+  "hub item delete --json": [
+    "DELETE /api/work-sources/hub/items/example"
+  ],
+  "hub item edit": [
+    "PATCH /api/work-sources/hub/items/example"
+  ],
+  "hub item edit --json": [
+    "PATCH /api/work-sources/hub/items/example"
+  ],
+  "hub member grant": [
+    "PUT /api/members/sample"
+  ],
+  "hub member grant --json": [
+    "PUT /api/members/sample"
+  ],
+  "hub member list": [
+    "GET /api/members"
+  ],
+  "hub member list --json": [
+    "GET /api/members"
+  ],
+  "hub member revoke": [
+    "DELETE /api/members/sample"
+  ],
+  "hub member revoke --json": [
+    "DELETE /api/members/sample"
+  ],
+  "hub project base": [
+    "PATCH /api/projects/sample/repository-links/sample"
+  ],
+  "hub project base --json": [
+    "PATCH /api/projects/sample/repository-links/sample"
+  ],
+  "hub project create": [
+    "POST /api/projects"
+  ],
+  "hub project create --json": [
+    "POST /api/projects"
+  ],
+  "hub project edit": [
+    "PATCH /api/projects/sample"
+  ],
+  "hub project edit --json": [
+    "PATCH /api/projects/sample"
+  ],
+  "hub project get": [
+    "GET /api/projects/sample",
+    "GET /api/projects/sample/source-links",
+    "GET /api/projects/sample/repository-links"
+  ],
+  "hub project get --json": [
+    "GET /api/projects/sample",
+    "GET /api/projects/sample/source-links",
+    "GET /api/projects/sample/repository-links"
+  ],
+  "hub project link": [
+    "PUT /api/projects/sample/source-links/sample"
+  ],
+  "hub project link --json": [
+    "PUT /api/projects/sample/source-links/sample"
+  ],
+  "hub project list": [
+    "GET /api/projects"
+  ],
+  "hub project list --json": [
+    "GET /api/projects"
+  ],
+  "hub project order": [
+    "PUT /api/projects/sample/landing-order"
+  ],
+  "hub project order --json": [
+    "PUT /api/projects/sample/landing-order"
+  ],
+  "hub project position": [
+    "POST /api/projects/sample/landing-order/position"
+  ],
+  "hub project position --json": [
+    "POST /api/projects/sample/landing-order/position"
+  ],
+  "hub project unlink": [
+    "POST /api/projects/sample/source-links/sample/retire"
+  ],
+  "hub project unlink --json": [
+    "POST /api/projects/sample/source-links/sample/retire"
+  ],
+  "hub question answer": [
+    "POST /api/questions/sample/answers"
+  ],
+  "hub question answer --json": [
+    "POST /api/questions/sample/answers"
+  ],
+  "hub question list": [
+    "GET /api/questions"
+  ],
+  "hub question list --json": [
+    "GET /api/questions"
+  ],
+  "hub queue get": [
+    "GET /api/queue"
+  ],
+  "hub queue get --json": [
+    "GET /api/queue"
+  ],
+  "hub queue move": [
+    "POST /api/queue/placement"
+  ],
+  "hub queue move --json": [
+    "POST /api/queue/placement"
+  ],
+  "hub queue set": [
+    "PUT /api/queue"
+  ],
+  "hub queue set --json": [
+    "PUT /api/queue"
+  ],
+  "hub repo create": [
+    "POST /api/repositories"
+  ],
+  "hub repo create --json": [
+    "POST /api/repositories"
+  ],
+  "hub repo edit": [
+    "PATCH /api/repositories/sample"
+  ],
+  "hub repo edit --json": [
+    "PATCH /api/repositories/sample"
+  ],
+  "hub repo enable": [
+    "POST /api/repositories/sample/enable"
+  ],
+  "hub repo enable --json": [
+    "POST /api/repositories/sample/enable"
+  ],
+  "hub repo get": [
+    "GET /api/repositories/sample"
+  ],
+  "hub repo get --json": [
+    "GET /api/repositories/sample"
+  ],
+  "hub repo list": [
+    "GET /api/repositories"
+  ],
+  "hub repo list --json": [
+    "GET /api/repositories"
+  ],
+  "hub repo retire": [
+    "POST /api/repositories/sample/retire"
+  ],
+  "hub repo retire --json": [
+    "POST /api/repositories/sample/retire"
+  ],
+  "hub rotate-signing-key": [
+    "POST /api/auth/rotate-signing-key"
+  ],
+  "hub routine create": [
+    "POST /api/routines"
+  ],
+  "hub routine create --json": [
+    "POST /api/routines"
+  ],
+  "hub routine edit": [
+    "PATCH /api/routines/sample"
+  ],
+  "hub routine edit --json": [
+    "PATCH /api/routines/sample"
+  ],
+  "hub routine enable": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/enable"
+  ],
+  "hub routine enable --json": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/enable"
+  ],
+  "hub routine get": [
+    "GET /api/routines/sample",
+    "GET /api/routines/sample/scopes"
+  ],
+  "hub routine get --json": [
+    "GET /api/routines/sample",
+    "GET /api/routines/sample/scopes"
+  ],
+  "hub routine list": [
+    "GET /api/routines"
+  ],
+  "hub routine list --json": [
+    "GET /api/routines"
+  ],
+  "hub routine proposal-counts": [
+    "GET /api/routines/proposal-counts"
+  ],
+  "hub routine proposal-counts --json": [
+    "GET /api/routines/proposal-counts"
+  ],
+  "hub routine retire": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/retire"
+  ],
+  "hub routine retire --json": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/retire"
+  ],
+  "hub routine run": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/run"
+  ],
+  "hub routine run --json": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "POST /api/routines/sample/run"
+  ],
+  "hub routine scope add": [
+    "PUT /api/routines/sample/scopes/sample"
+  ],
+  "hub routine scope add --json": [
+    "PUT /api/routines/sample/scopes/sample"
+  ],
+  "hub routine scope remove": [
+    "DELETE /api/routines/sample/scopes/sample"
+  ],
+  "hub routine scope remove --json": [
+    "DELETE /api/routines/sample/scopes/sample"
+  ],
+  "hub routine sweeps": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "GET /api/routines/sample/sweeps"
+  ],
+  "hub routine sweeps --json": [
+    "GET /api/projects",
+    "GET /api/routines",
+    "GET /api/routines/sample/sweeps"
+  ],
+  "hub routine trend": [
+    "GET /api/routines/trend"
+  ],
+  "hub routine trend --json": [
+    "GET /api/routines/trend"
+  ],
+  "hub run get": [
+    "GET /api/runs/sample"
+  ],
+  "hub run get --json": [
+    "GET /api/runs/sample"
+  ],
+  "hub run list": [
+    "GET /api/runs"
+  ],
+  "hub run list --json": [
+    "GET /api/runs"
+  ],
+  "hub runner add": [
+    "POST /api/runners"
+  ],
+  "hub runner add --json": [
+    "POST /api/runners"
+  ],
+  "hub runner enroll": [
+    "POST /api/runners/sample/enrollments"
+  ],
+  "hub runner enroll --json": [
+    "POST /api/runners/sample/enrollments"
+  ],
+  "hub runner get": [
+    "GET /api/runners/sample"
+  ],
+  "hub runner get --json": [
+    "GET /api/runners/sample"
+  ],
+  "hub runner list": [
+    "GET /api/runners"
+  ],
+  "hub runner list --json": [
+    "GET /api/runners"
+  ],
+  "hub runner next": [
+    "GET /api/runners/sample/next-claim"
+  ],
+  "hub runner next --json": [
+    "GET /api/runners/sample/next-claim"
+  ],
+  "hub runner pause": [
+    "POST /api/runners/sample/pause"
+  ],
+  "hub runner pause --json": [
+    "POST /api/runners/sample/pause"
+  ],
+  "hub runner reinstate": [
+    "POST /api/runners/sample/reinstate"
+  ],
+  "hub runner reinstate --json": [
+    "POST /api/runners/sample/reinstate"
+  ],
+  "hub runner resume": [
+    "POST /api/runners/sample/resume"
+  ],
+  "hub runner resume --json": [
+    "POST /api/runners/sample/resume"
+  ],
+  "hub runner retire": [
+    "POST /api/runners/sample/retire"
+  ],
+  "hub runner retire --json": [
+    "POST /api/runners/sample/retire"
+  ],
+  "hub runner revoke-token": [
+    "POST /api/runners/sample/token-revocations"
+  ],
+  "hub runner revoke-token --json": [
+    "POST /api/runners/sample/token-revocations"
+  ],
+  "hub runner-host add": [
+    "POST /api/hosts"
+  ],
+  "hub runner-host add --json": [
+    "POST /api/hosts"
+  ],
+  "hub runner-host adopt": [
+    "POST /api/hosts/sample/adoptions"
+  ],
+  "hub runner-host adopt --json": [
+    "POST /api/hosts/sample/adoptions"
+  ],
+  "hub runner-host enroll": [
+    "POST /api/hosts/sample/enrollments"
+  ],
+  "hub runner-host enroll --json": [
+    "POST /api/hosts/sample/enrollments"
+  ],
+  "hub runner-host get": [
+    "GET /api/hosts/sample"
+  ],
+  "hub runner-host get --json": [
+    "GET /api/hosts/sample"
+  ],
+  "hub runner-host list": [
+    "GET /api/hosts"
+  ],
+  "hub runner-host list --json": [
+    "GET /api/hosts"
+  ],
+  "hub runner-host release": [
+    "POST /api/hosts/sample/releases"
+  ],
+  "hub runner-host release --json": [
+    "POST /api/hosts/sample/releases"
+  ],
+  "hub runner-host retire": [
+    "POST /api/hosts/sample/retire"
+  ],
+  "hub runner-host retire --json": [
+    "POST /api/hosts/sample/retire"
+  ],
+  "hub runner-host revoke-token": [
+    "POST /api/hosts/sample/token-revocations"
+  ],
+  "hub runner-host revoke-token --json": [
+    "POST /api/hosts/sample/token-revocations"
+  ],
+  "hub scope create": [
+    "POST /api/scopes"
+  ],
+  "hub scope create --json": [
+    "POST /api/scopes"
+  ],
+  "hub scope edit": [
+    "PATCH /api/scopes/sample"
+  ],
+  "hub scope edit --json": [
+    "PATCH /api/scopes/sample"
+  ],
+  "hub scope enable": [
+    "POST /api/scopes/sample/enable"
+  ],
+  "hub scope enable --json": [
+    "POST /api/scopes/sample/enable"
+  ],
+  "hub scope get": [
+    "GET /api/scopes/sample"
+  ],
+  "hub scope get --json": [
+    "GET /api/scopes/sample"
+  ],
+  "hub scope list": [
+    "GET /api/scopes"
+  ],
+  "hub scope list --json": [
+    "GET /api/scopes"
+  ],
+  "hub scope retire": [
+    "POST /api/scopes/sample/retire"
+  ],
+  "hub scope retire --json": [
+    "POST /api/scopes/sample/retire"
+  ],
+  "hub secret create": [
+    "POST /api/secrets"
+  ],
+  "hub secret create --json": [
+    "POST /api/secrets"
+  ],
+  "hub secret enable": [
+    "POST /api/secrets/sample/enable"
+  ],
+  "hub secret enable --json": [
+    "POST /api/secrets/sample/enable"
+  ],
+  "hub secret get": [
+    "GET /api/secrets/sample"
+  ],
+  "hub secret get --json": [
+    "GET /api/secrets/sample"
+  ],
+  "hub secret list": [
+    "GET /api/secrets"
+  ],
+  "hub secret list --json": [
+    "GET /api/secrets"
+  ],
+  "hub secret retire": [
+    "POST /api/secrets/sample/retire"
+  ],
+  "hub secret retire --json": [
+    "POST /api/secrets/sample/retire"
+  ],
+  "hub secret set": [
+    "PUT /api/secrets/sample/value"
+  ],
+  "hub secret set --json": [
+    "PUT /api/secrets/sample/value"
+  ],
+  "hub settings changes": [
+    "GET /api/config/changes"
+  ],
+  "hub settings changes --json": [
+    "GET /api/config/changes"
+  ],
+  "hub settings get": [
+    "GET /api/settings"
+  ],
+  "hub settings get --json": [
+    "GET /api/settings"
+  ],
+  "hub settings set": [
+    "GET /api/settings",
+    "PATCH /api/settings"
+  ],
+  "hub settings set --json": [
+    "GET /api/settings",
+    "PATCH /api/settings"
+  ],
+  "hub source create": [
+    "POST /api/work-sources"
+  ],
+  "hub source create --json": [
+    "POST /api/work-sources"
+  ],
+  "hub source edit": [
+    "PATCH /api/work-sources/sample"
+  ],
+  "hub source edit --json": [
+    "PATCH /api/work-sources/sample"
+  ],
+  "hub source enable": [
+    "POST /api/work-sources/sample/enable"
+  ],
+  "hub source enable --json": [
+    "POST /api/work-sources/sample/enable"
+  ],
+  "hub source get": [
+    "GET /api/work-sources/sample"
+  ],
+  "hub source get --json": [
+    "GET /api/work-sources/sample"
+  ],
+  "hub source list": [
+    "GET /api/work-sources"
+  ],
+  "hub source list --json": [
+    "GET /api/work-sources"
+  ],
+  "hub source retire": [
+    "POST /api/work-sources/sample/retire"
+  ],
+  "hub source retire --json": [
+    "POST /api/work-sources/sample/retire"
+  ],
+  "hub status": [
+    "GET /api/chunks",
+    "GET /api/runners",
+    "GET /api/questions",
+    "GET /api/spend"
+  ],
+  "hub status --json": [
+    "GET /api/chunks",
+    "GET /api/runners",
+    "GET /api/questions",
+    "GET /api/spend"
+  ],
+  "hub tenant create": [
+    "POST /api/admin/tenants"
+  ],
+  "hub tenant create --json": [
+    "POST /api/admin/tenants"
+  ],
+  "hub tenant delete": [
+    "DELETE /api/admin/tenants/sample"
+  ],
+  "hub tenant delete --json": [
+    "DELETE /api/admin/tenants/sample"
+  ],
+  "hub tenant list": [
+    "GET /api/admin/tenants"
+  ],
+  "hub tenant list --json": [
+    "GET /api/admin/tenants"
+  ],
+  "hub tenant rename": [
+    "PATCH /api/admin/tenants/sample"
+  ],
+  "hub tenant rename --json": [
+    "PATCH /api/admin/tenants/sample"
+  ],
+  "hub traces replay": [
+    "GET /api/traces/status",
+    "POST /api/traces/replay",
+    "POST /api/traces/replay"
+  ],
+  "hub traces replay --json": [
+    "GET /api/traces/status",
+    "POST /api/traces/replay",
+    "POST /api/traces/replay"
+  ],
+  "hub traces status": [
+    "GET /api/traces/status"
+  ],
+  "hub traces status --json": [
+    "GET /api/traces/status"
+  ],
+  "hub urgency create": [
+    "POST /api/urgencies"
+  ],
+  "hub urgency create --json": [
+    "POST /api/urgencies"
+  ],
+  "hub urgency edit": [
+    "PATCH /api/urgencies/sample"
+  ],
+  "hub urgency edit --json": [
+    "PATCH /api/urgencies/sample"
+  ],
+  "hub urgency enable": [
+    "POST /api/urgencies/sample/enable"
+  ],
+  "hub urgency enable --json": [
+    "POST /api/urgencies/sample/enable"
+  ],
+  "hub urgency get": [
+    "GET /api/urgencies/sample"
+  ],
+  "hub urgency get --json": [
+    "GET /api/urgencies/sample"
+  ],
+  "hub urgency list": [
+    "GET /api/urgencies"
+  ],
+  "hub urgency list --json": [
+    "GET /api/urgencies"
+  ],
+  "hub urgency order": [
+    "PUT /api/urgencies/order"
+  ],
+  "hub urgency order --json": [
+    "PUT /api/urgencies/order"
+  ],
+  "hub urgency position": [
+    "POST /api/urgencies/order/position"
+  ],
+  "hub urgency position --json": [
+    "POST /api/urgencies/order/position"
+  ],
+  "hub urgency retire": [
+    "POST /api/urgencies/sample/retire"
+  ],
+  "hub urgency retire --json": [
+    "POST /api/urgencies/sample/retire"
+  ],
+  "runner add": [
+    "GET /api/health",
+    "GET /api/host/workspaces",
+    "GET /api/host/subscriptions",
+    "POST /api/host/runners"
+  ],
+  "runner analytics counts agent-types": [
+    "GET /runners/r1/api/leases/lease/analytics/counts/agent-types"
+  ],
+  "runner analytics counts files": [
+    "GET /runners/r1/api/leases/lease/analytics/counts/files"
+  ],
+  "runner analytics counts nodes": [
+    "GET /runners/r1/api/leases/lease/analytics/counts/nodes"
+  ],
+  "runner analytics counts skills": [
+    "GET /runners/r1/api/leases/lease/analytics/counts/skills"
+  ],
+  "runner analytics spend graphs": [
+    "GET /runners/r1/api/leases/lease/analytics/spend/graphs"
+  ],
+  "runner analytics spend nodes": [
+    "GET /runners/r1/api/leases/lease/analytics/spend/nodes"
+  ],
+  "runner artifact commit": [
+    "POST /runners/r1/api/leases/lease/git-commits"
+  ],
+  "runner artifact create": [
+    "POST /runners/r1/api/leases/lease/attachments"
+  ],
+  "runner artifact get": [
+    "GET /runners/r1/api/leases/lease/artifacts/example"
+  ],
+  "runner artifact list": [
+    "GET /runners/r1/api/leases/lease/artifacts",
+    "GET /runners/r1/api/leases/lease/attachments"
+  ],
+  "runner artifact staged": [
+    "GET /runners/r1/api/leases/lease/attachments"
+  ],
+  "runner ask": [
+    "POST /runners/r1/api/leases/lease/asks"
+  ],
+  "runner attach": [
+    "POST /runners/r1/api/leases/lease/attachments"
+  ],
+  "runner chunk asks": [
+    "GET /runners/r1/api/leases/lease/asks"
+  ],
+  "runner chunk history": [
+    "GET /runners/r1/api/leases/lease/history"
+  ],
+  "runner chunk notes": [
+    "GET /runners/r1/api/leases/lease/notes"
+  ],
+  "runner clear-floor": [
+    "GET /api/host/runners",
+    "POST /runners/r1/api/runner/floor/clear"
+  ],
+  "runner finding get": [
+    "GET /runners/r1/api/leases/lease/findings/sample"
+  ],
+  "runner finding list": [
+    "GET /runners/r1/api/leases/lease/findings"
+  ],
+  "runner garden findings": [
+    "GET /runners/r1/api/leases/lease/garden/findings"
+  ],
+  "runner garden proposals": [
+    "GET /runners/r1/api/leases/lease/garden/proposals"
+  ],
+  "runner heartbeat": [
+    "POST /runners/r1/api/heartbeat"
+  ],
+  "runner pause": [
+    "GET /api/host/runners",
+    "PATCH /runners/r1/api/runner"
+  ],
+  "runner pm-items": [
+    "GET /runners/r1/api/chunks/sample/work-items"
+  ],
+  "runner prompt clear": [
+    "GET /api/host/workspaces",
+    "DELETE /api/host/workspaces/sample/prompt"
+  ],
+  "runner prompt install": [
+    "GET /api/health",
+    "GET /api/host/workspaces",
+    "GET /api/health",
+    "GET /api/host/workspaces/sample",
+    "PATCH /api/host/workspaces/sample"
+  ],
+  "runner requeue": [
+    "GET /api/host/runners",
+    "POST /runners/r1/api/chunks/sample/requeues"
+  ],
+  "runner retire": [
+    "GET /api/health",
+    "GET /api/host/runners",
+    "POST /api/host/runners/r1/retire"
+  ],
+  "runner scope list": [
+    "GET /runners/r1/api/leases/lease/scopes"
+  ],
+  "runner selftest": [
+    "GET /api/host/runners",
+    "POST /runners/r1/api/selftests"
+  ],
+  "runner session-end": [
+    "POST /runners/r1/api/leases/lease/session-end"
+  ],
+  "runner settings apply": [
+    "POST /api/host/settings/apply"
+  ],
+  "runner settings changes": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/settings/changes"
+  ],
+  "runner settings export": [
+    "GET /api/host/settings/export"
+  ],
+  "runner settings get": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/settings"
+  ],
+  "runner settings set": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/settings",
+    "PATCH /runners/r1/api/settings"
+  ],
+  "runner settings unset": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/settings",
+    "PATCH /runners/r1/api/settings"
+  ],
+  "runner start": [
+    "GET /api/host/runners",
+    "PATCH /runners/r1/api/runner"
+  ],
+  "runner status": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/runner",
+    "GET /runners/r1/api/leases",
+    "GET /api/host/environments",
+    "GET /runners/r1/api/asks",
+    "GET /runners/r1/api/escalations",
+    "GET /runners/r1/api/takeovers",
+    "GET /api/host/subscriptions",
+    "GET /runners/r1/api/traces/status",
+    "GET /runners/r1/api/gate-decisions"
+  ],
+  "runner status --json": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/runner",
+    "GET /runners/r1/api/leases",
+    "GET /api/host/environments",
+    "GET /runners/r1/api/asks",
+    "GET /runners/r1/api/escalations",
+    "GET /runners/r1/api/takeovers",
+    "GET /api/host/subscriptions",
+    "GET /runners/r1/api/traces/status",
+    "GET /runners/r1/api/gate-decisions"
+  ],
+  "runner subscription create": [
+    "GET /api/health",
+    "POST /api/host/subscriptions"
+  ],
+  "runner subscription edit": [
+    "GET /api/health",
+    "GET /api/host/subscriptions/sample",
+    "PATCH /api/host/subscriptions/sample"
+  ],
+  "runner subscription enable": [
+    "GET /api/health",
+    "GET /api/host/subscriptions/sample",
+    "POST /api/host/subscriptions/sample/enable"
+  ],
+  "runner subscription get": [
+    "GET /api/health",
+    "GET /api/host/subscriptions/sample"
+  ],
+  "runner subscription list": [
+    "GET /api/health",
+    "GET /api/host/subscriptions"
+  ],
+  "runner subscription retire": [
+    "GET /api/health",
+    "GET /api/host/subscriptions/sample",
+    "POST /api/host/subscriptions/sample/retire"
+  ],
+  "runner tick": [
+    "GET /api/health",
+    "GET /api/host/runners",
+    "POST /runners/r1/api/ticks"
+  ],
+  "runner token set": [
+    "GET /api/health",
+    "GET /api/host/runners",
+    "PUT /api/host/runners/r1/token"
+  ],
+  "runner traces replay": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/traces/status",
+    "POST /runners/r1/api/traces/replay",
+    "POST /runners/r1/api/traces/replay"
+  ],
+  "runner traces replay --json": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/traces/status",
+    "POST /runners/r1/api/traces/replay",
+    "POST /runners/r1/api/traces/replay"
+  ],
+  "runner traces status": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/traces/status"
+  ],
+  "runner traces status --json": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/traces/status"
+  ],
+  "runner transcript get": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/chunks/sample/transcripts/sample"
+  ],
+  "runner transcript get --json": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/chunks/sample/transcripts/sample"
+  ],
+  "runner transcript list": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/chunks/sample/transcripts"
+  ],
+  "runner transcript list --json": [
+    "GET /api/host/runners",
+    "GET /runners/r1/api/chunks/sample/transcripts"
+  ],
+  "runner work-items": [
+    "GET /runners/r1/api/chunks/sample/work-items"
+  ],
+  "runner workspace create": [
+    "GET /api/health",
+    "POST /api/host/workspaces"
+  ],
+  "runner workspace edit": [
+    "GET /api/health",
+    "GET /api/host/workspaces/sample",
+    "PATCH /api/host/workspaces/sample"
+  ],
+  "runner workspace enable": [
+    "GET /api/health",
+    "GET /api/host/workspaces/sample",
+    "POST /api/host/workspaces/sample/enable"
+  ],
+  "runner workspace get": [
+    "GET /api/health",
+    "GET /api/host/workspaces/sample"
+  ],
+  "runner workspace list": [
+    "GET /api/health",
+    "GET /api/host/workspaces"
+  ],
+  "runner workspace retire": [
+    "GET /api/health",
+    "GET /api/host/workspaces/sample",
+    "POST /api/host/workspaces/sample/retire"
+  ]
+}

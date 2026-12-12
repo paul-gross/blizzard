@@ -1,0 +1,382 @@
+use crate::api::models::{
+    HubSettingRow, HubSettingsView, SettingsView, UrgenciesListView, UrgencyRetireView, UrgencyView,
+};
+use crate::api::ports::Settings as Port;
+use crate::listing::render;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use fleet_cli_core::{Answer, Failure, Input, output, segment};
+use serde_json::{Value, json};
+use std::{fs, path::Path};
+
+mod document;
+mod gateway;
+mod presentation;
+use document::toml_json;
+use fleet_cli_domain::config::{self, ConfigPort, Export, Format, History, HistoryError, Scope};
+use gateway::{Gateway, validation};
+
+const TENANT: &str = "/api/settings";
+const ADMIN: &str = "/api/admin/settings";
+const URGENCIES: &str = "/api/urgencies";
+const DOOR: &str = "X-Blizzard-Door";
+
+pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
+    match i.command() {
+        "settings get" | "settings set" | "settings unset" => tenant(i, c),
+        "admin settings get" | "admin settings set" | "admin settings unset" => admin(i, c),
+        "settings changes" | "admin settings changes" | "config changes" => changes(i, c),
+        "admin settings apply" | "config apply" => apply(i, c),
+        "admin settings export" | "config export" => export(i, c),
+        cmd if cmd.starts_with("urgency ") => urgency(i, c),
+        _ => Err(Failure::usage("unknown settings command")),
+    }
+}
+
+fn read_or_write<T: serde::de::DeserializeOwned>(
+    c: &Port,
+    path: &str,
+    body: Option<Value>,
+    revision: impl FnOnce(&T) -> i64,
+) -> Result<Answer<T>, Failure> {
+    let current = c.request("GET", path).decode::<T>()?;
+    let Some(body) = body else {
+        return Ok(current);
+    };
+    c.request("PATCH", path)
+        .header("If-Match", revision(&current.value))
+        .header(DOOR, "cli")
+        .json(body)
+        .decode()
+}
+fn tenant(i: &Input, c: &Port) -> Result<String, Failure> {
+    let key = i.arg("key");
+    if let Some(k) = key
+        && k != "default_urgency"
+    {
+        return Err(Failure::usage(format!(
+            "unknown setting '{k}'; the settings are: default_urgency"
+        )));
+    }
+    let body = match i.command() {
+        "settings unset" => {
+            return Err(Failure::usage(
+                "default_urgency has no default to return to: every new chunk needs a live default urgency; use `set default_urgency SLUG`",
+            ));
+        }
+        "settings set" => Some(json!({"default_urgency":i.arg("value")})),
+        _ => None,
+    };
+    let Answer { value: v, raw, .. } =
+        read_or_write::<SettingsView>(c, TENANT, body, |v| v.revision)?;
+    let slug = &v.default_urgency.slug;
+    if i.has("json") {
+        return Ok(if key.is_some() {
+            output(&json!({"key":"default_urgency","value":slug}))
+        } else {
+            output(&raw)
+        });
+    }
+    let mut line = format!("default_urgency {slug}");
+    if key.is_none() {
+        line.push_str(&format!(
+            "\nrevision {}\nupdated {} by {}",
+            v.revision, v.updated_at, v.updated_by
+        ));
+    }
+    Ok(line)
+}
+fn admin(i: &Input, c: &Port) -> Result<String, Failure> {
+    let key = i.arg("key").unwrap_or_default();
+    let body = match i.command() {
+        "admin settings set" => {
+            let literal = i.arg("value").unwrap_or_default();
+            let mut table = toml::from_str::<toml::Table>(&format!("value = {literal}"))
+                .map_err(|e| Failure::local(format!("VALUE is not valid TOML: {e}")))?;
+            if table.len() != 1 {
+                return Err(Failure::local(
+                    "VALUE is not valid TOML: expected a single value",
+                ));
+            }
+            let value = table
+                .remove("value")
+                .ok_or_else(|| Failure::local("missing TOML value"))?;
+            let parsed = toml_json(value, "VALUE")?;
+            Some(json!({"set":{(key):parsed},"unset":[]}))
+        }
+        "admin settings unset" => Some(json!({"set":{},"unset":[key]})),
+        _ => None,
+    };
+    let view = read_or_write::<HubSettingsView>(c, ADMIN, body, |v| v.revision)?;
+    let line = |r: &HubSettingRow| {
+        format!(
+            "{} = {}  ({}, {})",
+            r.key,
+            output(&r.value),
+            r.source,
+            r.lifetime
+        )
+    };
+    if i.command() == "admin settings get" && i.arg("key").is_some() {
+        let (index, row) = view
+            .value
+            .settings
+            .iter()
+            .enumerate()
+            .find(|(_, r)| r.key == key)
+            .ok_or_else(|| Failure::local(format!("no setting named {key}")))?;
+        return Ok(if i.has("json") {
+            output(&view.raw["settings"][index])
+        } else {
+            line(row)
+        });
+    }
+    Ok(render(
+        i,
+        &view.raw,
+        &view.value.settings,
+        "no settings",
+        line,
+    ))
+}
+
+fn changes(i: &Input, c: &Port) -> Result<String, Failure> {
+    let history = match i.command() {
+        "admin settings changes" => History::AdminSettings,
+        "settings changes" => History::TENANT_SETTINGS,
+        _ => History::Configuration {
+            kind: i.arg("kind"),
+            key: i.arg("key"),
+            project: i.arg("project"),
+        },
+    };
+    let mut view = presentation::Changes::default();
+    config::changes(&Gateway(c), history, i.has("all"), |page| {
+        view.append(page, i.has("json"))
+    })
+    .map_err(|e| match e {
+        HistoryError::Fetch(e) => e,
+        HistoryError::InvalidCursor => Failure::local("invalid change history cursor"),
+    })?;
+    Ok(view.finish(history, i.has("json")))
+}
+
+fn export(i: &Input, c: &Port) -> Result<String, Failure> {
+    let source = if i.command() == "admin settings export" {
+        Export::AdminSettings
+    } else {
+        Export::configuration(i.arg("version"))
+    };
+    presentation::export(i, source, Gateway(c).export(source)?)
+}
+
+fn extension(path: &Path) -> String {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+fn read_file(path: &Path) -> Result<Vec<u8>, Failure> {
+    if !path.is_file() {
+        return Err(Failure::usage(format!(
+            "{}: expected an existing file",
+            path.display()
+        )));
+    }
+    fs::read(path).map_err(|e| Failure::local(format!("{}: {e}", path.display())))
+}
+
+fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
+    let file = Path::new(
+        i.native("file")
+            .ok_or_else(|| Failure::usage("missing FILE"))?,
+    );
+    let format = Format::from_extension(&extension(file)).ok_or_else(|| {
+        Failure::usage(format!(
+            "{}: unknown extension; use one of .yaml, .yml, .json, .toml",
+            file.file_name().unwrap_or_default().to_string_lossy()
+        ))
+    })?;
+    let scope = if i.command() == "admin settings apply" {
+        Scope::AdminSettings
+    } else {
+        Scope::Configuration
+    };
+    let answer = config::apply(
+        &Gateway(c),
+        scope,
+        format,
+        read_file(file)?,
+        i.has("dry-run"),
+        |format, bytes| document::decode(bytes, format, &file.display().to_string()),
+    )?;
+    Ok(presentation::applied(i, answer))
+}
+
+fn fields(i: &Input, create: bool) -> Result<Value, Failure> {
+    let emoji = i.arg("emoji");
+    let icon = i.native("icon").map(Path::new);
+    let clear = i.has("clear-mark");
+    if [emoji.is_some(), icon.is_some(), clear]
+        .into_iter()
+        .filter(|v| *v)
+        .count()
+        > 1
+    {
+        return Err(Failure::usage(if create {
+            "give at most one of --emoji or --icon"
+        } else {
+            "give at most one of --emoji, --icon or --clear-mark"
+        }));
+    }
+    let mut body = json!({});
+    if create {
+        body["slug"] = json!(i.arg("slug"));
+        if i.has("first") && i.arg("after").is_some() {
+            return Err(Failure::usage("give at most one of --after or --first"));
+        }
+        if i.has("first") || i.arg("after").is_some() {
+            body["after"] = json!(i.arg("after"));
+        }
+    }
+    for key in ["name", "color"] {
+        if let Some(s) = i.arg(key) {
+            body[key] = json!(s);
+        }
+    }
+    if !create && (clear || emoji.is_some() || icon.is_some()) {
+        body["emoji"] = Value::Null;
+        body["icon"] = Value::Null;
+    }
+    if let Some(s) = emoji {
+        body["emoji"] = json!(s);
+    }
+    if let Some(path) = icon {
+        let media = match extension(path).as_str() {
+            "png" => "image/png",
+            "webp" => "image/webp",
+            _ => return Err(Failure::usage("--icon: an icon is a .png or .webp file")),
+        };
+        body["icon"] = json!({"media_type":media,"data":STANDARD.encode(read_file(path)?)});
+    }
+    if body == json!({}) {
+        return Err(Failure::usage(
+            "nothing to edit: give --name, --color, --emoji, --icon or --clear-mark",
+        ));
+    }
+    Ok(body)
+}
+fn urgency(i: &Input, c: &Port) -> Result<String, Failure> {
+    let slug = i.arg("slug").unwrap_or_default();
+    let path = || segment(slug).map(|s| format!("{URGENCIES}/{s}"));
+    let cmd = i.command();
+    let req = match cmd {
+        "urgency list" => {
+            let req = c.request("GET", URGENCIES);
+            if i.has("include-retired") {
+                req.query("retired", "true")
+            } else {
+                req
+            }
+        }
+        "urgency get" => c.request("GET", path()?),
+        "urgency create" => c.request("POST", URGENCIES).json(fields(i, true)?),
+        "urgency edit" => c.request("PATCH", path()?).json(fields(i, false)?),
+        "urgency enable" => c.request("POST", format!("{}/enable", path()?)),
+        "urgency order" => c
+            .request("PUT", "/api/urgencies/order")
+            .json(json!({"urgencies":i.many("urgencies")})),
+        "urgency position" => {
+            let after = i.arg("after");
+            if after.is_some() == i.has("first") {
+                return Err(Failure::usage("give exactly one of --after or --first"));
+            }
+            c.request("POST", "/api/urgencies/order/position")
+                .json(json!({"urgency":slug,"after":after}))
+        }
+        "urgency retire" => return retire(i, c, slug, &path()?),
+        _ => return Err(Failure::usage("unknown urgency command")),
+    };
+    let req = if matches!(cmd, "urgency get" | "urgency list") {
+        req
+    } else {
+        req.header(DOOR, "cli")
+    };
+    let headline = match cmd {
+        "urgency get" => "urgency",
+        "urgency create" => "created urgency",
+        "urgency edit" => "edited urgency",
+        "urgency enable" => "enabled urgency",
+        _ => {
+            let v = req.decode::<UrgenciesListView>()?;
+            return Ok(render(i, &v.raw, &v.value.urgencies, "no urgencies", |r| {
+                let mark = mark(r).map(|m| format!("  {m}")).unwrap_or_default();
+                format!(
+                    "{}  {}  name={}  color={}{mark}  open={}{}",
+                    place(r),
+                    r.slug,
+                    r.name,
+                    r.color,
+                    r.open_chunks,
+                    default_mark(r)
+                )
+            }));
+        }
+    };
+    let Answer { value: v, raw, .. } = req.decode::<UrgencyView>()?;
+    if i.has("json") {
+        return Ok(output(&raw));
+    }
+    Ok(format!(
+        "{headline}  {}  {}{}\nname {}\ncolor {}\nmark {}\nplace {}\nopen chunks {}\nrevision {}",
+        v.slug,
+        v.urgency_id,
+        default_mark(&v),
+        v.name,
+        v.color,
+        mark(&v).unwrap_or("-"),
+        place(&v),
+        v.open_chunks,
+        v.revision
+    ))
+}
+fn place(r: &UrgencyView) -> String {
+    r.place
+        .map_or_else(|| "retired".into(), |p| format!("{p}."))
+}
+fn default_mark(r: &UrgencyView) -> &'static str {
+    if r.default { "  default" } else { "" }
+}
+fn mark(r: &UrgencyView) -> Option<&str> {
+    r.emoji
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .or_else(|| r.icon.as_ref().map(|_| "icon"))
+}
+fn retire(i: &Input, c: &Port, slug: &str, path: &str) -> Result<String, Failure> {
+    let mut req = c
+        .request("POST", format!("{path}/retire"))
+        .header(DOOR, "cli");
+    if let Some(target) = i.arg("move-to") {
+        req = req.json(json!({"move_to":target}));
+    }
+    let v = match req.decode::<UrgencyRetireView>() {
+        Ok(v) => v,
+        Err(Failure::Refusal(p)) if p.kind == "urgency-in-use" => {
+            let count = p.raw.get("open_chunks").unwrap_or(&p.detail["open_chunks"]);
+            let tenant = c
+                .tenant()
+                .map(|t| format!(" --tenant {t}"))
+                .unwrap_or_default();
+            return Err(Failure::local(format!(
+                "urgency {slug} carries {count} open chunks; name where they go:\n  winter hub urgency retire {slug} --move-to <SLUG>{tenant}"
+            )));
+        }
+        Err(e) => return Err(validation(e)),
+    };
+    let moved = v.value.moved_chunks;
+    Ok(if i.has("json") {
+        output(&v.raw)
+    } else {
+        format!("retired urgency {slug}; moved {moved} open chunks")
+    })
+}

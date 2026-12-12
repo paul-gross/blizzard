@@ -19,6 +19,9 @@ WEB_DIR="${WEB_DIR:-web}"
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
+step "Fleet client acceptance (fleet-cli:full)"
+./scripts/fleet-cli-check full
+
 # --- Python quality (bzh:python-toolchain) ----------------------------------
 step "ruff format --check ."
 uv run ruff format --check .
