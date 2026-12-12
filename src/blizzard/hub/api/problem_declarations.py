@@ -250,6 +250,7 @@ _RUNNER_OPERATIONS = (
         for path in (
             "/api/fleet/chunk-statuses",
             "/api/fleet/chunks/{chunk_id}",
+            "/api/fleet/chunks/{chunk_id}/artifacts",
             "/api/fleet/chunks/{chunk_id}/envelope",
             "/api/fleet/chunks/{chunk_id}/findings",
             "/api/fleet/chunks/{chunk_id}/findings/{finding_id}",
@@ -275,6 +276,8 @@ _RUNNER_OPERATIONS = (
             "hub-advance",
             "pause",
             "release",
+            "release-incomplete-binding",
+            "release-throttled",
             "resume",
             "route-token",
             "route-token/recovery",

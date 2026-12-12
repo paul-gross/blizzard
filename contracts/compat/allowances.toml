@@ -3257,3 +3257,11 @@ surface = "wire"
 where = "UnknownProjectProblem.detail"
 reason = "response property type changed"
 because = "The 0.5 runner handles unsuccessful requests using the response status and detail without validating this problem schema (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:577-589); the board shows string detail (v0.5.0:web/projects/fleet/src/lib/core/error-message.ts:87-98). The human narrowed CLI support to the hub's own minor; the 0.5 common refusal reader is v0.5.0:src/blizzard/hub/cli/context.py:320-342."
+
+
+[[allowance]]
+line = "0.5"
+surface = "wire"
+where = "GET /api/fleet/chunks/{chunk_id}/artifacts 404 application/problem+json"
+reason = "response property type changed"
+because = "The declared 404 gains TenantNotFoundProblem beside ChunkNotFoundProblem; an unknown tenant, once answered as untyped JSON with a string detail, now answers that problem with the same status and detail. 0.5's only consumer is the runner's HubProxy read (v0.5.0:src/blizzard/runner/api/artifacts.py:106), which relays any refusal by status, problem type and detail without validating the problem schema (v0.5.0:src/blizzard/runner/api/hub_proxy.py:86-117)."

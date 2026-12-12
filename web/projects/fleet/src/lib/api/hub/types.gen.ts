@@ -27867,11 +27867,27 @@ export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors = {
     /**
      * Problem
      */
-    404: ChunkNotFoundProblem;
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem | TenantNotFoundProblem;
     /**
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
 };
 
 export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetError = GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors[keyof GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors];
@@ -28556,11 +28572,19 @@ export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindin
     /**
      * Problem
      */
-    403: RouteNotHeldProblem;
+    400: TenantCredentialMismatchProblem;
     /**
      * Problem
      */
-    404: ChunkNotFoundProblem;
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem | TenantNotFoundProblem;
     /**
      * Problem
      */
@@ -28569,6 +28593,10 @@ export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindin
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
 };
 
 export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostError = ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostErrors[keyof ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostErrors];
@@ -28598,11 +28626,19 @@ export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors = {
     /**
      * Problem
      */
-    403: RouteNotHeldProblem;
+    400: TenantCredentialMismatchProblem;
     /**
      * Problem
      */
-    404: ChunkNotFoundProblem;
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem | TenantNotFoundProblem;
     /**
      * Problem
      */
@@ -28611,6 +28647,10 @@ export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors = {
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
 };
 
 export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostError = ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors[keyof ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors];

@@ -18,8 +18,16 @@ from fastapi.dependencies.utils import get_dependant
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.hub.api import auth, problems
 from blizzard.hub.api import chunks as chunks_api
+from blizzard.hub.api.problem_declarations import HUB_PROBLEM_DECLARATIONS
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.app import create_app_for_export
+from blizzard.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from blizzard.wire.runner import RunnerRetiredProblem
+from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support import refusal_inventory_auth_host, refusal_inventory_claims, refusal_inventory_delegated
 from tests.support.repo_files import repo_root
 from tests.support.runner_dependency_inventory import inventory as dependency_inventory
@@ -185,6 +193,26 @@ def test_all_runner_operations_have_reviewed_effective_dependencies() -> None:
         assert observed == expected[operation], (
             f"{operation}: added={observed - expected[operation]}, removed={expected[operation] - observed}"
         )
+
+
+def test_every_runner_gated_operation_declares_the_shared_refusals() -> None:
+    gated = {
+        operation
+        for operation, names in dependency_inventory().items()
+        if "blizzard.hub.api.auth.require_runner_principal" in names
+    }
+    assert gated
+    for model in (
+        AuthenticationRequiredProblem,
+        AuthenticationRevokedProblem,
+        AuthenticationUnresolvedProblem,
+        TenantCredentialMismatchProblem,
+        TenantNotFoundProblem,
+        RunnerRetiredProblem,
+    ):
+        # The inventory spells a path parameter `{name}`, the declarations `{name:path}`.
+        declared = {(d.method, d.path.replace(":path}", "}")) for d in HUB_PROBLEM_DECLARATIONS if d.model is model}
+        assert gated <= declared, f"{model.__name__}: {sorted(gated - declared)}"
 
 
 def test_inventory_covers_discovered_operation_boundary() -> None:
