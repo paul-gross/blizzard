@@ -111,7 +111,7 @@ def test_render_lists_each_recorded_break_beside_its_note_at_the_end_of_upgrade_
     assert text.startswith(
         "## Upgrade notes\n\n### Drops it.\n\nSwitch.\n\n"
         "### [Drops the route.](https://github.com/paul-gross/blizzard/blob/v0.3.0/docs/upgrade.md#route)\n\n"
-        "Breaks GET /old (http-api) in v0.2.0.\n\n## Breaking changes"
+        "Recorded breaks:\n- GET /old (http-api) in v0.2.0\n\n## Breaking changes"
     )
 
 
@@ -119,6 +119,17 @@ def test_render_of_only_a_recorded_break_still_has_an_upgrade_notes_section() ->
     note = _note("brk", "Drops it.\n", {"kind": "changed", "breaking": True})
     named = (NamedBreak(BreakEntry("v0.2.0", "http-api", "GET /old"), note),)
     assert render("v0.3.0", [note], {}, _COMMITS, breaks=named).startswith("## Upgrade notes\n\n### Drops it.")
+
+
+def test_many_breaks_share_their_note_heading_and_upgrade_in_a_bounded_body() -> None:
+    note = _note(
+        "brk", "A long descriptive title " * 15 + ".\n\n## Upgrade\n\nMove.\n", {"kind": "changed", "breaking": True}
+    )
+    named = tuple(NamedBreak(BreakEntry("v0.2.0", "http-api", f"GET /old/{i}"), note) for i in range(388))
+    text = render("v0.3.0", [note], {}, _COMMITS, breaks=named, budget=30_000)
+    assert text.count("### ") == 1
+    assert text.count("Move.") == 1
+    assert all(f"- GET /old/{i} (http-api) in v0.2.0\n" in text for i in range(388))
 
 
 def test_render_of_no_notes_is_the_commit_block_alone() -> None:
@@ -282,7 +293,7 @@ def test_render_with_breaks_lists_the_break_and_reports_an_unrecorded_one(
     path = _breaks_file(breaking, "v0.3.0", entry("v0.2.0", "http-api", "GET /old"))
     result = _render(breaking, "v0.3.0", monkeypatch, "--breaks", path)
     assert result.exit_code == 0, result.output
-    assert "### Drops it.\n\nBreaks GET /old (http-api) in v0.2.0.\n" in result.stdout
+    assert "### Drops it.\n\nMove.\n\nRecorded breaks:\n- GET /old (http-api) in v0.2.0\n" in result.stdout
     assert "GET /ghost is recorded by no compat break" in result.stderr
 
 

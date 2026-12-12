@@ -30,6 +30,14 @@ def test_a_breaking_note_naming_the_surface_and_where_names_the_entry() -> None:
     assert check.unnamed == () and check.unrecorded == (("http-api", "GET /ghost"),)
 
 
+def test_multi_surface_declarations_warn_only_for_names_not_recorded_on_any_declared_surface() -> None:
+    note = _note("a", breaking=True, surfaces=["http-api", "wire"], breaks=["GET /old", "GET /ghost"])
+    check = cross_check([_ROUTE, BreakEntry("v0.2.0", "other", "GET /ghost")], [note])
+    assert len(check.named) == 1
+    assert check.unnamed == (BreakEntry("v0.2.0", "other", "GET /ghost"),)
+    assert check.unrecorded == (("http-api", "GET /ghost"), ("wire", "GET /ghost"))
+
+
 @pytest.mark.parametrize(
     "fields",
     [
