@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner import runtime as runner_runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = [pytest.mark.component]
 
@@ -19,10 +17,9 @@ _REVISION = "20261115_1000_runner_settings"
 _TABLES = {"runner_settings", "runner_setting_entries", "runner_setting_changes"}
 
 
-def _parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
-    config = init_host(tmp_path)
+def _parent(runner_host: RunnerHost) -> tuple[MigrationRunner, sa.Engine]:
+    config = runner_host(_PARENT)
     migration = runner_runtime.migration_runner(config)
-    migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)
     with engine.begin() as conn:
         conn.execute(
@@ -38,8 +35,8 @@ def _parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
     return migration, engine
 
 
-def test_upgrade_preserves_old_spawns_and_downgrade_reupgrade(tmp_path: Path) -> None:
-    migration, engine = _parent(tmp_path)
+def test_upgrade_preserves_old_spawns_and_downgrade_reupgrade(runner_host: RunnerHost) -> None:
+    migration, engine = _parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         assert set(sa.inspect(engine).get_table_names()) >= _TABLES
@@ -61,8 +58,8 @@ def test_upgrade_preserves_old_spawns_and_downgrade_reupgrade(tmp_path: Path) ->
         engine.dispose()
 
 
-def test_upgrade_reentry_keeps_settings(tmp_path: Path) -> None:
-    migration, engine = _parent(tmp_path)
+def test_upgrade_reentry_keeps_settings(runner_host: RunnerHost) -> None:
+    migration, engine = _parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         with engine.begin() as conn:

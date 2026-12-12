@@ -1,22 +1,19 @@
 """Both deployed runner branches can cross the merge and round-trip."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = pytest.mark.component
 
 
 @pytest.mark.parametrize("branch", ["20261210_1000_binding_history", "20261210_1000_usage_effort"])
-def test_each_branch_reaches_the_combined_schema(tmp_path: Path, branch: str) -> None:
-    config = init_host(tmp_path)
+def test_each_branch_reaches_the_combined_schema(runner_host: RunnerHost, branch: str) -> None:
+    config = runner_host("20261207_1000_binding_release")
     migration = runtime.migration_runner(config)
-    migration.downgrade("20261207_1000_binding_release")
     migration.upgrade(branch)
     migration.upgrade("head")
     engine = create_engine_from_url(config.db_url)
