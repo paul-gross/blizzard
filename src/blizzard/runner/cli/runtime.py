@@ -704,7 +704,7 @@ class _RuntimeStore:
         self.clock = clock
         self._set_aside = False
 
-    def stored_runner_id(self, *, sibling_of: RunnerEntry | None = None) -> str | None:
+    def stored_runner_id(self, *, sibling_of: RunnerEntry) -> str | None:
         """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures
         beside ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit,
         since no runner is bound to a view yet."""
@@ -748,17 +748,12 @@ class _RunnerStoreView:
         self.store.set_aside()
 
 
-def _store_named_runner(config: HostConfig, clock: IClock, *, sibling_of: RunnerEntry | None = None) -> str | None:
+def _store_named_runner(config: HostConfig, clock: IClock, *, sibling_of: RunnerEntry) -> str | None:
     """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures beside
     ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit, since no
     runner is bound to a view yet."""
-    siblings = {e.id for e in config.runners if sibling_of is not None and e.name != sibling_of.name}
-    # A runner the store hosts beside the file, or holds retired, is the host's own as a sibling's is: a scaffold
-    # joins beside an API-added runner.
-    roster = _stored_roster(config, clock)
-    siblings |= roster.through_a_door() if sibling_of is not None else frozenset()
-    named = [runner_id for runner_id in roster.named if runner_id not in siblings]
-    return named[0] if named else None
+    siblings = {e.id for e in config.runners if e.name != sibling_of.name and e.id is not None}
+    return _stored_roster(config, clock).named_beside(siblings)
 
 
 @dto
