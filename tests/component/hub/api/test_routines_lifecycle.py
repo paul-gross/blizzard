@@ -188,7 +188,7 @@ def test_create_without_a_slug_is_refused_at_the_slug(tmp_path: Path, path: str)
         resp = hub.client.post(path, json=body)
 
         assert resp.status_code == 422, resp.text
-        assert resp.json()["errors"][0]["loc"] == ["body", "slug"]
+        assert resp.json()["detail"][0]["loc"] == ["body", "slug"]
     assert hub.client.get("/api/routines", params={"include_retired": "true"}).json() == []
     assert "fresh" not in [s["slug"] for s in hub.client.get("/api/scopes").json()]
 
