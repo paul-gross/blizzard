@@ -817,21 +817,35 @@ def _refusal(world: _World, chunk_id: str) -> str | None:
     return next((a.data for a in artifacts if a.name == "hub-log.repository-secret-unavailable"), None)
 
 
-@pytest.mark.parametrize(
-    ("unavailable", "said"),
-    [("unknown", "credential cred_gone is unknown"), ("retired", "credential deploy is retired")],
-)
-def test_a_repository_whose_credential_is_unavailable_refuses_the_turn_before_any_pass(
-    world: _World, unavailable: str, said: str
+def test_a_repository_whose_credential_is_unknown_refuses_the_turn_before_any_pass(
+    world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _act_with(world, "cred_gone" if unavailable == "unknown" else _retired_credential(world))
+    (repository,) = world.hub.default_adapter(IReadRepositoryRecordRepository).list_all(include_retired=False)
+    chunk_id = world.at_step("test.hooked")
+    credentials = world.hub.default_adapter(IReadCredentialRepository)
+
+    def unknown(credential_id: CredentialId) -> None:
+        return None
+
+    monkeypatch.setattr(credentials, "get", unknown)
+
+    world.tick()
+
+    assert world.hooked.passes == 0
+    refusal = _refusal(world, chunk_id)
+    assert refusal is not None and f"credential {repository.fields.credential_id} is unknown" in refusal
+    assert world.detail(chunk_id)["current_node_name"] == "build"
+
+
+def test_a_repository_whose_credential_is_retired_refuses_the_turn_before_any_pass(world: _World) -> None:
+    _act_with(world, _retired_credential(world))
     chunk_id = world.at_step("test.hooked")
 
     world.tick()
 
     assert world.hooked.passes == 0
     refusal = _refusal(world, chunk_id)
-    assert refusal is not None and said in refusal
+    assert refusal is not None and "credential deploy is retired" in refusal
     assert world.detail(chunk_id)["current_node_name"] == "build"
 
 

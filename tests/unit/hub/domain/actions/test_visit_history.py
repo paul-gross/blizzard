@@ -8,6 +8,7 @@ from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.domain.actions.visit import LandingProject, VisitRepositories, resolve_visit
 from blizzard.hub.domain.artifact.model import StoredArtifact
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
 from blizzard.hub.domain.graph.actions import LAND
@@ -48,7 +49,7 @@ def test_retired_standing_repository_history_and_captured_override(
             owner="acme",
             repo="widget",
             base_branch="main",
-            secret_name="tok",
+            credential_id=CredentialId("cred_token"),
             history=RepositoryHistory.LINEAR,
         ),
         revision=1,
