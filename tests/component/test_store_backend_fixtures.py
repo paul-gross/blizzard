@@ -10,9 +10,9 @@ from typing import cast
 
 import pytest
 import sqlalchemy as sa
-from alembic.script import ScriptDirectory
 
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
 from blizzard.runner import runtime
 from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
@@ -26,21 +26,18 @@ from tests.support.migrations.store_backends import (
     hub_stores,
     runner_hosts,
 )
+from tests.support.migrations.tail import revision_before_head
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import hub_migration_prototype
 
 
-def _parent_of_head(migrations_dir: Path) -> str:
-    script = ScriptDirectory(str(migrations_dir))
-    head = script.get_current_head()
-    assert head is not None
-    parent = script.get_revision(head).down_revision
-    assert isinstance(parent, str)
-    return parent
+def _below_head(migrations_dir: Path) -> str:
+    # The URL is never opened: finding the revision reads the script tree alone.
+    return revision_before_head(MigrationRunner(migrations_dir, "sqlite://"))
 
 
-_HUB_PARENT = _parent_of_head(HUB_MIGRATIONS_DIR)
-_RUNNER_PARENT = _parent_of_head(RUNNER_MIGRATIONS_DIR)
+_HUB_PARENT = _below_head(HUB_MIGRATIONS_DIR)
+_RUNNER_PARENT = _below_head(RUNNER_MIGRATIONS_DIR)
 
 
 def _table_names(url: str) -> set[str]:
