@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub.store import schema as s
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection, hub_stores
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -83,8 +83,8 @@ def _node(engine: sa.Engine, tenant: str, node_id: str, **extra: str | None) -> 
         )
 
 
-def _seeded(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine, str]:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def _seeded(migrated_hub: MigratedHub) -> tuple[MigrationRunner, sa.Engine, str]:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _graph(engine, tenant)
     for node_id, (executor, action, args, legacy) in _SEEDED.items():
@@ -102,8 +102,8 @@ def _rows(engine: sa.Engine, *columns: str) -> dict[str, tuple[object, ...]]:
     return {row[0]: tuple(row[1:]) for row in rows}
 
 
-def test_the_upgrade_drops_the_column_and_keeps_every_row(tmp_path: Path) -> None:
-    runner, engine, _ = _seeded(tmp_path)
+def test_the_upgrade_drops_the_column_and_keeps_every_row(migrated_hub: MigratedHub) -> None:
+    runner, engine, _ = _seeded(migrated_hub)
     kept = _rows(engine, "executor", "action", "action_args", "legacy_run")
 
     runner.upgrade(_DROP)
@@ -112,20 +112,21 @@ def test_the_upgrade_drops_the_column_and_keeps_every_row(tmp_path: Path) -> Non
     assert _rows(engine, "executor", "action", "action_args", "legacy_run") == kept
 
 
-def test_the_dropped_column_matches_the_declared_schema(tmp_path: Path) -> None:
-    _, engine = migrate_to(tmp_path, "head")
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+def test_the_dropped_column_matches_the_declared_schema(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    _, engine = migrated_hub("head")
+    with hub_stores(store_backend, tmp_path / "declared", store_selection.postgres_url) as peer:
+        _, declared = peer("head")
+        s.metadata.drop_all(declared)
         s.metadata.create_all(declared)
         wanted = {str(c["name"]) for c in sa.inspect(declared).get_columns("graph_nodes")}
         assert "run" not in wanted
         assert _columns(engine) == wanted
-    finally:
-        declared.dispose()
 
 
-def test_a_rerun_changes_nothing(tmp_path: Path) -> None:
-    runner, engine, _ = _seeded(tmp_path)
+def test_a_rerun_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine, _ = _seeded(migrated_hub)
     runner.upgrade(_DROP)
     schema = schema_snapshot(engine, exemptions={}, name_exemptions={})
     rows = _rows(engine, "executor", "action", "action_args", "legacy_run")
@@ -138,8 +139,8 @@ def test_a_rerun_changes_nothing(tmp_path: Path) -> None:
     assert _rows(engine, "executor", "action", "action_args", "legacy_run") == rows
 
 
-def test_the_downgrade_refills_run_from_legacy_run_and_the_inverse_map(tmp_path: Path) -> None:
-    runner, engine, _ = _seeded(tmp_path)
+def test_the_downgrade_refills_run_from_legacy_run_and_the_inverse_map(migrated_hub: MigratedHub) -> None:
+    runner, engine, _ = _seeded(migrated_hub)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     runner.upgrade(_DROP)
 
@@ -149,8 +150,8 @@ def test_the_downgrade_refills_run_from_legacy_run_and_the_inverse_map(tmp_path:
     assert {node_id: run for node_id, (run,) in _rows(engine, "run").items()} == _RESTORED
 
 
-def test_a_test_action_refuses_the_downgrade_naming_its_row_and_changes_nothing(tmp_path: Path) -> None:
-    runner, engine, tenant = _seeded(tmp_path)
+def test_a_test_action_refuses_the_downgrade_naming_its_row_and_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine, tenant = _seeded(migrated_hub)
     _node(engine, tenant, "nd_test", executor="hub", action="test.answer", action_args=json.dumps({"choice": ["x"]}))
     runner.upgrade(_DROP)
     schema = schema_snapshot(engine, exemptions={}, name_exemptions={})

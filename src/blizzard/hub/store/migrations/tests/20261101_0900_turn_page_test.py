@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
-from tests.support.scaffolding import migrate_to
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import MigratedHub
 
 pytestmark = pytest.mark.component
 
@@ -16,10 +15,14 @@ _REVISION = "20261101_0900_turn_page"
 _INDEX = "ix_hub_turns_tenant_submission_turn"
 
 
-def test_upgrade_downgrade_and_reupgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_upgrade_downgrade_and_reupgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    insert(engine, "tenants", [{"tenant_id": "tenant_1", "name": "tenant_1"}])
+    insert(engine, "projects", [{"project_id": "prj_1", "tenant_id": "tenant_1", "slug": "p", "name": "p"}])
+    insert(engine, "graphs", [{"graph_id": "gr_1", "tenant_id": "tenant_1"}])
+    insert(engine, "chunks", [{"chunk_id": "ch_1", "graph_id": "gr_1", "tenant_id": "tenant_1", "project_id": "prj_1"}])
+    insert(engine, "flow_submissions", [{"submission_id": "sub_1", "chunk_id": "ch_1", "tenant_id": "tenant_1"}])
     with engine.begin() as conn:
-        conn.execute(sa.text("PRAGMA foreign_keys = OFF"))
         conn.execute(
             sa.text(
                 "INSERT INTO hub_turns (tenant_id, turn_id, submission_id, started_at, ended_at, outcome) "

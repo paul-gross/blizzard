@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.store import schema as s
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection, hub_stores
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = [pytest.mark.component]
 
@@ -25,40 +25,64 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def _seed(conn: sa.Connection) -> None:
-    conn.execute(sa.text("PRAGMA foreign_keys = OFF"))
-    conn.execute(
-        sa.text(
-            "INSERT INTO routines (routine_id, name, slug, graph_name, default_scope_id, created_at, revision, "
-            "tenant_id, project_id) VALUES ('rtn_1', 'sweep', 'sweep', 'g', 'sc_1', '2026-11-01', 1, 'tenant_1', "
-            "'prj_1')"
-        )
+def _seed(engine: sa.Engine) -> None:
+    insert(engine, "tenants", [{"tenant_id": "tenant_1", "name": "tenant_1"}])
+    insert(engine, "projects", [{"project_id": "prj_1", "tenant_id": "tenant_1", "slug": "p", "name": "p"}])
+    insert(engine, "scopes", [{"scope_id": "sc_1", "tenant_id": "tenant_1", "project_id": "prj_1", "slug": "scope"}])
+    insert(
+        engine,
+        "routines",
+        [
+            {
+                "routine_id": "rtn_1",
+                "tenant_id": "tenant_1",
+                "project_id": "prj_1",
+                "default_scope_id": "sc_1",
+                "name": "sweep",
+                "slug": "sweep",
+            }
+        ],
     )
-    conn.execute(
-        sa.text(
-            "INSERT INTO cadence_chores (chore_id, cadence_id, key, routine_slug, scope_selection, scopes_set_at, "
-            "mode, promote, position, created_at, tenant_id) VALUES ('chr_1', 'cad_1', 'nightly', 'sweep', "
-            "'default', '2026-11-01', 'full', 1, 0, '2026-11-01', 'tenant_1')"
-        )
+    insert(
+        engine,
+        "cadences",
+        [{"cadence_id": "cad_1", "tenant_id": "tenant_1", "project_id": "prj_1", "slug": "nightly", "name": "nightly"}],
+    )
+    insert(
+        engine,
+        "cadence_chores",
+        [
+            {
+                "chore_id": "chr_1",
+                "cadence_id": "cad_1",
+                "key": "nightly",
+                "routine_slug": "sweep",
+                "scope_selection": "default",
+                "mode": "full",
+                "promote": True,
+                "position": 0,
+                "tenant_id": "tenant_1",
+            }
+        ],
     )
 
 
-def test_the_upgrade_reshapes_both_tables_as_the_schema_declares(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_upgrade_reshapes_both_tables_as_the_schema_declares(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
     runner.upgrade(_REVISION)
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+    with hub_stores(store_backend, tmp_path / "declared", store_selection.postgres_url) as peer:
+        _, declared = peer("head")
+        s.metadata.drop_all(declared)
         s.metadata.create_all(declared)
         migrated, wanted = _snapshot(engine), _snapshot(declared)
         assert {t: migrated[t] for t in _RESHAPED} == {t: wanted[t] for t in _RESHAPED}
-    finally:
-        declared.dispose()
 
 
-def test_existing_rows_survive_reading_null(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
-    with engine.begin() as conn:
-        _seed(conn)
+def test_existing_rows_survive_reading_null(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    _seed(engine)
 
     runner.upgrade(_REVISION)
 
@@ -69,8 +93,8 @@ def test_existing_rows_survive_reading_null(tmp_path: Path) -> None:
     assert tuple(chore) == ("chr_1", None)
 
 
-def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_a_rerun_over_a_store_already_reshaped_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     schema = _snapshot(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
@@ -80,10 +104,9 @@ def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -
     assert _snapshot(engine) == schema
 
 
-def test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
-    with engine.begin() as conn:
-        _seed(conn)
+def test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    _seed(engine)
     before = _snapshot(engine)
     runner.upgrade(_REVISION)
     after = _snapshot(engine)
