@@ -398,7 +398,7 @@ def test_rebase_sweep_covers_update_window(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_binding_recovery_registry_names() -> None:
-    """Anchor the four durable recovery boundaries independently of their implementation."""
+    """Anchor the durable recovery boundaries independently of their implementation."""
     assert {point for point in _ALL_POINTS if point.startswith("binding-recovery.")} == {
         "binding-recovery.after-intent",
         "binding-recovery.after-hub-release",

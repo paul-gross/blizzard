@@ -473,9 +473,9 @@ class InterruptedClaims:
             return
         if move is InterruptedClaimMove.RECLAIM:
             held = [
-                other
+                row
                 for workspace_id in {b.workspace_id for b in bindings if b.workspace_id is not None}
-                for other in self.ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(workspace_id)
+                for row in self.ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(workspace_id)
             ]
             try:
                 require_unheld(runner_id, chunk_id, [b.environment_id for b in bindings], held)
