@@ -23,7 +23,7 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.graph.actions import ArtifactFormat, HubActionCatalogue
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 
 
 class GraphParseError(ValueError):
@@ -1116,9 +1116,9 @@ class IWriteGraphRepository(IReadGraphRepository, Protocol):
         ...
 
     def record_lifecycle(
-        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: Transaction | None = None
+        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: LockedTransaction
     ) -> None:
-        """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins — in ``transaction`` when given one.
+        """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins — in the locked transaction.
 
         Never touches the ``graphs`` row itself — it stays insert-only and immutable.
         """

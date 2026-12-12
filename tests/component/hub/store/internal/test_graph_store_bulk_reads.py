@@ -16,8 +16,9 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.graph.model import Graph, Node
+from blizzard.hub.domain.graph.model import Graph, Node, graph_name_lock
 from blizzard.hub.store.internal.graph_store import GraphStore
+from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import count_queries, hub_store_connections, migrate_to
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -26,6 +27,12 @@ _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 def _store(tmp_path: Path) -> tuple[GraphStore, Engine]:
     _, engine = migrate_to(tmp_path, "head")
     return GraphStore(hub_store_connections(engine)), engine
+
+
+def _retire(store: GraphStore, engine: Engine, graph: Graph) -> None:
+    with HubTransactions(hub_store_connections(engine)).begin() as unit:
+        locked = unit.lock_set(keys=[graph_name_lock(graph.name)])
+        store.record_lifecycle(graph.graph_id, retired=True, at=_T0, by="op", transaction=locked)
 
 
 def _node(node_id: str, name: str, *, graph_id: str) -> Node:
@@ -64,10 +71,10 @@ def _mint(
 
 
 def test_load_graph_summaries_matches_get_across_two_graphs_including_a_retired_one(tmp_path: Path) -> None:
-    store, _ = _store(tmp_path)
+    store, engine = _store(tmp_path)
     alpha = _mint(store, "gr_1", "alpha", created_at=_T0)
     beta = _mint(store, "gr_2", "beta", created_at=_T0)
-    store.record_lifecycle(beta.graph_id, retired=True, at=_T0, by="op")
+    _retire(store, engine, beta)
 
     result = store.load_graph_summaries([alpha.graph_id, beta.graph_id, "gr_never_minted"])
 
@@ -204,10 +211,10 @@ def test_graph_id_of_enabled_name_matches_get_enabled_by_name(tmp_path: Path) ->
 def test_graph_id_of_enabled_name_skips_a_retired_newest_mint_and_returns_the_next_newest_live_one(
     tmp_path: Path,
 ) -> None:
-    store, _ = _store(tmp_path)
+    store, engine = _store(tmp_path)
     old = _mint(store, "gr_old", "shared", created_at=_T0)
     new = _mint(store, "gr_new", "shared", created_at=_T0.replace(hour=1))
-    store.record_lifecycle(new.graph_id, retired=True, at=_T0, by="op")
+    _retire(store, engine, new)
 
     assert store.graph_id_of_enabled_name("shared") == old.graph_id
     enabled = store.get_enabled_by_name("shared")
@@ -216,9 +223,9 @@ def test_graph_id_of_enabled_name_skips_a_retired_newest_mint_and_returns_the_ne
 
 
 def test_graph_id_of_enabled_name_is_none_when_every_mint_of_the_name_is_retired(tmp_path: Path) -> None:
-    store, _ = _store(tmp_path)
+    store, engine = _store(tmp_path)
     only = _mint(store, "gr_1", "shared", created_at=_T0)
-    store.record_lifecycle(only.graph_id, retired=True, at=_T0, by="op")
+    _retire(store, engine, only)
 
     assert store.graph_id_of_enabled_name("shared") is None
     assert store.get_enabled_by_name("shared") is None
@@ -241,12 +248,12 @@ def test_get_enabled_by_name_query_count_does_not_grow_with_retired_newer_mint_c
     few_old = _mint(few_store, "gr_old", "shared", created_at=_T0)
     for i in range(2):
         newer = _mint(few_store, f"gr_newer_{i}", "shared", created_at=_T0.replace(hour=1 + i))
-        few_store.record_lifecycle(newer.graph_id, retired=True, at=_T0, by="op")
+        _retire(few_store, few_engine, newer)
 
     many_old = _mint(many_store, "gr_old", "shared", created_at=_T0)
     for i in range(20):
         newer = _mint(many_store, f"gr_newer_{i}", "shared", created_at=_T0.replace(hour=1 + i))
-        many_store.record_lifecycle(newer.graph_id, retired=True, at=_T0, by="op")
+        _retire(many_store, many_engine, newer)
 
     few_count = count_queries(few_engine, lambda: few_store.get_enabled_by_name("shared"))
     many_count = count_queries(many_engine, lambda: many_store.get_enabled_by_name("shared"))
@@ -274,12 +281,12 @@ def _mint_hub_node(store: GraphStore, graph_id: str, name: str, node_name: str) 
 
 
 def test_executors_by_node_name_spans_non_retired_graphs_and_ignores_retired_ones(tmp_path: Path) -> None:
-    store, _ = _store(tmp_path)
+    store, engine = _store(tmp_path)
     _mint(store, "gr_1", "alpha", node_names=["build", "shared"], created_at=_T0)
     _mint_hub_node(store, "gr_2", "beta", "deliver")
     _mint_hub_node(store, "gr_3", "gamma", "shared")
     retired = _mint(store, "gr_4", "delta", node_names=["retired-only"], created_at=_T0)
-    store.record_lifecycle(retired.graph_id, retired=True, at=_T0, by="op")
+    _retire(store, engine, retired)
 
     found = store.executors_by_node_name()
 

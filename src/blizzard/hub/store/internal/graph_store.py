@@ -34,7 +34,7 @@ from blizzard.hub.domain.graph.model import (
     RotatePolicy,
     SessionDecl,
 )
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.store.internal.newest_fact import newer_row_exists, newest_retired_select
 from blizzard.hub.store.schema import (
     graph_artifacts,
@@ -47,7 +47,7 @@ from blizzard.hub.store.schema import (
     graphs,
 )
 from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import connection_in
+from blizzard.hub.store.transactions import connection_for, connection_in
 
 
 @adapter_model
@@ -589,15 +589,12 @@ class GraphStore:
             )
 
     def record_lifecycle(
-        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: Transaction | None = None
+        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: LockedTransaction
     ) -> None:
         """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins."""
-        with connection_in(self._store, transaction, "record_lifecycle", write=True) as conn:
-            conn.execute(
-                self._store.insert(graph_lifecycle_facts).values(
-                    graph_id=graph_id, retired=retired, set_at=at, set_by=by
-                )
-            )
+        connection_for(self._store, transaction).execute(
+            self._store.insert(graph_lifecycle_facts).values(graph_id=graph_id, retired=retired, set_at=at, set_by=by)
+        )
 
     def follow_latest(self, graph_id: str) -> bool | None:
         """Newest ``graph_policy_facts`` row for ``graph_id`` wins; no row reads ``None``
