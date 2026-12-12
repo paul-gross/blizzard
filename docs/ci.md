@@ -421,8 +421,8 @@ BLIZZARD_TEST_STORE_BACKEND=postgres uv run --extra postgres pytest tests/compon
 BLIZZARD_TEST_STORE_BACKEND=both uv run --extra postgres pytest tests/component/test_store_backend_fixtures.py
 ```
 
-`mise run postgres-migration-fixtures` (`blizzard:postgres-migration-fixtures`) runs the fixtures' proofs and the
-migration tests that use them in `both` mode, retired revisions included.
+`mise run postgres-migration-fixtures` (`blizzard:postgres-migration-fixtures`) runs, in `both` mode and with retired
+revisions included, every case that takes its store from the fixtures.
 
 Remove the server when done, which also discards any database an interrupted run left behind:
 

@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-
 import pytest
 
 from tests.support.migrations.store_backends import BACKEND_ENV, POSTGRES_URL_ENV, Backend, Selection, select_backends
-from tests.support.repo_files import repo_root
 
 _URL = "postgresql://user:secret@127.0.0.1:1/postgres"
 
@@ -69,17 +64,3 @@ def test_a_server_that_cannot_create_a_database_is_a_usage_error_naming_the_caus
         select_backends({BACKEND_ENV: "both", POSTGRES_URL_ENV: _URL}, driver=_available, probe=fail)
 
     assert "secret" not in str(raised.value)
-
-
-def test_the_session_refuses_an_unknown_backend_before_collecting() -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-p", "no:cacheprovider", "tests/guards"],
-        cwd=repo_root(),
-        env={**os.environ, BACKEND_ENV: "mysql"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode != 0
-    assert BACKEND_ENV in result.stderr

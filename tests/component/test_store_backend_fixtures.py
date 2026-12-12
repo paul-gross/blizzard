@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 import sqlalchemy as sa
@@ -13,6 +17,8 @@ from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
 from blizzard.runner import runtime
 from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
 from tests.support.migrations.store_backends import (
+    BACKEND_ENV,
+    STORE_MARKER,
     Backend,
     MigratedHub,
     RunnerHost,
@@ -20,8 +26,8 @@ from tests.support.migrations.store_backends import (
     hub_stores,
     runner_hosts,
 )
-from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
+from tests.support.repo_files import repo_root
+from tests.support.scaffolding import hub_migration_prototype
 
 
 def _parent_of_head(migrations_dir: Path) -> str:
@@ -59,21 +65,26 @@ def _database_exists(server_url: str, store_url: str) -> bool:
         engine.dispose()
 
 
-def test_migrated_hub_stands_at_the_requested_revision_as_migrate_to_does(
-    migrated_hub: MigratedHub, store_backend: Backend, tmp_path: Path
+@pytest.mark.parametrize("revision", ["head", _HUB_PARENT])
+def test_migrated_hub_stands_at_the_requested_revision(
+    migrated_hub: MigratedHub, store_backend: Backend, revision: str
 ) -> None:
-    runner, engine = migrated_hub(_HUB_PARENT)
+    runner, engine = migrated_hub(revision)
 
-    assert runner.current_revision() == _HUB_PARENT
+    assert runner.current_revision() == (runner.script_head() if revision == "head" else revision)
     assert engine.url.get_backend_name() == ("postgresql" if store_backend is Backend.POSTGRES else "sqlite")
+
+
+def test_migrated_hub_at_head_on_sqlite_copies_the_prototype_as_migrate_to_does(
+    migrated_hub: MigratedHub, store_backend: Backend, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    item = cast(pytest.Item, request.node)  # pyright: ignore[reportUnknownMemberType]
+    assert item.get_closest_marker(STORE_MARKER)
+
+    migrated_hub("head")
+
     if store_backend is Backend.SQLITE:
-        other = tmp_path / "other"
-        other.mkdir()
-        _, expected = migrate_to(other, _HUB_PARENT)
-        assert schema_snapshot(engine, exemptions={}, name_exemptions={}) == schema_snapshot(
-            expected, exemptions={}, name_exemptions={}
-        )
-        expected.dispose()
+        assert (tmp_path / "hub.db").read_bytes() == hub_migration_prototype().read_bytes()
 
 
 def test_migrated_hub_builds_one_store_per_case(migrated_hub: MigratedHub) -> None:
@@ -153,10 +164,11 @@ class _CaseFailed(Exception):
     pass
 
 
-def test_a_case_that_raises_still_has_its_stores_dropped(
+def test_a_case_that_raises_still_releases_its_stores(
     store_backend: Backend, store_selection: Selection, tmp_path: Path
 ) -> None:
     server = store_selection.postgres_url
+    engines: list[tuple[sa.Engine, object]] = []
     urls: list[str] = []
     held: list[sa.Connection] = []
 
@@ -166,15 +178,32 @@ def test_a_case_that_raises_still_has_its_stores_dropped(
         runner_hosts(store_backend, tmp_path / "host", server) as host,
     ):
         _, engine = hub(_HUB_PARENT)
+        engines.append((engine, engine.pool))
         urls.append(engine.url.render_as_string(hide_password=False))
         urls.append(host().db_url)
         # A connection the case leaves open does not keep its database alive.
         held.append(create_engine_from_url(urls[-1]).connect())
         raise _CaseFailed
 
+    # Disposing an engine replaces its pool.
+    assert all(engine.pool is not pool for engine, pool in engines)
     if store_backend is Backend.POSTGRES:
         assert server is not None
         assert not any(_database_exists(server, url) for url in urls)
     for connection in held:
         connection.close()
         connection.engine.dispose()
+
+
+def test_the_session_refuses_an_unknown_backend_before_collecting() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-p", "no:cacheprovider", str(Path(__file__))],
+        cwd=repo_root(),
+        env={**os.environ, BACKEND_ENV: "mysql"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert BACKEND_ENV in result.stderr

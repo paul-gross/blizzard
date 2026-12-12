@@ -34,6 +34,9 @@ class Backend(StrEnum):
 
 _BOTH = "both"
 
+#: The marker every case parametrized over :func:`store_backend` carries, so ``-m`` selects them all wherever they sit.
+STORE_MARKER = "store_backends"
+
 
 @dataclass(frozen=True)
 class Selection:
@@ -188,6 +191,13 @@ def pytest_configure(config: pytest.Config) -> None:
     # An xdist worker inherits the environment its controller has already probed.
     worker = hasattr(config, "workerinput")
     config.stash[_SELECTION] = select_backends(os.environ, probe=(lambda _: None) if worker else probe_server)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if "store_backend" in getattr(item, "fixturenames", ()):
+            item.add_marker(STORE_MARKER)
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
