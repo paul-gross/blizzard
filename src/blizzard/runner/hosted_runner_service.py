@@ -69,12 +69,9 @@ class _SealingTokens:
 
     def ready(self) -> IRunnerTokenSealer:
         try:
-            tokens = self.tokens()
-            # A trial seal, discarded: a directory key's current generation is read only as it seals.
-            tokens.seal_first("", "trial")
+            return self.tokens().proven_to_seal()
         except (ConfigError, OSError) as exc:
             raise HostKeyUnusable(str(exc)) from exc
-        return tokens
 
 
 def hosted_runner_service(

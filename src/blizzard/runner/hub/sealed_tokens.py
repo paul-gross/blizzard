@@ -189,6 +189,11 @@ class HubTokens:
         self._keys.sealing()
         return self
 
+    def proven_to_seal(self) -> HubTokens:
+        """Itself, after a trial seal, discarded: a directory key's current generation is read only as it seals."""
+        self.seal_first("", "trial")
+        return self
+
     def stored(self, runner_id: str) -> StoredToken:
         """The runner's stored-token outcome; never raises for a row that does not open."""
         row = self._repository.sealed(runner_id)

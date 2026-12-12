@@ -201,6 +201,20 @@ def test_a_keyless_reader_opens_under_a_key_minted_after_it_was_built(tmp_path: 
     assert reader.stored("rn_a") == StoredToken.opened("tok-a", 1)
 
 
+def test_only_proving_to_seal_reads_the_current_generation_and_it_writes_no_row(tmp_path: Path) -> None:
+    layout = HostLayout(tmp_path)
+    rows = _Rows()
+    tokens = HubTokens(rows, host_token_keys({}, layout, rows), FixedClock(_AT))
+    assert tokens.proven_to_seal() is tokens
+    assert rows.rows == {}
+    for key in layout.secret_keys_dir.glob("*.key"):
+        key.unlink()
+
+    assert tokens.ready_to_seal() is tokens
+    with pytest.raises(ConfigError, match="is missing from"):
+        tokens.proven_to_seal()
+
+
 def test_a_stranded_key_variable_refuses_at_the_seal_even_after_a_read(tmp_path: Path) -> None:
     layout = HostLayout(tmp_path)
     rows = _Rows()
