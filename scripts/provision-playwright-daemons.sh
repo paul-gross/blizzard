@@ -25,3 +25,7 @@ uv venv "$destination/venv" >&2
 (cd "$root" && uv export --locked --no-dev --no-emit-project --no-hashes --output-file "$destination/requirements.txt" > /dev/null)
 uv pip install --python "$destination/venv/bin/python" -r "$destination/requirements.txt" >&2
 uv pip install --python "$destination/venv/bin/python" --no-deps "$destination"/dist/blizzard-*.whl >&2
+# Playwright's Python helpers import shared pytest-based test support in this venv.
+# Constrain pytest and its dependencies to the same lock as the checkout.
+(cd "$root" && uv export --locked --only-group dev --no-hashes --output-file "$destination/dev-constraints.txt" > /dev/null)
+uv pip install --python "$destination/venv/bin/python" -c "$destination/dev-constraints.txt" pytest >&2
