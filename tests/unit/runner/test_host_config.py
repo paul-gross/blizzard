@@ -335,6 +335,16 @@ def test_more_than_one_runner_under_a_host_token_loads_and_an_offline_verb_names
         config.sole_runner("c")
 
 
+def test_a_deferred_disagreement_of_the_runners_tool_profiles_is_recorded_on_the_config(tmp_path: Path) -> None:
+    second = _runner('id = "rn_2"\n[runner.worker]\npath_prepend = ["/opt/two"]').replace('"r-one"', '"r-two"')
+    first = _runner('id = "rn_1"\n[runner.worker]\npath_prepend = ["/opt/one"]', 'host_token = "tok"')
+    root = _write(tmp_path / "host", first + second[second.index("[[runner]]") :])
+
+    config = HostConfig.load(root, flag_registry=FLAG_REGISTRY, strict=STRICT, defer_tool_agreement=True)
+
+    assert config.tool_profile_conflict is not None
+
+
 def test_a_malformed_file_is_a_host_error(tmp_path: Path) -> None:
     assert "cannot be read" in _refusal(tmp_path, "this is = = not toml")
 

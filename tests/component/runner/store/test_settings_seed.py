@@ -19,7 +19,7 @@ from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.runner_fakes import make_store
 
 _NOW = datetime(2026, 11, 1, tzinfo=UTC)
-_KEYS = ("a", "b", "missing")
+_KEYS = ("a", "b", "c", "missing")
 
 _Store = RunnerSettingsStore | HostSettingsStore
 
@@ -49,13 +49,13 @@ def test_a_seed_writes_one_audited_revision_per_stated_key(settings: _Store) -> 
 
 
 def test_a_later_seed_leaves_held_entries_and_unsets_alone(settings: _Store) -> None:
-    settings.seed(ConfigView.unchecked({"a": 1}), _KEYS, validate=_valid)
-    settings.write(Change("edit", unsets=frozenset({"a"})), if_match=1, validate=_valid, door="cli", actor="test")
+    settings.seed(ConfigView.unchecked({"a": 1, "c": 3}), _KEYS, validate=_valid)
+    settings.write(Change("edit", unsets=frozenset({"a"})), if_match=2, validate=_valid, door="cli", actor="test")
 
-    settings.seed(ConfigView.unchecked({"a": 8, "b": 2}), _KEYS, validate=_valid)
+    settings.seed(ConfigView.unchecked({"a": 8, "b": 2, "c": 9}), _KEYS, validate=_valid)
 
-    assert settings.snapshot().entries == {"a": Entry(None, at_default=True), "b": Entry(2)}
-    assert settings.snapshot().revision == 3
+    assert settings.snapshot().entries == {"a": Entry(None, at_default=True), "b": Entry(2), "c": Entry(3)}
+    assert settings.snapshot().revision == 4
 
 
 def test_a_seed_is_judged_on_its_whole_result(settings: _Store) -> None:

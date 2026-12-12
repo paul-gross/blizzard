@@ -137,6 +137,15 @@ def test_a_stored_tools_entry_passes_disagreeing_runners_and_takes_no_profile(tm
     assert "tools" not in source
 
 
+def test_the_seeder_passes_disagreeing_runners_over_a_stored_tools_entry(tmp_path: Path) -> None:
+    config = replace(_config(tmp_path), tool_profile_conflict="runners disagree")
+    host = _Host(config, held={"tools.env_passthrough": Entry(["HOME"])})
+
+    host.seeder.seed()
+
+    assert host.calls == ["settings", "records"]
+
+
 def test_the_seeder_writes_the_record_then_the_records(tmp_path: Path) -> None:
     host = _Host(_config(tmp_path, "tick_seconds = 0.5"))
 
