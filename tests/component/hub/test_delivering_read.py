@@ -133,7 +133,7 @@ def _hub_chunks(hub: HubHarness) -> None:
     _mint(hub, "ch_left_by_migration")
     _transition(hub.engine, "ch_left_by_migration", "nd_hub", epoch=1, at=1)
     _migrate(hub.engine, "ch_left_by_migration", None, epoch=2, at=2)
-    # A restart off the hub node leaves it; a terminal chunk, an ephemeral one, and two held at the hub node derive
+    # A restart off the hub node leaves it; a terminal chunk, a grouped-away one, and two held at the hub node derive
     # something other than delivering.
     _mint(hub, "ch_left_by_restart")
     _transition(hub.engine, "ch_left_by_restart", "nd_hub", epoch=1, at=1)
@@ -166,10 +166,24 @@ def _hub_chunks(hub: HubHarness) -> None:
     _restart(hub.engine, "ch_tied", "nd_run", epoch=1, at=5)
 
 
-def _hub(tmp_path: Path, *, runner: int, with_hub: bool) -> HubHarness:
+def _terminal_chunks(hub: HubHarness, count: int) -> None:
+    """Stopped chunks at the hub node, and grouped-away ones — both outside the live set."""
+    for index in range(count):
+        for kind in ("stopped", "grouped"):
+            chunk_id = f"ch_{kind}_extra_{index}"
+            _mint(hub, chunk_id)
+            _transition(hub.engine, chunk_id, "nd_hub", epoch=1, at=1)
+            if kind == "stopped":
+                _insert(hub.engine, s.chunk_stopped, chunk_id=chunk_id, stopped_at=_at(3))
+            else:
+                _insert(hub.engine, s.chunk_grouped, chunk_id=chunk_id, grouped_into="ch_run_0", grouped_at=_at(3))
+
+
+def _hub(tmp_path: Path, *, runner: int, with_hub: bool, terminal: int = 0) -> HubHarness:
     hub = build_hub(tmp_path)
     _graph(hub)
     _runner_chunks(hub, runner)
+    _terminal_chunks(hub, terminal)
     if with_hub:
         _hub_chunks(hub)
     return hub
@@ -199,7 +213,7 @@ def test_the_delivering_read_equals_the_derivations_delivering_set(tmp_path: Pat
 
 
 def test_a_live_chunk_off_a_hub_step_never_reaches_a_fact_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    hub = _hub(tmp_path, runner=4, with_hub=False)
+    hub = _hub(tmp_path, runner=4, with_hub=False, terminal=2)
     loaded: list[str] = []
     load = chunk_facts_store.load_chunk_facts
 
@@ -213,11 +227,11 @@ def test_a_live_chunk_off_a_hub_step_never_reaches_a_fact_load(tmp_path: Path, m
     assert loaded == []
 
 
-def test_the_delivering_reads_rows_stay_flat_as_runner_chunks_grow(tmp_path: Path) -> None:
+def test_the_delivering_reads_rows_stay_flat_as_runner_and_terminal_chunks_grow(tmp_path: Path) -> None:
     (tmp_path / "few").mkdir()
     (tmp_path / "many").mkdir()
     few = _hub(tmp_path / "few", runner=2, with_hub=True)
-    many = _hub(tmp_path / "many", runner=20, with_hub=True)
+    many = _hub(tmp_path / "many", runner=20, with_hub=True, terminal=15)
 
     def read(hub: HubHarness):
         return lambda: hub.default_adapter(IReadChunkFactsRepository).delivering_chunk_ids()

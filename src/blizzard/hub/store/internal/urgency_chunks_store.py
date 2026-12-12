@@ -57,16 +57,22 @@ def _settled_open_counts(conn: Connection, urgency_ids: Sequence[str]) -> Counte
     stmts = statements_of(conn)
     counted: Counter[str] = Counter()
     for batch in id_batches(sorted(set(urgency_ids))):
-        rows = conn.execute(
-            stmts.select(s.chunks, s.chunks.c.urgency_id, func.count())
-            .where(s.chunks.c.urgency_id.in_(batch), *_candidates(stmts), ~has_terminal_transition(stmts))
-            .group_by(s.chunks.c.urgency_id)
-        ).all()
-        counted.update(dict(zip((r[0] for r in rows), (r[1] for r in rows), strict=True)))
+        rows = (
+            conn.execute(
+                stmts.select(s.chunks, s.chunks.c.urgency_id, func.count())
+                .where(s.chunks.c.urgency_id.in_(batch), *_candidates(stmts), ~has_terminal_transition(stmts))
+                .group_by(s.chunks.c.urgency_id)
+            )
+            .tuples()
+            .all()
+        )
+        counted.update(dict(rows))
     return counted
 
 
 def _settled_open_ids(conn: Connection, urgency_id: str) -> list[str]:
+    """The ids of ``urgency_id``'s candidates with no terminal transition — open without loading a fact, the retire
+    path's share of :func:`open_chunks`."""
     stmts = statements_of(conn)
     return list(
         conn.execute(
