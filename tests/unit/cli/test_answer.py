@@ -5,7 +5,7 @@ import pytest
 from click import ClickException
 from pydantic import BaseModel, TypeAdapter
 
-from blizzard.cli.answer import decode_answer
+from blizzard.cli.answer import decode_answer, peer_address
 
 
 class Answer(BaseModel):
@@ -59,3 +59,21 @@ def test_the_address_drops_credentials_path_and_query() -> None:
             httpx2.Response(200, content=b"{"), TypeAdapter(Answer), verb="check", peer="the hub", where=where
         )
     assert str(caught.value) == "check: unreadable answer from the hub at http://host:8431 (invalid JSON)"
+
+
+@pytest.mark.parametrize(
+    ("where", "address"),
+    [
+        ("u:sekret@host:1", "host:1"),
+        ("//u:sekret@host:1", "host:1"),
+        ("u:se/kret@host:1", "host:1"),
+        ("http://u:sekret@[::1", "http://[::1"),
+        ("/home/u@corp/runner/runner.sock", "/home/u@corp/runner/runner.sock"),
+        ("u@corp/runner.sock", "u@corp/runner.sock"),
+        ("./u@corp/runner", "./u@corp/runner"),
+    ],
+)
+def test_an_address_with_no_parseable_url_still_drops_credentials_and_keeps_socket_paths(
+    where: str, address: str
+) -> None:
+    assert peer_address(where) == address
