@@ -15,7 +15,6 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
-from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import collaborator
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
@@ -111,21 +110,12 @@ def _echo(value: object) -> None:
     click.echo(json.dumps(value, indent=2, ensure_ascii=False))
 
 
-def _refused(response: Response) -> str:
-    """The host's refusal, in words: its message, each failing setting, and its type."""
-    refusal = refusal_of(response)
-    message = refusal.message or "no reason given"
-    errors = refusal.members.get("errors")
-    if errors:
-        message += f": {json.dumps(errors)}"
-    return f"{message} ({refusal.type})" if refusal.type else message
-
-
 def read_answer[T](daemon: RunnerDaemon, response: Response, adapter: TypeAdapter[T], what: str) -> tuple[Any, T]:
     """``(raw body, value)``: the body as the host sent it, which a verb echoes, and the value decoded against the
     route's served model, which a verb reads. A refusal says the host did not ``what``."""
-    if not response.is_success:
-        raise click.ClickException(f"the running host at {daemon.where} did not {what}: {_refused(response)}")
+    if (reading := daemon.refusal(response)) is not None:
+        words = daemon.refusal_words(response, reading)
+        raise click.ClickException(f"the running host at {daemon.where} did not {what}: {words}")
     return daemon.decode_answer(response, adapter)
 
 

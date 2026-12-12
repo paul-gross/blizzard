@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any, Literal
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.answer import peer_address
+from blizzard.cli.answer import peer_address, redact_credentials
 from blizzard.cli.collaborators import CliCollaborators, Client, ClientFactory, ConnectError, HTTPError, Response
 from blizzard.cli.operator_trace import ITraceHeaders, OperatorTrace
 from blizzard.cli.param_rank import ParamSource
@@ -95,7 +96,7 @@ class RunnerDaemon:
             client = door.client_factory(
                 base_url=runner_url, timeout=LOCAL_CLIENT_TIMEOUT, headers=door.trace.headers()
             )
-            return cls(verb, client, runner_url, runner)
+            return cls(verb, client, _printable(runner_url), runner)
 
         if directory is None:
             raise ValueError("a runner daemon is reached by a directory or a URL, and neither was named")
@@ -167,15 +168,18 @@ class RunnerDaemon:
         """The refusal ``response`` carries, read for its problem ``type``; ``None`` when it is a success answer."""
         return None if response.is_success else refusal_of(response)
 
+    def refusal_words(self, response: Response, reading: ProblemReading) -> str:
+        """A refusal no verb knows by its ``type``, in words: the host's message, each failing setting, and the type;
+        the HTTP status stands in for a message the body does not carry."""
+        words = reading.message or f"HTTP {response.status_code} {response.reason_phrase}"
+        errors = reading.members.get("errors")
+        if errors:
+            words += f": {json.dumps(errors)}"
+        return f"{words} ({reading.type})" if reading.type else words
+
     def refused(self, response: Response, reading: ProblemReading) -> click.ClickException:
-        """The one exit for a refusal a verb does not know by its ``type``: the host's own message, else the HTTP
-        error it answered with."""
-        if reading.message:
-            return click.ClickException(f"{self.verb}: {reading.message}")
-        return click.ClickException(
-            f"{self.verb}: the runner at {peer_address(self.where)} refused the request "
-            f"({response.status_code} {response.reason_phrase})"
-        )
+        """The one exit for a refusal a verb does not know by its ``type``."""
+        return click.ClickException(f"{self.verb}: {self.refusal_words(response, reading)}")
 
     def decode_answer[T](self, response: Response, adapter: TypeAdapter[T]) -> tuple[Any, T]:
         """Decode an answer naming the host this verb reached."""
@@ -222,7 +226,8 @@ class RunnerDaemon:
         return str(chosen.runner_id)
 
     def unreachable(self, exc: Exception) -> click.ClickException:
-        return click.ClickException(f"{self.verb}: could not reach the runner at {self.where} ({exc})")
+        why = redact_credentials(str(exc))
+        return click.ClickException(f"{self.verb}: could not reach the runner at {self.where} ({why})")
 
     def _call(
         self, method: str, path: str, *, json_body: object | None = None, params: dict[str, str] | None = None
@@ -233,19 +238,19 @@ class RunnerDaemon:
         if params is not None:
             kwargs["params"] = params
         resp = getattr(self.client, method)(path, **kwargs)
-        if not resp.is_success and (words := _flag_off(resp)) is not None:
-            raise click.ClickException(words)
-        resp.raise_for_status()
+        if (reading := self.refusal(resp)) is not None:
+            # A flag-off refusal is shown as the host's own words alone.
+            if is_kind(reading, FLAG_OFF, "flag_off") and reading.message:
+                raise click.ClickException(reading.message)
+            raise self.refused(resp, reading)
         return resp
 
 
-def _flag_off(resp: Response) -> str | None:
-    """The host's own words when a refusal is its ``flag-off`` one — the route is held behind a flag that is off. An
-    older host's refusal carries no ``type``, so its ``detail.code`` is read."""
-    reading = refusal_of(resp)
-    if is_kind(reading, FLAG_OFF, "flag_off"):
-        return reading.message
-    return None
+def _printable(runner_url: str) -> str:
+    """``runner_url`` as a diagnostic names it: without credentials, whether or not it was written with a scheme."""
+    if "://" in runner_url:
+        return peer_address(runner_url)
+    return runner_url.rpartition("@")[2]
 
 
 def _named(items: list[HostRunnerView]) -> str:

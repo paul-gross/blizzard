@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from blizzard.cli import command_root
 from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.cli.daemon import DaemonDoor
+from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
 from blizzard.runner.process import wiring as process_wiring
 from blizzard.runner.process.child_env import ChildEnv
@@ -89,9 +89,21 @@ def takeover(
                 env=ChildEnv.operator_shell(view.env),
             )
         finally:
-            daemon.patch(f"/api/chunks/{chunk_id}/takeovers/{view.takeover_id}")
+            _close_takeover(daemon, chunk_id, view.takeover_id)
     if exit_code != 0:
         raise SystemExit(exit_code)
+
+
+def _close_takeover(daemon: RunnerDaemon, chunk_id: str, takeover_id: str) -> bool:
+    """Close the takeover ``takeover_id``; ``False`` when it was already ended elsewhere."""
+    resp = daemon.send("patch", f"/api/chunks/{chunk_id}/takeovers/{takeover_id}")
+    if (reading := daemon.refusal(resp)) is None:
+        return True
+    if reading.type == TAKEOVER_ENDED:
+        return False
+    if reading.type == TAKEOVER_NOT_FOUND:
+        raise click.ClickException(f"takeover: chunk {chunk_id} has no takeover {takeover_id}: {reading.message}")
+    raise daemon.refused(resp, reading)
 
 
 def _end_open_takeover(chunk_id: str, door: DaemonDoor) -> None:
@@ -103,14 +115,7 @@ def _end_open_takeover(chunk_id: str, door: DaemonDoor) -> None:
             click.echo(f"no open takeover for chunk {chunk_id}")
             return
         takeover_id = open_for_chunk[0].takeover_id
-        resp = daemon.send("patch", f"/api/chunks/{chunk_id}/takeovers/{takeover_id}")
-        if (reading := daemon.refusal(resp)) is not None:
-            if reading.type == TAKEOVER_ENDED:
-                click.echo(f"takeover {takeover_id} on chunk {chunk_id} was already ended elsewhere")
-                return
-            if reading.type == TAKEOVER_NOT_FOUND:
-                raise click.ClickException(
-                    f"takeover: chunk {chunk_id} has no takeover {takeover_id}: {reading.message}"
-                )
-            raise daemon.refused(resp, reading)
+        if not _close_takeover(daemon, chunk_id, takeover_id):
+            click.echo(f"takeover {takeover_id} on chunk {chunk_id} was already ended elsewhere")
+            return
     click.echo(f"ended takeover {takeover_id} on chunk {chunk_id}")

@@ -13,7 +13,6 @@ from pydantic import TypeAdapter
 
 from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
-from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.toml_emit import toml_document
 from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
@@ -36,13 +35,8 @@ def _options(command: Any) -> Any:
 def _answer[T](daemon: RunnerDaemon, response: Response, adapter: TypeAdapter[T]) -> tuple[Any, T]:
     """``(raw body, value)``: the body as the daemon sent it, which a verb echoes, and the value decoded against the
     route's served model, which a verb reads."""
-    if not response.is_success:
-        problem = refusal_of(response)
-        message = problem.message or "Settings request refused"
-        errors = problem.members.get("errors")
-        if errors:
-            message += f": {json.dumps(errors)}"
-        raise click.ClickException(f"{daemon.verb}: {message}")
+    if (reading := daemon.refusal(response)) is not None:
+        raise daemon.refused(response, reading)
     return daemon.decode_answer(response, adapter)
 
 
