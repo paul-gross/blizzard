@@ -62,10 +62,14 @@ def _assert_selected_checkpoints(conn: sa.Connection, *, upgraded: bool) -> None
                 ),
                 {"dataset": dataset},
             ).one()
-            timestamp_columns = {1, 5, 9}
-            normalized = tuple(_instant(value) if i in timestamp_columns else value for i, value in enumerate(row))
-            expected_row = tuple(
-                _instant(value) if i in timestamp_columns else value for i, value in enumerate(checkpoint)
+            normalized = (row[0], _instant(row[1]), *row[2:5], _instant(row[5]), *row[6:9], _instant(row[9]))
+            expected_row = (
+                checkpoint[0],
+                _instant(checkpoint[1]),
+                *checkpoint[2:5],
+                _instant(checkpoint[5]),
+                *checkpoint[6:9],
+                _instant(checkpoint[9]),
             )
             assert normalized == expected_row
 

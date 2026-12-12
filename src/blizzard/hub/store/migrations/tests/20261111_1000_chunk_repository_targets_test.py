@@ -25,7 +25,9 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def _shape(engine: sa.Engine) -> tuple[dict[str, tuple[str, bool]], list[tuple[str, ...]], list[tuple[object, ...]]]:
+def _shape(
+    engine: sa.Engine,
+) -> tuple[dict[str, tuple[str, bool]], list[tuple[str, ...]], list[tuple[tuple[str, ...], str, tuple[str, ...]]]]:
     inspector = sa.inspect(engine)
     columns = {c["name"]: (str(c["type"]), bool(c["nullable"])) for c in inspector.get_columns(_TABLE)}
     uniques = sorted(tuple(u["column_names"]) for u in inspector.get_unique_constraints(_TABLE))
