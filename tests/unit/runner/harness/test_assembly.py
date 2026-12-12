@@ -19,7 +19,7 @@ from blizzard.runner.harness.binding_selection import BindingSelection, IVersion
 from blizzard.runner.harness.bundle import HarnessLayout, HarnessSource
 from blizzard.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
 from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.declaration import HarnessSection, IHarnessDeclaration, SharedHarnessInputs
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
@@ -48,7 +48,7 @@ from blizzard.runner.harness.wiring import (
     publish_harness_bundle,
     shared_inputs,
 )
-from blizzard.runner.process.child_env import ChildEnv
+from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
 from blizzard.runner.process.child_processes import (
     ChildRun,
     IChildProcesses,
@@ -448,6 +448,44 @@ def test_real_claude_code_assembles_one_ambient_probe_per_distinct_root(
     assert isinstance(probes[CLAUDE_CODE_HARNESS_ID], EverySpawnRootProbe)
     _, single = _build(_settings(tmp_path), first_bindings(), spawn_executor, spawn_roots=())
     assert isinstance(single[CLAUDE_CODE_HARNESS_ID], ClaudeCodeHealthProbe)
+
+
+@pytest.mark.parametrize("mode", ["config", "home", "override"])
+def test_claude_login_uses_worker_config_home_unless_explicitly_overridden(
+    tmp_path: Path, spawn_executor: Executor, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    home = tmp_path / "home"
+    config = tmp_path / "config"
+    override = tmp_path / "override.json"
+    home.joinpath(".claude").mkdir(parents=True)
+    config.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config) if mode != "home" else "")
+    shared = dataclasses.replace(
+        shared_inputs(_settings(tmp_path)), worker_env=AllowlistedEnv.of(("CLAUDE_CONFIG_DIR",))
+    )
+    selected = (
+        override if mode == "override" else (home / ".claude" if mode == "home" else config) / ".credentials.json"
+    )
+    other = home / ".claude" / ".credentials.json" if mode != "home" else config / ".credentials.json"
+    other.write_text('{"claudeAiOauth":{"accessToken":"other"}}')
+    assembly = CLAUDE_CODE_DECLARATION.assemble(
+        ClaudeCodeSection(credentials_path=str(override) if mode == "override" else None),
+        shared,
+        process=LinuxProcessProbe(),
+        launcher=_launcher(spawn_executor),
+        children=_RefusingChildren(),
+        clock=SystemClock(),
+        monotonic_clock=ManualMonotonicClock(),
+        health_roots=("a", "b"),
+        corpus=CommittedCorpus(),
+        versions=FakeVersionProbe("2.1.0"),
+    )
+    assert all(not probe.probe_authentication() for probe in assembly.health_probes)
+    selected.write_text('{"claudeAiOauth":{"accessToken":"selected"}}')
+    assert all(probe.probe_authentication() for probe in assembly.health_probes)
+    other.unlink()
+    assert all(probe.probe_authentication() for probe in assembly.health_probes)
 
 
 @pytest.mark.parametrize(

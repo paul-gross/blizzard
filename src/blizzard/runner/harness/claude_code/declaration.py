@@ -44,11 +44,8 @@ from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.probe import IProcessProbe
 
 
-def _default_projects_root(shared: SharedHarnessInputs) -> Path:
-    """Where the worker's Claude Code writes sessions: under the config home the ambient check reads, and under the
-    daemon's own home only when the worker env resolves none."""
-    config_home = user_config_dir(shared.worker_env.variables)
-    return (config_home if config_home is not None else Path.home() / ".claude") / "projects"
+def _config_home(shared: SharedHarnessInputs) -> Path:
+    return user_config_dir(shared.worker_env.variables) or Path.home() / ".claude"
 
 
 @domain_model
@@ -101,7 +98,7 @@ class ClaudeCodeDeclaration:
     ) -> HarnessAssembly:
         # Claude Code admits by its own version range, not a committed corpus — `corpus` goes unread.
         del clock, monotonic_clock, corpus
-        projects_root = shared.transcripts_root or str(_default_projects_root(shared))
+        projects_root = shared.transcripts_root or str(_config_home(shared) / "projects")
         transcript_source = ClaudeCodeTranscriptSource(
             projects_root, TranscriptErrorFactory(get_logger("blizzard.runner.harness.transcript"))
         )
@@ -126,7 +123,7 @@ class ClaudeCodeDeclaration:
         probes = tuple(
             ClaudeCodeHealthProbe(
                 binary=section.binary,
-                credentials_path=section.credentials_path,
+                credentials_path=section.credentials_path or str(_config_home(shared) / ".credentials.json"),
                 ambient_sources=claude_code_ambient_sources(shared.worker_env, spawn_root=root),
                 permission_mode=claude_code_permission_mode(shared.autonomy, section.permission_mode),
                 versions=versions,

@@ -14,7 +14,6 @@ from blizzard.runner.harness.binding_selection import IVersionProbe
 from blizzard.runner.harness.claude_code.ambient import AmbientSources, detect_ambient_conflicts
 from blizzard.runner.harness.health import DeclaredDegradation
 from blizzard.runner.harness.json_value import decode_json
-from blizzard.runner.subscriptions.subscription_sampler import ANTHROPIC_DEFAULT_CREDENTIALS_PATH
 
 # Currently >=2.1,<3.0, corpus-free: membership via `version_admitted` admits it alone.
 ADMITTED_CLAUDE_CODE_RANGE_DISPLAY = ">=2.1,<3.0"
@@ -52,7 +51,7 @@ class ClaudeCodeHealthProbe:
         self,
         binary: str = "claude",
         *,
-        credentials_path: str | None = None,
+        credentials_path: str,
         ambient_sources: AmbientSources | None = None,
         permission_mode: str | None = None,
         versions: IVersionProbe,
@@ -63,8 +62,7 @@ class ClaudeCodeHealthProbe:
         # the probe never consults the daemon's own ambient state.
         self._ambient_sources = ambient_sources
         self._permission_mode = permission_mode
-        # Injectable (`bzh:dependency-injection`); defaults to the account's OAuth credential file.
-        self._credentials_path = Path(credentials_path or ANTHROPIC_DEFAULT_CREDENTIALS_PATH)
+        self._credentials_path = Path(credentials_path)
 
     def binary_present(self) -> bool:
         return self._versions.binary_present(self._binary)
