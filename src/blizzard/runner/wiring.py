@@ -24,7 +24,7 @@ from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.service import SubscriptionRecordService, WorkspaceRecordService
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
-    build_host_record_services,
+    host_record_services,
     host_records_reconcile,
     host_report_source,
     host_workspaces,
@@ -52,6 +52,7 @@ from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.runner_ingest import (
     IngestOptions,
+    OfflineStoreFiles,
     SeededHereRecords,
     host_ciphers,
     runner_ingest,
@@ -61,6 +62,7 @@ from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers, IWriteHostSettings
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
+from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.transfer.ingest import ITokenFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
@@ -134,9 +136,9 @@ def register_host_settings(registry: Registry) -> None:
     wakes = registry.service(WakeSignals, lifetime=Lifetime.PROCESS)
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
-    registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
     registry.factory(workspace_record_service, lifetime=Lifetime.PROCESS)
     registry.factory(subscription_record_service, lifetime=Lifetime.PROCESS)
+    registry.factory(host_record_services, lifetime=Lifetime.PROCESS)
     register_host_record_seed(registry)
     register_host_file_runners(registry)
 
@@ -241,12 +243,15 @@ def register_stopped_host_runner_service(registry: Registry) -> None:
 
 def register_runner_ingest(registry: Registry, tokens: Ref[ITokenFiles]) -> None:
     """The ingest of one runner into a stopped host, over the host config, its hub calls and the ingest options a verb
-    lends, the store files and wall clock the store-file area provides, and the token files the root hands it."""
+    lends, the wall clock the store-file area provides, and the token files the root hands it, registering the
+    store-file operations its file operations run over."""
     for key in (HostConfig, IHostRecordReader, IngestOptions):
         registry.context(port(key), lifetime=Lifetime.COMMAND)
     registry.factory(source_hosts, lifetime=Lifetime.COMMAND)
     registry.factory(host_ciphers, lifetime=Lifetime.COMMAND)
     registry.service(SeededHereRecords, lifetime=Lifetime.COMMAND)
+    store_files = registry.service(OfflineStoreFiles, lifetime=Lifetime.COMMAND)
+    registry.alias(port(IHostStoreFiles), store_files)
     registry.alias(port(ITokenFiles), tokens)
     registry.factory(runner_ingest, lifetime=Lifetime.COMMAND)
 

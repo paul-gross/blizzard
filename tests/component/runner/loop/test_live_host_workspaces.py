@@ -31,7 +31,12 @@ from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, Works
 from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services
+from blizzard.runner.host_records_live import (
+    HostRecordsReconcile,
+    host_record_services,
+    subscription_record_service,
+    workspace_record_service,
+)
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hub.client import HostReport, IHostReportSource
@@ -79,7 +84,10 @@ class _Host:
     def records(self, kind: RecordKind) -> HostRecordService:
         reader = self.process.infrastructure.resolver.get(HostSettingsReader)
         stores = host_get(self.process, HostStores)
-        return build_host_record_services(reader, stores.workspaces, stores.subscriptions, SystemClock())[kind]
+        return host_record_services(
+            workspace_record_service(reader, stores.workspaces, SystemClock()),
+            subscription_record_service(reader, stores.subscriptions, SystemClock()),
+        )[kind]
 
     @property
     def workspaces(self) -> HostWorkspaces:

@@ -405,31 +405,30 @@ def host_records_reconcile(
     )
 
 
-def build_host_record_services(
-    reader: HostSettingsReader,
-    workspaces: IWriteHostWorkspaceRecords,
-    subscriptions: IWriteHostSubscriptionRecords,
-    clock: IClock,
-) -> HostRecordServices:
-    """Each record kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
+def workspace_record_service(
+    reader: HostSettingsReader, records: IWriteHostWorkspaceRecords, clock: IClock
+) -> WorkspaceRecordService:
+    """The workspace kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
     stored entries and records."""
-    validation = HostRecordValidation(reader)
-    return HostRecordServices(
-        {
-            RecordKind.WORKSPACE: HostRecordService(RecordKind.WORKSPACE, workspaces, validation, clock),
-            RecordKind.SUBSCRIPTION: HostRecordService(RecordKind.SUBSCRIPTION, subscriptions, validation, clock),
-        }
+    return WorkspaceRecordService(HostRecordService(RecordKind.WORKSPACE, records, HostRecordValidation(reader), clock))
+
+
+def subscription_record_service(
+    reader: HostSettingsReader, records: IWriteHostSubscriptionRecords, clock: IClock
+) -> SubscriptionRecordService:
+    """The subscription kind's service over its records, judging a write as the workspace kind's does."""
+    return SubscriptionRecordService(
+        HostRecordService(RecordKind.SUBSCRIPTION, records, HostRecordValidation(reader), clock)
     )
 
 
-def workspace_record_service(services: HostRecordServices) -> WorkspaceRecordService:
-    """The workspace kind's service, the one ``services`` holds."""
-    return WorkspaceRecordService(services[RecordKind.WORKSPACE])
-
-
-def subscription_record_service(services: HostRecordServices) -> SubscriptionRecordService:
-    """The subscription kind's service, the one ``services`` holds."""
-    return SubscriptionRecordService(services[RecordKind.SUBSCRIPTION])
+def host_record_services(
+    workspaces: WorkspaceRecordService, subscriptions: SubscriptionRecordService
+) -> HostRecordServices:
+    """Both kinds' services by kind, for a caller that learns the kind only at run time."""
+    return HostRecordServices(
+        {RecordKind.WORKSPACE: workspaces.service, RecordKind.SUBSCRIPTION: subscriptions.service}
+    )
 
 
 def host_report(

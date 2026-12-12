@@ -15,7 +15,7 @@ from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.host_records_live import build_host_record_services
+from blizzard.runner.host_records_live import workspace_record_service
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.stores import HostStores
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
@@ -94,12 +94,9 @@ def test_the_reader_resolves_workspaces_from_records_and_its_version_moves_with_
     config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"')
     seed_host(config, {}, clock=_CLOCK)
     reader = HostSettingsReader(config, stores.settings, stores.pass_snapshot)
-    service = build_host_record_services(
-        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
-        stores.workspaces,
-        stores.subscriptions,
-        _CLOCK,
-    )[RecordKind.WORKSPACE]
+    service = workspace_record_service(
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot), stores.workspaces, _CLOCK
+    ).service
     before = reader.snapshot_record()
 
     service.create("ws-b", {"root": "/srv/b", "provider": "basic"}, actor="ada", door="api")
@@ -115,12 +112,9 @@ def test_the_reader_resolves_workspaces_from_records_and_its_version_moves_with_
 def test_a_record_write_is_judged_by_the_host_files_parse(tmp_path: Path) -> None:
     config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"')
     seed_host(config, {}, clock=_CLOCK)
-    service = build_host_record_services(
-        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
-        stores.workspaces,
-        stores.subscriptions,
-        _CLOCK,
-    )[RecordKind.WORKSPACE]
+    service = workspace_record_service(
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot), stores.workspaces, _CLOCK
+    ).service
 
     with pytest.raises(SettingsInvalid) as provider:
         service.create("ws-b", {"root": "/srv/b", "provider": "nope"}, actor="ada", door="api")
