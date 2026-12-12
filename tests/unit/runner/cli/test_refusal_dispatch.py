@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from click.testing import Result
+from click.testing import CliRunner, Result
 
 from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.cli.children import RunnerCliCollaborators
@@ -129,6 +129,16 @@ def test_a_connection_failure_prints_no_password(url: str) -> None:
     assert "could not reach the runner at " in result.output
     assert "no route to http://runner.local:8500/api/host/runners" in result.output
     assert "sekret" not in result.output
+
+
+@pytest.mark.parametrize(
+    "url", ["http://user:sekret@runner.local:notaport", "http://user:sekret@[::1", "http://user:se/kret@runner.local:1"]
+)
+def test_an_unparseable_url_is_refused_without_any_of_it(url: str) -> None:
+    result = CliRunner().invoke(runner_group, ["status", "--runner-url", url])
+
+    assert result.exit_code == 1, result.output
+    assert result.output == "Error: status: the runner URL is not a valid URL\n"
 
 
 def test_a_credentialed_url_authenticates_while_diagnostics_name_only_the_address() -> None:

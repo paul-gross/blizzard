@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import click
-from httpx2 import Client, ConnectError, HTTPError, HTTPStatusError, HTTPTransport, Response
+from httpx2 import Client, ConnectError, HTTPError, HTTPStatusError, HTTPTransport, InvalidURL, Response
 
 from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.span_clock import Clock
@@ -21,6 +21,7 @@ __all__ = [
     "ConnectError",
     "HTTPError",
     "HTTPStatusError",
+    "InvalidURL",
     "Response",
 ]
 
