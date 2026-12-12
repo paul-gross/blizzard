@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const ts = require('typescript');
-const { BindingType, parseTemplate, TmplAstElement } = require('@angular/compiler');
+const { BindingType, Interpolation, parseTemplate, TmplAstElement } = require('@angular/compiler');
 
 const PROJECTS = path.resolve(__dirname, '../projects');
 const CONTROLS = new Set([
@@ -124,7 +124,8 @@ function census(sources, exemptions = EXEMPTIONS) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { for (const child of node) visit(child, boundGroup); return; }
       if (node instanceof TmplAstElement) {
-        const bound = node.inputs.some((input) => input.name === 'formField' && input.type === BindingType.Property);
+        const bound = node.inputs.some((input) =>
+          input.name === 'formField' && input.type === BindingType.Property && !(input.value.ast instanceof Interpolation));
         const isGroup = node.name === 'fleet-kit-option-group';
         if ((CONTROLS.has(node.name) && !bound) || (node.name === 'fleet-kit-option' && !boundGroup)) {
           const start = node.startSourceSpan.start.offset;
@@ -194,6 +195,13 @@ function assertDetectorWorks() {
   assert.equal(lookalikes.errors.length, 1);
   assert.deepEqual(lookalikes.hits.map((hit) => [hit.control, hit.reason]), [
     ['fleet-kit-select', 'violation'], ['fleet-kit-option-group', 'violation'], ['fleet-kit-option', 'violation'],
+  ]);
+  const interpolation = census(new Map([['hub/src/interpolation.html', `<fleet-kit-select formField="{{ f }}" />
+<fleet-kit-option-group formField="{{ f }}"><fleet-kit-option /></fleet-kit-option-group>
+<fleet-kit-select [formField]="f" />
+<fleet-kit-option-group [formField]="f"><fleet-kit-option /></fleet-kit-option-group>`]]), []);
+  assert.deepEqual(interpolation.hits.map((hit) => [hit.line, hit.control]), [
+    [1, 'fleet-kit-select'], [2, 'fleet-kit-option-group'], [2, 'fleet-kit-option'],
   ]);
   const inline = census(new Map([['runner/src/aliases.ts', `import { Component as C } from '@angular/core';
 import * as ng from '@angular/core';
