@@ -38,6 +38,9 @@ from blizzard.runner.throttle.release import ReleaseReason, ReleaseRefusals, bet
 _ATTEMPT_ID_PREFIX = "br"
 _CP_INTENT = crashpoint("binding-recovery.after-intent", "recovery intent durable; route still held")
 _CP_RELEASE = crashpoint("binding-recovery.after-hub-release", "hub released route; local cleanup pending")
+_CP_FIRST_BINDING = crashpoint(
+    "binding-recovery.after-first-binding-release", "one of several bindings released; the rest still held"
+)
 _CP_CLEANUP = crashpoint("binding-recovery.after-binding-release", "bindings released; lease closure pending")
 _CP_RELEASE_INTENT = crashpoint("release.binding-intent.before-hub", "lease-less release intent is durable")
 _CP_RELEASE_BINDING = crashpoint("release.binding-after-release", "a lease-less binding is released; intent remains")
@@ -723,7 +726,8 @@ class BindingRecoverySweep:
                         item.chunk_id, binding.environment_id, cause="released"
                     )
                 if index == 0 and len(bindings) > 1:
-                    _CP_CLEANUP.reached()
+                    _CP_FIRST_BINDING.reached()
+            _CP_CLEANUP.reached()
             if lease is not None:
                 Attempt(ctx, lease).close(LeaseClosureReason.RELEASED, ctx.clock.now())
             ctx.stores.binding_recovery.complete_binding_recovery(

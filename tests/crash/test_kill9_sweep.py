@@ -398,10 +398,11 @@ def test_rebase_sweep_covers_update_window(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_binding_recovery_registry_names() -> None:
-    """Anchor the three durable recovery boundaries independently of their implementation."""
+    """Anchor the four durable recovery boundaries independently of their implementation."""
     assert {point for point in _ALL_POINTS if point.startswith("binding-recovery.")} == {
         "binding-recovery.after-intent",
         "binding-recovery.after-hub-release",
+        "binding-recovery.after-first-binding-release",
         "binding-recovery.after-binding-release",
     }
 
@@ -1907,6 +1908,22 @@ def test_kill9_at_binding_recovery_crash_point(
         assert set(json.loads(intent.environment_ids)) == set(route["route_environment_ids"])
         assert json.loads(intent.binding_ids) == binding_ids
         assert all((p / ".blizzard-active").exists() for p in originals)
+        if point in ("binding-recovery.after-first-binding-release", "binding-recovery.after-binding-release"):
+            with _audit_connection(runner_dir) as conn:
+                released = set(
+                    conn.execute(
+                        select(runner_schema.binding_releases.c.environment_id).where(
+                            runner_schema.binding_releases.c.chunk_id == chunk_id
+                        )
+                    ).scalars()
+                )
+                closed = conn.execute(
+                    select(runner_schema.lease_closures).where(runner_schema.lease_closures.c.lease_id == lease_id)
+                ).all()
+            held = {p.name for p in stale} - released
+            assert len(held) == (1 if point == "binding-recovery.after-first-binding-release" else 0)
+            assert {p.name for p in stale if (p / ".blizzard-active").exists()} == held
+            assert not closed, "the lease closed before the kill"
         _assert_invariants(runner_dir, hub_dir, when=f"after kill at {point}", after_recovery=False)
 
         replacement_path = crash_env.workspace / f"replacement-{chunk_id}"
