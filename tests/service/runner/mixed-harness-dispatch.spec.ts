@@ -112,6 +112,15 @@ test('test_a_bare_node_still_honors_the_chunks_own_declared_default', async ({ m
   expect((await leases(host, compatible)).map((lease) => lease.harness_id)).toEqual(['opencode']);
 });
 
+test('test_inherited_chunk_model_filters_the_chunk_harness_preference', async ({ mockHub, runnerHosts }) => {
+  const spec = { ...chunk(), default_harnesses: ['claude_code', 'opencode'], default_model: ['openai/gpt-5'] };
+  const id = (await mockHub.seed.chunk(spec)).body.chunk_id;
+  const status = await reader(mockHub);
+  const host = await runnerHosts.create(options());
+  await drive(host, () => status(id));
+  expect((await leases(host, id)).map((lease) => lease.harness_id)).toEqual(['opencode']);
+});
+
 test('test_two_session_lineages_interleave_on_one_dispatch_loop_with_no_cross_talk', async ({ mockHub, runnerHosts }) => {
   const claudeSpec = chunk(['claude_code']);
   claudeSpec.nodes.build!.prompt = BUILD.replace(PWD, `${PWD}\ntool_call('Skill', {'skill': 'wf-commit'}, output='ran the commit skill')`);
