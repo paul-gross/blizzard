@@ -307,7 +307,7 @@ def run(home: str, server: HTTPServer) -> None:
         finally:
             uds.shutdown()
     assert not problems, problems
-    assert len(SCRIPTS) == 447, len(SCRIPTS)
+    assert len(SCRIPTS) == 467, len(SCRIPTS)
     print(f"{len(SCRIPTS)} successful command/mode scripts matched Python")
 
 

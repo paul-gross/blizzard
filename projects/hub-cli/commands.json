@@ -3762,6 +3762,248 @@
       }
     ]
   },
+  "project check add": {
+    "area": "projects",
+    "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "PROJECT"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "repo",
+        "aliases": [
+          "--repository"
+        ],
+        "help": "Target this project's repository link.",
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "command",
+        "required": true,
+        "help": "Shell command to run noninteractively."
+      },
+      {
+        "key": "policy",
+        "choices": [
+          "always",
+          "changed"
+        ],
+        "help": "Workspace checks only allow always."
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "project check edit": {
+    "area": "projects",
+    "help": "Change a local definition, preserving any omitted command or policy.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "PROJECT"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "repo",
+        "aliases": [
+          "--repository"
+        ],
+        "help": "Target this project's repository link.",
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "command",
+        "help": "Replace the shell command."
+      },
+      {
+        "key": "policy",
+        "choices": [
+          "always",
+          "changed"
+        ],
+        "help": "Workspace checks only allow always."
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "project check get": {
+    "area": "projects",
+    "help": "Show the effective command, policy and source for SLUG.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "PROJECT"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "repo",
+        "aliases": [
+          "--repository"
+        ],
+        "help": "Target this project's repository link.",
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ],
+    "aliases": [
+      "show",
+      "read"
+    ]
+  },
+  "project check list": {
+    "area": "projects",
+    "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "PROJECT"
+      },
+      {
+        "key": "repo",
+        "aliases": [
+          "--repository"
+        ],
+        "help": "Target this project's repository link.",
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "project check remove": {
+    "area": "projects",
+    "help": "Remove a local check. Removing an override restores inheritance.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "PROJECT"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "repo",
+        "aliases": [
+          "--repository"
+        ],
+        "help": "Target this project's repository link.",
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
   "project create": {
     "area": "projects",
     "help": "Create project SLUG at revision 1, named NAME, else its slug. It draws work only from the built-in hub\nsource until a work source or repository is linked to it. Refused when SLUG is another project's current slug.",
@@ -4221,6 +4463,208 @@
         "required": true,
         "argument": true,
         "nargs": -1
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "repo check add": {
+    "area": "projects",
+    "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "command",
+        "required": true,
+        "help": "Shell command to run noninteractively."
+      },
+      {
+        "key": "policy",
+        "choices": [
+          "always",
+          "changed"
+        ],
+        "help": "Workspace checks only allow always."
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "repo check edit": {
+    "area": "projects",
+    "help": "Change a local definition, preserving any omitted command or policy.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "command",
+        "help": "Replace the shell command."
+      },
+      {
+        "key": "policy",
+        "choices": [
+          "always",
+          "changed"
+        ],
+        "help": "Workspace checks only allow always."
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "repo check get": {
+    "area": "projects",
+    "help": "Show the effective command, policy and source for SLUG.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ],
+    "aliases": [
+      "show",
+      "read"
+    ]
+  },
+  "repo check list": {
+    "area": "projects",
+    "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "json",
+        "flag": true,
+        "help": "Print the raw response body as JSON."
+      },
+      {
+        "key": "tenant",
+        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+        "env": "BZ_HUB_TENANT",
+        "meta": "TENANT_ID"
+      },
+      {
+        "key": "hub-url",
+        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+      }
+    ]
+  },
+  "repo check remove": {
+    "area": "projects",
+    "help": "Remove a local check. Removing an override restores inheritance.",
+    "params": [
+      {
+        "key": "owner",
+        "required": true,
+        "argument": true,
+        "meta": "REPOSITORY"
+      },
+      {
+        "key": "slug",
+        "required": true,
+        "argument": true
+      },
+      {
+        "key": "if-match",
+        "help": "Require this check collection revision (default: read it first).",
+        "kind": "integer",
+        "min": 0
       },
       {
         "key": "json",

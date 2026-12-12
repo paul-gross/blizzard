@@ -41,6 +41,7 @@ LINK = {
     "position": 0.000012345678,
     "base_branch": None,
     "effective_base_branch": "main",
+    "check_slugs": [],
 }
 
 

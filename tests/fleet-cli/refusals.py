@@ -22,6 +22,8 @@ EXTRA = {
     "chunk set": "--default-model example",
     "chunk migrate": "--to-graph sample",
     "project base": "--inherit",
+    "project check edit": "--command example",
+    "repo check edit": "--command example",
     "project link": "--source sample",
     "project unlink": "--source sample",
     "item edit": "--title example",
@@ -147,7 +149,7 @@ def run(home: str, server: HTTPServer) -> None:
                         problems.append(path)
         uds.shutdown()
     assert not problems, problems
-    assert checked == 311, checked
+    assert checked == 325, checked
     print(f"{checked} command spellings matched Python on refusal or local validation")
 
 

@@ -32,6 +32,8 @@ struct Param {
     hidden: bool,
     choices: Vec<String>,
     secondary: Vec<String>,
+    /// Further primary spellings of an option, as Click's `--repo, --repository`.
+    aliases: Vec<String>,
     nargs: i32,
     env: Option<String>,
     default: Option<String>,
@@ -152,6 +154,9 @@ fn help(prefix: &str, command: &Command) -> String {
     );
     for p in command.params.iter().filter(|p| !p.argument && !p.hidden) {
         let mut label = format!("--{}", p.key);
+        for alias in &p.aliases {
+            label.push_str(&format!(", {alias}"))
+        }
         for other in &p.secondary {
             label.push_str(&format!(" / {other}"))
         }
@@ -217,6 +222,7 @@ fn parse(input: &mut Input, cmd: &Command, args: Vec<OsString>) -> Result<Action
         let Some(p) = cmd.params.iter().find(|p| {
             !p.argument
                 && (name.strip_prefix("--") == Some(p.key.as_str())
+                    || p.aliases.iter().any(|a| a == &name)
                     || p.secondary.iter().any(|a| a == &name))
         }) else {
             return Err(Failure::usage(format!("No such option '{name}'.")));
