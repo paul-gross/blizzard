@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -17,6 +18,15 @@ def peer_address(where: str) -> str:
         return where
     parts = urlsplit(where)
     return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}"
+
+
+#: The userinfo of a URL written anywhere inside a text: everything up to the last ``@`` before the path begins.
+_URL_USERINFO = re.compile(r"(?<=://)[^/?#\s]*@")
+
+
+def redact_credentials(text: str) -> str:
+    """``text`` with the userinfo dropped from every URL in it."""
+    return _URL_USERINFO.sub("", text)
 
 
 def decode_answer[T](
