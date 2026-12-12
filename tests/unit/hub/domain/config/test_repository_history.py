@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from blizzard.foundation.repository_history import RepositoryHistory
+from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import RepositoryEdit, RepositoryFields, merge
@@ -11,7 +12,7 @@ from blizzard.wire.repository import RepositoryCreateRequest
 
 
 def test_history_defaults_and_sparse_edit() -> None:
-    fields = RepositoryFields(ForgeId("fg_1"), "owner", "repo", "main", "secret")
+    fields = RepositoryFields(ForgeId("fg_1"), "owner", "repo", "main", credential_id=CredentialId("cred_gh"))
     assert fields.history == RepositoryHistory.ANY
     changed = merge(fields, RepositoryEdit(history=RepositoryHistory.LINEAR))
     assert changed.history == RepositoryHistory.LINEAR

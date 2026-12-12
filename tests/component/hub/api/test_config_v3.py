@@ -10,10 +10,9 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from pydantic import BaseModel
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV2, ConfigDocumentV3, CredentialEntry
+from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -141,18 +140,17 @@ def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHa
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
 
 
-@pytest.mark.parametrize(("version", "legacy"), [(2, ConfigDocumentV2), (3, ConfigDocumentV3)])
-def test_legacy_export_and_lossless_export(hub: HubHarness, version: int, legacy: type[BaseModel]) -> None:
+def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     document = _document()
     document["repositories"] = [{**_REPO, "history": "linear"}]
     assert _apply(hub, document).status_code == 200
 
-    old = hub.client.get("/api/config/export", params={"version": version})
+    old = hub.client.get("/api/config/export", params={"version": 3})
     assert old.status_code == 200, old.text
-    legacy.model_validate(old.json())
+    ConfigDocumentV3.model_validate(old.json())
     assert "history" not in old.json()["repositories"][0]
 
-    full = hub.client.get("/api/config/export/full", params={"version": version})
+    full = hub.client.get("/api/config/export/full", params={"version": 3})
     assert full.status_code == 200, full.text
     assert full.json()["repositories"][0]["history"] == "linear"
     again = hub.client.post("/api/config/apply", json=full.json())
