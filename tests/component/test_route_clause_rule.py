@@ -58,3 +58,18 @@ def test_the_clause_is_allowed_outside_the_two_cli_directories(tmp_path: Path) -
 def test_the_other_blizzard_rules_still_fire_in_the_cli_directories(tmp_path: Path, at: str) -> None:
     checks = {a["Check"] for a in _hits(tmp_path, "scope.py.txt", at)}
     assert {"Blizzard.RouteClause", "Blizzard.ChangeHistory"} <= checks
+
+
+def test_generated_run_snapshots_are_excluded_from_the_directory_scan(tmp_path: Path) -> None:
+    assert _VALE is not None
+    shutil.copy(_ROOT / ".vale.ini", tmp_path / ".vale.ini")
+    shutil.copytree(_ROOT / "styles", tmp_path / "styles")
+    for name in ("tests/authored.py", "tests/.run/id/current-daemons/venv/lib/copied.py"):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(_FIXTURES / "scope.py.txt", target)
+    out = subprocess.run([_VALE, "--output=JSON", "."], cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert out.returncode == 1
+    alerts = json.loads(out.stdout)
+    assert any(a["Check"] == "Blizzard.ChangeHistory" for a in alerts["tests/authored.py"])
+    assert not alerts.get("tests/.run/id/current-daemons/venv/lib/copied.py")
