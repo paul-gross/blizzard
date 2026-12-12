@@ -134,8 +134,10 @@ def response_only_models(
     documents = list(documents)
     responses, requests = _document_roles(documents)
     parsed = set[str]().union(*(_parsed_class_names(root) for root in client_roots))
+    request_models = {model for name in requests for model in index.get(name, [])}
+    request_bases = {base for model in request_models for base in model.__mro__ if issubclass(base, BaseModel)}
     named = [model for name in (responses | parsed) - requests for model in index.get(name, [])]
-    reached = {model for model in _with_nested(named) if model.__name__ not in requests}
+    reached = {model for model in _with_nested(named) if model.__name__ not in requests and model not in request_bases}
     return reached | _bases_only_reached_through(reached, requests, index)
 
 
@@ -380,6 +382,13 @@ def test_a_class_both_roles_reach_stays_closed() -> None:
     documents = [_document(responses=["_PlantedRequest"]), _document(requests=["_PlantedRequest"])]
     assert _violations_of(documents, universe=["_PlantedRequest"]) == [
         "_PlantedRequest.shade: open on a model outside the response-only set"
+    ]
+
+
+def test_a_response_base_of_a_request_model_stays_closed() -> None:
+    documents = [_document(responses=["_PlantedBase"], requests=["_PlantedDerivedView"])]
+    assert _violations_of(documents, universe=["_PlantedBase"]) == [
+        "_PlantedBase.shade: open on a model outside the response-only set"
     ]
 
 
