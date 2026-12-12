@@ -67,7 +67,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivering') {
-            <li class="empty">No repository landing.</li>
+            <li class="empty">No chunks without a repository landing.</li>
           }
         }
       }
@@ -83,7 +83,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivered') {
-            <li class="empty">No landed repository.</li>
+            <li class="empty">No chunks with a landed repository.</li>
           }
         }
       }

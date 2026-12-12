@@ -88,6 +88,17 @@ describe('DeliveryGlanceView', () => {
     expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
   });
 
+  it.each([
+    ['delivering', 'No chunks without a repository landing.'],
+    ['delivered', 'No chunks with a landed repository.'],
+  ] as const)('says no chunks matched when the %s tile narrows to an empty group', async (group, copy) => {
+    const { el, fixture } = await render('ready', { ...LIST, [group]: [] });
+
+    el.querySelector<HTMLButtonElement>(`[data-testid="delivery-filter-${group}"]`)!.click();
+    await settle(fixture);
+    expect(el.querySelector('.empty')?.textContent).toBe(copy);
+  });
+
   it('draws its read state through the kit: a skeleton, the error, or the empty copy', async () => {
     expect((await render('loading')).el.querySelector('fleet-kit-skeleton')).not.toBeNull();
     TestBed.resetTestingModule();
