@@ -9,8 +9,6 @@ from collections.abc import Collection, Mapping, Sequence
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import Response
-from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.directory import load_host
@@ -137,10 +135,9 @@ def _add_on_running_host(
             "settings": settings,
         }
         response = daemon.send_to_host("post", "/api/host/runners", json_body=body)
-        if not response.is_success:
-            raise click.ClickException(
-                f"the running host at {daemon.where} did not add runner {name}: {refused(response)}"
-            )
+        if (reading := daemon.refusal(response)) is not None:
+            words = daemon.refusal_words(response, reading)
+            raise click.ClickException(f"the running host at {daemon.where} did not add runner {name}: {words}")
         _, view = daemon.decode_answer(response, TypeAdapter(HostRunnerView))
         where = daemon.where
     click.echo(
@@ -192,9 +189,10 @@ def _retire_on_running_host(config: HostConfig, door: Door, runner: str, force: 
         response = daemon.send_to_host(
             "post", f"/api/host/runners/{target.runner_id}/retire", json_body={"force": force}
         )
-        if not response.is_success:
+        if (reading := daemon.refusal(response)) is not None:
+            words = daemon.refusal_words(response, reading)
             raise click.ClickException(
-                f"the running host at {daemon.where} did not retire runner {target.name}: {refused(response)}"
+                f"the running host at {daemon.where} did not retire runner {target.name}: {words}"
             )
         _, view = daemon.decode_answer(response, TypeAdapter(HostRunnerRetiredView))
         where = daemon.where
@@ -213,13 +211,6 @@ def released(chunk_ids: Sequence[str]) -> str:
 
 def problems(problems: Mapping[str, str]) -> str:
     return "; ".join(f"{key}: {why}" for key, why in sorted(problems.items()))
-
-
-def refused(response: Response) -> str:
-    """The host's refusal, in words: its message — naming each failing setting — and its type."""
-    refusal = refusal_of(response)
-    kind = f" ({refusal.type})" if refusal.type else ""
-    return f"{refusal.message or 'no reason given'}{kind}"
 
 
 def _host_token(config: HostConfig) -> str:

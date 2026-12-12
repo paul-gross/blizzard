@@ -12,7 +12,6 @@ import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.host_directory import HostDirectory
-from blizzard.cli.refusal import refusal_of
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.host_layout import HostLayout
@@ -71,11 +70,9 @@ def _set_on_running_host(directory: str, door: Door, runner: str | None, value: 
         _, answer = daemon.decode_answer(daemon.get_from_host("/api/host/runners"), TypeAdapter(HostRunnerListResponse))
         target = _selected(answer.items, runner, daemon.where)
         response = daemon.send_to_host("put", f"/api/host/runners/{target.runner_id}/token", json_body={"token": value})
-    if not response.is_success:
-        refusal = refusal_of(response)
-        detail = f": {refusal.message}" if refusal.message else ""
-        kind = f" ({refusal.type})" if refusal.type else ""
-        raise click.ClickException(f"{_VERB}: the host refused runner {target.name}'s token{kind}{detail}")
+    if (reading := daemon.refusal(response)) is not None:
+        words = daemon.refusal_words(response, reading)
+        raise click.ClickException(f"{_VERB}: the host refused runner {target.name}'s token: {words}")
     when = "its next start" if target.state == "halted" else "its next check cycle"
     click.echo(f"runner {target.name} ({target.runner_id}): hub token set in the host store; it takes effect at {when}")
 

@@ -233,7 +233,7 @@ def _ask_host(door: DaemonDoor, directory: str | None, runner_url: str | None) -
         raise
     except click.ClickException as exc:
         raise click.ClickException(
-            f"runner host at {peer_address(runner_url or directory or '')}: {exc.message}"
+            f"runner host at {peer_address(runner_url) if runner_url else directory}: {exc.message}"
         ) from exc
     where = f"runner host at {peer_address(daemon.where)}"
     try:

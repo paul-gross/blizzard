@@ -84,3 +84,12 @@ invalid:
     def check(resp):
         body = resp.json()
         return body.get("detail")
+  # The daemon's own reading is the adapter's, so it confines the same reads.
+  - |
+    def answer(daemon, resp):
+        if daemon.refusal(resp) is not None:
+            return resp.status_code
+  - |
+    def answer(daemon, resp):
+        if daemon.refusal(resp) is not None:
+            raise click.ClickException(resp.json())

@@ -598,8 +598,7 @@ def test_status_fails_on_any_runner_read_status_but_the_one_a_runnerless_host_an
     result = CliRunner().invoke(runner_group, ["status", "--dir", str(tmp_path)])
 
     assert result.exit_code != 0
-    assert str(answered) in result.output
-    assert "serves no runner" not in result.output
+    assert result.output == "Error: status: refused\n"
 
 
 def test_status_selects_a_host_of_ones_runner_by_name_by_id_or_unnamed(tmp_path: Path) -> None:
