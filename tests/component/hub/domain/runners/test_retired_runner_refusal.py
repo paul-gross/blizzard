@@ -200,7 +200,7 @@ _GUARDED: dict[str, Callable[[_Routed], object]] = {
     "decision": lambda r: r.hub.default_adapter(DecisionService).submit(
         r.chunk, r.graph, GateSubmission(from_node_id=r.node_id, epoch=1, runner_id=_RUNNER)
     ),
-    "route-token rekey": lambda r: r.hub.default_adapter(ClaimService).rekey(r.route),
+    "route-token rekey": lambda r: r.hub.default_adapter(ClaimService).rekey(r.route, runner_id=r.route.runner_id),
     "runner read": lambda r: r.hub.default_adapter(FleetService).own_liveness(_registration(r.hub)),
 }
 

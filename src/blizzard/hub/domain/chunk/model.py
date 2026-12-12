@@ -1170,6 +1170,10 @@ class ChunkVerb(StrEnum):
     HUB_ADVANCE = "hub-advance"
     #: The holding runner's own mid-graph release of its route.
     RELEASE = "release"
+    #: Recovery of a route whose local binding is incomplete.
+    RELEASE_INCOMPLETE_BINDING = "release-incomplete-binding"
+    #: Recovery of an active route whose local work is dormant.
+    RELEASE_ACTIVE_DORMANT = "release-active-dormant"
 
 
 _EVERY_STATUS: frozenset[ChunkStatus] = frozenset(ChunkStatus)
@@ -1207,6 +1211,8 @@ CHUNK_VERB_LEGALITY: Mapping[ChunkVerb, frozenset[ChunkStatus]] = MappingProxyTy
         ChunkVerb.ANSWER_QUESTION: _NON_TERMINAL,
         ChunkVerb.HUB_ADVANCE: _NON_TERMINAL - {ChunkStatus.NOT_READY},
         ChunkVerb.RELEASE: frozenset({ChunkStatus.RUNNING}),
+        ChunkVerb.RELEASE_INCOMPLETE_BINDING: frozenset({ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN}),
+        ChunkVerb.RELEASE_ACTIVE_DORMANT: frozenset({ChunkStatus.RUNNING}),
     }
 )
 

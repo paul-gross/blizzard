@@ -3,6 +3,7 @@ which status the verb is legal from, and which epoch is the latest. No repositor
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -12,12 +13,13 @@ from blizzard.hub.domain.chunk.model import (
     CHUNK_VERB_LEGALITY,
     ChunkFacts,
     ChunkVerb,
+    DecisionFact,
     EpochOwnerFact,
     PauseFact,
     QuestionFact,
     RouteCreatedFact,
 )
-from blizzard.hub.domain.execution.release import ReleaseRefusalKind, refuse_release
+from blizzard.hub.domain.execution.release import ObservedBinding, ReleaseRefusalKind, refuse_release
 from blizzard.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -70,3 +72,76 @@ def test_a_held_chunk_not_running_is_refused(facts: ChunkFacts) -> None:
 @pytest.mark.parametrize("epoch", [0, 2])
 def test_an_epoch_other_than_the_latest_is_stale(epoch: int) -> None:
     assert refuse_release(_ROUTE, _running(epoch=1), runner_id="rn_1", epoch=epoch) is ReleaseRefusalKind.STALE
+
+
+@pytest.mark.parametrize("verb", [ChunkVerb.RELEASE_INCOMPLETE_BINDING, ChunkVerb.RELEASE_ACTIVE_DORMANT])
+@pytest.mark.parametrize("hold", ["pause", "decision"])
+def test_recovery_eligibility_precedes_stale_epoch_and_binding(verb: ChunkVerb, hold: str) -> None:
+    facts = _running()
+    if hold == "pause":
+        facts = replace(facts, pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")])
+    else:
+        facts = replace(facts, decisions=[DecisionFact("d", _T0, resolved=True)])
+    assert (
+        refuse_release(
+            _ROUTE,
+            facts,
+            runner_id="rn_1",
+            epoch=0,
+            verb=verb,
+            observed_binding=ObservedBinding("old", "old", frozenset()),
+        )
+        is ReleaseRefusalKind.NOT_RUNNING
+    )
+    assert (
+        refuse_release(
+            _ROUTE,
+            facts,
+            runner_id="other",
+            epoch=0,
+            verb=verb,
+            observed_binding=ObservedBinding("old", "old", frozenset()),
+        )
+        is ReleaseRefusalKind.NOT_HOLDER
+    )
+
+
+def test_recovery_binding_is_unordered_and_incomplete_must_really_differ() -> None:
+    route = replace(_ROUTE, route_id="route", environment_ids=["a", "b"])
+    binding = ObservedBinding("route", "ws_1", frozenset(["b", "a"]))
+    assert (
+        refuse_release(
+            route,
+            _running(),
+            runner_id="rn_1",
+            epoch=1,
+            verb=ChunkVerb.RELEASE_INCOMPLETE_BINDING,
+            observed_binding=binding,
+            local_environment_ids=frozenset(["a"]),
+        )
+        is None
+    )
+    assert (
+        refuse_release(
+            route,
+            _running(),
+            runner_id="rn_1",
+            epoch=1,
+            verb=ChunkVerb.RELEASE_INCOMPLETE_BINDING,
+            observed_binding=binding,
+            local_environment_ids=frozenset(["b", "a"]),
+            local_workspace_ids=frozenset(["ws_1"]),
+        )
+        is ReleaseRefusalKind.STALE
+    )
+
+
+def test_recovery_status_sets_and_terminal_holder_distinction() -> None:
+    assert CHUNK_VERB_LEGALITY[ChunkVerb.RELEASE_INCOMPLETE_BINDING] == {ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN}
+    assert CHUNK_VERB_LEGALITY[ChunkVerb.RELEASE_ACTIVE_DORMANT] == {ChunkStatus.RUNNING}
+    terminal = replace(_running(), stopped=True)
+    assert refuse_release(_ROUTE, terminal, runner_id="rn_1", epoch=0) is ReleaseRefusalKind.NOT_HOLDER
+    assert (
+        refuse_release(_ROUTE, terminal, runner_id="rn_1", epoch=0, verb=ChunkVerb.RELEASE_ACTIVE_DORMANT)
+        is ReleaseRefusalKind.NOT_RUNNING
+    )

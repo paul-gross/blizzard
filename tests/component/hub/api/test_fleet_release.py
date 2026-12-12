@@ -168,6 +168,32 @@ def test_active_dormant_wire_releases_only_observed_holder(tmp_path: Path) -> No
     }
 
 
+@pytest.mark.parametrize("kind", ["active-dormant", "incomplete-binding"])
+def test_recovery_pause_precedes_stale_observation_and_token_precedes_policy(tmp_path: Path, kind: str) -> None:
+    hub = build_hub(tmp_path, route_token_mode=ROUTE_TOKEN_ENFORCE)
+    chunk_id, token = _claimed(hub)
+    assert hub.client.post(f"/api/chunks/{chunk_id}/pause", json={}).status_code == 202
+    body = {
+        "kind": kind,
+        "runner_id": "r1",
+        "epoch": 0,
+        "route_id": "old",
+        "workspace_id": "w1",
+        "environment_ids": ["e"],
+        "route_token": token,
+        "local_environment_ids": [],
+        "local_workspace_ids": [],
+    }
+    path = f"/api/fleet/chunks/{chunk_id}/release-incomplete-binding"
+    response = hub.client.post(path, json=body)
+    assert response.status_code == 409, response.text
+    assert response.json()["type"] == RELEASE_REFUSAL
+    assert response.json()["reason"] == "not-running"
+    if kind == "incomplete-binding":
+        assert hub.client.post(path, json={**body, "route_token": "bad"}).status_code == 403
+    assert _status(hub, chunk_id) == "paused"
+
+
 @pytest.mark.parametrize("refusal", ["none", "ordinary", "token", "route", "occupancy", "complete", "epoch"])
 def test_incomplete_recovery_fences_escalated_route_and_preserves_escalation(tmp_path: Path, refusal: str) -> None:
     hub = build_hub(tmp_path)

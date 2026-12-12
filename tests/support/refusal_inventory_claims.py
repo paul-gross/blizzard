@@ -68,10 +68,6 @@ DIRECT_PRODUCERS = {
             "problem_response(problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path))",
             "problem_response(problems.rekey_terminal_problem(exc, instance=http_request.url.path))",
         },
-        # The pre-check's ownership exception is translated by the endpoint.
-        "FleetRequest.assert_owns": {
-            "ProblemHTTPException(partial(problems.runner_ownership_problem, caller_id=self.principal.runner_id, runner_id=runner_id))",
-        },
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/release"): {
         "release_chunk": {

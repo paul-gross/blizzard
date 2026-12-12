@@ -1111,14 +1111,7 @@ def rekey_route_token(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path),
         )
     try:
-        fleet.assert_owns(route.runner_id)
-    except HTTPException:
-        exc = RekeyDeniedNotHolder(chunk_id=chunk_id, holder=route.runner_id)
-        return problem_response(
-            problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path),
-        )
-    try:
-        route_token = claims.rekey(route)
+        route_token = claims.rekey(route, runner_id=fleet.caller_id())
     except RekeyDeniedNotHolder as exc:
         return problem_response(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path),
@@ -1140,13 +1133,13 @@ def rekey_route_token_for_recovery(
 ) -> RouteTokenRekeyResponse | JSONResponse:
     """Rotate only the observed route, never a replacement held by the same runner."""
     route = routes.route_of(chunk_id)
-    if route is None or route.runner_id != fleet.caller_id():
-        exc = RekeyDeniedNotHolder(chunk_id=chunk_id, holder=None if route is None else route.runner_id)
+    if route is None:
+        exc = RekeyDeniedNotHolder(chunk_id=chunk_id, holder=None)
         return problem_response(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path)
         )
     try:
-        token = claims.rekey(route, expected_route_id=route_id)
+        token = claims.rekey(route, runner_id=fleet.caller_id(), expected_route_id=route_id)
     except RekeyDeniedNotHolder as exc:
         return problem_response(
             problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path)
