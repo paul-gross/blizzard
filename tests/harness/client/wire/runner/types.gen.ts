@@ -7002,7 +7002,7 @@ export type RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData = {
 
 export type RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors = {
     /**
-     * The chunk's takeover is still open, or it carries no open escalation.
+     * The chunk's takeover is still open, or it cannot be requeued now.
      */
     409: RunnerProblem;
     /**
@@ -8337,6 +8337,10 @@ export type RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostData = {
 };
 
 export type RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostErrors = {
+    /**
+     * The lease is closed, or its chunk's binding recovery or release is pending.
+     */
+    409: unknown;
     /**
      * Validation Error
      */
