@@ -26,7 +26,8 @@ from blizzard.tools.release_install import Installation, download_release, insta
 from blizzard.tools.store_fold.history import history_store
 from blizzard.tools.store_fold.seeds import normalize
 from tests.rehearsal.comparison import reflection_drift
-from tests.rehearsal.stores import baseline_contract, postgres_database, reflect
+from tests.rehearsal.stores import baseline_contract, reflect
+from tests.support.migrations.store_backends import postgres_database
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import MIGRATION_CLOCK
 from tests.support.store_baseline import (
@@ -103,7 +104,7 @@ def test_the_baseline_builds_the_store_its_history_built(
     floor = _floor(floors, tmp_path_factory, floor_tag)
     with ExitStack() as stack:
         built_url = (
-            stack.enter_context(postgres_database(server_url))
+            stack.enter_context(postgres_database(server_url, prefix="store_baseline"))
             if server_url
             else f"sqlite:///{tmp_path / 'baseline.db'}"
         )
@@ -118,7 +119,9 @@ def test_the_baseline_builds_the_store_its_history_built(
             )
         else:
             renamed = _RENAMED_ON_POSTGRES if server_url and tree == "hub" else None
-            history_db = stack.enter_context(postgres_database(server_url)) if server_url else None
+            history_db = (
+                stack.enter_context(postgres_database(server_url, prefix="store_baseline")) if server_url else None
+            )
             history_url = history_store(floor, tree, tmp_path / "history", db_url=history_db)
             differences = schema_differences(schema_of(history_url, renamed=renamed), schema_of(built_url))
             assert not differences, (

@@ -395,6 +395,45 @@ non-zero and fails the run. It is never called by another workflow and never run
 Locally, set `BLIZZARD_UOW_POSTGRES_URL` to a Postgres server whose user may create and drop databases and run
 `uv run --extra postgres python scripts/check_hub_uow_postgres.py`.
 
+## Migration fixtures on SQLite and PostgreSQL
+
+The `migrated_hub` and `runner_host` fixtures
+([`tests/support/migrations/store_backends.py`](../tests/support/migrations/store_backends.py)) give a migration case
+its own hub or runner store at a requested revision. `BLIZZARD_TEST_STORE_BACKEND` selects the backend. A test takes
+SQLite when it is unset, so the gate and every plain run stay on SQLite. No workflow runs the PostgreSQL modes.
+
+Start a disposable server, and point the fixtures at it (`docker` takes the same arguments):
+
+```bash
+podman run --rm -d --name blizzard-test-pg -e POSTGRES_PASSWORD=pg -p 127.0.0.1:55432:5432 docker.io/library/postgres:16
+export BLIZZARD_TEST_POSTGRES_URL=postgresql://postgres:pg@127.0.0.1:55432/postgres
+```
+
+Run a module's cases in one mode. A colocated migration test whose revision has aged out of the default run needs
+`BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1`:
+
+```bash
+# SQLite, the default
+uv run pytest tests/component/test_store_backend_fixtures.py
+# PostgreSQL only
+BLIZZARD_TEST_STORE_BACKEND=postgres uv run --extra postgres pytest tests/component/test_store_backend_fixtures.py
+# both, each case once per backend
+BLIZZARD_TEST_STORE_BACKEND=both uv run --extra postgres pytest tests/component/test_store_backend_fixtures.py
+```
+
+`mise run postgres-migration-fixtures` (`blizzard:postgres-migration-fixtures`) runs the fixtures' proofs and the
+migration tests that use them in `both` mode, retired revisions included.
+
+Remove the server when done, which also discards any database an interrupted run left behind:
+
+```bash
+podman rm -f blizzard-test-pg
+```
+
+Each PostgreSQL store is a database of its own, created on the named server and dropped when its case ends, so the role
+must be able to create and drop databases. A requested mode that cannot be had — an unknown value, no URL, no `psycopg`,
+or a server that refuses — ends the session with a usage error. It never falls back to SQLite and never skips.
+
 ## Trigger workflows
 
 [`.github/workflows/pr.yml`](../.github/workflows/pr.yml) (PR to `master` or `release/**`) runs the gate plus the whole

@@ -695,10 +695,10 @@ _MIGRATED_CASES: dict[str, Callable[[_Hub], None]] = {
 
 def _run_migrated_cases(url: str) -> list[str]:
     """Run the cases that need the migrated hub schema; the names of those that failed."""
-    from tests.rehearsal.stores import postgres_database
+    from tests.support.migrations.store_backends import postgres_database
 
     failed: list[str] = []
-    with tempfile.TemporaryDirectory() as root, postgres_database(url) as database:
+    with tempfile.TemporaryDirectory() as root, postgres_database(url, prefix="uow") as database:
         Migrations(HubConfig(root=Path(root), db_url=database), _CLOCK).runner.upgrade("head")
         engine = sa.create_engine(database, connect_args={"options": "-c lock_timeout=7000 -c statement_timeout=9000"})
         try:
@@ -722,10 +722,10 @@ def main() -> None:
     url = os.environ.get("BLIZZARD_UOW_POSTGRES_URL")
     if not url:
         raise RuntimeError("BLIZZARD_UOW_POSTGRES_URL must name a disposable-capable Postgres server")
-    from tests.rehearsal.stores import postgres_database
+    from tests.support.migrations.store_backends import postgres_database
 
     signal.alarm(300)
-    with postgres_database(url) as database:
+    with postgres_database(url, prefix="uow") as database:
         engine = sa.create_engine(database, connect_args={"options": "-c lock_timeout=7000 -c statement_timeout=9000"})
         try:
             with engine.begin() as conn:

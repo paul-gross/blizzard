@@ -1,14 +1,10 @@
 """What the rehearsal reads from a store: the baseline's contract, seeded rows over its columns, and a reflection.
 
-Reads only — rows are seeded by the mock-data CLI. The one write is creating and dropping a leg's own Postgres
-database on the server the caller names."""
+Reads only — rows are seeded by the mock-data CLI."""
 
 from __future__ import annotations
 
 import json
-import uuid
-from collections.abc import Generator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -71,21 +67,3 @@ def reflect(url: str, store: str) -> dict[str, Any]:
         return document_from_engine(store, engine, applied)
     finally:
         engine.dispose()
-
-
-@contextmanager
-def postgres_database(server_url: str) -> Generator[str]:
-    """A fresh database on ``server_url``'s server for the span, dropped afterwards; yields its URL."""
-    server = sa.make_url(server_url)
-    if server.drivername == "postgresql":
-        server = server.set(drivername="postgresql+psycopg")
-    name = f"rehearsal_{uuid.uuid4().hex[:12]}"
-    admin = sa.create_engine(server, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
-    try:
-        yield server.set(database=name).render_as_string(hide_password=False)
-    finally:
-        with admin.connect() as connection:
-            connection.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-        admin.dispose()

@@ -2,14 +2,14 @@
 none still lands, and the downgrade restores the parent's schema with every row kept."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to, seed_graph, stamp
+from tests.support.scaffolding import seed_graph, stamp
 
 pytestmark = pytest.mark.component
 _PARENT = "20261206_0900_chunk_demand"
@@ -39,8 +39,8 @@ def _efforts(engine: sa.Engine) -> list[str | None]:
         return list(conn.execute(sa.text("SELECT effort FROM usage_facts ORDER BY id")).scalars())
 
 
-def test_an_old_row_reads_null_and_the_downgrade_keeps_every_row(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_an_old_row_reads_null_and_the_downgrade_keeps_every_row(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     with engine.begin() as conn:
         seed_graph(conn, "gr_1", at=_AT)
