@@ -47,7 +47,8 @@ def _validation_message(entries: list[object]) -> str | None:
 def read_problem(payload: object) -> ProblemReading:
     """The one reading of a decoded refusal body. ``legacy_code`` is the ``code`` of any object ``detail``, typed or
     not; read it only where ``type`` is ``None``. The message is a string ``detail`` as it is, a legacy object
-    ``detail``'s ``message``, a validation list joined, else the ``title``; ``None`` when the body gives none."""
+    ``detail``'s ``message``, a validation list joined, else the ``title``; structured errors add their field locations.
+    ``None`` when the body gives no message."""
     body = cast(dict[str, object], payload) if isinstance(payload, dict) else {}
     kind = body.get("type")
     title = body.get("title")
@@ -64,6 +65,11 @@ def read_problem(payload: object) -> ProblemReading:
             legacy_code = cast(str, fields["code"])
     elif isinstance(detail, list):
         message = _validation_message(cast(list[object], detail))
+    errors = body.get("errors")
+    if isinstance(errors, list):
+        validation = _validation_message(cast(list[object], errors))
+        if validation:
+            message = f"{message}; {validation}" if message else validation
     if message is None and isinstance(title, str):
         message = title
     return ProblemReading(
