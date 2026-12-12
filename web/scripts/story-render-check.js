@@ -136,6 +136,14 @@ const PLANTED_PAGES = [
 ];
 
 const SELF_TEST_PREFIX = '/__self-test__/';
+const FAVICON_TEST_PAGES = {
+  missing: plantedPage("setTimeout(() => emit('storyRendered', 'x'), 0);"),
+  rejected: plantedPage(`
+    document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="/favicon.ico">');
+    globalThis.fetch = () => Promise.reject(new Error('planted fetch rejection'));
+    setTimeout(() => emit('storyRendered', 'x'), 0);
+  `),
+};
 
 /** A failure's message, clipped: a stack or a dump adds length, not information.
  * @param {string} message
@@ -265,9 +273,69 @@ async function assertJudgeWorks(judge, origin) {
       );
     }
   }
+  for (const name of Object.keys(FAVICON_TEST_PAGES)) {
+    const stories = [
+      { id: name, title: name, url: `${origin}${SELF_TEST_PREFIX}favicon-${name}.html` },
+      { id: 'second', title: 'second', url: `${origin}${SELF_TEST_PREFIX}renders-cleanly.html` },
+      { id: 'third', title: 'third', url: `${origin}${SELF_TEST_PREFIX}announces-errored.html` },
+    ];
+    const result = await sweep(judge, stories, SELF_TEST_BOUND_MS);
+    /** @type {string[]} */
+    const output = [];
+    const failed = report(result, stories.length, (line) => output.push(line), (line) => output.push(line));
+    if (!failed || output.join('\n') !== [
+      'story-render: preview failed: preview favicon is missing or failed to load',
+      'story-render: third (third) failed:',
+      '  storyErrored: {"title":"planted","description":"failed"}',
+      'story-render: 2 of 3 stories rendered.',
+    ].join('\n')) {
+      misjudged.push(`  favicon-${name}: expected a preview failure, two renders and a story failure`);
+    }
+  }
   if (misjudged.length > 0) {
     throw new Error(`story-render: the self-test misjudged planted pages, so no story was opened:\n${misjudged.join('\n')}`);
   }
+}
+
+/**
+ * @param {ReturnType<typeof openJudge> extends Promise<infer J> ? J : never} judge
+ * @param {{ id: string, title: string, url: string }[]} stories
+ * @param {number} boundMs
+ */
+async function sweep(judge, stories, boundMs) {
+  let rendered = 0;
+  /** @type {{ story: typeof stories[number], problems: string[] }[]} */
+  const failures = [];
+  let previewProblem = '';
+  for (const [index, story] of stories.entries()) {
+    const problems = await judge.judge(story.url, boundMs);
+    if (index === 0) {
+      try {
+        if (!await judge.faviconLoads()) previewProblem = 'preview favicon is missing or failed to load';
+      } catch {
+        previewProblem = 'preview favicon is missing or failed to load';
+      }
+    }
+    if (problems.length === 0) rendered++;
+    else failures.push({ story, problems });
+  }
+  return { rendered, failures, previewProblem };
+}
+
+/**
+ * @param {Awaited<ReturnType<typeof sweep>>} result
+ * @param {number} total
+ * @param {(line: string) => void} error
+ * @param {(line: string) => void} log
+ */
+function report(result, total, error, log) {
+  if (result.previewProblem) error(`story-render: preview failed: ${result.previewProblem}`);
+  for (const { story, problems } of result.failures) {
+    error(`story-render: ${story.id} (${story.title}) failed:`);
+    for (const problem of problems) error(`  ${clip(problem)}`);
+  }
+  log(`story-render: ${result.rendered} of ${total} stories rendered.`);
+  return Boolean(result.previewProblem || result.failures.length);
 }
 
 /**
@@ -294,30 +362,20 @@ async function main() {
   }
 
   const pages = new Map(PLANTED_PAGES.map((p) => [`${SELF_TEST_PREFIX}${p.name}.html`, plantedPage(p.body)]));
+  for (const [name, page] of Object.entries(FAVICON_TEST_PAGES)) {
+    pages.set(`${SELF_TEST_PREFIX}favicon-${name}.html`, page);
+  }
   const server = await serve(dir, pages);
   const browser = await chromium.launch({ headless: true });
   try {
     const judge = await openJudge(browser, server.origin);
     await assertJudgeWorks(judge, server.origin);
 
-    let rendered = 0;
-    for (const story of stories) {
-      const problems = await judge.judge(
-        `${server.origin}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`,
-        VERDICT_BOUND_MS,
-      );
-      if (story === stories[0] && !await judge.faviconLoads()) {
-        problems.push('preview favicon is missing or failed to load');
-      }
-      if (problems.length === 0) {
-        rendered++;
-        continue;
-      }
-      process.exitCode = 1;
-      console.error(`story-render: ${story.id} (${story.title}) failed:`);
-      for (const problem of problems) console.error(`  ${clip(problem)}`);
-    }
-    console.log(`story-render: ${rendered} of ${stories.length} stories rendered.`);
+    const result = await sweep(judge, stories.map((story) => ({
+      ...story,
+      url: `${server.origin}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`,
+    })), VERDICT_BOUND_MS);
+    if (report(result, stories.length, console.error, console.log)) process.exitCode = 1;
   } finally {
     await browser.close();
     await server.close();
