@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,12 @@ from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsReposit
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credentials import CredentialDraft, CredentialUnavailable
+from blizzard.hub.domain.config.credential_naming import CredentialId
+from blizzard.hub.domain.config.credentials import (
+    CredentialDraft,
+    CredentialUnavailable,
+    IReadCredentialRepository,
+)
 from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryEdit,
@@ -44,8 +50,10 @@ from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
 from blizzard.hub.domain.graph.actions import ActionSpec
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
 from blizzard.hub.forge.budget import BudgetKey, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.landing import (
     BranchRules,
@@ -1085,3 +1093,77 @@ def test_a_silent_forge_at_a_final_build_times_out(world: _World, monkeypatch: p
 
     assert world.hooked.passes == 1
     assert _bounce_causes(world, chunk_id) == ["poll-timeout"]
+
+
+def test_first_delivery_captures_retired_history_across_polls_and_edits(tmp_path: Path) -> None:
+    world = _World(tmp_path)
+    visits: list[Visit] = []
+    world.hooked.hook = visits.append
+    chunk_id = world.at_step("test.hooked")
+    _forget_targets(world, chunk_id)
+    records = world.hub.default_adapter(IReadRepositoryRecordRepository)
+    authoring = world.hub.default_adapter(ConfigAuthoring)
+    record = records.list_all(include_retired=False)[0]
+    record = authoring.edit_repository(record, RepositoryEdit(history=RepositoryHistory.LINEAR), OP)
+    world.hub.clock.advance(timedelta(seconds=1))
+    authoring.retire_repository(record, OP)
+
+    world.tick()
+
+    with world.hub.engine.begin() as conn:
+        captured = conn.execute(
+            hub_scoped(
+                select(s.chunk_repository_targets.c.history).where(s.chunk_repository_targets.c.chunk_id == chunk_id)
+            )
+        ).scalar_one()
+        conn.execute(
+            hub_scoped(
+                update(s.repositories)
+                .where(s.repositories.c.repository_id == record.repository_id)
+                .values(history="any")
+            )
+        )
+    assert captured == "linear"
+    world.hub.clock.advance(timedelta(seconds=31))
+    world.tick()
+    assert [visit.resolution.targets[0].history for visit in visits] == ["linear", "linear"]
+
+
+def test_concurrent_capture_of_different_history_retries_before_submission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = _World(tmp_path)
+    visits: list[Visit] = []
+    world.hooked.hook = visits.append
+    chunk_id = world.at_step("test.hooked")
+    _forget_targets(world, chunk_id)
+    records = world.hub.default_adapter(IReadRepositoryRecordRepository)
+    authoring = world.hub.default_adapter(ConfigAuthoring)
+    record = records.list_all(include_retired=False)[0]
+    record = authoring.edit_repository(record, RepositoryEdit(history=RepositoryHistory.LINEAR), OP)
+    world.hub.clock.advance(timedelta(seconds=1))
+    authoring.retire_repository(record, OP)
+    original = ChunkTargetCapture.capture
+    attempts: list[str] = []
+
+    def capture(
+        self: ChunkTargetCapture,
+        chunk_id: str,
+        targets: Iterable[BranchTarget],
+        *,
+        at: datetime,
+        transaction: LockedTransaction,
+    ) -> dict[RepositoryId, BranchTarget]:
+        used = list(targets)
+        attempts.append(used[0].history)
+        if len(attempts) == 1:
+            original(self, chunk_id, [replace(used[0], history="single-commit")], at=at, transaction=transaction)
+        return original(self, chunk_id, used, at=at, transaction=transaction)
+
+    monkeypatch.setattr(ChunkTargetCapture, "capture", capture)
+    world.tick()
+    world.hub.flow_driver.wake()
+    world.tick()
+
+    assert attempts[:2] == ["linear", "single-commit"]
+    assert [visit.resolution.targets[0].history for visit in visits] == ["single-commit"]
