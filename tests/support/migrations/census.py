@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Generator
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, cast
 
 import pytest
+import sqlalchemy as sa
+from sqlalchemy import event
 
 from tests.support.migrations.store_backends import Backend
 
@@ -23,10 +25,13 @@ class Case:
     reason: str | None = None
 
 
-def gaps(cases: list[Case], passed: set[str]) -> list[str]:
+def gaps(cases: list[Case], passed: set[str], observed: dict[str, set[str]] | None = None) -> list[str]:
     """Return every missing case, backend leg, or successful outcome."""
     problems: list[str] = []
     grouped: dict[tuple[object, ...], list[Case]] = defaultdict(list)
+    for nodeid, count in Counter(case.nodeid for case in cases).items():
+        if count > 1:
+            problems.append(f"duplicate node ID: {nodeid}")
     for root in ROOTS:
         if not any(case.nodeid.startswith(root) for case in cases):
             problems.append(f"no cases collected from {root}")
@@ -34,6 +39,13 @@ def gaps(cases: list[Case], passed: set[str]) -> list[str]:
         grouped[case.key].append(case)
         if case.nodeid not in passed:
             problems.append(f"not passed: {case.nodeid}")
+        if observed is not None:
+            actual = observed.get(case.nodeid, set())
+            expected_observed: set[str | None] = set() if case.category == "no-store" else {case.backend}
+            if actual != expected_observed:
+                problems.append(
+                    f"backend evidence mismatch: {case.nodeid} (expected {expected_observed}, observed {actual})"
+                )
     for group in grouped.values():
         first = group[0]
         categories = {case.category for case in group}
@@ -68,6 +80,31 @@ class MigrationCensus:
         self.deselected: list[str] = []
         self.collection_problems: list[str] = []
         self.worker_inventories: dict[str, tuple[list[Case], list[str]]] = {}
+        self.observed: dict[str, set[str]] = defaultdict(set)
+
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_protocol(self, item: pytest.Item) -> Generator[None]:
+        if not item.nodeid.startswith(ROOTS):
+            yield
+            return
+
+        def observe(connection: sa.Connection) -> None:
+            if not connection.get_execution_options().get("migration_census_admin"):
+                dialect = connection.engine.dialect.name
+                self.observed[item.nodeid].add("postgres" if dialect == "postgresql" else dialect)
+
+        event.listen(sa.engine.Engine, "engine_connect", observe)
+        try:
+            yield
+        finally:
+            event.remove(sa.engine.Engine, "engine_connect", observe)
+
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_makereport(self, item: pytest.Item) -> Generator[None, Any, None]:
+        outcome = yield
+        report = outcome.get_result()
+        if item.nodeid.startswith(ROOTS):
+            report.user_properties.append(("migration_census_backends", sorted(self.observed[item.nodeid])))
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_testnodedown(self, node: Any, error: object) -> None:
@@ -135,6 +172,11 @@ class MigrationCensus:
         self.collection_problems.extend(f"deselected: {nodeid}" for nodeid in self.deselected)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        for name, value in report.user_properties:
+            if name == "migration_census_backends" and isinstance(value, list):
+                self.observed[report.nodeid].update(
+                    backend for backend in cast(list[object], value) if isinstance(backend, str)
+                )
         if report.when == "call" and report.passed:
             self.passed.add(report.nodeid)
         elif report.failed or report.skipped:
@@ -155,7 +197,7 @@ class MigrationCensus:
             for worker, inventory in inventories[1:]:
                 if inventory != (self.cases, worker_problems):
                     self.collection_problems.append(f"worker {worker} census inventory differs")
-        problems = self.collection_problems + gaps(self.cases, self.passed)
+        problems = self.collection_problems + gaps(self.cases, self.passed, self.observed)
         terminal = session.config.pluginmanager.get_plugin("terminalreporter")
         if terminal:
             terminal.write_sep("=", "migration backend census")

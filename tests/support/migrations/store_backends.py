@@ -108,7 +108,7 @@ def postgres_database(server_url: str, *, prefix: str) -> Generator[str]:
     if server.get_backend_name() != "postgresql":
         raise ValueError(f"not a PostgreSQL URL: {server.drivername}")
     name = f"{prefix}_{uuid.uuid4().hex[:12]}"
-    admin = sa.create_engine(server, isolation_level="AUTOCOMMIT")
+    admin = sa.create_engine(server, isolation_level="AUTOCOMMIT").execution_options(migration_census_admin=True)
     try:
         with admin.connect() as connection:
             connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
