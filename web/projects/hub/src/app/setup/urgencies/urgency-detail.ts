@@ -96,6 +96,7 @@ export class UrgencyDetail {
     if (!record || !baseline || baseline.id !== record.id || !this.actions()) return;
     const saved = await submitForm(this.editForm, (draft) => this.urgencyService.edit(baseline, draft), {
       refusalState: this.editRefusal,
+      isCurrent: () => this.editRevision() === baseline,
     });
     if (saved) this.editOpen.set(false);
   }
