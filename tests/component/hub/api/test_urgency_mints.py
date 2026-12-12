@@ -291,14 +291,14 @@ def _mint_stating(hub: HubHarness, path: str, urgency: str) -> tuple[int, str]:
     else:
         url, body = f"/api/routines/{_routine(hub)}/run", {}
     resp = hub.client.post(url, json={**body, "urgency": urgency})
-    return resp.status_code, resp.json()["detail"][0]["type"]
+    return resp.status_code, resp.json()["detail"]
 
 
 @pytest.mark.parametrize("path", ["ingest", "item", "accept", "run"])
 def test_a_stated_unknown_urgency_is_refused_with_nothing_written(hub: HubHarness, path: str) -> None:
     _proposal(hub)
 
-    assert _mint_stating(hub, path, "nosuch") == (422, "urgency_unknown")
+    assert _mint_stating(hub, path, "nosuch") == (422, "no urgency nosuch")
     assert _urgencies(hub) == {}
     assert _work_items(hub) == 0
 
@@ -308,6 +308,6 @@ def test_a_stated_retired_urgency_is_refused_with_nothing_written(hub: HubHarnes
     _proposal(hub)
     _retired(hub, "gone")
 
-    assert _mint_stating(hub, path, "gone") == (422, "urgency_retired")
+    assert _mint_stating(hub, path, "gone") == (422, "urgency gone is retired")
     assert _urgencies(hub) == {}
     assert _work_items(hub) == 0

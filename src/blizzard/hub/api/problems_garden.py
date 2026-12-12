@@ -103,7 +103,8 @@ def config_field_invalid_problem(
     return config_wire.ConfigFieldInvalidProblem(
         type=config_wire.CONFIG_FIELD_INVALID,
         title="Field invalid",
-        detail=[ValidationEntry(loc=["body", field], msg=message, type=code)],
+        detail=message,
+        errors=[ValidationEntry(loc=["body", field], msg=message, type=code)],
         instance=instance,
         status=422,
     )

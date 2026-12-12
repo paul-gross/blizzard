@@ -47,6 +47,7 @@ from blizzard.wire.chunk import (
 )
 from blizzard.wire.host import HostNameTakenProblem, HostRetiredProblem
 from blizzard.wire.problem import HubStoreUnavailableProblem
+from blizzard.wire.problem_registry import ALL_PROBLEM_TYPES
 from blizzard.wire.project import UnknownProjectProblem
 from blizzard.wire.question import QuestionNotFoundProblem
 from blizzard.wire.release import ReleaseProblem
@@ -266,6 +267,37 @@ def test_problem_components_use_serialization_schemas() -> None:
         assert spec["components"]["schemas"][name] == schema
 
 
+def test_all_operation_problem_schemas_have_common_members() -> None:
+    spec = create_app_for_export(packaged_flag_registry()).openapi()
+    components = spec["components"]["schemas"]
+    checked = 0
+    for path, operations in spec["paths"].items():
+        for method, operation in operations.items():
+            for status, response in operation["responses"].items():
+                content = response.get("content", {})
+                if "application/problem+json" not in content:
+                    continue
+                schema = content["application/problem+json"]["schema"]
+                for variant in schema.get("anyOf", [schema]):
+                    ref = variant["$ref"]
+                    name = ref.removeprefix("#/components/schemas/")
+                    problem = components[name]
+                    properties = problem["properties"]
+                    context = f"{method.upper()} {path} {status}: {name}"
+                    assert {"type", "status", "detail"} <= set(problem["required"]), context
+                    assert properties["status"]["type"] == "integer", context
+                    assert properties["status"].get("const", int(status)) == int(status), context
+                    assert properties["detail"]["type"] == "string", context
+                    assert properties["type"]["const"] in ALL_PROBLEM_TYPES, context
+                    checked += 1
+    assert checked > 0
+
+    for name in ("RouteClaimTerminalProblem", "RouteClaimNotReadyProblem"):
+        problem = components[name]
+        assert "chunk_status" in problem["required"]
+        assert problem["properties"]["chunk_status"]["type"] == "string"
+
+
 def test_authorize_runtime_variants_and_planted_drift(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
     user = seed_user(hub, username="alice", role=Role.CONTRIBUTOR, email="alice@example.com")
@@ -324,6 +356,9 @@ def test_claim_runtime_variants_match_registered_responses(tmp_path: Path) -> No
 
     # Each request reaches a distinct refusal branch, not merely a compatible body shape.
     def observe(response: Response, status: int, model: type[BaseModel]) -> None:
+        assert response.json()["status"] == status
+        if model in (RouteClaimTerminalProblem, RouteClaimNotReadyProblem):
+            assert isinstance(response.json()["chunk_status"], str)
         observation = observe_refusal(observations, response, "post", path, status, model)
         assert refusal_mismatches(spec, observation) == []
 
@@ -674,7 +709,7 @@ def test_claim_runner_gate_refusals_match_openapi(tmp_path: Path) -> None:
             path, json={"chunk_id": chunk, "runner_id": runner, "workspace_id": "w1", "environment_ids": []}
         )
         assert response.status_code == 403, response.text
-        assert response.json()["runner_id"] == runner
+        assert response.json()["status"] == 403
         observation = RefusalObservation("post", path, 403, response.headers["content-type"], model, response.json())
         assert refusal_mismatches(hub.app.openapi(), observation) == []
         observed.add(model)

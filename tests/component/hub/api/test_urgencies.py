@@ -74,7 +74,8 @@ def _carried(hub: HubHarness, chunk_id: str) -> str:
 
 
 def _field(response: Any) -> tuple[int, list[str], str]:
-    entry = response.json()["detail"][0]
+    assert response.json()["type"] == "urn:blizzard:problem:config-field-invalid"
+    entry = response.json()["errors"][0]
     return response.status_code, entry["loc"], entry["type"]
 
 

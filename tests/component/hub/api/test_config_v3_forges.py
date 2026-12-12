@@ -60,12 +60,14 @@ def test_v3_refusals_are_located_and_atomic(tmp_path: Path) -> None:
     base = {"version": 3, "forges": [FORGE], "credentials": [CREDENTIAL], "repositories": [REPO]}
     missing = hub.client.post("/api/config/apply", json={**base, "repositories": [{**REPO, "forge": "unknown"}]})
     assert missing.status_code == 422
-    assert missing.json()["detail"][0]["loc"] == ["body", "repositories", 0, "forge"]
+    assert missing.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert missing.json()["errors"][0]["loc"] == ["body", "repositories", 0, "forge"]
     assert hub.default_adapter(IReadForgeRepository).list_all(include_retired=True) == []
     assert hub.client.post("/api/config/apply", json=base).status_code == 200
     wrong_kind = hub.client.post("/api/config/apply", json={"version": 3, "forges": [{**FORGE, "kind": "other"}]})
     assert wrong_kind.status_code == 422
-    assert wrong_kind.json()["detail"][0]["type"] == "forge_kind_immutable"
+    assert wrong_kind.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert wrong_kind.json()["errors"][0]["type"] == "forge_kind_immutable"
     forbidden = hub.client.post(
         "/api/config/apply",
         json={"version": 3, "repositories": [{**REPO, "forge_api_url": "https://api.example.test"}]},
@@ -83,7 +85,8 @@ def test_v3_forge_edits_enable_and_former_slug_refusal(tmp_path: Path) -> None:
     assert renamed.status_code == 200, renamed.text
     former = hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]})
     assert former.status_code == 422
-    assert former.json()["detail"][0]["loc"] == ["body", "forges", 0, "slug"]
+    assert former.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert former.json()["errors"][0]["loc"] == ["body", "forges", 0, "slug"]
     edited = hub.client.post(
         "/api/config/apply",
         json={"version": 3, "forges": [{**FORGE, "slug": "new-enterprise", "api_base": "https://new.example.test"}]},
@@ -121,7 +124,8 @@ def test_a_document_of_any_version_but_3_is_refused_naming_it(tmp_path: Path, ve
         document["version"] = version
     refused = hub.client.post("/api/config/apply", json=document)
     assert refused.status_code == 422, refused.text
-    (detail,) = refused.json()["detail"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    (detail,) = refused.json()["errors"]
     assert detail["loc"] == ["body", "version"]
     assert detail["type"] == "config_version_retired"
     assert "version 3" in detail["msg"]
@@ -139,7 +143,7 @@ def test_an_older_version_of_the_export_and_a_schema_is_refused_naming_version_3
     spec = app_spec(hub.client)
     assert declared_refusal_mismatches(spec, refused, "get", declared, 422, ConfigDocumentInvalidProblem) == []
     assert refused.json()["type"] == CONFIG_DOCUMENT_INVALID
-    (detail,) = refused.json()["detail"]
+    (detail,) = refused.json()["errors"]
     assert (detail["loc"], detail["type"]) == (["query", "version"], "config_version_retired")
     assert "version 3" in detail["msg"]
 

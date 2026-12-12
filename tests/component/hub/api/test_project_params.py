@@ -11,8 +11,8 @@ from typing import Any
 
 import httpx2
 import pytest
-from fastapi import HTTPException
 
+from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import UNKNOWN_PROJECT, body_project
 from blizzard.hub.domain.projects.model import IReadProjectRepository
 from tests.support.scaffolding import HubHarness, build_hub, default_project
@@ -54,15 +54,13 @@ def test_the_change_log_narrows_to_one_project_named_by_id_slug_or_former_slug(h
 
 
 @pytest.mark.parametrize("value", ["nope", "Widgets", "proj_01JZZZZZZZZZZZZZZZZZZZZZZZ", "default slug"])
-def test_a_query_naming_no_project_answers_422_naming_the_parameter(hub: HubHarness, value: str) -> None:
+def test_a_query_naming_no_project_answers_422_with_its_name(hub: HubHarness, value: str) -> None:
     _create(hub, "widgets", "Widgets")
 
     response = hub.client.get("/api/config/changes", params={"project": value})
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"] == [
-        {"loc": ["query", "project"], "msg": f"unknown project {value!r}", "type": UNKNOWN_PROJECT}
-    ]
+    assert response.json() == {"detail": f"unknown project {value!r}"}
 
 
 def test_an_id_resolves_to_its_project_whatever_slug_it_holds(hub: HubHarness) -> None:
@@ -79,10 +77,11 @@ def test_a_body_value_resolves_by_id_or_slug_and_naming_none_is_422_on_its_field
 
     assert body_project(widgets, hub.default_adapter(IReadProjectRepository)).slug == "widgets"
     assert body_project("widgets", hub.default_adapter(IReadProjectRepository)).project_id == widgets
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(ProblemHTTPException) as refused:
         body_project("Widgets", hub.default_adapter(IReadProjectRepository), field="projects")
     assert refused.value.status_code == 422
-    assert refused.value.detail == [
+    assert refused.value.detail == "unknown project 'Widgets'"
+    assert refused.value.problem(instance="/").problem_dump()["errors"] == [
         {"loc": ["body", "projects"], "msg": "unknown project 'Widgets'", "type": UNKNOWN_PROJECT}
     ]
 
@@ -94,12 +93,9 @@ def test_a_call_needing_a_project_while_the_tenant_holds_two_lists_them(hub: Hub
     response = hub.client.get("/api/findings", params={"routine": "r", "scope": "s"})
 
     assert response.status_code == 422, response.text
-    detail = response.json()["detail"]
-    assert (detail["code"], detail["message"]) == (
-        "project_required",
-        "name a project (this tenant holds: default, widgets)",
-    )
-    assert detail["projects"] == [
+    assert response.json()["type"] == "urn:blizzard:problem:project-required"
+    assert response.json()["detail"] == "name a project (this tenant holds: default, widgets)"
+    assert response.json()["projects"] == [
         {"project_id": default, "slug": "default", "name": "Default"},
         {"project_id": widgets, "slug": "widgets", "name": "Widgets"},
     ]

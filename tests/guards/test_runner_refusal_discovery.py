@@ -387,7 +387,7 @@ def test_me_reachable_producer_candidates_are_inventoried() -> None:
     expected = {
         "blizzard.hub.api.me.me: problem_response(authentication_required_problem(instance=request.url.path, detail='not authenticated'))",
         "blizzard.hub.api.me.me: MeResponse(user_id=identity.user_id, username=identity.username, display_name=identity.display_name, role=role, permissions=[*sorted(permissions_for(role, identity.hub_admin))], assignable_roles=[*ASSIGNABLE_ROLES], tenants=tenants, hub_admin=identity.hub_admin)",
-        "blizzard.hub.api.problem_rendering.problem_response: JSONResponse(content=content, status_code=_http_status(content, status_code), headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
+        "blizzard.hub.api.problem_rendering.problem_response: JSONResponse(content=content, status_code=problem.status, headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
     }
     assert not candidates - expected, sorted(candidates - expected)
 
@@ -533,6 +533,17 @@ def test_nested_and_literal_mappings_do_not_hide_reassigned_receivers() -> None:
     assert not discover(source)[1]
     _, unknown = discover(source.replace('  reasons.get("a")', '  reasons = service\n  reasons.get("a")'))
     assert any("reasons.get" in item for item in unknown)
+
+
+def test_claim_dispatch_mapping_requires_literal_unreassigned_receiver() -> None:
+    root = repo_root()
+    source = (root / "src/blizzard/runner/hub/internal/http_hub.py").read_text()
+    assert not any("claim_models.get" in item for item in discover(source, root)[1])
+    changed = source.replace(
+        "    _, kind = problem.type_of(body)", "    claim_models = dynamic()\n    _, kind = problem.type_of(body)"
+    )
+    assert changed != source
+    assert any("claim_models.get" in item for item in discover(changed, root)[1])
 
 
 def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:

@@ -1,8 +1,4 @@
-"""Wire problem members and stable identifiers for typed runner refusals.
-
-HTTP status is authoritative: legacy claim problems can instead carry a string
-``status``, or omit it altogether. These models are not strict RFC 9457 bodies.
-"""
+"""Wire problem members and stable identifiers for typed refusals."""
 
 from collections.abc import Collection
 from typing import Any, Final, Literal, cast
@@ -120,12 +116,9 @@ class StatuslessProblemMembers[ProblemType: str](ProblemMembers[ProblemType]):
 
 
 class ProblemDetails[ProblemType: str](ProblemMembers[ProblemType]):
-    """A normal problem with an optional numeric HTTP status.
+    """A problem carrying its HTTP status."""
 
-    ``problem_dump`` omits an absent status without suppressing nullable extension fields.
-    """
-
-    status: int | None = None
+    status: int
 
 
 class HubStoreUnavailableProblem(ProblemDetails[Literal["urn:blizzard:problem:hub-store-unavailable"]]):

@@ -238,6 +238,15 @@ def test_reviewed_inventory_sources_and_routes() -> None:
                 assert not mismatch, f"{operation}: unlisted endpoint constructors: {mismatch}"
 
 
+def test_claim_legacy_response_helper_is_reached_by_the_claim_route() -> None:
+    app = create_app_for_export(packaged_flag_registry())
+    routes, unknown = route_inventory(app)
+    assert not unknown
+    operation = ("POST", "/api/fleet/routes")
+    assert "fleet._released_claim_response" in refusal_inventory_claims.DIRECT_PRODUCERS[operation]
+    assert "fleet._released_claim_response" in _direct_helper_calls(routes[operation].endpoint)
+
+
 def test_inventory_detects_changed_and_missing_source_constructor(tmp_path: Path) -> None:
     api = tmp_path / "src/blizzard/hub/api"
     api.mkdir(parents=True)

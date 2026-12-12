@@ -24,7 +24,8 @@ test('the runner absorbs a real hub claim refusal without a lease and recovers',
   const refusal = await barrier.response();
   expect(refusal.status).toBe(409);
   expect(refusal.contentType).toContain('application/problem+json');
-  expect(refusal.body).toMatchObject({ type: 'urn:blizzard:problem:claim-not-ready', status: 'paused', chunk_id: id, instance: '/api/fleet/routes' });
+  expect(refusal.body).toMatchObject({ type: 'urn:blizzard:problem:claim-not-ready', status: 409, chunk_status: 'paused', instance: '/api/fleet/routes' });
+  expect((refusal.body as Record<string, unknown>).chunk_id).toBeUndefined();
   await drive;
   expect((await api.get(`/api/chunks/${id}`)).body.route).toBeNull();
   expect((await runner.leases()).body.items.filter((lease) => lease.chunk_id === id)).toEqual([]);

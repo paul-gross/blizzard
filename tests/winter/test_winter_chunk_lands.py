@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import importlib.metadata
 import json
 import os
 import subprocess
@@ -17,6 +16,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from blizzard import __version__
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.runner.config import ProjectBinding
 from blizzard.runner.hub.internal.token_file import HubTokenFile
@@ -192,7 +192,7 @@ def test_multi_environment_chunk_lands_with_all_winter_workdirs(tmp_path: Path, 
                 "env_capacity": demand,
                 "bindings": [{"project": "default", "workspace_id": TEST_WORKSPACE_ID}],
                 "capabilities": [{"harness_id": "claude", "default": True}],
-                "version": importlib.metadata.version("blizzard"),
+                "version": __version__,
             },
         )
         assert registration.status_code == 201, registration.text

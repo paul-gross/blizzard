@@ -11,7 +11,7 @@ from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.foundation.work_items import WorkItemClosure, WorkItemPriority
 from blizzard.wire.base import WireModel
 from blizzard.wire.forge import DEPRECATED_FIELD, MovedFieldsRequest, OldFieldWarning
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.vocabulary import OPEN
 
 
@@ -245,12 +245,10 @@ class UnknownWorkSourceDetail(BaseModel):
     type: Literal["unknown_work_source"]
 
 
-class UnknownWorkSourceProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:unknown-work-source"], list[UnknownWorkSourceDetail]]
-):
+class UnknownWorkSourceProblem(ProblemDetails[Literal["urn:blizzard:problem:unknown-work-source"]]):
     """A query names a work source the tenant does not hold."""
 
-    status: int | None = None
+    errors: list[UnknownWorkSourceDetail]
 
 
 class WorkItemsChunkIdsRequiredProblem(ProblemDetails[Literal["urn:blizzard:problem:work-items-chunk-ids-required"]]):

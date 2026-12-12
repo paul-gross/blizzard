@@ -13,7 +13,7 @@ import re
 import pytest
 
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS
-from tests.support.repo_files import repo_root
+from tests.support.repo_files import repo_root, scan_test_tree
 
 _ROOT = repo_root()
 
@@ -56,7 +56,9 @@ def _fields(module: str, name: str) -> list[str]:
 def _gating_test_text() -> str:
     tests = _ROOT / "tests"
     return "\n".join(
-        path.read_text() for path in tests.rglob("*.py") if path.relative_to(tests).parts[0] not in _NON_GATING
+        path.read_text()
+        for path in scan_test_tree(tests, "*.py")
+        if path.relative_to(tests).parts[0] not in _NON_GATING
     )
 
 

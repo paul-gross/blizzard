@@ -46,11 +46,20 @@ from tests.support.store_free_process import store_free
 
 def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     hub = build_hub(
-        tmp_path, auto_register_claimants=False, hub_version="0.3", version_window=VersionWindow(floor="0.2")
+        tmp_path, auto_register_claimants=False, hub_version="0.6", version_window=VersionWindow(floor="0.5")
     )
-    seed_runner(hub, "r1")
-    seed_runner(hub, "r2")
-    seed_runner(hub, "r3", projects=())
+    for runner in ("r1", "r2", "r3"):
+        seed_runner(hub, runner, projects=() if runner == "r3" else None, register=False)
+        response = hub.client.post(
+            "/api/fleet/runners",
+            json={
+                "runner_id": runner,
+                "workspace_id": "w1",
+                "version": "0.6.0",
+                "capabilities": [{"harness_id": "claude", "default": True}],
+            },
+        )
+        assert response.status_code == 201, response.text
     chunk = hub.client.post("/api/chunks", json={"tokens": ["default:1"]}).json()["chunk_id"]
     path = "/api/fleet/routes"
     observations: list[RefusalObservation] = []
@@ -74,6 +83,7 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
         json={
             "runner_id": "wrong-harness",
             "workspace_id": "w1",
+            "version": "0.6.0",
             "capabilities": [{"harness_id": "other", "default": True}],
         },
     )
@@ -106,8 +116,8 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
     )
     observe(claim("r2", dependent), 403, ClaimRunnerRetiredProblem)
     body = {"runner_id": "versioned", "workspace_id": "w1", "capabilities": [{"harness_id": "claude", "default": True}]}
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.2.1"}).status_code == 201
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.1.4"}).status_code == 409
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.6.1"}).status_code == 201
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.7.0"}).status_code == 409
     observe(claim("versioned", dependent), 403, ClaimRunnerVersionRefusedProblem)
     graph_chunk = ingest(hub, [{"source": "default", "ref": "graph"}])
 
@@ -119,9 +129,9 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
         observe(claim("r3", graph_chunk), 500, PinnedGraphMissingProblem)
     assert hub.app is not None
     client = TestClient(hub.app)
-    token = seed_runner(hub, "auth-runner")
+    token = seed_runner(hub, "auth-runner", register=False)
     assert hub.client.post("/api/runners/auth-runner/token-revocations", json={"by": "operator"}).status_code == 201
-    live = seed_runner(hub, "live-runner")
+    live = seed_runner(hub, "live-runner", register=False)
     other = hub.add_tenant("other")
     observe(client.post(path, json={}), 401, AuthenticationRequiredProblem)
     observe(client.post(path, json={}, headers=bearer("invalid")), 401, AuthenticationUnresolvedProblem)

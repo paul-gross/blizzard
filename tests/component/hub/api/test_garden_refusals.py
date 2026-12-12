@@ -233,7 +233,7 @@ def test_a_null_field_and_a_stale_revision_on_a_scope_are_typed(hub: HubHarness)
         config_wire.CONFIG_FIELD_INVALID,
         null_field.json()["detail"],
     )
-    assert [(entry["loc"], entry["type"]) for entry in body["detail"]] == [(["body", "description"], "value_error")]
+    assert [(entry["loc"], entry["type"]) for entry in body["errors"]] == [(["body", "description"], "value_error")]
     stale = hub.client.patch("/api/scopes/blizzard", json={"description": "x"}, headers={"If-Match": "99"})
     _refused(
         hub,

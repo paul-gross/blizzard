@@ -156,7 +156,8 @@ def test_an_entry_naming_no_project_lands_in_the_only_one_and_is_refused_with_se
     before = _changes(hub)
     refused = _apply(hub, {"projects": [{"slug": "web", "name": "Web"}], "scopes": [{"slug": "edge"}]})
     assert refused.status_code == 422
-    (detail,) = refused.json()["detail"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    (detail,) = refused.json()["errors"]
     assert detail["loc"] == ["body", "scopes", 0, "project"]
     assert detail["type"] == "project_required"
     assert [p["slug"] for p in detail["projects"]] == ["default", "web"]
@@ -170,7 +171,8 @@ def test_a_project_unknown_to_the_store_and_the_document_is_refused_at_the_entry
         {"routines": [{"slug": "n", "name": "n", "graph_name": "alpha", "default_scope_slug": "c", "project": "x"}]},
     )
     assert refused.status_code == 422
-    assert refused.json()["detail"][0]["loc"] == ["body", "routines", 0, "project"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "routines", 0, "project"]
 
 
 def test_a_stated_link_list_is_the_whole_set_and_an_omitted_one_is_left(hub: HubHarness) -> None:
@@ -205,7 +207,8 @@ def test_a_projects_entry_that_cannot_apply_is_refused_at_its_field(
     before = _changes(hub)
     refused = _apply(hub, {"projects": [entry]})
     assert refused.status_code == 422
-    assert refused.json()["detail"][0]["loc"] == ["body", "projects", 0, field]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "projects", 0, field]
     assert _changes(hub) == before
 
 
@@ -219,7 +222,8 @@ def test_a_former_slug_is_refused_naming_the_project_that_left_it(hub: HubHarnes
     refused = _apply(hub, {"projects": [{"slug": "web", "name": "Web again"}]})
 
     assert refused.status_code == 422
-    (detail,) = refused.json()["detail"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    (detail,) = refused.json()["errors"]
     assert detail["loc"] == ["body", "projects", 0, "slug"]
     assert "'site'" in detail["msg"]
     assert _changes(hub) == before
@@ -233,7 +237,8 @@ def test_a_dry_run_plans_projects_and_links_without_writing_them(hub: HubHarness
         "scopes": [{"slug": "c"}],
     }
     refused = _apply(hub, document, dry_run=True)
-    assert refused.status_code == 422 and refused.json()["detail"][0]["type"] == "project_required"
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert refused.status_code == 422 and refused.json()["errors"][0]["type"] == "project_required"
     document["scopes"] = [{"slug": "c", "project": "web"}]
     dry = _apply(hub, document, dry_run=True)
     assert hub.default_adapter(IReadProjectRepository).get_by_slug(ProjectSlug("web")) is None
@@ -295,7 +300,8 @@ def test_a_work_source_entry_keyed_by_a_slug_a_source_left_is_refused_naming_it(
 
     refused = _apply(hub, {"work_sources": [{**_SOURCE, "locator": "acme/fresh"}]})
     assert refused.status_code == 422, refused.text
-    detail = refused.json()["detail"][0]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    detail = refused.json()["errors"][0]
     assert detail["loc"] == ["body", "work_sources", 0, "slug"]
     assert "'demo-core'" in detail["msg"] and source_id in detail["msg"]
 
@@ -328,7 +334,8 @@ def test_an_id_never_resolves_as_a_slug_and_hub_is_never_a_slug(hub: HubHarness)
     assert hub.client.patch("/api/work-sources/demo", json={"slug": "hub"}).status_code == 422
     assert hub.client.post("/api/work-sources", json={**_SOURCE, "slug": "hub"}).status_code == 422
     refused = _apply(hub, {"work_sources": [{**_SOURCE, "slug": "hub", "locator": "acme/hub"}]})
-    assert refused.status_code == 422 and refused.json()["detail"][0]["loc"][-1] == "slug"
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert refused.status_code == 422 and refused.json()["errors"][0]["loc"][-1] == "slug"
 
 
 def test_a_document_entry_states_a_color_or_takes_the_least_used_and_an_off_palette_one_is_refused(
@@ -453,7 +460,8 @@ def test_repository_branches_naming_an_unlinked_repository_or_an_invalid_branch_
     refused = _apply(hub, {"projects": [{**_WEB, "sources": [], "repository_branches": branches}]})
 
     assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"][0]["loc"] == ["body", "projects", 0, "repository_branches"]
+    assert refused.json()["type"] == "urn:blizzard:problem:config-document-invalid"
+    assert refused.json()["errors"][0]["loc"] == ["body", "projects", 0, "repository_branches"]
     assert _changes(hub) == before
 
 

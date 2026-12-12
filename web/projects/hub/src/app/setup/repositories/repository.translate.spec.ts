@@ -259,7 +259,7 @@ describe('REPOSITORY_REFUSALS', () => {
       ['park_timeout_hours', 'parkTimeoutHours'],
     ] as const;
     for (const [loc, key] of entries) {
-      expect(readRefusal({ type: 'urn:blizzard:problem:config-field-invalid', detail: [{ loc: ['body', loc], msg: 'bad' }] }, REPOSITORY_REFUSALS)).toEqual({
+      expect(readRefusal({ type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid configuration.', errors: [{ loc: ['body', loc], msg: 'bad' }] }, REPOSITORY_REFUSALS)).toEqual({
         ok: false,
         fields: { [key]: 'bad' },
         form: null,

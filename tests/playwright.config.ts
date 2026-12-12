@@ -1,5 +1,8 @@
 import * as crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import * as path from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { BLIZZARD_ROOT, RUNNER_VERSION, runDir } from './harness/env';
 import { discoverProfiles, SERVICE_HUB_DIR } from './harness/profiles';
 import { fleetProfileFolders, serviceProjects, uiProfileFolders, uiProjects } from './harness/projects';
 
@@ -8,6 +11,14 @@ export const WORKERS_PER_HUB = 8;
 
 // Minted once, written back into the environment so the config's re-evaluation in every worker reads the same id.
 process.env.BLIZZARD_RUN_ID ??= `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${crypto.randomBytes(3).toString('hex')}`;
+
+// Workers inherit the selected wheel; an explicitly supplied binary directory always wins.
+if (process.env.BLIZZARD_BIN_DIR === undefined && !process.argv.includes('--list')) {
+  const destination = path.join(runDir(), 'current-daemons');
+  process.env.BLIZZARD_VERSION ??= RUNNER_VERSION;
+  execFileSync('bash', [path.join(BLIZZARD_ROOT, 'scripts/provision-playwright-daemons.sh'), destination], { stdio: ['ignore', 'ignore', 'inherit'] });
+  process.env.BLIZZARD_BIN_DIR = path.join(destination, 'venv', 'bin');
+}
 
 const profiles = discoverProfiles();
 

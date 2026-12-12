@@ -343,7 +343,7 @@ def landing_order_conflict_problem(message: str, *, instance: str) -> project_wi
     return project_wire.LandingOrderConflictProblem(
         type=project_wire.LANDING_ORDER_CONFLICT,
         title="Landing order conflict",
-        detail=project_wire.LandingOrderConflictDetail(message=message),
+        detail=message,
         instance=instance,
         status=409,
     )
@@ -353,7 +353,7 @@ def last_tenant_problem(*, instance: str) -> tenant_wire.LastTenantProblem:
     return tenant_wire.LastTenantProblem(
         type=tenant_wire.LAST_TENANT,
         title="Last tenant",
-        detail=tenant_wire.LastTenantDetail(message="the hub's only open tenant cannot be deleted"),
+        detail="the hub's only open tenant cannot be deleted",
         instance=instance,
         status=409,
     )
@@ -365,7 +365,8 @@ def forge_in_use_problem(
     return forge_wire.ForgeInUseProblem(
         type=forge_wire.FORGE_IN_USE,
         title="Forge in use",
-        detail=forge_wire.ForgeInUseDetail(message=message, referrers=referrers),
+        detail=message,
+        referrers=referrers,
         instance=instance,
         status=409,
     )
@@ -377,7 +378,8 @@ def forge_revision_conflict_problem(
     return forge_wire.ForgeRevisionConflictProblem(
         type=forge_wire.FORGE_REVISION_CONFLICT,
         title="Forge revision conflict",
-        detail=forge_wire.ForgeRevisionConflictDetail(message=message, current=current),
+        detail=message,
+        current=current,
         instance=instance,
         status=409,
     )
@@ -389,7 +391,9 @@ def forge_origin_taken_problem(
     return forge_wire.ForgeOriginTakenProblem(
         type=forge_wire.FORGE_ORIGIN_TAKEN,
         title="Forge origin taken",
-        detail=forge_wire.ForgeOriginTakenDetail(message=message, holder=holder, api_base=api_base),
+        detail=message,
+        holder=holder,
+        api_base=api_base,
         instance=instance,
         status=409,
     )
@@ -399,7 +403,8 @@ def forge_slug_taken_problem(message: str, slug: str, *, instance: str) -> forge
     return forge_wire.ForgeSlugTakenProblem(
         type=forge_wire.FORGE_SLUG_TAKEN,
         title="Forge slug taken",
-        detail=forge_wire.ForgeSlugTakenDetail(message=message, slug=slug),
+        detail=message,
+        slug=slug,
         instance=instance,
         status=409,
     )
@@ -489,7 +494,8 @@ def secret_in_use_problem(
     return secret_wire.SecretInUseProblem(
         type=secret_wire.SECRET_IN_USE,
         title="Secret in use",
-        detail=secret_wire.SecretInUseDetail(message=message, referrers=referrers),
+        detail=message,
+        referrers=referrers,
         instance=instance,
         status=409,
     )
@@ -501,7 +507,8 @@ def config_field_invalid_problem(
     return config_wire.ConfigFieldInvalidProblem(
         type=config_wire.CONFIG_FIELD_INVALID,
         title="Configuration field invalid",
-        detail=[ValidationEntry(loc=[where, field], msg=message, type=code)],
+        detail=message,
+        errors=[ValidationEntry(loc=[where, field], msg=message, type=code)],
         instance=instance,
         status=422,
     )
@@ -511,7 +518,8 @@ def unknown_query_work_source_problem(value: str, *, instance: str) -> work_sour
     return work_source_wire.UnknownWorkSourceProblem(
         type=work_source_wire.UNKNOWN_WORK_SOURCE,
         title="Unknown work source",
-        detail=[
+        detail=f"unknown work source {value!r}",
+        errors=[
             work_source_wire.UnknownWorkSourceDetail(
                 loc=["query", "source"], msg=f"unknown work source {value!r}", type="unknown_work_source"
             )
@@ -526,7 +534,8 @@ def unknown_body_project_problem(field: str, value: str, *, instance: str) -> Un
     return UnknownProjectProblem(
         type=UNKNOWN_PROJECT,
         title="Unknown project",
-        detail=[UnknownProjectDetail(loc=["body", field], msg=f"unknown project {value!r}", type="unknown_project")],
+        detail=f"unknown project {value!r}",
+        errors=[UnknownProjectDetail(loc=["body", field], msg=f"unknown project {value!r}", type="unknown_project")],
         instance=instance,
         status=422,
     )

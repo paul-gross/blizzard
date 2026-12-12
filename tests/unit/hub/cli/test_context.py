@@ -41,6 +41,17 @@ def _ctx(bound: Bound | None = None) -> CliContext:
 _CTX = _ctx()
 
 
+def test_project_required_lists_canonical_and_legacy_choices() -> None:
+    projects = [{"project_id": "p1", "slug": "one", "name": "One"}]
+    for body in (
+        {"type": "urn:blizzard:problem:project-required", "detail": "Choose.", "projects": projects},
+        {"detail": {"code": "project_required", "message": "Choose.", "projects": projects}},
+    ):
+        with pytest.raises(click.ClickException, match="p1  one  One"):
+            bound = bind_stubs(get=_get_answering({"/api/x": _FakeResponse(422, body)}, []))
+            _ctx(bound).send("get", "/api/x")
+
+
 class _FakeResponse:
     def __init__(self, status_code: int, payload: object | None = None) -> None:
         self.status_code = status_code

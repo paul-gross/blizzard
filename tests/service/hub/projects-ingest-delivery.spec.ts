@@ -114,8 +114,9 @@ test('test_an_ingest_whose_sources_disagree_is_refused_whole_naming_the_projects
   const refused = await api.post('/api/chunks', { data: { tokens: [`${defaults.name}:${one.number}`, `${secondSource}:${two.number}`] } });
 
   expect(refused.status).toBe(422);
-  expect(refused.body.detail.code).toBe('project_required');
-  expect(refused.body.detail.projects.map((project: { slug: string }) => project.slug).sort()).toEqual(['default', 'second']);
+  expect(refused.headers['content-type']).toContain('application/problem+json');
+  expect(refused.body).toMatchObject({ type: 'urn:blizzard:problem:project-required', status: 422, instance: '/api/chunks' });
+  expect(refused.body.projects.map((project: { slug: string }) => project.slug).sort()).toEqual(['default', 'second']);
   const listed = await api.get('/api/chunks');
   expect(listed.status).toBe(200);
   expect(listed.body.chunks).toEqual([]);

@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
-from http import HTTPStatus
 from typing import Any
 from urllib.parse import urlencode
 
@@ -125,12 +124,7 @@ from blizzard.wire.release import (
 from blizzard.wire.route import (
     ClaimedRepositoryTarget,
     RouteClaim,
-    RouteClaimConflict,
-    RouteClaimDependencyDenial,
-    RouteClaimIncompatibleDenial,
-    RouteClaimPausedDenial,
     RouteClaimResponse,
-    RouteClaimTerminalDenial,
     RouteTokenRekeyResponse,
 )
 from blizzard.wire.runner import (
@@ -149,7 +143,6 @@ from blizzard.wire.runner import (
     RunnerView,
     ServedProjectView,
 )
-from blizzard.wire.tenant import NO_SUCH_TENANT
 from blizzard.wire.transcript_segment import TranscriptSegmentAck, TranscriptSegmentBatch, TranscriptSegmentRecord
 from blizzard.wire.user import CallerTenantsView
 
@@ -182,81 +175,50 @@ _HOST_API = f"{_FLEET_API}/host"
 #: The header an operator call names its tenant in, by id.
 TENANT_HEADER = "X-Blizzard-Tenant"
 
-#: The statuses a host add is refused with, each a reason the caller acts on rather than retries.
-_HOST_ADD_REFUSALS: dict[int, HostAddRefusalReason] = {
-    HTTPStatus.UNAUTHORIZED: HostAddRefusalReason.SIGN_IN_REQUIRED,
-    HTTPStatus.FORBIDDEN: HostAddRefusalReason.FORBIDDEN,
-    HTTPStatus.NOT_FOUND: HostAddRefusalReason.UNSUPPORTED,
-    HTTPStatus.METHOD_NOT_ALLOWED: HostAddRefusalReason.UNSUPPORTED,
-    HTTPStatus.CONFLICT: HostAddRefusalReason.NAME_TAKEN,
-}
-
 type _Refusal = Callable[[str, httpx2.Response], HubClientError | None]
 
 
-#: The statuses a release is refused with: stale or not running, not the holder, and an unknown chunk or route.
-_RELEASE_REFUSALS = frozenset({HTTPStatus.CONFLICT, HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND})
-
-
-type _ClaimOutcome = Callable[[Any], RouteClaimOutcome]
-
-
-def _claim_terminal(body: Any) -> RouteClaimOutcome:
-    return RouteClaimOutcome(denied_terminal=_terminal(RouteClaimTerminalDenial.model_validate(body)))
-
-
-def _claim_dependency(body: Any) -> RouteClaimOutcome:
-    return RouteClaimOutcome(denied_dependency=_dependency(RouteClaimDependencyDenial.model_validate(body)))
-
-
-def _claim_incompatible(body: Any) -> RouteClaimOutcome:
-    return RouteClaimOutcome(denied_incompatible=_incompatible(RouteClaimIncompatibleDenial.model_validate(body)))
-
-
-def _claim_conflict(body: Any) -> RouteClaimOutcome:
-    return RouteClaimOutcome(conflict=_conflict(RouteClaimConflict.model_validate(body)))
-
-
-def _claim_paused(body: Any) -> RouteClaimOutcome:
-    return RouteClaimOutcome(denied_paused=_paused(RouteClaimPausedDenial.model_validate(body)))
-
-
-_CLAIM_REFUSALS: dict[tuple[int, str], _ClaimOutcome] = {
-    (HTTPStatus.CONFLICT, route_wire.CLAIM_TERMINAL): _claim_terminal,
-    (HTTPStatus.CONFLICT, route_wire.CLAIM_NOT_READY): _claim_terminal,
-    (HTTPStatus.CONFLICT, route_wire.CLAIM_DEPENDENCY): _claim_dependency,
-    (HTTPStatus.CONFLICT, route_wire.CLAIM_INCOMPATIBLE): _claim_incompatible,
-    (HTTPStatus.CONFLICT, route_wire.CLAIM_CONFLICT): _claim_conflict,
-    (HTTPStatus.FORBIDDEN, route_wire.CLAIM_PAUSED): _claim_paused,
-    (HTTPStatus.FORBIDDEN, route_wire.CLAIM_RUNNER_RETIRED): _claim_paused,
-    (HTTPStatus.FORBIDDEN, route_wire.CLAIM_RUNNER_UNREGISTERED): _claim_paused,
-    (HTTPStatus.FORBIDDEN, route_wire.CLAIM_RUNNER_VERSION_REFUSED): _claim_paused,
-}
-
-#: A typeless 409 from an older hub, told apart by the field it carries; none of them is a race loss.
-_LEGACY_CLAIM_CONFLICTS: tuple[tuple[str, _ClaimOutcome], ...] = (
-    ("status", _claim_terminal),
-    ("prerequisite_chunk_id", _claim_dependency),
-    ("incompatible_runner_id", _claim_incompatible),
-)
-
-
-def _claim_refusal(status: int, body: dict[str, Any]) -> _ClaimOutcome | None:
-    """The outcome a refused claim decodes to, or ``None`` for an unrecognized problem type."""
-    present, kind = problem.type_of(body)
-    if present:
-        return _CLAIM_REFUSALS.get((status, kind)) if isinstance(kind, str) else None
-    if status == HTTPStatus.FORBIDDEN:
-        return _claim_paused
-    return next((outcome for field, outcome in _LEGACY_CLAIM_CONFLICTS if field in body), _claim_conflict)
+def _claim_refusal(body: dict[str, Any], chunk_id: str) -> RouteClaimOutcome | None:
+    """Decode only a recognized, canonical problem, never infer a refusal from its fields."""
+    claim_models = {
+        route_wire.CLAIM_TERMINAL: route_wire.RouteClaimTerminalProblem,
+        route_wire.CLAIM_NOT_READY: route_wire.RouteClaimNotReadyProblem,
+        route_wire.CLAIM_DEPENDENCY: route_wire.RouteClaimDependencyProblem,
+        route_wire.CLAIM_INCOMPATIBLE: route_wire.RouteClaimIncompatibleProblem,
+        route_wire.CLAIM_CONFLICT: route_wire.RouteClaimConflictProblem,
+        route_wire.CLAIM_PAUSED: route_wire.RouteClaimPausedProblem,
+        route_wire.CLAIM_RUNNER_RETIRED: route_wire.ClaimRunnerRetiredProblem,
+        route_wire.CLAIM_RUNNER_UNREGISTERED: route_wire.ClaimRunnerUnregisteredProblem,
+        route_wire.CLAIM_RUNNER_VERSION_REFUSED: route_wire.ClaimRunnerVersionRefusedProblem,
+    }
+    _, kind = problem.type_of(body)
+    model = claim_models.get(kind) if isinstance(kind, str) else None
+    if model is None:
+        return None
+    wire = model.model_validate(body)
+    if isinstance(wire, (route_wire.RouteClaimTerminalProblem, route_wire.RouteClaimNotReadyProblem)):
+        return RouteClaimOutcome(
+            denied_terminal=TerminalDenial(chunk_id=chunk_id, status=wire.chunk_status, detail=wire.detail)
+        )
+    if isinstance(wire, route_wire.RouteClaimDependencyProblem):
+        return RouteClaimOutcome(
+            denied_dependency=DependencyDenial(chunk_id=chunk_id, prerequisite_chunk_id=None, detail=wire.detail)
+        )
+    if isinstance(wire, route_wire.RouteClaimIncompatibleProblem):
+        return RouteClaimOutcome(
+            denied_incompatible=IncompatibleDenial(
+                chunk_id=chunk_id, incompatible_runner_id=None, detail=wire.detail, reason=wire.reason
+            )
+        )
+    if isinstance(wire, route_wire.RouteClaimConflictProblem):
+        return RouteClaimOutcome(conflict=ClaimConflict(chunk_id=chunk_id, held_by_runner_id=None, detail=wire.detail))
+    return RouteClaimOutcome(denied_paused=PausedDenial(chunk_id=chunk_id, runner_id=None, detail=wire.detail))
 
 
 def _retire_held(operation: str, resp: httpx2.Response) -> HubClientError | None:
     """A retire under the host refused with a runner retirement conflict (409)."""
-    if resp.status_code != HTTPStatus.CONFLICT:
-        return None
     present, kind = _problem_type(resp)
-    if present and kind not in (
+    if not present or kind not in (
         runner_wire.RUNNER_HOLDS_ROUTES,
         runner_wire.RUNNER_LIFECYCLE_CONFLICT,
         runner_wire.RUNNER_RETIRE_INTERRUPTED,
@@ -266,25 +228,12 @@ def _retire_held(operation: str, resp: httpx2.Response) -> HubClientError | None
 
 
 def _no_such_project(operation: str, resp: httpx2.Response) -> HubClientError | None:
-    """An add under the host refused for a named project the tenant does not hold (422 with the hub's text)."""
-    if resp.status_code != HTTPStatus.UNPROCESSABLE_ENTITY or not _text_detail(resp):
-        return None
+    """An add under the host refused for a project the tenant does not hold."""
     if not _type_matches(resp, runner_wire.UNKNOWN_SERVED_PROJECT):
         return None
     return RunnerAddRefused(
         f"{operation} -> {resp.status_code}", reason=RunnerAddRefusalReason.NO_SUCH_PROJECT, detail=_detail(resp)
     )
-
-
-#: The statuses a call under the host's own token is refused with, typed for the caller to branch on.
-_HOST_REFUSALS: dict[int, HostRefusalReason] = {
-    HTTPStatus.UNAUTHORIZED: HostRefusalReason.CREDENTIAL_REFUSED,
-    HTTPStatus.FORBIDDEN: HostRefusalReason.RETIRED,
-    HTTPStatus.NOT_FOUND: HostRefusalReason.NOT_FOUND,
-}
-
-#: The ``detail.code`` of the hub's ``409`` when the caller may enter several tenants and named none.
-_TENANT_REQUIRED = "tenant_required"
 
 
 class HeldTokenAuth(httpx2.Auth):
@@ -344,17 +293,20 @@ class HttpHubClient:
             resp = self._client.post(f"{_FLEET_API}/routes", json=body)
         except httpx2.HTTPError as exc:
             raise self._wrap(exc, "POST /fleet/routes") from exc
-        if resp.status_code in (HTTPStatus.CONFLICT, HTTPStatus.FORBIDDEN):
-            try:
-                refusal = as_table(resp.json())
-            except ValueError:
-                refusal = None
-            outcome = _claim_refusal(resp.status_code, refusal) if refusal is not None else None
-            if outcome is not None:
+        if resp.is_server_error:
+            self._raise_for_status(resp, "POST /fleet/routes")
+        if not resp.is_success:
+            refusal = as_table(_payload(resp))
+            if refusal is not None:
                 try:
-                    return outcome(refusal)
+                    outcome = _claim_refusal(refusal, claim.chunk_id)
                 except ValidationError as exc:
+                    _log.error(
+                        "hub call failed", operation="POST /fleet/routes", status=resp.status_code, body=resp.text[:500]
+                    )
                     raise HubClientError(f"POST /fleet/routes -> {resp.status_code}: malformed refusal") from exc
+                if outcome is not None:
+                    return outcome
         self._raise_for_status(resp, "POST /fleet/routes")
         return RouteClaimOutcome(claimed=_claimed(RouteClaimResponse.model_validate(resp.json())))
 
@@ -531,7 +483,7 @@ class HttpHubClient:
             resp = self._client.get(f"{_FLEET_API}/identity")
         except httpx2.HTTPError as exc:
             raise self._wrap(exc, operation) from exc
-        if resp.status_code == HTTPStatus.UNAUTHORIZED:
+        if not resp.is_success:
             refusal = _identity_refusal(resp)
             if refusal is not None:
                 _log.info("hub call refused", operation=operation, status=resp.status_code, reason=str(refusal.reason))
@@ -565,7 +517,7 @@ class HttpHubClient:
         except httpx2.HTTPError as exc:
             raise self._wrap(exc, f"GET {path}") from exc
         present, kind = _problem_type(resp)
-        if resp.status_code == HTTPStatus.NOT_FOUND and present and kind == chunk_wire.CHUNK_NOT_FOUND:
+        if not resp.is_success and present and kind == chunk_wire.CHUNK_NOT_FOUND:
             return True
         self._raise_for_status(resp, f"GET {path}")
         return False
@@ -634,12 +586,14 @@ class HttpHubClient:
             raise self._wrap(exc, f"POST {path}") from exc
         # Every refusal leaves the route held; which one it was is the hub's to log, not the runner's to act on.
         present, kind = _problem_type(resp)
-        release_types: dict[int, tuple[str, ...]] = {
-            HTTPStatus.CONFLICT: (release_wire.RELEASE_REFUSAL,),
-            HTTPStatus.FORBIDDEN: (route_wire.ROUTE_NOT_HELD, runner_wire.RUNNER_RETIRED),
-            HTTPStatus.NOT_FOUND: (chunk_wire.CHUNK_NOT_FOUND, route_wire.ROUTE_NOT_FOUND),
-        }
-        if resp.status_code in _RELEASE_REFUSALS and (not present or kind in release_types[resp.status_code]):
+        release_types = (
+            release_wire.RELEASE_REFUSAL,
+            route_wire.ROUTE_NOT_HELD,
+            runner_wire.RUNNER_RETIRED,
+            chunk_wire.CHUNK_NOT_FOUND,
+            route_wire.ROUTE_NOT_FOUND,
+        )
+        if not resp.is_success and present and kind in release_types:
             _log.info("hub refused release", chunk_id=chunk_id, status=resp.status_code, detail=_detail(resp))
             return False
         self._raise_for_status(resp, f"POST {path}")
@@ -702,17 +656,13 @@ class HttpHubClient:
         present, kind = _problem_type(resp)
         if (
             not_found_as is not None
-            and resp.status_code == HTTPStatus.NOT_FOUND
-            and (not present or (not_found_as is ChunkNotFoundError and kind == chunk_wire.CHUNK_NOT_FOUND))
+            and present
+            and not_found_as is ChunkNotFoundError
+            and kind == chunk_wire.CHUNK_NOT_FOUND
         ):
             _log.info("hub call refused", operation=operation, status=resp.status_code)
             raise not_found_as(message)
-        ended_by_status: dict[int, str | None] = {
-            HTTPStatus.CONFLICT: ended_conflict,
-            HTTPStatus.NOT_FOUND: ended_not_found,
-        }
-        ended = ended_by_status.get(resp.status_code)
-        if ended is not None and (not present or kind == ended):
+        if present and kind in (ended_conflict, ended_not_found) and kind is not None:
             _log.info("hub call refused", operation=operation, status=resp.status_code)
             raise ChunkEndedError(message, detail=_detail(resp))
         _log.error("hub call failed", operation=operation, status=resp.status_code, body=resp.text[:500])
@@ -780,31 +730,22 @@ class HttpHubRunnerAdmin:
 
 
 def _host_add_refusal(resp: httpx2.Response) -> HostAddRefusalReason | None:
-    """The reason a host add's answer refuses it, or ``None`` when it is no refusal the caller acts on.
-    A legacy ``404`` carrying the hub's tenant text is the tenant refusal, and a ``409`` carrying the
-    tenant-required code is that one; any other ``404`` is a hub that predates hosts, and any other
-    ``409`` a name a live host holds."""
-    present, kind = _problem_type(resp)
-    if present:
-        reasons: dict[tuple[int, str], HostAddRefusalReason] = {
-            (HTTPStatus.NOT_FOUND, tenant_wire.TENANT_NOT_FOUND): HostAddRefusalReason.NO_SUCH_TENANT,
-            (HTTPStatus.CONFLICT, tenant_wire.TENANT_REQUIRED): HostAddRefusalReason.TENANT_REQUIRED,
-            (HTTPStatus.CONFLICT, host_wire.HOST_NAME_TAKEN): HostAddRefusalReason.NAME_TAKEN,
-            (HTTPStatus.CONFLICT, runner_wire.RUNNER_ALREADY_HOSTED): HostAddRefusalReason.NAME_TAKEN,
-            (HTTPStatus.CONFLICT, runner_wire.RUNNER_RETIRED): HostAddRefusalReason.NAME_TAKEN,
-            (HTTPStatus.CONFLICT, runner_wire.RUNNER_LIFECYCLE_CONFLICT): HostAddRefusalReason.NAME_TAKEN,
-            (HTTPStatus.UNAUTHORIZED, auth_wire.AUTHENTICATION_REQUIRED): HostAddRefusalReason.SIGN_IN_REQUIRED,
-            (HTTPStatus.FORBIDDEN, auth_wire.PERMISSION_REQUIRED): HostAddRefusalReason.FORBIDDEN,
-            (HTTPStatus.FORBIDDEN, auth_wire.MACHINE_CREDENTIAL_FORBIDDEN): HostAddRefusalReason.FORBIDDEN,
-            (HTTPStatus.FORBIDDEN, auth_wire.RUNNER_CREDENTIAL_FORBIDDEN): HostAddRefusalReason.FORBIDDEN,
-            (HTTPStatus.NOT_FOUND, runner_wire.RUNNER_NOT_FOUND): HostAddRefusalReason.RUNNER_NOT_FOUND,
-        }
-        return reasons.get((resp.status_code, kind)) if isinstance(kind, str) else None
-    if resp.status_code == HTTPStatus.NOT_FOUND and _detail(resp) == NO_SUCH_TENANT:
-        return HostAddRefusalReason.NO_SUCH_TENANT
-    if resp.status_code == HTTPStatus.CONFLICT and _refusal_code(resp) == _TENANT_REQUIRED:
-        return HostAddRefusalReason.TENANT_REQUIRED
-    return _HOST_ADD_REFUSALS.get(resp.status_code)
+    """The reason named by a recognized host-add problem type."""
+    _, kind = _problem_type(resp)
+    reasons = {
+        tenant_wire.TENANT_NOT_FOUND: HostAddRefusalReason.NO_SUCH_TENANT,
+        tenant_wire.TENANT_REQUIRED: HostAddRefusalReason.TENANT_REQUIRED,
+        host_wire.HOST_NAME_TAKEN: HostAddRefusalReason.NAME_TAKEN,
+        runner_wire.RUNNER_ALREADY_HOSTED: HostAddRefusalReason.NAME_TAKEN,
+        runner_wire.RUNNER_RETIRED: HostAddRefusalReason.NAME_TAKEN,
+        runner_wire.RUNNER_LIFECYCLE_CONFLICT: HostAddRefusalReason.NAME_TAKEN,
+        auth_wire.AUTHENTICATION_REQUIRED: HostAddRefusalReason.SIGN_IN_REQUIRED,
+        auth_wire.PERMISSION_REQUIRED: HostAddRefusalReason.FORBIDDEN,
+        auth_wire.MACHINE_CREDENTIAL_FORBIDDEN: HostAddRefusalReason.FORBIDDEN,
+        auth_wire.RUNNER_CREDENTIAL_FORBIDDEN: HostAddRefusalReason.FORBIDDEN,
+        runner_wire.RUNNER_NOT_FOUND: HostAddRefusalReason.RUNNER_NOT_FOUND,
+    }
+    return reasons.get(kind) if isinstance(kind, str) else None
 
 
 class HttpHostHubClient:
@@ -888,15 +829,14 @@ class HttpHostHubClient:
             raise HubClientError(f"{operation} failed: {exc}") from exc
         if resp.is_success:
             return resp
-        present, kind = _problem_type(resp)
-        host_types: dict[int, tuple[str, ...]] = {
-            HTTPStatus.UNAUTHORIZED: tuple(auth_wire.AUTHENTICATION_TYPES),
-            HTTPStatus.FORBIDDEN: (host_wire.HOST_RETIRED,),
-            HTTPStatus.NOT_FOUND: (runner_wire.RUNNER_NOT_FOUND, tenant_wire.TENANT_NOT_FOUND),
+        _, kind = _problem_type(resp)
+        host_types = {
+            **dict.fromkeys(auth_wire.AUTHENTICATION_TYPES, HostRefusalReason.CREDENTIAL_REFUSED),
+            host_wire.HOST_RETIRED: HostRefusalReason.RETIRED,
+            runner_wire.RUNNER_NOT_FOUND: HostRefusalReason.NOT_FOUND,
+            tenant_wire.TENANT_NOT_FOUND: HostRefusalReason.NOT_FOUND,
         }
-        reason = _HOST_REFUSALS.get(resp.status_code)
-        if present and (reason is None or kind not in host_types[resp.status_code]):
-            reason = None
+        reason = host_types.get(kind) if isinstance(kind, str) else None
         if reason is not None:
             _log.info("hub call refused", operation=operation, status=resp.status_code, reason=reason)
             return HostRefused(reason=reason, status=resp.status_code, detail=_detail(resp))
@@ -949,17 +889,6 @@ def _host_record(wire: HostRecordResponse) -> HostRecord:
     )
 
 
-def _refusal_code(resp: httpx2.Response) -> str | None:
-    """The ``detail.code`` of a structured FastAPI refusal, or ``None`` when it carries none."""
-    try:
-        body = as_table(resp.json())
-    except ValueError:
-        return None
-    detail = as_table(body.get("detail")) if body is not None else None
-    code = detail.get("code") if detail is not None else None
-    return code if isinstance(code, str) else None
-
-
 def _payload(resp: httpx2.Response) -> object:
     try:
         return resp.json()
@@ -972,7 +901,7 @@ def _problem_type(resp: httpx2.Response) -> tuple[bool, object]:
 
 
 def _type_matches(resp: httpx2.Response, kind: str) -> bool:
-    return problem.admits(_payload(resp), (kind,))
+    return _problem_type(resp) == (True, kind)
 
 
 _hub_client_conforms: type[IHubClient] = HttpHubClient
@@ -1018,8 +947,6 @@ def _malformed(operation: str, exc: ValueError) -> HubClientError:
 
 def _version_refusal(resp: httpx2.Response) -> VersionRefusal | None:
     """The window's refusal a ``409`` carries, or ``None`` for any other answer."""
-    if resp.status_code != HTTPStatus.CONFLICT:
-        return None
     if not _type_matches(resp, runner_wire.RUNNER_VERSION):
         return None
     try:
@@ -1050,15 +977,6 @@ def _detail(resp: httpx2.Response) -> str:
     return str(detail) if detail is not None else resp.text[:200]
 
 
-def _text_detail(resp: httpx2.Response) -> bool:
-    """Whether a refusal's ``detail`` is the hub's own text, as opposed to a list of field errors."""
-    try:
-        body = as_table(resp.json())
-    except ValueError:
-        return False
-    return body is not None and isinstance(body.get("detail"), str)
-
-
 def _claimed(wire: RouteClaimResponse) -> ClaimedRoute:
     return ClaimedRoute(
         chunk_id=wire.chunk_id,
@@ -1070,35 +988,8 @@ def _claimed(wire: RouteClaimResponse) -> ClaimedRoute:
     )
 
 
-def _conflict(wire: RouteClaimConflict) -> ClaimConflict:
-    return ClaimConflict(chunk_id=wire.chunk_id, held_by_runner_id=wire.held_by_runner_id, detail=wire.detail)
-
-
-def _terminal(wire: RouteClaimTerminalDenial) -> TerminalDenial:
-    return TerminalDenial(chunk_id=wire.chunk_id, status=wire.status, detail=wire.detail)
-
-
-def _dependency(wire: RouteClaimDependencyDenial) -> DependencyDenial:
-    return DependencyDenial(
-        chunk_id=wire.chunk_id, prerequisite_chunk_id=wire.prerequisite_chunk_id, detail=wire.detail
-    )
-
-
-def _incompatible(wire: RouteClaimIncompatibleDenial) -> IncompatibleDenial:
-    return IncompatibleDenial(
-        chunk_id=wire.chunk_id,
-        incompatible_runner_id=wire.incompatible_runner_id,
-        detail=wire.detail,
-        reason=wire.reason,
-    )
-
-
 def _served(wire: ServedProjectView) -> ServedProject:
     return ServedProject(entry=wire.entry, project_id=wire.project_id, slug=wire.slug, name=wire.name, color=wire.color)
-
-
-def _paused(wire: RouteClaimPausedDenial) -> PausedDenial:
-    return PausedDenial(chunk_id=wire.chunk_id, runner_id=wire.runner_id, detail=wire.detail)
 
 
 def _capability(capability: HarnessCapability) -> RunnerCapability:

@@ -20,6 +20,16 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def scan_test_tree(root: Path, pattern: str) -> list[Path]:
+    """Scan the test tree, excluding its runtime output directory."""
+    paths: list[Path] = []
+    for directory, dirs, files in root.walk():
+        if directory == root and ".run" in dirs:
+            dirs.remove(".run")
+        paths.extend(directory / name for name in files if Path(name).match(pattern))
+    return sorted(paths)
+
+
 def audited_roots() -> tuple[Path, ...]:
     """The test code the repo-read guard audits: ``tests/`` and the store-migration tests beside the shipped revisions."""
     root = repo_root()

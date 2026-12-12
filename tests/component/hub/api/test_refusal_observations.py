@@ -326,14 +326,15 @@ def test_claim_409_variants_are_all_observed(tmp_path: Path) -> None:
 
     not_ready = claim("r1")
     assert not_ready.status_code == 409
-    assert not_ready.json()["status"] == "not_ready"
+    assert not_ready.json()["status"] == 409
+    assert not_ready.json()["chunk_status"] == "not_ready"
     observe(not_ready, RouteClaimNotReadyProblem)
     assert hub.client.post(f"/api/chunks/{chunk}/promote").status_code == 202
     assert claim("r1").status_code == 201
     conflict = claim("r2")
     assert conflict.status_code == 409
-    assert "status" not in conflict.json()
-    assert conflict.json()["held_by_runner_id"] == "r1"
+    assert conflict.json()["status"] == 409
+    assert conflict.json()["detail"] == "chunk already claimed"
     observe(conflict, RouteClaimConflictProblem)
 
     incompatible_chunk = ingest(hub, [{"source": "default", "ref": "incompatible"}])
@@ -344,7 +345,8 @@ def test_claim_409_variants_are_all_observed(tmp_path: Path) -> None:
     terminal_chunk = ingest(hub, [{"source": "default", "ref": "terminal"}])
     assert hub.client.post(f"/api/chunks/{terminal_chunk}/stop", json={"by": "operator"}).status_code == 202
     terminal = claim("r1", terminal_chunk)
-    assert terminal.json()["status"] == "stopped"
+    assert terminal.json()["status"] == 409
+    assert terminal.json()["chunk_status"] == "stopped"
     observe(terminal, RouteClaimTerminalProblem)
 
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
@@ -353,7 +355,7 @@ def test_claim_409_variants_are_all_observed(tmp_path: Path) -> None:
     assert dependent is not None
     hub.default_adapter(DependencyService).declare(dependent, PrerequisiteScope(prerequisite_id), by="user:alice")
     dependency = claim("r1", dependent_id)
-    assert dependency.json()["prerequisite_chunk_id"] == prerequisite_id
+    assert dependency.json()["detail"] == "chunk depends on an unmet prerequisite"
     observe(dependency, RouteClaimDependencyProblem)
 
     assert hub.app is not None
@@ -372,8 +374,9 @@ def test_claim_paused_and_unregistered_variants_match_openapi(tmp_path: Path) ->
             path, json={"chunk_id": chunk, "runner_id": runner, "workspace_id": "w1", "environment_ids": []}
         )
         assert response.status_code == 403, response.text
-        assert response.json()["chunk_id"] == chunk
-        assert response.json()["runner_id"] == runner
+        assert response.json()["status"] == 403
+        assert response.json()["instance"] == path
+        assert response.json()["detail"]
         _assert_declared(hub, response, "post", path, model)
     assert hub.client.get(f"/api/chunks/{chunk}").json()["status"] == "ready"
 

@@ -12,7 +12,7 @@ from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.cadence import CadenceDocument
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails, ValidationEntry
+from blizzard.wire.problem import ProblemDetails, ValidationEntry
 from blizzard.wire.routine import RoutineDocument
 from blizzard.wire.scope import ScopeDocument
 from blizzard.wire.urgency import UrgencyIconDocument
@@ -250,12 +250,10 @@ class ConfigDocumentError(BaseModel):
     type: str
 
 
-class ConfigDocumentInvalidProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:config-document-invalid"], list[ConfigDocumentError]]
-):
-    """A configuration document, or the version a read names, the hub refuses; ``detail`` locates every error."""
+class ConfigDocumentInvalidProblem(ProblemDetails[Literal["urn:blizzard:problem:config-document-invalid"]]):
+    """A configuration document, or the version a read names, the hub refuses."""
 
-    status: int | None = None
+    errors: list[ConfigDocumentError]
 
 
 CONFIG_APPLY_CONFLICT: Final = "urn:blizzard:problem:config-apply-conflict"
@@ -277,12 +275,10 @@ class ConfigSchemaNotFoundProblem(ProblemDetails[Literal["urn:blizzard:problem:c
     """No document schema exists for the named record kind."""
 
 
-class ConfigFieldInvalidProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:config-field-invalid"], list[ValidationEntry]]
-):
-    """A configured record's field cannot mean anything; ``detail`` locates it in the body."""
+class ConfigFieldInvalidProblem(ProblemDetails[Literal["urn:blizzard:problem:config-field-invalid"]]):
+    """A configured record's field cannot mean anything."""
 
-    status: int | None = None
+    errors: list[ValidationEntry]
 
 
 CONFIG_PROBLEM_TYPES: frozenset[str] = frozenset(

@@ -8,25 +8,6 @@ test.use({ isolation: 'fresh-tenant' });
 /** Satisfies a chunk with no declared harness preference, via its `default` binding. */
 const CAPABILITIES = [{ harness_id: 'claude', default: true }];
 
-/**
- * The incompatible-denial 409 body as a runner built before projects reads it, restated field for field rather than
- * taken from the generated wire types, which follow the live model: a change to the live model cannot hide a break in
- * what an older runner parses.
- */
-interface PreSliceIncompatibleDenial {
-  chunk_id: string;
-  incompatible_runner_id: string;
-  detail: string;
-}
-
-/** Which outcome a runner built before projects reads a claim's 409 body as: its discriminators, in its order. */
-function preSliceReading(body: Record<string, unknown>): string {
-  if ('status' in body) return 'terminal';
-  if ('prerequisite_chunk_id' in body) return 'dependency';
-  if ('incompatible_runner_id' in body) return 'incompatible';
-  return 'conflict';
-}
-
 interface ServedView {
   entry: string;
   project_id: string | null;
@@ -105,7 +86,7 @@ test('test_adding_a_runner_naming_no_projects_serves_nothing_on_a_two_project_te
   expect(registered.body.projects).toEqual([]);
 });
 
-test('test_claiming_an_unserved_projects_chunk_is_a_project_denial_an_older_runner_reads_as_incompatible', async ({
+test('test_claiming_an_unserved_projects_chunk_is_a_project_denial', async ({
   api,
   fleet,
   issue,
@@ -126,12 +107,10 @@ test('test_claiming_an_unserved_projects_chunk_is_a_project_denial_an_older_runn
 
   expect(claim.status).toBe(409);
   const body = claim.body as Record<string, unknown>;
-  expect([body.chunk_id, body.incompatible_runner_id, body.reason]).toEqual([chunk.chunk_id, runner.runnerId, 'project']);
+  expect(claim.headers['content-type']).toContain('application/problem+json');
+  expect(body).toMatchObject({ type: 'urn:blizzard:problem:claim-incompatible', status: 409, instance: '/api/fleet/routes', reason: 'project' });
+  expect(body.chunk_id).toBeUndefined();
+  expect(body.incompatible_runner_id).toBeUndefined();
   expect(body.detail).toContain('default');
-  expect(preSliceReading(body)).toBe('incompatible');
-  const denial = body as unknown as PreSliceIncompatibleDenial;
-  expect(typeof denial.chunk_id).toBe('string');
-  expect(typeof denial.incompatible_runner_id).toBe('string');
-  expect(typeof denial.detail).toBe('string');
   expect((await api.get(`/api/chunks/${chunk.chunk_id}`)).body.route).toBeNull();
 });

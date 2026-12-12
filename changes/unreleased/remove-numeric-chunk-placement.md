@@ -5,6 +5,8 @@ breaking: true
 breaks:
   - blizzard hub queue move CHUNK_ID POSITION
   - blizzard hub backlog move CHUNK_ID POSITION
+  - "hub queue move <argument 2>"
+  - "hub backlog move <argument 2>"
 retires: relative-chunk-placement-position-deprecated
 upgrade-guide: numeric-placement-removed-from-queue-and-backlog-moves
 ---

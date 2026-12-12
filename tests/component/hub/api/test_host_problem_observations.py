@@ -66,10 +66,7 @@ def test_host_add_lifecycle_refusals_match_openapi(tmp_path: Path, monkeypatch: 
     second = hub.add_tenant("second")
     response = hub.client.post("/api/hosts", json={"name": "ambiguous"})
     _observe(hub, response, TenantRequiredProblem)
-    assert response.json()["detail"] == {
-        "code": "tenant_required",
-        "message": "name the tenant to act in with X-Blizzard-Tenant",
-    }
+    assert response.json()["detail"] == "name the tenant to act in with X-Blizzard-Tenant"
     observed.add(TenantRequiredProblem)
     assert (
         unobserved_variants(hub.app.openapi(), "post", "/api/hosts", 409, "application/problem+json", observed) == set()

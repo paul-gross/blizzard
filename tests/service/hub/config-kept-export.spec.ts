@@ -16,13 +16,14 @@ test('test_a_kept_version_2_export_is_refused_naming_version_3_and_writes_nothin
   }
   const before = await api.get<Wire.ConfigChangesPage>('/api/config/changes');
 
-  const applied = await api.post<{ type: string; detail: { loc: (string | number)[]; msg: string; type: string }[] }>(
+  const applied = await api.post<{ type: string; errors: { loc: (string | number)[]; msg: string; type: string }[] }>(
     '/api/config/apply',
     { data: kept },
   );
 
   expect(applied.status, JSON.stringify(applied.body)).toBe(422);
-  expect(applied.body.detail).toEqual([
+  expect(applied.body.type).toBe('urn:blizzard:problem:config-document-invalid');
+  expect(applied.body.errors).toEqual([
     expect.objectContaining({ loc: ['body', 'version'], type: 'config_version_retired', msg: expect.stringContaining('version 3') }),
   ]);
   expect((await api.get<Wire.ConfigChangesPage>('/api/config/changes')).body.total).toBe(before.body.total);

@@ -484,7 +484,9 @@ def project_required(projects: list[dict[str, str]]) -> click.ClickException:
 def _projects_of(reading: ProblemReading) -> list[dict[str, str]]:
     """The ``projects`` rows of a ``project-required`` refusal that carry an id, a slug and a name."""
     detail = reading.detail
-    rows = cast(dict[str, object], detail).get("projects") if isinstance(detail, dict) else None
+    rows = reading.members.get("projects")
+    if rows is None and isinstance(detail, dict):
+        rows = cast(dict[str, object], detail).get("projects")
     if not isinstance(rows, list):
         return []
     keys = ("project_id", "slug", "name")

@@ -1,6 +1,6 @@
 import { expect, stepUntil, test, type Wire } from '../harness/fixtures';
 
-test.use({ isolation: 'fresh-tenant' });
+test.use({ isolation: 'fresh-tenant', trace: 'retain-on-failure' });
 
 test('tracks shows real chunk graph progress while switching layouts', async ({ api, issue, repository, runnerHosts, page, wideViewport, clock }) => {
   test.setTimeout(240_000);

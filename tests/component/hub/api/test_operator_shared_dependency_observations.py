@@ -152,7 +152,7 @@ def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:
         409,
         TenantRequiredProblem,
         lambda client, method, path: client.request(method, _url(path), json={}),
-        {"code": "tenant_required", "message": "name the tenant to act in with X-Blizzard-Tenant"},
+        "name the tenant to act in with X-Blizzard-Tenant",
     )
     assert unknown + mismatched + required == []
 

@@ -61,7 +61,6 @@ def test_every_alias_is_refused_on_a_tenant_holding_two_projects(hub: HubHarness
     for method, path, body in _calls(graph_name):
         response = hub.client.request(method, path, json=body)
         assert response.status_code == 422, (method, path, response.text)
-        detail = response.json()["detail"]
-        assert detail["code"] == "project_required", (method, path)
-        assert sorted(p["slug"] for p in detail["projects"]) == ["default", "widgets"]
+        assert response.json()["type"] == "urn:blizzard:problem:project-required", (method, path)
+        assert sorted(p["slug"] for p in response.json()["projects"]) == ["default", "widgets"]
     assert widgets["slug"] == "widgets"

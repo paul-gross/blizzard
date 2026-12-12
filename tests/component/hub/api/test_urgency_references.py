@@ -67,7 +67,11 @@ def _cadence(hub: HubHarness, *chores: dict[str, Any]) -> httpx2.Response:
 
 def _refused(response: httpx2.Response) -> tuple[list[Any], str]:
     assert response.status_code == 422, response.text
-    entry = response.json()["detail"][0]
+    assert response.json()["type"] in {
+        "urn:blizzard:problem:config-field-invalid",
+        "urn:blizzard:problem:config-document-invalid",
+    }
+    entry = response.json()["errors"][0]
     return entry["loc"], entry["type"]
 
 

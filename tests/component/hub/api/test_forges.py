@@ -48,8 +48,8 @@ def test_create_list_detail_rename_and_revision(hub: HubHarness) -> None:
     assert hub.client.get("/api/forges/ghe").json()["slug"] == "new-ghe"
     stale = hub.client.patch("/api/forges/ghe", json={}, headers={"If-Match": "1"})
     assert stale.status_code == 409
-    assert stale.json()["detail"]["code"] == "revision_conflict"
-    assert stale.json()["detail"]["current"] == 2
+    assert stale.json()["type"] == "urn:blizzard:problem:forge-revision-conflict"
+    assert stale.json()["current"] == 2
     assert hub.client.patch("/api/forges/ghe", json={}).json()["revision"] == 2
     assert hub.client.get("/api/forges/unknown").status_code == 404
     assert hub.client.patch("/api/forges/ghe", json={"web_base": None}).json()["web_origin"] == "https://ghe.example"
@@ -60,17 +60,17 @@ def test_coded_fields_collisions_and_retirement_refs(hub: HubHarness) -> None:
     assert (
         hub.client.post(
             "/api/forges", json={"slug": "ghe", "kind": "github", "api_base": "https://other.example"}
-        ).json()["detail"]["code"]
-        == "forge_slug_taken"
+        ).json()["type"]
+        == "urn:blizzard:problem:forge-slug-taken"
     )
     assert (
         hub.client.post(
             "/api/forges", json={"slug": "other", "kind": "github", "api_base": "https://ghe.example/api/v3/"}
-        ).json()["detail"]["code"]
-        == "forge_origin_taken"
+        ).json()["type"]
+        == "urn:blizzard:problem:forge-origin-taken"
     )
     refused = hub.client.patch("/api/forges/ghe", json={"api_base": None})
-    assert (refused.status_code, refused.json()["detail"][0]["loc"]) == (422, ["body", "api_base"])
+    assert (refused.status_code, refused.json()["errors"][0]["loc"]) == (422, ["body", "api_base"])
     repository = hub.client.post(
         "/api/repositories",
         json={
@@ -100,8 +100,8 @@ def test_coded_fields_collisions_and_retirement_refs(hub: HubHarness) -> None:
     ]
     conflict = hub.client.post("/api/forges/ghe/retire")
     assert conflict.status_code == 409
-    assert conflict.json()["detail"]["code"] == "forge_in_use"
-    referrers = conflict.json()["detail"]["referrers"]
+    assert conflict.json()["type"] == "urn:blizzard:problem:forge-in-use"
+    referrers = conflict.json()["referrers"]
     assert [ref["kind"] for ref in referrers[:1]] == ["credential"]
     assert referrers[1:] == detail["repositories"] + detail["work_sources"]
     assert hub.client.post("/api/repositories/demo/retire").status_code == 200
@@ -249,5 +249,5 @@ def test_a_null_forge_is_422_on_forge_and_changes_nothing(hub: HubHarness) -> No
         refused = hub.client.patch(url, json={"forge": None})
 
         assert refused.status_code == 422, refused.text
-        assert [(d["loc"], d["msg"]) for d in refused.json()["detail"]] == [(["body", "forge"], "must not be null")]
+        assert [(d["loc"], d["msg"]) for d in refused.json()["errors"]] == [(["body", "forge"], "must not be null")]
         assert hub.client.get(url).json() == held

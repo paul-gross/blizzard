@@ -54,8 +54,8 @@ def test_an_ingest_its_sources_leave_open_answers_project_required_naming_the_ca
     status, body = ingest_project(hub, *tokens)
 
     assert status == 422
-    assert body["detail"]["code"] == "project_required"
-    assert sorted(p["slug"] for p in body["detail"]["projects"]) == ["default", "second"]
+    assert body["type"] == "urn:blizzard:problem:project-required"
+    assert sorted(p["slug"] for p in body["projects"]) == ["default", "second"]
     assert hub.client.get("/api/chunks").json()["chunks"] == []  # rejected whole
 
 
@@ -151,8 +151,9 @@ def test_an_unknown_project_answers_422_before_any_token_resolves(tmp_path: Path
     status, body = ingest_project(hub, "nobody:1", project="nowhere")
 
     assert status == 422
-    assert body["detail"][0]["type"] == "unknown_project"
-    assert body["detail"][0]["loc"] == ["body", "project"]
+    assert body["type"] == "urn:blizzard:problem:unknown-project"
+    assert body["errors"][0]["type"] == "unknown_project"
+    assert body["errors"][0]["loc"] == ["body", "project"]
 
 
 def test_ingest_never_links_a_source(tmp_path: Path) -> None:

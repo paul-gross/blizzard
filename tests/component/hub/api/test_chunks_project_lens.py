@@ -110,7 +110,7 @@ def test_an_unknown_project_answers_422_naming_the_query_parameter(tmp_path: Pat
     resp = hub.client.get(path, params=params)
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"] == ["query", "project"]
+    assert resp.json() == {"detail": "unknown project 'nowhere'"}
 
 
 def test_chunk_counts_count_one_projects_chunks_and_the_whole_tenant_without_a_project(tmp_path: Path) -> None:

@@ -12,7 +12,7 @@ import ast
 import re
 from pathlib import Path
 
-from tests.support.repo_files import repo_root
+from tests.support.repo_files import repo_root, scan_test_tree
 
 _TESTS_DIR = repo_root() / "tests"
 
@@ -76,7 +76,7 @@ def _scanned(root: Path, suffix: str) -> list[tuple[str, str]]:
     """Every ``suffix`` file under ``root``, as ``(path relative to the tests tree, text)``."""
     return [
         (path.relative_to(_TESTS_DIR).as_posix(), path.read_text())
-        for path in sorted(root.rglob(f"*{suffix}"))
+        for path in scan_test_tree(root, f"*{suffix}")
         if path != _SELF and "node_modules" not in path.parts
     ]
 
