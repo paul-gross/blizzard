@@ -65,6 +65,16 @@ def test_absorbed_revision_refuses_before_upgrade_changes_store(tree: Path, tmp_
         assert not store.with_name(store.name + "-wal").exists()
 
 
+def test_absorbed_revision_among_multiple_heads_is_refused(tree: Path, tmp_path: Path) -> None:
+    store = tmp_path / "store.db"
+    _store(store, "old_rev")
+    with closing(sqlite3.connect(store)) as conn, conn:
+        conn.execute("INSERT INTO alembic_version VALUES ('base_rev')")
+    runner = MigrationRunner(tree, f"sqlite:///{store}")
+    with pytest.raises(StoreBelowFloorError, match="old_rev"):
+        runner.upgrade()
+
+
 def test_floor_error_never_discloses_database_credentials(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = MigrationRunner(tree, "postgresql://operator:secret-password@db.example:5432/records?sslmode=require")
 
