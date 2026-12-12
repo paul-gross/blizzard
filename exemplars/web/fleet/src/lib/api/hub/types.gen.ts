@@ -31,7 +31,7 @@ export type PermitAlreadyRequestedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
