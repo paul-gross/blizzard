@@ -62,6 +62,10 @@ test('test_gardening_routines_browser', async ({ api, page, project, wideViewpor
   // The dialog holds at the narrow viewport.
   await page.setViewportSize(narrowViewport);
   await expect(dialog.getByTestId('gardening-routine-edit-save')).toBeVisible();
+  const urgencies = (await api.get('/api/urgencies')).body.urgencies as { name: string; default: boolean; retired: boolean }[];
+  const defaultName = urgencies.find((urgency) => urgency.default && !urgency.retired)?.name;
+  expect(defaultName).toBeTruthy();
+  await expect(dialog.getByTestId('gardening-routine-urgency-select')).toContainText(`Tenant default (${defaultName})`);
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth');
   expect(overflow).toBeLessThanOrEqual(0);
 

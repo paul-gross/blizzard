@@ -6,6 +6,7 @@ import type { UrgencyDraft } from './urgency.domain';
 import type { ConfigRecordVm } from '../config-record-panel';
 import type { CliHint } from '../config-cli.model';
 import type { UrgencyLifecycleVars } from './urgencies.mutations';
+import { activeDefaultUrgency } from '../../core/urgency-default.domain';
 
 export function urgencyRecordVm(urgency: Urgency | undefined): ConfigRecordVm | null {
   if (!urgency) return null;
@@ -84,7 +85,7 @@ export function toRetireSnapshot(record: Urgency): UrgencyRetireSnapshot {
 
 /** The destination a retire confirmation preselects: the default urgency, else none. */
 export function defaultDestination(destinations: readonly Urgency[]): string {
-  return destinations.find((u) => u.default)?.id ?? '';
+  return activeDefaultUrgency(destinations)?.id ?? '';
 }
 
 /** The retire dialog's snapshot while it names the shown record, else none — the route can move to another record

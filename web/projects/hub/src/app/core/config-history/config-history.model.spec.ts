@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ConfigChange } from './config-history.domain';
 
-import { changeActor, changesOfPages, historyRecordKey, lastChange, revisionRows } from './config-history.model';
+import { changeActor, changesOfPages, changesTotal, historyRecordKey, lastChange, revisionRows } from './config-history.model';
 
 function change(id: number, revision: number, overrides: Partial<ConfigChange> = {}): ConfigChange {
   return {
@@ -63,6 +63,14 @@ describe('revisionRows', () => {
     ]);
   });
 
+  it('uses optional catalogue names for field rows without changing the revision summary', () => {
+    const rows = revisionRows([change(10, 3, { diff: [
+      { field: 'forge', old: 'f1', new: 'f2', old_label: null, new_label: 'Explicit' },
+    ] })], new Map([['f1', 'Catalogue'], ['f2', 'Ignored']]));
+    expect(rows[0].fields).toBe('forge: f1 → Explicit');
+    expect(rows[0].changes).toEqual([{ field: 'forge', old: 'Catalogue', new: 'Explicit' }]);
+  });
+
   it('answers no rows before the history resolves', () => {
     expect(revisionRows(undefined)).toEqual([]);
   });
@@ -99,5 +107,14 @@ describe('historyRecordKey', () => {
   it('keeps the read at rest for no record or a built-in one', () => {
     expect(historyRecordKey(null)).toBeNull();
     expect(historyRecordKey({ name: 'hub', built_in: true })).toBeNull();
+  });
+});
+
+describe('changesTotal', () => {
+  it('reads the first server total, distinguishing zero from an unanswered read', () => {
+    expect(changesTotal([{ changes: [], total: 120, next_before: 9 }, { changes: [], total: 99, next_before: null }])).toBe(120);
+    expect(changesTotal([{ changes: [], total: 0, next_before: null }])).toBe(0);
+    expect(changesTotal(undefined)).toBeNull();
+    expect(changesTotal([])).toBeNull();
   });
 });

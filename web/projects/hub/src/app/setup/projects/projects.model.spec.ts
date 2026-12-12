@@ -251,6 +251,17 @@ describe('projects model', () => {
     });
   });
 
+  it.each([null, 'custom'])('uses the effective branch for the row and card with override %s, even without a catalogue record', (override) => {
+    const link = { ...REPO_LINK, base_branch: override, effective_base_branch: 'effective', revision: 7 };
+    for (const records of [[], [repository({ id: 'repo_b', baseBranch: 'catalogue' })]]) {
+      const [row] = repositoryLinkRows([link], records);
+      const marker = override === null ? 'inherited' : 'override';
+      expect(row.revision).toBe(7);
+      expect(row.branch).toEqual({ name: 'effective', marker, override, inherits: records.length ? 'catalogue' : null });
+      expect(row.card).toMatchObject({ branch: { name: 'effective', marker } });
+    }
+  });
+
   it('keeps the repository links in the landing order the hub lists them in', () => {
     const link = (repository_id: string, slug: string, position: number | null): ProjectRepositoryLink => ({
       project_id: 'proj_b',

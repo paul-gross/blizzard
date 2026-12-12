@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { OPERATOR_ME_RESPONSE, settle, stubError, stubHubClient, type RequestClientStub } from 'fleet/testing';
 import { HubSettingsPage } from './hub-settings-page';
+import { SettingsTabs } from '../settings-tabs';
 
 describe('HubSettingsPage', () => {
   let stub: RequestClientStub;
@@ -19,6 +20,21 @@ describe('HubSettingsPage', () => {
     const fixture = TestBed.createComponent(HubSettingsPage);
     await settle(fixture);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Hub settings are not available');
+    expect(stub.forRoute('/api/admin/settings', 'GET')).toHaveLength(0);
+    expect(stub.forRoute('/api/admin/settings/changes', 'GET')).toHaveLength(0);
+    const tabs = TestBed.createComponent(SettingsTabs);
+    await settle(tabs);
+    expect((tabs.nativeElement as HTMLElement).querySelector('[data-testid="settings-tab-hub-settings"]')).toBeNull();
+  });
+
+  it('does not read settings or history while identity is pending', async () => {
+    stub = stubHubClient({ 'GET /api/me': () => new Promise<never>(() => undefined) });
+    await TestBed.configureTestingModule({ imports: [HubSettingsPage], providers: [provideZonelessChangeDetection(), provideRouter([]),
+      provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } }))] }).compileComponents();
+    const fixture = TestBed.createComponent(HubSettingsPage);
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
     expect(stub.forRoute('/api/admin/settings', 'GET')).toHaveLength(0);
     expect(stub.forRoute('/api/admin/settings/changes', 'GET')).toHaveLength(0);
   });
@@ -72,11 +88,16 @@ describe('HubSettingsPage', () => {
 
   it('lays the settings out with their status', async () => {
     await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    expect(stub.forRoute('/api/admin/settings', 'GET')).toHaveLength(1);
+    expect(stub.forRoute('/api/admin/settings/changes', 'GET')).toHaveLength(1);
     expect(text('hub-setting-produces_mode-status')).toBe('Default');
     expect(text('hub-setting-route_token_mode-status')).toBe('Custom');
     expect(text('hub-setting-route_token_mode-source')).toContain('Custom value. The default is Warn.');
     expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
     expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
+    const tabs = TestBed.createComponent(SettingsTabs);
+    await settle(tabs);
+    expect((tabs.nativeElement as HTMLElement).querySelector('[data-testid="settings-tab-hub-settings"]')).not.toBeNull();
   });
 
   it('sends every change in one PATCH at the read revision, then clears the drafts', async () => {

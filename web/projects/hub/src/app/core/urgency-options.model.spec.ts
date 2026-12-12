@@ -35,5 +35,7 @@ describe('urgencyOptions', () => {
   it('names the tenant default urgency, or null when none is default', () => {
     expect(defaultUrgencyName([live, { ...live, slug: 'other', name: 'Other', default: true }])).toBe('Other');
     expect(defaultUrgencyName([{ ...live, default: false }])).toBeNull();
+    expect(defaultUrgencyName([{ ...old, default: true }, { ...live, default: true }])).toBe('Live');
+    expect(defaultUrgencyName([{ ...old, default: true }])).toBeNull();
   });
 });

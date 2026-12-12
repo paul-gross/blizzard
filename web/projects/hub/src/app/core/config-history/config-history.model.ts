@@ -1,5 +1,5 @@
-import { formatDiffValue } from './config-field-diff.model';
-import type { ConfigChange } from './config-history.domain';
+import { fieldDiffRows } from './config-field-diff.model';
+import type { ConfigChange, ConfigChangePage } from './config-history.domain';
 
 /** Who made a change, as a person reads it: the hub's name for the acting member, else the actor as recorded (the hub
  * itself, a removed member). */
@@ -53,7 +53,7 @@ export function lastChange(history: readonly ConfigChange[] | undefined): LastCh
 }
 
 /** The Revisions list — one row per change, newest first. */
-export function revisionRows(history: readonly ConfigChange[] | undefined): readonly RevisionRowVm[] {
+export function revisionRows(history: readonly ConfigChange[] | undefined, names?: ReadonlyMap<string, string>): readonly RevisionRowVm[] {
   return (history ?? []).map((change) => ({
     id: change.id,
     revision: change.revision,
@@ -67,11 +67,7 @@ export function revisionRows(history: readonly ConfigChange[] | undefined): read
     door: change.door,
     applyId: change.apply_id,
     created: change.op === 'create',
-    changes: change.diff.map((field) => ({
-      field: field.field,
-      old: formatDiffValue(field.old_label ?? field.old),
-      new: formatDiffValue(field.new_label ?? field.new),
-    })),
+    changes: fieldDiffRows(change.diff, names),
   }));
 }
 
@@ -85,4 +81,9 @@ export function changesOfPages<P extends { readonly changes: readonly unknown[] 
 export function historyRecordKey(record: { readonly name: string; readonly built_in?: boolean } | null | undefined): string | null {
   if (!record || record.built_in) return null;
   return record.name;
+}
+
+/** The server total on the first page, or null before it answers. */
+export function changesTotal(pages: readonly ConfigChangePage[] | undefined): number | null {
+  return pages?.[0]?.total ?? null;
 }

@@ -6,7 +6,7 @@ import { injectChildRouteParam } from '../../core/route-state';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import type { ConfigRecordKind } from '../../core/config-history/config-history.domain';
-import { changesOfPages } from '../../core/config-history/config-history.model';
+import { changesOfPages, changesTotal } from '../../core/config-history/config-history.model';
 import { ChangesFeedView } from './changes-feed-view';
 import {
   deepLinkStep, feedChanges, feedDays, feedEmptyText, feedFilterOptions, type FeedFilterChoice, type FeedSelection, filterFeed,
@@ -47,7 +47,7 @@ export class ChangesPage {
   private readonly all = computed(() => feedChanges(changesOfPages(this.changesQuery.data()?.pages), this.names()));
   private readonly filtered = computed(() => filterFeed(this.all(), this.selection()));
   protected readonly days = computed(() => feedDays(this.filtered(), new Date(this.today())));
-  protected readonly total = computed(() => this.changesQuery.data()?.pages[0]?.total ?? null);
+  protected readonly total = computed(() => changesTotal(this.changesQuery.data()?.pages));
   protected readonly shown = computed(() => this.filtered().length);
   protected readonly loaded = computed(() => this.all().length);
   protected readonly hasMore = computed(() => this.changesQuery.hasNextPage());
