@@ -26,9 +26,13 @@ def test_shape(
     assert shape(history, comparison(commits=commits, commits_truncated=truncated)) is expected
 
 
-def test_strict_methods_prefer_rebase_then_squash_and_never_merge() -> None:
-    assert methods((MergeMethod.MERGE, MergeMethod.SQUASH, MergeMethod.REBASE)) == (
-        MergeMethod.REBASE,
-        MergeMethod.SQUASH,
-    )
-    assert methods((MergeMethod.MERGE,)) == ()
+@pytest.mark.parametrize(
+    ("history", "required", "wrong"),
+    [
+        (RepositoryHistory.LINEAR, MergeMethod.REBASE, MergeMethod.SQUASH),
+        (RepositoryHistory.SINGLE_COMMIT, MergeMethod.SQUASH, MergeMethod.REBASE),
+    ],
+)
+def test_strict_methods_have_no_fallback(history: RepositoryHistory, required: MergeMethod, wrong: MergeMethod) -> None:
+    assert methods(history, (MergeMethod.MERGE, wrong, required)) == (required,)
+    assert methods(history, (MergeMethod.MERGE, wrong)) == ()

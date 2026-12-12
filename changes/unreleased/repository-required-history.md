@@ -4,8 +4,9 @@ surfaces: [cli, config, http-api, wire, store]
 ---
 
 Repositories can require `linear` or `single-commit` history with `--history` or the `history` configuration field.
-Delivery checks the captured requirement for unmerged pull requests under `merge-on-checks`. Eligible strict-history
-pull requests currently escalate instead of merging because the forge cannot fence the checked base against a rewind.
+Delivery checks the captured requirement for unmerged pull requests under `merge-on-checks`. `linear` uses rebase merge
+only and `single-commit` uses squash only; a disabled required method escalates `forge-config` with the configured
+methods and no fallback. The base is rechecked before merging; if it moved, delivery waits for a fresh comparison.
 Already merged pull requests can still be recovered.
 
 ## Upgrade
