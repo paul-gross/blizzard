@@ -41,11 +41,13 @@ from tests.support.runner_fakes import (
     FakeHub,
     FakeProbe,
     FakeProvider,
+    SqlAlchemyRunnerStore,
     claimed_outcome,
     fixture_route,
     make_context,
     make_envelope,
     make_store,
+    runner_store_errors,
     serving,
 )
 
@@ -358,6 +360,21 @@ def test_reclaim_leaves_a_won_claim_unspawned_when_its_view_is_unreadable():
 
     assert _records(logs, _SPAWN_SUPPRESSED) == []
     assert store.held_environment_ids() == ["e1"]
+
+
+def test_reconcile_releases_a_reclaim_whose_environment_another_runner_holds_for_the_same_chunk():
+    store, hub, _, ctx = _setup([])
+    _bound(store, hub, ChunkState(chunk_id="ch_1", status=ChunkStatus.READY))
+    other = SqlAlchemyRunnerStore(store.engine, runner_store_errors(), "r_other")
+    other.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+
+    with capture_logs() as logs:
+        InterruptedClaims(ctx).reconcile()
+
+    assert hub.claims == []
+    assert store.held_environment_ids() == []
+    assert other.held_environment_ids() == ["e1"]
+    assert len(_records(logs, "releasing binding held by another runner or chunk")) == 1
 
 
 @pytest.mark.parametrize(

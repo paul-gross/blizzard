@@ -10,6 +10,7 @@ import pytest
 from blizzard.runner.environments.repository import (
     EnvBinding,
     EnvironmentHeldError,
+    HostEnvBinding,
     releasable_after_refusal,
     release_instants,
     require_unheld,
@@ -24,19 +25,30 @@ def _binding(chunk_id: str, environment_id: str) -> EnvBinding:
     )
 
 
+def _held(runner_id: str, chunk_id: str, environment_id: str) -> HostEnvBinding:
+    return HostEnvBinding(runner_id=runner_id, binding=_binding(chunk_id, environment_id))
+
+
 def test_require_unheld_refuses_held_by_other() -> None:
-    held = [_binding("ch_other", "e1")]
+    held = [_held("r1", "ch_other", "e1")]
     with pytest.raises(EnvironmentHeldError) as refused:
-        require_unheld("ch_1", ["e2", "e1"], held)
+        require_unheld("r1", "ch_1", ["e2", "e1"], held)
     assert (refused.value.environment_id, refused.value.holder_chunk_id) == ("e1", "ch_other")
-    require_unheld("ch_1", ["e2"], held)
-    require_unheld("ch_other", ["e1"], held)
+    require_unheld("r1", "ch_1", ["e2"], held)
+    require_unheld("r1", "ch_other", ["e1"], held)
 
 
-def test_releasable_after_refusal_excludes_other_chunks_holdings() -> None:
-    held = [_binding("ch_other", "e1"), _binding("ch_1", "e2")]
-    assert releasable_after_refusal("ch_1", ["e1", "e2", "e3"], held) == ["e2", "e3"]
-    assert releasable_after_refusal("ch_1", ["e2", "e1"], []) == ["e2", "e1"]
+def test_require_unheld_refuses_the_same_chunk_held_by_another_runner() -> None:
+    held = [_held("r2", "ch_1", "e1")]
+    with pytest.raises(EnvironmentHeldError) as refused:
+        require_unheld("r1", "ch_1", ["e1"], held)
+    assert (refused.value.environment_id, refused.value.holder_chunk_id) == ("e1", "ch_1")
+
+
+def test_releasable_after_refusal_excludes_other_holdings() -> None:
+    held = [_held("r1", "ch_other", "e1"), _held("r1", "ch_1", "e2"), _held("r2", "ch_1", "e3")]
+    assert releasable_after_refusal("r1", "ch_1", ["e1", "e2", "e3", "e4"], held) == ["e2", "e4"]
+    assert releasable_after_refusal("r1", "ch_1", ["e2", "e1"], []) == ["e2", "e1"]
 
 
 def test_release_of_unheld_is_noop() -> None:

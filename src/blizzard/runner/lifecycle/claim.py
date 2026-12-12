@@ -24,6 +24,8 @@ from blizzard.runner.environments.repository import (
     HostEnvBinding,
     IWriteEnvironmentRepository,
     group_bindings_by_chunk,
+    releasable_after_refusal,
+    require_unheld,
 )
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
@@ -119,21 +121,6 @@ class ClaimContext(RecoveryContext, ReleaseContext, Protocol):
     @property
     def workspaces(self) -> IWorkspaceAcquisition: ...
     def capability_snapshot(self) -> tuple[HarnessCapability, ...]: ...
-
-
-def _held_by_others(ctx: ClaimContext, workspace_id: str, chunk_id: str, runner_id: str) -> list[EnvBinding]:
-    return [
-        held.binding
-        for held in ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(workspace_id)
-        if held.runner_id != runner_id or held.binding.chunk_id != chunk_id
-    ]
-
-
-def _require_not_held(environment_ids: list[str], held: list[EnvBinding]) -> None:
-    wanted = set(environment_ids)
-    for binding in held:
-        if binding.environment_id in wanted:
-            raise EnvironmentHeldError(binding.environment_id, binding.chunk_id)
 
 
 def _defers_to_open_decision(ctx: ClaimContext, chunk_id: str, envelope: Envelope) -> bool:
@@ -351,9 +338,11 @@ class ReadyQueue:
         _CP_AFTER_ACQUIRE.reached()
         runner_id = registered_runner_id(self.ctx.identity)
         assert runner_id is not None  # claim_one refuses acquisition before registration
-        _require_not_held(
+        require_unheld(
+            runner_id,
+            chunk_id,
             [env.environment_id for env in acquired],
-            _held_by_others(self.ctx, self._workspace_id(), chunk_id, runner_id),
+            self.ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(self._workspace_id()),
         )
         now = self.ctx.clock.now()
         self.ctx.stores.environments.record_bindings(
@@ -370,21 +359,28 @@ class ReadyQueue:
         _CP_AFTER_BIND.reached()
 
     def _refuse_held(self, entry: QueueEntry, acquired: list[AcquiredEnvironment], exc: EnvironmentHeldError) -> None:
-        """The provider handed back an environment another chunk still holds: record no binding,
-        give back every acquired environment no other chunk holds, and drop the entry so the rest
+        """The provider handed back an environment another runner or chunk still holds: record no binding,
+        give back every acquired environment no other one holds, and drop the entry so the rest
         of the tick still runs. A held environment stays with its holder — releasing it at the
-        provider would free it under that chunk."""
+        provider would free it under that claim."""
         _log.error(
-            "acquired an environment another chunk holds — binding refused",
+            "acquired an environment another runner or chunk holds — binding refused",
             chunk_id=entry.chunk_id,
             environment_id=exc.environment_id,
             holder_chunk_id=exc.holder_chunk_id,
         )
         runner_id = registered_runner_id(self.ctx.identity)
         assert runner_id is not None  # claim_one refuses acquisition before registration
-        held = {b.environment_id for b in _held_by_others(self.ctx, self._workspace_id(), entry.chunk_id, runner_id)}
+        releasable = set(
+            releasable_after_refusal(
+                runner_id,
+                entry.chunk_id,
+                [env.environment_id for env in acquired],
+                self.ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(self._workspace_id()),
+            )
+        )
         self.ctx.env_release.release_binding(
-            entry.chunk_id, self._workspace_id(), [env for env in acquired if env.environment_id not in held]
+            entry.chunk_id, self._workspace_id(), [env for env in acquired if env.environment_id in releasable]
         )
         self._entries.remove(entry)
 
@@ -479,12 +475,12 @@ class InterruptedClaims:
             held = [
                 other
                 for workspace_id in {b.workspace_id for b in bindings if b.workspace_id is not None}
-                for other in _held_by_others(self.ctx, workspace_id, chunk_id, runner_id)
+                for other in self.ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(workspace_id)
             ]
             try:
-                _require_not_held([b.environment_id for b in bindings], held)
+                require_unheld(runner_id, chunk_id, [b.environment_id for b in bindings], held)
             except EnvironmentHeldError:
-                self._release(chunk_id, "releasing binding held by another chunk")
+                self._release(chunk_id, "releasing binding held by another runner or chunk")
                 return
         if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED):
             if view.route_environment_ids is None or view.route_workspace_id is None:
