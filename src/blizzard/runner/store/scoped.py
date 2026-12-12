@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import ExitStack, contextmanager
 from typing import Any, cast
 
 import sqlalchemy as sa
@@ -25,6 +25,7 @@ from sqlalchemy.sql.elements import BinaryExpression
 
 from blizzard.foundation.store.key_scoping import KeyedStatements, KeyScoping
 from blizzard.foundation.store.read_transaction import read_transaction
+from blizzard.foundation.store.write_transaction import write_transaction
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 
 #: The column every runner-scoped table is keyed by.
@@ -221,11 +222,17 @@ class RunnerStoreConnections:
         except SQLAlchemyError as exc:
             raise self._errors.from_driver(exc, operation="read transaction") from exc
 
-    def begin(self) -> AbstractContextManager[Connection]:
-        try:
-            return self._engine.begin()
-        except SQLAlchemyError as exc:
-            raise self._errors.from_driver(exc, operation="begin") from exc
+    @contextmanager
+    def begin(self) -> Generator[Connection, None, None]:
+        """A connection inside one write transaction that holds the SQLite writer lock from its ``BEGIN``; committed
+        on a clean exit, rolled back on raise. Only opening the unit is mapped to a store error; the body's and the
+        commit's driver errors reach the caller as raised."""
+        with ExitStack() as stack:
+            try:
+                conn = stack.enter_context(write_transaction(self._engine))
+            except SQLAlchemyError as exc:
+                raise self._errors.from_driver(exc, operation="begin") from exc
+            yield conn
 
     def all(self, stmt: Select[Any]) -> list[Row[Any]]:
         try:
