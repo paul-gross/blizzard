@@ -570,6 +570,123 @@ describe('GardeningScopeDetail', () => {
     );
   });
 
+  describe('description edit baseline', () => {
+    /** A served `blizzard` scope whose revision and description the test moves, then re-reads. */
+    async function renderMoving(patch: NonNullable<HubRoutes['PATCH /api/projects/{project}/scopes/{slug}']> = () => SCOPE) {
+      const served = { revision: 1 as number | null, description: SCOPE.description };
+      const fixture = await render({
+        me: OPERATOR_ME_RESPONSE,
+        params: { scopeSlug: 'blizzard' },
+        routeOverride: {
+          'GET /api/projects/{project}/scopes': () => [{ ...SCOPE, ...served }],
+          'PATCH /api/projects/{project}/scopes/{slug}': patch,
+        },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+      const part = <T extends HTMLElement = HTMLButtonElement>(testid: string) =>
+        el.querySelector<T>(`[data-testid="gardening-scope-panel-${testid}"]`);
+      const click = async (testid: string) => {
+        part(testid)!.click();
+        await settle(fixture);
+      };
+      const type = async (text: string) => {
+        const input = part<HTMLTextAreaElement>('description-input')!;
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle(fixture);
+      };
+      const moveUnderneath = async () => {
+        served.revision = 2;
+        served.description = 'someone else’s words';
+        await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
+        await settle(fixture);
+      };
+      const sent = () => stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH');
+      return { fixture, served, part, click, type, moveUnderneath, sent };
+    }
+
+    it('saves against the revision read when the dialog opened, not one a refetch brought', async () => {
+      const { part, click, type, moveUnderneath, sent } = await renderMoving();
+      await click('edit');
+      await type('mine');
+      await moveUnderneath();
+
+      expect(part<HTMLTextAreaElement>('description-input')!.value).toBe('mine');
+      await click('description-save');
+
+      expect(sent()[0].headers['if-match']).toBe('1');
+    });
+
+    it('keeps the dialog, the typed text and the baseline on a conflict, then reads afresh on reopen', async () => {
+      const { part, click, type, moveUnderneath, sent } = await renderMoving(() =>
+        stubError(409, { detail: 'the scope changed since revision 1' }),
+      );
+      await click('edit');
+      await type('mine');
+      await moveUnderneath();
+      await click('description-save');
+
+      expect(part('description-line')?.textContent).toContain('changed since revision 1');
+      expect(part<HTMLTextAreaElement>('description-input')!.value).toBe('mine');
+      await click('description-save');
+      expect(sent().map((call) => call.headers['if-match'])).toEqual(['1', '1']);
+
+      await click('description-cancel');
+      await click('edit');
+      expect(part<HTMLTextAreaElement>('description-input')!.value).toBe('someone else’s words');
+      await click('description-save');
+      expect(sent()[2].headers['if-match']).toBe('2');
+    });
+
+    it('reopens a save in flight on the baseline it was opened with, not a newer read', async () => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const { fixture, served, part, sent } = await renderMoving(async () => {
+        await held;
+        return stubError(409, { detail: 'the scope changed since revision 1' });
+      });
+      /** The held save keeps the app unstable, so the in-flight steps tick by hand rather than `settle`. */
+      const tick = async () => {
+        for (let i = 0; i < 4; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          fixture.detectChanges();
+        }
+      };
+      const click = async (testid: string) => {
+        part(testid)!.click();
+        await tick();
+      };
+      const reselect = async (scopeSlug: string | null) => {
+        paramMap$.next(convertToParamMap(scopeSlug === null ? {} : { scopeSlug }));
+        await tick();
+      };
+
+      await click('edit');
+      await click('description-save');
+      served.revision = 2;
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
+      await tick();
+      await reselect(null);
+      await reselect('blizzard');
+      await click('edit');
+      release();
+      await settle(fixture);
+      await click('description-save');
+      await settle(fixture);
+
+      expect(sent().map((call) => call.headers['if-match'])).toEqual(['1', '1']);
+    });
+
+    it('offers no Edit, and still Retire, for a scope with no revision', async () => {
+      const { part, served } = await renderMoving();
+      served.revision = null;
+      await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
+      await vi.waitFor(() => expect(part('edit')).toBeNull());
+
+      expect(part('retire')).not.toBeNull();
+    });
+  });
+
   it('keeps the editor open with a failed edit on the form line, never on the lifecycle action line', async () => {
     const fixture = await render({
       me: OPERATOR_ME_RESPONSE,

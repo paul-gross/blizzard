@@ -1,8 +1,7 @@
 import { readRefusal } from 'fleet/core';
 import { type SaveOutcome } from 'fleet/forms';
 
-import type { GardenRecordRef } from '../core/garden-record.domain';
-import type { ScopeDescriptionDraft } from '../core/scope.domain';
+import type { ScopeDescriptionBaseline, ScopeDescriptionDraft } from '../core/scope.domain';
 import { SCOPE_DESCRIPTION_REFUSALS, toScopeDescriptionRequest } from '../core/scope.translate';
 import { injectEditScopeMutation } from './scope-edit.mutations';
 
@@ -11,7 +10,8 @@ export type ScopeEditOutcome = SaveOutcome<ScopeDescriptionDraft>;
 
 /** Edits a scope's description from a draft: domain in, a {@link ScopeEditOutcome} out. */
 export interface ScopeService {
-  editDescription(scope: GardenRecordRef, draft: ScopeDescriptionDraft): Promise<ScopeEditOutcome>;
+  /** Saves `after` against the revision `before` was read at, so a concurrent change is refused, never overwritten. */
+  editDescription(before: ScopeDescriptionBaseline, after: ScopeDescriptionDraft): Promise<ScopeEditOutcome>;
 }
 
 /**
@@ -22,9 +22,9 @@ export interface ScopeService {
 export function injectScopeService(): ScopeService {
   const mutation = injectEditScopeMutation();
   return {
-    async editDescription(scope, draft) {
+    async editDescription(before, after) {
       try {
-        await mutation.mutateAsync({ scope, ...toScopeDescriptionRequest(draft) });
+        await mutation.mutateAsync({ scope: before.scope, revision: before.revision, ...toScopeDescriptionRequest(after) });
         return { ok: true };
       } catch (error) {
         return readRefusal(error, SCOPE_DESCRIPTION_REFUSALS, 'Set description failed.');

@@ -26,13 +26,15 @@
              (`graph-detail-header.html`'s own control-choice comment). -->
         @if (canEdit()) {
           <span class="sp-actions">
-            <fleet-kit-button
-              testid="gardening-scope-panel-edit"
-              [disabled]="editing()"
-              (click)="editStart.emit()"
-            >
-              Edit
-            </fleet-kit-button>
+            @if (canEditDescription()) {
+              <fleet-kit-button
+                testid="gardening-scope-panel-edit"
+                [disabled]="editing()"
+                (click)="editStart.emit()"
+              >
+                Edit
+              </fleet-kit-button>
+            }
             @if (panel.retired) {
               <fleet-kit-button
                 variant="primary"

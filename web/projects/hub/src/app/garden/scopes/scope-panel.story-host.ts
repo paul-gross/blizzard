@@ -25,6 +25,7 @@ export class ScopePanelStoryHost {
   readonly projectMarker = input<ProjectMarker | null>(null);
   readonly sameSlugIn = input<readonly string[]>([]);
   readonly canEdit = input(true);
+  readonly canEditDescription = input(true);
   readonly editPending = input(false);
   readonly editing = input(false);
   readonly fieldError = input<string | null>(null);
