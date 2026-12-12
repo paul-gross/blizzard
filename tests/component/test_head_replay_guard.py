@@ -6,6 +6,7 @@ from pathlib import Path
 
 from blizzard.hub.config import HubConfig
 from tests.support.config_inputs import hub_migration_runner
+from tests.support.migrations.tail import revision_before_head
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import migrate_to
 
@@ -14,8 +15,9 @@ def test_a_tail_upgrade_and_a_migration_module_replay_pass(tmp_path: Path) -> No
     runner, engine = migrate_to(tmp_path, "head")
     assert runner.current_revision() == runner.script_head()
     engine.dispose()
-    runner.downgrade("-1")
-    assert runner.current_revision() != runner.script_head()
+    previous = revision_before_head(runner)
+    runner.downgrade(previous)
+    assert runner.current_revision() == previous
     runner.upgrade("head")
     assert runner.current_revision() == runner.script_head()
     fresh = tmp_path / "fresh"

@@ -12,6 +12,7 @@ from blizzard.hub.config import HubConfig
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.runtime import migration_runner as runner_migration_runner
 from tests.support.config_inputs import hub_migration_runner
+from tests.support.migrations.tail import revision_before_head
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import hub_migration_prototype, migrate_to
 
@@ -74,8 +75,9 @@ def test_migrate_to_copies_a_fresh_head_store_without_replaying(
     finally:
         engine.dispose()
 
-    runner.downgrade("-1")
-    assert runner.current_revision() != runner.script_head()
+    previous = revision_before_head(runner)
+    runner.downgrade(previous)
+    assert runner.current_revision() == previous
     runner.upgrade("head")
     assert runner.current_revision() == runner.script_head()
 
@@ -83,8 +85,10 @@ def test_migrate_to_copies_a_fresh_head_store_without_replaying(
 def test_migrate_to_preserves_an_existing_store(tmp_path: Path) -> None:
     runner, engine = migrate_to(tmp_path, "head")
     engine.dispose()
-    runner.downgrade("-1")
+    previous = revision_before_head(runner)
+    runner.downgrade(previous)
     current = runner.current_revision()
+    assert current == previous
     again, reopened = migrate_to(tmp_path, current or "base")
     reopened.dispose()
     assert again.current_revision() == current
