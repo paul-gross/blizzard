@@ -84,7 +84,7 @@ class ClaudeCodeSection:
         return f"worker_settings_path = {settings}\n" + (
             f'claude_code_credentials_path = "{self.credentials_path}"\n'
             if self.credentials_path is not None
-            else '# claude_code_credentials_path = "~/.claude/.credentials.json"  # this is the default\n'
+            else '# claude_code_credentials_path = "/path/to/.credentials.json"  # override the worker\'s config home\n'
         )
 
     def table_toml(self) -> str:

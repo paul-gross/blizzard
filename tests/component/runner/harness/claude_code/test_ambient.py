@@ -95,7 +95,13 @@ def test_user_config_dir_follows_the_workers_env() -> None:
 
 def test_the_probe_reports_a_conflict_that_the_evaluator_turns_into_config_conflict(tmp_path: Path) -> None:
     sources = _sources(tmp_path, {"disableAllHooks": True})
-    probe = ClaudeCodeHealthProbe("claude", ambient_sources=sources, permission_mode="auto", versions=version_probe())
+    probe = ClaudeCodeHealthProbe(
+        "claude",
+        credentials_path="/nonexistent/credentials",
+        ambient_sources=sources,
+        permission_mode="auto",
+        versions=version_probe(),
+    )
 
     conflicts = probe.config_conflicts()
     result = evaluate_harness_health(
@@ -119,7 +125,12 @@ def test_the_probe_reports_a_conflict_that_the_evaluator_turns_into_config_confl
 
 
 def test_a_probe_without_injected_sources_reports_nothing() -> None:
-    assert ClaudeCodeHealthProbe("claude", versions=version_probe()).config_conflicts() == ()
+    assert (
+        ClaudeCodeHealthProbe(
+            "claude", credentials_path="/nonexistent/credentials", versions=version_probe()
+        ).config_conflicts()
+        == ()
+    )
 
 
 def test_status_names_the_conflicting_file_and_key_without_contents(

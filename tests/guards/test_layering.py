@@ -3620,7 +3620,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "tracing": frozenset({"harness", "hub", "leases", "route_paths", "transcripts"}),
     "selftest": frozenset({"environments", "harness", "lifecycle", "node_steps", "process"}),
     "status": frozenset({"environments", "harness", "hub", "leases", "lifecycle", "throttle"}),
-    "harness/claude_code": frozenset({"config_table", "harness", "node_steps", "process", "subscriptions"}),
+    "harness/claude_code": frozenset({"config_table", "harness", "node_steps", "process"}),
     "harness/opencode": frozenset({"config_table", "harness", "node_steps", "process"}),
     "harness/opencode_v2": frozenset({"harness", "harness/opencode", "node_steps", "process"}),
     "harness/wiring": frozenset({"config_table", "harness", "process", *_HARNESS_BINDING_NODES}),

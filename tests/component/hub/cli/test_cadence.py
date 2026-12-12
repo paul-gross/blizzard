@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,7 +15,9 @@ import pytest
 from click.testing import Result
 from fastapi.testclient import TestClient
 
+from blizzard.hub.app import Sweep
 from blizzard.hub.cli import hub as hub_group
+from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.worker_http import Bound, bind_stubs
 
@@ -38,7 +41,11 @@ _bound: dict[str, Bound] = {}
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(build_hosted_hub_app(init_hub(tmp_path / "hub"))) as c:
+    config = replace(init_hub(tmp_path / "hub"), sweeps=SweepModes(dict.fromkeys(SweepName, SweepMode.STEPPED)))
+    app = build_hosted_hub_app(config)
+    with TestClient(app) as c:
+        # CliRunner captures process-wide stderr; timed sweeps run in the client's background thread.
+        assert list(Sweep.all(app)) == []
 
         def forward(method: str, url: str, *, timeout: float, **kwargs: Any) -> httpx2.Response:
             return c.request(method.upper(), urlsplit(url).path, **kwargs)

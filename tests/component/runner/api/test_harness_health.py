@@ -90,7 +90,11 @@ def test_reports_missing_binary_for_an_unresolvable_configured_path(tmp_path: Pa
         corpus=CommittedCorpus(),
         clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
         probes={
-            CLAUDE_CODE_HARNESS_ID: ClaudeCodeHealthProbe(binary=claude_code(config).binary, versions=version_probe())
+            CLAUDE_CODE_HARNESS_ID: ClaudeCodeHealthProbe(
+                binary=claude_code(config).binary,
+                credentials_path=str(tmp_path / "credentials"),
+                versions=version_probe(),
+            )
         },
         selftest_results=None,
     )
@@ -235,7 +239,11 @@ def test_admitted_range_surfaces_per_binding(tmp_path: Path, spawn_executor: Exe
         corpus=CommittedCorpus(),
         clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
         probes={
-            CLAUDE_CODE_HARNESS_ID: ClaudeCodeHealthProbe(binary=claude_code(config).binary, versions=version_probe()),
+            CLAUDE_CODE_HARNESS_ID: ClaudeCodeHealthProbe(
+                binary=claude_code(config).binary,
+                credentials_path=str(tmp_path / "credentials"),
+                versions=version_probe(),
+            ),
             OPENCODE_HARNESS_ID: OpenCodeHealthProbe(
                 binary=opencode(config).binary, auth_path=None, corpus=CommittedCorpus(), versions=version_probe()
             ),
