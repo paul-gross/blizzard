@@ -7,11 +7,23 @@ from pathlib import Path
 import pytest
 
 import tests
-from tests.support.repo_files import check_repo_read, copied_repo_files, prepare_mutant_tree, repo_root
+from tests.support.repo_files import check_repo_read, copied_repo_files, prepare_mutant_tree, repo_root, scan_test_tree
 
 
 def test_root_is_the_checkout_containing_the_test_package() -> None:
     assert repo_root() / "tests" == Path(tests.__file__).resolve().parent
+
+
+def test_test_tree_scan_excludes_only_root_runtime_output(tmp_path: Path) -> None:
+    for name in (".run/copy/test_bad.py", "unit/.run/test_nested.py", "unit/test_live.py", ".other/test_hidden.py"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+    assert [path.relative_to(tmp_path).as_posix() for path in scan_test_tree(tmp_path, "test_*.py")] == [
+        ".other/test_hidden.py",
+        "unit/.run/test_nested.py",
+        "unit/test_live.py",
+    ]
 
 
 def test_undeclared_read_is_rejected_until_its_path_is_copied() -> None:

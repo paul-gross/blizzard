@@ -19,14 +19,16 @@ import pytest
 
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS
 from tests.support.loaded_modules import loaded_after_running
-from tests.support.repo_files import repo_root
+from tests.support.repo_files import repo_root, scan_test_tree
 
 
 def _production_files(root: Path) -> list[Path]:
     """Every module under ``root`` bar the store-migration tests colocated beside their revisions, which are test code
     held to the standards of ``tests/``."""
     return sorted(
-        path for path in root.rglob("*.py") if path.parent.name != "tests" or path.parent.parent.name != "migrations"
+        path
+        for path in (scan_test_tree(root, "*.py") if root.name == "tests" else root.rglob("*.py"))
+        if path.parent.name != "tests" or path.parent.parent.name != "migrations"
     )
 
 
@@ -6031,7 +6033,7 @@ def _test_module_imports(tests_root: Path) -> list[str]:
     module path they name."""
     top = tests_root.name
     violations: list[str] = []
-    for path in sorted(tests_root.rglob("test_*.py")):
+    for path in scan_test_tree(tests_root, "test_*.py"):
         importer = list(path.relative_to(tests_root.parent).with_suffix("").parts)
         package = importer[:-1]
         tree = ast.parse(path.read_text(), filename=str(path))

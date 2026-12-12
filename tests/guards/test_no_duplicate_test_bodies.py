@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 import collections
 
-from tests.support.repo_files import repo_root
+from tests.support.repo_files import repo_root, scan_test_tree
 
 _TESTS = repo_root() / "tests"
 _ROOT = _TESTS.parent
@@ -40,7 +40,7 @@ def _bodies() -> dict[tuple[str, str], list[str]]:
     since a differing docstring is exactly how a duplicate hides."""
     found: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
     colocated = (_ROOT / "src" / "blizzard").glob("*/store/migrations/tests/*_test.py")
-    for path in sorted([*_TESTS.rglob("test_*.py"), *colocated]):
+    for path in sorted([*scan_test_tree(_TESTS, "test_*.py"), *colocated]):
         tree = ast.parse(path.read_text())
         constants = _module_constants(tree)
         for node in ast.walk(tree):

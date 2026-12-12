@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from tests.support.repo_files import repo_root
+from tests.support.repo_files import repo_root, scan_test_tree
 
 _TESTS_DIR = repo_root() / "tests"
 
@@ -24,7 +24,7 @@ _DRAINED = "# drained-pipe: this spawn reads its own stdout"
 def test_no_test_spawns_a_daemon_onto_an_undrained_pipe() -> None:
     offenders = [
         f"{path.relative_to(_TESTS_DIR)}:{lineno}"
-        for path in sorted(_TESTS_DIR.rglob("*.py"))
+        for path in scan_test_tree(_TESTS_DIR, "*.py")
         for lineno, line in enumerate(path.read_text().splitlines(), start=1)
         if _PIPE.search(line) and _DRAINED not in line
     ]
