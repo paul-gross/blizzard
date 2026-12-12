@@ -37,8 +37,14 @@ def test_two_units_reuse_one_lock_row(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
     locks = make_host_stores(store).locks
     try:
+        with store.engine.connect() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            locks.lock_keys(conn, [runner_lock("r")])
+            conn.rollback()
+            assert conn.execute(sa.text("SELECT count(*) FROM store_locks")).scalar_one() == 0
         for _ in range(2):
             with store.engine.begin() as conn:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
                 locks.lock_keys(conn, [runner_lock("r")])
                 assert conn.execute(sa.text("SELECT namespace, key FROM store_locks")).all() == [("runner", "r")]
     finally:
