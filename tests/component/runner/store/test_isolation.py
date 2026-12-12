@@ -469,7 +469,6 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         content="content-w",
         attached_at=_at(26),
     ),
-    # chunk_1 has pending recovery and release intents in the read census.
     (IWriteRequeueRepository, "record_requeue"): lambda w: record_requeue_in_unit(
         w.stores.requeue, holds=w.stores.takeover, chunk_id=w.chunk_3, at=_at(27)
     ),

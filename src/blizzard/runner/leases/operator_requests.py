@@ -36,10 +36,8 @@ class IWriteRequeueRepository(IReadRequeueRepository, Protocol):
     def record_requeue(self, *, chunk_id: str, at: datetime, unit: ITakeoverUnit) -> None:
         """Append the clearing fact for a chunk's local needs_human hold.
 
-        Written on ``unit``'s transaction and recorded before anything else runs (``bzh:crash-exemptions-runner``):
-        the fact alone is durable once the unit commits, and is read back via
-        :meth:`pending_requeue_chunk_ids` — this call never spawns anything itself. It judges nothing:
-        ``blizzard.runner.operator.requeue`` owns whether a requeue is legal."""
+        Written on ``unit``'s transaction, durable once it commits (``bzh:crash-exemptions-runner``), and read back
+        by :meth:`pending_requeue_chunk_ids`. It judges nothing: ``blizzard.runner.operator.requeue`` does."""
         ...
 
 

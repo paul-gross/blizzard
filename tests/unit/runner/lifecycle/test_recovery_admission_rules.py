@@ -47,6 +47,8 @@ _HOLDS: dict[str, dict[str, Any]] = {
     "live-lease": {"active_lease": _LEASE},
     "requeue": {"requeue_pending": True},
     "escalation": {"escalation_lease_ids": frozenset({"lease_1"})},
+    "unbound": {"binding_held": False},
+    "unparked-ask": {"ask_unparked": True},
     "quarantine": {"shell_quarantined": True},
 }
 

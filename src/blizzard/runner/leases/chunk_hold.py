@@ -50,9 +50,8 @@ class IWriteChunkHoldUnits(Protocol):
     """Opens a takeover-locked unit and reads a chunk's hold inside it — held only by the domain."""
 
     def locked_takeover(self) -> AbstractContextManager[ITakeoverUnit]:
-        """One write transaction whose first statement locks the bound runner's identity row: takeover opens, asks,
-        requeues, releases and recovery admissions on this runner serialize on it. Commits when the block leaves
-        cleanly; rolls back when it raises."""
+        """One write transaction whose first statement locks the bound runner's identity row: every unit this runner
+        opens serializes on it. Commits when the block leaves cleanly; rolls back when it raises."""
         ...
 
     def hold_facts(self, chunk_id: str, *, unit: ITakeoverUnit) -> ChunkHoldFacts:

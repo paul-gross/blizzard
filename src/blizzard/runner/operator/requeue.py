@@ -81,7 +81,9 @@ _REFUSAL_TEXT: Mapping[RequeueStanding, str] = MappingProxyType(
         ),
         RequeueStanding.NOT_NEEDS_HUMAN: "chunk {chunk_id} is not needs_human — nothing to requeue",
         RequeueStanding.UNHELD: "chunk {chunk_id} holds no environment on this runner — requeue it at the hub",
-        RequeueStanding.RECOVERING: "chunk {chunk_id} is recovering or releasing its binding — requeue it again after",
+        RequeueStanding.RECOVERING: (
+            "chunk {chunk_id} is recovering or releasing its binding — requeue it again once that finishes"
+        ),
         RequeueStanding.ESCALATION_CHANGED: "chunk {chunk_id}'s escalation changed",
     }
 )

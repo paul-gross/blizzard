@@ -41,12 +41,12 @@ def _facts(store: SqlAlchemyRunnerStore) -> ChunkHoldFacts:
         return store.hold_facts("ch_1", unit=unit)
 
 
-def _mint(store: SqlAlchemyRunnerStore) -> None:
+def _mint(store: SqlAlchemyRunnerStore, lease_id: str = "lease_1", chunk_id: str = "ch_1") -> None:
     store.record_mint(
         new_mint(
             NewLease(
-                lease_id="lease_1",
-                chunk_id="ch_1",
+                lease_id=lease_id,
+                chunk_id=chunk_id,
                 graph_id="gr_1",
                 node_id="nd_build",
                 node_name="build",
@@ -64,6 +64,35 @@ def _close(store: SqlAlchemyRunnerStore, reason: str) -> None:
 
 def test_a_chunk_nothing_holds_reports_nothing(tmp_path: Path) -> None:
     assert _facts(_store(tmp_path)) == _NOTHING
+
+
+def test_another_chunks_hold_is_not_reported(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _mint(store, "lease_2", "ch_2")
+    store.record_binding(chunk_id="ch_2", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    record_ask_in_unit(
+        store, lease_id="lease_2", chunk_id="ch_2", question_id="q", question="?", options=[], asked_at=_NOW
+    )
+    record_requeue_in_unit(store, chunk_id="ch_2", at=_NOW)
+    record_takeover_in_unit(
+        store,
+        takeover_id="tko_2",
+        chunk_id="ch_2",
+        lease_id=None,
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        workdir="/ws/e1",
+        fence_epoch=None,
+        opened_at=_NOW,
+    )
+    store.record_binding_recovery(BindingRecovery("ch_2", "lease_2", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW)
+    with store.locked_takeover() as unit:
+        store.record_binding_release(
+            BindingRelease("ch_2", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, unit=unit
+        )
+    _mint(store, "lease_3", "ch_3")
+    store.record_closure(lease_id="lease_3", chunk_id="ch_3", node_id="nd_build", reason="escalated", closed_at=_NOW)
+
+    assert _facts(store) == _NOTHING
 
 
 def test_the_live_lease_its_binding_and_its_unparked_ask_are_reported(tmp_path: Path) -> None:
