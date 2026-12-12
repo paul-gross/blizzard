@@ -4095,6 +4095,63 @@ export type ConfigDocumentV3 = {
     /**
      * Cadences
      */
+    cadences?: Array<CadenceEntry>;
+    /**
+     * Credentials
+     */
+    credentials?: Array<CredentialEntry>;
+    /**
+     * Forges
+     */
+    forges?: Array<ForgeEntry>;
+    /**
+     * Projects
+     */
+    projects?: Array<ProjectDocument>;
+    /**
+     * Repositories
+     */
+    repositories?: Array<RepositoryEntryV3>;
+    /**
+     * Routines
+     */
+    routines?: Array<RoutineEntry>;
+    /**
+     * Scopes
+     */
+    scopes?: Array<ScopeEntry>;
+    /**
+     * Secrets
+     */
+    secrets?: Array<string>;
+    settings?: SettingsEntry | null;
+    /**
+     * Urgencies
+     */
+    urgencies?: Array<UrgencyEntry>;
+    /**
+     * Urgency Order
+     */
+    urgency_order?: Array<string> | null;
+    /**
+     * Version
+     */
+    version: 3;
+    /**
+     * Work Sources
+     */
+    work_sources?: Array<WorkSourceEntryV3>;
+};
+
+/**
+ * ConfigDocumentV3Export
+ *
+ * A legacy exported configuration, with every top-level field present.
+ */
+export type ConfigDocumentV3Export = {
+    /**
+     * Cadences
+     */
     cadences: Array<CadenceEntry>;
     /**
      * Credentials
@@ -4111,7 +4168,7 @@ export type ConfigDocumentV3 = {
     /**
      * Repositories
      */
-    repositories: Array<RepositoryEntryV3>;
+    repositories: Array<RepositoryEntryV3Export>;
     /**
      * Routines
      */
@@ -14057,6 +14114,51 @@ export type RepositoryCreateRequest = {
  * A version-3 repository entry: it names its forge, and the credential it acts with by id or slug.
  */
 export type RepositoryEntryV3 = {
+    /**
+     * Allow No Ci
+     */
+    allow_no_ci?: boolean;
+    /**
+     * Base Branch
+     */
+    base_branch: string;
+    /**
+     * Credential
+     */
+    credential: string;
+    /**
+     * Forge
+     */
+    forge: string;
+    landing_policy?: LandingPolicyName | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Park Timeout Hours
+     */
+    park_timeout_hours?: number | null;
+    /**
+     * Repo
+     */
+    repo: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * RepositoryEntryV3Export
+ *
+ * A legacy exported repository, with every field present.
+ */
+export type RepositoryEntryV3Export = {
     /**
      * Allow No Ci
      */
@@ -25504,7 +25606,7 @@ export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponses = {
 export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponse = GetWorkItemsApiChunksChunkIdWorkItemsGetResponses[keyof GetWorkItemsApiChunksChunkIdWorkItemsGetResponses];
 
 export type ApplyConfigApiConfigApplyPostData = {
-    body: ConfigDocumentV3WithHistory;
+    body: ConfigDocumentV3 | ConfigDocumentV3WithHistory;
     path?: never;
     query?: {
         /**
@@ -25672,7 +25774,7 @@ export type ExportConfigApiConfigExportGetResponses = {
     /**
      * Successful Response
      */
-    200: ConfigDocumentV3;
+    200: ConfigDocumentV3Export;
 };
 
 export type ExportConfigApiConfigExportGetResponse = ExportConfigApiConfigExportGetResponses[keyof ExportConfigApiConfigExportGetResponses];

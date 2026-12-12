@@ -128,7 +128,7 @@ class CredentialEntry(BaseModel):
     settings: dict[str, Any] = {}
 
 
-class RepositoryEntryV3(WireModel):
+class RepositoryEntryV3(BaseModel):
     """A version-3 repository entry: it names its forge, and the credential it acts with by id or slug."""
 
     model_config = ConfigDict(extra="forbid")
@@ -184,7 +184,7 @@ class SettingsEntry(BaseModel):
     default_urgency: str | None = None
 
 
-class ConfigDocumentV3(WireModel):
+class ConfigDocumentV3(BaseModel):
     """A declarative configuration document, version 3 — the one version a hub applies and exports. Each entry is the
     kind's own document model, so a field an entry omits is left as stored; forges reconcile before the records that
     name them, projects before scopes and routines, ``urgencies``, ``urgency_order`` and ``settings`` in that order
@@ -213,10 +213,45 @@ class ConfigDocumentV3(WireModel):
     cadences: list[CadenceEntry] = []
 
 
+class RepositoryEntryV3Export(WireModel):
+    """A legacy exported repository, with every field present."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    name: str | None = None
+    forge: str
+    owner: str
+    repo: str
+    base_branch: str
+    credential: str
+    landing_policy: Annotated[LandingPolicy | Unrecognized | None, OPEN] = None
+    allow_no_ci: bool = False
+    park_timeout_hours: int | None = None
+
+
+class ConfigDocumentV3Export(WireModel):
+    """A legacy exported configuration, with every top-level field present."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[3]
+    projects: list[ProjectDocument] = []
+    urgencies: list[UrgencyEntry] = []
+    urgency_order: list[str] | None = None
+    settings: SettingsEntry | None = None
+    forges: list[ForgeEntry] = []
+    secrets: list[str] = []
+    credentials: list[CredentialEntry] = []
+    work_sources: list[WorkSourceEntryV3] = []
+    repositories: list[RepositoryEntryV3Export] = []
+    scopes: list[ScopeEntry] = []
+    routines: list[RoutineEntry] = []
+    cadences: list[CadenceEntry] = []
+
+
 class RepositoryEntryV3WithHistory(RepositoryEntryV3):
     """A version-3 repository entry including its history requirement."""
-
-    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
 
     history: RepositoryHistory = RepositoryHistory.ANY
 

@@ -6731,6 +6731,128 @@
               {
                 "type": "null"
               }
+            ],
+            "default": null
+          },
+          "urgencies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UrgencyEntry"
+            },
+            "title": "Urgencies",
+            "type": "array"
+          },
+          "urgency_order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Urgency Order"
+          },
+          "version": {
+            "const": 3,
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkSourceEntryV3"
+            },
+            "title": "Work Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ConfigDocumentV3",
+        "type": "object"
+      },
+      "ConfigDocumentV3Export": {
+        "additionalProperties": false,
+        "description": "A legacy exported configuration, with every top-level field present.",
+        "properties": {
+          "cadences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CadenceEntry"
+            },
+            "title": "Cadences",
+            "type": "array"
+          },
+          "credentials": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CredentialEntry"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "forges": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ForgeEntry"
+            },
+            "title": "Forges",
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocument"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryEntryV3Export"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "routines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoutineEntry"
+            },
+            "title": "Routines",
+            "type": "array"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScopeEntry"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsEntry"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "urgencies": {
@@ -6784,7 +6906,7 @@
           "routines",
           "cadences"
         ],
-        "title": "ConfigDocumentV3",
+        "title": "ConfigDocumentV3Export",
         "type": "object"
       },
       "ConfigDocumentV3WithHistory": {
@@ -21816,7 +21938,88 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "park_timeout_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Park Timeout Hours"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "forge",
+          "owner",
+          "repo",
+          "base_branch",
+          "credential"
+        ],
+        "title": "RepositoryEntryV3",
+        "type": "object"
+      },
+      "RepositoryEntryV3Export": {
+        "additionalProperties": false,
+        "description": "A legacy exported repository, with every field present.",
+        "properties": {
+          "allow_no_ci": {
+            "default": false,
+            "title": "Allow No Ci",
+            "type": "boolean"
+          },
+          "base_branch": {
+            "title": "Base Branch",
+            "type": "string"
+          },
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "forge": {
+            "title": "Forge",
+            "type": "string"
+          },
+          "landing_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LandingPolicyName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-blizzard-open": true
           },
           "name": {
             "anyOf": [
@@ -21865,7 +22068,7 @@
           "allow_no_ci",
           "park_timeout_hours"
         ],
-        "title": "RepositoryEntryV3",
+        "title": "RepositoryEntryV3Export",
         "type": "object"
       },
       "RepositoryEntryV3WithHistory": {
@@ -43209,17 +43412,38 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  }
+                ]
               }
             },
             "application/toml": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  }
+                ]
               }
             },
             "application/yaml": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  }
+                ]
               }
             }
           },
@@ -43518,7 +43742,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConfigDocumentV3"
+                  "$ref": "#/components/schemas/ConfigDocumentV3Export"
                 }
               }
             },

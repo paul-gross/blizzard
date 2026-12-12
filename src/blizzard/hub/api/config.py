@@ -7,14 +7,15 @@ always as ``Door.APPLY`` — the door is never read from the request (``bzh:conf
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, Any, cast
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ValidationError
+from pydantic.json_schema import models_json_schema
 from starlette.concurrency import run_in_threadpool
 
 from blizzard.auth_core import Permission
@@ -90,12 +91,14 @@ from blizzard.wire.config import (
     ConfigChangesPage,
     ConfigChangeView,
     ConfigDocumentV3,
+    ConfigDocumentV3Export,
     ConfigDocumentV3WithHistory,
     CredentialEntry,
     FieldChangeView,
     ForgeEntry,
     LandingPolicyNeedsView,
     ProjectDocument,
+    RepositoryEntryV3,
     RepositoryEntryV3WithHistory,
     RoutineEntry,
     ScopeEntry,
@@ -687,10 +690,34 @@ def _apply(
 _APPLY_BODY = {
     "required": True,
     "content": {
-        media_type: {"schema": {"$ref": "#/components/schemas/ConfigDocumentV3WithHistory"}}
+        media_type: {
+            "schema": {
+                "anyOf": [
+                    {"$ref": "#/components/schemas/ConfigDocumentV3"},
+                    {"$ref": "#/components/schemas/ConfigDocumentV3WithHistory"},
+                ]
+            }
+        }
         for media_type in ("application/yaml", "application/json", "application/toml")
     },
 }
+
+
+def install_config_request_schemas(app: FastAPI) -> None:
+    """Publish the legacy request shape alongside the history-bearing request shape."""
+    original: Callable[[], dict[str, Any]] = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        spec = original()
+        _, definitions = models_json_schema(
+            [(ConfigDocumentV3, "validation")], ref_template="#/components/schemas/{model}"
+        )
+        schemas = spec["components"]["schemas"]
+        for model in (ConfigDocumentV3, RepositoryEntryV3):
+            schemas[model.__name__] = definitions["$defs"][model.__name__]
+        return spec
+
+    app.openapi = openapi
 
 
 @router.post("/apply", response_model=ConfigApplyResponse, openapi_extra={"requestBody": _APPLY_BODY})
@@ -855,14 +882,14 @@ def export_config_full(
     )
 
 
-@router.get("/export", response_model=ConfigDocumentV3, dependencies=[_VIEW])
+@router.get("/export", response_model=ConfigDocumentV3Export, dependencies=[_VIEW])
 def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
-) -> ConfigDocumentV3:
+) -> ConfigDocumentV3Export:
     """Export the legacy document representation without repository history requirements."""
     full = export_config_full(reads, version)
     data = full.model_dump(exclude={"repositories": {"__all__": {"history"}}})
-    return ConfigDocumentV3.model_validate(data)
+    return ConfigDocumentV3Export.model_validate(data)
 
 
 def _landing_order(links: list[RepositoryLink], slugs: Mapping[RepositoryId, str]) -> list[str] | None:
