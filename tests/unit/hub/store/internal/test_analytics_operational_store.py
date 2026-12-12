@@ -19,6 +19,7 @@ from blizzard.hub.domain.kernel.pagination import encode_cursor
 from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal import analytics_operational_store as store_module
+from blizzard.hub.store.internal.node_names import node_names_stmt
 from blizzard.hub.store.scoped import ScopedStatements
 from blizzard.hub.tenancy import StoreScope, TenantId
 
@@ -64,7 +65,7 @@ def _executed_statements() -> dict[str, ClauseElement]:
         "chunks_graph_stmt": m.chunks_graph_stmt(_STMTS, _CRITERIA),
         "candidate_graph_ids_stmt": m.candidate_graph_ids_stmt(_STMTS, _CRITERIA),
         "graph_entry_nodes_stmt": m.graph_entry_nodes_stmt(_STMTS, _CRITERIA),
-        "node_names_stmt": m.node_names_stmt(_STMTS, ["nd_1", "nd_2"]),
+        "node_names_stmt": node_names_stmt(_STMTS, ["nd_1", "nd_2"]),
         "graph_names_stmt": m.graph_names_stmt(_STMTS, ["gr_1", "gr_2"]),
     }
 
