@@ -109,8 +109,7 @@ test('test_a_bare_node_still_honors_the_chunks_own_declared_default', async ({ m
   expect(await leases(host, compatible)).toEqual([]);
   expect((await mockHub.seed.stop(incompatible)).status).toBe(200);
   await drive(host, () => status(compatible));
-  // The mock hub admits the chunk default during matching but does not project it onto the bare node at spawn.
-  expect((await leases(host, compatible)).map((lease) => lease.harness_id)).toEqual(['claude_code']);
+  expect((await leases(host, compatible)).map((lease) => lease.harness_id)).toEqual(['opencode']);
 });
 
 test('test_two_session_lineages_interleave_on_one_dispatch_loop_with_no_cross_talk', async ({ mockHub, runnerHosts }) => {
