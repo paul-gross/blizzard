@@ -4,6 +4,7 @@ surfaces: [config]
 retires: deprecate-runner-directories
 breaking: true
 breaks:
+  - runners
   - runners/<name>
 ---
 
