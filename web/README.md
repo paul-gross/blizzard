@@ -64,8 +64,8 @@ So: run it under `winter service up <env>` (which injects the band), or export t
 ## The workshop (Storybook)
 
 The workshop shows `fleet`'s parts one state at a time, on the board's own stylesheets, zoneless, with the board's
-widths (`phone-sm`, `phone`, `mobile-max`, `desktop`) in its viewport menu. It is Storybook 10 on
-`@storybook/angular-vite` with no addon; its configuration lives in `projects/fleet/.storybook/`, and a part's stories
+widths (`phone-sm`, `phone`, `mobile-max`, `desktop`) in its viewport menu. It uses `@storybook/angular-vite` with no
+addon; `package.json` owns the version, its configuration lives in `projects/fleet/.storybook/`, and a part's stories
 sit beside it in a `*.stories.ts` file.
 
 ```sh

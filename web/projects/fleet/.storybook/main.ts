@@ -5,9 +5,9 @@ import { mergeConfig, type Plugin } from 'vite';
 
 const config: StorybookConfig = {
   framework: '@storybook/angular-vite',
-  // Angular Vite enables this experimental service by default. Its remote story-docs
+  // Angular Vite enables this service by default. Its remote story-docs
   // extraction can fail during direct iframe navigation.
-  features: { experimentalDocgenServer: false },
+  features: { docgenServer: false },
   stories: ['../src/lib/**/*.stories.ts', '../../hub/src/app/setup/*.stories.ts', '../../hub/src/app/settings/members/**/*.stories.ts', '../../hub/src/app/setup/credentials/**/*.stories.ts', '../../hub/src/app/board/**/*.stories.ts', '../../hub/src/app/shell/**/*.stories.ts', '../../hub/src/app/garden/*.stories.ts', '../../hub/src/app/garden/cadences/**/*.stories.ts', '../../hub/src/app/garden/proposals/**/*.stories.ts', '../../hub/src/app/garden/routines/**/*.stories.ts', '../../hub/src/app/garden/runs/**/*.stories.ts', '../../hub/src/app/garden/scopes/**/*.stories.ts', '../../hub/src/app/runners/**/*.stories.ts', '../../runner/src/app/board/rail/**/*.stories.ts', '../../runner/src/app/host/**/*.stories.ts', '../../runner/src/app/runners/**/*.stories.ts', '../../runner/src/app/settings/**/*.stories.ts'],
   // Vite does not read `tsconfig.json`'s `paths`, so the entries a story imports a value from are
   // aliased here to the files the tsconfig maps them to: `fleet/testing`, the spec-support barrel
