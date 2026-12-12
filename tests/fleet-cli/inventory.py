@@ -93,7 +93,7 @@ def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], r
     }
     options = [p for p in meta["params"] if not p.get("argument") and not p.get("hidden")]
     declared = {
-        "--" + p["key"]: (
+        name: (
             p.get("flag", False),
             p.get("required", False),
             p.get("multiple", False),
@@ -101,19 +101,22 @@ def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], r
             p.get("secondary", []),
         )
         for p in options
+        for name in ["--" + p["key"], *p.get("aliases", [])]
     }
     declared["--help"] = (True, False, False, 1, [])
+    primary = ["--" + p["key"] for p in options] + ["--help"]
     assert declared == reference, (path, "option drift", declared, reference)
     text = probe(role, path, "--help")
     intro, lines = text.rsplit("\nOptions:\n", 1)
     assert intro.splitlines()[0] == usage, (path, usage, intro)
     assert intro.split("\n", 1)[1].strip() == meta["help"].strip(), (path, intro)
-    labels = [line.split()[0] for line in lines.splitlines()]
-    assert labels == [*declared], (path, labels, declared)
+    labels = [line.split()[0].rstrip(",") for line in lines.splitlines()]
+    assert labels == primary, (path, labels, declared)
     if "options" in row:
         assert labels == row["options"] + ["--help"], path
     for p, line in zip(options, lines.splitlines()[:-1], strict=True):
-        assert p.get("help", "") in line and all(s in line.split() for s in p.get("secondary", [])), (path, line)
+        spellings = [*p.get("aliases", []), *p.get("secondary", [])]
+        assert p.get("help", "") in line and all(s in line.replace(",", " ").split() for s in spellings), (path, line)
 
     # Exercise Click's parser without calling a command or its parameter callbacks.
     invalid = "--zzzz-fleet-unregistered-zzzz"
@@ -134,7 +137,7 @@ def reconcile(role: str, cases: list[str]) -> None:
     catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text(), object_pairs_hook=unique)
     implemented = {k for k, v in saved.items() if v["state"] == "implemented"}
     assert implemented == set(catalog), implemented ^ set(catalog)
-    assert len(implemented) == (195 if role == "hub" else 60)
+    assert len(implemented) == (205 if role == "hub" else 60)
     excluded = {k for k, v in saved.items() if v["state"] == "excluded"}
     assert excluded == set(
         (
@@ -143,7 +146,7 @@ def reconcile(role: str, cases: list[str]) -> None:
             else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive"
         ).split("|")
     )
-    assert sum(len(v["aliases"]) for v in saved.values() if v["state"] != "excluded") == (46 if role == "hub" else 12)
+    assert sum(len(v["aliases"]) for v in saved.values() if v["state"] != "excluded") == (50 if role == "hub" else 12)
     groups: dict[str, set[str]] = {}
     foundation = "status" if role == "hub" else "start"
     assert foundation in implemented and len(set(cases)) == len(cases) == (24 if role == "hub" else 26)

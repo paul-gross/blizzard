@@ -4,15 +4,18 @@ from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from typing import Protocol
 
+from blizzard.foundation.store.unit_errors import GraduationError, TransactionMisuse
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
 
-
-class TransactionMisuse(RuntimeError):
-    """A transaction was used outside its lifetime or without the required authority."""
-
-
-class GraduationError(TransactionMisuse):
-    """A transaction cannot acquire locks after a statement or a prior graduation."""
+__all__ = [
+    "GraduationError",
+    "IHubReadUnits",
+    "IHubTransactions",
+    "LockedTransaction",
+    "ReadTransaction",
+    "Transaction",
+    "TransactionMisuse",
+]
 
 
 class ReadTransaction(Protocol):

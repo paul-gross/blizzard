@@ -7,6 +7,7 @@ mod access;
 #[cfg(test)]
 mod authority_tests;
 mod automation;
+mod checks;
 mod connections;
 mod diagnostics;
 mod direct_work;

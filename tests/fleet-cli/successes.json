@@ -659,6 +659,42 @@
   "hub project base --json": [
     "PATCH /api/projects/sample/repository-links/sample"
   ],
+  "hub project check add": [
+    "GET /api/projects/sample/checks",
+    "POST /api/projects/sample/checks"
+  ],
+  "hub project check add --json": [
+    "GET /api/projects/sample/checks",
+    "POST /api/projects/sample/checks"
+  ],
+  "hub project check edit": [
+    "GET /api/projects/sample/checks",
+    "PUT /api/projects/sample/checks/sample"
+  ],
+  "hub project check edit --json": [
+    "GET /api/projects/sample/checks",
+    "PUT /api/projects/sample/checks/sample"
+  ],
+  "hub project check get": [
+    "GET /api/projects/sample/checks"
+  ],
+  "hub project check get --json": [
+    "GET /api/projects/sample/checks"
+  ],
+  "hub project check list": [
+    "GET /api/projects/sample/checks"
+  ],
+  "hub project check list --json": [
+    "GET /api/projects/sample/checks"
+  ],
+  "hub project check remove": [
+    "GET /api/projects/sample/checks",
+    "DELETE /api/projects/sample/checks/sample"
+  ],
+  "hub project check remove --json": [
+    "GET /api/projects/sample/checks",
+    "DELETE /api/projects/sample/checks/sample"
+  ],
   "hub project create": [
     "POST /api/projects"
   ],
@@ -740,6 +776,42 @@
   ],
   "hub queue set --json": [
     "PUT /api/queue"
+  ],
+  "hub repo check add": [
+    "GET /api/repositories/sample/checks",
+    "POST /api/repositories/sample/checks"
+  ],
+  "hub repo check add --json": [
+    "GET /api/repositories/sample/checks",
+    "POST /api/repositories/sample/checks"
+  ],
+  "hub repo check edit": [
+    "GET /api/repositories/sample/checks",
+    "PUT /api/repositories/sample/checks/sample"
+  ],
+  "hub repo check edit --json": [
+    "GET /api/repositories/sample/checks",
+    "PUT /api/repositories/sample/checks/sample"
+  ],
+  "hub repo check get": [
+    "GET /api/repositories/sample/checks"
+  ],
+  "hub repo check get --json": [
+    "GET /api/repositories/sample/checks"
+  ],
+  "hub repo check list": [
+    "GET /api/repositories/sample/checks"
+  ],
+  "hub repo check list --json": [
+    "GET /api/repositories/sample/checks"
+  ],
+  "hub repo check remove": [
+    "GET /api/repositories/sample/checks",
+    "DELETE /api/repositories/sample/checks/sample"
+  ],
+  "hub repo check remove --json": [
+    "GET /api/repositories/sample/checks",
+    "DELETE /api/repositories/sample/checks/sample"
   ],
   "hub repo create": [
     "POST /api/repositories"

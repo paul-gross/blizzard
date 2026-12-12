@@ -126,6 +126,7 @@ def queue() -> None:
             blocked=None,
             urgency=None,
             repository_targets=None,
+            shell_node=False,
         )
         for n, name in enumerate("ab")
     ]

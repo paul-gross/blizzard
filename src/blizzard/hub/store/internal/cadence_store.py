@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from blizzard.foundation.cadence_anchor import CadenceAnchor
 from blizzard.foundation.run_mode import RunMode
 from blizzard.foundation.store.batching import id_batches
+from blizzard.foundation.store.units import create_in_unit
 from blizzard.hub.domain.cadence.model import (
     Cadence,
     CadenceSlugTakenError,
@@ -43,7 +44,7 @@ from blizzard.hub.store.internal.config_change_store import append_change
 from blizzard.hub.store.internal.newest_fact import newest_retired_select
 from blizzard.hub.store.schema import cadence_chore_scopes, cadence_chores, cadence_lifecycle_facts, cadences
 from blizzard.hub.store.scoped import ScopedConnections, statements_of
-from blizzard.hub.store.transactions import connection_in, create_in_unit
+from blizzard.hub.store.transactions import connection_in
 
 
 def _columns(cadence: Cadence) -> dict[str, object]:

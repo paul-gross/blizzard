@@ -80,6 +80,9 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         .command()
         .split_once(' ')
         .ok_or_else(|| Failure::usage("missing verb"))?;
+    if let Some(verb) = verb.strip_prefix("check ") {
+        return crate::checks::run(i, c, kind, verb);
+    }
     let (root, key, argument, label, empty) = match kind {
         "project" => (
             "/api/projects",
