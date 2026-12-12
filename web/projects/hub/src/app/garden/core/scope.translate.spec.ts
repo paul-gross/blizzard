@@ -1,6 +1,6 @@
 import { gardenRoutineView, gardenScopeView, runRowView } from 'fleet/testing';
 
-import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDescriptionRequest, toScopeSweep } from './scope.translate';
+import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDescriptionRequest, scopeDescriptionBaseline, toScopeSweep } from './scope.translate';
 
 describe('fromScopeView', () => {
   it('reads a scope, naming its project by name and falling back to its slug', () => {
@@ -37,6 +37,21 @@ describe('toScopeSweep', () => {
   it("reads a run as the sweep of its scope, keeping the run's project", () => {
     const run = runRowView({ chunk_id: 'ch_1', scope_slug: 'web', project_id: 'p_1', project_slug: 'blizzard', minted_at: '2026-01-02T00:00:00Z' });
     expect(toScopeSweep(run)).toEqual({ scopeSlug: 'web', projectId: 'p_1', projectSlug: 'blizzard', mintedAt: '2026-01-02T00:00:00Z' });
+  });
+});
+
+describe('scopeDescriptionBaseline', () => {
+  const scope = fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', revision: 3, project_id: 'p_1', project_slug: 'blizzard' }));
+
+  it("carries the read's reference, revision and a detached draft", () => {
+    const baseline = scopeDescriptionBaseline(scope);
+
+    expect(baseline).toEqual({ id: 'blizzard/web', scope: { project: 'blizzard', slug: 'web' }, revision: 3, draft: { description: 'Web' } });
+    expect(baseline?.draft).not.toBe(scope);
+  });
+
+  it('is none for a scope with no revision', () => {
+    expect(scopeDescriptionBaseline({ ...scope, revision: null })).toBeNull();
   });
 });
 
