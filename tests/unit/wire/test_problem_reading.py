@@ -37,6 +37,21 @@ def test_a_validation_list_is_joined_into_one_message() -> None:
     assert read_problem(body).message == "name: too short; slug: bad"
 
 
+def test_structured_errors_add_locations_without_losing_string_detail() -> None:
+    body = {
+        "type": "urn:blizzard:problem:config-field-invalid",
+        "title": "Configuration field invalid",
+        "detail": "invalid value",
+        "errors": [{"loc": ["body", "slug"], "msg": "bad slug"}, {"loc": ["body", "name"], "msg": "too short"}],
+    }
+
+    assert read_problem(body).message == "invalid value; slug: bad slug; name: too short"
+
+
+def test_non_validation_errors_leave_detail_unchanged() -> None:
+    assert read_problem({"detail": "invalid document", "errors": ["bad document"]}).message == "invalid document"
+
+
 def test_a_present_but_unknown_type_is_read_by_its_message() -> None:
     reading = read_problem({"type": "urn:blizzard:problem:from-the-future", "title": "T", "detail": "words"})
 
