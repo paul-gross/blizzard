@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const ts = require('typescript');
-const { parseTemplate, TmplAstElement } = require('@angular/compiler');
+const { BindingType, parseTemplate, TmplAstElement } = require('@angular/compiler');
 
 const PROJECTS = path.resolve(__dirname, '../projects');
 const CONTROLS = new Set([
@@ -71,16 +71,35 @@ function templates(sources) {
       result.push({ path: rel, text, line: 1 });
     } else if (rel.endsWith('.ts')) {
       const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
+      const componentNames = new Set(['Component']);
+      const angularNamespaces = new Set();
+      for (const statement of sf.statements) {
+        if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
+            statement.moduleSpecifier.text !== '@angular/core') continue;
+        const bindings = statement.importClause?.namedBindings;
+        if (bindings && ts.isNamespaceImport(bindings)) angularNamespaces.add(bindings.name.text);
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) {
+            if ((element.propertyName ?? element.name).text === 'Component') componentNames.add(element.name.text);
+          }
+        }
+      }
       /** @param {ts.Node} n */
       const visit = (n) => {
         if (ts.isClassDeclaration(n)) {
           for (const decorator of ts.getDecorators(n) ?? []) {
             const expr = decorator.expression;
-            if (!ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression) || expr.expression.text !== 'Component') continue;
+            if (!ts.isCallExpression(expr)) continue;
+            const callee = expr.expression;
+            if (!(ts.isIdentifier(callee) && componentNames.has(callee.text)) &&
+                !(ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) &&
+                  angularNamespaces.has(callee.expression.text) && callee.name.text === 'Component')) continue;
             const meta = expr.arguments[0];
             if (!meta || !ts.isObjectLiteralExpression(meta)) continue;
             for (const prop of meta.properties) {
-              if (ts.isPropertyAssignment(prop) && prop.name.getText(sf) === 'template' && ts.isStringLiteralLike(prop.initializer)) {
+              if (ts.isPropertyAssignment(prop) &&
+                  (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text === 'template' &&
+                  ts.isStringLiteralLike(prop.initializer)) {
                 result.push({ path: rel, text: prop.initializer.text, line: sf.getLineAndCharacterOfPosition(prop.initializer.getStart(sf) + 1).line + 1 });
               }
             }
@@ -105,13 +124,13 @@ function census(sources, exemptions = EXEMPTIONS) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { for (const child of node) visit(child, boundGroup); return; }
       if (node instanceof TmplAstElement) {
-        const bound = node.inputs.some((input) => input.name === 'formField');
+        const bound = node.inputs.some((input) => input.name === 'formField' && input.type === BindingType.Property);
         const isGroup = node.name === 'fleet-kit-option-group';
         if ((CONTROLS.has(node.name) && !bound) || (node.name === 'fleet-kit-option' && !boundGroup)) {
           const start = node.startSourceSpan.start.offset;
           const tag = template.text.slice(start, node.startSourceSpan.end.offset);
           hits.push({ path: template.path, line: template.line + node.startSourceSpan.start.line,
-            control: node.name, tag });
+            control: node.name, tag, attributes: [...node.attributes, ...node.inputs].map((attr) => attr.sourceSpan.toString()) });
         }
         boundGroup = isGroup ? bound : boundGroup;
       }
@@ -123,7 +142,7 @@ function census(sources, exemptions = EXEMPTIONS) {
     visit(parsed.nodes, false);
   }
   const matches = exemptions.map((exemption) => hits.filter((hit) =>
-    hit.path === exemption.path && hit.control === exemption.control && hit.tag.includes(exemption.needle)));
+    hit.path === exemption.path && hit.control === exemption.control && hit.attributes.includes(exemption.needle)));
   const errors = [];
   matches.forEach((sites, i) => {
     if (sites.length !== 1) errors.push(`exemption ${exemptions[i].path} ${exemptions[i].needle}: ${sites.length} matches`);
@@ -170,6 +189,19 @@ function assertDetectorWorks() {
   const duplicate = new Map(sources);
   duplicate.set('hub/src/example.html', sources.get('hub/src/example.html') + '<fleet-kit-select testid="approved" />');
   assert.equal(census(duplicate, exemptions).errors.length, 1);
+  const lookalikes = census(new Map([['hub/src/example.html', `<fleet-kit-select data-testid="approved" [attr.formField]="f" />
+<fleet-kit-option-group [attr.formField]="f"><fleet-kit-option /></fleet-kit-option-group>`]]), exemptions);
+  assert.equal(lookalikes.errors.length, 1);
+  assert.deepEqual(lookalikes.hits.map((hit) => [hit.control, hit.reason]), [
+    ['fleet-kit-select', 'violation'], ['fleet-kit-option-group', 'violation'], ['fleet-kit-option', 'violation'],
+  ]);
+  const inline = census(new Map([['runner/src/aliases.ts', `import { Component as C } from '@angular/core';
+import * as ng from '@angular/core';
+@C({ "template": '<fleet-kit-select />' }) class A {}
+@ng.Component({ 'template': '<fleet-kit-checkbox />' }) class B {}`]]), []);
+  assert.deepEqual(inline.hits.map((hit) => [hit.line, hit.control]), [
+    [3, 'fleet-kit-select'], [4, 'fleet-kit-checkbox'],
+  ]);
 }
 
 /** Exercise the real exemption roster and filesystem discovery together. */
