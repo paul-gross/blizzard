@@ -1,12 +1,13 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { KitDialog } from './kit-dialog';
 
 @Component({
   imports: [KitDialog],
   template: `
-    <fleet-kit-dialog [open]="isOpen" [dismissOnScrim]="dismissOnScrim" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
+    <fleet-kit-dialog [open]="isOpen()" [dismissOnScrim]="dismissOnScrim" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
       <span fleetKitDialogHeader data-testid="header-content">Header</span>
       <p data-testid="body-content">Body content</p>
       <button fleetKitDialogFooter data-testid="footer-content" type="button">Footer</button>
@@ -14,7 +15,7 @@ import { KitDialog } from './kit-dialog';
   `,
 })
 class Host {
-  isOpen = false;
+  readonly isOpen = signal(false);
   dismissOnScrim = false;
   closes = 0;
 }
@@ -37,7 +38,7 @@ describe('KitDialog', () => {
 
   it('renders the header, body, and footer projections once open, with the dialog ARIA contract', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.isOpen = true;
+    fixture.componentInstance.isOpen.set(true);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -53,7 +54,7 @@ describe('KitDialog', () => {
 
   it('stays open on a scrim click or a click inside the panel — only Escape or the consumer closes it', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.isOpen = true;
+    fixture.componentInstance.isOpen.set(true);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -67,7 +68,7 @@ describe('KitDialog', () => {
 
   it('emits closed on Escape', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.isOpen = true;
+    fixture.componentInstance.isOpen.set(true);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -79,7 +80,7 @@ describe('KitDialog', () => {
 
   it('never closes itself — the open input still reflects the caller unless it flips it', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.isOpen = true;
+    fixture.componentInstance.isOpen.set(true);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -87,7 +88,7 @@ describe('KitDialog', () => {
     await fixture.whenStable();
 
     expect(fixture.componentInstance.closes).toBe(1);
-    expect(fixture.componentInstance.isOpen).toBe(true);
+    expect(fixture.componentInstance.isOpen()).toBe(true);
     expect(el.querySelector('[data-testid="test-dialog"]')).not.toBeNull();
   });
 
@@ -96,7 +97,7 @@ describe('KitDialog', () => {
       const fixture = TestBed.createComponent(Host);
       const el = fixture.nativeElement as HTMLElement;
       document.body.appendChild(el);
-      fixture.componentInstance.isOpen = true;
+      fixture.componentInstance.isOpen.set(true);
       await fixture.whenStable();
       const footer = el.querySelector<HTMLElement>('[data-testid="footer-content"]')!;
       footer.focus();
@@ -130,10 +131,28 @@ describe('KitDialog', () => {
       expect(document.activeElement).toBe(document.body);
     });
 
+    it('watches the document’s focus only while open', async () => {
+      const added = vi.spyOn(document, 'addEventListener');
+      const removed = vi.spyOn(document, 'removeEventListener');
+      const focusin = (spy: typeof added | typeof removed) => spy.mock.calls.filter(([type]) => type === 'focusin');
+      const fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      expect(focusin(added)).toHaveLength(0);
+
+      fixture.componentInstance.isOpen.set(true);
+      await fixture.whenStable();
+      const listener = focusin(added)[0][1];
+
+      fixture.componentInstance.isOpen.set(false);
+      await fixture.whenStable();
+      expect(focusin(removed).map(([, removedListener]) => removedListener)).toContain(listener);
+      vi.restoreAllMocks();
+    });
+
     it('stays on <body> once the dialog is closed', async () => {
       const { fixture, footer, render } = await mountFocused();
       footer.blur();
-      fixture.componentInstance.isOpen = false;
+      fixture.componentInstance.isOpen.set(false);
       await render();
 
       expect(document.activeElement).toBe(document.body);
@@ -150,7 +169,7 @@ describe('KitDialog', () => {
 
     async function mountOpen() {
       const fixture = TestBed.createComponent(Host);
-      fixture.componentInstance.isOpen = true;
+      fixture.componentInstance.isOpen.set(true);
       fixture.componentInstance.dismissOnScrim = true;
       await fixture.whenStable();
       const el = fixture.nativeElement as HTMLElement;

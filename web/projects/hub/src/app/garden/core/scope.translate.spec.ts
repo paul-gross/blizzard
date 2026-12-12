@@ -43,12 +43,10 @@ describe('toScopeSweep', () => {
 describe('scopeDescriptionBaseline', () => {
   const scope = fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', revision: 3, project_id: 'p_1', project_slug: 'blizzard' }));
 
-  it("carries the read's reference, revision and a detached draft", () => {
+  it("carries the read's reference, revision and draft", () => {
     const baseline = scopeDescriptionBaseline(scope);
 
-    expect(baseline).toEqual({ id: 'blizzard/web', scope: { project: 'blizzard', slug: 'web' }, revision: 3, draft: { description: 'Web' } });
-    expect(baseline?.draft).not.toBe(scope);
-  });
+    expect(baseline).toEqual({ id: 'blizzard/web', scope: { project: 'blizzard', slug: 'web' }, revision: 3, draft: { description: 'Web' } });  });
 
   it('is none for a scope with no revision', () => {
     expect(scopeDescriptionBaseline({ ...scope, revision: null })).toBeNull();

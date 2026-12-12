@@ -171,7 +171,7 @@ describe('KitDialog focus after a refused save (web:shell-sweep)', () => {
     return { fixture, host: fixture.componentInstance, el };
   }
 
-  /** Lets change detection run and the browser render twice, where Chromium moves focus off a disabled control. */
+  /** Lets the pending change detection, and the focus restore that follows it, run and paint. */
   async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
     for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));

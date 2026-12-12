@@ -2,7 +2,10 @@ import {
   afterEveryRender,
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
+  effect,
   type ElementRef,
+  inject,
   input,
   output,
   viewChild,
@@ -56,7 +59,6 @@ import { KIT_DIALOG_HOST } from './kit-dialog-host';
   selector: 'fleet-kit-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus],
-  host: { '(document:focusin)': 'onDocumentFocusin($event)' },
   providers: [{ provide: KIT_DIALOG_HOST, useValue: true }],
   templateUrl: './kit-dialog.html',
   styleUrl: './kit-dialog.css',
@@ -83,26 +85,31 @@ export class KitDialog {
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
-  /** Whether the last element to take focus was in this dialog's panel — not one of a dialog nested inside it. */
+  private readonly document = inject(DOCUMENT);
+
+  /** Whether the last element to take focus while open was in the panel. */
   private focusLastInPanel = false;
 
   constructor() {
+    // Listens only while open, and natively: an Angular listener would schedule a render on every focus move.
+    effect((onCleanup) => {
+      if (!this.open()) return;
+      const track = (event: FocusEvent) => {
+        this.focusLastInPanel = this.panel()?.nativeElement.contains(event.target as Node) ?? false;
+      };
+      this.document.addEventListener('focusin', track);
+      onCleanup(() => {
+        this.document.removeEventListener('focusin', track);
+        this.focusLastInPanel = false;
+      });
+    });
     afterEveryRender(() => this.restoreLostFocus());
   }
 
-  protected onDocumentFocusin(event: FocusEvent): void {
-    const target = event.target as Element;
-    this.focusLastInPanel = target.closest('[role="dialog"]') === this.panel()?.nativeElement;
-  }
-
   private restoreLostFocus(): void {
-    const panel = this.panel()?.nativeElement;
-    if (panel === undefined) {
-      this.focusLastInPanel = false;
-      return;
+    if (this.focusLastInPanel && this.document.activeElement === this.document.body) {
+      this.panel()?.nativeElement.focus({ preventScroll: true });
     }
-    const doc = panel.ownerDocument;
-    if (this.focusLastInPanel && doc.activeElement === doc.body) panel.focus({ preventScroll: true });
   }
 
   protected onEscape(): void {
