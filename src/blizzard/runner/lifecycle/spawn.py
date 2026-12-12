@@ -913,20 +913,20 @@ class Spawner:
 
     def _repository_bases(
         self, chunk_id: str, environments: list[AcquiredEnvironment], workspace_id: str | None
-    ) -> list[tuple[str, str]]:
+    ) -> list[tuple[str, str, str]]:
         """Each targeted repository with a worktree in ``environments``, as ``owner/repo`` and the branch it was
         prepared at — read from the chunk's binding, so a resume names what the fresh spawn did."""
         targets = self.ctx.stores.environments.held_targets(chunk_id)
         provider = self.ctx.workspaces.provider(workspace_id)
         if not targets or provider is None:
             return []
-        bases: dict[str, str] = {}
+        bases: dict[str, tuple[str, str]] = {}
         for env in environments:
             for repo in provider.repos(env.environment_id):
                 target = target_naming(targets, repo.origin_url, repo.name)
                 if target is not None:
-                    bases.setdefault(target.qualified, target.base_branch)
-        return sorted(bases.items())
+                    bases.setdefault(target.qualified, (target.base_branch, target.history))
+        return [(name, base, history) for name, (base, history) in sorted(bases.items())]
 
     def _worker_preamble(
         self,

@@ -390,7 +390,7 @@ class ClaimService:
         runner_id: str,
         workspace_id: str,
         environment_ids: list[str],
-        repository_targets: Mapping[str, str] | None = None,
+        repository_targets: Mapping[str, str | tuple[str, str]] | None = None,
     ) -> ClaimResult:
         """``repository_targets`` are the branches, by repository id, the runner prepared its environments at;
         ``None`` from a runner that names none."""
@@ -417,7 +417,7 @@ class ClaimService:
         runner_id: str,
         workspace_id: str,
         environment_ids: list[str],
-        repository_targets: Mapping[str, str] | None,
+        repository_targets: Mapping[str, str | tuple[str, str]] | None,
     ) -> ClaimResult:
         # Re-read the chunk under the lock: an edit that landed first may have
         # moved `graph_id`/`model` since the edge resolved the handed-in objects.

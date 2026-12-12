@@ -248,10 +248,14 @@ def test_an_exported_document_applies_back_as_all_unchanged(client: TestClient, 
     path = tmp_path / "cfg.yaml"
     path.write_text(_APPLY_YAML)
     assert _config(["apply", str(path)]).exit_code == 0
+    slug = client.get("/api/config/export").json()["repositories"][0]["slug"]
+    assert client.patch(f"/api/repositories/{slug}", json={"history": "linear"}).status_code == 200
     before = _changes_count()
     for fmt, suffix in (("yaml", "yaml"), ("json", "json")):
         exported = _config(["export", "--format", fmt])
         assert exported.exit_code == 0, exported.output
+        if fmt == "json":
+            assert json.loads(exported.stdout)["repositories"][0]["history"] == "linear"
         out = tmp_path / f"out.{suffix}"
         out.write_text(exported.stdout)
         replay = _config(["apply", str(out)])
@@ -263,6 +267,36 @@ def test_an_exported_document_applies_back_as_all_unchanged(client: TestClient, 
         assert any(line.split()[1:] == ["urgency", "standard"] for line in unchanged)
     assert json.loads(_config(["export", "--format", "json"]).stdout)["version"] == 3
     assert _changes_count() == before
+
+
+@pytest.mark.parametrize(
+    ("body", "falls_back"),
+    [
+        ({"detail": "Not Found"}, True),
+        ({"type": "urn:blizzard:problem:other", "detail": "typed refusal"}, False),
+        ({"detail": {"code": "other", "message": "legacy refusal"}}, False),
+    ],
+)
+def test_export_falls_back_only_when_the_full_route_is_missing(
+    client: TestClient, body: dict[str, object], falls_back: bool
+) -> None:
+    calls: list[str] = []
+
+    def forward(method: str, url: str, *, timeout: float, **kwargs: Any) -> httpx2.Response:
+        path = urlsplit(url).path
+        calls.append(path)
+        if path == "/api/config/export/full":
+            return httpx2.Response(404, json=body, request=httpx2.Request(method, url))
+        return client.request(method.upper(), path, **kwargs)
+
+    _bound["hub"] = bind_stubs(request=forward)
+    result = _config(["export", "--format", "json"])
+    assert (result.exit_code == 0) is falls_back
+    assert ("/api/config/export" in calls) is falls_back
+    if falls_back:
+        assert json.loads(result.stdout)["version"] == 3
+    else:
+        assert "refusal" in result.output
 
 
 def test_a_refused_apply_reports_the_hub_s_refusal(client: TestClient, tmp_path: Path) -> None:

@@ -6,6 +6,7 @@ from alembic.runtime.migration import MigrationContext
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from blizzard.foundation.store.migrations import format_revisions
 from blizzard.foundation.store.status import IStoreStatusReader, StoreStatus
 
 
@@ -18,7 +19,7 @@ class SqlAlchemyStoreStatusReader:
     def read_status(self) -> StoreStatus:
         try:
             with self._engine.connect() as conn:
-                revision = MigrationContext.configure(conn).get_current_revision()
+                revision = format_revisions(MigrationContext.configure(conn).get_current_heads())
         except SQLAlchemyError as exc:
             return StoreStatus(reachable=False, revision=None, detail=str(exc))
         return StoreStatus(reachable=True, revision=revision)

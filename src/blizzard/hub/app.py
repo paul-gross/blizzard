@@ -57,6 +57,7 @@ from blizzard.hub.api.cadences import router as cadences_router
 from blizzard.hub.api.chunk_dependencies import router as chunk_dependencies_router
 from blizzard.hub.api.chunks import router as chunks_router
 from blizzard.hub.api.clock import ClockControlLock, ClockControls
+from blizzard.hub.api.config import install_config_request_schemas
 from blizzard.hub.api.config import router as config_router
 from blizzard.hub.api.credentials import router as credentials_router
 from blizzard.hub.api.decisions import router as decisions_router
@@ -700,6 +701,7 @@ def create_app(
     Frontend.embedded("hub", app_name="blizzard-hub").mount(app)
     install_schema_components(app, HUB_SCHEMA_COMPONENTS.models, HUB_SCHEMA_COMPONENTS.enums)
     install_problem_responses(app)
+    install_config_request_schemas(app)
 
     log.info("hub app created", db_url=config.db_url, store_backed=process is not None)
     return app

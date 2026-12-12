@@ -8,6 +8,7 @@ the standing layers against the last-sent fingerprint and announces what moved."
 from __future__ import annotations
 
 import hashlib
+import re
 
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.harness.preamble import (
@@ -119,11 +120,13 @@ def test_the_table_names_each_targeted_repositorys_integration_branch_after_the_
         runner_id="runner-local",
         chunk_id="ch_1",
         node="build",
-        repository_bases=[("acme/api", "rust-rewrite"), ("acme/web", "main")],
+        repository_bases=[("acme/api", "rust-rewrite", "linear"), ("acme/web", "main", "any")],
     )
 
     assert preamble.table == (
-        f"{_TABLE}\n| repository acme/api base | `rust-rewrite` |\n| repository acme/web base | `main` |"
+        f"{_TABLE}\n| repository acme/api base | `rust-rewrite` |\n"
+        "| repository acme/api history | `linear` |\n| repository acme/web base | `main` |\n"
+        "| repository acme/web history | `any` |"
     )
 
 
@@ -131,6 +134,18 @@ def test_the_baked_preamble_says_what_a_repository_base_row_names() -> None:
     assert "`repository … base` row names the branch a worktree arrives on and the hub lands into" in " ".join(
         DEFAULT_BLIZZARD_PREAMBLE.split()
     )
+
+
+def test_baked_preamble_explains_single_commit_and_old_peer_history() -> None:
+    history = " ".join(DEFAULT_BLIZZARD_PREAMBLE.split()).lower()
+    single = history.split("`single-commit`", 1)[1].split(".", 1)[0]
+    assert ("one" in single or "exactly 1" in single) and "commit" in single
+    assert "non-merge" in single and "nonempty delta" in single
+    assert "`any` adds no history restriction" in history
+    assert "forge and workspace rules may still disallow merges" in history
+    assert re.search(r"(?:old-peer|older peer).{0,150}`any`|`any`.{0,150}(?:old-peer|older peer)", history)
+    assert "unknown" in history and "missing" in history
+    assert "neither" in history or "not" in history or "unrecognized" in history
 
 
 def test_empty_workspace_prompt_omits_that_layer() -> None:

@@ -109,6 +109,23 @@ def test_environments_stand_at_targets_only_when_every_repository_names_the_same
     assert not prepared_at({}, {_REPOSITORY: "master"}), "a target the chunk no longer has is stale"
 
 
+def test_history_is_captured_and_claim_freshness_checks_it() -> None:
+    target = BranchTarget(_REPOSITORY, "master", inherited=True, history="linear")
+    targets = {_REPOSITORY: target}
+    assert target.captured(_AT).history == "linear"
+    assert prepared_at(targets, {_REPOSITORY: ("master", "linear")})
+    assert not prepared_at(targets, {_REPOSITORY: ("master", "single-commit")})
+    assert prepared_at(targets, {_REPOSITORY: "master"})
+    assert prepared_at(targets, None)
+    assert unoffered_without_targets({"linear": targets}) == set()
+
+
+def test_unknown_history_is_preserved_and_compared() -> None:
+    target = BranchTarget(_REPOSITORY, "master", inherited=True, history="future")
+    assert target.captured(_AT).history == "future"
+    assert prepared_at({_REPOSITORY: target}, {_REPOSITORY: ("master", "future")})
+
+
 def test_a_runner_naming_no_targets_stands_at_them_only_while_none_is_an_override() -> None:
     assert prepared_at(_INHERITED, None)
     assert prepared_at({}, None)

@@ -55,7 +55,7 @@ from blizzard.hub.domain.kernel.locks import LockKey
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.domain.projects.targets import ChunkTargetCapture, ChunkTargets, TargetChunk, branches
+from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture, ChunkTargets, TargetChunk, branches
 from blizzard.hub.tenancy import TenantClosed
 
 _EVENT_TURN_INTERRUPTED: EventLogKind = "turn-interrupted"
@@ -361,8 +361,9 @@ class FlowLineReconciler:
     def submit(self, standing: _Standing, artifacts: Sequence[StoredArtifact]) -> Submission | None:
         """Submit the visit to the flows it holds, or refuse it when it cannot name them — decided on the chunk's
         state re-read under its lock in the writing unit (``bzh:write-reestablishes-read``), where a chunk no longer at
-        the visit or a taken generation writes nothing. The unit captures each resolved repository's branch the chunk
-        has not captured; one captured first with another branch submits nothing, and the next pass resolves on it."""
+        the visit or a taken generation writes nothing. The unit captures each resolved repository's target the chunk
+        has not captured; one captured first with another branch or history submits nothing, and the next pass resolves
+        on it."""
         chunk, graph, node, epoch = standing.chunk, standing.graph, standing.node, standing.epoch
         # A visit with no generation left to submit is skipped before it is resolved; the unit decides again.
         if self._generation(chunk.chunk_id, node.node_id, epoch) is None:
@@ -405,13 +406,21 @@ class FlowLineReconciler:
             generation = self._generation(chunk.chunk_id, node.node_id, epoch, transaction=locked)
             if generation is None:
                 return None
-            used = [
-                target
-                for record in sorted(set(resolved.resolution.records))
-                if (target := effective.get(RepositoryId(record))) is not None
-            ]
+            used = list(
+                {
+                    target.record: effective.get(RepositoryId(target.record))
+                    or BranchTarget(
+                        RepositoryId(target.record), target.base_branch, inherited=True, history=target.history
+                    )
+                    for target in resolved.resolution.targets
+                }.values()
+            )
             captured = self._capture.capture(chunk.chunk_id, used, at=self._clock.now(), transaction=locked)
-            if any(captured[target.repository_id].base_branch != target.base_branch for target in used):
+            if any(
+                (captured[target.repository_id].base_branch, captured[target.repository_id].history)
+                != (target.base_branch, target.history)
+                for target in used
+            ):
                 return None
             return self._flows.submit(
                 chunk.chunk_id,

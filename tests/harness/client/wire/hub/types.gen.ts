@@ -2861,6 +2861,7 @@ export type ChunkRepositoryTargetView = {
      * Captured At
      */
     captured_at: string | null;
+    history: RepositoryHistoryName;
     /**
      * Inherited
      */
@@ -3398,6 +3399,10 @@ export type ClaimedRepositoryTarget = {
      */
     base_branch: string;
     /**
+     * History
+     */
+    history?: string | null;
+    /**
      * Repository Id
      */
     repository_id: string;
@@ -3922,6 +3927,120 @@ export type ConfigDocumentV3 = {
      * Repositories
      */
     repositories?: Array<RepositoryEntryV3>;
+    /**
+     * Routines
+     */
+    routines?: Array<RoutineEntry>;
+    /**
+     * Scopes
+     */
+    scopes?: Array<ScopeEntry>;
+    /**
+     * Secrets
+     */
+    secrets?: Array<string>;
+    settings?: SettingsEntry | null;
+    /**
+     * Urgencies
+     */
+    urgencies?: Array<UrgencyEntry>;
+    /**
+     * Urgency Order
+     */
+    urgency_order?: Array<string> | null;
+    /**
+     * Version
+     */
+    version: 3;
+    /**
+     * Work Sources
+     */
+    work_sources?: Array<WorkSourceEntryV3>;
+};
+
+/**
+ * ConfigDocumentV3Export
+ *
+ * A legacy exported configuration, with every top-level field present.
+ */
+export type ConfigDocumentV3Export = {
+    /**
+     * Cadences
+     */
+    cadences: Array<CadenceEntry>;
+    /**
+     * Credentials
+     */
+    credentials: Array<CredentialEntry>;
+    /**
+     * Forges
+     */
+    forges: Array<ForgeEntry>;
+    /**
+     * Projects
+     */
+    projects: Array<ProjectDocument>;
+    /**
+     * Repositories
+     */
+    repositories: Array<RepositoryEntryV3Export>;
+    /**
+     * Routines
+     */
+    routines: Array<RoutineEntry>;
+    /**
+     * Scopes
+     */
+    scopes: Array<ScopeEntry>;
+    /**
+     * Secrets
+     */
+    secrets: Array<string>;
+    settings: SettingsEntry | null;
+    /**
+     * Urgencies
+     */
+    urgencies: Array<UrgencyEntry>;
+    /**
+     * Urgency Order
+     */
+    urgency_order: Array<string> | null;
+    /**
+     * Version
+     */
+    version: 3;
+    /**
+     * Work Sources
+     */
+    work_sources: Array<WorkSourceEntryV3>;
+};
+
+/**
+ * ConfigDocumentV3WithHistory
+ *
+ * A version-3 document including repository history requirements.
+ */
+export type ConfigDocumentV3WithHistory = {
+    /**
+     * Cadences
+     */
+    cadences?: Array<CadenceEntry>;
+    /**
+     * Credentials
+     */
+    credentials?: Array<CredentialEntry>;
+    /**
+     * Forges
+     */
+    forges?: Array<ForgeEntry>;
+    /**
+     * Projects
+     */
+    projects?: Array<ProjectDocument>;
+    /**
+     * Repositories
+     */
+    repositories?: Array<RepositoryEntryV3WithHistory>;
     /**
      * Routines
      */
@@ -13303,6 +13422,7 @@ export type RepositoryCreateRequest = {
      * Forge
      */
     forge?: string | null;
+    history?: RepositoryHistoryName;
     landing_policy?: LandingPolicyName;
     /**
      * Name
@@ -13370,6 +13490,104 @@ export type RepositoryEntryV3 = {
      */
     slug: string;
 };
+
+/**
+ * RepositoryEntryV3Export
+ *
+ * A legacy exported repository, with every field present.
+ */
+export type RepositoryEntryV3Export = {
+    /**
+     * Allow No Ci
+     */
+    allow_no_ci: boolean;
+    /**
+     * Base Branch
+     */
+    base_branch: string;
+    /**
+     * Credential
+     */
+    credential: string;
+    /**
+     * Forge
+     */
+    forge: string;
+    landing_policy: LandingPolicyName | null;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Park Timeout Hours
+     */
+    park_timeout_hours: number | null;
+    /**
+     * Repo
+     */
+    repo: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * RepositoryEntryV3WithHistory
+ *
+ * A version-3 repository entry including its history requirement.
+ */
+export type RepositoryEntryV3WithHistory = {
+    /**
+     * Allow No Ci
+     */
+    allow_no_ci?: boolean;
+    /**
+     * Base Branch
+     */
+    base_branch: string;
+    /**
+     * Credential
+     */
+    credential: string;
+    /**
+     * Forge
+     */
+    forge: string;
+    history?: RepositoryHistoryName;
+    landing_policy?: LandingPolicyName | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Park Timeout Hours
+     */
+    park_timeout_hours?: number | null;
+    /**
+     * Repo
+     */
+    repo: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * RepositoryHistoryName
+ *
+ * History shapes accepted by a repository.
+ */
+export type RepositoryHistoryName = 'any' | 'linear' | 'single-commit';
 
 /**
  * RepositoryLinkPatchRequest
@@ -13499,6 +13717,7 @@ export type RepositoryPatchRequest = {
      * Forge
      */
     forge?: string | null;
+    history?: RepositoryHistoryName | null;
     landing_policy?: LandingPolicyName | null;
     /**
      * Name
@@ -13602,6 +13821,7 @@ export type RepositorySummary = {
      * Forge Slug
      */
     forge_slug: string;
+    history: RepositoryHistoryName;
     /**
      * Landing Policy
      */
@@ -13657,6 +13877,7 @@ export type RepositoryTarget = {
      * Base Branch
      */
     base_branch: string;
+    history: RepositoryHistoryName;
     /**
      * Inherited
      */
@@ -24520,7 +24741,7 @@ export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponses = {
 export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponse = GetWorkItemsApiChunksChunkIdWorkItemsGetResponses[keyof GetWorkItemsApiChunksChunkIdWorkItemsGetResponses];
 
 export type ApplyConfigApiConfigApplyPostData = {
-    body: ConfigDocumentV3;
+    body: ConfigDocumentV3 | ConfigDocumentV3WithHistory;
     path?: never;
     query?: {
         /**
@@ -24688,10 +24909,60 @@ export type ExportConfigApiConfigExportGetResponses = {
     /**
      * Successful Response
      */
-    200: ConfigDocumentV3;
+    200: ConfigDocumentV3Export;
 };
 
 export type ExportConfigApiConfigExportGetResponse = ExportConfigApiConfigExportGetResponses[keyof ExportConfigApiConfigExportGetResponses];
+
+export type ExportConfigFullApiConfigExportFullGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Version
+         */
+        version?: number;
+    };
+    url: '/api/config/export/full';
+};
+
+export type ExportConfigFullApiConfigExportFullGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ExportConfigFullApiConfigExportFullGetError = ExportConfigFullApiConfigExportFullGetErrors[keyof ExportConfigFullApiConfigExportFullGetErrors];
+
+export type ExportConfigFullApiConfigExportFullGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigDocumentV3WithHistory;
+};
+
+export type ExportConfigFullApiConfigExportFullGetResponse = ExportConfigFullApiConfigExportFullGetResponses[keyof ExportConfigFullApiConfigExportFullGetResponses];
 
 export type ListLandingPoliciesApiConfigLandingPoliciesGetData = {
     body?: never;

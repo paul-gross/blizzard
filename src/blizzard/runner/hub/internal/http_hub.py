@@ -283,7 +283,9 @@ class HttpHubClient:
             workspace_id=claim.workspace_id,
             environment_ids=claim.environment_ids,
             repository_targets=[
-                ClaimedRepositoryTarget(repository_id=target.repository_id, base_branch=target.base_branch)
+                ClaimedRepositoryTarget(
+                    repository_id=target.repository_id, base_branch=target.base_branch, history=target.history
+                )
                 for target in claim.repository_targets
             ]
             if claim.repository_targets is not None
@@ -1031,6 +1033,7 @@ def _repository_target(wire: RepositoryTarget) -> WorktreeTarget:
         repo=wire.repo,
         base_branch=wire.base_branch,
         inherited=wire.inherited,
+        history=str(wire.history),
     )
 
 

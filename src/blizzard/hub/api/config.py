@@ -7,14 +7,15 @@ always as ``Door.APPLY`` — the door is never read from the request (``bzh:conf
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, Any, cast
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ValidationError
+from pydantic.json_schema import models_json_schema
 from starlette.concurrency import run_in_threadpool
 
 from blizzard.auth_core import Permission
@@ -90,12 +91,15 @@ from blizzard.wire.config import (
     ConfigChangesPage,
     ConfigChangeView,
     ConfigDocumentV3,
+    ConfigDocumentV3Export,
+    ConfigDocumentV3WithHistory,
     CredentialEntry,
     FieldChangeView,
     ForgeEntry,
     LandingPolicyNeedsView,
     ProjectDocument,
     RepositoryEntryV3,
+    RepositoryEntryV3WithHistory,
     RoutineEntry,
     ScopeEntry,
     SettingsEntry,
@@ -201,7 +205,7 @@ _SCHEMAS: dict[str, type[BaseModel]] = {
     "forges": ForgeEntry,
     "credentials": CredentialEntry,
     "work-sources": WorkSourceEntryV3,
-    "repositories": RepositoryEntryV3,
+    "repositories": RepositoryEntryV3WithHistory,
     "scopes": ScopeDocument,
     "routines": RoutineDocument,
     "cadences": CadenceDocument,
@@ -390,7 +394,7 @@ def _key_of(kind: RecordKind | None, key: str | None, records: _KeyedRecords) ->
     return key
 
 
-def _entries(document: ConfigDocumentV3) -> DocumentEntries:
+def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
     """The domain's entries from a validated document: each entry's create fields, a sparse edit of only the
     fields the entry states (``model_fields_set``), and the forge and credential it names."""
     sources: list[DeclaredWorkSource] = []
@@ -429,6 +433,7 @@ def _entries(document: ConfigDocumentV3) -> DocumentEntries:
                     repo=repo.repo,
                     base_branch=repo.base_branch,
                     landing_policy=policy or DEFAULT_LANDING_POLICY,
+                    history=repo.history,
                     allow_no_ci=repo.allow_no_ci,
                     park_timeout_hours=repo.park_timeout_hours,
                 ),
@@ -531,7 +536,7 @@ def _declared_cadence(entry: CadenceEntry) -> DeclaredCadence:
     )
 
 
-def _urgency_sections(document: ConfigDocumentV3) -> UrgencySections:
+def _urgency_sections(document: ConfigDocumentV3WithHistory) -> UrgencySections:
     """The urgency sections as the document states them: each entry's fields it states, the order when stated, and
     the default when the settings state one."""
     urgencies: list[UrgencyDeclaration] = []
@@ -610,7 +615,7 @@ def _refusal(exc: ApplyEntryRefused) -> HTTPException:
     return ProblemHTTPException(partial(problems.config_apply_conflict_problem, f"{exc.section}[{exc.index}]: {cause}"))
 
 
-def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3:
+def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithHistory:
     codec = codec_for_media_type(content_type or "")
     if codec is None:
         raise ProblemHTTPException(
@@ -630,7 +635,7 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3:
         raise _version_retired(["body", "version"], version)
     _refuse_moved_to_credential(mapping)
     try:
-        return ConfigDocumentV3.model_validate(mapping)
+        return ConfigDocumentV3WithHistory.model_validate(mapping)
     except ValidationError as exc:
         raise _invalid(
             [{"loc": ["body", *e["loc"]], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
@@ -660,7 +665,7 @@ def _refuse_moved_to_credential(mapping: Mapping[str, object]) -> None:
 
 
 def _apply(
-    document: ConfigDocumentV3,
+    document: ConfigDocumentV3WithHistory,
     identity: ResolvedIdentity,
     applying: _Applying,
     *,
@@ -685,10 +690,34 @@ def _apply(
 _APPLY_BODY = {
     "required": True,
     "content": {
-        media_type: {"schema": {"$ref": "#/components/schemas/ConfigDocumentV3"}}
+        media_type: {
+            "schema": {
+                "anyOf": [
+                    {"$ref": "#/components/schemas/ConfigDocumentV3"},
+                    {"$ref": "#/components/schemas/ConfigDocumentV3WithHistory"},
+                ]
+            }
+        }
         for media_type in ("application/yaml", "application/json", "application/toml")
     },
 }
+
+
+def install_config_request_schemas(app: FastAPI) -> None:
+    """Publish the legacy request shape alongside the history-bearing request shape."""
+    original: Callable[[], dict[str, Any]] = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        spec = original()
+        _, definitions = models_json_schema(
+            [(ConfigDocumentV3, "validation")], ref_template="#/components/schemas/{model}"
+        )
+        schemas = spec["components"]["schemas"]
+        for model in (ConfigDocumentV3, RepositoryEntryV3):
+            schemas[model.__name__] = definitions["$defs"][model.__name__]
+        return spec
+
+    app.openapi = openapi
 
 
 @router.post("/apply", response_model=ConfigApplyResponse, openapi_extra={"requestBody": _APPLY_BODY})
@@ -707,10 +736,10 @@ async def apply_config(
     return await run_in_threadpool(_apply, document, identity, applying, dry_run=dry_run)
 
 
-@router.get("/export", response_model=ConfigDocumentV3, dependencies=[_VIEW])
-def export_config(
+@router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW])
+def export_config_full(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
-) -> ConfigDocumentV3:
+) -> ConfigDocumentV3WithHistory:
     """Every project with its standing links, every live urgency — an icon as its media type and base64 bytes — in
     order with the tenant's default, every active forge, every active, non-built-in work source and
     repository, and every active scope, routine (its linked scope set included), and cadence named in its project by
@@ -751,7 +780,7 @@ def export_config(
     live_urgencies = reads.urgencies.ordered()
     icons = reads.urgencies.icons()
     urgencies = reads.urgencies.by_id()
-    return ConfigDocumentV3(
+    return ConfigDocumentV3WithHistory(
         version=DOCUMENT_VERSION,
         urgencies=[
             UrgencyEntry(
@@ -835,7 +864,7 @@ def export_config(
             for r in sources
         ],
         repositories=[
-            RepositoryEntryV3(
+            RepositoryEntryV3WithHistory(
                 slug=r.slug,
                 name=r.name,
                 forge=forges[r.fields.forge_id].slug,
@@ -844,12 +873,23 @@ def export_config(
                 base_branch=r.fields.base_branch,
                 credential=credential_slugs[r.fields.credential_id],
                 landing_policy=r.fields.landing_policy,
+                history=r.fields.history,
                 allow_no_ci=r.fields.allow_no_ci,
                 park_timeout_hours=r.fields.park_timeout_hours,
             )
             for r in repositories
         ],
     )
+
+
+@router.get("/export", response_model=ConfigDocumentV3Export, dependencies=[_VIEW])
+def export_config(
+    reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
+) -> ConfigDocumentV3Export:
+    """Export the legacy document representation without repository history requirements."""
+    full = export_config_full(reads, version)
+    data = full.model_dump(exclude={"repositories": {"__all__": {"history"}}})
+    return ConfigDocumentV3Export.model_validate(data)
 
 
 def _landing_order(links: list[RepositoryLink], slugs: Mapping[RepositoryId, str]) -> list[str] | None:

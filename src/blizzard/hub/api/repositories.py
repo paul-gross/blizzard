@@ -71,6 +71,7 @@ def _summary(
         repo=fields.repo,
         base_branch=fields.base_branch,
         landing_policy=fields.landing_policy,
+        history=fields.history,
         allow_no_ci=fields.allow_no_ci,
         park_timeout_hours=fields.park_timeout_hours,
         revision=record.revision,
@@ -163,6 +164,7 @@ def create_repository(
         repo=request.repo,
         base_branch=request.base_branch,
         landing_policy=request.landing_policy,
+        history=request.history,
         allow_no_ci=request.allow_no_ci,
         park_timeout_hours=request.park_timeout_hours,
     )

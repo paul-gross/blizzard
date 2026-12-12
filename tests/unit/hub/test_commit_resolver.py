@@ -208,7 +208,7 @@ class _Refs:
     async def branch_rules(self, branch: str) -> BranchRules:
         raise NotImplementedError
 
-    async def compare(self, base: str, head: str) -> Comparison:
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
         raise NotImplementedError
 
     async def commit_evidence(self, revision: str) -> CommitEvidence:

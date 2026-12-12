@@ -28,6 +28,8 @@ class DeliveryCause(StrEnum):
     UNREBASEABLE = "unrebaseable"
     #: No allowed merge method is usable, or none is allowed.
     METHOD_REFUSED = "method-refused"
+    NON_LINEAR = "non-linear"
+    MULTI_COMMIT = "multi-commit"
     BRANCH_RULE_LINEAR_HISTORY = "branch-rule/linear-history"
     BRANCH_RULE_SIGNATURES = "branch-rule/signatures"
     BRANCH_RULE_REVIEW = "branch-rule/review"

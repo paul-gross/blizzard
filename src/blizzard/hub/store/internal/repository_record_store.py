@@ -16,6 +16,7 @@ from sqlalchemy.engine import Connection, Row
 from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.config.changes import ConfigChange
 from blizzard.hub.domain.config.credential_naming import CredentialId
@@ -92,6 +93,7 @@ def _columns(record: ConfiguredRepository) -> dict[str, object]:
         "repo": f.repo,
         "base_branch": f.base_branch,
         "landing_policy": f.landing_policy.value,
+        "history": f.history.value,
         "allow_no_ci": f.allow_no_ci,
         "park_timeout_hours": f.park_timeout_hours,
         "credential_id": f.credential_id,
@@ -319,6 +321,7 @@ def _of(row: Row[Any], *, retired_at: datetime | None) -> ConfiguredRepository:
             repo=row.repo,
             base_branch=row.base_branch,
             landing_policy=LandingPolicy(row.landing_policy),
+            history=RepositoryHistory(row.history),
             allow_no_ci=row.allow_no_ci,
             park_timeout_hours=row.park_timeout_hours,
             credential_id=CredentialId(row.credential_id),

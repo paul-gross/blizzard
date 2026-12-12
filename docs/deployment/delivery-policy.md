@@ -17,19 +17,40 @@ for creating and deleting refs and merging into a branch. Configuration refuses 
 are missing; a missing capability discovered during delivery escalates. Consult the forge capabilities before selecting
 the policy.
 
+## Required history
+
+Set `blizzard hub repo edit <repository> --history linear` (or `--history single-commit`) to opt in; `--history any`
+removes the requirement. A configuration document may set the same `history` field. `any` is the default and places no
+additional history constraint. `linear` forbids merge commits among the head's commits not on the base; `single-commit`
+requires exactly one such commit, with no merge commit.
+
+The hub enforces these requirements on an unmerged pull request under `merge-on-checks`, not on `fast-forward` or
+`park`, nor retroactively on an already merged pull request. `linear` uses rebase merge only, and `single-commit` uses
+squash only. If the required method is disabled, delivery escalates `forge-config`, naming the configured methods,
+without falling back to another method. The hub updates a behind strict-history branch by rebase. It waits when it
+cannot establish a complete comparison or the base moves during the check, rather than treating incomplete evidence as
+conforming.
+
+Before merging a strict-history pull request, the hub rechecks the base and waits if it moved. An already merged pull
+request can still be recovered.
+
+The requirement is captured with each chunk's repository target, not with each delivery visit. Editing it does not
+change a target already captured, even after a retry or restart; an uncaptured target takes the current setting at claim
+or first delivery ([repositories](./repositories.md#how-delivery-uses-a-record)).
+
 ## Automatic pull request landing
 
-On GitHub, `merge-on-checks` chooses among the repository's allowed merge methods: merge commit first, then rebase
-merge, then squash. If a method is specifically refused as incompatible, it tries the next allowed method at the same
-checked head. Repository settings govern availability; they are not additional Blizzard policy settings or changes to
-the forge's capabilities.
+With `history: any` on GitHub, `merge-on-checks` chooses among the repository's allowed merge methods: merge commit
+first, then rebase merge, then squash. If a method is specifically refused as incompatible, it tries the next allowed
+method at the same checked head. Repository settings govern availability; they are not additional Blizzard policy
+settings or changes to the forge's capabilities.
 
-When a PR is behind, the hub updates it by merge when merge commits are enabled, otherwise by rebase, including for a
-squash-only repository. An automatic rebase is admitted only when the hub can prove the rewritten commits correspond to
-the authorized work; an unsupported or unprovable rewrite does not land. The hub reads checks for the rewritten head
-independently; it does not reuse the prior head's results. Its checks must pass or be neutral, or a successful empty
-read must be permitted by `allow_no_ci`, before landing. Rebase merge and squash can produce a different landed
-revision; the hub records that actual revision without running checks again on it.
+With `history: any`, when a PR is behind, the hub updates it by merge when merge commits are enabled, otherwise by
+rebase, including for a squash-only repository. An automatic rebase is admitted only when the hub can prove the
+rewritten commits correspond to the authorized work; an unsupported or unprovable rewrite does not land. The hub reads
+checks for the rewritten head independently; it does not reuse the prior head's results. Its checks must pass or be
+neutral, or a successful empty read must be permitted by `allow_no_ci`, before landing. Rebase merge and squash can
+produce a different landed revision; the hub records that actual revision without running checks again on it.
 
 The first allowed method is the one the repository lands by, and no later method stands in for it on a head it cannot
 land. When that method is rebase merge and GitHub reads the PR as not rebaseable — typically a branch that carries merge
@@ -39,13 +60,13 @@ hub bounces a PR it judged — dirty, unlandable, a foreign head, failing checks
 that read the PR, `delivery-findings` names the repository's allowed merge methods, so the repair can bring the branch
 up to date by a method that lands; a repair that finds no such line rebases.
 
-If no allowed method can be used, or none is allowed, the attempt ends at once with the cause `method-refused`, whose
-findings name the allowed set and each method's refusal; inspect them and the repository's GitHub settings. Earlier
-releases escalated this as `merge-method-refused`, which still appears on chunks escalated then. Permission, protection,
-mergeability and conflict problems have their own causes and are not treated as method fallback, except a linear-history
-refusal of a branch with no merge commit, which refuses only that method. After an interrupted update or merge, delivery
-recovers using durable evidence and verifies the head rather than assuming the operation succeeded. Inspect the PR and
-its findings before intervening.
+With `history: any`, if no allowed method can be used, or none is allowed, the attempt ends at once with the cause
+`method-refused`, whose findings name the allowed set and each method's refusal; inspect them and the repository's
+GitHub settings. Earlier releases escalated this as `merge-method-refused`, which still appears on chunks escalated
+then. Permission, protection, mergeability and conflict problems have their own causes and are not treated as method
+fallback, except a linear-history refusal of a branch with no merge commit, which refuses only that method. After an
+interrupted update or merge, delivery recovers using durable evidence and verifies the head rather than assuming the
+operation succeeded. Inspect the PR and its findings before intervening.
 
 ## Why an attempt did not land
 
@@ -56,6 +77,8 @@ acts on that cause; some only a person can clear, and the agent asks one.
 | Cause                                              | Meaning                                                                                                      | The hub                                                                                                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `merge-conflict`                                   | The change, its update, or its candidate merge conflicts with the base.                                      | Ends the attempt through `conflict`.                                                                                     |
+| `non-linear`                                       | The head contains a merge commit forbidden by the captured history requirement.                              | Ends the attempt through `conflict`; rebase the work and declare its new tip.                                            |
+| `multi-commit`                                     | A `single-commit` target has more than one head-only commit.                                                 | Ends the attempt through `conflict`; consolidate the work and declare its new tip.                                       |
 | `unrebaseable`                                     | The landing method cannot land the head; names the branch's merge commits when it read them all.             | Ends the attempt through `conflict`.                                                                                     |
 | `branch-rule/linear-history`                       | A linear-history rule refused a branch carrying merge commits, or whose commits could not be read in full.   | Ends the attempt through `conflict`; through `failure` when the refusal named no rule and the branch's rules explain it. |
 | `branch-rule/signatures`, `branch-rule/other`      | A signature rule, or another or unrecognised protection rule, refused the merge.                             | Ends the attempt through `failure`; a protected branch under `fast-forward` escalates `branch-protected`.                |
@@ -74,9 +97,9 @@ acts on that cause; some only a person can clear, and the agent asks one.
 
 A refusal at merge ends the attempt on the pass that sees it when only a change to the branch or the repository's
 settings can clear it: the next poll could see nothing different. A linear-history refusal of a branch with no merge
-commit is a refusal of that method, so the next allowed method is tried; if the forge does not answer the read of the
-branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the attempt if any one of
-them would. Repositories already landed stay landed.
+commit is a refusal of that method, so under `history: any` the next allowed method is tried; if the forge does not
+answer the read of the branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the
+attempt if any one of them would. Repositories already landed stay landed.
 
 ## Checks and missing CI
 

@@ -58,6 +58,7 @@ Name such a repository by its new slug.
 | `landing_policy`     | How the repository's changes land (`--policy`): `merge-on-checks`, the default.                                                                        |
 | `allow_no_ci`        | Opt in to landing without CI (`--allow-no-ci`); defaults to false.                                                                                     |
 | `park_timeout_hours` | Optional (`--park-timeout`). Only a repository whose policy parks changes takes one, so `merge-on-checks` refuses it.                                  |
+| `history`            | Required commit history shape (`--history`): `any` (default), `linear`, or `single-commit`.                                                            |
 
 Every field but `landing_policy`, `allow_no_ci` and `park_timeout_hours` is required; a create without `forge` is
 refused `422 forge_required`. `landing_policy` defaults to `merge-on-checks` and cannot be cleared; `park_timeout_hours`
@@ -83,9 +84,9 @@ honour the policy. Taking a slug another repository left moves it to the new rep
 revision by one:
 
 - `edit <repository>` changes only the flags given: `--slug`, `--name`, `--forge`, `--owner`, `--repo`, `--base-branch`,
-  `--credential`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, and `--park-timeout`; `--clear park-timeout` clears
-  the timeout, and is refused beside `--park-timeout`. An edit that leaves every field as it is writes nothing and keeps
-  the revision.
+  `--credential`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, `--history`, and `--park-timeout`;
+  `--clear park-timeout` clears the timeout, and is refused beside `--park-timeout`. An edit that leaves every field as
+  it is writes nothing and keeps the revision.
 - `retire <repository>` hides the repository from `list` unless `--include-retired` is given. A retired repository keeps
   its forge, owner and repo, so `create` for another slug on the same coordinate is refused with a message naming the
   holder; `enable` the holder instead.
@@ -177,6 +178,11 @@ reaches only chunks that have not yet captured that repository. `blizzard hub ch
 each repository's branch in `repository_targets`, marked `inherited` or `override`; `captured_at` is `null` while it is
 a preview the next edit still moves. Chunks landing on different branches of one repository take turns on separate
 flows, and chunks of any projects landing on the same branch share one ([flows.md](./flows.md)).
+
+The target also captures the repository's `history` at the same time as its branch; a history edit reaches only chunks
+that have not captured that repository. Targets captured before the history setting existed retain `any`. The target
+view includes the captured requirement, or its live preview when `captured_at` is null. See
+[delivery policy](./delivery-policy.md#required-history) for the rule's bounds.
 
 A runner starts a chunk on the same branches. Preparing an environment, it puts each worktree whose origin is a targeted
 repository's `owner/repo` on that repository's branch and every other worktree on its `[[workspace]]` `base_branch`,

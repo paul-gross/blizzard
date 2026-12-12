@@ -943,6 +943,7 @@ export type ChunkRepositoryTargetView = {
      * Captured At
      */
     captured_at: string | null;
+    history: RepositoryHistoryName;
     /**
      * Inherited
      */
@@ -3947,6 +3948,13 @@ export type RenewalFailureReason = 'renewer_unavailable' | 'timed_out' | 'vendor
  * or its outcome lost to a crash or a failed write.
  */
 export type RenewalResult = 'renewed' | 'failed' | 'unrecorded';
+
+/**
+ * RepositoryHistoryName
+ *
+ * History shapes accepted by a repository.
+ */
+export type RepositoryHistoryName = 'any' | 'linear' | 'single-commit';
 
 /**
  * RequeueResponse

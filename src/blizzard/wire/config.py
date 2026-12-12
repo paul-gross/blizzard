@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.cadence import CadenceDocument
@@ -207,6 +208,68 @@ class ConfigDocumentV3(BaseModel):
     credentials: list[CredentialEntry] = []
     work_sources: list[WorkSourceEntryV3] = []
     repositories: list[RepositoryEntryV3] = []
+    scopes: list[ScopeEntry] = []
+    routines: list[RoutineEntry] = []
+    cadences: list[CadenceEntry] = []
+
+
+class RepositoryEntryV3Export(WireModel):
+    """A legacy exported repository, with every field present."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    name: str | None = None
+    forge: str
+    owner: str
+    repo: str
+    base_branch: str
+    credential: str
+    landing_policy: Annotated[LandingPolicy | Unrecognized | None, OPEN] = None
+    allow_no_ci: bool = False
+    park_timeout_hours: int | None = None
+
+
+class ConfigDocumentV3Export(WireModel):
+    """A legacy exported configuration, with every top-level field present."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[3]
+    projects: list[ProjectDocument] = []
+    urgencies: list[UrgencyEntry] = []
+    urgency_order: list[str] | None = None
+    settings: SettingsEntry | None = None
+    forges: list[ForgeEntry] = []
+    secrets: list[str] = []
+    credentials: list[CredentialEntry] = []
+    work_sources: list[WorkSourceEntryV3] = []
+    repositories: list[RepositoryEntryV3Export] = []
+    scopes: list[ScopeEntry] = []
+    routines: list[RoutineEntry] = []
+    cadences: list[CadenceEntry] = []
+
+
+class RepositoryEntryV3WithHistory(RepositoryEntryV3):
+    """A version-3 repository entry including its history requirement."""
+
+    history: RepositoryHistory = RepositoryHistory.ANY
+
+
+class ConfigDocumentV3WithHistory(BaseModel):
+    """A version-3 document including repository history requirements."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: Literal[3]
+    projects: list[ProjectDocument] = []
+    urgencies: list[UrgencyEntry] = []
+    urgency_order: list[str] | None = None
+    settings: SettingsEntry | None = None
+    forges: list[ForgeEntry] = []
+    secrets: list[str] = []
+    credentials: list[CredentialEntry] = []
+    work_sources: list[WorkSourceEntryV3] = []
+    repositories: list[RepositoryEntryV3WithHistory] = []
     scopes: list[ScopeEntry] = []
     routines: list[RoutineEntry] = []
     cadences: list[CadenceEntry] = []

@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.repo_ref import RepoRef, same_owner
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.config import lifecycle
 from blizzard.hub.domain.config.changes import (
@@ -45,7 +46,7 @@ _FIELDS = ("forge_id", "owner", "repo", "base_branch")
 _LANDING_FIELDS = ("landing_policy", "park_timeout_hours", "allow_no_ci")
 #: Every field a diff lists, by wire name: the record's own handle and label, then the mutable fields — the forge
 #: recorded by its id under ``forge``, as every reference is held, and the credential by its id under ``credential``.
-_DIFF_FIELDS = ("slug", "name", "forge", *_FIELDS[1:], *_LANDING_FIELDS, "credential")
+_DIFF_FIELDS = ("slug", "name", "forge", *_FIELDS[1:], *_LANDING_FIELDS, "credential", "history")
 #: The field a change listed under a wire name reads, where it differs from the wire name.
 _DIFF_NAMES = {"forge": "forge_id", "credential": "credential_id"}
 
@@ -119,6 +120,7 @@ class RepositoryFields:
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
     credential_id: CredentialId = field(kw_only=True)
+    history: RepositoryHistory = RepositoryHistory.ANY
 
 
 @domain_model
@@ -132,6 +134,7 @@ class RepositoryDraft:
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
+    history: RepositoryHistory = RepositoryHistory.ANY
 
     def on(self, forge_id: ForgeId, *, credential_id: CredentialId) -> RepositoryFields:
         """The fields of a repository on the forge ``forge_id``, acting with ``credential_id``."""
@@ -144,6 +147,7 @@ class RepositoryDraft:
             self.park_timeout_hours,
             self.allow_no_ci,
             credential_id=credential_id,
+            history=self.history,
         )
 
 
@@ -268,6 +272,7 @@ class RepositoryEdit:
     park_timeout_hours: int | None | UnsetType = UNSET
     allow_no_ci: bool | None | UnsetType = UNSET
     credential_id: CredentialId | None | UnsetType = UNSET
+    history: RepositoryHistory | None | UnsetType = UNSET
 
 
 @domain_model
@@ -286,6 +291,7 @@ class ResolvedRepository:
     landing_position: float | None = None
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
+    history: RepositoryHistory | str = RepositoryHistory.ANY
 
 
 @domain_model
@@ -450,6 +456,7 @@ def resolve_chunk_repositories(
                 row.slug,
                 row.fields.landing_policy,
                 allow_no_ci=row.fields.allow_no_ci,
+                history=row.fields.history,
             )
             for row in picked
         ),
@@ -522,6 +529,7 @@ def merge(current: RepositoryFields, edit: RepositoryEdit) -> RepositoryFields:
         park_timeout_hours=timeout,
         allow_no_ci=_merged_required("allow_no_ci", current.allow_no_ci, edit.allow_no_ci),
         credential_id=_merged_required("credential", current.credential_id, edit.credential_id),
+        history=_merged_required("history", current.history, edit.history),
     )
 
 

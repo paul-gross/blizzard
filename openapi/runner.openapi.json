@@ -1651,6 +1651,11 @@
             ],
             "title": "Captured At"
           },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any",
+            "x-blizzard-open": true
+          },
           "inherited": {
             "title": "Inherited",
             "type": "boolean"
@@ -1669,6 +1674,7 @@
           "repository_slug",
           "base_branch",
           "inherited",
+          "history",
           "captured_at"
         ],
         "title": "ChunkRepositoryTargetView",
@@ -7293,6 +7299,16 @@
           "unrecorded"
         ],
         "title": "RenewalResult",
+        "type": "string"
+      },
+      "RepositoryHistoryName": {
+        "description": "History shapes accepted by a repository.",
+        "enum": [
+          "any",
+          "linear",
+          "single-commit"
+        ],
+        "title": "RepositoryHistoryName",
         "type": "string"
       },
       "RequeueResponse": {

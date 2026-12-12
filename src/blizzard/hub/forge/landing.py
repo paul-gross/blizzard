@@ -391,7 +391,11 @@ class IForgeRefs(Protocol):
         """The rules governing what lands on ``branch``, each ``None`` the forge's answer leaves unsettled."""
         ...
 
-    async def compare(self, base: str, head: str) -> Comparison: ...
+    async def compare(self, base: str, head: str, *, complete: bool = False) -> Comparison:
+        """With ``complete``, seek all commit parents for immutable revisions.
+
+        Truncation still signals incomplete evidence."""
+        ...
 
     async def commit_exists(self, revision: str) -> CommitPresence:
         """:class:`ForgeUnavailable` when the forge could say neither."""

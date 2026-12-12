@@ -12,7 +12,7 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, CredentialEntry
+from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry, RepositoryEntryV3
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -40,6 +40,7 @@ _REPO = {
     "base_branch": "main",
     "credential": "deploy",
     "landing_policy": "merge-on-checks",
+    "history": "any",
     "allow_no_ci": False,
     "park_timeout_hours": None,
 }
@@ -127,7 +128,7 @@ def test_a_document_declaring_a_credential_and_its_referrers_applies_in_one_unit
 def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHarness) -> None:
     assert _apply(hub, _document()).status_code == 200
 
-    exported = hub.client.get("/api/config/export", params={"version": 3})
+    exported = hub.client.get("/api/config/export/full", params={"version": 3})
 
     assert exported.status_code == 200, exported.text
     document = exported.json()
@@ -137,6 +138,41 @@ def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHa
     again = _apply(hub, {k: v for k, v in document.items() if k != "version"})
     assert again.status_code == 200, again.text
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
+
+
+def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
+    document = _document()
+    document["repositories"] = [{**_REPO, "history": "linear"}]
+    assert _apply(hub, document).status_code == 200
+
+    old = hub.client.get("/api/config/export", params={"version": 3})
+    assert old.status_code == 200, old.text
+    ConfigDocumentV3.model_validate(old.json())
+    assert set(old.json()) == set(ConfigDocumentV3.model_fields)
+    assert set(old.json()["repositories"][0]) == set(RepositoryEntryV3.model_fields)
+    assert "history" not in old.json()["repositories"][0]
+
+    full = hub.client.get("/api/config/export/full", params={"version": 3})
+    assert full.status_code == 200, full.text
+    assert full.json()["repositories"][0]["history"] == "linear"
+    again = hub.client.post("/api/config/apply", json=full.json())
+    assert again.status_code == 200, again.text
+    assert all(outcome["op"] == "unchanged" for outcome in again.json()["outcomes"])
+
+
+def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> None:
+    schemas = hub.client.get("/openapi.json").json()["components"]["schemas"]
+    assert schemas["ConfigDocumentV3"]["required"] == ["version"]
+    assert "name" not in schemas["RepositoryEntryV3"]["required"]
+    assert schemas["ConfigDocumentV3WithHistory"]["required"] == ["version"]
+    assert "history" not in schemas["RepositoryEntryV3WithHistory"]["required"]
+    for name in ("ConfigDocumentV3Export", "RepositoryEntryV3Export"):
+        assert set(schemas[name]["required"]) == set(schemas[name]["properties"])
+    assert _apply(hub, {**_document(), "repositories": [{**_REPO, "history": "linear"}]}).status_code == 200
+    sparse = {key: value for key, value in _REPO.items() if key not in {"name", "history", "allow_no_ci"}}
+    assert _apply(hub, {"repositories": [sparse]}).status_code == 200
+    exported = hub.client.get("/api/config/export/full").json()["repositories"][0]
+    assert (exported["name"], exported["history"], exported["allow_no_ci"]) == ("code", "linear", False)
 
 
 def test_an_app_installation_credential_entry_round_trips_through_export(hub: HubHarness) -> None:

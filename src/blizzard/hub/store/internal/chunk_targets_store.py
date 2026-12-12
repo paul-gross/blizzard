@@ -24,7 +24,11 @@ _t = s.chunk_repository_targets
 
 def _target(row: Row[Any]) -> BranchTarget:
     return BranchTarget(
-        RepositoryId(row.repository_id), row.base_branch, inherited=row.inherited, captured_at=row.captured_at
+        RepositoryId(row.repository_id),
+        row.base_branch,
+        inherited=row.inherited,
+        captured_at=row.captured_at,
+        history=row.history,
     )
 
 
@@ -34,7 +38,7 @@ def _held(conn: Connection, chunk_ids: Sequence[str]) -> dict[str, dict[Reposito
     for batch in id_batches(chunk_ids):
         rows = conn.execute(
             stmts.select(
-                _t, _t.c.chunk_id, _t.c.repository_id, _t.c.base_branch, _t.c.inherited, _t.c.captured_at
+                _t, _t.c.chunk_id, _t.c.repository_id, _t.c.base_branch, _t.c.inherited, _t.c.captured_at, _t.c.history
             ).where(_t.c.chunk_id.in_(batch))
         )
         for row in rows:
@@ -73,6 +77,7 @@ class ChunkTargetsStore:
                             "repository_id": target.repository_id,
                             "base_branch": target.base_branch,
                             "inherited": target.inherited,
+                            "history": target.history,
                             "captured_at": target.captured_at,
                         }
                         for target in fresh

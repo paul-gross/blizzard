@@ -19,6 +19,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.hub_event_types import HubEventType
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.delivery.actions.land import Land
 from blizzard.hub.delivery.hub_node import HubNodeRouter
 from blizzard.hub.domain.actions.declarations import GitCommits
@@ -29,6 +30,7 @@ from blizzard.hub.domain.actions.effects import (
     MissingCapability,
     Pass,
 )
+from blizzard.hub.domain.actions.visit import Visit
 from blizzard.hub.domain.chunk.model import WorkItemAuthor, decide_close_enqueue
 from blizzard.hub.domain.chunk.no_code import no_code_marker
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
@@ -1074,6 +1076,237 @@ def test_a_rate_limited_head_gate_compare_waits_until_the_limit_lifts() -> None:
 
 def _commit(sha: str, *parents: str) -> CommitSummary:
     return CommitSummary(sha, parents)
+
+
+def _history_visit(history: RepositoryHistory | str) -> Visit:
+    visit = _visit()
+    target = replace(visit.resolution.targets[0], history=history)
+    return replace(visit, resolution=replace(visit.resolution, targets=(target,)))
+
+
+@pytest.mark.parametrize(
+    ("history", "commits", "cause"),
+    [
+        (RepositoryHistory.LINEAR, (_commit("m", "a", "b"),), "non-linear"),
+        (RepositoryHistory.SINGLE_COMMIT, (_commit("a", "base"), _commit("b", "a")), "multi-commit"),
+        (RepositoryHistory.SINGLE_COMMIT, (_commit("m", "a", "b"),), "non-linear"),
+    ],
+)
+def test_history_conflicts_before_checks_or_update(
+    history: RepositoryHistory, commits: tuple[CommitSummary, ...], cause: str
+) -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND,
+        compares={("base-tip", _SUBMITTED): comparison(commits=commits)},
+    )
+    answer, sink = _land(double, _history_visit(history))
+    assert answer.choice == "conflict"
+    findings = sink.markers()["delivery-findings"]
+    assert f"Cause: `{cause}`" in findings
+    observed = f"{len(commits)} head-only commits" if cause == "multi-commit" else "1 merge commit"
+    assert str(history) in findings and f"found {observed}" in findings
+    assert "Allowed merge methods:" in findings
+    assert not double.named("update_from_base")
+    assert not double.named("checks")
+
+
+def test_incomplete_history_waits_without_mutation() -> None:
+    double = _forge(compares={("base-tip", _SUBMITTED): comparison(commits_truncated=True)})
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge")
+    assert not double.named("update_from_base")
+
+
+def test_unknown_history_waits_without_rewriting() -> None:
+    double = _forge(mergeability=Mergeability.BEHIND)
+    answer, _ = _land(double, _history_visit("future-policy"))
+    assert answer.choice == "pending"
+    assert not double.named("update_from_base") and not double.named("merge")
+
+
+def test_history_violation_waits_if_actual_methods_cannot_be_read() -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "a", "b"),))},
+        replies={"landing_options": [ForgeRejected("settings unavailable")]},
+    )
+    answer, _ = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge") and not double.named("update_from_base")
+
+
+@pytest.mark.parametrize(
+    ("history", "expected"),
+    [(RepositoryHistory.LINEAR, MergeMethod.REBASE), (RepositoryHistory.SINGLE_COMMIT, MergeMethod.SQUASH)],
+)
+def test_strict_history_lands_with_required_method(history: RepositoryHistory, expected: MergeMethod) -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={
+            "landing_options": [
+                LandingOptions((MergeMethod.MERGE, MergeMethod.SQUASH, MergeMethod.REBASE), UpdateMethod.MERGE)
+            ]
+        },
+    )
+    answer, _ = _land(double, _history_visit(history))
+    assert answer.choice == "landed"
+    assert [(call["method"], call["expected_head"]) for _, call in double.named("merge")] == [(expected, _SUBMITTED)]
+
+
+@pytest.mark.parametrize("history", [RepositoryHistory.LINEAR, RepositoryHistory.SINGLE_COMMIT])
+def test_strict_method_refusal_never_falls_back(history: RepositoryHistory) -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={"merge": [ForgeRejected(ForgeRejected.METHOD, "method disabled")]},
+    )
+    answer, sink = _land(double, _history_visit(history))
+    expected = MergeMethod.REBASE if history is RepositoryHistory.LINEAR else MergeMethod.SQUASH
+    assert answer.choice == "failure"
+    assert "method-refused" in sink.markers()["delivery-findings"]
+    assert [call["method"] for _, call in double.named("merge")] == [expected]
+
+
+@pytest.mark.parametrize("history", [RepositoryHistory.LINEAR, RepositoryHistory.SINGLE_COMMIT])
+def test_base_rewind_after_recheck_lands_required_shape(history: RepositoryHistory) -> None:
+    # The checked base contains a merge commit; a rewind makes it head-only at landing.
+    parents = {"old": (), "side": ("old",), "base-tip": ("old", "side"), _SUBMITTED: ("base-tip",)}
+    landed: list[CommitSummary] = []
+    double = _forge(compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base-tip"),))})
+
+    def merge(number: int, expected_head: str, method: MergeMethod, message: str) -> str:
+        assert expected_head == _SUBMITTED
+        double.repos[_WIDGET].base_tip = "old"
+        exposed = [parents["base-tip"], parents[_SUBMITTED]]
+        if method is MergeMethod.SQUASH:
+            landed.append(_commit("squashed", "old"))
+        elif method is MergeMethod.REBASE:
+            landed.extend(_commit(f"rebased-{i}", "old") for i, _ in enumerate(exposed))
+        else:
+            landed.append(_commit("merged", "old", expected_head))
+        return "landed"
+
+    double.repos[_WIDGET].replies["merge"] = [merge]
+    answer, _ = _land(double, _history_visit(history))
+    assert answer.choice == "landed"
+    assert landed and all(len(commit.parents) == 1 for commit in landed)
+    if history is RepositoryHistory.SINGLE_COMMIT:
+        assert len(landed) == 1
+    else:
+        assert len(landed) == 2
+
+
+@pytest.mark.parametrize("behind", [False, True])
+def test_strict_history_base_movement_waits_before_merge_or_update(behind: bool) -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND if behind else Mergeability.MERGEABLE,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "old"),))},
+        replies={"branch_tip": ["base-tip", "rewound-base"]},
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert not double.named("merge") and not double.named("update_from_base")
+    assert not any(name.startswith("rewrite-intent/") for name in sink.markers())
+
+
+@pytest.mark.parametrize(
+    ("history", "wrong", "required"),
+    [
+        (RepositoryHistory.LINEAR, MergeMethod.SQUASH, "rebase"),
+        (RepositoryHistory.SINGLE_COMMIT, MergeMethod.REBASE, "squash"),
+    ],
+)
+def test_strict_history_refuses_wrong_method_configuration(
+    history: RepositoryHistory, wrong: MergeMethod, required: str
+) -> None:
+    double = _forge(
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={"landing_options": [LandingOptions((MergeMethod.MERGE, wrong), UpdateMethod.MERGE)]},
+    )
+    answer, _ = _land(double, _history_visit(history))
+    assert answer.escalation is not None and answer.escalation.cause is EscalationCause.FORGE_CONFIG
+    assert str(history) in answer.escalation.detail and required in answer.escalation.detail
+    assert str(wrong) in answer.escalation.detail
+    assert not double.named("merge")
+
+
+@pytest.mark.parametrize("history", [RepositoryHistory.LINEAR, RepositoryHistory.SINGLE_COMMIT])
+@pytest.mark.parametrize("empty", [False, True])
+def test_strict_update_escalates_if_required_method_disabled_after_admission(
+    history: RepositoryHistory, empty: bool
+) -> None:
+    required = MergeMethod.REBASE if history is RepositoryHistory.LINEAR else MergeMethod.SQUASH
+    wrong = MergeMethod.SQUASH if history is RepositoryHistory.LINEAR else MergeMethod.REBASE
+    double = _forge(
+        mergeability=Mergeability.BEHIND,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "old"),))},
+        replies={
+            "landing_options": [
+                LandingOptions((required,), UpdateMethod.MERGE),
+                LandingOptions(() if empty else (wrong,), UpdateMethod.MERGE),
+            ]
+        },
+    )
+    answer, sink = _land(double, _history_visit(history))
+    assert answer.escalation is not None and answer.escalation.cause is EscalationCause.FORGE_CONFIG
+    assert str(history) in answer.escalation.detail and str(required) in answer.escalation.detail
+    assert ("none" if empty else str(wrong)) in answer.escalation.detail
+    assert not double.named("update_from_base") and not double.named("merge")
+    assert not any(name.startswith("rewrite-intent/") for name in sink.markers())
+
+
+def test_strict_unrebaseable_uses_effective_method_but_reports_actual_options() -> None:
+    double = _forge(
+        rebaseable=False,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "base"),))},
+        replies={
+            "landing_options": [
+                LandingOptions((MergeMethod.MERGE, MergeMethod.SQUASH, MergeMethod.REBASE), UpdateMethod.MERGE)
+            ]
+        },
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "conflict"
+    assert "merge, squash, rebase" in sink.markers()["delivery-findings"]
+    assert not double.named("merge")
+
+
+def test_strict_behind_uses_rebase_with_durable_intent_even_if_native_update_is_merge() -> None:
+    double = _forge(
+        mergeability=Mergeability.BEHIND,
+        compares={("base-tip", _SUBMITTED): comparison(commits=(_commit(_SUBMITTED, "old"),), merge_base="old")},
+        replies={"landing_options": [LandingOptions((MergeMethod.MERGE, MergeMethod.REBASE), UpdateMethod.MERGE)]},
+    )
+    commits = {
+        "old": CommitEvidence("old", "old-tree", (), "a", "a@x", "date", "old"),
+        "base-tip": CommitEvidence("base-tip", "base-tree", ("old",), "b", "b@x", "date", "base"),
+        _SUBMITTED: CommitEvidence(_SUBMITTED, "work-tree", ("old",), "a", "a@x", "date", "work"),
+    }
+    trees = {
+        "old-tree": (),
+        "base-tree": (TreeEntry("base", "100644", "blob", "base-blob"),),
+        "work-tree": (TreeEntry("work", "100644", "blob", "work-blob"),),
+    }
+
+    def commit_evidence(revision: str) -> CommitEvidence:
+        return commits[revision]
+
+    def tree_evidence(revision: str) -> tuple[TreeEntry, ...]:
+        return trees[revision]
+
+    def blob_evidence(revision: str) -> bytes:
+        return revision.encode()
+
+    double.repos[_WIDGET].replies.update(
+        {
+            "commit_evidence": [commit_evidence],
+            "tree_evidence": [tree_evidence],
+            "blob_evidence": [blob_evidence],
+        }
+    )
+    answer, sink = _land(double, _history_visit(RepositoryHistory.LINEAR))
+    assert answer.choice == "pending"
+    assert any(name.startswith("rewrite-intent/") for name in sink.markers())
+    assert double.named("update_from_base")
 
 
 def _file(name: str, blob: str) -> FileChange:
