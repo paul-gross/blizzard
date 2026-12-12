@@ -4,12 +4,19 @@ from __future__ import annotations
 
 from blizzard.foundation.gate_enforceability import UnenforceableGateReason
 from blizzard.foundation.node_steps import Executor
+from blizzard.hub.domain.graph.model import NodeExecution
 from blizzard.hub.domain.runners.gate_enforceability import UnenforceableGate, flag_unenforceable_gates
 
+_HUB = NodeExecution(Executor.HUB)
+_AGENT = NodeExecution(Executor.RUNNER)
+_SHELL = NodeExecution(Executor.RUNNER, "shell")
 _EXECUTORS = {
-    "build": frozenset({Executor.RUNNER}),
-    "deliver": frozenset({Executor.HUB}),
-    "mixed": frozenset({Executor.HUB, Executor.RUNNER}),
+    "build": frozenset({_AGENT}),
+    "deliver": frozenset({_HUB}),
+    "mixed": frozenset({_HUB, _AGENT}),
+    "verify": frozenset({_SHELL}),
+    "shell-and-hub": frozenset({_SHELL, _HUB}),
+    "shell-and-agent": frozenset({_SHELL, NodeExecution(Executor.RUNNER, "agent")}),
 }
 
 
@@ -30,7 +37,14 @@ def test_a_gate_on_no_node_is_flagged_unknown_node() -> None:
 
 
 def test_a_node_with_mixed_executors_is_enforceable() -> None:
-    assert flag_unenforceable_gates(["mixed"], _EXECUTORS) == []
+    assert flag_unenforceable_gates(["mixed", "shell-and-agent"], _EXECUTORS) == []
+
+
+def test_shell_steps_cannot_enforce_a_gate_even_when_the_hub_shares_the_name() -> None:
+    assert flag_unenforceable_gates(["verify", "shell-and-hub"], _EXECUTORS) == [
+        UnenforceableGate("verify", UnenforceableGateReason.SHELL_EXECUTED),
+        UnenforceableGate("shell-and-hub", UnenforceableGateReason.SHELL_EXECUTED),
+    ]
 
 
 def test_flags_keep_the_order_the_gates_were_given_in() -> None:

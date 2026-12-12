@@ -12,6 +12,7 @@ from typing import Any, cast
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver, IBulkProjectLookup
+from blizzard.hub.domain.projects.checks import ProjectCheckResolver
 from blizzard.hub.domain.projects.color import ColorPick
 from blizzard.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
@@ -55,6 +56,7 @@ def register(
     registry.service(BulkProjectResolver, lifetime=Lifetime.TENANT)
     registry.service(ChunkTargets, lifetime=Lifetime.TENANT)
     registry.service(ProjectRepoConfigs, lifetime=Lifetime.TENANT)
+    registry.service(ProjectCheckResolver, lifetime=Lifetime.TENANT)
     registry.service(ChunkTargetCapture, lifetime=Lifetime.TENANT)
 
 
@@ -73,6 +75,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     BulkProjectResolver,
     ChunkTargets,
     ProjectRepoConfigs,
+    ProjectCheckResolver,
     ChunkTargetCapture,
 )
 

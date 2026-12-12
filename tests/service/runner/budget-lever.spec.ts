@@ -127,7 +127,10 @@ test('a live budget edit agrees across host, hub and claim enforcement', async (
     await mockHub.captured.reset();
     expect((await host.step()).outcome).toBe('completed');
     const peeks = (await mockHub.captured.read()).body.requests.filter((request) => request.path === '/api/fleet/queue/peek');
-    expect(peeks.length > 0).toBe(!declined);
+    expect(peeks.length).toBeGreaterThan(0);
+    for (const peek of peeks) {
+      expect((peek.body as { shell_only?: boolean }).shell_only ?? false).toBe(declined);
+    }
     const local = (await host.api.runners()).body.items.find((item) => item.runner_id === runner.id)!.throttle;
     const detail = (await runner.status()).body.throttle;
     expect(local).toEqual(detail);

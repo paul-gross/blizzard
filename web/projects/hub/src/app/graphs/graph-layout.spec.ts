@@ -444,17 +444,22 @@ describe('layoutGraph', () => {
     }
 
     it('renders a targeted resume in its authored `resume:<node>` form', () => {
-      expect(soloNode({ session: 'resume', sessionSource: 'code' }).metaLines).toEqual(['resume:code']);
+      expect(soloNode({ session: 'resume', sessionSource: 'code' }).metaLines).toEqual(['agent: resume:code']);
     });
 
     it('renders a bare resume and a fresh node without a target suffix', () => {
-      expect(soloNode({ session: 'resume' }).metaLines).toEqual(['resume']);
-      expect(soloNode({ session: 'fresh' }).metaLines).toEqual(['fresh']);
+      expect(soloNode({ session: 'resume' }).metaLines).toEqual(['agent: resume']);
+      expect(soloNode({ session: 'fresh' }).metaLines).toEqual(['agent: fresh']);
+    });
+
+    it('lists shell checks as one comma-separated label', () => {
+      expect(soloNode({ mode: 'shell', checks: ['lint', 'typecheck', 'unit', 'e2e'] }).metaLines)
+        .toEqual(['shell: lint, typecheck, unit, e2e']);
     });
 
     it('keeps a short meta on one line at the base box height', () => {
       const node = soloNode({ session: 'resume', retriesMax: 2 });
-      expect(node.metaLines).toEqual(['resume · retries 2']);
+      expect(node.metaLines).toEqual(['agent: resume · retries 2']);
       expect(node.height).toBe(60);
     });
 
@@ -469,10 +474,10 @@ describe('layoutGraph', () => {
       });
 
       expect(node.metaLines.length).toBeGreaterThan(1);
-      expect(node.metaLines[0]).toBe('resume:code · retries 2');
+      expect(node.metaLines[0]).toBe('agent: resume:code · retries 2');
       // Nothing is dropped by the wrap — the joined lines are the unwrapped meta.
       expect(node.metaLines.join(' · ')).toBe(
-        `resume:code · retries 2 · → ${Array.from({ length: 7 }, (_, i) => `artifact-number-${i}`).join(', ')}`,
+        `agent: resume:code · retries 2 · → ${Array.from({ length: 7 }, (_, i) => `artifact-number-${i}`).join(', ')}`,
       );
       expect(node.height).toBe(60 + (node.metaLines.length - 1) * META_LINE_HEIGHT);
     });
@@ -496,7 +501,7 @@ describe('layoutGraph', () => {
       const long = `x`.repeat(120);
       const node = soloNode({ session: 'fresh', produces: [long] });
 
-      expect(node.metaLines).toEqual(['fresh', `→ ${long}`]);
+      expect(node.metaLines).toEqual(['agent: fresh', `→ ${long}`]);
       expect(node.width).toBeGreaterThanOrEqual(measure(`→ ${long}`, 'meta') + 28);
     });
   });

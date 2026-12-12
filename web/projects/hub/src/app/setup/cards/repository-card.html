@@ -17,6 +17,9 @@
         }
       </span>
     }
+    @if (checkNames(); as names) {
+      <span class="item">Checks: {{ names }}</span>
+    }
     @if (card().retired) {
       <fleet-kit-badge [tone]="retiredTone" variant="soft">retired</fleet-kit-badge>
     }

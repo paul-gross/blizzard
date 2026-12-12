@@ -19,6 +19,7 @@ from blizzard.hub.api.chunk_views import ChunkViewAssembler
 from blizzard.hub.api.clock import ClockControlLock, ClockControls, clock_control_lock, clock_controls
 from blizzard.hub.api.flow_places import FlowLineReads
 from blizzard.hub.api.garden_formats import GardenFormats
+from blizzard.hub.api.projects import RepositoryLinksLoader
 from blizzard.hub.api.queue import QueueViewAssembler
 from blizzard.hub.api.runners import RunnerReads
 from blizzard.hub.api.subscriptions import SubscriptionLoader
@@ -38,6 +39,7 @@ _TENANT_SERVICES: tuple[type[Any], ...] = (
     ChunkViewAssembler,
     ChunkDetailLoader,
     QueueViewAssembler,
+    RepositoryLinksLoader,
     RunnerReads,
     SubscriptionLoader,
 )

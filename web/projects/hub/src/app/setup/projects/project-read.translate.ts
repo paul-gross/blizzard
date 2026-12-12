@@ -29,6 +29,7 @@ export function fromRepositoryLinkView(
     position: wire.position,
     base_branch: wire.base_branch,
     effective_base_branch: wire.effective_base_branch,
+    checkSlugs: wire.check_slugs,
   };
 }
 

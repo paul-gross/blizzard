@@ -20,7 +20,7 @@ const identityStates = openLookup<runnerApi.IdentityState, IdentityState>(
 );
 
 const gateReasons = openLookup<runnerApi.UnenforceableGateReason, UnenforceableGate['reason']>(
-  { 'hub-executed': 'hub-executed', 'unknown-node': 'unknown-node' },
+  { 'hub-executed': 'hub-executed', 'shell-executed': 'shell-executed', 'unknown-node': 'unknown-node' },
   openUnknown,
 );
 

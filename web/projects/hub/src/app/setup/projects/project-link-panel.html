@@ -87,6 +87,7 @@
       [testid]="testid() + '-card-' + row.name"
       [nameTestid]="testid() + '-name-' + row.name"
       [branchTestid]="testid() + '-branch-' + row.name"
+      [checkNames]="row.checkNames"
     >
       <ng-container ngProjectAs="[recordCardLead]"><ng-container *ngTemplateOutlet="lead; context: { $implicit: row, grip }" /></ng-container>
       <ng-container ngProjectAs="[recordCardActions]"><ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" /></ng-container>

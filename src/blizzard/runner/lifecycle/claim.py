@@ -8,6 +8,7 @@ from typing import Protocol
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.crash import crashpoint
+from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.queue_policy import QueueMatchPolicy
 from blizzard.foundation.trace_ids import StepKey, step_root
@@ -33,6 +34,7 @@ from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, Clai
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.leases.escalations import ParkedEscalation
 from blizzard.runner.leases.operator_requests import IReadRequeueRepository
+from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep, RecoveryContext, RecoveryStores
 from blizzard.runner.lifecycle.guarded_env_release import release_held
 from blizzard.runner.lifecycle.held_chunk import offer_between_steps
@@ -50,7 +52,7 @@ from blizzard.runner.lifecycle.model import (
     reclaim_verdict,
     recovery_owner,
 )
-from blizzard.runner.lifecycle.registration import registered_runner_id
+from blizzard.runner.lifecycle.registration import registered_runner_id, shell_capable
 from blizzard.runner.lifecycle.routing import RoutedBinding
 from blizzard.runner.lifecycle.spawn import (
     Environments,
@@ -172,12 +174,21 @@ class ReadyQueue:
     _binding: RoutedBinding | None = None
 
     @classmethod
-    def peeked(cls, ctx: ClaimContext, bindings: tuple[RoutedBinding, ...]) -> ReadyQueue:
+    def peeked(cls, ctx: ClaimContext, bindings: tuple[RoutedBinding, ...], *, shell_only: bool = False) -> ReadyQueue:
         if registered_runner_id(ctx.identity) is None:
             return cls(ctx, bindings, _entries=[])  # nothing is claimed before the runner's first registration
+        shell_checks = shell_capable(
+            ctx.workspaces, [binding.workspace_id for binding in bindings], ctx.shell_runs.supervision
+        )
+        if shell_only and not shell_checks:
+            return cls(ctx, bindings)
+
         try:
+            # Quota limits the entry we can start, not the agent lineages we support.
             peeked = ctx.hub.peek_queue(
                 ctx.capability_snapshot(),
+                shell_checks=shell_checks,
+                shell_only=shell_only,
                 # The same knob `_next` reach-ahead already honors locally, sent per call
                 # rather than read hub-side, so both dimensions get the identical policy.
                 policy=QueueMatchPolicy.HOLD if ctx.config.queue_strict else QueueMatchPolicy.PASS_OVER,
@@ -186,7 +197,13 @@ class ReadyQueue:
             )
         except HubClientError:
             return cls(ctx, bindings, _entries=[])
-        return cls(ctx, bindings, _entries=list(peeked))
+        # Older hubs can ignore the filter.
+        entries = [
+            entry
+            for entry in peeked
+            if (entry.shell_node and shell_checks) or (not entry.shell_node and not shell_only)
+        ]
+        return cls(ctx, bindings, _entries=entries)
 
     def claim_one(self) -> bool:
         """Claim and start one chunk. ``False`` when nothing more can be filled for this binding this tick;
@@ -389,6 +406,7 @@ class ReadyQueue:
             chunk_id=chunk_id,
             workspace_id=self._workspace_id(),
             environment_ids=[env.environment_id for env in acquired],
+            shell_checks=shell_capable(self.ctx.workspaces, (self._workspace_id(),), self.ctx.shell_runs.supervision),
             repository_targets=_prepared_targets(self.ctx, chunk_id),
         )
 
@@ -482,14 +500,15 @@ class InterruptedClaims:
             except EnvironmentHeldError:
                 self._release(chunk_id, "releasing binding held by another runner or chunk")
                 return
-        if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED):
-            if view.route_environment_ids is None or view.route_workspace_id is None:
-                return  # An older hub cannot prove that the local set is complete.
-            elif set(view.route_environment_ids) != {binding.environment_id for binding in bindings} or any(
-                binding.workspace_id != view.route_workspace_id for binding in bindings
-            ):
-                self._release_mismatched_route(chunk_id, view, bindings)
-                return
+        if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED) and (
+            view.route_environment_ids is None
+            or view.route_workspace_id is None
+            or len(view.route_environment_ids) != len(bindings)
+            or set(view.route_environment_ids) != {binding.environment_id for binding in bindings}
+            or any(binding.workspace_id != view.route_workspace_id for binding in bindings)
+        ):
+            self._recover_mismatched_route(chunk_id, view)
+            return
         if move is InterruptedClaimMove.HOLD_TAKEN_OVER and takeover is not None:
             _log.debug(
                 "holding interrupted claim — an open takeover holds the workdir",
@@ -531,6 +550,17 @@ class InterruptedClaims:
         The route is confirmed and the binding held, but no lease was ever minted, so recovery is
         a spawn of the current node from its idempotent envelope. Also the route-token recovery
         path: the adopted window spans the claim response, so a missing token re-keys here (#84b)."""
+        records = self.ctx.stores.lease_record
+        latest = records.latest_lease_for_chunk(chunk_id)
+        closed_as = records.closure_reason(latest.lease_id) if latest is not None else None
+        if latest is not None and latest.pid is None and (view.latest_epoch or 0) <= latest.epoch:
+            route_id = records.shell_route_id(latest.lease_id)
+            if route_id and view.route_id != route_id:
+                return  # do not re-key or adopt a previous route's working directory
+            if route_id and closed_as in (LeaseClosureReason.FAILED, LeaseClosureReason.REAPED):
+                if latest.lease_id not in self.ctx.stores.outbound.pending_submission_lease_ids():
+                    Attempt(self.ctx, latest).recover_shell_retry(route_id)
+                return
         if self.ctx.stores.tokens.route_token(chunk_id) is None:
             try:
                 rekeyed = self.ctx.hub.rekey_route_token(chunk_id)
@@ -541,16 +571,14 @@ class InterruptedClaims:
                 return  # hub unreachable — the binding is durable; retry next tick
             self.ctx.chunk_views.invalidate(chunk_id)  # named alongside the other writes
             self.ctx.stores.tokens.set_route_token(chunk_id, token=rekeyed, at=self.ctx.clock.now())
-        if view.latest_epoch is not None and offer_between_steps(
-            self.ctx, chunk_id, epoch=view.latest_epoch, via="adopt"
-        ):
-            return
         envelope = self._envelope(chunk_id, "adopted", view.latest_epoch)
         if envelope is None:
             return
-        latest = self.ctx.stores.lease_record.latest_lease_for_chunk(chunk_id)
+        if view.latest_epoch is not None and offer_between_steps(
+            self.ctx, envelope, epoch=view.latest_epoch, via="adopt"
+        ):
+            return
         acquired = Environments(bindings).acquired
-        closed_as = self.ctx.stores.lease_record.closure_reason(latest.lease_id) if latest is not None else None
         if adopt_enters_node(latest, closed_as, view, envelope.node.node_id):
             _log.info("adopting held claim — entering its current node", chunk_id=chunk_id)
             Spawner(self.ctx).enter_node(chunk_id, envelope, acquired, via="adopt")
@@ -590,6 +618,7 @@ class InterruptedClaims:
             chunk_id=chunk_id,
             workspace_id=workspace_id,
             environment_ids=[b.environment_id for b in bindings],
+            shell_checks=shell_capable(self.ctx.workspaces, (workspace_id,), self.ctx.shell_runs.supervision),
             repository_targets=_prepared_targets(self.ctx, chunk_id),
         )
         try:
@@ -657,5 +686,19 @@ class InterruptedClaims:
             release=self.ctx.env_release,
         )
 
-    def _release_mismatched_route(self, chunk_id: str, view: ChunkState, bindings: list[EnvBinding]) -> None:
-        BindingRecoverySweep(self.ctx).begin_release(chunk_id, view, kind="incomplete-binding")
+    def _recover_mismatched_route(self, chunk_id: str, view: ChunkState) -> None:
+        if view.route_id is None:
+            return
+        try:
+            with self._under_latest_step(chunk_id, view.latest_epoch):
+                envelope = self.ctx.hub.get_envelope(chunk_id)
+            if envelope.node.mode == "shell":
+                # A lost claim response may also have lost the token needed to report the escalation.
+                token = self.ctx.hub.rekey_route_token_for_recovery(chunk_id, route_id=view.route_id)
+                self.ctx.stores.tokens.set_route_token(chunk_id, token=token, at=self.ctx.clock.now())
+                Spawner(self.ctx).quarantine_shell_handoff(chunk_id, envelope)
+                return
+        except HubClientError:
+            return  # Leave the binding intact until the destination and route can be proved.
+        if view.route_environment_ids is not None and view.route_workspace_id is not None:
+            BindingRecoverySweep(self.ctx).begin_release(chunk_id, view, kind="incomplete-binding")

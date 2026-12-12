@@ -54,11 +54,16 @@ function fromChoiceView(wire: GraphChoiceView): GraphChoice {
   return { choiceId: wire.choice_id, name: wire.name, description: wire.description };
 }
 
+const runnerMode = openLookup<NonNullable<GraphNodeView['mode']>, NonNullable<GraphNode['mode']>>(
+  { agent: 'agent', shell: 'shell' }, openUnknown,
+);
+
 function fromNodeView(wire: GraphNodeView): GraphNode {
   return {
     nodeId: wire.node_id,
     name: wire.name,
     executor: executor(wire.executor),
+    ...(wire.mode ? { mode: runnerMode(wire.mode) } : {}),
     session: wire.session,
     sessionSource: wire.session_source ?? null,
     judgedBy: judgedBy(wire.judged_by),

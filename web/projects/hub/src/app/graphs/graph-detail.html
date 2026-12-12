@@ -30,7 +30,7 @@
 
       <app-graph-diagram-view [graph]="g" data-testid="graph-detail-diagram" />
 
-      <app-graph-node-table [nodes]="nodes()" [entryNodeId]="g.entryNodeId" />
+      <app-graph-node-table [nodes]="nodes()" [edges]="g.edges" [entryNodeId]="g.entryNodeId" />
 
       <app-graph-session-table [sessions]="sessions()" />
     </div>

@@ -43,6 +43,20 @@ class ChildEnv:
     def adding(self, extra: Mapping[str, str]) -> ChildEnv:
         return ChildEnv(tuple({**dict(self.pairs), **extra}.items()))
 
+    def for_check(self) -> ChildEnv:
+        """Retain configured tools, excluding identity and credentials even if named in passthrough."""
+        identity = ("BLIZZARD_LEASE_", "BLIZZARD_SESSION_", "BLIZZARD_ROUTE_", "BLIZZARD_RUNNER_", "BLIZZARD_CHUNK_")
+        credentials = {"TOKEN", "AUTH", "SECRET", "PASSWORD", "CREDENTIAL", "CREDENTIALS"}
+        return ChildEnv(
+            tuple(
+                (name, value)
+                for name, value in self.pairs
+                if not name.startswith(identity)
+                and not name.endswith(("_API_KEY", "_PRIVATE_KEY", "_ACCESS_KEY"))
+                and credentials.isdisjoint(name.split("_"))
+            )
+        )
+
     def current(self) -> ChildEnv:
         """A fixed profile is its own profile in force."""
         return self

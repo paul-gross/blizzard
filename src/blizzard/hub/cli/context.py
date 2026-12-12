@@ -253,8 +253,10 @@ class CliContext:
         *,
         json_body: object | None = None,
         params: dict[str, str] | None = None,
+        if_match: int | None = None,
+        door: bool = False,
     ) -> Response:
-        return self._verb("delete", path, operation, json_body=json_body, params=params)
+        return self._verb("delete", path, operation, json_body=json_body, params=params, if_match=if_match, door=door)
 
     def stream(
         self,

@@ -9,7 +9,7 @@ from fastapi import Request
 from pydantic import BaseModel
 
 from blizzard.hub.api.problem_declaration import ProblemDeclaration
-from blizzard.hub.api.problem_declarations_admin import ADMIN_FAMILY_DECLARATIONS
+from blizzard.hub.api.problem_declarations_admin import ADMIN_FAMILY_DECLARATIONS, CHECK_OPERATIONS
 from blizzard.hub.api.problem_declarations_chunks import CHUNKS_DECLARATIONS
 from blizzard.hub.api.problem_declarations_garden import GARDEN_DECLARATIONS
 from blizzard.hub.api.problem_declarations_runners import RUNNERS_DECLARATIONS
@@ -46,6 +46,8 @@ from blizzard.wire.chunk import (
     NoRunContextProblem,
     NoStandingDependencyView,
     PrerequisiteIsEphemeralView,
+    StaleCheckAttemptProblem,
+    UnreadableCheckConfigProblem,
 )
 from blizzard.wire.config import (
     ConfigApplyConflictProblem,
@@ -120,6 +122,10 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 409, NoCurrentNodeProblem),
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 500, PinnedGraphMissingProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/artifact-check", 500, PinnedGraphMissingProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/check-plan", 403, RouteNotHeldProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/check-plan", 409, StaleCheckAttemptProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/check-plan", 409, RouteClaimIncompatibleProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/check-plan", 500, UnreadableCheckConfigProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/hub-advance", 500, PinnedGraphMissingProblem),
     ProblemDeclaration("POST", "/api/fleet/routes", 500, PinnedGraphMissingProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/completions", 500, PinnedGraphMissingProblem),
@@ -180,6 +186,10 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 403, RouteNotHeldProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 404, RouteNotFoundProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 409, RouteTerminalProblem),
+    ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 409, RouteClaimIncompatibleProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/completions", 409, RouteClaimIncompatibleProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 409, RouteClaimIncompatibleProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 409, RouteClaimIncompatibleProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 403, RouteNotHeldProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 404, RouteNotFoundProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 409, RouteTerminalProblem),
@@ -208,6 +218,7 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
             "completions",
             "decisions",
             "artifact-check",
+            "check-plan",
         )
     ),
     *(
@@ -271,6 +282,7 @@ _RUNNER_OPERATIONS = (
         ("POST", f"/api/fleet/chunks/{{chunk_id}}/{verb}")
         for verb in (
             "artifact-check",
+            "check-plan",
             "completions",
             "decisions",
             "hub-advance",
@@ -337,6 +349,7 @@ BOOTSTRAP_DEPENDENCY_DECLARATIONS = (
 
 # The operations the operator CLI and the board call, by the shared dependency each reaches.
 _OPERATOR_TENANT_OPERATIONS = (
+    *CHECK_OPERATIONS,
     ("GET", "/api/activity"),
     ("GET", "/api/analytics/counts/agent-types"),
     ("GET", "/api/analytics/counts/files"),
@@ -593,6 +606,7 @@ _OPERATOR_HUB_OPERATIONS = (
 )
 # Reads gated on a permission every membership role holds, which no member is refused.
 _OPERATOR_MEMBER_READS = (
+    *(operation for operation in CHECK_OPERATIONS if operation[0] == "GET"),
     ("GET", "/api/activity"),
     ("GET", "/api/cadences"),
     ("GET", "/api/cadences/{cadence_id}"),
@@ -703,6 +717,7 @@ _OPERATOR_PERMISSION_OPERATIONS = tuple(
 # Operations a hub flag holds (``flag_guard``).
 _FLAG_GUARDED_OPERATIONS = tuple[tuple[str, str], ...]()
 OPERATOR_DEPENDENCY_DECLARATIONS = (
+    *(ProblemDeclaration(method, path, 403, RunnerCredentialForbiddenProblem) for method, path in CHECK_OPERATIONS),
     *(ProblemDeclaration(method, path, 401, AuthenticationRequiredProblem) for method, path in _OPERATOR_OPERATIONS),
     *(
         ProblemDeclaration(method, path, 403, PermissionRequiredProblem)

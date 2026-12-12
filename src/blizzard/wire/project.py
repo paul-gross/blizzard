@@ -89,7 +89,7 @@ class SourceLinksView(WireModel):
     source_links: list[SourceLinkView] = []
 
 
-class RepositoryLinkView(BaseModel):
+class RepositoryLinkView(WireModel):
     """A project's link to a repository, with its current ``slug`` and ``name``; ``linked`` is false once unlinked.
     ``position`` is its landing-order place, lower first, ``null`` unranked. ``base_branch`` is the link's own branch,
     ``null`` when it inherits; ``effective_base_branch`` is the one the project's chunks start from and land into —
@@ -104,6 +104,8 @@ class RepositoryLinkView(BaseModel):
     position: float | None
     base_branch: str | None
     effective_base_branch: str
+    #: Effective check names on the project link listing.
+    check_slugs: list[str] = []
 
 
 class RepositoryLinkPatchRequest(BaseModel):

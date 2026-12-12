@@ -237,8 +237,10 @@ class IReadProjectLinks(Protocol):
         """The project's standing source links, ordered by source id. The built-in hub source has none."""
         ...
 
-    def repositories_of(self, project_id: ProjectId) -> list[RepositoryLink]:
-        """The project's standing repository links, ordered by repository id."""
+    def repositories_of(
+        self, project_id: ProjectId, *, transaction: ReadTransaction | None = None
+    ) -> list[RepositoryLink]:
+        """The project's standing repository links, ordered by repository id. Joins ``transaction`` when given."""
         ...
 
     def projects_linking_source(self, work_source_id: str) -> list[ProjectId]:

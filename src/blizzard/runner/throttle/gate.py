@@ -52,6 +52,7 @@ class StartKind(StrEnum):
     that exists only to escalate a chunk and so answers to the breakers alone."""
 
     STEP = "step"
+    SHELL = "shell"
     CONTINUATION = "continuation"
     ESCALATION = "escalation"
 
@@ -94,7 +95,7 @@ class GateVerdict:
         return (*floor, *(lever for lever in self.levers if not lever.admits))
 
     def admits(self, start: StartKind) -> bool:
-        """Whether ``start`` may proceed; an escalation spends nothing, so no throttle holds it."""
+        """Whether ``start`` may proceed; shell and escalation starts require no model quota."""
         if start is StartKind.STEP:
             return self.admits_step
         if start is StartKind.CONTINUATION:

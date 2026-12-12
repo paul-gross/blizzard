@@ -24,6 +24,8 @@ from blizzard.hub.domain.cadence.mint import mint_lock_keys
 from blizzard.hub.domain.chunk.model import WorkRef, work_item_lock
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
+from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door
+from blizzard.hub.domain.config.check_definitions import CheckAuthoring, CheckEdit, CheckOwner, Definition, StaleChecks
 from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
 from blizzard.hub.domain.config.forges import ForgeId, forge_lock
 from blizzard.hub.domain.config.secrets import secret_lock
@@ -40,6 +42,7 @@ from blizzard.hub.store import schema as s
 from blizzard.hub.store import transactions as tx
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
 from blizzard.hub.store.internal import egress_store
+from blizzard.hub.store.internal.check_definitions import CheckDefinitionStore
 from blizzard.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
@@ -682,7 +685,91 @@ def _case_egress_queued_resets(hub: _Hub) -> None:
     _case_egress_cursor_serialization(hub, first_is_pass=False)
 
 
+def _case_check_definitions(hub: _Hub) -> None:
+    """Contend on the owner itself without the production tenant guard serializing the race."""
+    tenant = TenantId("check_edits")
+    hub.create_tenant(tenant)
+    store = _CompatibleGuard(hub.engine, hub.errors, StoreScope(tenant))
+    owner = CheckOwner(project_id="proj_checks")
+    with hub.engine.begin() as conn:
+        conn.execute(
+            sa.insert(s.projects).values(
+                tenant_id=tenant,
+                project_id=owner.project_id,
+                slug="checks",
+                name="Checks",
+                description="",
+                color="red",
+                created_at=_CLOCK.now(),
+                revision=1,
+            )
+        )
+    checks = CheckDefinitionStore(store)
+    units = tx.HubTransactions(store)
+    threads = _Threads()
+    first = Definition("test", "first")
+    second = Definition("test", "second")
+    ctx = ChangeContext("operator", Door.API)
+    authoring = CheckAuthoring(checks, units, _CLOCK)
+    with units.begin() as transaction:
+        current = checks.for_update(owner, transaction)
+        edit = CheckEdit(0, definition=first)
+        rows = edit.apply(current, owner.scope())
+        kind, key = owner.history_key()
+        change = ConfigChange.of(
+            ctx, kind, key, 1, ChangeOp.EDIT, edit.diff(current), _CLOCK.now(), project_id=owner.project_id
+        )
+        threads.start("second", lambda: authoring.edit(owner, CheckEdit(0, definition=second), ctx))
+        _wait_for_blocked_by(hub.engine, _unit_pid(transaction))
+        checks.replace_local(owner, 0, rows, change, transaction)
+    threads.join()
+    conflict = threads.outcomes["second"]
+    if not isinstance(conflict, StaleChecks) or conflict.revision != 1:
+        raise RuntimeError(f"expected stale checks at revision one, got {conflict!r}")
+    saved = checks.get(owner)
+    if saved.revision != 1 or saved.local != (first,):
+        raise RuntimeError("competing check writes did not preserve the single winner")
+
+
+def _case_duplicate_shell_completion(hub: _Hub) -> None:
+    """Both callers pass the optimistic replay probe before either takes the chunk lock."""
+    from unittest.mock import patch
+
+    from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
+    from tests.support.scaffolding import build_hub, chunk_rows
+    from tests.support.shell_visit import ShellVisit
+
+    with tempfile.TemporaryDirectory() as root:
+        harness = build_hub(Path(root), migrated_engine=hub.engine)
+        visit = ShellVisit(harness)
+        entrants = threading.Barrier(2, timeout=_TIMEOUT)
+        probe = ChunkMovementStore.accepted_transition_target
+
+        def race(store: ChunkMovementStore, *args: Any, **kwargs: Any) -> str | None:
+            result = probe(store, *args, **kwargs)
+            entrants.wait()
+            return result
+
+        def submit() -> None:
+            answer = visit.complete()
+            if answer["outcome"] != "done":
+                raise RuntimeError(f"duplicate shell submission refused: {answer}")
+
+        with patch.object(ChunkMovementStore, "accepted_transition_target", race):
+            threads = _Threads()
+            threads.start("first", submit)
+            threads.start("second", submit)
+            threads.join()
+        if any(threads.outcomes.values()):
+            raise RuntimeError(f"shell submissions failed: {threads.outcomes}")
+        for table in (s.transitions, s.artifacts):
+            if chunk_rows(harness, table, visit.chunk_id) != 1:
+                raise RuntimeError(f"expected one row in {table.name} after duplicate shell submissions")
+
+
 _MIGRATED_CASES: dict[str, Callable[[_Hub], None]] = {
+    "duplicate shell completion": _case_duplicate_shell_completion,
+    "check definitions race": _case_check_definitions,
     "egress pass then reset": _case_egress_pass_then_reset,
     "egress queued resets": _case_egress_queued_resets,
     "closed tenant, write holds then close": _case_closed_tenant_write_holds,

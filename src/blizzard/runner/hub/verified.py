@@ -11,6 +11,7 @@ from collections.abc import Iterable, Sequence
 from blizzard.foundation.queue_policy import QueueMatchPolicy
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
+from blizzard.runner.hub.check_plan import Plan, PlanRequest
 from blizzard.runner.hub.client import (
     BindingDeclaration,
     ClaimRequest,
@@ -61,9 +62,16 @@ class VerifiedHubClient:
         policy: QueueMatchPolicy,
         projects: Sequence[str] | None = None,
         repository_targets: bool = False,
+        shell_checks: bool = False,
+        shell_only: bool = False,
     ) -> list[QueueEntry]:
         return self._verified().peek_queue(
-            capabilities, policy=policy, projects=projects, repository_targets=repository_targets
+            capabilities,
+            policy=policy,
+            projects=projects,
+            repository_targets=repository_targets,
+            shell_checks=shell_checks,
+            shell_only=shell_only,
         )
 
     def claim_route(self, claim: ClaimRequest) -> RouteClaimOutcome:
@@ -80,6 +88,9 @@ class VerifiedHubClient:
 
     def push_transcripts(self, records: Sequence[TranscriptPush]) -> TranscriptPushAck:
         return self._verified().push_transcripts(records)
+
+    def check_plan(self, chunk_id: str, request: PlanRequest) -> Plan:
+        return self._verified().check_plan(chunk_id, request)
 
     def check_artifact(self, chunk_id: str, name: str, content: str) -> str | None:
         return self._verified().check_artifact(chunk_id, name, content)
@@ -102,6 +113,7 @@ class VerifiedHubClient:
         url: str | None = None,
         redirect_uris: tuple[str, ...] = (),
         capabilities: tuple[HarnessCapability, ...] = (),
+        shell_checks: bool = False,
         subscriptions: tuple[SubscriptionDeclaration, ...] | None = (),
         gates: tuple[str, ...] = (),
         projects: tuple[str, ...] | None = None,
@@ -119,6 +131,7 @@ class VerifiedHubClient:
             url=url,
             redirect_uris=redirect_uris,
             capabilities=capabilities,
+            shell_checks=shell_checks,
             subscriptions=subscriptions,
             gates=gates,
             projects=projects,

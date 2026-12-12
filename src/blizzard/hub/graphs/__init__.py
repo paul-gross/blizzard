@@ -70,14 +70,20 @@ class Inliner:
     """Prompt file references resolved against one directory and substituted in place."""
 
     base: Path
+    shell_names: frozenset[str] = frozenset()
 
-    def inline(self, node: object) -> None:
+    def inline(self, node: object, *, skip_prompt: bool = False) -> None:
         if (table := as_table(node)) is not None:
+            shell = table.get("mode") == "shell"
             for key, value in table.items():
+                if key == "prompt" and (shell or skip_prompt):
+                    continue
+                if key == "prompt_addendum" and str(table.get("to")) in self.shell_names:
+                    continue
                 if key in _PROMPT_KEYS and isinstance(value, str) and self.is_ref(value):
                     table[key] = (self.base / value).read_text()
                 else:
-                    self.inline(value)
+                    self.inline(value, skip_prompt=shell and key == "judgement")
         elif (items := as_list(node)) is not None:
             for item in items:
                 self.inline(item)
@@ -112,7 +118,9 @@ class GraphFile:
         raw = codec.decode(self.path.read_bytes())
         # Popped before the prompt walk runs, so it never descends into `artifacts:`.
         artifacts = raw.pop(_TOP_LEVEL_ARTIFACTS_KEY, None)
-        Inliner(self.path.parent).inline(raw)
+        nodes = as_table(raw.get("nodes")) or {}
+        shell_names = frozenset(name for name, node in nodes.items() if (as_table(node) or {}).get("mode") == "shell")
+        Inliner(self.path.parent, shell_names).inline(raw)
         if artifacts is not None:
             raw[_TOP_LEVEL_ARTIFACTS_KEY] = ArtifactInliner(self.path.parent).inline(artifacts)
         return raw

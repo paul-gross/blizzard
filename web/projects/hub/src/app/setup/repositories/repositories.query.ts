@@ -6,13 +6,33 @@ import {
   listRepositoriesApiRepositoriesGet,
   type RepositorySummary,
 } from 'fleet/hub-api';
-import { hubConfigKey, hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
+import { hubChecksKey, hubConfigKey, hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
 import type { LandingPolicy, Repository } from './repository.domain';
-import { fromLandingPolicyNeeds, fromRepositorySummary } from './repository.translate';
+import { fromLandingPolicyNeeds, fromRepositoryChecks, fromRepositorySummary } from './repository.translate';
 
 type LandingPolicyNeedsView = hubApi.LandingPolicyNeedsView;
 
 const NOUN = 'repositories';
+
+/** Effective checks for the selected active repository, idle without a selection. */
+export function injectRepositoryChecksQuery(repositoryId: () => string | null) {
+  return injectQuery(() => {
+    const repository = repositoryId();
+    return {
+      queryKey: [...hubChecksKey, 'repository', repository],
+      enabled: repository !== null,
+      select: fromRepositoryChecks,
+      queryFn: async () => {
+        const { data, error } = await hubApi.getRepositoryChecksApiRepositoriesRepositoryChecksGet({
+          path: { repository: repository! },
+          throwOnError: false,
+        });
+        if (error) throw error;
+        return data!;
+      },
+    };
+  });
+}
 
 function repositoriesOptions(retired: boolean) {
   return {

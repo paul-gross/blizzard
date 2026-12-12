@@ -218,8 +218,19 @@ class IReadOutboundRepository(Protocol):
         ``unit``, read on its transaction."""
         ...
 
-    def pending_outbound(self, *, limit: int | None = None) -> list[BufferedFact]:
-        """The unacked outbound buffer, FIFO by seq; unbounded when ``limit`` is ``None``.
+    def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:
+        """Open shell submissions in sequence order, keyed by outbound seq."""
+        ...
+
+    def pending_outbound(
+        self,
+        *,
+        limit: int | None = None,
+        after: int = 0,
+        through: int | None = None,
+        defer_submissions: set[str] | None = None,
+    ) -> list[BufferedFact]:
+        """Unacked facts FIFO by seq, skipping only submissions for the named chunks before limiting.
 
         A given ``limit`` bounds the query itself, not just what the caller iterates — a
         large backlog's full payload set is otherwise materialized before any per-run bound
@@ -258,6 +269,8 @@ class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
         """Mark a buffered fact delivered — a semantic rejection acks too. An already-acked
         fact keeps its first ``acked_at`` (:data:`OUTBOUND_TRANSITIONS`)."""
         ...
+
+    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None: ...
 
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:
         """Mark every seq in ``seqs`` delivered, in one transaction, so a

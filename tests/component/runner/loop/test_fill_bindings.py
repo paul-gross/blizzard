@@ -330,6 +330,7 @@ def test_incomplete_route_never_spawns_and_only_releases_after_hub_accepts(tmp_p
             return outcome == "accepted"
 
     hub = Hub()
+    hub.envelopes["ch_a"] = make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES, epoch=2)
     hub.chunks["ch_a"] = ChunkState(
         chunk_id="ch_a",
         status=ChunkStatus.RUNNING,
@@ -439,6 +440,7 @@ def test_requeued_nonrunning_mismatched_route_is_held_on_hub_refusal(tmp_path: P
     store.record_requeue(chunk_id="ch_a", at=_NOW)
     hub = _Hub()
     hub.release_refused.add("ch_a")
+    hub.envelopes["ch_a"] = make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES)
     hub.chunks["ch_a"] = ChunkState(
         chunk_id="ch_a",
         status=ChunkStatus.NEEDS_HUMAN,

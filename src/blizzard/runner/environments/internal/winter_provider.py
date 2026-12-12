@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Protocol
 
 from blizzard.foundation.logging import get_logger
+from blizzard.runner.environments.checks import CheckOperations, ICheckInspection
+from blizzard.runner.environments.internal import check_manifest
 from blizzard.runner.environments.provider import (
     AcquiredEnvironment,
     EnvironmentPreparationError,
@@ -48,7 +50,7 @@ class _EnvGit(Protocol):
     def has_remote_branch(self, repo_workdir: Path, branch: str) -> bool: ...
 
 
-class WinterWorkspaceProvider:
+class WinterWorkspaceProvider(CheckOperations):
     """The winter binding — full winter-driven reset-on-acquire over a real workspace."""
 
     def __init__(
@@ -60,7 +62,12 @@ class WinterWorkspaceProvider:
         spawn_root: str = "",
         winter: _WinterCli,
         git: _EnvGit,
+        held_ids: Callable[[], list[str]] | None = None,
+        inspection: ICheckInspection | None = None,
     ) -> None:
+        super().__init__(inspection)
+        self._held_ids = held_ids
+        self._local_holds: set[str] = set()
         self._workspace_root = Path(workspace_root)
         self._pool = tuple(env_pool)
         # The configured workspace-wide spawn cwd, verbatim — ``""`` when unset, which
@@ -79,6 +86,12 @@ class WinterWorkspaceProvider:
 
     def spawn_root(self) -> str:
         return self._spawn_root
+
+    def require_held(self, environment_id: str) -> dict[Path, tuple[int, int]]:
+        held = self._held_ids() if self._held_ids is not None else self._local_holds
+        if environment_id not in held:
+            raise RuntimeError(f"{environment_id}: environment not held")
+        return check_manifest.validate(self._workspace_root / environment_id, self.inspection)
 
     def capacity(self) -> int:
         return len(self._pool)
@@ -99,7 +112,10 @@ class WinterWorkspaceProvider:
         self, chunk_id: str, count: int, held_ids: list[str], targets: Sequence[WorktreeTarget] = ()
     ) -> list[AcquiredEnvironment]:
         with self._lock:
-            return self._acquire(chunk_id, count, held_ids, targets)
+            acquired = self._acquire(chunk_id, count, held_ids, targets)
+            if self._held_ids is None:
+                self._local_holds.update(item.environment_id for item in acquired)
+            return acquired
 
     def _acquire(
         self, chunk_id: str, count: int, held_ids: list[str], targets: Sequence[WorktreeTarget]
@@ -124,8 +140,8 @@ class WinterWorkspaceProvider:
         return acquired
 
     def release(self, environment_id: str) -> None:
-        # No-op mark: cleaning defers to the next acquire; the hold is a
-        # runner-store fact, never the provider's to clear.
+        # The store owns production holds. Standalone providers have only their own acquisitions.
+        self._local_holds.discard(environment_id)
         _log.info("released environment (no-op mark)", environment_id=environment_id)
 
     def repos(self, environment_id: str) -> list[RepoBinding]:
@@ -141,17 +157,13 @@ class WinterWorkspaceProvider:
         cached = self._repos.get(environment_id)
         if cached is not None:
             return list(cached)
-        raw = self._winter.capture(self._workspace_root, ["ws", "worktrees", "--json"])
         env_workdir = self._workspace_root / environment_id
         bindings: list[RepoBinding] = []
-        for entry in json.loads(raw):
-            if entry.get("kind") != "worktree" or entry.get("env") != environment_id:
-                continue
-            path = Path(entry["path"])
+        for name, path in self._worktrees(environment_id):
             bindings.append(
                 RepoBinding(
                     environment_id=environment_id,
-                    name=str(entry["repo"]),
+                    name=name,
                     relpath=str(path.relative_to(env_workdir)),
                     origin_url=self._git.origin_url(path),
                 )
@@ -159,16 +171,33 @@ class WinterWorkspaceProvider:
         self._repos[environment_id] = bindings
         return list(bindings)
 
+    def _worktrees(self, environment_id: str) -> Iterator[tuple[str, Path]]:
+        raw = self._winter.capture(self._workspace_root, ["ws", "worktrees", "--json"])
+        for entry in json.loads(raw):
+            if entry.get("kind") == "worktree" and entry.get("env") == environment_id:
+                yield str(entry["repo"]), Path(entry["path"])
+
     def _prepare(self, env: str, targets: Sequence[WorktreeTarget]) -> Path:
         """Reset-on-acquire: return the env fully reset to base, its targeted worktrees on their targets, and
         working."""
         # Clear before and after, including on failure: an in-flight reset may
         # change membership even when a later preparation step raises.
+        self.reset_checks(env)
         self._repos.pop(env, None)
         try:
-            return self._reset(env, targets)
+            workdir = self._reset(env, targets)
+            if self._inspection is not None:
+                self._step(env, "check-manifest", lambda: self._capture_checks(env, workdir))
+            return workdir
         finally:
             self._repos.pop(env, None)
+
+    def _capture_checks(self, env: str, workdir: Path) -> None:
+        if not workdir.exists():
+            check_manifest.manifest_path(workdir).unlink(missing_ok=True)
+            return
+        paths = (str(path.relative_to(workdir)) for _, path in self._worktrees(env))
+        check_manifest.capture(workdir, paths, self.inspection)
 
     def _reset(self, env: str, targets: Sequence[WorktreeTarget]) -> Path:
         workdir = self._workspace_root / env

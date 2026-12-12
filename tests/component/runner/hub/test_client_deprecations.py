@@ -21,6 +21,7 @@ import httpx2
 import pytest
 
 from blizzard.foundation.queue_policy import QueueMatchPolicy
+from blizzard.runner.hub.check_plan import PlanRequest
 from blizzard.runner.hub.client import (
     ClaimRequest,
     HostReport,
@@ -169,6 +170,7 @@ _HUB_CLIENT: dict[str, Callable[[HttpHubClient], object]] = {
     "chunk_statuses": lambda c: c.chunk_statuses(["ch_1"]),
     "hub_advance": lambda c: c.hub_advance("ch_1"),
     "check_artifact": lambda c: c.check_artifact("ch_1", "delta", "body"),
+    "check_plan": lambda c: c.check_plan("ch_1", PlanRequest("route", "lease", 1, "verify")),
     "get_question": lambda c: c.get_question("q_1"),
     "register_runner": lambda c: c.register_runner("r", "ws", projects=("p",), subscription="s"),
     "fetch_runner_paused": lambda c: c.fetch_runner_paused("rn_1"),

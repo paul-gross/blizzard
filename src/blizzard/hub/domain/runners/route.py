@@ -24,3 +24,4 @@ class Route:
     environment_ids: list[str]
     created_at: datetime
     route_id: str | None = None
+    shell_checks: bool = False

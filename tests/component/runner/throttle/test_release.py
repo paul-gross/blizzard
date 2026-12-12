@@ -24,7 +24,9 @@ from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.claim import InterruptedClaims
 from blizzard.runner.lifecycle.dormant import DormantSession
+from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.held_chunk import HeldChunk, offer_between_steps
+from blizzard.runner.lifecycle.spawn import Environments, Spawner
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
 from blizzard.runner.loop.steps import Advance
 from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
@@ -144,7 +146,7 @@ def _advanced_chunk(store: SqlAlchemyRunnerStore, hub: FakeHub, *, first_node_ra
     hub.envelopes["ch_1"] = make_envelope("ch_1", "review", node_id="nd_review", choices=_CHOICES, epoch=2)
 
 
-def test_a_held_chunk_whose_next_step_is_declined_is_released_before_its_envelope_is_read() -> None:
+def test_a_held_chunk_is_released_after_confirming_the_declined_step_is_an_agent() -> None:
     store, hub = make_store("sqlite://"), FakeHub()
     ctx = _ctx(store, hub, _ON_DECLINE)
     _advanced_chunk(store, hub)
@@ -153,7 +155,7 @@ def test_a_held_chunk_whose_next_step_is_declined_is_released_before_its_envelop
     HeldChunk(ctx, "ch_1").drive()
 
     assert hub.releases == [ReleaseCall("ch_1", 2, "rtok", "throttled")]
-    assert hub.get_envelope_calls == []
+    assert hub.get_envelope_calls == ["ch_1"]
     assert store.held_environment_ids() == []
     assert store.list_active_leases() == []
 
@@ -199,7 +201,7 @@ def test_accepted_release_stops_spawn_even_when_local_cleanup_waits_for_lock(
         yield False
 
     monkeypatch.setattr(ctx.workspaces, "try_acquisition_lock", unavailable)
-    assert offer_between_steps(ctx, "ch_1", epoch=2, via="advance") is True
+    assert offer_between_steps(ctx, hub.envelopes["ch_1"], epoch=2, via="advance") is True
     assert hub.releases == [ReleaseCall("ch_1", 2, "rtok", "throttled")]
     assert len(store.held_bindings()) == 1
     assert hub.get_envelope_calls == []
@@ -256,12 +258,12 @@ def test_a_hub_answering_the_route_with_a_refusal_leaves_the_runner_holding(stat
     _advanced_chunk(store, hub)
     _hold_floor(ctx)
 
-    assert offer_between_steps(ctx, "ch_1", epoch=2, via="advance") is True
+    assert offer_between_steps(ctx, hub.envelopes["ch_1"], epoch=2, via="advance") is True
 
     assert store.held_environment_ids() == ["e1"]
 
 
-def test_an_adopted_claim_whose_step_is_declined_is_released_before_its_envelope_is_read() -> None:
+def test_an_adopted_claim_is_released_after_confirming_the_declined_step_is_an_agent() -> None:
     store, hub = make_store("sqlite://"), FakeHub()
     ctx = _ctx(store, hub, _ON_DECLINE)
     _advanced_chunk(store, hub, first_node_ran=False)
@@ -270,8 +272,89 @@ def test_an_adopted_claim_whose_step_is_declined_is_released_before_its_envelope
     InterruptedClaims(ctx).reconcile(braked=True)
 
     assert hub.releases == [ReleaseCall("ch_1", 2, "rtok", "throttled")]
-    assert hub.get_envelope_calls == []
+    assert hub.get_envelope_calls == ["ch_1"]
     assert store.held_environment_ids() == []
+
+
+@pytest.mark.parametrize("via", ["advance", "adopt"])
+def test_interrupted_agent_to_shell_handoff_bypasses_model_quota(via: str) -> None:
+    store, hub = make_store("sqlite://"), FakeHub()
+    ctx = _ctx(store, hub, _ON_DECLINE)
+    _advanced_chunk(store, hub)
+    _hold_floor(ctx)
+    held = store.identified_held_bindings("ch_1")
+    envelope = hub.envelopes["ch_1"]
+    hub.envelopes["ch_1"] = dataclasses.replace(
+        envelope, node=dataclasses.replace(envelope.node, mode="shell"), epoch=1 if via == "adopt" else 2
+    )
+    if via == "adopt":
+        hub.chunks["ch_1"] = dataclasses.replace(hub.chunks["ch_1"], latest_epoch=1)
+        InterruptedClaims(ctx).reconcile(braked=True)
+    else:
+        HeldChunk(ctx, "ch_1").drive()
+
+    assert hub.releases == []
+    assert store.identified_held_bindings("ch_1") == held
+    lease = store.active_lease_for_chunk("ch_1")
+    assert lease is not None and store.shell_phase(lease.lease_id) is not None
+
+
+def test_declined_agent_after_shell_resumes_on_the_same_binding_when_quota_returns() -> None:
+    store, hub = make_store("sqlite://"), FakeHub()
+    ctx = _ctx(store, hub, _ON_DECLINE)
+    _advanced_chunk(store, hub, first_node_ran=False)
+    held = store.identified_held_bindings("ch_1")
+    advanced = hub.chunks["ch_1"]
+    hub.chunks["ch_1"] = dataclasses.replace(advanced, latest_epoch=0)
+    check = make_envelope("ch_1", "check", node_id="nd_check", choices=_CHOICES, epoch=0)
+    shell = dataclasses.replace(check, node=dataclasses.replace(check.node, mode="shell"))
+    Spawner(ctx).enter_node("ch_1", shell, Environments(store.bindings_for_chunk("ch_1")).acquired, via="test")
+    (lease,) = store.list_active_leases()
+    OutboundDrain(ctx).run()
+    assert store.shell_phase(lease.lease_id) == "admitted"
+    store.record_closure(
+        lease_id=lease.lease_id, chunk_id="ch_1", node_id="nd_check", reason="transitioned", closed_at=_NOW
+    )
+    hub.chunks["ch_1"] = advanced
+    ctx.chunk_views.invalidate("ch_1")
+    _hold_floor(ctx)
+
+    Advance(ctx).run()
+    assert hub.get_envelope_calls == ["ch_1"]
+    assert hub.releases == []
+    assert store.pending_binding_releases() == []
+    assert store.identified_held_bindings("ch_1") == held
+    assert store.list_active_leases() == []
+
+    ctx.host_stores.usage_limits.record_floor_clear(_SLUG, FloorClear(cleared_at=_NOW, by="operator"))
+    Advance(ctx).run()
+    (review,) = store.list_active_leases()
+    assert review.node_name == "review" and review.session is not None
+    assert store.identified_held_bindings("ch_1") == held
+    assert hub.releases == []
+
+
+@pytest.mark.parametrize("route_ids", [["e1", "missing"], None])
+def test_incomplete_shell_handoff_quarantines_the_remaining_binding_once(route_ids: list[str] | None) -> None:
+    store, hub = make_store("sqlite://"), FakeHub()
+    ctx = _ctx(store, hub, _ON_DECLINE)
+    _advanced_chunk(store, hub)
+    _hold_floor(ctx)
+    held = store.identified_held_bindings("ch_1")
+    envelope = hub.envelopes["ch_1"]
+    hub.envelopes["ch_1"] = dataclasses.replace(envelope, node=dataclasses.replace(envelope.node, mode="shell"))
+    hub.chunks["ch_1"] = dataclasses.replace(hub.chunks["ch_1"], route_environment_ids=route_ids)
+
+    InterruptedClaims(ctx).reconcile(braked=True)
+    escalation = store.open_escalation_for_chunk("ch_1")
+    assert escalation is not None
+    InterruptedClaims(ctx).reconcile(braked=True)
+    assert store.open_escalation_for_chunk("ch_1") == escalation
+    assert store.quarantined_chunks() == {"ch_1"}
+    assert store.identified_held_bindings("ch_1") == held
+    assert store.list_active_leases() == []
+    assert store.pending_binding_releases() == []
+    assert hub.releases == []
 
 
 def test_an_adopted_claim_on_a_runner_set_to_hold_is_entered_as_before() -> None:

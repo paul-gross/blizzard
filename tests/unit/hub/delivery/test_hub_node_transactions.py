@@ -30,6 +30,7 @@ def _router(
         decisions=MagicMock(),
         graphs=MagicMock(),
         facts=facts,
+        shell=MagicMock(),
         follow_latest_default=False,
     )
 

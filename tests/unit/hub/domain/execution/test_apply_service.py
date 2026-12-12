@@ -38,15 +38,17 @@ from blizzard.hub.domain.chunk.ports.events import IEventLogPublisher, IWriteChu
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository, MigrationWrite, TransitionWrite
+from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
 from blizzard.hub.domain.execution.apply import ApplyResult, ApplyService
+from blizzard.hub.domain.execution.auth.shell import ShellAdmission
 from blizzard.hub.domain.execution.completion import MigrationTargets
 from blizzard.hub.domain.execution.decisions import DecisionService
 from blizzard.hub.domain.execution.envelope import Arrival
 from blizzard.hub.domain.execution.submissions import CompletionArtifact, GateSubmission
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
-from blizzard.hub.domain.runners.registration import RetiredRunnerGuard
+from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RetiredRunnerGuard
 from blizzard.hub.domain.runners.route import Route
 from tests.support.completion_facts import (
     AT_BUILD,
@@ -134,7 +136,7 @@ class _Ports:
         self.route_transactions.append(transaction)
         return self.route
 
-    def load_artifacts(self, chunk_id: str) -> list[Any]:
+    def load_latest_artifacts(self, chunk_id: str, *, through_epoch: int | None = None) -> list[Any]:
         return []
 
     def is_retired(self, runner_id: str) -> bool:
@@ -190,7 +192,13 @@ def _apply_service_with_lock(
 ) -> tuple[ApplyService, _Ports, FixedClock, FakeTransactions]:
     ports, clock, exclusive = _wired(under_lock)
     service = ApplyService(
+        shell=ShellAdmission(
+            routes=cast(IReadChunkRouteRepository, ports),
+            registry=cast(IReadRunnerRegistry, ports),
+            facts=cast(IReadChunkFactsRepository, ports),
+        ),
         facts=cast(IReadChunkFactsRepository, ports),
+        records=cast(IReadChunkRecordRepository, ports),
         movement=cast(IWriteChunkMovementRepository, ports),
         decisions=cast(IWriteChunkDecisionsRepository, ports),
         escalations=cast(IWriteChunkEscalationsRepository, ports),

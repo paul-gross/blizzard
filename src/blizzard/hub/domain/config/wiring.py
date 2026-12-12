@@ -15,6 +15,7 @@ from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.capabilities import IForgeOffers
 from blizzard.hub.domain.config.carry_over import IConfigImportWriter
 from blizzard.hub.domain.config.changes import IReadConfigChanges, ISecretReferences
+from blizzard.hub.domain.config.check_definitions import CheckAuthoring, IReadCheckRepository, IWriteCheckRepository
 from blizzard.hub.domain.config.credentials import (
     ICredentialReferences,
     IReadCredentialRepository,
@@ -43,6 +44,7 @@ def register(
     *,
     work_sources: Ref[IWriteWorkSourceRepository],
     repositories: Ref[IWriteRepositoryRecordRepository],
+    checks: Ref[IWriteCheckRepository],
     forges: Ref[IWriteForgeRepository],
     credentials: Ref[IWriteCredentialRepository],
     secrets: Ref[IWriteSecretRepository],
@@ -61,6 +63,9 @@ def register(
     registry.alias(port(IWriteWorkSourceRepository), work_sources)
     registry.alias(port(IReadRepositoryRecordRepository), repositories)
     registry.alias(port(IWriteRepositoryRecordRepository), repositories)
+    registry.alias(port(IReadCheckRepository), checks)
+    registry.alias(port(IWriteCheckRepository), checks)
+    registry.service(CheckAuthoring, lifetime=Lifetime.TENANT)
     registry.alias(port(IReadForgeRepository), forges)
     registry.alias(port(IWriteForgeRepository), forges)
     registry.alias(port(IReadCredentialRepository), credentials)
@@ -85,6 +90,9 @@ _KEYS: tuple[type[Any], ...] = (
     IWriteWorkSourceRepository,
     IReadRepositoryRecordRepository,
     IWriteRepositoryRecordRepository,
+    IReadCheckRepository,
+    IWriteCheckRepository,
+    CheckAuthoring,
     IReadForgeRepository,
     IWriteForgeRepository,
     IReadCredentialRepository,

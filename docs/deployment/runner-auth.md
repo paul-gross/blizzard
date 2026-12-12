@@ -25,6 +25,10 @@ token is logged and the write proceeds; under `enforce` the write is rejected as
 window, so there is no separate grace period. A `blizzard-hub.toml` that still sets the retired `runner_auth_mode` boots
 with the key ignored.
 
+Shell work has a stricter rule even under `warn`: the hub requires the current holder's valid token to return a check
+plan or accept a new shell completion. Replaying an already accepted completion returns its recorded answer without
+authorizing another run.
+
 ## Adding a runner
 
 `blizzard hub runner add <name>` mints the runner's id — `rn_` followed by a ULID, which never changes — and its bearer

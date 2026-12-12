@@ -119,7 +119,8 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     t.ids["node_id"] = node
     t.ids["runner"] = t.runner()
     t.ids["seq"] = "900"
-    lease = {"chunk_id": chunk, "epoch": 1, "route_token": claim["route_token"]}
+    lease_id = t.keep("lease_id", f"lease_{label}")
+    lease = {"chunk_id": chunk, "epoch": 1, "route_token": claim["route_token"], "lease_id": lease_id}
     own_question = f"qn_{label}"
     facts = [{"seq": 1, "kind": "lease.minted", "payload": lease}] + [
         {
@@ -311,6 +312,14 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     _ok(c.patch(f"/api/projects/{project['project_id']}", json={"slug": slug}), 200)
     _ok(c.put(f"/api/projects/{slug}/source-links/{t.ids['source']}"), 200)
     _ok(c.put(f"/api/projects/{slug}/repository-links/{t.ids['repository']}"), 200)
+    check = t.keep("check_slug", f"{label}-check")
+    for owner in (
+        f"repositories/{t.ids['repository']}",
+        f"projects/{slug}",
+        f"projects/{slug}/repository-links/{t.ids['repository']}",
+    ):
+        body = {"slug": check, "command": f"echo {check}"}
+        _ok(c.post(f"/api/{owner}/checks", headers={"If-Match": "0"}, json=body), 201)
     return t
 
 

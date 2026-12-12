@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 
 from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
+from blizzard.hub.cli.checks import check_group
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.views import Listing
@@ -101,6 +102,9 @@ def _target(source: str | None, repository: str | None) -> tuple[str, str, str, 
 @click.group("project", cls=GetGroup)
 def project_group() -> None:
     """Manage the tenant's projects and the work sources and repositories linked to them."""
+
+
+project_group.add_command(check_group(project=True))
 
 
 @project_group.command("create", cls=FleetCommand)

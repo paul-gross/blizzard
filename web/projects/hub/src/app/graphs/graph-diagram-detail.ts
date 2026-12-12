@@ -10,7 +10,7 @@ import {
 } from './graph-diagram-selection';
 import { type IncomingAddendum, incomingAddenda } from './graph-incoming-addenda';
 import type { EdgeTarget } from './graph-edge-target';
-import { actionArgsLabel, listOrDash, retriesLabel, sessionLabel } from './graph-node';
+import { actionArgsLabel, executorLabel, listOrDash, retriesLabel, shellDestinations } from './graph-node';
 import { type Graph, type GraphNode } from './graph.domain';
 
 /**
@@ -80,12 +80,13 @@ export class GraphDiagramDetail {
       : [];
     return [
       { label: 'Node', value: node.name },
-      { label: 'Executor', value: openWord(node.executor) },
+      { label: 'Executor', value: executorLabel(node) },
       ...action,
-      { label: 'Session', value: sessionLabel(node) },
       { label: 'Judged by', value: openWord(node.judgedBy) },
       { label: 'Retries', value: retriesLabel(node) },
-      { label: 'Checks', value: listOrDash(node.checks) },
+      node.mode === 'shell'
+        ? { label: 'Destinations', value: listOrDash(shellDestinations(node, this.graph().edges)) }
+        : { label: 'Checks', value: listOrDash(node.checks) },
       { label: 'Produces', value: listOrDash(node.produces) },
     ];
   }

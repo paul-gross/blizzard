@@ -21,7 +21,12 @@ from blizzard.wire.auth import (
 from blizzard.wire.chunk import ChunkNotFoundProblem
 from blizzard.wire.problem import HubStoreUnavailableProblem
 from blizzard.wire.release import ReleaseProblem
-from blizzard.wire.route import RouteNotFoundProblem, RouteNotHeldProblem, RouteTerminalProblem
+from blizzard.wire.route import (
+    RouteClaimIncompatibleProblem,
+    RouteNotFoundProblem,
+    RouteNotHeldProblem,
+    RouteTerminalProblem,
+)
 from blizzard.wire.runner import RunnerRetiredProblem
 from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.credential_runners import seed_credential_runners
@@ -29,6 +34,7 @@ from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
 from tests.support.scaffolding import build_hub, close_tenant, ingest, report_lease, seed_runner
+from tests.support.shell_claim import incompatible_holder
 from tests.support.store_free_process import store_free
 
 
@@ -117,6 +123,8 @@ nodes:
         with monkeypatch.context() as patch:
             patch.setattr(hub.default_adapter(ClaimService), "rekey", refuse_terminal)
             observe(client.post(url, headers=bearer(holder)), 409, RouteTerminalProblem)
+    if suffix != "release":
+        observe(incompatible_holder(tmp_path, suffix), 409, RouteClaimIncompatibleProblem)
     tenant = hub.add_tenant("other-tenant")
     observe(
         client.post(url, json=body, headers={**bearer(holder), "X-Blizzard-Tenant": tenant.tenant}),

@@ -32,7 +32,7 @@ from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesR
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
-from blizzard.hub.domain.execution.eligibility import EligibilityCheck
+from blizzard.hub.domain.execution.eligibility import EligibilityCheck, compatible_shell_holder, requires_shell
 from blizzard.hub.domain.execution.envelope import Envelope
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository, Node
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
@@ -273,7 +273,7 @@ class ClaimAdmission:
     """Whether a runner may claim a chunk, judged on what the claim lock read. Refusals run in a fixed order,
     each its own error: unregistered (never connected included), retired, refused on version, ended, held route, not
     ``ready``, unmet prerequisite, a project the runner does not serve, a workspace its bindings and host do not
-    admit, then incapable runner (a registration reporting no capabilities is incapable of everything). The
+    admit, then incapable runner. The
     runner-paused brake is judged before the lock (:func:`refuse_paused_runner`)."""
 
     chunk: Chunk
@@ -290,6 +290,7 @@ class ClaimAdmission:
         host: Host | None,
         workspace_id: str,
         environment_ids: Sequence[str] | None = None,
+        shell_checks: bool = False,
     ) -> Node:
         """The node the claim lands the chunk at, or the refusal. Its envelope is built from it."""
         if registration is None or registration.never_connected():
@@ -324,7 +325,9 @@ class ClaimAdmission:
         node = facts.current_node(self.graph)
         if node is None:  # pragma: no cover - a pinned graph always resolves its own node
             raise ClaimConflict(held_by_runner_id=runner_id)
-        if not EligibilityCheck(self.chunk, self.graph, node, registration.capabilities).eligible:
+        if not EligibilityCheck(
+            self.chunk, self.graph, node, registration.capabilities, shell_checks and registration.shell_checks
+        ).eligible:
             raise ClaimDeniedIncompatible(chunk_id=chunk_id, runner_id=runner_id)
         return node
 
@@ -399,6 +402,7 @@ class ClaimService:
         workspace_id: str,
         environment_ids: list[str],
         repository_targets: Mapping[str, str | tuple[str, str]] | None = None,
+        shell_checks: bool = False,
     ) -> ClaimResult:
         """``repository_targets`` are the branches, by repository id, the runner prepared its environments at;
         ``None`` from a runner that names none."""
@@ -414,6 +418,7 @@ class ClaimService:
                 workspace_id=workspace_id,
                 environment_ids=environment_ids,
                 repository_targets=repository_targets,
+                shell_checks=shell_checks,
             )
 
     def _claim(
@@ -426,6 +431,7 @@ class ClaimService:
         workspace_id: str,
         environment_ids: list[str],
         repository_targets: Mapping[str, str | tuple[str, str]] | None,
+        shell_checks: bool,
     ) -> ClaimResult:
         # Re-read the chunk under the lock: an edit that landed first may have
         # moved `graph_id`/`model` since the edge resolved the handed-in objects.
@@ -460,6 +466,7 @@ class ClaimService:
             host=host,
             workspace_id=workspace_id,
             environment_ids=environment_ids,
+            shell_checks=shell_checks,
         )
         now = self._clock.now()
         # The runner prepared before it claimed: its environments must stand at the targets this claim fixes for every
@@ -477,6 +484,7 @@ class ClaimService:
             runner_id=runner_id,
             workspace_id=workspace_id,
             environment_ids=list(environment_ids),
+            shell_checks=shell_checks,
             created_at=now,
         )
         # Minted fresh per acquisition: the plaintext is returned once and
@@ -498,6 +506,19 @@ class ClaimService:
         )
         return ClaimResult(route=route, envelope=envelope, route_token=route_token, route_id=route_id)
 
+    def require_compatible_holder(self, envelope: Envelope, *, runner_id: str) -> None:
+        """Never send executable work from a shell graph to a downgraded holder."""
+        if requires_shell(envelope.graph):
+            chunk_id = envelope.chunk.chunk_id
+            self._require_shell_route(self._route.route_of(chunk_id), chunk_id=chunk_id, runner_id=runner_id)
+
+    def _require_shell_route(
+        self, route: Route | None, *, chunk_id: str, runner_id: str, transaction: LockedTransaction | None = None
+    ) -> None:
+        registration = self._registry.get_runner(runner_id, transaction=transaction)
+        if not compatible_shell_holder(route, registration, runner_id):
+            raise ClaimDeniedIncompatible(chunk_id=chunk_id, runner_id=runner_id)
+
     def rekey(self, route: Route, *, runner_id: str, expected_route_id: str | None = None) -> str:
         """Rotate a live route's capability token — the lost-plaintext recovery: a claim whose route-token
         response was never read back has no other way to learn it. Appends a new ``route_token_minted`` fact
@@ -515,6 +536,18 @@ class ClaimService:
                 runner_id=runner_id,
                 expected_route_id=expected_route_id,
             )
+            chunk = self._records.get(route.chunk_id, transaction=transaction)
+            graph = (
+                self._graphs.get_many([chunk.graph_id], transaction=transaction).get(chunk.graph_id)
+                if chunk is not None
+                else None
+            )
+            if graph is None:
+                raise ClaimDeniedIncompatible(chunk_id=route.chunk_id, runner_id=runner_id)
+            if requires_shell(graph):
+                self._require_shell_route(
+                    current, chunk_id=route.chunk_id, runner_id=runner_id, transaction=transaction
+                )
             route_token = secrets.token_urlsafe(_ROUTE_TOKEN_BYTES)
             self._route.record_route_token(
                 route.chunk_id, token_hash=TokenHash(route_token).hex, at=self._clock.now(), transaction=transaction

@@ -167,7 +167,7 @@ class ChunkArtifactsStore:
                 ).all()
             ]
 
-    def load_latest_artifacts(self, chunk_id: str) -> list[StoredArtifact]:
+    def load_latest_artifacts(self, chunk_id: str, *, through_epoch: int | None = None) -> list[StoredArtifact]:
         rows = s.artifacts
         rival = rows.alias("rival")
         beaten = newer_row_exists(
@@ -184,16 +184,13 @@ class ChunkArtifactsStore:
                 (rival.c.seq, rows.c.seq),
                 (rival.c.artifact_id, rows.c.artifact_id),
             ],
+            where=rival.c.epoch <= through_epoch if through_epoch is not None else None,
         )
+        query = self._store.select(rows).where(rows.c.chunk_id == chunk_id, ~beaten)
+        if through_epoch is not None:
+            query = query.where(rows.c.epoch <= through_epoch)
         with self._store.read("load_latest_artifacts") as conn:
-            return [
-                _stored_artifact(a)
-                for a in conn.execute(
-                    self._store.select(rows)
-                    .where(rows.c.chunk_id == chunk_id, ~beaten)
-                    .order_by(rows.c.seq, rows.c.artifact_id)
-                ).all()
-            ]
+            return [_stored_artifact(a) for a in conn.execute(query.order_by(rows.c.seq, rows.c.artifact_id)).all()]
 
     def load_artifacts_for(self, chunk_ids: Sequence[str]) -> dict[str, list[StoredArtifact]]:
         grouped: dict[str, list[StoredArtifact]] = {}

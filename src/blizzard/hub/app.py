@@ -54,6 +54,8 @@ from blizzard.hub.api.auth_login import router as auth_login_router
 from blizzard.hub.api.auth_session import refuse_closed_tenant, resolve_identity
 from blizzard.hub.api.cadences import project_router as project_cadences_router
 from blizzard.hub.api.cadences import router as cadences_router
+from blizzard.hub.api.checks import check_validation_response
+from blizzard.hub.api.checks import router as checks_router
 from blizzard.hub.api.chunk_dependencies import router as chunk_dependencies_router
 from blizzard.hub.api.chunks import router as chunks_router
 from blizzard.hub.api.clock import ClockControlLock, ClockControls
@@ -459,6 +461,10 @@ def warn_forge_refusals(engine: Engine) -> None:
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     """The framework's 422, unless :func:`sanitized_validation_response` answers instead."""
     assert isinstance(exc, RequestValidationError)
+    if "checks" in getattr(request.scope.get("route"), "tags", ()) and (
+        response := check_validation_response(request, exc)
+    ):
+        return response
     if (request.method, request.url.path) in {
         ("PATCH", "/api/admin/settings"),
         ("POST", "/api/admin/settings/apply"),
@@ -670,6 +676,7 @@ def create_app(
         app.include_router(controlled_clock_router)
     app.include_router(work_sources_router)
     app.include_router(repositories_router)
+    app.include_router(checks_router)
     app.include_router(forges_router)
     app.include_router(credentials_router)
     app.include_router(urgencies_router)

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261212_0900_merge_history_credentials",
+  "head_revision": "20261212_1030",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -2819,6 +2819,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "choice": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "chunk_id": {
           "deprecated": null,
           "nullable": false,
@@ -2854,6 +2860,12 @@
           "nullable": false,
           "server_default": false,
           "type": "DateTime"
+        },
+        "source_node_id": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
         },
         "takeover_command": {
           "deprecated": null,
@@ -4775,6 +4787,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "mode": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "name": {
           "deprecated": null,
           "nullable": false,
@@ -6462,6 +6480,18 @@
           "server_default": false,
           "type": "String"
         },
+        "check_definitions": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Text"
+        },
+        "checks_revision": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Integer"
+        },
         "project_id": {
           "deprecated": null,
           "nullable": false,
@@ -6758,6 +6788,18 @@
     "projects": {
       "checks": [],
       "columns": {
+        "check_definitions": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Text"
+        },
+        "checks_revision": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Integer"
+        },
         "color": {
           "deprecated": null,
           "nullable": false,
@@ -7094,6 +7136,18 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "check_definitions": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Text"
+        },
+        "checks_revision": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Integer"
         },
         "created_at": {
           "deprecated": null,
@@ -7465,6 +7519,12 @@
           "nullable": false,
           "server_default": false,
           "type": "Integer"
+        },
+        "shell_checks": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Boolean"
         },
         "tenant_id": {
           "deprecated": null,
@@ -8475,6 +8535,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "shell_checks": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Boolean"
         },
         "subscription": {
           "deprecated": null,

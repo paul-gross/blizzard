@@ -10,6 +10,16 @@ export type KnownLandingPolicy = (typeof KNOWN_LANDING_POLICIES)[number];
  * kept raw so it reads and round-trips unchanged. */
 export type LandingPolicy = Open<KnownLandingPolicy>;
 
+/** When a repository check runs. */
+export type CheckPolicy = Open<'always' | 'changed'>;
+
+/** One effective check in the repository overview. */
+export interface RepositoryCheck {
+  readonly slug: string;
+  readonly command: string;
+  readonly policy: CheckPolicy;
+}
+
 /** The forge a repository lands through. */
 export interface RepositoryForgeRef {
   readonly id: string;

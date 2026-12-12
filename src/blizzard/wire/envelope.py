@@ -12,7 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel
 
 from blizzard.foundation.artifacts import ArtifactKind, ArtifactScope
-from blizzard.foundation.node_steps import ApplyOutcome, Executor, JudgedBy, SessionMode
+from blizzard.foundation.node_steps import ApplyOutcome, Executor, JudgedBy, RunnerMode, SessionMode
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.graph import ProducesEntry, RotatePolicyView
@@ -82,6 +82,7 @@ class NodeConfig(WireModel):
     node_id: str
     node_name: str
     executor: Annotated[Executor, DISPATCH_CLOSED]
+    mode: Annotated[RunnerMode | None, DISPATCH_CLOSED] = None
     session: Annotated[SessionMode, DISPATCH_CLOSED]
     # The session reference target; ``None`` means bare ``resume`` or ``fresh``.
     session_source: str | None = None

@@ -23,6 +23,8 @@ from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkClosers
 from blizzard.hub.domain.execution.apply import ApplyService, IHubStepWake
+from blizzard.hub.domain.execution.auth.shell import ShellAdmission
+from blizzard.hub.domain.execution.check_plan import CheckPlans
 from blizzard.hub.domain.execution.claim import ClaimService
 from blizzard.hub.domain.execution.decisions import DecisionService, RequeueService
 from blizzard.hub.domain.execution.detach import DetachService
@@ -79,7 +81,9 @@ def fleet_service(
 
 
 def apply_service(
+    shell: ShellAdmission,
     facts: IReadChunkFactsRepository,
+    records: IReadChunkRecordRepository,
     movement: IWriteChunkMovementRepository,
     decisions: IWriteChunkDecisionsRepository,
     escalations: IWriteChunkEscalationsRepository,
@@ -95,7 +99,9 @@ def apply_service(
 ) -> ApplyService:
     """The tenant's completion apply, its source closers judged against the tenant's configured work sources."""
     return ApplyService(
+        shell=shell,
         facts=facts,
+        records=records,
         movement=movement,
         decisions=decisions,
         escalations=escalations,
@@ -170,6 +176,8 @@ def register(registry: Registry, *, versions: Ref[IVersionWindow] | None) -> Non
     registry.service(HostRetirementService, lifetime=Lifetime.TENANT)
     registry.service(HostFactIngestService, lifetime=Lifetime.TENANT)
     registry.service(ClaimService, lifetime=Lifetime.TENANT)
+    registry.service(ShellAdmission, lifetime=Lifetime.TENANT)
+    registry.service(CheckPlans, lifetime=Lifetime.TENANT)
     registry.factory(apply_service, lifetime=Lifetime.TENANT)
     registry.factory(decision_service, lifetime=Lifetime.TENANT)
     registry.factory(requeue_service, lifetime=Lifetime.TENANT)
@@ -190,6 +198,8 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     HostRetirementService,
     HostFactIngestService,
     ClaimService,
+    CheckPlans,
+    ShellAdmission,
     ApplyService,
     DecisionService,
     RequeueService,

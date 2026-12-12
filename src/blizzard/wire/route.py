@@ -35,6 +35,7 @@ class RouteClaim(BaseModel):
     workspace_id: str
     environment_ids: list[str]
     repository_targets: list[ClaimedRepositoryTarget] | None = None
+    shell_checks: bool = False
 
 
 class RouteClaimResponse(BaseModel):

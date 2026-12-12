@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { repository, repositoryDraft } from './repository.builders';
 import { PARK_TIMEOUT_MESSAGE } from './repository.domain';
 import {
+  fromCheckPolicy,
   fromLandingPolicyName,
   fromLandingPolicyNeeds,
   fromPolicyHonour,
@@ -16,6 +17,14 @@ import {
   toEditBaseline,
   toEditRequest,
 } from './repository.translate';
+
+describe('fromCheckPolicy', () => {
+  it('recognises both run policies and preserves an unlisted policy verbatim', () => {
+    expect(fromCheckPolicy('always')).toBe('always');
+    expect(fromCheckPolicy('changed')).toBe('changed');
+    expect(fromCheckPolicy('scheduled')).toEqual({ kind: 'unknown', raw: 'scheduled' });
+  });
+});
 
 describe('fromLandingPolicyName', () => {
   it('keeps a known policy and an unlisted one raw', () => {

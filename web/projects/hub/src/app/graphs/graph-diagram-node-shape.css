@@ -1,5 +1,15 @@
 :host {
   cursor: pointer;
+  --node-accent: var(--label-dim);
+}
+:host(.exec-runner) {
+  --node-accent: var(--violet);
+}
+:host(.exec-shell) {
+  --node-accent: var(--magenta);
+}
+:host(.exec-hub) {
+  --node-accent: var(--amber);
 }
 .node-box {
   fill: var(--panel);
@@ -7,24 +17,18 @@
   stroke-width: 1.25;
 }
 .node-stripe {
-  fill: var(--label-dim);
-}
-:host(.exec-runner) .node-stripe {
-  fill: var(--cyan);
-}
-:host(.exec-hub) .node-stripe {
-  fill: var(--amber);
+  fill: var(--node-accent);
 }
 :host(:hover) .node-box {
   fill: var(--panel-hover);
 }
 :host(.selected) .node-box {
   fill: var(--panel-hi);
-  stroke: var(--amber-hi);
+  stroke: var(--cyan);
   stroke-width: 2.5;
 }
 :host(.incident) .node-box {
-  stroke: var(--cyan);
+  stroke: var(--cyan-dim);
   stroke-width: 2;
 }
 .node-name {
@@ -39,12 +43,6 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
-}
-:host(.exec-runner) .node-badge {
-  fill: var(--cyan);
-}
-:host(.exec-hub) .node-badge {
-  fill: var(--amber);
 }
 .node-meta {
   fill: var(--label);

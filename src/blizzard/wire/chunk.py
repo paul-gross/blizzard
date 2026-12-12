@@ -38,6 +38,14 @@ class ChunkNotPausableProblem(ProblemDetails[Literal["urn:blizzard:problem:chunk
     """The chunk cannot be paused in its current state."""
 
 
+class StaleCheckAttemptProblem(ProblemDetails[Literal["urn:blizzard:problem:stale-check-attempt"]]):
+    """The attempted shell check no longer owns the chunk's current node."""
+
+
+class UnreadableCheckConfigProblem(ProblemDetails[Literal["urn:blizzard:problem:unreadable-check-config"]]):
+    """A consistent check plan cannot be produced."""
+
+
 class NoCurrentNodeProblem(ProblemDetails[Literal["urn:blizzard:problem:no-current-node"]]):
     """The chunk has no current node from which to build an envelope."""
 
@@ -872,6 +880,8 @@ CHUNK_NOT_PAUSABLE: Final = "urn:blizzard:problem:chunk-not-pausable"
 
 
 NO_CURRENT_NODE: Final = "urn:blizzard:problem:no-current-node"
+STALE_CHECK_ATTEMPT: Final = "urn:blizzard:problem:stale-check-attempt"
+UNREADABLE_CHECK_CONFIG: Final = "urn:blizzard:problem:unreadable-check-config"
 
 
 NO_RUN_CONTEXT: Final = "urn:blizzard:problem:no-run-context"
@@ -1032,6 +1042,8 @@ CHUNK_PROBLEM_TYPES: frozenset[str] = frozenset(
         CHUNK_NOT_FOUND,
         CHUNK_NOT_PAUSABLE,
         NO_CURRENT_NODE,
+        STALE_CHECK_ATTEMPT,
+        UNREADABLE_CHECK_CONFIG,
         NO_RUN_CONTEXT,
         NO_ANSWERED_PROPOSAL,
         FINDING_NOT_IN_CHUNK,

@@ -56,6 +56,7 @@ def _node_of(wire: NodeConfig) -> EnvelopeNode:
     rotate = wire.session_rotate
     return EnvelopeNode(
         node_id=wire.node_id,
+        mode=wire.mode or "agent",
         node_name=wire.node_name,
         executor=wire.executor,
         session=wire.session,

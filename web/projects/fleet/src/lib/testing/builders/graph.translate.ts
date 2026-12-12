@@ -6,6 +6,8 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     node_id: 'nd_build',
     name: 'build',
     executor: 'runner',
+    mode: overrides.executor === 'hub' ? null : 'agent',
+    check_specs: [],
     session: 'fresh',
     judged_by: 'worker',
     action: null,

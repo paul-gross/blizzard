@@ -75,18 +75,7 @@ class MatchedEntry:
 
     chunk: Chunk
     position: int
-
-
-def _capability_ineligible(
-    chunk: Chunk, graph: Graph, facts: ChunkFacts | None, capabilities: Sequence[RunnerCapability]
-) -> bool:
-    """Whether ``capabilities`` cannot work ``chunk``'s current node — an empty snapshot
-    included, which :class:`EligibilityCheck` answers."""
-    node_id = (facts.current_node_id() if facts is not None else None) or graph.entry_node_id
-    node = graph.node_by_id(node_id)
-    if node is None:  # pragma: no cover - a pinned graph always resolves its own node
-        return True
-    return not EligibilityCheck(chunk, graph, node, capabilities).eligible
+    shell_node: bool = False
 
 
 def claim_order(ranked: Sequence[Chunk], order: UrgencyOrder) -> list[Chunk]:
@@ -140,6 +129,8 @@ def walk_matched_entries(
     capabilities: Sequence[RunnerCapability],
     blocked: Mapping[str, list[str]],
     policy: QueueMatchPolicy,
+    shell_checks: bool = False,
+    shell_only: bool = False,
     hold_per_project: bool = False,
     excluded: Collection[str] = frozenset(),
 ) -> MatchedWalk:
@@ -166,13 +157,20 @@ def walk_matched_entries(
         if chunk.project_id in stopped:
             continue
         graph = graphs.get(chunk.graph_id)
+        node = ChunkFacts.or_default(facts.get(chunk.chunk_id)).current_node(graph) if graph else None
         marking = blocked.get(chunk.chunk_id)
         if marking is not None:
             reason = PassedReason.BLOCKED
-        elif graph is None or _capability_ineligible(chunk, graph, facts.get(chunk.chunk_id), capabilities):
+        elif (
+            graph is None
+            or node is None
+            or (shell_only and node.mode != "shell")
+            or not EligibilityCheck(chunk, graph, node, capabilities, shell_checks).eligible
+        ):
             reason = PassedReason.INELIGIBLE
         else:
-            return MatchedWalk(MatchedEntry(chunk=chunk, position=position), tuple(passed), unserved, skipped)
+            choice = MatchedEntry(chunk=chunk, position=position, shell_node=node.mode == "shell")
+            return MatchedWalk(choice, tuple(passed), unserved, skipped)
         passed.append(
             PassedEntry(
                 chunk=chunk,
@@ -198,6 +196,8 @@ def select_matched_entry(
     capabilities: Sequence[RunnerCapability],
     blocked: Mapping[str, list[str]],
     policy: QueueMatchPolicy,
+    shell_checks: bool = False,
+    shell_only: bool = False,
     hold_per_project: bool = False,
     excluded: Collection[str] = frozenset(),
 ) -> MatchedEntry | None:
@@ -208,6 +208,8 @@ def select_matched_entry(
         graphs=graphs,
         facts=facts,
         capabilities=capabilities,
+        shell_checks=shell_checks,
+        shell_only=shell_only,
         blocked=blocked,
         policy=policy,
         hold_per_project=hold_per_project,

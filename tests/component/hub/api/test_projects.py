@@ -13,11 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.auth_core import Permission, Role
+from blizzard.hub.api.projects import RepositoryLinksLoader
 from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES
 from blizzard.hub.auth.permissions import ROLE_PERMISSIONS
+from blizzard.hub.domain.projects.model import IReadProjectRepository
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
+    connection_checkouts,
     ensure_fixture_credential,
     ensure_fixture_forge,
     fixture_credential,
@@ -347,6 +350,7 @@ def test_a_repository_link_is_linked_listed_unlinked_and_relinked(hub: HubHarnes
         "position": None,
         "base_branch": None,
         "effective_base_branch": "main",
+        "check_slugs": [],
     }
     assert (unlinked["linked"], unlinked["revision"]) == (False, 2)
     assert after == []
@@ -387,6 +391,24 @@ def _linked_widgets(client: TestClient) -> str:
     project_id = _create(client, "widgets")["project_id"]
     _ok(client.put("/api/projects/widgets/repository-links/acme-repo"))
     return project_id
+
+
+def test_repository_links_load_membership_defaults_and_checks_on_one_connection(hub: HubHarness) -> None:
+    _linked_widgets(hub.client)
+    project = hub.default_adapter(IReadProjectRepository).resolve("widgets")
+    assert project is not None
+    created = hub.client.post(
+        "/api/repositories/acme-repo/checks", headers={"If-Match": "0"}, json={"slug": "lint", "command": "make lint"}
+    )
+    created.raise_for_status()
+    loader = hub.default_adapter(RepositoryLinksLoader)
+
+    with connection_checkouts(hub.engine) as checkouts:
+        (link,) = loader.load(project).repository_links
+
+    assert len(checkouts) == 1
+    assert link.effective_base_branch == "main"
+    assert link.check_slugs == ["lint"]
 
 
 def test_a_link_base_branch_overrides_the_repository_and_clearing_it_inherits_again(hub: HubHarness) -> None:

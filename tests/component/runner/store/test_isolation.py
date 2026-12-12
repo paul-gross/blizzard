@@ -244,6 +244,14 @@ def _new_mint(w: RunnerWorld) -> None:
     )
 
 
+def _admit_shell(w: RunnerWorld) -> None:
+    lease = NewLease("lease_shell", "chunk_shell", GRAPH_ID, w.node_a, "check", 1, 1, _at(0))
+    seq = w.stores.lease_record.record_mint(
+        NewMint(lease, None, "hash-shell", "lease.minted", "{}", shell=True, shell_route_id="route_shell")
+    )
+    w.stores.outbound.ack_shell_mint(seq, lease.lease_id, disposition="admitted", acked_at=_at(1))
+
+
 def _segment(w: RunnerWorld) -> str:
     return w.stores.transcript_ledger.open_transcript_segment(
         chunk_id=w.chunk_1,
@@ -350,6 +358,10 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         actor="test",
     ),
     (IWriteLeaseRecordRepository, "record_mint"): _new_mint,
+    (IWriteOutboundRepository, "ack_shell_mint"): _admit_shell,
+    (IWriteLeaseRecordRepository, "record_shell_running"): lambda w: w.stores.lease_record.record_shell_running(
+        "lease_shell", supervisor_pid=201, boot_id="boot", start_ticks=1, incarnation="current", at=_at(2)
+    ),
     (IWriteLeaseRecordRepository, "record_closure"): lambda w: w.stores.lease_record.record_closure(
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,

@@ -5,6 +5,9 @@ so do the tenant's scopes, routines, findings and garden proposals. Work sources
 and runners stay the tenant's: a project draws from a work source, and lands in a repository, only through a link, and a
 runner works the projects it declares.
 
+Use `blizzard hub project check` to manage [workspace checks](../runner-checks.md#manage-checks-from-the-cli). Add
+`--repo` to manage checks on a repository link, including overrides of the repository's defaults.
+
 ## Naming a project
 
 A project carries three names, each with one job:
@@ -163,8 +166,9 @@ with `config:edit` opens its Branch dialog to name the link's branch, or chooses
 branch is not an instruction to inherit; use Inherit explicitly. Invalid branch names and field-specific hub refusals
 appear beside the branch field.
 
-An edit reaches the chunks that have not yet captured the repository's branch; a chunk captures it at its claim and
-keeps it through every lease, retry and restart ([repositories.md](./repositories.md#how-delivery-uses-a-record)).
+An edit reaches only chunks that have not yet captured the repository's branch. A chunk captures it at claim or, for a
+repository linked later, at the first matching shell check selection or delivery, whichever comes first. It keeps it
+through every lease, retry and restart ([repositories.md](./repositories.md#how-delivery-uses-a-record)).
 
 ## A call that names no project
 

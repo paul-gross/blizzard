@@ -130,6 +130,7 @@
             <fleet-kit-error-line [message]="failure" [testid]="testidPrefix() + '-action-error'" />
           }
         }
+        <ng-content select="[recordOverviewEnd]" />
       </ng-template>
     </article>
   }

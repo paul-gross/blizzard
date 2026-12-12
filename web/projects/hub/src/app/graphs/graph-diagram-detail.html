@@ -2,10 +2,10 @@
   @if (selectedNode(); as node) {
     <div class="fields" data-testid="graph-diagram-detail-node">
       <fleet-kit-fact-list [rows]="nodeFactRows(node)" testid="graph-diagram-detail-node-facts" />
-      @if (node.prompt) {
+      @if (node.mode !== 'shell' && node.prompt) {
         <fleet-kit-prose-block kind="context" label="Prompt" [text]="node.prompt" testid="graph-diagram-detail-prompt" />
       }
-      @if (node.judgementPrompt) {
+      @if (node.mode !== 'shell' && node.judgementPrompt) {
         <fleet-kit-prose-block
           kind="context"
           label="Judgement prompt"
@@ -13,7 +13,7 @@
           testid="graph-diagram-detail-judgement-prompt"
         />
       }
-      @if (incomingAddenda().length > 0) {
+      @if (node.mode !== 'shell' && incomingAddenda().length > 0) {
         <section class="addenda" data-testid="graph-diagram-detail-incoming-addenda">
           <!-- A section head, not just another label, deliberately: these are
                conditional fragments appended on arrival, not part of the node's own

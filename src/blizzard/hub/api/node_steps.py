@@ -114,6 +114,7 @@ def _node_config(envelope: Envelope) -> NodeConfig:
     rotate = session.rotate
     return NodeConfig(
         node_id=node.node_id,
+        mode=node.mode,
         node_name=node.name,
         executor=node.executor,
         session=envelope.session_mode,
@@ -131,7 +132,7 @@ def _node_config(envelope: Envelope) -> NodeConfig:
         else None,
         session_compaction_window=session.compaction_window,
         judged_by=node.judged_by,
-        checks=list(node.checks),
+        checks=node.check_names(),
         checks_cwd=node.checks_cwd,
         checks_timeout=node.checks_timeout,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],

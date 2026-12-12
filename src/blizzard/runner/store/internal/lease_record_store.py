@@ -12,10 +12,20 @@ from datetime import datetime
 from sqlalchemy import Connection, and_, func
 
 from blizzard.foundation.instants import as_utc
+from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
+from blizzard.runner.hub.outbound_buffer import SUBMISSION_KINDS
 from blizzard.runner.leases import closure
-from blizzard.runner.leases.model import ClosedLease, Lease, NewLease, NewMint
+from blizzard.runner.leases.model import (
+    ClosedLease,
+    Lease,
+    NewLease,
+    NewMint,
+    ShellAttempt,
+    ShellSupervisor,
+    shell_phase,
+)
 from blizzard.runner.leases.record import ClosureFact, IWriteLeaseRecordRepository
 from blizzard.runner.store.internal.base import (
     Unclosed,
@@ -33,6 +43,7 @@ from blizzard.runner.store.schema import (
     lease_tokens,
     leases,
     outbound_buffer,
+    shell_attempt_events,
     takeovers,
     transcript_segments,
 )
@@ -52,6 +63,85 @@ class LeaseRecordStore:
         self._store = store
 
     # --- reads --------------------------------------------------------------
+
+    def shell_phase(self, lease_id: str) -> str | None:
+        return self.shell_phases([lease_id]).get(lease_id)
+
+    def shell_route_id(self, lease_id: str) -> str | None:
+        events = shell_attempt_events
+        stmt = self._store.select(events, events.c.route_id).where(
+            events.c.lease_id == lease_id, events.c.kind == "waiting"
+        )
+        rows = self._store.all(stmt)
+        return rows[0].route_id if rows else None
+
+    def interrupted_shell_retries(self, chunk_ids: Collection[str]) -> dict[str, tuple[Lease, str]]:
+        st = self._store
+        events = shell_attempt_events
+        newer = leases.alias("newer_shell_attempt")
+        retries: dict[str, tuple[Lease, str]] = {}
+        for batch in id_batches(list(chunk_ids)):
+            stmt = (
+                lease_select(st)
+                .add_columns(events.c.route_id)
+                .join(events, events.c.lease_id == leases.c.lease_id)
+                .where(
+                    *st.key_predicates(events),
+                    leases.c.chunk_id.in_(batch),
+                    events.c.kind == "waiting",
+                    events.c.route_id.is_not(None),
+                    st.exists(
+                        lease_closures,
+                        lease_closures.c.lease_id == leases.c.lease_id,
+                        lease_closures.c.reason.in_((LeaseClosureReason.FAILED, LeaseClosureReason.REAPED)),
+                    ),
+                    ~st.exists(newer, newer.c.chunk_id == leases.c.chunk_id, newer.c.epoch > leases.c.epoch),
+                    ~st.exists(
+                        binding_releases,
+                        binding_releases.c.chunk_id == leases.c.chunk_id,
+                        binding_releases.c.seq > leases.c.seq,
+                    ),
+                )
+            )
+            for row in st.all(stmt):
+                retries[row.chunk_id] = (row_to_lease(row), row.route_id)
+        return retries
+
+    def shell_phases(self, lease_ids: Collection[str]) -> dict[str, str]:
+        return {key: attempt.phase for key, attempt in self.shell_attempts(lease_ids).items()}
+
+    def shell_attempts(self, lease_ids: Collection[str]) -> dict[str, ShellAttempt]:
+        events = shell_attempt_events
+        routes: dict[str, str] = {}
+        supervisors: dict[str, ShellSupervisor] = {}
+        kinds: dict[str, set[str]] = {}
+        for batch in id_batches(list(lease_ids)):
+            stmt = self._store.select(events).where(events.c.lease_id.in_(batch))
+            for row in self._store.all(stmt):
+                kinds.setdefault(row.lease_id, set()).add(row.kind)
+                if row.kind == "waiting":
+                    routes[row.lease_id] = row.route_id
+                elif row.kind == "running" and row.incarnation:
+                    supervisors[row.lease_id] = ShellSupervisor(
+                        row.supervisor_pid, row.boot_id, row.start_ticks, row.incarnation
+                    )
+        if not kinds:
+            return {}
+        closed = self.closed_lease_ids(kinds)
+        pending: set[str] = set()
+        for batch in id_batches(list(kinds)):
+            pending_stmt = self._store.select(outbound_buffer, outbound_buffer.c.lease_id).where(
+                outbound_buffer.c.lease_id.in_(batch),
+                outbound_buffer.c.acked_at.is_(None),
+                outbound_buffer.c.kind.in_(SUBMISSION_KINDS),
+            )
+            pending.update(str(row.lease_id) for row in self._store.all(pending_stmt))
+        attempts: dict[str, ShellAttempt] = {}
+        for lease_id, recorded in kinds.items():
+            phase = shell_phase(recorded, pending=lease_id in pending, closed=lease_id in closed)
+            if phase is not None:
+                attempts[lease_id] = ShellAttempt(phase, routes.get(lease_id), supervisors.get(lease_id))
+        return attempts
 
     def list_active_leases(self) -> list[Lease]:
         stmt = lease_select(self._store).where(_OPEN_LEASE.clause(self._store))
@@ -78,9 +168,7 @@ class LeaseRecordStore:
         return row_to_lease(rows[0]) if rows else None
 
     def latest_lease_for_chunk(self, chunk_id: str) -> Lease | None:
-        stmt = (
-            lease_select(self._store).where(leases.c.chunk_id == chunk_id).order_by(leases.c.created_at.desc()).limit(1)
-        )
+        stmt = lease_select(self._store).where(leases.c.chunk_id == chunk_id).order_by(leases.c.epoch.desc()).limit(1)
         rows = self._store.all(stmt)
         return row_to_lease(rows[0]) if rows else None
 
@@ -279,12 +367,42 @@ class LeaseRecordStore:
 
     # --- writes -------------------------------------------------------------
 
+    def record_shell_running(
+        self, lease_id: str, *, supervisor_pid: int, boot_id: str, start_ticks: int, incarnation: str, at: datetime
+    ) -> None:
+        events = shell_attempt_events
+        with self._store.begin() as conn:
+            admitted = self._store.select(events).where(
+                events.c.lease_id == lease_id,
+                events.c.kind == "admitted",
+                ~self._store.exists(lease_closures, lease_closures.c.lease_id == lease_id),
+            )
+            if conn.execute(admitted).first() is None:
+                raise ValueError("Shell start requires an open, admitted lease")
+            conn.execute(
+                self._store.insert(events).values(
+                    lease_id=lease_id,
+                    kind="running",
+                    at=at,
+                    supervisor_pid=supervisor_pid,
+                    boot_id=boot_id,
+                    start_ticks=start_ticks,
+                    incarnation=incarnation,
+                )
+            )
+
     def record_mint(self, mint: NewMint) -> int:
         # The lease, its mint owner, its token hash and its `lease.minted` fact commit together or
         # not at all: no `kill -9` can leave a lease missing the owner or token a retry relies on.
         lease = mint.lease
         with self._store.begin() as conn:
             self._insert_lease(conn, lease)
+            if mint.shell:
+                conn.execute(
+                    self._store.insert(shell_attempt_events).values(
+                        lease_id=lease.lease_id, kind="waiting", at=lease.created_at, route_id=mint.shell_route_id
+                    )
+                )
             if mint.harness_id is not None:
                 conn.execute(
                     self._store.update(leases)

@@ -25,10 +25,12 @@ from blizzard.hub.api.project_params import PathProject
 from blizzard.hub.api.repository_params import PathRepository
 from blizzard.hub.api.work_source_params import configurable_work_source, resolved_work_source
 from blizzard.hub.auth.models import ResolvedIdentity
+from blizzard.hub.domain.config.check_definitions import IReadCheckRepository
 from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from blizzard.hub.domain.config.landing_policies import landing_sort_key
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, IReadRepositoryRecordRepository
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, is_built_in
+from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
 from blizzard.hub.domain.kernel.unset import UNSET
 from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.links import (
@@ -100,7 +102,19 @@ def _built_in_view(link: BuiltInSourceLink) -> SourceLinkView:
     )
 
 
-def _repository_view(link: RepositoryLink, repository: ConfiguredRepository) -> RepositoryLinkView:
+def _check_names(
+    project: Project, checks: IReadCheckRepository, *, transaction: ReadTransaction | None = None
+) -> dict[str, list[str]]:
+    """One project snapshot, not a separate command read per repository card."""
+    return {
+        repo.repository_id: [check.slug for check in repo.checks]
+        for repo in checks.for_project(project.project_id, transaction).repositories
+    }
+
+
+def _repository_view(
+    link: RepositoryLink, repository: ConfiguredRepository, names: dict[str, list[str]]
+) -> RepositoryLinkView:
     return RepositoryLinkView(
         project_id=link.project_id,
         repository_id=link.repository_id,
@@ -111,6 +125,7 @@ def _repository_view(link: RepositoryLink, repository: ConfiguredRepository) -> 
         position=link.position,
         base_branch=link.base_branch,
         effective_base_branch=link.effective_base_branch(repository),
+        check_slugs=names.get(link.repository_id, []),
     )
 
 
@@ -273,29 +288,44 @@ def unlink_source(
 # --- Repository links --------------------------------------------------------------------------------------------
 
 
+class RepositoryLinksLoader:
+    """Read membership, landing positions, repository defaults and effective checks from one committed state."""
+
+    def __init__(
+        self,
+        units: IHubReadUnits,
+        links: IReadProjectLinks,
+        repositories: IReadRepositoryRecordRepository,
+        checks: IReadCheckRepository,
+    ) -> None:
+        self._units = units
+        self._links = links
+        self._repositories = repositories
+        self._checks = checks
+
+    def load(self, project: Project) -> RepositoryLinksView:
+        with self._units.read() as transaction:
+            standing = self._links.repositories_of(project.project_id, transaction=transaction)
+            held = self._repositories.get_many([link.repository_id for link in standing], transaction=transaction)
+            names = _check_names(project, self._checks, transaction=transaction) if standing else {}
+        views = [_repository_view(link, held[link.repository_id], names) for link in standing]
+        return RepositoryLinksView(
+            repository_links=sorted(views, key=lambda view: landing_sort_key(view.position, view.slug))
+        )
+
+
 @router.get("/projects/{project}/repository-links", response_model=RepositoryLinksView, dependencies=[_VIEW])
 @inject_sync
-def list_repository_links(project: PathProject, links: LinkReads, repositories: RepositoryReads) -> RepositoryLinksView:
+def list_repository_links(project: PathProject, loader: FromDishka[RepositoryLinksLoader]) -> RepositoryLinksView:
     """The project's standing repository links in landing order, each with its `position` — null when unranked.
     404 when the project is unknown."""
-    return _repository_links(project, links, repositories)
-
-
-def _repository_links(
-    project: Project, links: IReadProjectLinks, repositories: IReadRepositoryRecordRepository
-) -> RepositoryLinksView:
-    """The project's standing repository links, in landing order."""
-    standing = links.repositories_of(project.project_id)
-    held = repositories.get_many([link.repository_id for link in standing])
-    views = [_repository_view(link, held[link.repository_id]) for link in standing]
-    return RepositoryLinksView(
-        repository_links=sorted(views, key=lambda view: landing_sort_key(view.position, view.slug))
-    )
+    return loader.load(project)
 
 
 @router.put("/projects/{project}/repository-links/{repository}", response_model=RepositoryLinkView)
 @inject_sync
 def link_repository(
+    checks: FromDishka[IReadCheckRepository],
     identity: Editor,
     project: PathProject,
     repository: PathRepository,
@@ -310,12 +340,13 @@ def link_repository(
         link = authoring.link_repository(project, repository, change_context(identity, door), if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _conflict(exc) from exc
-    return _repository_view(link, repository)
+    return _repository_view(link, repository, _check_names(project, checks))
 
 
 @router.patch("/projects/{project}/repository-links/{repository}", response_model=RepositoryLinkView)
 @inject_sync
 def patch_repository_link(
+    checks: FromDishka[IReadCheckRepository],
     identity: Editor,
     project: PathProject,
     repository: PathRepository,
@@ -339,7 +370,7 @@ def patch_repository_link(
         raise _unprocessable(exc.field, exc.message) from exc
     except ConfigRevisionConflict as exc:
         raise _conflict(exc) from exc
-    return _repository_view(edited, repository)
+    return _repository_view(edited, repository, _check_names(project, checks))
 
 
 @router.post("/projects/{project}/repository-links/{repository}/retire", response_model=RepositoryLinkView)
@@ -362,7 +393,7 @@ def unlink_repository(
         unlinked = authoring.unlink_repository(link, change_context(identity, door), if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _conflict(exc) from exc
-    return _repository_view(unlinked, repository)
+    return _repository_view(unlinked, repository, {})
 
 
 # --- Landing order -----------------------------------------------------------------------------------------------
@@ -382,12 +413,12 @@ def _linked_repository(
 @router.put("/projects/{project}/landing-order", response_model=RepositoryLinksView)
 @inject_sync
 def put_landing_order(
+    loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingOrderRequest,
     identity: Editor,
     door: RequestDoor,
     authoring: Authoring,
-    links: LinkReads,
     repositories: RepositoryReads,
 ) -> RepositoryLinksView:
     """Rank `repositories` `1.0`, `2.0`, … in the list's order and leave every other linked repository unranked,
@@ -402,18 +433,18 @@ def put_landing_order(
         raise _unprocessable(exc.field, exc.message, exc.code) from exc
     except LandingOrderConflict as exc:
         raise _landing_order_conflict(exc) from exc
-    return _repository_links(project, links, repositories)
+    return loader.load(project)
 
 
 @router.post("/projects/{project}/landing-order/position", response_model=RepositoryLinksView)
 @inject_sync
 def position_repository(
+    loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingPositionRequest,
     identity: Editor,
     door: RequestDoor,
     authoring: Authoring,
-    links: LinkReads,
     repositories: RepositoryReads,
 ) -> RepositoryLinksView:
     """Move `repository` to just after `after_repository`, to the front when that is null, or to unranked with
@@ -437,4 +468,4 @@ def position_repository(
         raise _unprocessable(exc.field, exc.message, exc.code) from exc
     except LandingOrderConflict as exc:
         raise _landing_order_conflict(exc) from exc
-    return _repository_links(project, links, repositories)
+    return loader.load(project)

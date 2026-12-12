@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.check_report import Report
 from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.completion_gates import ChecksGate
 from blizzard.foundation.escalation_causes import EscalationCause
@@ -23,10 +24,12 @@ from blizzard.hub.domain.chunk.model import (
     ChunkFacts,
     DecisionChoice,
     DecisionFact,
+    EscalationFact,
     GateDecision,
     MigrationFact,
 )
 from blizzard.hub.domain.execution.auth.produces import Produces
+from blizzard.hub.domain.execution.eligibility import requires_shell
 from blizzard.hub.domain.execution.submissions import Completion, CompletionArtifact
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Edge, FollowLatest, Graph, GraphStanding, Node
 
@@ -159,13 +162,12 @@ def re_escalates(
     targets: MigrationTargets,
     *,
     epoch: int,
-    taken: EscalateChoice | None = None,
     node: Node,
     choice: str,
 ) -> bool:
     """Whether taking ``edge`` at ``epoch`` would only re-escalate — answered ``escalated`` with
     nothing written: it crosses graphs to the very target that still names no enabled graph the
-    attempt at ``epoch`` already escalated over, or it is the very ``escalate`` choice (``taken``)
+    attempt at ``epoch`` already escalated over, or it is the very ``escalate`` choice
     the attempt at ``epoch`` already escalated by. An unresolvable target is the same only when ``node``
     and ``choice`` match too: a different choice to the same graph is a different report."""
     if edge is None:
@@ -173,10 +175,9 @@ def re_escalates(
     if edge.escalates:
         escalation = facts.open_escalation_at(epoch)
         return (
-            taken is not None
-            and escalation is not None
+            escalation is not None
             and escalation.cause == EscalationCause.ESCALATE_CHOICE
-            and escalation.detail == taken.detail
+            and _same_completion(escalation, node, choice, edge)
         )
     if edge.target_graph is None or targets.cross_graph is not None:
         return False
@@ -184,7 +185,7 @@ def re_escalates(
     return (
         escalation is not None
         and escalation.cause == EscalationCause.MIGRATION_TARGET_UNRESOLVABLE
-        and escalation.detail == UnresolvableTarget.of(node, choice, edge).detail
+        and _same_completion(escalation, node, choice, edge)
     )
 
 
@@ -194,12 +195,39 @@ def refuse_hub_executed(from_node: Node) -> None:
         raise HubExecutedNode(f"node `{from_node.name}` is hub-executed — the hub authors its transitions")
 
 
+def require_shell_evidence(node: Node, submission: Completion) -> None:
+    """Only one valid report can authorize a shell choice."""
+    if submission.check_results or submission.decision_id is not None:
+        raise CompletionRefused("shell completions cannot carry inline checks or a decision")
+    if len(submission.artifacts) != 1:
+        raise CompletionRefused("shell completion requires exactly one check-report asset")
+    artifact = submission.artifacts[0]
+    if (
+        len(node.produces) != 1
+        or node.produces[0].name != "check-report"
+        or node.produces[0].kind != ArtifactKind.ASSET
+        or artifact.kind != ArtifactKind.ASSET
+        or artifact.name != "check-report"
+        or artifact.attached
+        or artifact.content is None
+        or any(v is not None for v in (artifact.repo, artifact.forge, artifact.branch_name, artifact.commit_hash))
+    ):
+        raise CompletionRefused("invalid check-report asset")
+    try:
+        report = Report.model_validate_json(artifact.content)
+    except ValueError as exc:
+        raise CompletionRefused("invalid check-report content") from exc
+    if report.outcome != submission.choice:
+        raise CompletionRefused("choice does not match report outcome")
+
+
 def gate_refusal(graph: Graph, from_node_id: str) -> Node:
-    """The node a runner-config gate parks the chunk at, or the refusal: an unknown node, or one
-    with no choices to gate."""
+    """Only a known, non-shell node with choices can accept a runner-config gate."""
     node = graph.node_by_id(from_node_id)
     if node is None:
         raise CompletionRefused(f"no node {from_node_id} in graph {graph.graph_id}")
+    if node.mode == "shell":
+        raise CompletionRefused(f"shell node `{node.name}` cannot accept a runner-configured gate")
     if not node.choices:
         raise CompletionRefused(f"node {node.name} has no choices to gate")
     return node
@@ -273,9 +301,10 @@ class CompletionPlan:
         selected = next((c for c in from_node.choices if c.name == submission.choice), None)
         if selected is not None and ChecksGate(selected.requires_checks, submission.check_results).violated:
             raise CompletionRefused(f"choice `{submission.choice}` requires green checks but a check is red")
-        produces_rejection = Produces(from_node, submission.artifacts).rejection(mode=produces_mode)
-        if produces_rejection is not None:
-            raise CompletionRefused(produces_rejection)
+        if from_node.mode != "shell":
+            produces_rejection = Produces(from_node, submission.artifacts).rejection(mode=produces_mode)
+            if produces_rejection is not None:
+                raise CompletionRefused(produces_rejection)
         if edge.target_graph is not None or edge.escalates:
             return cls(edge, None)
         to_node_id = cls._destination(graph, edge, submission.choice)
@@ -444,6 +473,25 @@ class Landing:
         node = self.node
         return node is None or node.executor is not Executor.HUB
 
+    def needs_shell_holder(self) -> bool:
+        return not self.releases_route and requires_shell(self.graph)
+
+    def refused_handoff(self, node: Node, choice: str, *, compatible_holder: bool) -> RefusedHandoff | None:
+        target = self.node
+        if self.releases_route and (node.mode == "shell" or (target is not None and target.mode == "shell")):
+            reason = "would release the workspace"
+        elif self.needs_shell_holder() and not compatible_holder:
+            reason = "would retain a route without shell support"
+        else:
+            return None
+        return RefusedHandoff(
+            takeover_command="Preserve the runner workspace and resolve the migration before requeueing.",
+            detail=(
+                f"{RefusedHandoff.source(node, choice)} to graph `{self.graph.name}` "
+                f"node `{target.name if target else self.node_id}` {reason}"
+            ),
+        )
+
     @classmethod
     def authored(cls, edge: Edge, target_graph: Graph, from_node: Node) -> Landing:
         """An authored cross-graph edge: the same-named node on the target, else its entry."""
@@ -483,6 +531,46 @@ class Landing:
         landed = target.node_by_name(landed_name)
         assert landed is not None, f"consult resolved landed node `{landed_name}` on graph {target.graph_id}"
         return cls(graph=target, node_id=landed.node_id, source=MigrationSource.INTENT, clear_intent=True)
+
+
+@domain_model
+@dataclass(frozen=True)
+class RefusedHandoff:
+    """A migration that would lose the workspace at a shell boundary."""
+
+    takeover_command: str
+    detail: str
+    cause: EscalationCause = EscalationCause.SHELL_HANDOFF_REFUSED
+
+    @staticmethod
+    def source(node: Node, choice: str) -> str:
+        return f"Refused shell handoff from `{node.name}` ({node.node_id}) choice `{choice}`"
+
+
+def _same_completion(escalation: EscalationFact, node: Node, choice: str, edge: Edge) -> bool:
+    """Only rows predating completion identity need the legacy detail comparison."""
+    if escalation.source_node_id is not None or escalation.choice is not None:
+        return escalation.source_node_id == node.node_id and escalation.choice == choice
+    if escalation.cause == EscalationCause.SHELL_HANDOFF_REFUSED:
+        return escalation.detail is not None and escalation.detail.startswith(RefusedHandoff.source(node, choice))
+    if escalation.cause == EscalationCause.MIGRATION_TARGET_UNRESOLVABLE:
+        return escalation.detail == UnresolvableTarget.of(node, choice, edge).detail
+    return (
+        escalation.cause == EscalationCause.ESCALATE_CHOICE
+        and escalation.detail == EscalateChoice.of(node, choice).detail
+    )
+
+
+def replayed_escalation(facts: ChunkFacts, node: Node, submission: Completion, edge: Edge | None) -> str | None:
+    """A recorded shell refusal wins even if the destination now resolves differently."""
+    escalation = facts.open_escalation_at(submission.epoch)
+    if escalation is None or escalation.detail is None or edge is None:
+        return None
+    if escalation.cause != EscalationCause.SHELL_HANDOFF_REFUSED and not (
+        node.mode == "shell" and escalation.cause == EscalationCause.MIGRATION_TARGET_UNRESOLVABLE
+    ):
+        return None
+    return escalation.detail if _same_completion(escalation, node, submission.choice, edge) else None
 
 
 class NextStepKind(StrEnum):

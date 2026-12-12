@@ -23,7 +23,7 @@ from blizzard.wire.auth import (
 )
 from blizzard.wire.chunk import ChunkNotFoundProblem, NoCurrentNodeProblem, NoRunContextProblem
 from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.route import MalformedCursorProblem, PinnedGraphMissingProblem
+from blizzard.wire.route import MalformedCursorProblem, PinnedGraphMissingProblem, RouteClaimIncompatibleProblem
 from blizzard.wire.runner import RunnerRetiredProblem
 from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.credential_runners import seed_credential_runners
@@ -39,6 +39,7 @@ from tests.support.scaffolding import (
     seed_scope,
     seed_work_item,
 )
+from tests.support.shell_claim import incompatible_holder
 from tests.support.store_free_process import store_free
 
 
@@ -92,6 +93,7 @@ def test_chunk_read_problem_variants_are_aggregated(
         assert malformed.json()["detail"] == "malformed cursor"
         observe(malformed, 422, MalformedCursorProblem)
     if suffix == "/envelope":
+        observe(incompatible_holder(tmp_path, "envelope"), 409, RouteClaimIncompatibleProblem)
         chunk = created.json()["chunk_id"]
         stopped_response = hub.client.post(
             f"/api/chunks/{chunk}/stop",

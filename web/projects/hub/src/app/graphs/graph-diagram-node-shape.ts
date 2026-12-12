@@ -4,11 +4,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { META_FIRST_LINE_Y, META_LINE_HEIGHT } from './graph-box-sizing';
 import type { LaidOutNode } from './graph-layout';
 
-/** The node box's corner radius — square on the left (the color stripe's edge),
- * rounded on the right, so the selection/hover outline traced over the same path
- * hugs the shape actually drawn instead of a uniformly rounded rect. */
-const CORNER_RADIUS = 9;
-
 /**
  * One node's SVG shape. An attribute-selector component (`g[appGraphDiagramNode]`)
  * so it renders as a plain `<g>` inside the parent's `<svg>`, no wrapping element.
@@ -27,6 +22,7 @@ const CORNER_RADIUS = 9;
     '[attr.data-incident]': "incident() ? 'true' : null",
     '[class.exec-hub]': "node().executor === 'hub'",
     '[class.exec-runner]': "node().executor === 'runner'",
+    '[class.exec-shell]': "node().executor === 'runner' && node().mode === 'shell'",
     '[class.selected]': 'selected()',
     '[class.incident]': 'incident()',
   },
@@ -47,22 +43,5 @@ export class GraphDiagramNodeShape {
    * `graph-layout.ts` grew the box height by, so the lines land inside it. */
   protected metaLineY(index: number): number {
     return this.node().y + META_FIRST_LINE_Y + index * META_LINE_HEIGHT;
-  }
-
-  /** The node box's outline: square left corners, rounded right corners. A plain
-   * `rect`'s `rx` rounds all four uniformly, so the shape (and anything stroked
-   * over it, e.g. the selection outline) is drawn as an explicit path instead. */
-  protected boxPath(): string {
-    const n = this.node();
-    const { x, y, width, height } = n;
-    const r = CORNER_RADIUS;
-    return (
-      `M ${x} ${y} ` +
-      `L ${x + width - r} ${y} ` +
-      `A ${r} ${r} 0 0 1 ${x + width} ${y + r} ` +
-      `L ${x + width} ${y + height - r} ` +
-      `A ${r} ${r} 0 0 1 ${x + width - r} ${y + height} ` +
-      `L ${x} ${y + height} Z`
-    );
   }
 }

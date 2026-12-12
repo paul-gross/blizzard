@@ -6,6 +6,7 @@ distinct chunk id instead of one per read site.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -33,6 +34,10 @@ class MissingChunkCursor:
 class IChunkViews(Protocol):
     """One tick's (or one step's, standalone) view onto the hub's chunk statuses."""
 
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+        """Read a batch or raise HubClientError without falling back to singular calls."""
+        ...
+
     def get(self, chunk_id: str) -> ChunkState:
         """Raises ``ChunkNotFoundError`` if the hub doesn't know this id, ``HubClientError``
         on transport failure."""
@@ -55,6 +60,9 @@ class ReadThroughChunkViews:
     (e.g. by a test) reads the hub on every ``get()``."""
 
     hub: IChunkStatusReader
+
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+        return self.hub.chunk_statuses(chunk_ids)
 
     def get(self, chunk_id: str) -> ChunkState:
         found = self.hub.chunk_statuses([chunk_id])
@@ -93,14 +101,20 @@ class MemoizingChunkViewCache:
             raise ChunkNotFoundError(f"chunk {chunk_id} unknown")
         return view
 
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+        ids = list(chunk_ids)
+        self._load(ids)
+        return {chunk_id: view for chunk_id in ids if (view := self._cache[chunk_id]) is not None}
+
     def prime(self, chunk_ids: Iterable[str]) -> None:
+        with suppress(HubClientError):
+            self._load(chunk_ids)
+
+    def _load(self, chunk_ids: Iterable[str]) -> None:
         missing = [chunk_id for chunk_id in dict.fromkeys(chunk_ids) if chunk_id not in self._cache]
         if not missing:
             return
-        try:
-            found = self.hub.chunk_statuses(missing)
-        except HubClientError:
-            return  # best-effort head start — every get() below retries and raises properly
+        found = self.hub.chunk_statuses(missing)
         for chunk_id in missing:
             self._cache[chunk_id] = found.get(chunk_id)
 

@@ -5277,13 +5277,13 @@ export type TurnSegmentView = {
 /**
  * UnenforceableGateReason
  */
-export type UnenforceableGateReason = 'hub-executed' | 'unknown-node';
+export type UnenforceableGateReason = 'hub-executed' | 'shell-executed' | 'unknown-node';
 
 /**
  * UnenforceableGateView
  *
- * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` on a
- * runner, so the gate can never park a chunk. The hub never refuses a gate; this only reports one.
+ * One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` as
+ * an agent step, so the gate cannot park a chunk. The hub never refuses a gate; this only reports one.
  */
 export type UnenforceableGateView = {
     /**

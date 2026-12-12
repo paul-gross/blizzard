@@ -19,20 +19,21 @@ ESCALATION_MINT = "owner-unresolvable-mint"
 NO_ACCEPTABLE_HARNESS_MINT = "no-acceptable-harness-mint"
 #: The closure reason of a lease escalated because a changed harness version refused its launch, relaunch included.
 HARNESS_VERSION_REFUSED = "harness-version-refused"
+SHELL_QUARANTINED = "shell-cleanup-unproven"
 
 PUBLISHED_REASONS: frozenset[str] = frozenset(LeaseClosureReason)
 MINT_REASONS: frozenset[str] = frozenset({ESCALATION_MINT, NO_ACCEPTABLE_HARNESS_MINT})
-#: The store-only reasons that each record an escalation: both mints and the version-refused close.
-STORE_ESCALATION_REASONS: frozenset[str] = frozenset({*MINT_REASONS, HARNESS_VERSION_REFUSED})
+#: The shell quarantine is a failed attempt, unlike a mint or launch that never started.
+STORE_ESCALATION_REASONS: frozenset[str] = frozenset({*MINT_REASONS, HARNESS_VERSION_REFUSED, SHELL_QUARANTINED})
 #: The reasons that close a completed node-step; the newest one at a node ends its visit and its retry budget.
 COMPLETED_STEP_REASONS: frozenset[str] = frozenset({LeaseClosureReason.TRANSITIONED, LeaseClosureReason.PARKED})
 #: The reasons whose attempt spends no retry: superseded, let go, a mint that never spawned, or a launch refused.
 UNSPENT_REASONS: frozenset[str] = frozenset(
-    {LeaseClosureReason.PREEMPTED, LeaseClosureReason.RELEASED, *STORE_ESCALATION_REASONS}
+    {LeaseClosureReason.PREEMPTED, LeaseClosureReason.RELEASED, *MINT_REASONS, HARNESS_VERSION_REFUSED}
 )
 #: The reasons whose attempt spends a retry.
 SPENT_REASONS: frozenset[str] = frozenset(
-    {LeaseClosureReason.FAILED, LeaseClosureReason.REAPED, LeaseClosureReason.ESCALATED}
+    {LeaseClosureReason.FAILED, LeaseClosureReason.REAPED, LeaseClosureReason.ESCALATED, SHELL_QUARANTINED}
 )
 #: Every reason an open escalation derives from: the ordinary one plus every store-only one.
 ESCALATION_REASONS: frozenset[str] = frozenset({LeaseClosureReason.ESCALATED, *STORE_ESCALATION_REASONS})
@@ -43,6 +44,7 @@ _STORE_CAUSES: Mapping[str, str] = MappingProxyType(
         ESCALATION_MINT: EscalationCause.OWNER_UNRESOLVABLE,
         NO_ACCEPTABLE_HARNESS_MINT: EscalationCause.NO_ACCEPTABLE_HARNESS,
         HARNESS_VERSION_REFUSED: EscalationCause.HARNESS_VERSION_CHANGED,
+        SHELL_QUARANTINED: EscalationCause.RETRIES_EXHAUSTED,
     }
 )
 

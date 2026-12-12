@@ -1,7 +1,6 @@
 """Capability-matched acquisition (``bzh:domain-core``, ``bzh:domain-takes-objects``).
 A statically-reachable **runner-owned session lineage** is every :class:`EffectiveSession`
-a runner node along the graph from a given node could resolve to. A snapshot is eligible
-for a chunk iff it holds at least one binding and every such lineage is satisfied by one of its reported bindings; one
+a runner agent along the graph from a given node could resolve to. Shell work alone needs no binding; one
 unsatisfied lineage anywhere makes the whole snapshot ineligible — this module answers
 only that yes/no, never what to do with a ``False``."""
 
@@ -16,7 +15,25 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.execution.envelope import EffectiveSession
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, Node
-from blizzard.hub.domain.runners.registration import RunnerCapability
+from blizzard.hub.domain.runners.registration import RunnerCapability, RunnerRegistration
+from blizzard.hub.domain.runners.route import Route
+
+
+def compatible_shell_holder(route: Route | None, registration: RunnerRegistration | None, runner_id: str) -> bool:
+    """Neither a new registration nor a past opt-in suffices alone."""
+    return (
+        route is not None
+        and route.runner_id == runner_id
+        and route.shell_checks
+        and registration is not None
+        and registration.shell_checks
+        and registration.version_refusal is None
+    )
+
+
+def requires_shell(graph: Graph) -> bool:
+    """Support is graph-wide, even when the current agent cannot reach a shell."""
+    return any(node.mode == "shell" for node in graph.nodes)
 
 
 @domain_model
@@ -30,14 +47,16 @@ class EligibilityCheck:
     graph: Graph
     node: Node
     capabilities: Sequence[RunnerCapability]
+    shell_checks: bool = False
 
     @property
     def eligible(self) -> bool:
         return self._satisfies_every_reachable_lineage()
 
     def _satisfies_every_reachable_lineage(self) -> bool:
-        """An empty capability snapshot is eligible for nothing."""
-        if not self.capabilities:
+        if requires_shell(self.graph) and not self.shell_checks:
+            return False
+        if not self.capabilities and self.node.mode != "shell":
             return False
         return all(self._lineage_satisfied(runner_node) for runner_node in self._reachable_runner_nodes())
 
@@ -60,7 +79,7 @@ class EligibilityCheck:
             if current.node_id in seen:
                 continue
             seen.add(current.node_id)
-            if current.executor is Executor.RUNNER:
+            if current.executor is Executor.RUNNER and current.mode != "shell":
                 runner_nodes.append(current)
             for edge in self.graph.edges_from(current.node_id):
                 if edge.target_graph is not None or edge.escalates or edge.to_node_name == RESERVED_TERMINAL:

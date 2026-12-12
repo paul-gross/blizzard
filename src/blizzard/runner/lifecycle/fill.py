@@ -47,7 +47,7 @@ class BindingFill:
 
     ctx: FillContext
 
-    def fill(self) -> None:
+    def fill(self, *, shell_only: bool = False) -> None:
         ctx = self.ctx
         routing = routing_map(ctx.config.bindings or (), ctx.stores.served_projects.served_projects_answer())
         if routing.conflicts:
@@ -65,7 +65,7 @@ class BindingFill:
             if not ready:
                 return
             # Peek per attempt, not once per fill — the single-entry peek response leaves no cache to reuse.
-            queue = ReadyQueue.peeked(ctx, ready)
+            queue = ReadyQueue.peeked(ctx, ready, shell_only=shell_only)
             if queue.claim_one():
                 agents_free -= 1
             elif queue.env_bound_workspace_id is not None:

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.crash import crashpoint
@@ -25,21 +25,24 @@ from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, HubC
 from blizzard.runner.hub.identity import live_runner_name
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.hub.outbound_buffer import escalation_payload
-from blizzard.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT
-from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT, SHELL_QUARANTINED
+from blizzard.runner.leases.model import Lease, ShellAttempt
 from blizzard.runner.leases.record import ClosureFact
 from blizzard.runner.lifecycle.guarded_env_release import release_held
 from blizzard.runner.lifecycle.model import (
     FailureMove,
     InPlaceEscalationMove,
+    chunk_paused,
     failure_move,
     in_place_escalation_move,
     owner_unresolvable_closure,
     routed_away,
+    shell_retry_still_owned,
 )
 from blizzard.runner.lifecycle.orphan import orphan_session
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.session import SkippedHarness
+from blizzard.runner.lifecycle.shell_runs import cancel_shell
 from blizzard.runner.lifecycle.spawn import Environments, LaunchVersionRefusedError, SpawnContext, Spawner
 from blizzard.runner.lifecycle.takeover import EscalationCommands, resolve_resume_command
 from blizzard.runner.process.owned_process import interrupt_owned_process, kill_owned_process
@@ -112,6 +115,15 @@ class Attempt:
     lease: Lease
     #: The runner's brake as the caller already read it; ``None`` reads it fresh.
     braked: bool | None = None
+    #: A sweep's None is known absence. Only single-lease callers need to load the journal.
+    journal: ShellAttempt | None | Literal["unread"] = "unread"
+
+    def _shell(self) -> ShellAttempt | None:
+        if self.journal != "unread":
+            return self.journal
+        if self.lease.pid is not None:
+            return None
+        return self.ctx.stores.lease_record.shell_attempts([self.lease.lease_id]).get(self.lease.lease_id)
 
     def _kill_process(self) -> None:
         """Best-effort teardown of this lease's own worker process — the shared,
@@ -126,23 +138,54 @@ class Attempt:
     def _tear_down(self, *, kill_worker: bool = True) -> None:
         """Kill the closing lease's worker, unless its caller already has, and its in-flight elicitation, then orphan
         the session both ran on: a turn that outlives its process is stopped once nothing can prompt it again."""
+        if self._shell() is not None:
+            return
         if kill_worker:
             self._kill_process()
         judge = self.ctx.stores.elicitations.in_flight_elicitation(self.lease.lease_id, self.lease.epoch) is not None
         self._kill_in_flight_elicitation()
         orphan_session(self.ctx, self.lease, via="close", judge=judge)
 
+    def reject_shell(
+        self, *, via: str, reason: LeaseChangeCause = LeaseClosureReason.FAILED
+    ) -> Literal["paused"] | None:
+        """Only a failure on the same live visit spends an attempt; unreadable ownership waits."""
+        runner = registered_runner_id(self.ctx.identity)
+        if runner is None:
+            return
+        try:
+            view = self.ctx.chunk_views.get(self.lease.chunk_id)
+        except ChunkNotFoundError:
+            self.abandon(via=via)
+            return
+        except HubClientError:
+            return
+        if view.route_runner_id != runner:
+            self.abandon(via=via)
+            return
+        if chunk_paused(view):
+            return "paused"
+        journal = self._shell()
+        route_id = journal.route_id if journal else None
+        if not route_id or not shell_retry_still_owned(view, self.lease, runner_id=runner, route_id=route_id):
+            self.close(LeaseClosureReason.PREEMPTED, self.ctx.clock.now())
+        else:
+            self.fail(reason=reason, via=via)
+        return None
+
     def fail(self, *, reason: LeaseChangeCause, via: str) -> None:
         """Close a failed attempt, then abandon, retry, defer, or escalate per :func:`failure_move`."""
         lease = self.lease
         now = self.ctx.clock.now()
-        self._tear_down()  # best-effort hygiene; the epoch fence is the guarantee
+        shell = self._shell() is not None
+        if not shell:
+            self._tear_down()  # best-effort hygiene; the epoch fence is the guarantee
         # Best-effort: a worker that never crashed to stderr wrote no tail, the ordinary case.
-        tail = self.ctx.worker_files.stderr_tail(lease)
+        tail = "" if shell else self.ctx.worker_files.stderr_tail(lease)
 
         # attempt_count includes this lease, and a first attempt is not a retry.
         retried = self.ctx.stores.lease_record.attempt_count(lease.chunk_id, lease.node_id) - 1
-        owner_block = self._owner_block()
+        owner_block = None if shell else self._owner_block()
         move = failure_move(
             retried=retried,
             retries_max=lease.retries_max,
@@ -198,6 +241,23 @@ class Attempt:
             ),
         )
 
+    def recover_shell_retry(self, route_id: str) -> bool:
+        """A failed closure is itself the retry intent until the next mint consumes it."""
+        runner = registered_runner_id(self.ctx.identity)
+        if runner is None:
+            return True
+        try:
+            view = self.ctx.chunk_views.get(self.lease.chunk_id)
+        except ChunkNotFoundError:
+            return False
+        except HubClientError:
+            return True
+        if not shell_retry_still_owned(view, self.lease, runner_id=runner, route_id=route_id):
+            return False
+        if not self._braked():
+            replace(self, journal=ShellAttempt("closed", route_id, None)).requeue()
+        return True
+
     def requeue(self) -> None:
         """Re-attempt the node in the same environments — new session, new lease, fresh epoch.
 
@@ -211,6 +271,21 @@ class Attempt:
             return
         if not Spawner(self.ctx).route_matches(lease.chunk_id, Environments(bindings).acquired):
             return
+        journal = self._shell()
+        shell = journal is not None
+        if journal is not None:
+            route_id = journal.route_id
+            runner_id = registered_runner_id(self.ctx.identity)
+            try:
+                view = self.ctx.chunk_views.get(lease.chunk_id)
+            except HubClientError:
+                return
+            if (
+                not runner_id
+                or not route_id
+                or not shell_retry_still_owned(view, lease, runner_id=runner_id, route_id=route_id)
+            ):
+                return
         try:
             with self.ctx.tracer.under(step_root(StepKey.attempt(lease.chunk_id, lease.epoch))):
                 envelope = self.ctx.hub.get_envelope(lease.chunk_id)  # idempotent re-read
@@ -221,6 +296,15 @@ class Attempt:
         except HubClientError:
             return  # the closed attempt is durable; FILL/ADVANCE re-drives next tick
         _log.info("requeuing at node", chunk_id=lease.chunk_id, node=lease.node_name)
+        if shell:
+            if (
+                envelope.node.mode == "shell"
+                and envelope.node.node_id == lease.node_id
+                and envelope.graph_id == lease.graph_id
+                and envelope.epoch <= lease.epoch
+            ):
+                Spawner(self.ctx).spawn(lease.chunk_id, envelope, Environments(bindings).acquired, via="requeue")
+            return
         # A retry mints a new session, but stays under the failed lease's own mint owner —
         # carried even when that mint never reached spawn-return — while the envelope still
         # admits it (a membership check, not resolvability: `_owner_block` already ran that half).
@@ -484,6 +568,15 @@ class Attempt:
             clear_resume_intent=True,
         )
 
+    def quarantine_shell(self, reason: str = "Shell supervisor cleanup unproven") -> None:
+        """The escalating closure is also the durable hold on the suspect environment."""
+        self.close_escalated(
+            self.ctx.clock.now(),
+            cause=EscalationCause.RETRIES_EXHAUSTED,
+            detail=f"{reason}; workspace quarantined",
+            closure_reason=SHELL_QUARANTINED,
+        )
+
     def abandon(self, *, killed: bool = False, via: str) -> None:
         """Release a chunk the hub reassigned, detached, or no longer knows about —
         reached from restart-resume or a live tick.
@@ -492,6 +585,8 @@ class Attempt:
         ``released``, and any open ask park is retired alongside."""
         lease = self.lease
         now = self.ctx.clock.now()
+        if not cancel_shell(self.ctx, lease):
+            return
         self._tear_down(kill_worker=not killed)
         _CP_ABANDON_AFTER_KILL.reached()  # recovery is the next tick's re-scan
         if not self._release_environments(check_ownership=lease.pid is None):
@@ -586,6 +681,8 @@ class Attempt:
         only the re-entry spawn waits for it to lift."""
         lease = self.lease
         now = self.ctx.clock.now()
+        if not cancel_shell(self.ctx, lease):
+            return
         self._tear_down()  # best-effort hygiene; the epoch fence is the guarantee
         _CP_PREEMPT_AFTER_KILL.reached()  # recovery is the next tick's re-scan, off the still-higher fence
         park = self.ctx.stores.asks.open_park(lease.lease_id)

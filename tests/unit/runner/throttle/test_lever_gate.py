@@ -215,8 +215,9 @@ def test_fill_logs_every_declining_throttle_and_claims_nothing() -> None:
     with capture_logs() as logs:
         Fill(ctx).run()
 
-    [entry] = [log for log in logs if log["event"] == "declining — no new claims this tick"]
+    [entry] = [log for log in logs if log["event"] == "declining model work — only shell claims this tick"]
     assert entry["declining"] == ["utilization"]
+    assert isinstance(ctx.hub, FakeHub) and not ctx.hub.claims
 
 
 def test_an_admitting_sample_after_a_declining_one_admits_again() -> None:

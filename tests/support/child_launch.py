@@ -6,13 +6,17 @@ from __future__ import annotations
 
 import contextlib
 import os
+from pathlib import Path
 
 from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.environments.factory import WorkspaceLaunch
+from blizzard.runner.environments.checks import ICheckInspection
+from blizzard.runner.environments.factory import WorkspaceLaunch, check_inspection
 from blizzard.runner.environments.internal.basic_provider import CLONE_TIMEOUT
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.harness.internal.version_probe import VersionProbe
+from blizzard.runner.process.check_supervisor import CheckSupervisor
 from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
+from blizzard.runner.process.internal.linux_check_channel import LinuxCheckSupervision
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 #: The seam's one driver; stateless, so every test shares it.
@@ -47,3 +51,14 @@ def wait_for_exit(pid: int) -> None:
     same process, from another test or thread, reaps it. Our wait then finds no child, which means it already exited."""
     with contextlib.suppress(ChildProcessError):
         os.waitpid(pid, 0)
+
+
+CHECKS = LinuxCheckSupervision(CHILDREN, SystemMonotonicClock())
+
+
+def supervisor_for(receipt: Path) -> CheckSupervisor:
+    return CheckSupervisor(CHECKS.channel(receipt, tool_env()))
+
+
+def inspection() -> ICheckInspection:
+    return check_inspection(workspace_launch())

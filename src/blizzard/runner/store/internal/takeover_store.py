@@ -13,7 +13,7 @@ from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.closure import ESCALATION_REASONS
+from blizzard.runner.leases.closure import ESCALATION_REASONS, SHELL_QUARANTINED
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.takeover import ITakeoverUnit, IWriteTakeoverRepository, OpenTakeover, TakeoverOpenScope
 from blizzard.runner.store.internal.base import (
@@ -89,6 +89,11 @@ class TakeoverStore:
         stmt = self._store.select(binding_recoveries).where(binding_recoveries.c.chunk_id == chunk_id, ~closed)
         conn = takeover_unit_conn(self._store, unit)
         if conn.execute(stmt).first() is not None:
+            return True
+        quarantined = self._store.select(lease_closures).where(
+            lease_closures.c.chunk_id == chunk_id, lease_closures.c.reason == SHELL_QUARANTINED
+        )
+        if conn.execute(quarantined).first() is not None:
             return True
         released = self._store.exists(
             binding_release_completions,

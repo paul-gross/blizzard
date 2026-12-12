@@ -121,6 +121,7 @@ export interface ProjectLinkRowVm {
   readonly branch: LinkBranchVm | null;
   /** The linked record as its type's card, with the link's own context (a repository link's effective branch). */
   readonly card: RepositoryCardVm | WorkSourceCardVm;
+  readonly checkNames?: string;
 }
 
 /** A repository link's effective branch: its own override, else the repository's `base_branch` it inherits. */
@@ -207,6 +208,7 @@ export function repositoryLinkRows(
         builtIn: false,
         revision: link.revision,
         branch,
+        checkNames: link.checkSlugs?.join(', ') || 'None',
         card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), repository, {
           name: branch.name, marker: branch.marker,
         }),

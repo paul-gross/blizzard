@@ -76,6 +76,8 @@ from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents, ResumeIntentStores
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.session_reconcile import SessionReconcile, SessionReconcileStores
+from blizzard.runner.lifecycle.shell_run import drain_shell
+from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.lifecycle.shutdown_drain import ShutdownDrain
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverRecovery
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
@@ -84,6 +86,7 @@ from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.loop.step_passes import PassResult, StepLock, TickInProgress, ended
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.loop.wake import IntervalWait, Wait, WakeSignal
+from blizzard.runner.process.check_supervisor import ICheckSupervision
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
@@ -142,6 +145,7 @@ class LoopContextFactory:
     workspaces: HostWorkspaces
     clock: IClock
     process: IProcessProbe
+    supervision: ICheckSupervision
     children: IChildProcesses
     identity: RunnerIdentityHolder
     identity_verdict: IdentityVerdictHolder
@@ -272,6 +276,7 @@ class LoopContextFactory:
             worker_files=_worker_files,
             elicitation_files=_elicitation_files,
             worker_scratch=_worker_scratch,
+            shell_runs=ShellRuns(self.supervision),
             usage=UsageRecorder(
                 leases=stores.liveness,
                 usage=stores.usage,
@@ -314,6 +319,7 @@ def loop_context_factory(
     host_stores: HostStores,
     clock: IClock,
     process: LinuxProcessProbe,
+    supervision: ICheckSupervision,
     children: IChildProcesses,
     platform_tracing: IPlatformTracing,
     host_zone: tzinfo,
@@ -340,6 +346,7 @@ def loop_context_factory(
         clock=clock,
         process=process,
         children=children,
+        supervision=supervision,
         identity=identity,
         identity_verdict=identity_verdict,
         hub_token=hub_token,
@@ -715,12 +722,18 @@ class RunnerStepper:
 
     def quiesce(self) -> None:
         with self._tick_lock.hold_idle(), self._trace_lock.hold_idle(), self._build:
-            self._close_retired()
+            self._quiesce()
+
+    def _quiesce(self) -> None:
+        # Retirement and host shutdown both quiesce before marking resumable agent leases.
+        self._closed = True
+        if self._ctx is not None:
+            drain_shell(self._ctx, self._monotonic_clock)
+        self._close_retired()
 
     def close(self) -> None:
         with self._tick_lock.hold_idle(), self._trace_lock.hold_idle(), self._build:
-            self._closed = True
-            self._close_retired()
+            self._quiesce()
             if self._client is not None:
                 self._client.close()
                 self._client = None
@@ -874,6 +887,8 @@ class RunnerStepper:
                         ctx,
                         retention_passes=self._ctx.retention_passes,
                         missing_chunk_cursor=self._ctx.missing_chunk_cursor,
+                        drain_cursor=self._ctx.drain_cursor,
+                        shell_runs=self._ctx.shell_runs,
                     )
             except Exception as exc:
                 if new_client and client is not None:

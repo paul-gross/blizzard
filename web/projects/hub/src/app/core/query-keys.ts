@@ -64,6 +64,7 @@ export const hubMembersKey = ['hub', 'members'] as const;
  * secrets, and the change log. No SSE event names a config change, so a write made
  * through another door shows only on a config read's next refetch. */
 export const hubConfigKey = ['hub', 'config'] as const;
+export const hubChecksKey = [...hubConfigKey, 'checks'] as const;
 /** One config list — `GET /api/work-sources`, `/api/repositories`, or `/api/secrets` —
  * with whether retired records ride along in the key, so the two reads are separate
  * cache entries. */

@@ -3,6 +3,7 @@ from the whole history, and reads only those (component tier)."""
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
@@ -71,10 +72,13 @@ def test_it_keeps_what_the_domain_fold_keeps_in_the_whole_reads_order(tmp_path: 
     kept = {row.artifact_id for row in LatestArtifacts.of(whole).rows}
     assert latest == [row for row in whole if row.artifact_id in kept]
     assert [row.artifact_id for row in latest] == ["art_old", "art_b1", "art_tie_z", "art_p3", "art_seq_a"]
+    for epoch in (1, 2, 3):
+        bounded = artifacts.load_latest_artifacts(chunk_id, through_epoch=epoch)
+        assert LatestArtifacts.of(bounded) == LatestArtifacts.of([row for row in whole if row.epoch <= epoch])
 
 
 def test_rows_read_grow_with_the_keys_not_the_history(tmp_path: Path) -> None:
-    for depth in (1, 3):
+    for depth in (2, 20):
         (tmp_path / str(depth)).mkdir()
         hub = build_hub(tmp_path / str(depth))
         chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
@@ -90,8 +94,6 @@ def test_rows_read_grow_with_the_keys_not_the_history(tmp_path: Path) -> None:
         )
         artifacts = hub.default_adapter(IReadChunkArtifactsRepository)
 
-        rows = count_rows_read(
-            hub.engine, lambda artifacts=artifacts, chunk_id=chunk_id: artifacts.load_latest_artifacts(chunk_id)
-        )
-
-        assert rows == 3
+        for ceiling in (None, depth, depth // 2):
+            read = partial(artifacts.load_latest_artifacts, chunk_id, through_epoch=ceiling)
+            assert count_rows_read(hub.engine, read) == 3

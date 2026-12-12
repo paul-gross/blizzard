@@ -479,21 +479,27 @@ neither number comes from measured compaction data — none exists yet.
 
 ## The worker environment
 
-Node `checks:` run from the worker's spawn cwd: the workspace provider's spawn root when nonempty, otherwise the single
-binding's workdir. A node's relative `checks_cwd` is applied beneath that root; graph mint refuses absolute paths and
-paths that escape it.
+Agent-mode inline `checks:` run from the worker's spawn cwd: the workspace provider's spawn root when nonempty,
+otherwise the single binding's workdir. A node's relative `checks_cwd` is applied beneath that root; graph mint refuses
+absolute paths and paths that escape it. For commands that run directly in a worktree or environment root, see
+[named runner checks](../runner-checks.md).
 
 `[runner.worker]` `env_passthrough` in `blizzard-host.toml` widens the fixed base allowlist (`PATH`, `HOME`, `USER`,
 `LANG`, `LC_*`, `TERM`, `TMPDIR`) every child the runner launches is built from: worker, judge, and resume sessions, and
-also the runner's own `git` and `winter` calls, harness version probes, and node `checks:` commands. Empty (the scaffold
-default) means base allowlist only, and a daemon credential such as the host's `BZ_HOST_TOKEN` is absent from every
-child by construction unless deliberately named there. `runner init` seeds the list from `BZ_RUNNER_ENV_PASSTHROUGH`
-(comma-separated names), the way it seeds `BZ_RUNNER_GATES`.
+also the runner's own `git` and `winter` calls, harness version probes, and agent-mode inline checks. Empty (the
+scaffold default) means base allowlist only, and a daemon credential such as the host's `BZ_HOST_TOKEN` is absent from
+every child by construction unless deliberately named there. `runner init` seeds the list from
+`BZ_RUNNER_ENV_PASSTHROUGH` (comma-separated names), the way it seeds `BZ_RUNNER_GATES`.
 
 The runner's own tool children carry the same allowlist, passthrough, and `path_prepend` as a worker, but none of a
 worker's per-spawn variables — no lease identity, lease token, scratch directory, or tracing exporter. A tool that needs
 a variable from the daemon's environment, such as `SSH_AUTH_SOCK` for a `git` remote over SSH, must be named in
 `env_passthrough`; nothing else is inherited.
+
+Named shell checks apply an additional filter even to explicit `env_passthrough` entries. They exclude Blizzard lease,
+session, route, runner and chunk identity variables, names ending in `_API_KEY`, `_PRIVATE_KEY` or `_ACCESS_KEY`, and
+names with an underscore-separated part equal to `TOKEN`, `AUTH`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `CREDENTIALS`.
+For example, `SSH_AUTH_SOCK` can reach the runner's own Git calls but not a shell check.
 
 Every worker, judge, resume, and takeover environment carries `BLIZZARD_RUNNER_URL`, its runner's base on the host's TCP
 door: `http://<host>:<port>/runners/<runner_id>`. A worker reaches its own runner's hooks and OTLP receiver under it —

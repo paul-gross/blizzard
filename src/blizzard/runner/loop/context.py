@@ -45,11 +45,13 @@ from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.worker_stdout import IWorkerStdoutFiles
+from blizzard.runner.lifecycle.drain import DrainCursor
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.check_runner import ICheckRunner
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
+from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.process.worker_scratch import IWorkerScratchDirs
@@ -215,6 +217,7 @@ class LoopContext:
     config: LoopConfig
     worker_files: IWorkerStdoutFiles
     elicitation_files: IElicitationFiles
+    shell_runs: ShellRuns
     #: The per-lease scratch directory (`BLIZZARD_TMPDIR`), removed at lease closure.
     worker_scratch: IWorkerScratchDirs
     usage: UsageRecorder
@@ -232,6 +235,7 @@ class LoopContext:
     #: The release offers the hub refused, so a declining gate does not re-ask every tick.
     release_refusals: ReleaseRefusals = field(default_factory=ReleaseRefusals)
     missing_chunk_cursor: MissingChunkCursor = field(default_factory=MissingChunkCursor)
+    drain_cursor: DrainCursor = field(default_factory=DrainCursor)
     #: Coarse "any transcript source wired" flag; a read still resolves per-owner via ``transcript_source_for``.
     transcripts_wired: bool = False
     #: The SSE publish seam, typed against the Protocol
@@ -367,6 +371,9 @@ if TYPE_CHECKING:
     from blizzard.runner.lifecycle.registration import RegistrationContext
     from blizzard.runner.lifecycle.restart_resume import RestartResumeContext
     from blizzard.runner.lifecycle.retention import RetentionContext
+    from blizzard.runner.lifecycle.shell_recovery import ShellRecoveryContext
+    from blizzard.runner.lifecycle.shell_run import ShellContext
+    from blizzard.runner.lifecycle.shell_runs import ShellRunContext
     from blizzard.runner.lifecycle.spawn import SpawnContext
     from blizzard.runner.lifecycle.usage_limit import UsageLimitContext
     from blizzard.runner.throttle.gate import GateContext
@@ -395,6 +402,9 @@ if TYPE_CHECKING:
     _release_conforms: type[ReleaseContext] = LoopContext
 
     _spawn_conforms: type[SpawnContext] = LoopContext
+    _shell_recovery_conforms: type[ShellRecoveryContext] = LoopContext
+    _shell_conforms: type[ShellContext] = LoopContext
+    _shell_run_conforms: type[ShellRunContext] = LoopContext
 
     _attempt_conforms: type[AttemptContext] = LoopContext
 

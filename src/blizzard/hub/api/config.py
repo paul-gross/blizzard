@@ -216,7 +216,13 @@ _SCHEMAS: dict[str, type[BaseModel]] = {
 
 #: The kinds whose ``record_key`` is a repository's id, those whose is a work source's, and the kinds whose is a
 #: forge's, a credential's, and a project's.
-_REPOSITORY_KEYED = (RecordKind.REPOSITORY, RecordKind.PROJECT_REPOSITORY_LINK)
+_REPOSITORY_KEYED = (
+    RecordKind.REPOSITORY,
+    RecordKind.PROJECT_REPOSITORY_LINK,
+    RecordKind.REPOSITORY_CHECKS,
+    RecordKind.LINK_CHECKS,
+)
+_PROJECT_KEYED = (RecordKind.PROJECT, RecordKind.WORKSPACE_CHECKS)
 _WORK_SOURCE_KEYED = (RecordKind.WORK_SOURCE, RecordKind.PROJECT_SOURCE_LINK)
 _FORGE_KEYED = (RecordKind.FORGE,)
 _CREDENTIAL_KEYED = (RecordKind.CREDENTIAL,)
@@ -256,7 +262,7 @@ def _labels(
         }
     )
     credential_ids = list({CredentialId(c.record_key) for c in changes if c.record_kind in _CREDENTIAL_KEYED})
-    project_ids = list({ProjectId(c.record_key) for c in changes if c.record_kind is RecordKind.PROJECT})
+    project_ids = list({ProjectId(c.record_key) for c in changes if c.record_kind in _PROJECT_KEYED})
     labels: dict[tuple[RecordKind, str], str] = {}
     for repository_id, repository in records.repositories.get_many(repository_ids).items():
         labels.update({(kind, repository_id): repository.slug for kind in _REPOSITORY_KEYED})
@@ -269,7 +275,7 @@ def _labels(
     for credential_id, credential in records.credentials.get_many(credential_ids).items():
         labels.update({(kind, str(credential_id)): credential.slug for kind in _CREDENTIAL_KEYED})
     for project_id, project in records.projects.get_many(project_ids).items():
-        labels[(RecordKind.PROJECT, project_id)] = project.slug
+        labels.update({(kind, project_id): project.slug for kind in _PROJECT_KEYED})
     return labels, forge_labels
 
 
@@ -376,7 +382,7 @@ def _key_of(kind: RecordKind | None, key: str | None, records: _KeyedRecords) ->
     its name."""
     if key is None:
         return None
-    if kind is RecordKind.PROJECT:
+    if kind in _PROJECT_KEYED:
         found = records.projects.resolve(key)
         return key if found is None else found.project_id
     if kind in _REPOSITORY_KEYED:

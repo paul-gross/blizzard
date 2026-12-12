@@ -40,6 +40,7 @@ from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
 from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
 from blizzard.hub.store.internal.cadence_store import CadenceStore
+from blizzard.hub.store.internal.check_definitions import CheckDefinitionStore
 from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
@@ -154,6 +155,7 @@ _CONFIG_SERVICES: tuple[type[Any], ...] = (
     SecretStore,
     WorkSourceRecordStore,
     RepositoryRecordStore,
+    CheckDefinitionStore,
     ForgeRecordStore,
     CredentialRecordStore,
     SecretReferrersStore,
@@ -652,6 +654,7 @@ class ConfigRefs:
 
     work_sources: Ref[WorkSourceRecordStore]
     repositories: Ref[RepositoryRecordStore]
+    checks: Ref[CheckDefinitionStore]
     forges: Ref[ForgeRecordStore]
     credentials: Ref[CredentialRecordStore]
     secrets: Ref[SecretStore]
@@ -671,6 +674,7 @@ def register_config(registry: Registry) -> ConfigRefs:
     return ConfigRefs(
         work_sources=refs.of(WorkSourceRecordStore),
         repositories=refs.of(RepositoryRecordStore),
+        checks=refs.of(CheckDefinitionStore),
         forges=refs.of(ForgeRecordStore),
         credentials=refs.of(CredentialRecordStore),
         secrets=refs.of(SecretStore),

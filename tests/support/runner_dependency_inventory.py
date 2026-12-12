@@ -34,7 +34,6 @@ GROUPS = [
 GET /api/fleet/chunk-statuses
 GET /api/fleet/chunks/{chunk_id}
 GET /api/fleet/chunks/{chunk_id}/artifacts
-GET /api/fleet/chunks/{chunk_id}/envelope
 GET /api/fleet/chunks/{chunk_id}/findings
 GET /api/fleet/chunks/{chunk_id}/findings/{finding_id}
 GET /api/fleet/chunks/{chunk_id}/garden/findings
@@ -67,6 +66,8 @@ GET /api/fleet/chunks/{chunk_id}/analytics/spend/nodes
     (
         FLEET_REQUEST,
         """
+GET /api/fleet/chunks/{chunk_id}/envelope
+POST /api/fleet/chunks/{chunk_id}/check-plan
 GET /api/fleet/runners/{runner_id}
 GET /api/fleet/runners/{runner_id}/decisions
 POST /api/fleet/transcripts

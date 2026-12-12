@@ -134,7 +134,7 @@ interface MeasuredNode {
 function measure(root: HTMLElement): { nodes: MeasuredNode[]; labels: { text: string; width: number; boxWidth: number }[] } {
   const nodes: MeasuredNode[] = [];
   for (const g of root.querySelectorAll('[data-testid="graph-diagram-node"]')) {
-    const box = g.querySelector<SVGGraphicsElement>('path.node-box')!.getBBox();
+    const box = g.querySelector<SVGGraphicsElement>('.node-box')!.getBBox();
     const name = g.querySelector<SVGTextElement>('text.node-name')!;
     const badge = g.querySelector<SVGTextElement>('text.node-badge')!;
     const nameBox = name.getBBox();
@@ -209,7 +209,7 @@ describe('graph-diagram shell sweep (web:shell-sweep)', () => {
         }
         if (graph === DELIVERY) {
           const metas = geometry.nodes.flatMap((node) => node.metas.map((meta) => meta.text));
-          expect(metas.some((text) => text.startsWith('resume:build')), 'a targeted resume renders its authored form').toBe(true);
+          expect(metas.some((text) => text.startsWith('agent: resume:build')), 'a targeted resume renders its authored form').toBe(true);
         }
       } finally {
         root.remove();

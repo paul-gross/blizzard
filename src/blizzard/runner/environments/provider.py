@@ -7,10 +7,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from pathlib import Path
+from threading import Event
+from typing import TYPE_CHECKING, Protocol
 
 from blizzard.foundation.repo_ref import repo_identity, same_owner
 from blizzard.foundation.roles import domain_model
+
+if TYPE_CHECKING:
+    from blizzard.runner.environments.checks import CheckTarget
+    from blizzard.runner.process.check_supervisor import CheckSupervisor
+    from blizzard.runner.process.check_tail import CapturedExit
+    from blizzard.runner.process.child_env import IToolProfile
 
 
 @domain_model
@@ -137,7 +145,29 @@ def refuse_unmatched_overrides(
             )
 
 
-class IWorkspaceProvider(Protocol):
+class IWorkspaceChecks(Protocol):
+    """Inspect and execute checks in an already acquired environment."""
+
+    def check_profile(self) -> IToolProfile | None:
+        """The current tool profile for supervised checks, or None for an unsupported binding."""
+        ...
+
+    def check_root(self, environment_id: str, target: CheckTarget | None, *, acquired: str | None = None) -> Path: ...
+
+    def changed(self, environment_id: str, target: CheckTarget) -> bool: ...
+
+    def run_check(
+        self,
+        environment_id: str,
+        target: CheckTarget | None,
+        command: str,
+        timeout_seconds: int,
+        cancel: Event,
+        supervisor: CheckSupervisor,
+    ) -> CapturedExit: ...
+
+
+class IWorkspaceProvider(IWorkspaceChecks, Protocol):
     """The environment-allocation seam."""
 
     def acquire(

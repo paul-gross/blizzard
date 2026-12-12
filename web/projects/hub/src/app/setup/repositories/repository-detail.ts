@@ -19,9 +19,10 @@ import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { CredentialCheck } from '../credentials/credential-check';
+import { RepositoryChecks } from './repository-checks';
 import { credentialCheckTarget } from '../credentials/credentials.model';
-import { honourForge, repositoryFieldViews, repositoryRecordVm } from './repositories.model';
-import { injectLandingPolicyChoicesQuery, injectRepositoryRecordQuery } from './repositories.query';
+import { activeRepositoryId, honourForge, repositoryFieldViews, repositoryRecordVm } from './repositories.model';
+import { injectLandingPolicyChoicesQuery, injectRepositoryChecksQuery, injectRepositoryRecordQuery } from './repositories.query';
 import { EMPTY_REPOSITORY_DRAFT, REPOSITORY_RECORD_KIND, type RepositoryDraft } from './repository.domain';
 import { repositoryRules } from './repository.form';
 import { injectRepositoryService } from './repository.service';
@@ -38,7 +39,7 @@ import { injectForgeListQuery, injectForgeHonourQuery } from '../forges/forges.q
 @Component({
   selector: 'app-repository-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigFieldTreeDialog, ConfigRecordPanel, CredentialCheck],
+  imports: [ConfigFieldTreeDialog, ConfigRecordPanel, CredentialCheck, RepositoryChecks],
   templateUrl: './repository-detail.html',
 })
 export class RepositoryDetail {
@@ -52,6 +53,10 @@ export class RepositoryDetail {
     initialValue: null,
   });
   private readonly repositoryQuery = injectRepositoryRecordQuery(() => this.key());
+  protected readonly checksRepositoryId = computed(() => activeRepositoryId(this.repositoryQuery.data()));
+  private readonly checksQuery = injectRepositoryChecksQuery(this.checksRepositoryId);
+  protected readonly checks = computed(() => this.checksQuery.data() ?? []);
+  protected readonly checksState = computed(() => asyncState(this.checksQuery, this.checks().length === 0));
   private readonly historyQuery = injectConfigHistoryQuery(REPOSITORY_RECORD_KIND, () =>
     this.repositoryQuery.data()?.id ?? null,
   );

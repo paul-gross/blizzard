@@ -24,7 +24,15 @@ from blizzard.runner.lifecycle.ownership_reconcile import OwnershipReconcile
 from blizzard.runner.lifecycle.reap import ReapSweep
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
-from tests.support.runner_fakes import FakeHarness, FakeHub, FakeProbe, FakeProvider, make_context, make_store
+from tests.support.runner_fakes import (
+    FakeHarness,
+    FakeHub,
+    FakeProbe,
+    FakeProvider,
+    make_context,
+    make_envelope,
+    make_store,
+)
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 
@@ -645,6 +653,7 @@ def test_partially_overlapping_replacement_route_gets_new_fenced_recovery(tmp_pa
     assert hub.chunks["ch"].route_id == "new-route"
     assert provider.released == []
     assert store.bindings_for_chunk("ch")
+    hub.envelopes["ch"] = make_envelope("ch", "build", node_id="nd_build", choices=[], epoch=3)
     Fill(ctx).run()
     assert hub.chunks["ch"].route_id is None
     assert store.pending_binding_releases() == []
@@ -682,6 +691,7 @@ def test_partial_cleanup_then_overlapping_replacement_gets_fenced_recovery(tmp_p
     assert provider.released == []
     assert harness.spawns == []
 
+    hub.envelopes["ch"] = make_envelope("ch", "build", node_id="nd_build", choices=[], epoch=3)
     Fill(ctx).run()
     assert hub.chunks["ch"].route_id is None
     assert store.pending_binding_releases() == []

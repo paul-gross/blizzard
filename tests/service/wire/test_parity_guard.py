@@ -115,6 +115,7 @@ _EXPECTED_DRIVE_VERBS: dict[str, str] = {
         "claim in one call, taking strictness per call so one driver exercises both policies"
     ),
     "complete": "IHubClient.submit_completion — POST /api/fleet/chunks/{id}/completions",
+    "check-plan": "IHubClient.check_plan — POST /api/fleet/chunks/{id}/check-plan",
     "get-chunk": (
         "no live IHubClient caller (blizzard#521 retired get_chunk in favor of chunk_statuses) "
         "— drives the hub's still-served single-chunk route directly, GET /api/fleet/chunks/{id}"

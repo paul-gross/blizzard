@@ -17,6 +17,7 @@ export class RepositoryCard extends TypedRecordCard {
   protected readonly retiredTone = lifecycleTone(true);
   protected readonly branchMarkerTone = branchMarkerTone;
   readonly card = input.required<RepositoryCardVm>();
+  readonly checkNames = input<string>();
   /** The branch item's testid. */
   readonly branchTestid = input<string | null>(null);
 }

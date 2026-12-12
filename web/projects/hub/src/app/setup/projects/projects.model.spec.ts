@@ -198,6 +198,7 @@ describe('projects model', () => {
       {
         key: 'repo_b',
         name: 'blizzard',
+        checkNames: 'None',
         builtIn: false,
         revision: 3,
         branch: { name: 'main', marker: 'inherited', override: null, inherits: 'main' },

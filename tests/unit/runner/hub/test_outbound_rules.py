@@ -240,7 +240,17 @@ class _RecordingOutbound:
     def pending_submission_lease_ids(self) -> set[str]:
         raise NotImplementedError
 
-    def pending_outbound(self, *, limit: int | None = None) -> list[BufferedFact]:
+    def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:
+        raise NotImplementedError
+
+    def pending_outbound(
+        self,
+        *,
+        limit: int | None = None,
+        after: int = 0,
+        through: int | None = None,
+        defer_submissions: set[str] | None = None,
+    ) -> list[BufferedFact]:
         raise NotImplementedError
 
     def pending_outbound_count(self) -> int:
@@ -250,6 +260,9 @@ class _RecordingOutbound:
         raise NotImplementedError
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
+        raise NotImplementedError
+
+    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None:
         raise NotImplementedError
 
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:

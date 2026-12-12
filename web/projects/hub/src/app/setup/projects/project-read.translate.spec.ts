@@ -30,7 +30,9 @@ describe('project read translation', () => {
       base_branch: null,
       effective_base_branch: 'main',
     };
-    expect(fromRepositoryLinkView(link)).toEqual(link);
+    expect(fromRepositoryLinkView({ ...link, check_slugs: ['lint', 'test'] })).toEqual({
+      ...link, checkSlugs: ['lint', 'test'],
+    });
   });
 
   it('carries all counts including the nullable day count', () => {

@@ -9584,13 +9584,14 @@
       "UnenforceableGateReason": {
         "enum": [
           "hub-executed",
+          "shell-executed",
           "unknown-node"
         ],
         "title": "UnenforceableGateReason",
         "type": "string"
       },
       "UnenforceableGateView": {
-        "description": "One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` on a\nrunner, so the gate can never park a chunk. The hub never refuses a gate; this only reports one.",
+        "description": "One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` as\nan agent step, so the gate cannot park a chunk. The hub never refuses a gate; this only reports one.",
         "properties": {
           "node": {
             "title": "Node",

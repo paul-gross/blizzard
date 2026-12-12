@@ -82,6 +82,9 @@ class _RecordingChunkViews:
             raise HubClientError("chunk view unreadable")
         return ReadThroughChunkViews(hub=self.hub).get(chunk_id)
 
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+        return self.hub.chunk_statuses(chunk_ids)
+
     def prime(self, chunk_ids: Iterable[str]) -> None:
         ReadThroughChunkViews(hub=self.hub).prime(chunk_ids)
 

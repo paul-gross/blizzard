@@ -94,12 +94,12 @@ elicitation against that shape and, on a match, marks the limit on the subscript
 detail, and the reset the harness named; a runner that spends no subscription marks its own floor instead. A usage limit
 engages no brake.
 
-The limit belongs to the subscription, so the mark holds back every runner on the host spending it — none of them claims
-or starts work while the floor stands — and no other: a runner on another subscription, or on none, keeps working. Each
-hold has an expected reset: the one the harness named, or, where it named none, the soonest pending reset of an
-exhausted window in the first sample taken after the mark, and thirty minutes after the mark until such a sample exists.
-A sampled window at 100% holds the floor the same way, so a subscription another host ran dry holds this host's runners
-too.
+The limit belongs to the subscription. While the floor stands, runners spending it cannot start agents. They can still
+claim eligible shell-only work and run shell checks, which spend no subscription quota. If an agent step follows a shell
+step, the agent must wait for capacity. Runners on other subscriptions, or on none, keep working. Each hold has an
+expected reset: the one the harness named, or, where it named none, the soonest pending reset of an exhausted window in
+the first sample taken after the mark, and thirty minutes after the mark until such a sample exists. A sampled window at
+100% holds the floor the same way, so a subscription another host ran dry holds this host's runners too.
 
 A held runner says so to the hub: each registration reports the throttles saying no, so on its next registration the
 board's runner row reads `waiting on <subscription> — exhausted, resets <time>` and `blizzard hub status` prints
@@ -180,14 +180,16 @@ provider is sampled. A sample is fresh for three of its subscription's sampling 
 passed is not read. A lever whose window is missing or whose sample is stale says no and names why, and says yes again
 at the next fresh sample that carries it; it never falls back to an older sample or a guessed zero.
 
-Before every start the runner asks, in order, the subscription floor, pace, utilization, budget, and schedule, and
-starts only when each says yes. The gate is asked before a claim and before each step, never inside one: a step already
-begun runs to its end, and a continuation of a parked session answers to the floor alone. A chunk whose next step is
-declined waits between steps in its environment, with no retry used, and enters the step once the throttles admit it.
-With `on_decline = "release"` it goes back in the queue instead, cold, with no retry used: it waits `ready` at that step
-for whichever runner's throttles admit it, this one included once they do. A runner whose brake is engaged, or a chunk
-an operator paused, always waits in place. If the hub refuses the release, or is an older one without it, the runner
-keeps the chunk and waits as with `"hold"`.
+Before an agent start the runner asks, in order, the subscription floor, pace, utilization, budget, and schedule, and
+starts only when each says yes. Shell checks bypass these model throttles. The gate is asked before a claim for agent
+work and before each agent step, never inside one: a step already begun runs to its end, and a continuation of a parked
+session answers to the floor alone. A chunk whose next step is declined waits between steps in its environment, with no
+retry used, and enters the step once the throttles admit it. With `on_decline = "release"` it goes back in the queue
+instead, cold, with no retry used: it waits `ready` at that step for whichever runner's throttles admit it, this one
+included once they do. An agent step immediately following a shell visit waits in place even under `"release"` to
+preserve edits in the held workspace. A runner whose brake is engaged, or a chunk an operator paused, always waits in
+place. If the hub refuses the release, or is an older one without it, the runner keeps the chunk and waits as with
+`"hold"`.
 
 An invalid throttle halts that runner alone and names the key, for example `throttle.pace.taper[2].from_pct`, or
 `throttle.on_decline` set to anything but `"hold"` or `"release"`; `blizzard runner host --check` reports it with the

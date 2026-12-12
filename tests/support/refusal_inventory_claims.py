@@ -4,6 +4,10 @@ Expressions are the actual constructors, not the operations' problem declaration
 Framework validation and unhandled errors are recorded separately below.
 """
 
+_INCOMPATIBLE_HOLDER = {
+    "problem_response(problems.claim_incompatible_problem(exc, instance=request.url.path))",
+}
+
 # Each branch's constructor is listed separately, even where branches share a status.
 DIRECT_PRODUCERS = {
     ("POST", "/api/fleet/chunks/{chunk_id}/pause"): {
@@ -25,6 +29,7 @@ DIRECT_PRODUCERS = {
         },
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/completions"): {
+        "_incompatible_holder": _INCOMPATIBLE_HOLDER,
         "submit_completion": {
             "ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))",
             "ProblemHTTPException(problems.pinned_graph_missing_problem)",
@@ -64,6 +69,7 @@ DIRECT_PRODUCERS = {
         },
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token"): {
+        "_incompatible_holder": _INCOMPATIBLE_HOLDER,
         "rekey_route_token": {
             "problem_response(problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path))",
             "problem_response(problems.rekey_terminal_problem(exc, instance=http_request.url.path))",
@@ -77,6 +83,7 @@ DIRECT_PRODUCERS = {
         },
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"): {
+        "_incompatible_holder": _INCOMPATIBLE_HOLDER,
         "rekey_route_token_for_recovery": {
             "problem_response(problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path))",
             "problem_response(problems.rekey_terminal_problem(exc, instance=http_request.url.path))",
@@ -102,7 +109,17 @@ DIRECT_PRODUCERS = {
             "ProblemHTTPException(problems.pinned_graph_missing_problem)",
         },
     },
+    ("POST", "/api/fleet/chunks/{chunk_id}/check-plan"): {
+        "_incompatible_holder": _INCOMPATIBLE_HOLDER,
+        "check_plan": {
+            "ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))",
+            "ProblemHTTPException(problems.check_plan_not_held_problem)",
+            "ProblemHTTPException(problems.stale_check_attempt_problem)",
+            "ProblemHTTPException(problems.unreadable_check_config_problem)",
+        },
+    },
     ("GET", "/api/fleet/chunks/{chunk_id}/envelope"): {
+        "_incompatible_holder": _INCOMPATIBLE_HOLDER,
         "get_envelope": {
             "ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))",
             "ProblemHTTPException(problems.pinned_graph_missing_problem)",

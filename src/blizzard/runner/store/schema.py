@@ -31,6 +31,24 @@ from blizzard.foundation.store.utc import UtcDateTime
 
 metadata = MetaData()
 
+shell_attempt_events = Table(
+    "shell_attempt_events",
+    metadata,
+    Column("runner_id", String, nullable=False),
+    Column("lease_id", String, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("at", UtcDateTime(), nullable=False),
+    Column("route_id", String),  # waiting: a retry may not cross into another route
+    Column("supervisor_pid", Integer),
+    Column("boot_id", String),
+    Column("start_ticks", Integer),
+    Column("incarnation", String),
+    PrimaryKeyConstraint("runner_id", "lease_id", "kind"),
+    info={"scope": "runner"},
+)
+
+Index("ix_shell_attempt_events_lease", shell_attempt_events.c.lease_id)
+
 binding_release_intents = Table(
     "binding_release_intents",
     metadata,

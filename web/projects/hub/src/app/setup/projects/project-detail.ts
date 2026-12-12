@@ -10,7 +10,7 @@ import {
   injectPendingMutationVariables,
   restingAsyncState,
 } from 'fleet/core';
-import { createRefusalState, submitForm, type EditBaseline, type SaveOutcome } from 'fleet/forms';
+import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
 import { type KitAsyncStateValue, KitAsyncState } from 'fleet/kit';
 import { type KitTabOption } from 'fleet/kit/tabs';
 import { ViewportService } from 'fleet/viewport';
@@ -36,6 +36,7 @@ import {
   type ProjectLinkKind,
 } from './project-link.domain';
 import { projectLinkSchema } from './project-link.form';
+import { type LinkOpening, startLinkOpening } from './project-link-opening';
 import { injectProjectLinkService } from './project-link.service';
 import { projectBranchBaseline, type ProjectBranchBaseline, type ProjectBranchDraft } from './project-branch.domain';
 import { injectProjectBranchService } from './project-branch.service';
@@ -79,24 +80,6 @@ import {
   injectProjectRepositoryLinksQuery,
   injectProjectSourceLinksQuery,
 } from './projects.query';
-
-/** One opening of the link dialog: what it links, to which project, from which route. A new opening is a new value,
- * so a submit compares identity to know it still belongs to the dialog on screen. */
-interface LinkOpening {
-  readonly kind: ProjectLinkKind;
-  readonly projectId: string;
-  readonly key: string | null;
-  /** Settles `{ ok: true }` once the opening ends. The outcome is discarded only because the submit checks the opening
-   * is still current before it acts on success. */
-  readonly ended: Promise<SaveOutcome<ProjectLinkDraft>>;
-  readonly end: () => void;
-}
-
-function startLinkOpening(kind: ProjectLinkKind, projectId: string, key: string | null): LinkOpening {
-  let end!: () => void;
-  const ended = new Promise<SaveOutcome<ProjectLinkDraft>>((resolve) => (end = () => resolve({ ok: true })));
-  return { kind, projectId, key, ended, end };
-}
 
 @Component({
   selector: 'app-project-detail',

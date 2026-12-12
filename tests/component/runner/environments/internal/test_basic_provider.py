@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from blizzard.runner.environments.provider import (
     WorktreeTarget,
 )
 from tests.support.basic_provider import git
-from tests.support.child_launch import env_git, workspace_launch
+from tests.support.child_launch import env_git, inspection, workspace_launch
 from tests.support.config_inputs import init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config
 
@@ -38,6 +39,22 @@ def origin(tmp_path: Path) -> WorkspaceRepo:
     git(seed, "remote", "add", "origin", str(bare))
     git(seed, "push", "origin", "main")
     return WorkspaceRepo("toy", str(bare))
+
+
+def test_restart_checks_acquired_worktrees_even_after_config_change(tmp_path: Path) -> None:
+    repo = origin(tmp_path)
+    workspace = tmp_path / "ordinary"
+    provider = BasicWorkspaceProvider(str(workspace), repos=[repo], git=env_git(), inspection=inspection())
+    env = provider.acquire("chunk", 1, [])[0]
+    directory = Path(env.workdir) / repo.name
+    directory.rename(tmp_path / "old")
+    shutil.copytree(tmp_path / "old", directory)
+    restarted = BasicWorkspaceProvider(str(workspace), repos=[], git=env_git(), inspection=inspection())
+    with pytest.raises(RuntimeError, match="replaced"):
+        restarted.check_root("chunk", None)
+    provider.release("chunk")
+    provider.acquire("chunk", 1, [])
+    assert restarted.check_root("chunk", None) == Path(env.workdir)
 
 
 def test_scaffolded_runner_uses_an_ordinary_directory_without_winter(tmp_path: Path) -> None:

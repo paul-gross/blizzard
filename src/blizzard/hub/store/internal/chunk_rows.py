@@ -396,6 +396,7 @@ def routes_of_conn(conn: Connection, chunk_ids: Sequence[str] | None) -> dict[st
             runner_id=row.runner_id,
             workspace_id=row.workspace_id,
             environment_ids=env_ids[row.route_id],
+            shell_checks=row.shell_checks,
             created_at=row.created_at,
             route_id=row.route_id,
         )

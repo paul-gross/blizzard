@@ -99,8 +99,8 @@ class RunnerDecliningView(WireModel):
 
 
 class UnenforceableGateView(WireModel):
-    """One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` on a
-    runner, so the gate can never park a chunk. The hub never refuses a gate; this only reports one."""
+    """One of a runner's configured gates the hub reports as not enforceable: no non-retired graph runs ``node`` as
+    an agent step, so the gate cannot park a chunk. The hub never refuses a gate; this only reports one."""
 
     node: str
     reason: Annotated[UnenforceableGateReason | Unrecognized, OPEN]
@@ -122,6 +122,7 @@ class RunnerRegistrationRequest(BaseModel):
     redirect_uris: list[str] = []
     #: The runner's capability snapshot — every harness/tier it can execute right now.
     capabilities: list[RunnerCapability] = []
+    shell_checks: bool = False
     #: The declared subscription roster — ``None`` for no roster, ``[]`` for none declared.
     subscriptions: list[RunnerSubscriptionDeclaration] | None = None
     #: The node names this runner holds for a human decision — its own configuration, reported not enforced by the hub.

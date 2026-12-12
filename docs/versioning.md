@@ -180,11 +180,16 @@ input read tolerantly is the fleet peek's `policy`: the server reads any value i
 gained policy is additive.
 
 The capability-matched fleet peek sits on the additive side of that same window from two directions at once:
-`POST /api/fleet/queue/peek` is a wholly new route beside the unchanged `GET`, so a runner that predates the route
-simply never calls it and keeps reading the unfiltered order; and a registration's `capabilities` field defaults empty
-like every other optional field on that model, so a runner that predates the field still parses and registers. An empty
-snapshot matches no chunk, though, so a runner that predates capability reporting registers but is never matched and has
-every claim refused; [`docs/upgrade.md`](./upgrade.md) owns that boundary.
+`POST /api/fleet/queue/peek` sits beside the legacy `GET`, which omits graphs with shell nodes and preserves the
+remaining entries' original positions. A registration's `capabilities` field defaults empty like every other optional
+field on that model, so a runner that predates the field still parses and registers. An empty snapshot cannot match
+agent work, so a runner that predates capability reporting registers but is never matched and has every claim refused;
+[`docs/upgrade.md`](./upgrade.md) owns that boundary.
+
+[Named runner checks](./runner-checks.md) require an explicit `shell_checks` opt-in at registration, peek and claim.
+Omission means false. A runner inside the version window can therefore keep taking agent graphs without being offered
+graphs containing shell nodes. Drain shell work before downgrading a runner: withdrawal of support blocks recovery of
+shell work and leaves its workspace held.
 
 A registration's `subscriptions` field is additive the same way: it defaults to `None`, so a runner that has never heard
 of a declared roster simply omits it, and the hub falls back to its pre-existing age-gated membership rule for that

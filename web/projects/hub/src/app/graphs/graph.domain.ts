@@ -39,6 +39,7 @@ export interface GraphNode {
   readonly nodeId: string;
   readonly name: string;
   readonly executor: Executor;
+  readonly mode?: Open<'agent' | 'shell'>;
   /** The session mode, as authored. */
   readonly session: string;
   /** The session a `resume:`/`fresh:` mode names, or `null` for a bare mode. */

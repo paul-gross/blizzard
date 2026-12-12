@@ -1,34 +1,39 @@
 """Draining the outbound buffer: contiguous runs of generic-kind facts batched into one
 ``push_facts`` call each, completions and decisions still delivered one at a time — in
-order, until one will not deliver."""
+order except for paused shell submissions, until a delivery fails."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
+from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.node_steps import ApplyOutcome
+from blizzard.foundation.roles import collaborator
 from blizzard.foundation.trace_ids import StepKey, step_root
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.hub.client import HubClientError, PushedFact
+from blizzard.runner.hub.client import CompletionRefused, HubClientError, PushedFact
 from blizzard.runner.hub.outbound import buffered_completion, buffered_gate
 from blizzard.runner.hub.outbound_buffer import BufferedFact
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.lifecycle import shell_crash
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk, HeldChunkContext
 from blizzard.runner.lifecycle.model import (
     COMPLETION_CLOSURES,
     CompletionMove,
     DecisionMove,
+    chunk_paused,
     completion_move,
     decision_move,
     spend_cap_detail,
     spend_cap_reached,
 )
+from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.spawn import SpawnConfig
 from blizzard.runner.node_steps.chunk_state import ChunkSpend
 from blizzard.runner.node_steps.submissions import ApplyReply
@@ -60,7 +65,27 @@ class DrainConfig(SpawnConfig, Protocol):
     def chunk_cap_usd(self) -> float | None: ...
 
 
+@collaborator
+@dataclass
+class DrainCursor:
+    """Only paused submissions can remain behind this cursor. A restart safely scans from zero."""
+
+    after: int = 0
+    horizon: int = 0
+
+    def advance(self, through: int, *, horizon: int) -> None:
+        # Freeze the end on the first full page: continuous arrivals must not starve a resumed head.
+        if through >= horizon:
+            self.after = self.horizon = 0
+        else:
+            self.horizon = horizon
+            self.after = through
+
+
 class DrainContext(HeldChunkContext, Protocol):
+    @property
+    def drain_cursor(self) -> DrainCursor: ...
+
     @property
     def config(self) -> DrainConfig: ...
 
@@ -78,26 +103,71 @@ class OutboundDrain:
         except Exception:
             _log.exception("outbound drain failed — continuing the tick", runner_name=self.ctx.config.runner_name)
 
+    def _paused_shell_chunks(self, chunks: dict[int, str]) -> set[str]:
+        if not chunks:
+            return set()
+        runner = registered_runner_id(self.ctx.identity)
+        if runner is None:
+            return set()
+        try:
+            views = self.ctx.chunk_views.get_many(chunks.values())
+        except HubClientError:
+            return set()  # no confirmed pause: retain normal FIFO delivery and replay
+        return {chunk for chunk, view in views.items() if view.route_runner_id == runner and chunk_paused(view)}
+
     def _run_unsafe(self) -> None:
         """Walk this tick's own bounded slice in seq order, batching every contiguous
         run of generic-kind facts into one ``push_facts`` call; a completion or decision
         fact first flushes the run collected so far, then routes to its own arm unchanged."""
+        cursor = self.ctx.drain_cursor
+        outbound = self.ctx.stores.outbound
+        chunks = outbound.pending_shell_chunks(after=cursor.after, limit=DRAIN_LIMIT)
+        through = max(chunks) if len(chunks) == DRAIN_LIMIT else None
+        paused = self._paused_shell_chunks(chunks)
+        facts = outbound.pending_outbound(
+            limit=DRAIN_LIMIT, after=cursor.after, through=through, defer_submissions=paused
+        )
+        if not self._deliver(facts, paused):
+            return
+        if through is not None or cursor.after:
+            horizon = cursor.horizon or outbound.recent_outbound(1)[0].seq
+            # A full payload page may end before the discovery page, with unpushed events between them.
+            last = facts[-1].seq if len(facts) == DRAIN_LIMIT else through or horizon
+            cursor.advance(last, horizon=horizon)
+
+    def _deliver(self, facts: list[BufferedFact], paused: set[str]) -> bool:
         run: list[BufferedFact] = []
-        for fact in self.ctx.stores.outbound.pending_outbound(limit=DRAIN_LIMIT):
-            if not fact.is_submission:
+        shells = self.ctx.stores.lease_record.shell_phases(
+            [fact.lease_id for fact in facts if fact.lease_id and (fact.kind == LEASE_MINTED or fact.is_completion)]
+        )
+        for fact in facts:
+            # Only submissions bypass /events: skipping a generic seq would lose it below the hub's high-water.
+            if fact.is_submission and fact.chunk_id in paused:
+                continue
+            shell = fact.lease_id in shells
+            mint = shell and fact.kind == LEASE_MINTED
+            if not fact.is_submission and not mint:
                 run.append(fact)
                 continue
             if run:
                 if not self._flush_run(run):
-                    return  # transport failure — stop; retry the backlog next tick
+                    return False  # transport failure — retry from the same cursor
                 run = []
-            handler = self._completion if fact.is_completion else self._decision
-            if not handler(fact):
-                return  # transport failure — stop; retry the backlog next tick
-        if run:
-            self._flush_run(run)
+            if mint:
+                delivered = self._flush_run([fact], shell_mint=True)
+            elif fact.is_completion:
+                result = self._completion(fact, shell=shell)
+                if result == "paused" and fact.chunk_id is not None:
+                    paused.add(fact.chunk_id)
+                    continue
+                delivered = result is True
+            else:
+                delivered = self._decision(fact)
+            if not delivered:
+                return False
+        return not run or self._flush_run(run)
 
-    def _flush_run(self, run: list[BufferedFact]) -> bool:
+    def _flush_run(self, run: list[BufferedFact], *, shell_mint: bool = False) -> bool:
         """Push one contiguous run of generic-kind facts to POST /events in a single
         request, then ack every seq the run carried."""
         pushed = [PushedFact(seq=fact.seq, kind=fact.kind, payload_text=fact.payload) for fact in run]
@@ -108,6 +178,21 @@ class OutboundDrain:
         # Every chunk this run named a fact for, so a later get() this tick sees the push.
         for chunk_id in {fact.chunk_id for fact in run if fact.chunk_id}:
             self.ctx.chunk_views.invalidate(chunk_id)
+        if shell_mint:
+            fact = run[0]
+            assert fact.lease_id is not None
+            shell_crash.MINT_RESPONSE.reached()
+            if fact.seq in ack.rejected:
+                disposition = "route_ended" if fact.seq in ack.route_ended else "denied"
+            elif fact.seq in ack.applied or fact.seq in ack.already_applied:
+                disposition = "admitted"
+            else:
+                return False  # an incomplete reply does not authorize this or any later sequence
+            self.ctx.stores.outbound.ack_shell_mint(
+                fact.seq, fact.lease_id, disposition=disposition, acked_at=self.ctx.clock.now()
+            )
+            self._publish_ack(fact)
+            return True
         for fact in run:
             if fact.seq in ack.rejected:
                 # A contract rejection is not idempotency — surface it, but do not wedge the
@@ -125,22 +210,44 @@ class OutboundDrain:
         self._ack_run(run)
         return True
 
-    def _completion(self, fact: BufferedFact) -> bool:
+    def _completion(self, fact: BufferedFact, *, shell: bool = False) -> bool | Literal["paused"]:
         """Submit a buffered completion and drive its apply-response.
 
         Idempotent by construction: the apply is epoch-idempotent, and the response is acted on
         only while the lease is still active, so a re-flush past a lost ack just clears the
         buffer."""
+        if shell and self.ctx.stores.lease_record.active_lease(fact.lease_id or "") is None:
+            self._ack(fact)
+            return True
         submission = buffered_completion(fact)
         _CP_BEFORE_SUBMIT.reached()
         try:
             with self.ctx.tracer.under(step_root(StepKey.attempt(fact.chunk_id or "", submission.epoch))):
                 response = self.ctx.hub.submit_completion(fact.chunk_id or "", submission)
+        except CompletionRefused as exc:
+            if not shell:
+                return False  # agent submissions retain their existing replay semantics
+            # As for an apply failure, only a fresh ownership read can authorize a retry.
+            response = ApplyReply(ApplyOutcome.FAILURE, detail=str(exc))
         except HubClientError:
             return False  # stays durable in the buffer; the mid-node worker is unaffected
         _CP_AFTER_SUBMIT.reached()  # hub applied it; a crash here is the lost-ack replay
         if fact.chunk_id:
             self.ctx.chunk_views.invalidate(fact.chunk_id)  # a later get() this tick sees the apply
+        if shell:
+            shell_crash.REMOTE_APPLY.reached()
+            lease = self.ctx.stores.lease_record.active_lease(fact.lease_id or "")
+            if lease is not None:
+                if response.outcome == ApplyOutcome.FAILURE:
+                    if Attempt(self.ctx, lease).reject_shell(via="shell-completion") == "paused":
+                        return "paused"  # pause raced the slice read; keep the original seq pending
+                else:
+                    self._consume(lease, response)
+                if self.ctx.stores.lease_record.active_lease(lease.lease_id) is not None:
+                    return False  # ownership unreadable, or a deferred disposition
+            shell_crash.DISPOSITION.reached()
+            self._ack(fact)
+            return True
         self._ack(fact)
         _CP_AFTER_ACK.reached()
         lease = self.ctx.stores.lease_record.active_lease(fact.lease_id or "")
@@ -231,6 +338,9 @@ class OutboundDrain:
 
     def _ack(self, fact: BufferedFact) -> None:
         self.ctx.stores.outbound.ack_outbound(fact.seq, acked_at=self.ctx.clock.now())
+        self._publish_ack(fact)
+
+    def _publish_ack(self, fact: BufferedFact) -> None:
         if self.ctx.events is not None:
             # Re-announces the enqueue's own seq — the fact log's `acked_at` marker
             # otherwise stays stale until the next backstop poll; the published event carries no acked state.

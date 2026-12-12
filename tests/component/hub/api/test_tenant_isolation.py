@@ -108,6 +108,7 @@ class _Probe:
     params: dict[str, str] | None = None
     reason: str = ""
     ids: dict[str, str] | None = None
+    headers: dict[str, str] | None = None
 
 
 def _f(
@@ -117,8 +118,9 @@ def _f(
     params: dict[str, str] | None = None,
     reason: str = "",
     ids: dict[str, str] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> _Probe:
-    return _Probe("foreign", body, status, params, reason, ids)
+    return _Probe("foreign", body, status, params, reason, ids, headers)
 
 
 def _own(body: object = None, *, status: int = 200, reason: str = "", ids: dict[str, str] | None = None) -> _Probe:
@@ -145,6 +147,8 @@ _GARDEN = {"chunk_id": "garden_chunk_id"}
 _ITEMS = {"source": "hub_source"}
 _LIST = _Probe("listing")
 _EXIT = {"finding_ids": ["{finding_id}"], "note": "n"}
+_CHECK = {"slug": "check_slug"}
+_CHECK_REVISION = {"If-Match": "1"}
 
 #: Every tenant route — ``(method, path) -> probe``. Exhaustive both ways against the live app.
 _PROBES: dict[tuple[str, str], _Probe] = {
@@ -448,6 +452,9 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ),
     ("GET", "/api/fleet/chunks/{chunk_id}/envelope"): _f(),
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"): _f({"name": "delta", "content": "x"}),
+    ("POST", "/api/fleet/chunks/{chunk_id}/check-plan"): _f(
+        {"route_token": "{route_token}", "lease_id": "{lease_id}", "epoch": 1, "from_node_id": "{node_id}"}
+    ),
     ("GET", "/api/fleet/chunks/{chunk_id}/findings"): _f(ids=_GARDEN),
     ("GET", "/api/fleet/chunks/{chunk_id}/findings/{finding_id}"): _f(ids=_GARDEN),
     ("GET", "/api/fleet/chunks/{chunk_id}/garden/findings"): _f(ids=_RUN),
@@ -563,6 +570,18 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/projects/{project}/landing-order/position"): _f({"repository": "{repository}", "unranked": True}),
 }
 
+for _checks in (
+    "/api/repositories/{repository}/checks",
+    "/api/projects/{project}/checks",
+    "/api/projects/{project}/repository-links/{repository}/checks",
+):
+    _PROBES["GET", _checks] = _f()
+    _PROBES["POST", _checks] = _f({"slug": "extra", "command": "echo new"}, headers=_CHECK_REVISION)
+    _PROBES["PUT", _checks + "/{slug}"] = _f(
+        {"slug": "{slug}", "command": "echo edited"}, ids=_CHECK, headers=_CHECK_REVISION
+    )
+    _PROBES["DELETE", _checks + "/{slug}"] = _f(ids=_CHECK, headers=_CHECK_REVISION)
+
 
 def test_the_table_names_every_live_tenant_route_and_nothing_else(tmp_path: Path) -> None:
     app = build_hub(tmp_path).client.app
@@ -658,7 +677,7 @@ def _send(sender: _Tenant, owner: _Tenant, method: str, path: str, probe: _Probe
         content_type = export.headers["content-type"]
         return sender.client.post(url, content=export.content, headers={"Content-Type": content_type})
     if not path.startswith("/api/fleet/"):
-        return sender.client.request(method, url, json=body, params=params)
+        return sender.client.request(method, url, json=body, params=params, headers=probe.headers)
     if _is_dict(body):
         body = {"runner_id": sender.runner(), **body}
     bearer = {"Authorization": f"Bearer {runner_token(sender.runner())}"}

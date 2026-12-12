@@ -87,6 +87,10 @@ function parkTimeoutFacts(repository: Repository): readonly { label: string; val
   return [{ label: 'Park timeout', value: hours === null ? 'default' : `${hours} h` }];
 }
 
+export function activeRepositoryId(repository: Repository | undefined): string | null {
+  return repository && !repository.retired ? repository.id : null;
+}
+
 /** A repository's badges — retired. */
 export function repositoryBadges(repository: Repository): readonly ConfigBadgeVm[] {
   return repository.retired ? [{ label: 'retired', tone: lifecycleTone(true) }] : [];

@@ -12,13 +12,19 @@ from typing import Protocol
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 
 
 class IReadChunkFactsRepository(Protocol):
     """Read-only chunk-facts access — the bounded multi-table projection every derivation
     reads from."""
+
+    def owns_shell_lease(
+        self, chunk_id: str, epoch: int, runner_id: str, lease_id: str, *, transaction: LockedTransaction
+    ) -> bool:
+        """Require a matching runner mint newer than every movement into the current visit."""
+        ...
 
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None: ...
     def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
