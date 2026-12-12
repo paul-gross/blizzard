@@ -112,6 +112,21 @@ def test_case2_excluded_root_not_reported(tmp_path: Path) -> None:
     assert findings == []
 
 
+def test_generated_test_run_snapshots_are_excluded_but_test_prose_is_scanned(tmp_path: Path) -> None:
+    snapshot = tmp_path / "tests" / ".run" / "run-id" / "current-daemons" / "source"
+    snapshot.mkdir(parents=True)
+    (snapshot / "copy.py").write_text('"""A marker phrase."""\n')
+    authored = tmp_path / "tests" / "authored.py"
+    authored.write_text('"""A marker phrase."""\n')
+    with _cwd(tmp_path):
+        exit_code, findings = ri.check(["tests"], _registry([_fact()]))
+    assert exit_code == 1
+    assert [f.detail for f in findings] == ["tests/authored.py:<module>"]
+    assert ri.iter_files([str(snapshot)]) == []
+    with pytest.raises(ri.RootResolutionError):
+        ri.iter_files([str(snapshot / "copy.py")])
+
+
 # Case 3 — a site citing the owner but carrying no marker is not a finding.
 
 

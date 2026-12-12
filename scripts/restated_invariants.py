@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -39,12 +40,13 @@ REGISTRY = Path(__file__).with_name("restated-invariants.json")
 
 _EXTS = (".py", ".ts", ".md")
 
-# Mirrors of an owner, not independent sites — always excluded (§The canonical root
-# list). `**/node_modules/` matches on any path component; the rest are prefixes.
+# Generated mirrors and test-run snapshots are not independent sites.
+# `**/node_modules/` matches on any path component; the rest are prefixes.
 _EXCLUDED_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("openapi",),
     ("web", "projects", "fleet", "src", "lib", "api"),
     ("tests", "harness", "client", "wire"),
+    ("tests", ".run"),
     ("src", "blizzard", "static"),
 )
 
@@ -114,7 +116,7 @@ class Finding:
 
 
 def _is_excluded(path: Path) -> bool:
-    """A generated mirror per §The canonical root list. The prefix is matched as a
+    """A generated path. The prefix is matched as a
     contiguous subsequence of the path's parts, not only at index 0, so this holds
     for both a real repo-relative root (where the prefix starts the path) and a
     scratch-root fixture (where it appears somewhere inside a tmp_path)."""
@@ -149,9 +151,14 @@ def iter_files(roots: list[str]) -> list[Path]:
                 raise RootResolutionError(f"file root {root!r} is an excluded generated-output path")
             files.add(root_path)
             continue
-        for ext in _EXTS:
-            for f in root_path.rglob(f"*{ext}"):
-                if f.is_file() and not _is_excluded(f):
+        if _is_excluded(root_path):
+            continue
+        for directory, dirs, names in os.walk(root_path):
+            parent = Path(directory)
+            dirs[:] = [name for name in dirs if not _is_excluded(parent / name)]
+            for name in names:
+                f = parent / name
+                if f.suffix in _EXTS and f.is_file() and not _is_excluded(f):
                     files.add(f)
     return sorted(files)
 
