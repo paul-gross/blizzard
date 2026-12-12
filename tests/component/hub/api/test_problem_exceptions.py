@@ -39,8 +39,9 @@ def test_unknown_query_project_is_scoped_and_preserves_detail() -> None:
     assert response.status_code == 422
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == project_wire.UNKNOWN_PROJECT
-    assert response.json()["detail"] == expected
-    assert client.get("/unrelated?project=missing").json() == {"detail": expected}
+    assert response.json()["detail"] == "unknown project 'missing'"
+    assert response.json()["errors"] == expected
+    assert client.get("/unrelated?project=missing").json() == {"detail": "unknown project 'missing'"}
     assert client.get("/api/fleet/queue/peek?project=missing&count=bad").headers["content-type"] == "application/json"
 
 
@@ -101,7 +102,7 @@ def test_untyped_refusal_with_a_declared_variants_wording_keeps_the_default_body
         (
             problems.tenant_required_problem,
             409,
-            {"code": "tenant_required", "message": "name the tenant to act in with X-Blizzard-Tenant"},
+            "name the tenant to act in with X-Blizzard-Tenant",
             tenant_wire.TENANT_REQUIRED,
         ),
         (

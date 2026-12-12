@@ -133,7 +133,8 @@ def test_declare_refuses_a_claimed_dependent_and_writes_nothing(tmp_path: Path) 
     body = resp.json()
     assert (body["type"], body["detail"]) == (DEPENDENT_NOT_EDITABLE, "dependent chunk is not editable at this status")
     assert body["chunk_id"] == dependent_id
-    assert body["status"] == "running"
+    assert body["status"] == 409
+    assert body["chunk_status"] == "running"
     assert _rows(hub) == before == []
 
 
