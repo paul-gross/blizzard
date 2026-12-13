@@ -21,6 +21,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.config_defaults import DEFAULT_DELIVERY_INTERVAL_SECONDS
 from blizzard.hub.delivery.flow_changes import publish_flow_facts
 from blizzard.hub.domain.delivery.flows import RECONCILE_FLOOR, AdmittedTurn, Submission, Turn
 from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IReadFlowLinesCorpus, LineSignature
@@ -283,7 +284,13 @@ class FlowDriver:
     async def _wait(self, shutdown: asyncio.Event, started: float) -> None:
         """Until shutdown, a wake, or the configured interval after ``started``; a wake waits out
         :data:`WAKE_FLOOR_SECONDS` from ``started``."""
-        await _first(shutdown, self._wake, timeout=max(0.0, started + self._tick_interval() - self._timer()))
+        try:
+            interval = await asyncio.to_thread(self._tick_interval)
+            timeout = max(0.0, started + interval - self._timer())
+        except Exception:
+            _log.exception("flow driver interval read failed")
+            timeout = DEFAULT_DELIVERY_INTERVAL_SECONDS
+        await _first(shutdown, self._wake, timeout=timeout)
         if self._wake.is_set() and not shutdown.is_set():
             self._wake.clear()
             with contextlib.suppress(TimeoutError):
