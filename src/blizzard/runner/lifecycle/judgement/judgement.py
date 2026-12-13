@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol
 
 from blizzard.foundation.crash import crashpoint
@@ -100,12 +101,19 @@ def _elicitation_alive(ctx: JudgementContext, elicitation: PendingElicitation) -
     return pid is not None and ctx.process.is_alive(pid, start_time)
 
 
+def verdict_stale_after(ctx: JudgementContext) -> timedelta:
+    """The runner's bound on a judgement elicitation, from its first launch, before it is relaunched or given up."""
+    return timedelta(seconds=ctx.config.judgement_verdict_stale_after_seconds)
+
+
 def elicitation_still_pending(ctx: JudgementContext, elicitation: PendingElicitation) -> bool:
     """Whether `Judgement.collect` would only wait on this elicitation — live and under the bound —
     without paying for a `Judgement` (the envelope fetch and binding read `Judgement.of` performs).
     Stale-and-alive and exited both return ``False``. Reads the same rule `collect` does
     (`PendingElicitation.pending`), so the two never diverge on thresholds."""
-    return elicitation.pending(ctx.clock.now(), alive=_elicitation_alive(ctx, elicitation))
+    return elicitation.pending(
+        ctx.clock.now(), alive=_elicitation_alive(ctx, elicitation), stale_after=verdict_stale_after(ctx)
+    )
 
 
 @domain_model
@@ -274,7 +282,12 @@ class Judgement:
         because usage recording and completion buffering are already idempotent replays
         under a crash, the same guarantee the once-synchronous elicitation always leaned on."""
         lease = self.lease
-        observed = ElicitationExit(elicitation, self.ctx.clock.now(), alive=_elicitation_alive(self.ctx, elicitation))
+        observed = ElicitationExit(
+            elicitation,
+            self.ctx.clock.now(),
+            alive=_elicitation_alive(self.ctx, elicitation),
+            stale_after=verdict_stale_after(self.ctx),
+        )
         owners = self.ctx.harness_sets
         generation = self.ctx.stores.liveness.lease_generation(lease.lease_id)
         worker = WorkerInvocation(lease.lease_id, generation)

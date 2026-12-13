@@ -8,7 +8,7 @@ returns the outcome. `Judgement.collect` only observes and acts on it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from blizzard.foundation.roles import domain_model
@@ -35,11 +35,13 @@ class CollectOutcome(StrEnum):
 @domain_model
 @dataclass(frozen=True)
 class ElicitationExit:
-    """An in-flight elicitation observed at ``at``, its process ``alive`` or exited."""
+    """An in-flight elicitation observed at ``at``, its process ``alive`` or exited, held to the
+    runner's ``stale_after`` bound."""
 
     record: PendingElicitation
     at: datetime
     alive: bool
+    stale_after: timedelta
 
     def decide(
         self,
@@ -55,14 +57,18 @@ class ElicitationExit:
         for a usage limit, then an overload backoff, ahead of the bound; under it, an exit with nothing
         usable relaunches without spending a retry, and a usable one is judged."""
         if self.alive:
-            return CollectOutcome.FAIL_STALE if self.record.stale(self.at) else CollectOutcome.WAIT
+            return (
+                CollectOutcome.FAIL_STALE
+                if self.record.stale(self.at, stale_after=self.stale_after)
+                else CollectOutcome.WAIT
+            )
         if usage_limited is None:
             return CollectOutcome.CLASSIFY
         if usage_limited:
             return CollectOutcome.PARK
         if overload_backing_off:
             return CollectOutcome.BACK_OFF
-        if self.record.stale(self.at):
+        if self.record.stale(self.at, stale_after=self.stale_after):
             return CollectOutcome.FAIL_STALE
         if not output_present:
             return CollectOutcome.RELAUNCH

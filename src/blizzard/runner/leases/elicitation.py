@@ -18,7 +18,6 @@ from blizzard.foundation.instants import as_utc
 from blizzard.foundation.roles import domain_model
 
 __all__ = [
-    "ELICITATION_STALENESS_THRESHOLD",
     "ElicitationNotRecorded",
     "ElicitationState",
     "ElicitationTransition",
@@ -27,11 +26,6 @@ __all__ = [
     "IWriteElicitationRepository",
     "PendingElicitation",
 ]
-
-#: A lost elicitation's relaunch/abandon bound, measured from the FIRST launch for a
-#: `(lease, epoch)` and never reset by a relaunch — short, since a model turn that has
-#: not written a byte in this long is presumed crash-looping, not merely slow.
-ELICITATION_STALENESS_THRESHOLD = timedelta(minutes=15)
 
 
 class ElicitationState(StrEnum):
@@ -120,15 +114,15 @@ class PendingElicitation:
     first_launched_at: datetime
     relaunch_count: int
 
-    def stale(self, at: datetime) -> bool:
-        """Past its bound at ``at`` — measured from the first launch, so a relaunch never
-        buys the attempt more time."""
-        return at - as_utc(self.first_launched_at) > ELICITATION_STALENESS_THRESHOLD
+    def stale(self, at: datetime, *, stale_after: timedelta) -> bool:
+        """Past ``stale_after`` at ``at`` — the runner's relaunch/abandon bound, measured from the
+        first launch, so a relaunch never buys the attempt more time."""
+        return at - as_utc(self.first_launched_at) > stale_after
 
-    def pending(self, at: datetime, *, alive: bool) -> bool:
-        """Still waiting on its process at ``at``: live and under the bound. A live
+    def pending(self, at: datetime, *, alive: bool, stale_after: timedelta) -> bool:
+        """Still waiting on its process at ``at``: live and under ``stale_after``. A live
         process past the bound is a hung one to fail; an exited one is to collect."""
-        return alive and not self.stale(at)
+        return alive and not self.stale(at, stale_after=stale_after)
 
     @property
     def next_attempt(self) -> int:

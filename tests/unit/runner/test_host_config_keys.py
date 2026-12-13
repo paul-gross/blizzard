@@ -87,6 +87,7 @@ def test_every_knob_defaults_when_its_key_is_absent(tmp_path: Path) -> None:
         None,
         DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     )
+    assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (900, 4000)
     assert config.worker_env_passthrough == () and config.worker_path_prepend == ()
     assert config.worker_shell == "/bin/bash"
     assert (config.runner_prompt, config.runner_prompt_file, config.transcripts_root) == ("", "", "")
@@ -149,6 +150,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
             "\n[runner.queue]\nstrict = true\n"
             "\n[runner.cost]\nchunk_cap_usd = 5.0\nrunner_ceiling_usd = 50.0\nwindow_hours = 6.0\n"
             "\n[runner.context]\nwarn_tokens = 300000\nsample_interval_seconds = 15\n"
+            "\n[runner.judgement]\nverdict_stale_after_seconds = 300\ncheck_output_chars = 8000\n"
             '\n[runner.worker]\nenv_passthrough = ["FOO"]\npath_prepend = ["/opt/bin"]\nshell = "/opt/bin/sh"\n'
         ),
     )
@@ -166,6 +168,9 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
     assert config.queue_strict is True
     assert (config.chunk_cap_usd, config.runner_ceiling_usd, config.runner_ceiling_window_hours) == (5.0, 50.0, 6.0)
     assert (config.context_warn_tokens, config.context_sample_interval_seconds) == (300000, 15)
+    assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (300, 8000)
+    assert config.settings_values()["judgement.verdict_stale_after_seconds"] == 300
+    assert config.settings_values()["judgement.check_output_chars"] == 8000
     assert (config.worker_env_passthrough, config.worker_path_prepend) == (("FOO",), ("/opt/bin",))
     assert config.worker_shell == "/opt/bin/sh"
     assert config.worker_env(NO_TRACING).worker({}).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
@@ -193,6 +198,9 @@ def test_a_malformed_host_level_value_refuses_the_file(tmp_path: Path, kwargs: d
     ("runner", "complaint"),
     [
         ("[runner.queue]\nstrict = 1\n", "strict"),
+        ("[runner.judgement]\nverdict_stale_after_seconds = 0\n", "judgement.verdict_stale_after_seconds"),
+        ('[runner.judgement]\ncheck_output_chars = "4k"\n', "judgement.check_output_chars"),
+        ("[runner.judgement]\ncheck_output_chars = -1\n", "judgement.check_output_chars"),
         ('[runner.worker]\npath_prepend = ["relative/bin"]\n', "absolute"),
         ('[runner.worker]\nshell = "bash"\n', "shell must be absolute"),
         ('runner_prompt_file = "nowhere.md"\n[runner.claude_code]\nenabled = "yes"\n', "enabled"),

@@ -149,6 +149,8 @@ class LoopConfig:
     context_warn_tokens: int | None = None
     #: The context sample step's per-lease cadence in seconds; unused while the lane is off.
     context_sample_interval_seconds: int = 60
+    #: How long a judgement elicitation may go, from its first launch, before it is relaunched or given up.
+    judgement_verdict_stale_after_seconds: int = 900
     #: This runner's runtime directory (``RunnerConfig.root``), absolute; empty means
     #: unresolved, and readers compose nothing from it rather than guessing.
     runner_dir: str = ""

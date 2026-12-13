@@ -647,6 +647,36 @@
     },
     {
       "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].judgement",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 4000,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].judgement.check_output_chars",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].judgement.verdict_stale_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
       "deprecated": true,
       "env": null,
       "lifetime": "pass",

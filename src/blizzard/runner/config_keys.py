@@ -35,6 +35,7 @@ from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
     DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_BASE_BRANCH,
+    DEFAULT_CHECK_OUTPUT_CHARS,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_ENV_POOL,
     DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS,
@@ -48,6 +49,7 @@ from blizzard.runner.config import (
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
     DEFAULT_TRANSCRIPTS_SHIP,
+    DEFAULT_VERDICT_STALE_AFTER_SECONDS,
     DEFAULT_WINTER_TIMEOUT_SECONDS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
 )
@@ -289,6 +291,16 @@ _HOST_KEYS = (
         INTEGER,
         default=DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
         lifetime=Lifetime.PASS,
+    ),
+    ConfigKey("runner[].judgement", TABLE),
+    ConfigKey(
+        "runner[].judgement.verdict_stale_after_seconds",
+        INTEGER,
+        default=DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "runner[].judgement.check_output_chars", INTEGER, default=DEFAULT_CHECK_OUTPUT_CHARS, lifetime=Lifetime.PASS
     ),
     *_prefixed("runner[]", (key for kind in HARNESS_SECTION_KINDS for key in kind.keys)),
     *(

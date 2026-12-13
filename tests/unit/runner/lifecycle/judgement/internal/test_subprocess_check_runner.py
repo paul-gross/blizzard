@@ -16,8 +16,18 @@ from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN
 
 
-def _runner(env: AllowlistedEnv | None = None) -> SubprocessCheckRunner:
-    return SubprocessCheckRunner(children=CHILDREN, env=(env or AllowlistedEnv.of(())).tool())
+def _runner(env: AllowlistedEnv | None = None, *, tail_chars: int = 4000) -> SubprocessCheckRunner:
+    return SubprocessCheckRunner(children=CHILDREN, env=(env or AllowlistedEnv.of(())).tool(), tail_chars=tail_chars)
+
+
+def test_the_evidence_keeps_the_configured_number_of_trailing_characters() -> None:
+    outcome = _runner(tail_chars=10).run("printf 'head-'; printf '0123456789'", cwd=".", timeout=30)
+    assert outcome.output_tail == "…(output truncated)…\n0123456789"
+
+
+def test_output_within_the_configured_length_is_kept_whole() -> None:
+    outcome = _runner(tail_chars=10).run("printf '0123456789'", cwd=".", timeout=30)
+    assert outcome.output_tail == "0123456789"
 
 
 def test_a_zero_exit_is_a_pass_and_captures_output() -> None:

@@ -34,6 +34,7 @@ from blizzard.foundation.untyped import as_list, as_table
 from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
     DEFAULT_BASE_BRANCH,
+    DEFAULT_CHECK_OUTPUT_CHARS,
     DEFAULT_ENV_POOL,
     DEFAULT_HOST,
     DEFAULT_HUB_TIMEOUT_SECONDS,
@@ -43,6 +44,7 @@ from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
+    DEFAULT_VERDICT_STALE_AFTER_SECONDS,
     DEFAULT_WINTER_TIMEOUT_SECONDS,
     ENV_ENV_PASSTHROUGH,
     ENV_GATES,
@@ -1367,6 +1369,14 @@ _MAX_LEASE_INTEGER = 2**31 - 1
 _MAX_CHECK_SECONDS = _MAX_LEASE_INTEGER // 1000
 
 
+def _positive_integer(table: ConfigView, key: str, default: int, *, path: str) -> int:
+    """``key`` of ``table`` as a whole number from 1 to :data:`_MAX_LEASE_INTEGER`, or ``default`` when absent."""
+    value = table.get(key, default)
+    if type(value) is not int or not 1 <= value <= _MAX_LEASE_INTEGER:
+        raise ConfigError(f"{path} must be an integer from 1 to {_MAX_LEASE_INTEGER}, got {value!r}")
+    return value
+
+
 def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> RunnerConfig:
     """The tables only a runner owns, parsed onto a :class:`RunnerConfig` the host's keys are projected over."""
     sections = HarnessSections.parse(raw, root=root, path=path)
@@ -1379,6 +1389,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
     throttle = Throttle.of(raw.table("throttle"))
     context = Context.of(raw.table("context"))
     worker = Table.of(raw.table("worker"))
+    judgement = raw.table("judgement")
     defaults = raw.table("node_defaults")
     retries = defaults.get("retries_max", RunnerNodeDefaults.retries_max)
     timeout = defaults.get("checks_timeout_seconds", RunnerNodeDefaults.checks_timeout_seconds)
@@ -1408,6 +1419,15 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         throttle=throttle.settings(ceiling_usd=spend.ceiling_usd, ceiling_window_hours=spend.window_hours),
         context_warn_tokens=context.warn_tokens,
         context_sample_interval_seconds=context.sample_interval_seconds,
+        judgement_verdict_stale_after_seconds=_positive_integer(
+            judgement,
+            "verdict_stale_after_seconds",
+            DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+            path="judgement.verdict_stale_after_seconds",
+        ),
+        judgement_check_output_chars=_positive_integer(
+            judgement, "check_output_chars", DEFAULT_CHECK_OUTPUT_CHARS, path="judgement.check_output_chars"
+        ),
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
         node_defaults=RunnerNodeDefaults(retries, timeout),
@@ -1593,6 +1613,15 @@ def _runner_toml(entry: RunnerEntry) -> str:
             "\n[runner.context]\n"
             f"warn_tokens = {own.context_warn_tokens}\n"
             f"sample_interval_seconds = {own.context_sample_interval_seconds}\n"
+        )
+    if (own.judgement_verdict_stale_after_seconds, own.judgement_check_output_chars) != (
+        DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+        DEFAULT_CHECK_OUTPUT_CHARS,
+    ):
+        text += (
+            "\n[runner.judgement]\n"
+            f"verdict_stale_after_seconds = {own.judgement_verdict_stale_after_seconds}\n"
+            f"check_output_chars = {own.judgement_check_output_chars}\n"
         )
     return text
 
