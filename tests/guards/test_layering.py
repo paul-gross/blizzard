@@ -3618,6 +3618,7 @@ def test_the_layer_walker_holds_the_actions_package_in_its_row(tmp_path: Path, r
 #: Each runner node -> the nodes it may import besides itself (``bzh:domain-package-layers``); the rest are edges.
 _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "config_table": frozenset(),
+    "transactions": frozenset(),
     "settings": frozenset({"host_records"}),
     "node_steps": frozenset(),
     "process": frozenset(),
@@ -3671,6 +3672,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "settings",
             "throttle",
             "tracing",
+            "transactions",
             "transcripts",
             "transfer",
             "usage",

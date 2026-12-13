@@ -34,6 +34,7 @@ from blizzard.runner.store.internal.host_infrastructure import open_engine, stat
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
 from blizzard.runner.store.internal.host_lane_store import HostLaneStore
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
@@ -101,6 +102,7 @@ def assemble_host_stores(
     workspace_prompt: WorkspacePromptStore,
     graph_artifacts: GraphArtifactStore,
     jti_cache: JtiCacheRepository,
+    locks: HostLockStore,
     daemon_liveness: DaemonLivenessStore,
     external_usage: ExternalUsageStore,
     host_lane: HostLaneStore,
@@ -120,6 +122,7 @@ def assemble_host_stores(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
         jti_cache=jti_cache,
+        locks=locks,
         daemon_liveness=daemon_liveness,
         external_usage=external_usage,
         host_lane=host_lane,
@@ -142,6 +145,7 @@ def host_stores(connections: RunnerStoreConnections, clock: IClock) -> HostStore
         workspace_prompt=WorkspacePromptStore(connections),
         graph_artifacts=GraphArtifactStore(connections),
         jti_cache=JtiCacheRepository(connections, clock),
+        locks=HostLockStore(),
         daemon_liveness=DaemonLivenessStore(connections),
         external_usage=ExternalUsageStore(connections),
         host_lane=HostLaneStore(connections),
@@ -176,6 +180,7 @@ class HostStoreRefs:
     workspace_prompt: Ref[WorkspacePromptStore]
     graph_artifacts: Ref[GraphArtifactStore]
     jti_cache: Ref[JtiCacheRepository]
+    locks: Ref[HostLockStore]
     daemon_liveness: Ref[DaemonLivenessStore]
     external_usage: Ref[ExternalUsageStore]
     host_lane: Ref[HostLaneStore]
@@ -205,6 +210,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     workspace_prompt = registry.service(WorkspacePromptStore, lifetime=Lifetime.PROCESS)
     graph_artifacts = registry.service(GraphArtifactStore, lifetime=Lifetime.PROCESS)
     jti_cache = registry.service(JtiCacheRepository, lifetime=Lifetime.PROCESS)
+    locks = registry.service(HostLockStore, lifetime=Lifetime.PROCESS)
     daemon_liveness = registry.service(DaemonLivenessStore, lifetime=Lifetime.PROCESS)
     external_usage = registry.service(ExternalUsageStore, lifetime=Lifetime.PROCESS)
     host_lane = registry.service(HostLaneStore, lifetime=Lifetime.PROCESS)
@@ -223,6 +229,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
         jti_cache=jti_cache,
+        locks=locks,
         daemon_liveness=daemon_liveness,
         external_usage=external_usage,
         host_lane=host_lane,

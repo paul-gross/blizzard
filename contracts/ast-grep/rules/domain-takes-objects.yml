@@ -31,6 +31,7 @@ files:
   - src/blizzard/runner/subscriptions/**
   - src/blizzard/runner/throttle/**
   - src/blizzard/runner/tracing/**
+  - src/blizzard/runner/transactions.py
   - src/blizzard/runner/transcripts/**
   - src/blizzard/runner/transfer/**
   - src/blizzard/runner/usage/**
