@@ -20,7 +20,7 @@ This applies to hub nodes.
 
 ## `retries.max`
 
-Default: 2 retries. Increasing it permits more retries of a failed runner attempt; decreasing it exhausts the budget
+Default: 2 retries. Increasing it permits more retries when a runner node fails; decreasing it exhausts the budget
 sooner.
 
 ## `checks_timeout`

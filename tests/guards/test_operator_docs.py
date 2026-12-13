@@ -458,13 +458,20 @@ def _declarations() -> tuple[dict[tuple[str, str], tuple[object, str]], dict[str
                 declared[owner, key.path] = (default, _level(registry.name, key.path))
     for cls in _RECORD_TYPES:
         name = cls.__name__
+        omitted_node = NodeDoc.of("omitted", {}) if cls is NodeDoc else None
         classified[name] = set()
         for item in fields(cls):
             if item.name in _NOT_KNOBS[name]:
                 classified[name].add(item.name)
             elif item.name in _KNOBS[name]:
                 authored = _NODE_NAMES.get(item.name, item.name) if cls is NodeDoc else item.name
-                default = item.default if item.default is not MISSING else None
+                default = (
+                    getattr(omitted_node, item.name)
+                    if omitted_node is not None
+                    else item.default
+                    if item.default is not MISSING
+                    else None
+                )
                 level = {
                     "RepositoryFields": "repository",
                     "ForgeFields": "forge",
@@ -602,6 +609,16 @@ def test_settings_inventory_matches_live_declarations() -> None:
     declared, _ = _declarations()
     offenders = inventory_offenders(_DEPLOYMENT / "settings-resolution.md", declared, UNDOCUMENTED, _unclassified())
     assert not offenders, "\n".join(offenders)
+
+
+def test_inventory_reports_changed_omitted_node_retry_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    def changed_retry_default(raw: object) -> tuple[int | None, str | None]:
+        return (7, None)
+
+    monkeypatch.setattr(NodeDoc, "_retries", staticmethod(changed_retry_default))
+    declared, _ = _declarations()
+    offenders = inventory_offenders(_DEPLOYMENT / "settings-resolution.md", declared, UNDOCUMENTED, _unclassified())
+    assert "wrong default ('NodeDoc', 'retries.max'): `null`, expected 7" in offenders
 
 
 def test_settings_reference_has_resolution_cases_pair_and_backlinks() -> None:
