@@ -62,7 +62,7 @@ describe('ForgesPage create', () => {
   it('shows five fields with markers on slug, kind, and API base', async () => {
     const { click, q } = await render();
     await click('admin-forges-new');
-    for (const key of ['slug', 'name', 'kind', 'apiBase', 'webBase']) expect(q(`admin-forges-create-field-${key}`)).not.toBeNull();
+    for (const key of ['slug', 'name', 'kind', 'apiBase', 'webBase', 'watchingReservePct', 'sweepingReservePct']) expect(q(`admin-forges-create-field-${key}`)).not.toBeNull();
     expect(required()).toBe(3);
   });
 
@@ -83,6 +83,7 @@ describe('ForgesPage create', () => {
     await click('kit-form-save');
     expect(stub.forRoute('/api/forges', 'POST')[0].body).toEqual({
       slug: 'ghe', kind: 'github', api_base: 'https://ghe.example.test/api/v3',
+      rate_reserve_watching_pct: null, rate_reserve_sweeping_pct: null,
     });
     expect(router.url).toBe('/setup/forges/ghe');
     expect(q('admin-forges-create-dialog')).toBeNull();
