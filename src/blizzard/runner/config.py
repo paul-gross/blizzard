@@ -620,6 +620,12 @@ class Transcripts:
         return value
 
 
+def _positive_session_seconds(seconds: int) -> int:
+    if seconds <= 0:
+        raise ValueError(f"auth.session_seconds must be a positive integer, got {seconds}")
+    return seconds
+
+
 @domain_model
 @dataclass(frozen=True)
 class Auth:
@@ -646,10 +652,7 @@ class Auth:
     @property
     def session_seconds(self) -> int:
         """Seconds a runner-page sign-in lasts; a positive whole number."""
-        seconds = self.table.count("session_seconds", DEFAULT_AUTH_SESSION_SECONDS)
-        if seconds <= 0:
-            raise ValueError(f"auth.session_seconds must be a positive integer, got {seconds}")
-        return seconds
+        return _positive_session_seconds(self.table.count("session_seconds", DEFAULT_AUTH_SESSION_SECONDS))
 
 
 @domain_model
