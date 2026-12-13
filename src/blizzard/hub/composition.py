@@ -26,6 +26,7 @@ from blizzard.hub.settings.footing import HubSettingsFooting
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.settings.reader import HubSettingsReader
 from blizzard.hub.settings.service import HubSettingsAuthoring
+from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
 from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore
 from blizzard.hub.store.tenant_guard import install_tenant_guard
@@ -97,6 +98,7 @@ def build_flow_driver(process: HubProcess) -> FlowDriver:
     def publisher_of(tenant: TenantId) -> IFlowChangePublisher:
         return tenants.resolve(StoreScope(tenant), IFlowChangePublisher)
 
+    config = resolver.get(HubConfigSource)
     driver = FlowDriver(
         FlowLineStores(
             corpus=resolver.get(IReadFlowLinesCorpus),
@@ -107,6 +109,7 @@ def build_flow_driver(process: HubProcess) -> FlowDriver:
             publishers=publisher_of,
         ),
         resolver.get(IClock),
+        tick=lambda: config.current().delivery_tick_seconds,
     )
     resolver.get(StepWake).bind(driver)
     return driver

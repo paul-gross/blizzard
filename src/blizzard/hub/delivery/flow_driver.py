@@ -1,6 +1,7 @@
 """The flow driver — the one hub lane that is not a ``Sweep``, taking every hub step as a turn on its flows. Its
-timed coroutine steps :meth:`FlowDriver.tick` through ``asyncio.to_thread`` every two seconds beside the sweeps, gating
-each tenant's reconcile on one hub-wide probe and a floor (``bzh:probe-gated-pass``) and catching each tenant on its own
+timed coroutine steps :meth:`FlowDriver.tick` through ``asyncio.to_thread`` on its configured interval beside the
+sweeps, gating each tenant's reconcile on one hub-wide probe and a floor (``bzh:probe-gated-pass``) and catching
+each tenant on its own
 (``bzh:pass-isolates-tenants``), then runs each turn the tick started as a task of its own. It serves one hub process,
 and only ``build_hosted_app`` builds it, so no CLI or test build over a live hub's store takes that hub's turns."""
 
@@ -26,8 +27,6 @@ from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IRead
 from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
 from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
-#: How often the driver ticks when nothing wakes it.
-TICK_SECONDS = 2.0
 #: The least time between two ticks, however often the driver is woken.
 WAKE_FLOOR_SECONDS = 1.0
 
@@ -107,9 +106,17 @@ class FlowDriver:
     a task is running, touched only on the hub's loop and handed to a tick as a snapshot. Boot starts every floor at
     zero."""
 
-    def __init__(self, stores: FlowLineStores, clock: IClock, *, timer: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        stores: FlowLineStores,
+        clock: IClock,
+        *,
+        tick: Callable[[], float],
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._stores = stores
         self._clock = clock
+        self._tick_interval = tick
         self._timer = timer
         self._floors: dict[TenantId, int] = {}
         self._converged: dict[TenantId, tuple[LineSignature, datetime]] = {}
@@ -220,7 +227,7 @@ class FlowDriver:
         return result
 
     async def run(self, shutdown: asyncio.Event) -> None:
-        """Tick every :data:`TICK_SECONDS`, or sooner when woken, until ``shutdown``, starting a task per turn each
+        """Tick at the configured interval, or sooner when woken, until ``shutdown``, starting a task per turn each
         tick takes. A tick that raises is logged and skipped. On shutdown every turn's task is cancelled and awaited,
         writing nothing: the next boot ends those turns."""
         self._loop = asyncio.get_running_loop()
@@ -274,9 +281,9 @@ class FlowDriver:
             self.wake()
 
     async def _wait(self, shutdown: asyncio.Event, started: float) -> None:
-        """Until shutdown, a wake, or :data:`TICK_SECONDS` after ``started``; a wake waits out
+        """Until shutdown, a wake, or the configured interval after ``started``; a wake waits out
         :data:`WAKE_FLOOR_SECONDS` from ``started``."""
-        await _first(shutdown, self._wake, timeout=max(0.0, started + TICK_SECONDS - self._timer()))
+        await _first(shutdown, self._wake, timeout=max(0.0, started + self._tick_interval() - self._timer()))
         if self._wake.is_set() and not shutdown.is_set():
             self._wake.clear()
             with contextlib.suppress(TimeoutError):

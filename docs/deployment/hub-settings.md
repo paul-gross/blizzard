@@ -117,3 +117,9 @@ higher floor spends less of the forge budget on parked changes; a lower one land
 Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized
 records. The hub cap must be at least the [runner cap](./runner-settings.md#transcriptsrecord_max_bytes), so it accepts
 every record the runner sends.
+
+## `delivery_tick_seconds`
+
+Default: 2.0 seconds. This positive number sets the delivery driver’s idle interval. A shorter interval checks for work
+sooner at greater resource cost; a longer one reduces idle work but can delay delivery. A change applies at the next
+wait, not to a wait already underway. Wakes can shorten the wait, subject to the one-second wake floor.
