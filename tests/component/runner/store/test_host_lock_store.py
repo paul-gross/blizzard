@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 
 from blizzard.foundation.host_record_kind import RecordKind
@@ -49,6 +50,41 @@ def test_two_units_reuse_one_lock_row(tmp_path: Path) -> None:
                 assert conn.execute(sa.text("SELECT namespace, key FROM store_locks")).all() == [("runner", "r")]
     finally:
         store.engine.dispose()
+
+
+def test_losing_first_insert_preserves_the_outer_unit(runner_host: RunnerHost, store_backend: Backend) -> None:
+    engine = create_engine_from_url(runner_host().db_url)
+    locks = HostLockStore()
+    try:
+        with engine.begin() as conn:
+            if store_backend is Backend.SQLITE:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
+            locks.lock_keys(conn, [runner_lock("before")])
+
+            # Put the winner between the absence check and the savepoint. SQLite
+            # serializes writers, so stage the same conflict in the outer unit.
+            winner_inserted = False
+
+            def win_race(connection: sa.Connection, name: str | None) -> None:
+                nonlocal winner_inserted
+                insert = sa.text("INSERT INTO store_locks (namespace, key) VALUES ('runner', 'r')")
+                if store_backend is Backend.SQLITE:
+                    connection.execute(insert)
+                else:
+                    with engine.begin() as winner:
+                        winner.execute(insert)
+                winner_inserted = True
+
+            event.listen(conn, "savepoint", win_race, once=True)
+            locks.lock_keys(conn, [runner_lock("r")])
+            assert winner_inserted
+        with engine.connect() as reader:
+            assert reader.execute(sa.text("SELECT key FROM store_locks ORDER BY key")).scalars().all() == [
+                "before",
+                "r",
+            ]
+    finally:
+        engine.dispose()
 
 
 def test_existing_row_excludes_another_unit_until_commit(runner_host: RunnerHost, store_backend: Backend) -> None:
