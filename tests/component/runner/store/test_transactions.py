@@ -15,8 +15,10 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.unit_errors import GraduationError, TransactionMisuse
 from blizzard.runner.store import schema as s
+from blizzard.runner.store.errors import RunnerStoreError
 from blizzard.runner.store.internal import transactions as tx
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
@@ -282,12 +284,13 @@ def test_an_offline_unit_covers_everything_and_locks_nothing(host: _Host) -> Non
     files = runner_store_files(SystemClock()).for_runner("rn_a")
     with files.offline_units(host.url) as offline:
         repository = _Participant(offline.connections)
+        offline_engine = offline.connections._engine  # pyright: ignore[reportPrivateUsage]  # no public accessor
         with offline.units.begin() as unit:
             assert unit.locked
+            with _refused(offline_engine, GraduationError):
+                unit.lock_set(keys=[host_settings_lock()])
             repository.record_under_key("offline", key=host_settings_lock(), transaction=unit)
             repository.record_under_lease(1, lease="lease_a1", transaction=unit)
-            with pytest.raises(GraduationError):
-                unit.lock_set(keys=[host_settings_lock()])
             with pytest.raises(TransactionMisuse):
                 tx.connection_for(host.a, unit)
         with offline.units.read() as read:
@@ -297,6 +300,18 @@ def test_an_offline_unit_covers_everything_and_locks_nothing(host: _Host) -> Non
     rows = host.rows()
     assert rows["store_locks"] == []
     assert len(rows["outbound_buffer"]) == 1
+
+
+@pytest.mark.parametrize("write", [False, True])
+def test_an_operation_that_cannot_open_its_connection_names_itself(tmp_path: Path, write: bool) -> None:
+    engine = create_engine_from_url(f"sqlite:///{tmp_path}")
+    store = RunnerStoreConnections(engine, runner_store_errors())
+    with (
+        pytest.raises(RunnerStoreError, match="runner store record_entry failed"),
+        tx.connection_in(store, None, "record_entry", write=write),
+    ):
+        pass
+    engine.dispose()
 
 
 def test_a_read_unit_is_refused_for_a_write(host: _Host) -> None:

@@ -64,11 +64,8 @@ class RunnerReadTransaction(Protocol):
 
 
 class RunnerTransaction(RunnerReadTransaction, Protocol):
-    """An open write unit, opaque to the domain.
-
-    A unit declares its locks once, before any statement, and receives a :class:`LockedRunnerTransaction`. A second
-    declaration, or one after a statement, raises ``GraduationError``; a token used after its unit closes raises
-    ``TransactionMisuse``."""
+    """An open write unit, opaque to the domain: it declares its locks once, before any statement, or raises
+    ``GraduationError``; a token used after its unit closes raises ``TransactionMisuse``."""
 
     def lock_set(self, *, keys: Sequence[RunnerLockKey] = (), leases: Sequence[str] = ()) -> LockedRunnerTransaction:
         """Declare the unit's locks, taken in order: ``keys`` by rank then key, then ``leases`` sorted."""
