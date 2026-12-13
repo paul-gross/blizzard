@@ -35,6 +35,7 @@ from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService
+from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.recovery_admission import recovery_admissible
@@ -259,6 +260,17 @@ def test_stale_takeover_scope_cannot_open_after_requeue(tmp_path: Path) -> None:
     record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     with pytest.raises(ChunkNotTakeable):
         _two_workspace_service(store).open(stale, force=False)
+
+
+def test_takeover_refuses_a_shell_quarantined_chunk_and_records_nothing(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_closure(
+        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason=SHELL_QUARANTINED, closed_at=_NOW
+    )
+    with pytest.raises(ChunkNotTakeable, match="quarantined"):
+        _two_workspace_service(store).open(_open_scope(store), force=False)
+    assert store.open_takeover_for_chunk("ch_1") is None
 
 
 def test_takeover_refuses_pending_lease_less_release(tmp_path: Path) -> None:

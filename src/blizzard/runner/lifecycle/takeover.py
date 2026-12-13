@@ -29,7 +29,7 @@ from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerPream
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import IHarnessLifecycleRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
-from blizzard.runner.leases.chunk_hold import ITakeoverUnit, IWriteChunkHoldUnits
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import resume_workdir
 from blizzard.runner.leases.lease_auth import LeaseToken
@@ -433,6 +433,15 @@ def refuse_open_takeover(chunk_id: str, open_takeover: OpenTakeover | None) -> N
         )
 
 
+def refuse_held_takeover(chunk_id: str, facts: ChunkHoldFacts) -> None:
+    """Raise :class:`ChunkNotTakeable` while the chunk's binding recovery or release is pending, or a shell cleanup of
+    it is unproven."""
+    if facts.recovery_pending:
+        raise ChunkNotTakeable(f"chunk {chunk_id} has a binding recovery pending")
+    if facts.shell_quarantined:
+        raise ChunkNotTakeable(f"chunk {chunk_id} is quarantined: a shell cleanup of it is unproven")
+
+
 def admit_takeover(scope: TakeoverOpenScope, *, force: bool) -> TakeoverAdmission:
     """Admit a takeover over ``scope.chunk_id``, or raise the refusal.
 
@@ -642,9 +651,7 @@ class TakeoverService:
         # serialize here and the later one is refused.
         with self._takeover.locked_takeover() as unit:
             refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, unit=unit))
-            facts = self._takeover.hold_facts(chunk_id, unit=unit)
-            if facts.recovery_pending or facts.shell_quarantined:
-                raise ChunkNotTakeable(f"chunk {chunk_id} has a binding recovery pending")
+            refuse_held_takeover(chunk_id, self._takeover.hold_facts(chunk_id, unit=unit))
             if not self._takeover.takeover_scope_current(scope, unit=unit):
                 raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
             seq = self._takeover.record_takeover(

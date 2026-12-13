@@ -14,6 +14,7 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerHandle
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.model import TakeoverHolds
 from blizzard.runner.lifecycle.takeover import (
@@ -33,6 +34,7 @@ from blizzard.runner.lifecycle.takeover import (
     TakeoverVerb,
     admit_takeover,
     bounded_takeover_env,
+    refuse_held_takeover,
     resolve_resume_command,
     takeover_closing,
 )
@@ -104,6 +106,36 @@ def _scope(**overrides: Unpack[_ScopeFields]) -> TakeoverOpenScope:
 
 def _admit(scope: TakeoverOpenScope, *, force: bool = False, parked: bool = False, pending: bool = False):
     return admit_takeover(replace(scope, active_parked=parked, submission_pending=pending), force=force)
+
+
+_UNHELD = ChunkHoldFacts(
+    takeover_open=False,
+    recovery_pending=False,
+    active_lease=None,
+    requeue_pending=False,
+    escalation_lease_ids=frozenset(),
+    binding_held=True,
+    ask_unparked=False,
+    shell_quarantined=False,
+)
+
+
+@pytest.mark.parametrize(
+    ("facts", "reason"),
+    [
+        (replace(_UNHELD, recovery_pending=True), "binding recovery pending"),
+        (replace(_UNHELD, shell_quarantined=True), "quarantined"),
+        (replace(_UNHELD, recovery_pending=True, shell_quarantined=True), "binding recovery pending"),
+    ],
+    ids=["recovery", "quarantine", "both"],
+)
+def test_refuse_held_takeover_names_the_hold(facts: ChunkHoldFacts, reason: str) -> None:
+    with pytest.raises(ChunkNotTakeable, match=reason):
+        refuse_held_takeover("ch_1", facts)
+
+
+def test_refuse_held_takeover_passes_an_unheld_chunk() -> None:
+    refuse_held_takeover("ch_1", _UNHELD)
 
 
 def test_admit_takeover_refusals() -> None:
