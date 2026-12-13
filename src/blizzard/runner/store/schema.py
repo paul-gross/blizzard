@@ -1397,7 +1397,7 @@ host_subscriptions = Table(
     Column("slug", String, primary_key=True),  # immutable
     Column("provider", String, nullable=False),  # immutable
     Column("revision", Integer, nullable=False),  # 1 at the create or seed; +1 per committed write
-    Column("settings", Text, nullable=False),  # JSON: name, credentials_path, usage_api_base, sample_interval_seconds
+    Column("settings", Text, nullable=False),  # JSON: every [[subscription]] key but slug and provider
     Column("created_at", UtcDateTime, nullable=False),
     info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
 )

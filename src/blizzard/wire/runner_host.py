@@ -236,6 +236,8 @@ class _HostSubscriptionSettings(_HostRecordFields):
     credentials_path: str | None = None
     sample_interval_seconds: int | None = None
     usage_api_base: str | None = None
+    unconfirmed_grace_seconds: int | None = None
+    assumed_reset_seconds: int | None = None
 
 
 class HostSubscriptionPatchRequest(_HostSubscriptionSettings):

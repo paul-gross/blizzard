@@ -1041,7 +1041,16 @@ def _limited_ctx(
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     subscriptions = (
-        (ResolvedSubscription(slug=subscription, name="Anthropic", provider="anthropic", sample_interval_seconds=60),)
+        (
+            ResolvedSubscription(
+                slug=subscription,
+                name="Anthropic",
+                provider="anthropic",
+                sample_interval_seconds=60,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
+        )
         if subscription is not None
         else ()
     )

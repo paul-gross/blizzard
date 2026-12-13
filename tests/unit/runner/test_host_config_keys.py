@@ -415,6 +415,30 @@ def test_a_malformed_usage_api_base_is_refused_without_echoing_the_value(tmp_pat
     assert base.strip('"') not in errors.replace("http(s)", "")
 
 
+_PLAN = '[[subscription]]\nslug = "anthropic"\nname = "Anthropic"\nprovider = "anthropic"\n'
+
+
+def test_declared_floor_durations_round_trip_and_default_when_absent(tmp_path: Path) -> None:
+    top = _PLAN + "unconfirmed_grace_seconds = 90\nassumed_reset_seconds = 0\n"
+    config = _config(tmp_path, top=top, runner='subscription = "anthropic"\n')
+
+    (chosen,) = config.resolved_subscriptions()
+    assert (chosen.unconfirmed_grace_seconds, chosen.assumed_reset_seconds) == (90, 0)
+    assert _round_tripped(tmp_path) == replace(config, autonomy_source="")
+    (absent,) = _config(tmp_path, top=_PLAN, runner='subscription = "anthropic"\n').resolved_subscriptions()
+    assert (absent.unconfirmed_grace_seconds, absent.assumed_reset_seconds) == (3600, 1800)
+
+
+@pytest.mark.parametrize("key", ["unconfirmed_grace_seconds", "assumed_reset_seconds"])
+@pytest.mark.parametrize("value", ["-1", "1.5", "true", '"60"', "100000000000000"])
+def test_a_floor_duration_outside_its_range_is_refused(tmp_path: Path, key: str, value: str) -> None:
+    write_minimal_host(tmp_path, top=f"{_PLAN}{key} = {value}\n", runner='subscription = "anthropic"\n')
+    with pytest.raises(HostConfigError) as raised:
+        load_host_config(tmp_path)
+
+    assert f"{key} must be a whole number" in str(raised.value)
+
+
 def test_a_worker_shell_that_is_missing_or_not_executable_is_refused(tmp_path: Path) -> None:
     plain = tmp_path / "plain"
     plain.write_text("#!/bin/sh\n")

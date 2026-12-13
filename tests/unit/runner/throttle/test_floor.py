@@ -11,10 +11,9 @@ import pytest
 
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
 from blizzard.runner.throttle.floor import (
-    FLOOR_NO_RESET_FALLBACK,
-    FLOOR_UNCONFIRMED_GRACE,
     FloorAnswer,
     FloorHold,
+    FloorTiming,
     HoldKind,
     RunnerFloorClearRefused,
     floor_answer,
@@ -27,6 +26,8 @@ _SLUG = "anthropic"
 _MARKED = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _RESET = _MARKED + timedelta(hours=2)
 _FIVE_HOURS = 5 * 3600
+_GRACE = FloorTiming().unconfirmed_grace
+_ASSUMED = FloorTiming().assumed_reset
 
 
 def _mark(
@@ -69,9 +70,17 @@ def _floor(
     clear_sample: ExternalUsageSampleSummary | None = None,
     sampled: bool = True,
     slug: str | None = _SLUG,
+    timing: FloorTiming | None = None,
 ) -> FloorAnswer:
     return floor_answer(
-        slug=slug, sampled=sampled, mark=mark, sample=sample, clear=clear, clear_sample=clear_sample, now=now
+        slug=slug,
+        sampled=sampled,
+        mark=mark,
+        sample=sample,
+        clear=clear,
+        clear_sample=clear_sample,
+        now=now,
+        timing=timing or FloorTiming(),
     )
 
 
@@ -187,14 +196,14 @@ def test_one_window_still_in_a_passed_period_withholds_the_evidence() -> None:
 def test_the_grace_clears_a_hold_an_hour_past_its_reset_when_no_evidence_comes(
     sample: ExternalUsageSampleSummary | None,
 ) -> None:
-    assert not _floor(now=_RESET + FLOOR_UNCONFIRMED_GRACE - timedelta(seconds=1), mark=_mark(), sample=sample).admits
-    assert _floor(now=_RESET + FLOOR_UNCONFIRMED_GRACE, mark=_mark(), sample=sample).admits
+    assert not _floor(now=_RESET + _GRACE - timedelta(seconds=1), mark=_mark(), sample=sample).admits
+    assert _floor(now=_RESET + _GRACE, mark=_mark(), sample=sample).admits
 
 
 def test_a_new_period_at_100_percent_holds_past_the_hour() -> None:
     next_reset = _RESET + timedelta(hours=5)
     shut = _sample(_RESET + timedelta(minutes=2), _window(100.0, next_reset))
-    answer = _floor(now=_RESET + FLOOR_UNCONFIRMED_GRACE + timedelta(minutes=5), mark=_mark(), sample=shut)
+    answer = _floor(now=_RESET + _GRACE + timedelta(minutes=5), mark=_mark(), sample=shut)
 
     assert not answer.admits
     assert answer.hold is not None
@@ -206,19 +215,19 @@ def test_a_new_period_at_100_percent_holds_past_the_hour() -> None:
 
 def test_a_mark_naming_no_reset_with_no_sample_falls_back_and_opens_on_the_clock() -> None:
     mark = _mark(resets_at=None, window=None, window_resets_at=None)
-    held = _floor(now=_MARKED + FLOOR_NO_RESET_FALLBACK - timedelta(seconds=1), mark=mark)
+    held = _floor(now=_MARKED + _ASSUMED - timedelta(seconds=1), mark=mark)
 
     assert not held.admits
     assert held.hold is not None
-    assert held.hold.expected_reset == _MARKED + FLOOR_NO_RESET_FALLBACK
+    assert held.hold.expected_reset == _MARKED + _ASSUMED
     assert not held.hold.awaits_sample
-    assert _floor(now=_MARKED + FLOOR_NO_RESET_FALLBACK, mark=mark).admits
+    assert _floor(now=_MARKED + _ASSUMED, mark=mark).admits
 
 
 def test_a_mark_naming_no_reset_takes_an_exhausted_windows_reset_from_a_later_sample() -> None:
     mark = _mark(resets_at=None, window=None, window_resets_at=None)
     shut = _sample(_MARKED + timedelta(minutes=1), _window(100.0, _RESET))
-    answer = _floor(now=_MARKED + FLOOR_NO_RESET_FALLBACK + timedelta(minutes=1), mark=mark, sample=shut)
+    answer = _floor(now=_MARKED + _ASSUMED + timedelta(minutes=1), mark=mark, sample=shut)
 
     assert not answer.admits
     assert answer.hold is not None
@@ -230,7 +239,23 @@ def test_a_mark_naming_no_reset_whose_later_sample_shows_none_exhausted_falls_ba
     open_sample = _sample(_MARKED + timedelta(minutes=1), _window(60.0, _RESET))
 
     assert not _floor(now=_MARKED + timedelta(minutes=29), mark=mark, sample=open_sample).admits
-    assert _floor(now=_MARKED + FLOOR_NO_RESET_FALLBACK, mark=mark, sample=open_sample).admits
+    assert _floor(now=_MARKED + _ASSUMED, mark=mark, sample=open_sample).admits
+
+
+def test_a_configured_grace_and_assumed_reset_move_when_holds_open() -> None:
+    timing = FloorTiming(unconfirmed_grace=timedelta(minutes=5), assumed_reset=timedelta(minutes=2))
+    unnamed = _mark(resets_at=None, window=None, window_resets_at=None)
+    held = _floor(now=_MARKED, mark=unnamed, timing=timing)
+    assert held.hold is not None
+    assert held.hold.expected_reset == _MARKED + timedelta(minutes=2)
+    assert _floor(now=_MARKED + timedelta(minutes=2), mark=unnamed, timing=timing).admits
+
+    shut = _sample(_MARKED, _window(100.0, _RESET))
+    for mark in (_mark(), None):
+        within = _floor(now=_RESET + timedelta(minutes=4), mark=mark, sample=shut, timing=timing)
+        assert within.hold is not None
+        assert within.hold.grace_opens_at == _RESET + timedelta(minutes=5)
+        assert _floor(now=_RESET + timedelta(minutes=5), mark=mark, sample=shut, timing=timing).admits
 
 
 # --- an exhausted window ---------------------------------------------------------------------------------------------
@@ -250,8 +275,8 @@ def test_an_exhausted_window_past_its_reset_awaits_a_sample_within_the_grace() -
     shut = _sample(_MARKED, _window(100.0, _RESET))
 
     assert not _floor(now=_RESET + timedelta(minutes=30), sample=shut).admits
-    assert not _floor(now=_RESET + FLOOR_UNCONFIRMED_GRACE - timedelta(microseconds=1), sample=shut).admits
-    assert _floor(now=_RESET + FLOOR_UNCONFIRMED_GRACE, sample=shut).admits
+    assert not _floor(now=_RESET + _GRACE - timedelta(microseconds=1), sample=shut).admits
+    assert _floor(now=_RESET + _GRACE, sample=shut).admits
 
 
 def test_a_window_under_100_percent_holds_nothing() -> None:

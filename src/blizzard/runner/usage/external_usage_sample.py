@@ -57,6 +57,9 @@ class SampledSubscription:
     name: str
     sample_interval_seconds: int
     sampler: ISubscriptionSampler | None
+    #: The durations its floor runs on, which decide when an early sample is due.
+    unconfirmed_grace_seconds: int
+    assumed_reset_seconds: int
 
 
 class IExternalUsageAttemptSink(Protocol):

@@ -69,7 +69,14 @@ def _ctx(throttle: ThrottleSettings | None) -> LoopContext:
             throttle=throttle,
         ),
         subscriptions=(
-            ResolvedSubscription(slug=_SLUG, name="Team", provider=PROVIDER_ANTHROPIC, sample_interval_seconds=300),
+            ResolvedSubscription(
+                slug=_SLUG,
+                name="Team",
+                provider=PROVIDER_ANTHROPIC,
+                sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
         ),
     )
 

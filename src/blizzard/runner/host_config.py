@@ -1534,6 +1534,8 @@ def _subscription_toml(subscription: SubscriptionDeclaration) -> str:
         f"name = {json.dumps(subscription.name)}\n"
         f"provider = {json.dumps(subscription.provider)}\n"
         f"sample_interval_seconds = {subscription.sample_interval_seconds}\n"
+        f"unconfirmed_grace_seconds = {subscription.unconfirmed_grace_seconds}\n"
+        f"assumed_reset_seconds = {subscription.assumed_reset_seconds}\n"
         + (
             f"credentials_path = {json.dumps(subscription.credentials_path)}\n"
             if subscription.credentials_path is not None

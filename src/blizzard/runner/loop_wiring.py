@@ -189,6 +189,8 @@ class LoopContextFactory:
                 name=declaration.name,
                 provider=declaration.provider,
                 sample_interval_seconds=declaration.sample_interval_seconds,
+                unconfirmed_grace_seconds=declaration.unconfirmed_grace_seconds,
+                assumed_reset_seconds=declaration.assumed_reset_seconds,
             )
             for declaration in config.resolved_subscriptions()
         )

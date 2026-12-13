@@ -37,6 +37,7 @@ from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.stores import IRunnerAudit
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
+from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
@@ -157,6 +158,8 @@ def sampled_subscription(declaration: SubscriptionDeclaration, bindings: ISubscr
         name=declaration.name,
         sample_interval_seconds=declaration.sample_interval_seconds,
         sampler=bindings.sampler(declaration),
+        unconfirmed_grace_seconds=declaration.unconfirmed_grace_seconds,
+        assumed_reset_seconds=declaration.assumed_reset_seconds,
     )
 
 
@@ -205,7 +208,9 @@ def sample_pass(
     return ExternalUsageSamplePass(
         subscriptions=sampled,
         attempts=attempts,
-        early=FloorResampleTriggers(usage_limits, attempts),
+        early=FloorResampleTriggers(
+            usage_limits, attempts, {subscription.slug: FloorTiming.of(subscription) for subscription in sampled}
+        ),
         sink=ExternalUsageAttemptLane(
             host_lane, runners, attempts=runner_attempts, events=runner_events, registration=registration
         ),

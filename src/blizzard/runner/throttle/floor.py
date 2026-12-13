@@ -9,28 +9,55 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
+from blizzard.runner.throttle.settings import DEFAULT_ASSUMED_RESET_SECONDS, DEFAULT_UNCONFIRMED_GRACE_SECONDS
 from blizzard.runner.throttle.usage_limits import FloorClear, UsageLimitMark
 from blizzard.runner.usage.repository import ExternalUsageSampleSummary
 
 __all__ = [
-    "FLOOR_NO_RESET_FALLBACK",
-    "FLOOR_UNCONFIRMED_GRACE",
     "FloorAnswer",
     "FloorHold",
+    "FloorTiming",
     "HoldKind",
+    "IFloorTimed",
     "RunnerFloorClearRefused",
     "floor_answer",
     "refuse_runner_floor_clear",
 ]
 
-#: How long past its expected reset a hold waits for a sample that is evidence either way before it clears on the clock.
-FLOOR_UNCONFIRMED_GRACE = timedelta(hours=1)
 
-#: A mark naming no reset, with no sample since it placing one, expects its reset this long after it was marked.
-FLOOR_NO_RESET_FALLBACK = timedelta(minutes=30)
+class IFloorTimed(Protocol):
+    """A subscription's two floor durations, in seconds."""
+
+    @property
+    def unconfirmed_grace_seconds(self) -> int: ...
+    @property
+    def assumed_reset_seconds(self) -> int: ...
+
+
+@domain_model
+@dataclass(frozen=True)
+class FloorTiming:
+    """The durations one floor runs on. The defaults are a floor's that names no subscription."""
+
+    #: How long past its expected reset a hold waits for a sample that is evidence either way before it clears on the
+    #: clock.
+    unconfirmed_grace: timedelta = timedelta(seconds=DEFAULT_UNCONFIRMED_GRACE_SECONDS)
+    #: A mark naming no reset, with no sample since it placing one, expects its reset this long after it was marked.
+    assumed_reset: timedelta = timedelta(seconds=DEFAULT_ASSUMED_RESET_SECONDS)
+
+    @classmethod
+    def of(cls, subscription: IFloorTimed | None) -> FloorTiming:
+        """``subscription``'s durations, or the defaults for none."""
+        if subscription is None:
+            return cls()
+        return cls(
+            unconfirmed_grace=timedelta(seconds=subscription.unconfirmed_grace_seconds),
+            assumed_reset=timedelta(seconds=subscription.assumed_reset_seconds),
+        )
 
 
 class HoldKind(StrEnum):
@@ -54,13 +81,14 @@ class FloorHold:
     expected_reset: datetime
     awaits_sample: bool
     lease_id: str | None = None
+    grace: timedelta = FloorTiming.unconfirmed_grace
 
     @property
     def grace_opens_at(self) -> datetime | None:
         return self._grace_opens_at()
 
     def _grace_opens_at(self) -> datetime | None:
-        return self.expected_reset + FLOOR_UNCONFIRMED_GRACE if self.awaits_sample else None
+        return self.expected_reset + self.grace if self.awaits_sample else None
 
 
 @domain_model
@@ -100,8 +128,9 @@ def floor_answer(
     clear: FloorClear | None,
     clear_sample: ExternalUsageSampleSummary | None = None,
     now: datetime,
+    timing: FloorTiming,
 ) -> FloorAnswer:
-    """The floor over the newest ``mark``, the newest ``sample`` and the newest ``clear`` at ``now``.
+    """The floor over the newest ``mark``, sample and ``clear`` at ``now``, on ``timing``'s durations.
 
     ``sampled`` is ``False`` where no sampler reads this floor, whose holds then clear at their expected reset alone.
     ``clear_sample`` is the newest sample at or before ``clear`` — the windows the clear set aside."""
@@ -111,7 +140,7 @@ def floor_answer(
     standing: list[FloorHold] = []
     set_aside = False
     if mark is not None:
-        mark_hold = _mark_hold(mark, newest, sampled=sampled, now=now)
+        mark_hold = _mark_hold(mark, newest, sampled=sampled, now=now, timing=timing)
         if mark_hold is not None:
             if clear is not None and clear.cleared_at >= mark.marked_at:
                 set_aside = True
@@ -119,7 +148,7 @@ def floor_answer(
                 standing.append(mark_hold)
     if newest is not None:
         for window in newest.windows:
-            window_hold = _window_hold(window, now)
+            window_hold = _window_hold(window, now, timing=timing)
             if window_hold is None:
                 continue
             if clear is not None and _cleared(window, clear_sample if sampled else None):
@@ -132,10 +161,15 @@ def floor_answer(
 
 
 def _mark_hold(
-    mark: UsageLimitMark, sample: ExternalUsageSampleSummary | None, *, sampled: bool, now: datetime
+    mark: UsageLimitMark,
+    sample: ExternalUsageSampleSummary | None,
+    *,
+    sampled: bool,
+    now: datetime,
+    timing: FloorTiming,
 ) -> FloorHold | None:
     """The hold ``mark`` still makes at ``now``, or ``None`` once it has opened."""
-    expected, from_fallback = _mark_expected_reset(mark, sample)
+    expected, from_fallback = _mark_expected_reset(mark, sample, timing=timing)
     hold = FloorHold(
         kind=HoldKind.MARK,
         harness_id=mark.harness_id,
@@ -143,6 +177,7 @@ def _mark_hold(
         expected_reset=expected,
         awaits_sample=sampled and not from_fallback,
         lease_id=mark.lease_id,
+        grace=timing.unconfirmed_grace,
     )
     if sample is not None and _held_window_turned_over(mark, sample):
         return None
@@ -159,7 +194,9 @@ def _mark_hold(
     return hold
 
 
-def _mark_expected_reset(mark: UsageLimitMark, sample: ExternalUsageSampleSummary | None) -> tuple[datetime, bool]:
+def _mark_expected_reset(
+    mark: UsageLimitMark, sample: ExternalUsageSampleSummary | None, *, timing: FloorTiming
+) -> tuple[datetime, bool]:
     """``mark``'s expected reset, and whether it is the no-reset fallback: the reset its harness named, else the
     soonest pending reset of an exhausted window in a sample taken at or after it, else the fallback."""
     if mark.resets_at is not None:
@@ -168,7 +205,7 @@ def _mark_expected_reset(mark: UsageLimitMark, sample: ExternalUsageSampleSummar
         pending = [w.resets_at for w in sample.windows if w.exhausted_pending(sample.sampled_at)]
         if pending:
             return min(pending), False
-    return mark.marked_at + FLOOR_NO_RESET_FALLBACK, True
+    return mark.marked_at + timing.assumed_reset, True
 
 
 def _held_window_turned_over(mark: UsageLimitMark, sample: ExternalUsageSampleSummary) -> bool:
@@ -188,13 +225,18 @@ def _evidence_since(sample: ExternalUsageSampleSummary, reset: datetime) -> bool
     return sample.sampled_at >= reset and all(w.resets_at > sample.sampled_at for w in sample.windows)
 
 
-def _window_hold(window: ExternalSubscriptionUsageWindow, now: datetime) -> FloorHold | None:
+def _window_hold(window: ExternalSubscriptionUsageWindow, now: datetime, *, timing: FloorTiming) -> FloorHold | None:
     """The hold an exhausted ``window`` makes at ``now``: until its reset, then — the newest sample still showing that
     period, so no evidence it turned over — until the grace runs out."""
     if window.utilization_pct < 100.0:
         return None
     hold = FloorHold(
-        kind=HoldKind.WINDOW, harness_id=None, window=window.window, expected_reset=window.resets_at, awaits_sample=True
+        kind=HoldKind.WINDOW,
+        harness_id=None,
+        window=window.window,
+        expected_reset=window.resets_at,
+        awaits_sample=True,
+        grace=timing.unconfirmed_grace,
     )
     grace_opens_at = hold.grace_opens_at
     if grace_opens_at is not None and now >= grace_opens_at:
