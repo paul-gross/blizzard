@@ -495,6 +495,18 @@ def test_touch_session_reads_the_session_lengths_live() -> None:
     assert service.touch_session(slid, tenant=_TENANT) is None
 
 
+def test_an_idle_window_under_the_touch_granularity_keeps_an_active_session_alive() -> None:
+    clock = FixedClock(_T0)
+    service, users, sessions, _ident, _, _ = _service(clock, idle_ttl=timedelta(minutes=2))
+    user = _user()
+    users.create(user)
+    _, minted = service.mint_session(user)
+
+    for _ in range(10):
+        clock.advance(timedelta(seconds=30))
+        assert service.touch_session(sessions.by_hash[minted.id_hash], tenant=_TENANT) is not None
+
+
 def test_touch_session_returns_none_past_absolute_max_age_even_if_recently_touched() -> None:
     """A session cannot outlive its absolute cap no matter how often it slides;
     re-fetches the freshly-slid row via ``get_by_hash`` before each call."""

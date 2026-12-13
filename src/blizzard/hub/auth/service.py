@@ -190,7 +190,9 @@ class AuthService:
         user = self._users.get(session.user_id)
         if user is None:
             return None
-        if session.touch_due(now, touch_granularity=self._touch_granularity):
+        # An idle window at or under the granularity would lapse between recorded touches; touching at least twice
+        # per window keeps an active session alive however short the configured idle value.
+        if session.touch_due(now, touch_granularity=min(self._touch_granularity, idle_ttl / 2)):
             new_expires_at = session.slid_expiry(now, idle_ttl=idle_ttl, absolute_max_age=absolute_max_age)
             self._sessions.touch(session.id_hash, last_seen_at=now, expires_at=new_expires_at)
         role = self._memberships.role_in(tenant, user.user_id) if tenant is not None else None
