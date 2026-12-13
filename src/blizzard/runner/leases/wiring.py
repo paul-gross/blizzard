@@ -5,6 +5,7 @@ from __future__ import annotations
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository, ask_service
+from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import (
@@ -56,6 +57,7 @@ def register_runner_store_ports(
     attachments: Ref[IWriteAttachmentRepository],
     requeue: Ref[IWriteRequeueRepository],
     overload: Ref[IWriteOverloadRepository],
+    chunk_holds: Ref[IWriteChunkHoldUnits],
 ) -> None:
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadChunkLeaseRepository), lease_record)
@@ -67,6 +69,7 @@ def register_runner_store_ports(
     registry.alias(port(IReadLeaseResumeIntentRepository), resume_intent)
     registry.alias(port(IWriteLeaseResumeIntentRepository), resume_intent)
     registry.alias(port(IWriteLeaseLock), lease_lock)
+    registry.alias(port(IWriteChunkHoldUnits), chunk_holds)
     registry.alias(port(IReadAskRepository), asks)
     registry.alias(port(IWriteAskRepository), asks)
     registry.alias(port(IReadElicitationRepository), elicitations)

@@ -13,6 +13,7 @@ from blizzard.runner.leases.model import NewLease, ParkResume
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import count_rows_read
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 11, 1, 12, 0, 0, tzinfo=UTC)
 
@@ -39,7 +40,8 @@ def _mint(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, *, epoch: 
 
 
 def _park(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, question_id: str, *, at: datetime) -> None:
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id=lease_id,
         chunk_id=chunk_id,
         question_id=question_id,

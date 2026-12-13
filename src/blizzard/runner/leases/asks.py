@@ -1,9 +1,8 @@
 """The worker ask/park repository seam.
 
 :meth:`IReadAskRepository.parked_lease_ids` unions the leases parked on an unanswered question or an
-operator pause. :func:`check_askable` accepts an ask against the active lease whatever it is doing;
-an ask against an open takeover's closed reference lease is refused (:class:`AskOnClosedLease`), as
-nothing would ever forward it. Which asks stay open: :func:`ask_states`."""
+operator pause. :func:`check_askable` says which asks are recorded. Which asks stay open:
+:func:`ask_states`."""
 
 from __future__ import annotations
 
@@ -19,10 +18,12 @@ from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
 from blizzard.runner.leases.worker_lease import WorkerLease, WorkerVerb
 
 __all__ = [
     "ASK_TRANSITIONS",
+    "AskDuringRecovery",
     "AskOnClosedLease",
     "AskService",
     "AskState",
@@ -96,15 +97,28 @@ ASK_TRANSITIONS: Mapping[AskState, frozenset[AskState]] = MappingProxyType(
 
 
 class AskOnClosedLease(Exception):
-    """The ask names the closed reference lease an open takeover holds."""
+    """The ask names a closed lease — the reference lease an open takeover holds, or one that is no longer the
+    chunk's live lease."""
 
 
-def check_askable(worker: WorkerLease) -> None:
-    """Pass when ``worker`` may record an ask, else raise :class:`AskOnClosedLease`."""
+class AskDuringRecovery(Exception):
+    """The ask's chunk has a binding recovery or release pending."""
+
+
+def check_askable(worker: WorkerLease, facts: ChunkHoldFacts) -> None:
+    """Pass when ``worker`` may record an ask against its chunk's hold ``facts``. The chunk's live lease is askable
+    whatever it is doing; an ask against an open takeover's closed reference lease, or a lease no longer live,
+    raises :class:`AskOnClosedLease`, as nothing would ever forward it. Otherwise a pending binding recovery or
+    release raises :class:`AskDuringRecovery`."""
+    lease_id = worker.lease.lease_id
     if not worker.accepts(WorkerVerb.ASK):
         raise AskOnClosedLease(
-            f"lease {worker.lease.lease_id} is closed — an ask against a takeover's reference lease is never forwarded"
+            f"lease {lease_id} is closed — an ask against a takeover's reference lease is never forwarded"
         )
+    if facts.active_lease is None or facts.active_lease.lease_id != lease_id:
+        raise AskOnClosedLease(f"lease {lease_id} is closed")
+    if facts.recovery_pending:
+        raise AskDuringRecovery(f"chunk {worker.lease.chunk_id} is recovering or releasing its binding")
 
 
 def ask_states(
@@ -195,8 +209,10 @@ class IWriteAskRepository(IReadAskRepository, Protocol):
         options: list[str],
         asked_at: datetime,
         session: SessionReference | None = None,
+        unit: ITakeoverUnit,
     ) -> None:
-        """Persist the worker's local open-ask fact."""
+        """Persist the worker's local open-ask fact on ``unit``'s transaction. It judges nothing:
+        :func:`check_askable` owns whether the ask is recorded."""
         ...
 
     def record_park(self, *, lease_id: str, chunk_id: str, question_id: str, parked_at: datetime) -> None:
@@ -209,36 +225,45 @@ class IWriteAskRepository(IReadAskRepository, Protocol):
 
 
 class AskService:
-    """Composition-root-wired: the ask store, the clock, and the optional event publisher."""
+    """Composition-root-wired: the ask store, the chunk-hold units, the clock, and the optional event publisher."""
 
     def __init__(
-        self, store: IWriteAskRepository, clock: IClock, *, events: IRunnerEventPublisher | None = None
+        self,
+        store: IWriteAskRepository,
+        holds: IWriteChunkHoldUnits,
+        clock: IClock,
+        *,
+        events: IRunnerEventPublisher | None = None,
     ) -> None:
         self._store = store
+        self._holds = holds
         self._clock = clock
         self._events = events
 
     def record_ask(self, worker: WorkerLease, *, question: str, options: list[str]) -> str:
-        """Record a worker's ask against its lease, minting the question id, or raise
-        :class:`AskOnClosedLease`. ``worker`` is already resolved by the caller
-        (``bzh:domain-takes-objects``)."""
-        check_askable(worker)
+        """Record a worker's ask against its lease, minting the question id, or raise what :func:`check_askable`
+        refuses it with. ``worker`` is already resolved by the caller (``bzh:domain-takes-objects``)."""
         lease = worker.lease
         question_id = Id.mint(IdPrefix.QUESTION, self._clock).value
-        self._store.record_ask(
-            lease_id=lease.lease_id,
-            chunk_id=lease.chunk_id,
-            question_id=question_id,
-            question=question,
-            options=options,
-            session=lease.session,
-            asked_at=self._clock.now(),
-        )
+        with self._holds.locked_takeover() as unit:
+            check_askable(worker, self._holds.hold_facts(lease.chunk_id, unit=unit))
+            self._store.record_ask(
+                lease_id=lease.lease_id,
+                chunk_id=lease.chunk_id,
+                question_id=question_id,
+                question=question,
+                options=options,
+                session=lease.session,
+                asked_at=self._clock.now(),
+                unit=unit,
+            )
         if self._events is not None:
             self._events.publish_ask_changed(lease.lease_id, lease.chunk_id, question_id, cause="asked")
         return question_id
 
 
-def ask_service(store: IWriteAskRepository, clock: IClock, events: IRunnerEventPublisher | None) -> AskService:
+def ask_service(
+    store: IWriteAskRepository, holds: IWriteChunkHoldUnits, clock: IClock, events: IRunnerEventPublisher | None
+) -> AskService:
     """An :class:`AskService` with its publisher passed, which its constructor defaults."""
-    return AskService(store, clock, events=events)
+    return AskService(store, holds, clock, events=events)

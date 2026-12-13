@@ -56,7 +56,7 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -425,7 +425,8 @@ def test_last_tick_reflects_daemon_liveness(tmp_path: Path) -> None:
 def test_open_asks_lists_an_unforwarded_ask(tmp_path: Path) -> None:
     app, store = _app_with_status(tmp_path)
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -458,7 +459,8 @@ def test_open_asks_hides_an_unforwarded_ask_a_newer_one_on_its_lease_supersedes(
     app, store = _app_with_status(tmp_path)
     _seed_lease(store)
     for question_id in ("qn_1", "qn_2"):
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id="lease_1",
             chunk_id="ch_1",
             question_id=question_id,
@@ -481,7 +483,8 @@ def test_open_asks_hides_an_unforwarded_ask_a_newer_one_on_its_lease_supersedes(
 def test_open_asks_includes_a_forwarded_and_parked_ask(tmp_path: Path) -> None:
     app, store = _app_with_status(tmp_path)
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -501,7 +504,8 @@ def test_open_asks_includes_a_forwarded_and_parked_ask(tmp_path: Path) -> None:
 def test_an_answered_ask_does_not_appear(tmp_path: Path) -> None:
     app, store = _app_with_status(tmp_path)
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -524,7 +528,8 @@ def test_an_ask_whose_lease_closed_without_a_park_resume_does_not_appear(tmp_pat
     has closed, regardless of which loop path retired the park fact."""
     app, store = _app_with_status(tmp_path)
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -1056,7 +1061,8 @@ def test_facts_asks_and_escalations_name_their_chunks_project_from_its_binding(t
         )
     for chunk_id, lease_id, question_id in (("ch_bound", "lease_b", "qn_b"), ("ch_unbound", "lease_u", "qn_u")):
         _seed_lease(store, lease_id=lease_id, chunk_id=chunk_id)
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id=lease_id,
             chunk_id=chunk_id,
             question_id=question_id,

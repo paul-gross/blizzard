@@ -46,6 +46,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
 _SIZES = (1, 2, 4)
@@ -194,7 +195,8 @@ def test_the_pause_parked_arm_is_flat_in_leases(tmp_path: Path) -> None:
 def _seed_ask_parked(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) -> None:
     _seed_lease(store, i)
     question_id = f"qn_{i}"
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id=f"lease_{i}",
         chunk_id=f"ch_{i}",
         question_id=question_id,

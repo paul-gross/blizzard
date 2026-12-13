@@ -51,6 +51,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -286,7 +287,8 @@ def _park(store: SqlAlchemyRunnerStore) -> QuestionPark:
 
 def _seed_parked(store: SqlAlchemyRunnerStore) -> None:
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

@@ -42,6 +42,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -202,7 +203,8 @@ def test_a_dormant_session_resumes_in_the_spawn_cwd_of_the_leases_own_workspace(
     store = _store(tmp_path)
     _seed_lease(store)
     session = SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a")
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

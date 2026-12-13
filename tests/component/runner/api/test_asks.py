@@ -12,6 +12,7 @@ from typing import Unpack
 
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.environments.recovery import BindingRelease
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import NewLease
@@ -139,4 +140,22 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease_but_refuses_the_as
     assert forged.status_code == 403, forged.text
     assert resp.status_code == 409, resp.text
     assert "closed" in resp.json()["detail"]
+    assert store.unforwarded_ask("lease_1") is None
+
+
+def test_409_names_the_recovery_while_the_chunks_binding_is_released(tmp_path: Path) -> None:
+    app, store = _app_with_store(tmp_path)
+    _seed_lease(store)
+    with store.locked_takeover() as unit:
+        store.record_binding_release(
+            BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, unit=unit
+        )
+
+    with runner_client(app) as client:
+        resp = client.post(
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+        )
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json() == {"detail": "chunk ch_1 is recovering or releasing its binding"}
     assert store.unforwarded_ask("lease_1") is None

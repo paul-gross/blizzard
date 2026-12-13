@@ -23,22 +23,9 @@ def resolved_git_commit_scope(worker: WorkerLease, environments: IReadEnvironmen
     return GitCommitScope(worker=worker, bindings=tuple(environments.bindings_for_chunk(worker.lease.chunk_id)))
 
 
-def requeue_scope(
-    chunk_id: str,
-    *,
-    takeover: IReadTakeoverRepository,
-    escalations: IReadEscalationRepository,
-    environments: IReadEnvironmentRepository,
-    requeue: IReadRequeueRepository,
-) -> RequeueScope:
+def requeue_scope(chunk_id: str, *, escalations: IReadEscalationRepository) -> RequeueScope:
     """The :class:`RequeueScope` for ``chunk_id``."""
-    return RequeueScope(
-        chunk_id=chunk_id,
-        open_takeover=takeover.open_takeover_for_chunk(chunk_id),
-        open_escalation=escalations.open_escalation_for_chunk(chunk_id),
-        held_environment_ids=tuple(b.environment_id for b in environments.bindings_for_chunk(chunk_id)),
-        requeue_pending=chunk_id in requeue.pending_requeue_chunk_ids(),
-    )
+    return RequeueScope(chunk_id=chunk_id, open_escalation=escalations.open_escalation_for_chunk(chunk_id))
 
 
 def takeover_open_scope(

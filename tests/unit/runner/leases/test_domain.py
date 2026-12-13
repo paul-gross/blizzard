@@ -28,6 +28,7 @@ from blizzard.runner.leases.model import Lease, NewLease
 from tests.support.factory_fields import LeaseFields
 from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -370,7 +371,9 @@ def test_every_injected_dependency_is_read_through_the_service(tmp_path: Path) -
     beat_at = _NOW + timedelta(minutes=1)
     store.record_heartbeat(lease_id="lease_1", beat_at=beat_at)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
-    store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q1", question="?", options=[], asked_at=_NOW)
+    record_ask_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", question_id="q1", question="?", options=[], asked_at=_NOW
+    )
     _seed_lease(store, chunk="ch_2", lease="lease_2")
     store.record_spawn(
         "lease_2",

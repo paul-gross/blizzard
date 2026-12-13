@@ -25,6 +25,7 @@ from blizzard.runner.store.schema import (
 from tests.support.pin_store import NOW
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_requeue_in_unit
 
 
 def _store(tmp_path: Path):
@@ -259,7 +260,7 @@ def test_a_same_instant_mint_consumes_its_requeue_mark(tmp_path: Path):
     """A spawn that stamps its lease at the requeue mark's own instant still consumes it, as it is appended after
     the mark — a comparison of instants that left it pending would never see the reattempt happen."""
     store = _store(tmp_path)
-    store.record_requeue(chunk_id="ch_1", at=NOW)
+    record_requeue_in_unit(store, chunk_id="ch_1", at=NOW)
     assert store.pending_requeue_chunk_ids() == {"ch_1"}
 
     _mint(store, "lease_1")  # the same instant the mark carries
@@ -273,7 +274,7 @@ def test_a_same_instant_mint_appended_before_a_requeue_mark_leaves_it_pending(tm
     for is still to come."""
     store = _store(tmp_path)
     _mint(store, "lease_1")
-    store.record_requeue(chunk_id="ch_1", at=NOW)
+    record_requeue_in_unit(store, chunk_id="ch_1", at=NOW)
 
     assert store.pending_requeue_chunk_ids() == {"ch_1"}
     assert _seqs(store, leases) < _seqs(store, requeues)
@@ -288,7 +289,7 @@ def test_fact_sequences_are_one_runner_wide_across_the_tables(tmp_path: Path):
     store = _store(tmp_path)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=NOW)
     _mint(store, "lease_1")
-    store.record_requeue(chunk_id="ch_1", at=NOW)
+    record_requeue_in_unit(store, chunk_id="ch_1", at=NOW)
     store.record_pause_park(lease_id="lease_1", chunk_id="ch_1", parked_at=NOW)
 
     assert [

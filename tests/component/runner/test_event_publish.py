@@ -60,7 +60,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -320,7 +320,8 @@ def test_dormant_on_answer_publishes_ask_answered(tmp_path: Path) -> None:
     store = _store(tmp_path)
     events = EventBroker()
     _seed_lease(store, retries_max=2)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -365,7 +366,8 @@ def test_attempt_abandon_retiring_an_open_park_does_not_publish_ask_answered(tmp
     store = _store(tmp_path)
     events = EventBroker()
     _seed_lease(store, retries_max=2)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -407,7 +409,8 @@ def test_dormant_park_on_ask_publishes_lease_changed_dormant(tmp_path: Path) -> 
     store = _store(tmp_path)
     events = EventBroker()
     _seed_lease(store, retries_max=2)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
