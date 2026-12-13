@@ -40,6 +40,25 @@ export function draftOf(spec: SettingSpec, value: unknown, unit?: number): Setti
   return { text: textOf(spec, value, unit), unit, reset: false };
 }
 
+/** Scale decimal digits before converting to a JS number: even a safe whole product can be off by one
+ * if the decimal was rounded to a float first. Bound powers of ten before evaluating typed exponents. */
+function wholeUnits(text: string, unit: number, base: string): number | { error: string } {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+  if (!match || (!match[2] && !match[3])) return { error: 'Enter a number.' };
+  const [, sign, whole, fraction = '', exponent = '0'] = match;
+  const digits = whole + fraction;
+  const product = BigInt(digits) * BigInt(unit);
+  if (product === 0n) return 0;
+  const scale = fraction.length - Number(exponent);
+  if (scale < -15) return Infinity;
+  const fractional = { error: `Must be a whole number of ${base}.` };
+  if (scale > digits.length + String(unit).length) return fractional;
+  const divisor = 10n ** BigInt(Math.max(scale, 0));
+  if (product % divisor !== 0n) return fractional;
+  const magnitude = (product / divisor) * 10n ** BigInt(Math.max(-scale, 0));
+  return Number(sign === '-' ? -magnitude : magnitude);
+}
+
 /** The value a draft sends, or why it cannot be sent. */
 export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unknown): ParsedDraft {
   const kind = spec.kind;
@@ -56,16 +75,15 @@ export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unkn
     }
     case 'number': {
       const exact = draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit) ? draft.exact : undefined;
-      const product = exact ?? Number(text) * draft.unit;
+      const product = exact ?? (kind.integer && text ? wholeUnits(text, draft.unit, kind.base) : Number(text) * draft.unit);
+      if (typeof product !== 'number') return product;
       if (kind.integer && (Math.abs(product) > Number.MAX_SAFE_INTEGER ||
           (text === '' && typeof current === 'number' && !Number.isSafeInteger(current)))) {
         return { error: `Too large for the board. Use blizzard hub admin settings set ${spec.key} with the exact value.` };
       }
       if (exact !== undefined) return { value: exact };
       if (text === '' || !Number.isFinite(product)) return { error: 'Enter a number.' };
-      // A typed decimal times its unit carries float noise below 15 digits (1.1 × 60 → 66.00000000000001).
       const raw = Number.isInteger(product) ? product : Number(product.toPrecision(15));
-      if (kind.integer && !Number.isInteger(raw)) return { error: `Must be a whole number of ${kind.base}.` };
       if (raw < kind.min) {
         if (kind.min === Number.MIN_VALUE) return { error: 'Must be more than 0.' };
         return { error: kind.min <= 0 ? 'Must be 0 or more.' : `Must be at least ${kind.min} ${kind.base}.` };

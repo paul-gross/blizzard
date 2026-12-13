@@ -32,6 +32,17 @@ describe('units and text', () => {
 describe('parseDraft', () => {
   const draft = (text: string, unit = 1): SettingDraft => ({ text, unit, reset: false });
 
+  it('scales decimal minutes exactly before checking the whole seconds sent on save', () => {
+    const key = 'sweeps.cadence.interval_seconds';
+    const saved = row(key, 60);
+    for (const text of ['150119987579000.2', '1.501199875790002e14']) {
+      const field = fieldOf(saved, draft(text, 60));
+      expect(writeOf([field])).toEqual({ set: { [key]: 9007199254740012 }, unset: [] });
+    }
+    expect(writeOf([fieldOf(saved, draft('150119987579000.201', 60))])).toBeNull();
+    expect(writeOf([fieldOf(saved, draft('1e-999999999', 60))])).toBeNull();
+  });
+
   it('refuses rounded sweep intervals, including overflow after converting units', () => {
     const key = 'sweeps.close_drain.interval_seconds';
     const saved = row(key, 60);
