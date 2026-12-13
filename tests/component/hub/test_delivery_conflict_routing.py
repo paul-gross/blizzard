@@ -12,11 +12,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
+from blizzard.hub.config_defaults import DEFAULT_NODE_BOUNCE_CAP
 from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.graph.model import DEFAULT_BOUNCE_CAP
 from blizzard.hub.forge.landing import Mergeability
 from tests.support.delivery_conflict_world import (
     _COMMIT,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.delivery_conflict_world
@@ -69,15 +69,12 @@ def test_a_dirty_conflict_routes_to_resolve_and_records_a_bounce(tmp_path: Path)
     assert unroutable_events == []
 
 
-def test_a_dirty_conflict_escalates_once_the_bounce_cap_is_crossed(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path, forges=github_double(mergeability=Mergeability.CONFLICTING).forges)
-    chunk_id, nodes = mint_and_claim(hub)
+def _cross_the_bounce_cap(hub: HubHarness, chunk_id: str, nodes: dict[str, str], cap: int) -> None:
+    """Pre-seed ``cap`` prior bounces (idempotent per ``(chunk_id, epoch)``) at ``deliver``, which authors no
+    ``bounce_cap``, then answer its next turn with a conflict: an escalation iff the cap in force is ``cap``."""
     seed_at_deliver_with_an_unlanded_commit(hub, chunk_id, nodes)
-
-    # `deliver` falls back to `DEFAULT_BOUNCE_CAP` (5) — pre-seed that many prior bounces
-    # (idempotent per `(chunk_id, epoch)`) so this run's kick-back crosses it.
     stores = chunk_stores(hub.engine, hub.clock)
-    for epoch in range(1, DEFAULT_BOUNCE_CAP + 1):
+    for epoch in range(1, cap + 1):
         with chunk_unit(hub_store_connections(hub.engine), chunk_id) as tx:
             stores.escalations.record_bounce(
                 chunk_id,
@@ -89,20 +86,37 @@ def test_a_dirty_conflict_escalates_once_the_bounce_cap_is_crossed(tmp_path: Pat
                 at=hub.clock.now(),
                 transaction=tx,
             )
-    report_lease(hub, chunk_id, epoch=DEFAULT_BOUNCE_CAP + 1, seq=1)
+    report_lease(hub, chunk_id, epoch=cap + 1, seq=1)
 
     assert hub.turn_outcome(chunk_id) == "escalated"
 
     detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
     assert detail["status"] == "needs_human"
-    assert len(detail["bounces"]) == DEFAULT_BOUNCE_CAP + 1
+    assert len(detail["bounces"]) == cap + 1
     assert detail["escalation"]["cause"] == "bounce-cap"
     assert detail["escalation"]["takeover_command"] == ""
-    assert detail["escalation"]["detail"] == (
-        f"bounce cap ({DEFAULT_BOUNCE_CAP}) crossed after {DEFAULT_BOUNCE_CAP + 1} bounces"
-    )
+    assert detail["escalation"]["detail"] == f"bounce cap ({cap}) crossed after {cap + 1} bounces"
     # The escalation holds the route: the runner's tenure outlives it, so a requeue resumes in place.
     assert chunk_facts_of(hub, chunk_id).routes.newest is not None
+
+
+def test_a_dirty_conflict_escalates_once_the_bounce_cap_is_crossed(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, forges=github_double(mergeability=Mergeability.CONFLICTING).forges)
+    chunk_id, nodes = mint_and_claim(hub)
+
+    _cross_the_bounce_cap(hub, chunk_id, nodes, DEFAULT_NODE_BOUNCE_CAP)
+
+
+def test_a_graph_minted_before_the_bounce_cap_default_moves_runs_with_the_moved_default(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, forges=github_double(mergeability=Mergeability.CONFLICTING).forges, with_settings=True)
+    chunk_id, nodes = mint_and_claim(hub)
+
+    edit = hub.client.patch(
+        "/api/admin/settings", headers={"If-Match": "0"}, json={"set": {"node_defaults.bounce_cap": 2}}
+    )
+    assert edit.status_code == 200, edit.text
+
+    _cross_the_bounce_cap(hub, chunk_id, nodes, 2)
 
 
 def _envelope(hub: HubHarness, chunk_id: str) -> dict[str, Any]:

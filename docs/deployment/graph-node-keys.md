@@ -5,17 +5,20 @@ graph node.
 
 ## `bounce_cap`
 
-Default: 5 bounces. A larger cap permits more kick-backs before escalation; a smaller cap escalates sooner. This applies
+Default: the hub's [`node_defaults.bounce_cap`](./hub-settings.md#node_defaultsbounce_cap), 5 bounces unless changed. A
+larger cap permits more kick-backs before escalation; a smaller cap escalates sooner. This applies
 to hub nodes.
 
 ## `poll_interval`
 
-Default: 30 seconds. Increasing the interval polls less often; decreasing it checks pending work more frequently. This
+Default: the hub's [`node_defaults.poll_interval_seconds`](./hub-settings.md#node_defaultspoll_interval_seconds), 30
+seconds unless changed. Increasing the interval polls less often; decreasing it checks pending work more frequently. This
 applies to hub nodes.
 
 ## `poll_timeout`
 
-Default: 10800 seconds (3 hours). Increasing the timeout permits a longer pending wait; decreasing it times out sooner.
+Default: the hub's [`node_defaults.poll_timeout_seconds`](./hub-settings.md#node_defaultspoll_timeout_seconds), 10800
+seconds (3 hours) unless changed. Increasing the timeout permits a longer pending wait; decreasing it times out sooner.
 This applies to hub nodes.
 
 ## `retries.max`

@@ -6,15 +6,14 @@
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Boot key              | CLI flag, then its named environment variable, then file, then default.                                                                                 |
 | Pass or session key   | Stored entry, then default; a file seeds only a key with no entry. An explicitly unset entry resolves to the default and still prevents file reseeding. |
-| Node value            | Authored node key, then its default.                                                                                                                    |
+| Node value            | Authored node key, then the hub's `node_defaults` setting, then that setting's default.                                                                 |
 | Record field          | Record field, then default.                                                                                                                             |
 | Captured landing term | The term captured on the visit's first turn holds until the visit ends.                                                                                 |
 | Worker environment    | Passthrough names and the base allowlist; see [worker spawn](./worker-spawn.md).                                                                        |
 
 The default is the one the key or field declares; a dependent effective default is explained in its account. The planned
-`node_defaults` chain, `action_timeout_seconds`, `worker.env`, and `worker.env_file` are **not available in this
-version**. Once implemented, a node's daemon `node_defaults` will sit between the node key and its default, except
-`action_timeout_seconds`, which falls back to `action_pass_seconds`. Worker environment precedence will be `worker.env`,
+`action_timeout_seconds`, `worker.env`, and `worker.env_file` are **not available in this version**. Once implemented,
+`action_timeout_seconds` will fall back to `action_pass_seconds`. Worker environment precedence will be `worker.env`,
 `worker.env_file`, passthrough, then base allowlist.
 
 ## Every tuning knob
@@ -43,6 +42,11 @@ names overlap.
 | `egress.min_free_bytes`                    | `HUB_REGISTRY`     | `1073741824`                       | hub          | UNDOCUMENTED                                                         |
 | `egress.settle_seconds`                    | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                         |
 | `egress.sweep_seconds`                     | `HUB_REGISTRY`     | `60`                               | hub          | UNDOCUMENTED                                                         |
+| `node_defaults.bounce_cap`                 | `HUB_REGISTRY`     | `5`                                | hub          | [Account](./hub-settings.md#node_defaultsbounce_cap)                 |
+| `node_defaults.park_poll_floor_seconds`    | `HUB_REGISTRY`     | `120`                              | hub          | [Account](./hub-settings.md#node_defaultspark_poll_floor_seconds)    |
+| `node_defaults.poll_interval_seconds`      | `HUB_REGISTRY`     | `30`                               | hub          | [Account](./hub-settings.md#node_defaultspoll_interval_seconds)      |
+| `node_defaults.poll_timeout_seconds`       | `HUB_REGISTRY`     | `10800`                            | hub          | [Account](./hub-settings.md#node_defaultspoll_timeout_seconds)       |
+| `node_defaults.stuck_after`                | `HUB_REGISTRY`     | `3`                                | hub          | [Account](./hub-settings.md#node_defaultsstuck_after)                |
 | `produces_mode`                            | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                         |
 | `route_token_mode`                         | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                         |
 | `runner_offline_after_seconds`             | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                         |

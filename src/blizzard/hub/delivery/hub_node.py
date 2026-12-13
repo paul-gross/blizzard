@@ -57,13 +57,13 @@ from blizzard.hub.domain.config.repositories import (
 )
 from blizzard.hub.domain.delivery.flows import TURN_ESCALATED
 from blizzard.hub.domain.delivery.landing_projects import read_landing_project
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IHubStepRefusals
 from blizzard.hub.domain.execution.auth.shell import ShellAdmission
 from blizzard.hub.domain.execution.completion import Landing, MigrationTargets, UnresolvableTarget
 from blizzard.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from blizzard.hub.domain.graph.actions import LAND
 from blizzard.hub.domain.graph.model import (
-    DEFAULT_BOUNCE_CAP,
     HUB_DEFAULT_FAILURE_CHOICE,
     RESERVED_TERMINAL,
     FollowLatest,
@@ -293,8 +293,10 @@ class HubNodeRouter:
         facts: IReadChunkFactsRepository,
         shell: ShellAdmission,
         follow_latest_default: bool,
+        node_defaults: LiveNodeDefaults,
     ) -> None:
         self._facts = facts
+        self._node_defaults = node_defaults
         self._shell = shell
         self._follow_latest_default = follow_latest_default
         self._artifacts = artifacts
@@ -1024,7 +1026,7 @@ class HubNodeRouter:
     def _bounce(
         self, handle: LockedTransaction, chunk: Chunk, node: Node, *, hub_epoch: int, cause: str, envelope: str
     ) -> bool:
-        """Record a bounce, and escalate once it crosses the node's cap — whether it crossed."""
+        """Record a bounce, and escalate once it crosses the node's cap, else the hub's — whether it crossed."""
         self._escalations.record_bounce(
             chunk.chunk_id,
             epoch=hub_epoch,
@@ -1037,7 +1039,7 @@ class HubNodeRouter:
             transaction=handle,
         )
         facts = self._facts.load_facts(chunk.chunk_id, transaction=handle)
-        cap = node.bounce_cap if node.bounce_cap is not None else DEFAULT_BOUNCE_CAP
+        cap = self._node_defaults.current().bounce_cap_of(node.bounce_cap)
         if facts is None or not facts.bounces_over_cap(cap):
             return False
         crossed = f"bounce cap ({cap}) crossed after {facts.bounce_count()} bounces"

@@ -79,6 +79,39 @@ Default: 2592000 seconds (30 days). A sign-in session is refused this long after
 new sign-in cookie carries the same value as its `Max-Age`. The value is read live, so lowering it also refuses sessions
 already older than the new cap; raising it lengthens existing sessions only up to their cookie's lifetime.
 
+## Node defaults
+
+The `node_defaults` keys are what a hub node falls back to where its graph authored no value of its own. A node's own
+[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval) or
+[`poll_timeout`](./graph-node-keys.md#poll_timeout) still wins. Each is read on every pass, so an edit reaches chunks on
+graphs minted before it on their next turn.
+
+## `node_defaults.bounce_cap`
+
+Default: 5 bounces. How many kick-backs a visit to a hub node may take before its chunk escalates `bounce-cap`. A larger
+cap permits more kick-backs; a smaller one escalates sooner.
+
+## `node_defaults.poll_interval_seconds`
+
+Default: 30 seconds. How often a pending hub node is polled. A longer interval polls the forge less often; a shorter one
+notices a change sooner.
+
+## `node_defaults.poll_timeout_seconds`
+
+Default: 10800 seconds (3 hours). How long a hub node stays pending before delivery takes its final pass and gives up. A
+longer timeout permits a longer wait for checks or a merge.
+
+## `node_defaults.stuck_after`
+
+Default: 3 turns. How many turns in a row cut off at the pass deadline or build bound escalate a visit
+`hub-action-stuck` on its next. An interrupted turn neither counts nor resets the run. The escalation names the
+threshold in force.
+
+## `node_defaults.park_poll_floor_seconds`
+
+Default: 120 seconds. The least interval a visit parked awaiting a merge is polled at, whatever its node's interval. A
+higher floor spends less of the forge budget on parked changes; a lower one lands them sooner once merged.
+
 ## `transcripts.record_max_bytes`
 
 Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized
