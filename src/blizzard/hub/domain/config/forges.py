@@ -401,14 +401,12 @@ class ForgeFields:
         """The reserve in force: each field, or its default when unset."""
         return reserve_in_force(self.rate_reserve_watching_pct, self.rate_reserve_sweeping_pct)
 
-    @property
     def effective_attempt_timeout_seconds(self) -> float:
         """The forge's call attempt timeout: its own, else :data:`DEFAULT_ATTEMPT_TIMEOUT_SECONDS`."""
         if self.attempt_timeout_seconds is None:
             return DEFAULT_ATTEMPT_TIMEOUT_SECONDS
         return self.attempt_timeout_seconds
 
-    @property
     def effective_retry_delays_seconds(self) -> tuple[float, ...]:
         """The forge's retry waits: its own, else :data:`DEFAULT_RETRY_DELAYS_SECONDS`."""
         if self.retry_delays_seconds is None:

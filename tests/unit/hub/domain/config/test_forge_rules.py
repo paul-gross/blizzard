@@ -32,15 +32,15 @@ def test_null_fields_read_todays_defaults() -> None:
     fields = _forge().fields
 
     assert (fields.attempt_timeout_seconds, fields.retry_delays_seconds) == (None, None)
-    assert fields.effective_attempt_timeout_seconds == DEFAULT_ATTEMPT_TIMEOUT_SECONDS == 30.0
-    assert fields.effective_retry_delays_seconds == DEFAULT_RETRY_DELAYS_SECONDS == (1.0, 3.0)
+    assert fields.effective_attempt_timeout_seconds() == DEFAULT_ATTEMPT_TIMEOUT_SECONDS == 30.0
+    assert fields.effective_retry_delays_seconds() == DEFAULT_RETRY_DELAYS_SECONDS == (1.0, 3.0)
 
 
 def test_set_fields_are_read_as_set_and_an_empty_wait_list_is_not_the_default() -> None:
     fields = _forge(ForgeFields(_API, None, attempt_timeout_seconds=12, retry_delays_seconds=())).fields
 
-    assert fields.effective_attempt_timeout_seconds == 12.0
-    assert fields.effective_retry_delays_seconds == ()
+    assert fields.effective_attempt_timeout_seconds() == 12.0
+    assert fields.effective_retry_delays_seconds() == ()
 
 
 _OUT_OF_RANGE: list[tuple[str, ForgeEdit]] = [
