@@ -207,11 +207,10 @@ def patch_repository(
     reads: Reads,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RepositorySummary:
-    """Apply only the fields present; `null` clears `park_timeout_hours` or `no_ci_grace_seconds`, else is refused. A
-    no-op writes nothing; an old slug resolves until another claims it. 404 unknown; 409 for a stale `If-Match`, a taken
-    slug or `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge` and `credential` re-point the
-    repository, resolved and refused as on create, as `secret_name` is refused. Moving the forge needs a `credential` on
-    the new one: 422 `credential_forge_mismatch`."""
+    """Apply only the fields present. An explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is
+    refused on any other field. A patch that changes nothing writes nothing. 404 unknown; 409 for a stale `If-Match`,
+    or a slug or `(forge, owner, repo)` already taken; 422 names the field, coded as on create. Moving the forge needs a
+    `credential` on the new forge, else 422 `credential_forge_mismatch`."""
     present = request.model_fields_set
     stated = {field: getattr(request, field) for field in present if field not in (FORGE_FIELD, CREDENTIAL_FIELD)}
     edit = RepositoryEdit(**stated)

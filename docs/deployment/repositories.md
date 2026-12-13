@@ -122,8 +122,8 @@ so a save it cannot send is refused on the field at fault before anything reache
 as a slug or an owner and repository already taken, lands on its field too, and an edit saved over a change someone else
 made since it opened is refused with the typed values kept. The park timeout appears only for `park`, as a choice
 between the default and a stated whole number of hours, one or more. The no-CI grace appears under every policy, as a
-choice between the default and a stated whole number of seconds, one or more. A repository's detail shows its landing
-policy and its no-CI grace, and for `park` its timeout, each `default` when none is set. A
+choice between the default and a stated whole number of seconds, from 1 to 2147483647. A repository's detail shows its
+landing policy and its no-CI grace, and for `park` its timeout, each `default` when none is set. A
 [configuration document](./config-documents.md) names the forge by its slug in `forge`.
 
 ## Checking forge addresses before the forge migration

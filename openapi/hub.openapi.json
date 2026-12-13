@@ -65473,7 +65473,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; `null` clears `park_timeout_hours` or `no_ci_grace_seconds`, else is refused. A\nno-op writes nothing; an old slug resolves until another claims it. 404 unknown; 409 for a stale `If-Match`, a taken\nslug or `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge` and `credential` re-point the\nrepository, resolved and refused as on create, as `secret_name` is refused. Moving the forge needs a `credential` on\nthe new one: 422 `credential_forge_mismatch`.",
+        "description": "Apply only the fields present. An explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is\nrefused on any other field. A patch that changes nothing writes nothing. 404 unknown; 409 for a stale `If-Match`,\nor a slug or `(forge, owner, repo)` already taken; 422 names the field, coded as on create. Moving the forge needs a\n`credential` on the new forge, else 422 `credential_forge_mismatch`.",
         "operationId": "patch_repository_api_repositories__repository__patch",
         "parameters": [
           {
