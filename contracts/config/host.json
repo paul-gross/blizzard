@@ -1691,6 +1691,16 @@
       "default": null,
       "deprecated": false,
       "env": null,
+      "lifetime": "session",
+      "path": "workspace[].git_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
       "lifetime": "immutable",
       "path": "workspace[].id",
       "replaced_by": null,
@@ -1786,6 +1796,16 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 120.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "workspace[].winter_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,

@@ -65,6 +65,7 @@ class _Providers:
     """Every provider the host builds, in build order, each over a one-environment pool under its root."""
 
     built: list[tuple[str, FakeProvider]] = field(default_factory=list[tuple[str, FakeProvider]])
+    settings: list[WorkspaceSettings] = field(default_factory=list[WorkspaceSettings])
 
     def build(
         self, settings: WorkspaceSettings, *, launch: WorkspaceLaunch, held_ids: HeldIds = None
@@ -72,6 +73,7 @@ class _Providers:
         del launch, held_ids
         provider = FakeProvider({"e1": f"{settings.workspace_root}/e1"}, spawn_root=settings.workspace_root)
         self.built.append((settings.workspace_root, provider))
+        self.settings.append(settings)
         return provider
 
 
@@ -448,3 +450,17 @@ def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
         host.tick()
         assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == ()
         assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is None
+
+
+@pytest.mark.parametrize("key", ["git_timeout_seconds", "winter_timeout_seconds"])
+def test_a_written_timeout_rebuilds_only_its_workspaces_provider(host: _Host, tmp_path: Path, key: str) -> None:
+    host.records(RecordKind.WORKSPACE).create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
+    host.tick()
+    home, other = host.workspaces.provider(_HOME), host.workspaces.provider("ws-b")
+
+    _edit(host.records(RecordKind.WORKSPACE), _HOME, **{key: 45.0})
+    host.tick()
+
+    assert host.workspaces.provider(_HOME) is not home
+    assert host.workspaces.provider("ws-b") is other
+    assert getattr(host.providers.settings[-1], key) == 45.0

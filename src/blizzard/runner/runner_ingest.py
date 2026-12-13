@@ -112,6 +112,8 @@ def declared_workspace(workspace: HostWorkspace, host_root: Path) -> DeclaredWor
         prompt=workspace.prompt,
         prompt_file=workspace.prompt_file,
         prompt_package=workspace.prompt_package,
+        git_timeout_seconds=workspace.git_timeout_seconds,
+        winter_timeout_seconds=workspace.winter_timeout_seconds,
         effective_root=workspace.settings(host_root).effective_workspace_root,
     )
 

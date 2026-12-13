@@ -489,6 +489,14 @@ repositories without a target-specific base branch.
 
 Default: `["e1"]`. Lists the named environments Winter can allocate to work in this workspace.
 
+### `workspace[].git_timeout_seconds`
+
+Default: unset, which bounds each `git` call at `300.0` seconds in a basic workspace and `60.0` in a winter one, and
+each `git` read that inspects an environment for its checks at `60.0` in both. Set a positive number of seconds, at most
+`2147483`, to bound all of them alike. Raise it for a large repository or a slow remote; lower it to fail a hung call
+sooner. A call that outlives it fails the acquisition or check that made it. The git steps that run before a claim stay
+at `60.0` seconds. A change reaches the workspace's next calls.
+
 ### `workspace[].max_environments`
 
 Default: `10` environments. Caps the number of environments the basic provider can allocate in this workspace. Must be a
@@ -526,6 +534,12 @@ Required. Sets the Git URL the basic provider clones and checks against the exis
 
 Default: `""`. Sets the workspace directory. When empty, Winter runs from the host root and the basic provider uses the
 `workspace` directory under the host root.
+
+### `workspace[].winter_timeout_seconds`
+
+Default: `120.0` seconds each `winter` call may run, set as a positive number, at most `2147483`. Raise it where
+creating or provisioning an environment takes longer; lower it to fail a hung call sooner. A call that outlives it fails
+the acquisition that made it. The basic provider makes no `winter` calls. A change reaches the workspace's next calls.
 
 ## Subscriptions
 

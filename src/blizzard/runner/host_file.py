@@ -180,6 +180,8 @@ def host_workspace(workspace: DeclaredWorkspace) -> HostWorkspace:
         prompt=workspace.prompt,
         prompt_file=workspace.prompt_file,
         prompt_package=workspace.prompt_package,
+        git_timeout_seconds=workspace.git_timeout_seconds,
+        winter_timeout_seconds=workspace.winter_timeout_seconds,
     )
 
 

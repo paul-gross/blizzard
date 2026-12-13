@@ -43,6 +43,7 @@ from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
+    DEFAULT_WINTER_TIMEOUT_SECONDS,
     ENV_ENV_PASSTHROUGH,
     ENV_GATES,
     ENV_HOST,
@@ -1229,6 +1230,8 @@ def _workspace(entry: ConfigView) -> HostWorkspace:
     cap = entry.get("max_environments", DEFAULT_MAX_ENVIRONMENTS)
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
         raise ConfigError(f"max_environments must be a positive integer, got {cap!r}")
+    git_timeout = _parse_call_timeout(entry, "git_timeout_seconds", 0.0) if "git_timeout_seconds" in entry else None
+    winter_timeout = _parse_call_timeout(entry, "winter_timeout_seconds", DEFAULT_WINTER_TIMEOUT_SECONDS)
     envs = entry.get("envs", DEFAULT_ENV_POOL)
     if not isinstance(envs, (list, tuple)):
         raise ConfigError(f"envs must be a list of environment names, got {envs!r}")
@@ -1243,7 +1246,17 @@ def _workspace(entry: ConfigView) -> HostWorkspace:
         prompt=str(entry.get("prompt", "")),
         prompt_file=str(entry.get("prompt_file", "")),
         prompt_package=str(entry.get("prompt_package", "")),
+        git_timeout_seconds=git_timeout,
+        winter_timeout_seconds=winter_timeout,
     )
+
+
+def _parse_call_timeout(entry: ConfigView, key: str, default: float) -> float:
+    """A child process's timeout: :func:`_parse_wait_seconds`, within what the subprocess poll can wait."""
+    seconds = _parse_wait_seconds(entry, key, default)
+    if seconds > _MAX_CHECK_SECONDS:
+        raise ConfigError(f"{key} must be at most {_MAX_CHECK_SECONDS} seconds, got {entry.get(key)!r}")
+    return seconds
 
 
 def _runner_entries(
@@ -1494,11 +1507,22 @@ def _workspace_toml(workspace: HostWorkspace) -> str:
         f"prompt = {json.dumps(workspace.prompt)}\n"
         f"prompt_file = {json.dumps(workspace.prompt_file)}\n"
         f"prompt_package = {json.dumps(workspace.prompt_package)}\n"
+        + _workspace_timeouts_toml(workspace)
         + "".join(
             f"\n[[workspace.repo]]\nname = {json.dumps(repo.name)}\nurl = {json.dumps(repo.url)}\n"
             for repo in workspace.repos
         )
     )
+
+
+def _workspace_timeouts_toml(workspace: HostWorkspace) -> str:
+    """The timeouts ``workspace`` sets away from their defaults, which an unset key leaves to the provider."""
+    lines = ""
+    if workspace.git_timeout_seconds is not None:
+        lines += f"git_timeout_seconds = {workspace.git_timeout_seconds}\n"
+    if workspace.winter_timeout_seconds != DEFAULT_WINTER_TIMEOUT_SECONDS:
+        lines += f"winter_timeout_seconds = {workspace.winter_timeout_seconds}\n"
+    return lines
 
 
 _TABLE_HEADER = re.compile(r"^\[([^\[\]]+)\]$", re.MULTILINE)

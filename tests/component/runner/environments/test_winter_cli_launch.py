@@ -7,9 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli
 from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from tests.support.child_launch import CHILDREN, tool_env
+from tests.support.child_launch import winter_cli
 from tests.support.winter_provider_fakes import FakeGit
 
 
@@ -37,7 +36,7 @@ def test_a_vendored_cli_acquire_launches_only_uv_run(launches: Path, tmp_path: P
     provider = WinterWorkspaceProvider(
         str(workspace),
         env_pool=["e1"],
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=FakeGit(),
     )
 
@@ -56,6 +55,6 @@ def test_without_a_vendored_cli_winter_runs_from_path(launches: Path, tmp_path: 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
 
-    SubprocessWinterCli(children=CHILDREN, env=tool_env()).run(workspace, ["ws", "init", "e1"])
+    winter_cli().run(workspace, ["ws", "init", "e1"])
 
     assert launches.read_text().splitlines() == [f"{workspace}|winter ws init e1"]

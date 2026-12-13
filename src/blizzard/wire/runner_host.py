@@ -149,6 +149,9 @@ class _HostRecordFields(BaseModel):
 class HostWorkspacePatchRequest(_HostRecordFields):
     """A sparse edit of a workspace record, its keys named as the ``[[workspace]]`` table names them."""
 
+    #: A non-finite number stays one, for the host's parse to refuse by key rather than read as a ``null``.
+    model_config = ConfigDict(extra="forbid", ser_json_inf_nan="constants")
+
     root: str | None = None
     provider: str | None = None
     envs: list[str] | None = None
@@ -158,6 +161,8 @@ class HostWorkspacePatchRequest(_HostRecordFields):
     prompt: str | None = None
     prompt_file: str | None = None
     prompt_package: str | None = None
+    git_timeout_seconds: float | None = None
+    winter_timeout_seconds: float | None = None
 
 
 class HostWorkspaceCreateRequest(HostWorkspacePatchRequest):

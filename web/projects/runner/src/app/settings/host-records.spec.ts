@@ -20,9 +20,9 @@ describe('HostRecordsPanel', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 
-  async function render(options: { superuser?: boolean; patch?: () => unknown; retire?: () => unknown; enable?: () => unknown } = {}) {
+  async function render(options: { superuser?: boolean; items?: (typeof WEB)[]; patch?: () => unknown; retire?: () => unknown; enable?: () => unknown } = {}) {
     stub = stubRunnerClient({
-      'GET /api/host/workspaces': () => ({ items: [WEB, OLD] }),
+      'GET /api/host/workspaces': () => ({ items: options.items ?? [WEB, OLD] }),
       'GET /api/host/settings/changes': () =>
         hostSettingsChangesPage({ changes: [hostSettingsChangeView({ record_kind: 'workspace', record_key: 'web', op: 'create' })] }),
       'POST /api/host/workspaces': () => WEB,
@@ -174,6 +174,18 @@ describe('HostRecordsPanel', () => {
 
     expect(stub.forRoute('/api/host/workspaces', 'POST')).toHaveLength(0);
     expect(q('record-form-id')!.closest('fleet-kit-field')!.textContent).toContain('Required.');
+  });
+
+  it('saves an edit of another field over a fractional timeout', async () => {
+    const timed = hostWorkspaceView({ workspace_id: 'web', revision: 3, settings: { root: '/srv/web', git_timeout_seconds: 7.5 } });
+    const { click, type } = await render({ items: [timed] });
+
+    await click('records-workspace-web-open');
+    await click('records-workspace-web-edit');
+    await type('record-form-base_branch', 'trunk');
+    await click('record-form-save');
+
+    expect(stub.forRoute('/api/host/workspaces/web', 'PATCH')[0].body).toEqual({ base_branch: 'trunk' });
   });
 
   it('edits against the revision it opened at, keeping the draft on a revision conflict', async () => {
