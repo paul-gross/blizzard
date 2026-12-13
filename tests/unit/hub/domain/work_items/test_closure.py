@@ -430,13 +430,14 @@ def test_sweep_over_an_empty_queue_issues_no_forge_call() -> None:
     assert closer.closed == []
 
 
-def test_sweep_does_not_attempt_a_backed_off_intent_until_its_threshold_elapses() -> None:
+@pytest.mark.parametrize(("interval", "attempts"), [(1, 1), (17, 1), (3600, 1), (3601, 1), (3601, 2)])
+def test_sweep_waits_one_interval_for_the_first_retry_or_when_growth_is_capped(interval: int, attempts: int) -> None:
     pointer = WorkRef(source="default", ref="1")
     closer = FakeCloser()
-    backed_off = PendingCloseIntent(chunk_id="ch_1", ref=pointer, attempt_count=1, last_attempt_at=NOW)
+    backed_off = PendingCloseIntent(chunk_id="ch_1", ref=pointer, attempt_count=attempts, last_attempt_at=NOW)
     chunks = _FakeCloseChunks([backed_off])
-    clock = FixedClock(NOW + timedelta(seconds=16))
-    drainer = _drainer(chunks, {"default": closer}, clock, interval_seconds=17)
+    clock = FixedClock(NOW + timedelta(seconds=interval - 1))
+    drainer = _drainer(chunks, {"default": closer}, clock, interval_seconds=interval)
 
     drainer.sweep()
     assert closer.closed == []

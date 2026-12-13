@@ -47,7 +47,7 @@ _EVENT_CLOSE_FAILED: EventLogKind = "work-item-close-failed"
 _EVENT_CLOSE_SKIPPED: EventLogKind = "work-item-close-skipped"
 NO_CLOSER_REASON = "no closer bound for source"
 
-#: The backoff's cap — never wait longer than this between due-checks of the same intent.
+#: Exponential growth stops here; a longer sweep interval still sets the minimum delay.
 CLOSE_DRAIN_BACKOFF_CAP_SECONDS = 3600
 #: The most due intents one pass attempts — the rest wait for the next pass, in the read's order.
 CLOSE_DRAIN_PASS_LIMIT = 100
@@ -68,12 +68,16 @@ def close_intent_is_due(
         return False
     if not attempt_count or last_attempt_at is None:
         return True
+    elapsed = now - last_attempt_at
+    if interval_seconds >= CLOSE_DRAIN_BACKOFF_CAP_SECONDS:
+        # Compare whole seconds without constructing a potentially unrepresentable timedelta.
+        return elapsed // timedelta(seconds=1) >= interval_seconds
     threshold = backoff_delay(
         attempt_count,
         timedelta(seconds=interval_seconds),
         timedelta(seconds=CLOSE_DRAIN_BACKOFF_CAP_SECONDS),
     )
-    return now - last_attempt_at >= threshold
+    return elapsed >= threshold
 
 
 class CloseIntentState(StrEnum):

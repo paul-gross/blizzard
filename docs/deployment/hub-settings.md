@@ -86,8 +86,8 @@ new events available sooner but increase store reads.
 ## `sweeps.close_drain.interval_seconds`
 
 Default: 60 seconds. How often the hub attempts pending closures. This also sets the first retry delay. Shorter
-intervals increase forge traffic. After a failure, the delay doubles with each failure up to one hour. A forge rate
-limit still defers the attempt until the reset.
+intervals increase forge traffic. Each subsequent failure doubles the delay up to one hour. If the interval is an hour
+or longer, every retry waits one full interval. A forge rate limit still defers the attempt until the reset.
 
 ## `sweeps.tenant_teardown.interval_seconds`
 
