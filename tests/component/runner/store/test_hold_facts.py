@@ -91,6 +91,10 @@ def test_another_chunks_hold_is_not_reported(tmp_path: Path) -> None:
         )
     _mint(store, "lease_3", "ch_3")
     store.record_closure(lease_id="lease_3", chunk_id="ch_3", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    _mint(store, "lease_4", "ch_4")
+    store.record_closure(
+        lease_id="lease_4", chunk_id="ch_4", node_id="nd_build", reason=SHELL_QUARANTINED, closed_at=_NOW
+    )
 
     assert _facts(store) == _NOTHING
 
