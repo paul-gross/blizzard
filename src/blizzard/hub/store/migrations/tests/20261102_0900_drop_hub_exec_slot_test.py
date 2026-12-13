@@ -47,6 +47,7 @@ def test_upgrade_downgrade_and_reupgrade(migrated_hub: MigratedHub) -> None:
         "released_at",
         "tenant_id",
     ]
+    assert inspector.get_pk_constraint(_TABLE)["constrained_columns"] == ["slot_id"]
     assert {i["name"]: i["column_names"] for i in inspector.get_indexes(_TABLE)} == {_INDEX: ["tenant_id"]}
     assert {tuple(fk["constrained_columns"]): fk["referred_table"] for fk in inspector.get_foreign_keys(_TABLE)} == {
         ("holder_chunk_id",): "chunks",
