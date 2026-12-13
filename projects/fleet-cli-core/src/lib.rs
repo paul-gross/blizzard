@@ -11,7 +11,7 @@ pub mod transcript;
 pub mod transport;
 pub use contract::{Contract, Operation, RequestShape, accepts};
 mod wire;
-pub use grammar::run;
+pub use grammar::{float, run};
 pub use indexmap::IndexMap;
 use serde_json::Value;
 use std::{

@@ -561,9 +561,100 @@ def project_checks() -> None:
     )
 
 
+def forge_timing() -> None:
+    forge = {
+        "forge_id": "f1",
+        "slug": "ghe",
+        "name": "GHE",
+        "kind": "github",
+        "api_base": "https://ghe.example/api/v3",
+        "web_base": None,
+        "web_origin": "https://ghe.example",
+        "rate_reserve_watching_pct": None,
+        "rate_reserve_sweeping_pct": None,
+        "attempt_timeout_seconds": None,
+        "retry_delays_seconds": None,
+        "revision": 2,
+        "created_at": "2025-01-01T00:00:00Z",
+        "created_by": "u1",
+        "created_by_name": None,
+        "retired": False,
+        "repositories": [],
+        "work_sources": [],
+        "offered": [],
+        "landing_policies": [],
+        "budgets": [],
+    }
+    shown = (
+        "ghe  GHE  revision 2  enabled\nid f1  kind github\n"
+        "api_base https://ghe.example/api/v3  web_base None  web_origin https://ghe.example\n"
+        "attempt_timeout_seconds {}  retry_delays_seconds {}\n"
+        "created 2025-01-01T00:00:00Z by u1\noffers -\n"
+    )
+    get = "GET", "/api/forges/ghe", 200
+    check("forge get ghe", Call(*get, forge), stdout=shown.format("default (30)", "default (1,3)"))
+    timed = dict(forge, attempt_timeout_seconds=12.5, retry_delays_seconds=[0.25, 2.0, 1234567.0])
+    check("forge get ghe", Call(*get, timed), stdout=shown.format("12.5", "0.25,2,1.23457e+06"))
+    check(
+        "forge get ghe", Call(*get, dict(forge, retry_delays_seconds=[])), stdout=shown.format("default (30)", "none")
+    )
+    check(
+        "forge create ghe --kind github --api-base https://ghe.example/api/v3 --attempt-timeout ' 12.5' --retry-delays '1, 3'",
+        Call(
+            "POST",
+            "/api/forges",
+            201,
+            forge,
+            {
+                "slug": "ghe",
+                "name": None,
+                "kind": "github",
+                "api_base": "https://ghe.example/api/v3",
+                "web_base": None,
+                "rate_reserve_watching_pct": None,
+                "rate_reserve_sweeping_pct": None,
+                "attempt_timeout_seconds": 12.5,
+                "retry_delays_seconds": [1.0, 3.0],
+            },
+        ),
+        stdout="forge ghe created at revision 1 — id f1\n",
+    )
+    patch = "PATCH", "/api/forges/ghe", 200, forge
+    check(
+        "forge edit ghe --retry-delays NONE --clear attempt-timeout",
+        Call(*patch, {"retry_delays_seconds": [], "attempt_timeout_seconds": None}),
+        stdout="forge ghe is at revision 2\n",
+    )
+    check(
+        "forge edit ghe --clear retry-delays --clear attempt-timeout",
+        Call(*patch, {"retry_delays_seconds": None, "attempt_timeout_seconds": None}),
+        stdout="forge ghe is at revision 2\n",
+    )
+    for args, error in (
+        (
+            "--attempt-timeout 5 --clear attempt-timeout",
+            "--attempt-timeout and --clear attempt-timeout contradict each other",
+        ),
+        ("--retry-delays 1 --clear retry-delays", "--retry-delays and --clear retry-delays contradict each other"),
+        ("--attempt-timeout soon", "Invalid value for '--attempt-timeout': 'soon' is not a valid float."),
+        (
+            "--retry-delays 1,x",
+            "Invalid value for '--retry-delays': '1,x' is not 'none' or comma-separated seconds such as 1,3",
+        ),
+        (
+            "--retry-delays ''",
+            "Invalid value for '--retry-delays': '' is not 'none' or comma-separated seconds such as 1,3",
+        ),
+        ("--clear name", "Invalid value for '--clear': 'name' is not one of 'attempt-timeout', 'retry-delays'."),
+        ("--if-match 2", "nothing to change — give a field to set or --clear"),
+    ):
+        check(f"forge edit ghe {args}", code=2, stderr=f"Error: {error}\n")
+
+
 if __name__ == "__main__":
     queue()
     submit()
     registry()
     direct_work()
     project_checks()
+    forge_timing()

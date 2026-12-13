@@ -75,6 +75,9 @@ impl Param {
                 self.choices.join("', '")
             )));
         }
+        if self.kind == "float" && float(s).is_none() {
+            return Err(bad(format!("{} is not a valid float.", quote(s))));
+        }
         if self.kind.starts_with("integer") {
             let n =
                 integer(s).ok_or_else(|| bad(format!("{} is not a valid integer.", quote(s))))?;
@@ -122,6 +125,11 @@ fn integer(raw: &str) -> Option<i64> {
         }
     }
     after_digit.then(|| normalized.parse().ok()).flatten()
+}
+
+/// A finite decimal as Python's float() reads it, surrounding whitespace allowed.
+pub fn float(raw: &str) -> Option<f64> {
+    raw.trim().parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
 fn usage(prefix: &str, command: &Command) -> String {

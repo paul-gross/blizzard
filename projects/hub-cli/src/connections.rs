@@ -4,7 +4,7 @@ use crate::api::models::{
 };
 use crate::api::ports::Connections as Port;
 use crate::listing::render;
-use fleet_cli_core::{Failure, Input, output, segment};
+use fleet_cli_core::{Failure, Input, float, output, quote, segment};
 use serde_json::{Value, json};
 use std::io::{self, Read};
 
@@ -221,13 +221,18 @@ fn metadata(row: &mut Value) -> Result<(), Failure> {
 }
 
 fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
+    let timing = if kind == "forge" {
+        timing(i)?
+    } else {
+        json!({})
+    };
     if kind == "forge" && create {
-        return Ok(
-            json!({"slug":i.arg("slug"),"name":i.arg("name"),"kind":i.arg("kind"),
+        let mut body = json!({"slug":i.arg("slug"),"name":i.arg("name"),"kind":i.arg("kind"),
             "api_base":i.arg("api-base"),"web_base":i.arg("web-base"),
             "rate_reserve_watching_pct":percent(i, "rate-reserve-watching")?,
-            "rate_reserve_sweeping_pct":percent(i, "rate-reserve-sweeping")?}),
-        );
+            "rate_reserve_sweeping_pct":percent(i, "rate-reserve-sweeping")?});
+        merge(&mut body, timing);
+        return Ok(body);
     }
     let mut body = json!({});
     let keys: &[&str] = if kind == "forge" {
@@ -259,6 +264,21 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
                 }
                 body[field] = Value::Null;
             }
+        }
+        merge(&mut body, timing);
+        for field in i.many("clear") {
+            let key = format!("{}_seconds", field.replace('-', "_"));
+            if body.get(&key).is_some() {
+                return Err(Failure::usage(format!(
+                    "--{field} and --clear {field} contradict each other"
+                )));
+            }
+            body[key] = Value::Null;
+        }
+        if body == json!({}) {
+            return Err(Failure::usage(
+                "nothing to change — give a field to set or --clear",
+            ));
         }
     } else {
         if create {
@@ -295,6 +315,82 @@ fn percent(i: &Input, flag: &str) -> Result<Option<i64>, Failure> {
         })
         .transpose()
 }
+
+fn merge(body: &mut Value, fields: Value) {
+    if let (Some(body), Value::Object(fields)) = (body.as_object_mut(), fields) {
+        body.extend(fields);
+    }
+}
+
+// The call-timing fields given, by wire key.
+fn timing(i: &Input) -> Result<Value, Failure> {
+    let mut body = json!({});
+    if let Some(raw) = i.arg("attempt-timeout") {
+        body["attempt_timeout_seconds"] = json!(float(raw).expect("checked by the grammar"));
+    }
+    if let Some(raw) = i.arg("retry-delays") {
+        body["retry_delays_seconds"] = json!(retry_delays(raw)?);
+    }
+    Ok(body)
+}
+
+// Retry waits as text: `none` for no retry, else comma-separated seconds.
+fn retry_delays(raw: &str) -> Result<Vec<f64>, Failure> {
+    let text = raw.trim();
+    if text.to_lowercase() == "none" {
+        return Ok(Vec::new());
+    }
+    text.split(',').map(float).collect::<Option<_>>().ok_or_else(|| {
+        Failure::usage(format!(
+            "Invalid value for '--retry-delays': {} is not 'none' or comma-separated seconds such as 1,3",
+            quote(raw)
+        ))
+    })
+}
+
+// Python's `{:g}`: six significant digits, trailing zeros dropped, and an
+// exponent outside 1e-4..1e6.
+fn general(n: f64) -> String {
+    if n == 0.0 {
+        return if n.is_sign_negative() { "-0" } else { "0" }.into();
+    }
+    let scientific = format!("{n:.5e}");
+    let (mantissa, exponent) = scientific.split_once('e').expect("exponent");
+    let exponent: i32 = exponent.parse().expect("exponent digits");
+    let trim = |s: &str| s.trim_end_matches('0').trim_end_matches('.').to_owned();
+    if (-4..6).contains(&exponent) {
+        trim(&format!("{n:.*}", (5 - exponent) as usize))
+    } else {
+        let sign = if exponent < 0 { '-' } else { '+' };
+        format!("{}e{sign}{:02}", trim(mantissa), exponent.abs())
+    }
+}
+
+fn delays(values: &[f64]) -> String {
+    let text = values
+        .iter()
+        .map(|d| general(*d))
+        .collect::<Vec<_>>()
+        .join(",");
+    if text.is_empty() { "none".into() } else { text }
+}
+
+// The forge's call timing, `default (VALUE)` for a field it leaves to the hub.
+fn timing_line(r: &ForgeDetail) -> String {
+    let timeout = match r.attempt_timeout_seconds {
+        Some(n) => general(n),
+        None => format!("default ({})", general(DEFAULT_ATTEMPT_TIMEOUT)),
+    };
+    let retries = match &r.retry_delays_seconds {
+        Some(values) => delays(values),
+        None => format!("default ({})", delays(&DEFAULT_RETRY_DELAYS)),
+    };
+    format!("attempt_timeout_seconds {timeout}  retry_delays_seconds {retries}")
+}
+
+// The hub's call timing for a forge that leaves a field unset.
+const DEFAULT_ATTEMPT_TIMEOUT: f64 = 30.0;
+const DEFAULT_RETRY_DELAYS: [f64; 2] = [1.0, 3.0];
 
 fn state(retired: bool) -> &'static str {
     if retired { "retired" } else { "enabled" }
@@ -341,6 +437,7 @@ fn forge_detail(r: &ForgeDetail) -> String {
             r.web_base.as_deref().unwrap_or("None"),
             r.web_origin
         ),
+        timing_line(r),
         format!("created {} by {}", r.created_at, r.created_by),
         format!("offers {}", if offers.is_empty() { "-" } else { &offers }),
     ];
@@ -469,4 +566,35 @@ fn operation(op: &OperationResultView) -> String {
         op.outcome,
         suffix(op.detail.as_deref())
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{delays, general, retry_delays};
+
+    #[test]
+    fn general_matches_python_g() {
+        for (n, text) in [
+            (30.0, "30"),
+            (0.5, "0.5"),
+            (12.25, "12.25"),
+            (1e-5, "1e-05"),
+            (0.0001, "0.0001"),
+            (123456.0, "123456"),
+            (1234567.0, "1.23457e+06"),
+            (2.0 / 3.0, "0.666667"),
+        ] {
+            assert_eq!(general(n), text);
+        }
+        assert_eq!(delays(&[]), "none");
+        assert_eq!(delays(&[1.0, 3.5]), "1,3.5");
+    }
+
+    #[test]
+    fn retry_delays_reads_none_or_seconds() {
+        assert_eq!(retry_delays(" None ").ok(), Some(vec![]));
+        assert_eq!(retry_delays("1, 3").ok(), Some(vec![1.0, 3.0]));
+        assert!(retry_delays("1,x").is_err());
+        assert!(retry_delays("").is_err());
+    }
 }

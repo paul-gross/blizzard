@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import click
@@ -64,13 +65,25 @@ def _timing(attempt_timeout: float | None, retry_delays: list[float] | None) -> 
     return {k: v for k, v in given.items() if v is not None}
 
 
+#: The hub's call timing for a forge that leaves a field unset, shown beside ``default``.
+_DEFAULT_ATTEMPT_TIMEOUT = 30.0
+_DEFAULT_RETRY_DELAYS = (1.0, 3.0)
+
+
+def _delays(delays: Sequence[float]) -> str:
+    return ",".join(f"{d:g}" for d in delays) or "none"
+
+
 def _timing_line(row: ForgeSummary) -> str:
-    """The forge's call timing, ``default`` for a field it leaves to the hub."""
-    timeout = "default" if row.attempt_timeout_seconds is None else f"{row.attempt_timeout_seconds:g}"
-    if row.retry_delays_seconds is None:
-        delays = "default"
+    """The forge's call timing, ``default (VALUE)`` for a field it leaves to the hub."""
+    if row.attempt_timeout_seconds is None:
+        timeout = f"default ({_DEFAULT_ATTEMPT_TIMEOUT:g})"
     else:
-        delays = ",".join(f"{d:g}" for d in row.retry_delays_seconds) or "none"
+        timeout = f"{row.attempt_timeout_seconds:g}"
+    if row.retry_delays_seconds is None:
+        delays = f"default ({_delays(_DEFAULT_RETRY_DELAYS)})"
+    else:
+        delays = _delays(row.retry_delays_seconds)
     return f"attempt_timeout_seconds {timeout}  retry_delays_seconds {delays}"
 
 

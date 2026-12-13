@@ -2732,6 +2732,17 @@
         "kind": "integer"
       },
       {
+        "key": "attempt-timeout",
+        "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+        "kind": "float",
+        "meta": "FLOAT"
+      },
+      {
+        "key": "retry-delays",
+        "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry (default: the hub's, 1,3).",
+        "meta": "LIST"
+      },
+      {
         "key": "json",
         "flag": true,
         "help": "Print the raw response body as JSON."
@@ -2750,7 +2761,7 @@
   },
   "forge edit": {
     "area": "connections",
-    "help": "Change only the stated fields of FORGE; a no-op keeps its revision.",
+    "help": "Change only the stated fields of FORGE; a no-op keeps its revision. Refused when a field is given both a value\nand its clear.",
     "params": [
       {
         "key": "forge",
@@ -2797,6 +2808,26 @@
         "key": "clear-rate-reserve-sweeping",
         "flag": true,
         "help": "Return the sweeping reserve to its default."
+      },
+      {
+        "key": "attempt-timeout",
+        "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+        "kind": "float",
+        "meta": "FLOAT"
+      },
+      {
+        "key": "retry-delays",
+        "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry (default: the hub's, 1,3).",
+        "meta": "LIST"
+      },
+      {
+        "key": "clear",
+        "multiple": true,
+        "choices": [
+          "attempt-timeout",
+          "retry-delays"
+        ],
+        "help": "Clear a field back to its default; repeatable."
       },
       {
         "key": "if-match",

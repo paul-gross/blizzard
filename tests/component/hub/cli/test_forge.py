@@ -66,7 +66,7 @@ def test_get_shows_the_defaults_of_an_unset_forge(client: TestClient) -> None:
 
     shown = _forge(["get", "ghe"])
 
-    assert "attempt_timeout_seconds default  retry_delays_seconds default" in shown.output
+    assert "attempt_timeout_seconds default (30)  retry_delays_seconds default (1,3)" in shown.output
 
 
 def test_edit_sets_none_as_no_retry_and_clear_resets_each_field(client: TestClient) -> None:
