@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from tests.support.migrations.census import ROOTS, Case, MigrationCensus, gaps
+from tests.support.migrations.census import ROOTS, Case, MigrationCensus, gaps, tally
 
 HUB = "src/blizzard/hub/store/migrations/tests/20200101_0000_old_test.py::test_case"
 RUNNER = "src/blizzard/runner/store/migrations/tests/20200101_0000_old_test.py::test_case"
@@ -78,3 +78,21 @@ def test_silent_collection_removal_is_accounted_for() -> None:
     with pytest.raises(StopIteration):
         next(hook)
     assert census.collection_problems == [f"removed from collection: {HUB}"]
+
+
+def test_tally_counts_passed_cases_per_store_and_backend() -> None:
+    cases = [
+        _case(HUB, "a", "sqlite"),
+        _case(HUB, "a", "postgres"),
+        _case(HUB, "b", "postgres"),
+        _case(RUNNER, "a", "sqlite"),
+        _case(RUNNER, "a", "postgres"),
+        _case(RUNNER, "neutral", None, "no-store", "checks revision metadata"),
+    ]
+    passed = {case.nodeid for case in cases} - {cases[4].nodeid}
+    assert tally(cases, passed) == [
+        "tally: hub on sqlite: 1 passed",
+        "tally: hub on postgres: 2 passed",
+        "tally: runner on sqlite: 1 passed",
+        "tally: runner on postgres: 0 passed",
+    ]

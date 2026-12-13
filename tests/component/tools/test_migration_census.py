@@ -155,3 +155,77 @@ def test_metadata():
     else:
         assert result.returncode == 0, result.stdout + result.stderr
         assert "18 passed" in result.stdout
+        for store in ("hub", "runner"):
+            for backend in ("sqlite", "postgres"):
+                assert f"tally: {store} on {backend}: 4 passed" in result.stdout
+
+
+@pytest.mark.parametrize("workers", [0, 2])
+@pytest.mark.parametrize("scenario", ["complete", "call", "marker", "xfail"])
+def test_skip_refusal_fails_a_skipped_backend_case(tmp_path: Path, workers: int, scenario: str) -> None:
+    (tmp_path / "conftest.py").write_text(
+        """
+from tests.support.migrations import store_backends
+
+store_backends.select_backends = lambda *args, **kwargs: store_backends.Selection(
+    tuple(store_backends.Backend), "unused"
+)
+pytest_plugins = ("tests.support.migrations.store_backends",)
+"""
+    )
+    (tmp_path / "test_cases.py").write_text(
+        """
+import os
+import pytest
+
+SCENARIO = os.environ["SCENARIO"]
+
+def test_called(store_backend):
+    if SCENARIO == "call" and store_backend == "postgres":
+        pytest.skip("deliberate")
+    if SCENARIO == "xfail" and store_backend == "postgres":
+        pytest.xfail("deliberate")
+
+@pytest.mark.skipif(SCENARIO == "marker", reason="deliberate")
+def test_marked(store_backend):
+    pass
+
+@pytest.mark.migration_backend_only("postgres", reason="one backend")
+def test_classified(store_backend):
+    assert store_backend == "postgres"
+
+def test_skipped_without_a_store():
+    pytest.skip("not a backend case")
+"""
+    )
+    env = dict(os.environ, PYTHONPATH=str(repo_root()), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", SCENARIO=scenario)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "xdist.plugin", "-n", str(workers), "--refuse-store-backend-skips"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if scenario == "complete":
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "5 passed, 1 skipped" in result.stdout
+    else:
+        assert result.returncode == pytest.ExitCode.TESTS_FAILED, result.stdout + result.stderr
+        assert "ERROR: skipped: test_cases.py::test_" in result.stdout
+        assert "test_skipped_without_a_store" not in result.stdout
+
+
+def test_skip_refusal_requires_both_backends() -> None:
+    env = dict(os.environ)
+    env.pop(BACKEND_ENV, None)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--refuse-store-backend-skips", "-m", "store_backends"],
+        cwd=repo_root(),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == pytest.ExitCode.USAGE_ERROR
+    assert "requires both store backends" in result.stderr
