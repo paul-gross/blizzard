@@ -67,6 +67,29 @@ jobs:
           path: blizzard
           fetch-depth: 0
           persist-credentials: false
+      - name: "DIAG install git tracer"
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitwrap"
+          cat > "$RUNNER_TEMP/gitwrap/git" <<'EOF'
+          #!/usr/bin/env bash
+          real=/usr/bin/git
+          target=$PWD; prev=
+          for a in "$@"; do [ "$prev" = "-C" ] && target=$a; prev=$a; done
+          case "$target" in /*) ;; *) target=$PWD/$target ;; esac
+          gd=$(cd "$target" 2>/dev/null && $real rev-parse --absolute-git-dir 2>/dev/null)
+          if [ "$gd" = "__GITDIR__" ]; then
+            {
+              printf '%s cwd=%s GIT_DIR=%s :: git %s\n' "$(date +%T.%N)" "$PWD" "${GIT_DIR:-}" "$*"
+              p=$PPID; for _ in 1 2 3 4 5 6; do [ "$p" -le 1 ] && break; printf '    <- [%s] %s\n' "$p" "$(ps -o args= -p "$p" | cut -c1-300)"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+            } >> "__LOG__"
+          fi
+          exec $real "$@"
+          EOF
+          sed -i -e "s|__GITDIR__|$GITHUB_WORKSPACE/blizzard/.git|" -e "s|__LOG__|$RUNNER_TEMP/git-calls.log|" "$RUNNER_TEMP/gitwrap/git"
+          touch "$RUNNER_TEMP/git-calls.log"
+          chmod +x "$RUNNER_TEMP/gitwrap/git"
+          echo "$RUNNER_TEMP/gitwrap" >> "$GITHUB_PATH"
       - name: "DIAG after checkout"
         if: ${{ !cancelled() }}
         env:
@@ -154,6 +177,14 @@ jobs:
       - name: change notes (blizzard-change-notes check)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: uv run blizzard-change-notes check
+      - name: "DIAG git calls against the checkout"
+        if: ${{ !cancelled() }}
+        run: |
+          echo "shallow file:"; cat .git/shallow 2>/dev/null || echo none
+          echo "calls that fetch/clone/pull or touch shallow state:"
+          grep -n -E ":: git .*(fetch|clone|pull|depth|shallow|deepen)" -A6 "$RUNNER_TEMP/git-calls.log" || echo none
+          echo "=== full log ($(grep -c ':: git' "$RUNNER_TEMP/git-calls.log") calls)"
+          cat "$RUNNER_TEMP/git-calls.log"
       - name: "DIAG before owed"
         if: ${{ !cancelled() }}
         env:
