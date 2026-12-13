@@ -156,7 +156,7 @@ requests.
 ## `egress.datasets`
 
 Default: `["steps", "invocations", "events"]` (list of dataset names). Include a dataset to export it or remove it to
-stop exporting it.
+stop exporting it. Keep at least one dataset in the list.
 
 ## `egress.extractor_versions`
 
