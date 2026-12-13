@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.foundation.roles import domain_model
 
 
 class RunnerLock(StrEnum):
@@ -22,6 +23,7 @@ class RunnerLock(StrEnum):
 _RANK = {namespace: rank for rank, namespace in enumerate(RunnerLock)}
 
 
+@domain_model
 @dataclass(frozen=True)
 class RunnerLockKey:
     """One resource, with an empty key for a host-wide singleton."""
