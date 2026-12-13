@@ -76,3 +76,55 @@ def test_blocked_interval_reader_cannot_hold_process_shutdown() -> None:
     """)
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=10, check=True)
     assert result.stdout.splitlines() == ["driver stopped with reader blocked", "event loop closed"]
+
+
+@pytest.mark.asyncio
+async def test_blocked_driver_reader_does_not_block_sweep_or_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    from typing import cast
+
+    from blizzard.hub.app import Sweep
+    from blizzard.hub.domain.sweeps.names import SweepName
+    from blizzard.hub.settings.model import IReadHubSettings
+    from blizzard.hub.settings.source import HubConfigSource
+
+    hub = build_hub(tmp_path, with_settings=True)
+    assert hub.settings is not None
+    store = cast("IReadHubSettings", hub.settings.store)
+    revision = store.revision
+    entered, release, timed_out = threading.Event(), threading.Event(), threading.Event()
+    loop = asyncio.get_running_loop()
+    swept = asyncio.Event()
+
+    def blocking_revision() -> int:
+        if threading.current_thread().name == "flow-interval-read":
+            entered.set()
+            if not release.wait(5):
+                timed_out.set()
+                raise TimeoutError("reader not released")
+        return revision()
+
+    monkeypatch.setattr(store, "revision", blocking_revision)
+    shutdown = asyncio.Event()
+    driver = build_flow_driver(hub.process)
+    monkeypatch.setattr(driver, "tick", Mock(return_value=TickResult()))
+    source = hub.process.resolver.get(HubConfigSource)
+    sweep = Sweep(
+        SweepName.FORGE_STATUS, lambda: loop.call_soon_threadsafe(swept.set), 30, shutdown, pass_config=source.resolved
+    )
+    driving = asyncio.create_task(driver.run(shutdown))
+    sweeping: asyncio.Task[None] | None = None
+    try:
+        assert await asyncio.to_thread(entered.wait, 2)
+        sweeping = asyncio.create_task(sweep.run())
+        await asyncio.wait_for(swept.wait(), 2)
+        assert not timed_out.is_set() and not release.is_set()
+        shutdown.set()
+        await asyncio.wait_for(asyncio.gather(driving, sweeping), 2)
+        assert not timed_out.is_set() and not release.is_set()
+    finally:
+        release.set()
+        shutdown.set()
+        await asyncio.gather(driving, *([sweeping] if sweeping else []))

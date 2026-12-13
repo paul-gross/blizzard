@@ -98,7 +98,7 @@ def build_flow_driver(process: HubProcess) -> FlowDriver:
     def publisher_of(tenant: TenantId) -> IFlowChangePublisher:
         return tenants.resolve(StoreScope(tenant), IFlowChangePublisher)
 
-    config = resolver.get(HubConfigSource)
+    config = resolver.get(HubConfigSource).isolated()
     driver = FlowDriver(
         FlowLineStores(
             corpus=resolver.get(IReadFlowLinesCorpus),
