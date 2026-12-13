@@ -602,6 +602,8 @@ repositories = Table(
     Column("landing_policy", String, nullable=False, server_default="merge-on-checks"),
     Column("history", String, nullable=False, server_default="any"),
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
+    # How long a commit with no checks waits before escalating; null is the default.
+    Column("no_ci_grace_seconds", Integer, nullable=True),
     # How long a parked change may wait; null is the default.
     Column("park_timeout_hours", Integer, nullable=True),
     # The credential the record acts with.
@@ -1925,6 +1927,7 @@ flow_submission_terms = Table(
     Column("repository_id", String, nullable=False),
     Column("landing_policy", String, nullable=False),
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
+    Column("no_ci_grace_seconds", Integer, nullable=True),
     Column("park_timeout_hours", Integer, nullable=True),
     Column("landing_position", Float(), nullable=True),  # null is unranked
     PrimaryKeyConstraint("submission_id", "repository_id", name="pk_flow_submission_terms"),

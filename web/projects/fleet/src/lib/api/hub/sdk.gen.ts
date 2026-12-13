@@ -871,7 +871,7 @@ export const listChangesApiConfigChangesGet = <ThrowOnError extends boolean = fa
 /**
  * Export Config
  *
- * Export the legacy document representation without repository history requirements.
+ * Export the legacy document representation without repository history requirements or no-CI graces.
  */
 export const exportConfigApiConfigExportGet = <ThrowOnError extends boolean = false>(options?: Options<ExportConfigApiConfigExportGetData, ThrowOnError>): RequestResult<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError>({ url: '/api/config/export', ...options });
 
@@ -2806,13 +2806,10 @@ export const getRepositoryApiRepositoriesRepositoryGet = <ThrowOnError extends b
 /**
  * Patch Repository
  *
- * Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other
- * field, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to
- * the repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a
- * slug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`
- * re-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a
- * `secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:
- * 422 `credential_forge_mismatch` without one.
+ * Apply only the fields present. An explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is
+ * refused on any other field. A patch that changes nothing writes nothing. 404 unknown; 409 for a stale `If-Match`,
+ * or a slug or `(forge, owner, repo)` already taken; 422 names the field, coded as on create. Moving the forge needs a
+ * `credential` on the new forge, else 422 `credential_forge_mismatch`.
  */
 export const patchRepositoryApiRepositoriesRepositoryPatch = <ThrowOnError extends boolean = false>(options: Options<PatchRepositoryApiRepositoriesRepositoryPatchData, ThrowOnError>): RequestResult<PatchRepositoryApiRepositoriesRepositoryPatchResponses, PatchRepositoryApiRepositoriesRepositoryPatchErrors, ThrowOnError> => (options.client ?? client).patch<PatchRepositoryApiRepositoriesRepositoryPatchResponses, PatchRepositoryApiRepositoriesRepositoryPatchErrors, ThrowOnError>({
     url: '/api/repositories/{repository}',

@@ -10316,6 +10316,18 @@
               "type": "integer"
             },
             {
+              "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+              "hidden": false,
+              "kind": "option",
+              "name": "no_ci_grace",
+              "opts": [
+                "--no-ci-grace"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
               "help": "Allow landing when CI is absent.",
               "hidden": false,
               "kind": "option",
@@ -10504,6 +10516,18 @@
               "type": "integer"
             },
             {
+              "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+              "hidden": false,
+              "kind": "option",
+              "name": "no_ci_grace",
+              "opts": [
+                "--no-ci-grace"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
               "help": "Allow landing when CI is absent.",
               "hidden": false,
               "kind": "option",
@@ -10530,7 +10554,7 @@
               "type": "choice"
             },
             {
-              "help": "Clear a field; repeatable. Clearing park-timeout sets it back to its default.",
+              "help": "Clear a field; repeatable. Clearing park-timeout or no-ci-grace sets it back to its default.",
               "hidden": false,
               "kind": "option",
               "name": "clear",

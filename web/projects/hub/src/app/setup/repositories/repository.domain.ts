@@ -49,6 +49,8 @@ export interface Repository {
   readonly allowNoCi: boolean;
   /** Hours a parked change waits; `null` when the hub's default applies. */
   readonly parkTimeoutHours: number | null;
+  /** Seconds an empty-but-successful check read waits before escalating; `null` when the hub's default applies. */
+  readonly noCiGraceSeconds: number | null;
   readonly retired: boolean;
   readonly revision: number;
   readonly createdBy: string;
@@ -99,9 +101,13 @@ export interface RepositoryDraft {
   readonly parkTimeoutDefault: boolean;
   /** Hours as typed; judged only while the policy parks and the default is not chosen. */
   readonly parkTimeoutHours: string;
+  /** Whether the hub's default no-CI grace is chosen — an explicit choice, never a blank seconds field. */
+  readonly noCiGraceDefault: boolean;
+  /** Seconds as typed; judged only while the default is not chosen. */
+  readonly noCiGraceSeconds: string;
 }
 
-/** A new repository's starting draft: nothing chosen but the default park timeout. */
+/** A new repository's starting draft: nothing chosen but the default park timeout and no-CI grace. */
 export const EMPTY_REPOSITORY_DRAFT: RepositoryDraft = {
   slug: '',
   name: '',
@@ -114,6 +120,8 @@ export const EMPTY_REPOSITORY_DRAFT: RepositoryDraft = {
   allowNoCi: false,
   parkTimeoutDefault: true,
   parkTimeoutHours: '',
+  noCiGraceDefault: true,
+  noCiGraceSeconds: '',
 };
 
 /** What a stated park timeout that is not one says. */
@@ -124,6 +132,19 @@ export const PARK_TIMEOUT_MESSAGE = 'Enter whole hours from 1, or choose the def
 export function readParkTimeoutHours(text: string): number | null {
   const hours = readWholeNumber(text);
   return hours !== null && hours >= 1 ? hours : null;
+}
+
+/** What a stated no-CI grace that is not one says. */
+export const NO_CI_GRACE_MESSAGE = 'Enter whole seconds from 1 to 2147483647, or choose the default';
+
+/** The hub's longest no-CI grace. */
+const MAX_NO_CI_GRACE_SECONDS = 2 ** 31 - 1;
+
+/** A stated no-CI grace's seconds, or `null` when the text is not a whole number of seconds within
+ * the hub's own bounds. Blank, malformed, unsafe, and overflowing text are all `null`, never a default. */
+export function readNoCiGraceSeconds(text: string): number | null {
+  const seconds = readWholeNumber(text);
+  return seconds !== null && seconds >= 1 && seconds <= MAX_NO_CI_GRACE_SECONDS ? seconds : null;
 }
 
 /** Whether a draft's park timeout is judged and sent: only while its policy parks. */

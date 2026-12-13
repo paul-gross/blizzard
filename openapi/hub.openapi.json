@@ -2658,6 +2658,17 @@
             ],
             "title": "Landing Position"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "park_timeout_hours": {
             "anyOf": [
               {
@@ -2678,6 +2689,7 @@
           "repository_id",
           "landing_policy",
           "allow_no_ci",
+          "no_ci_grace_seconds",
           "park_timeout_hours",
           "landing_position"
         ],
@@ -7135,7 +7147,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements.",
+        "description": "A version-3 document including repository history requirements and no-CI graces.",
         "properties": {
           "cadences": {
             "default": [],
@@ -22329,6 +22341,17 @@
             ],
             "title": "Name"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "owner": {
             "title": "Owner",
             "type": "string"
@@ -22526,7 +22549,7 @@
       },
       "RepositoryEntryV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 repository entry including its history requirement.",
+        "description": "A version-3 repository entry including its history requirement and no-CI grace.",
         "properties": {
           "allow_no_ci": {
             "default": false,
@@ -22569,6 +22592,17 @@
               }
             ],
             "title": "Name"
+          },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
           },
           "owner": {
             "title": "Owner",
@@ -22767,7 +22801,7 @@
       },
       "RepositoryPatchRequest": {
         "additionalProperties": false,
-        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield but ``park_timeout_hours``, where it clears the timeout back to its default. ``forge`` re-points the\nrepository at a forge by id or slug. A slug that changes keeps resolving to the repository until another claims\nit.",
+        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield but ``park_timeout_hours`` and ``no_ci_grace_seconds``, where it clears the field back to its default.\n``forge`` re-points the repository at a forge by id or slug. A slug that changes keeps resolving to the repository\nuntil another claims it.",
         "properties": {
           "allow_no_ci": {
             "anyOf": [
@@ -22843,6 +22877,17 @@
               }
             ],
             "title": "Name"
+          },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
           },
           "owner": {
             "anyOf": [
@@ -22996,6 +23041,17 @@
             "title": "Name",
             "type": "string"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "owner": {
             "title": "Owner",
             "type": "string"
@@ -23055,6 +23111,7 @@
           "landing_policy",
           "history",
           "allow_no_ci",
+          "no_ci_grace_seconds",
           "park_timeout_hours",
           "revision",
           "created_at",
@@ -44307,7 +44364,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Export the legacy document representation without repository history requirements.",
+        "description": "Export the legacy document representation without repository history requirements or no-CI graces.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {
@@ -65416,7 +65473,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other\nfield, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to\nthe repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a\nslug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`\nre-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a\n`secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:\n422 `credential_forge_mismatch` without one.",
+        "description": "Apply only the fields present. An explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is\nrefused on any other field. A patch that changes nothing writes nothing. 404 unknown; 409 for a stale `If-Match`,\nor a slug or `(forge, owner, repo)` already taken; 422 names the field, coded as on create. Moving the forge needs a\n`credential` on the new forge, else 422 `credential_forge_mismatch`.",
         "operationId": "patch_repository_api_repositories__repository__patch",
         "parameters": [
           {

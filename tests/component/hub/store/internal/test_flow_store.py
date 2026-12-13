@@ -593,3 +593,23 @@ def test_requeue_in_same_epoch_retains_allow_no_ci_terms(world: _World, flows: F
     changed = LandingTerms("repo_a", "merge-on-checks", None, 1.0, False)
     _turn(world, requeued, (changed,))
     assert flows.terms_of(requeued.submission_id) == {"repo_a": original}
+
+
+def test_a_requeue_keeps_the_captured_no_ci_grace_and_a_new_epoch_takes_the_new_one(
+    world: _World, flows: FlowStore
+) -> None:
+    first = world.submit("ch_1")
+    assert first is not None
+    original = LandingTerms("repo_a", "merge-on-checks", None, 1.0, False, 30)
+    turn = _turn(world, first, (original,))
+    flows.end_turn_interrupted(turn, withdrawal="superseded", event=_INTERRUPTED, at=_AT)
+    requeued = world.submit("ch_1", generation=1)
+    assert requeued is not None
+    edited = LandingTerms("repo_a", "merge-on-checks", None, 1.0, False, 90)
+    turn = _turn(world, requeued, (edited,))
+    assert flows.terms_of(requeued.submission_id) == {"repo_a": original}
+    flows.end_turn_interrupted(turn, withdrawal="superseded", event=_INTERRUPTED, at=_AT)
+    next_visit = world.submit("ch_1", epoch=2)
+    assert next_visit is not None
+    _turn(world, next_visit, (edited,))
+    assert flows.terms_of(next_visit.submission_id) == {"repo_a": edited}

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261212_1030",
+  "head_revision": "20261213_0900_no_ci_grace",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -3666,6 +3666,12 @@
           "server_default": false,
           "type": "Float"
         },
+        "no_ci_grace_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "park_timeout_hours": {
           "deprecated": null,
           "nullable": true,
@@ -7190,6 +7196,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "no_ci_grace_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "owner": {
           "deprecated": null,

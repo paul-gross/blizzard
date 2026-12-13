@@ -74,6 +74,7 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     },
     "TenantDeletionResponse": {"rows_removed": 2},
     "RunnerEnrollmentResponse": {"runner_id": "sample"},
+    "RepositorySummary": {"no_ci_grace_seconds": 30},
     "SelfTestView": {"status": "passed"},
     "WorkSourceSummary": {
         "work_source_id": "sample",

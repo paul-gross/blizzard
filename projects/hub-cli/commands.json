@@ -4736,6 +4736,12 @@
         "kind": "integer"
       },
       {
+        "key": "no-ci-grace",
+        "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+        "meta": "SECONDS",
+        "kind": "integer"
+      },
+      {
         "key": "allow-no-ci",
         "flag": true,
         "secondary": [
@@ -4823,6 +4829,12 @@
         "kind": "integer"
       },
       {
+        "key": "no-ci-grace",
+        "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+        "meta": "SECONDS",
+        "kind": "integer"
+      },
+      {
         "key": "allow-no-ci",
         "flag": true,
         "secondary": [
@@ -4843,9 +4855,10 @@
         "key": "clear",
         "multiple": true,
         "choices": [
-          "park-timeout"
+          "park-timeout",
+          "no-ci-grace"
         ],
-        "help": "Clear a field; repeatable. Clearing park-timeout sets it back to its default."
+        "help": "Clear a field; repeatable. Clearing park-timeout or no-ci-grace sets it back to its default."
       },
       {
         "key": "if-match",

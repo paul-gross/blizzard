@@ -442,6 +442,7 @@ def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
                     history=repo.history,
                     allow_no_ci=repo.allow_no_ci,
                     park_timeout_hours=repo.park_timeout_hours,
+                    no_ci_grace_seconds=repo.no_ci_grace_seconds,
                 ),
                 edit=RepositoryEdit(**stated),
                 forge=ForgeChoice(forge=reference),
@@ -882,6 +883,7 @@ def export_config_full(
                 history=r.fields.history,
                 allow_no_ci=r.fields.allow_no_ci,
                 park_timeout_hours=r.fields.park_timeout_hours,
+                no_ci_grace_seconds=r.fields.no_ci_grace_seconds,
             )
             for r in repositories
         ],
@@ -892,9 +894,9 @@ def export_config_full(
 def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
 ) -> ConfigDocumentV3Export:
-    """Export the legacy document representation without repository history requirements."""
+    """Export the legacy document representation without repository history requirements or no-CI graces."""
     full = export_config_full(reads, version)
-    data = full.model_dump(exclude={"repositories": {"__all__": {"history"}}})
+    data = full.model_dump(exclude={"repositories": {"__all__": {"history", "no_ci_grace_seconds"}}})
     return ConfigDocumentV3Export.model_validate(data)
 
 

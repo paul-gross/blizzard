@@ -102,6 +102,7 @@ export function repositorySummary(overrides: Partial<RepositorySummary> = {}): R
     history: 'any',
     allow_no_ci: false,
     park_timeout_hours: null,
+    no_ci_grace_seconds: null,
     retired: false,
     revision: 1,
     created_at: fixtureInstant(-30 * 24 * 3600),

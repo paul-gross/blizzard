@@ -256,14 +256,15 @@ class LandingWrite:
 @dataclass(frozen=True)
 class LandingTerms:
     """What one repository a visit holds lands by, taken at the visit's first turn and kept for the visit: its policy,
-    its park timeout, and its position in the project's landing order — ``None`` when unranked. ``landing_policy`` is
-    the stored name, read open."""
+    its park timeout, its no-CI terms, and its position in the project's landing order — ``None`` when unranked.
+    ``landing_policy`` is the stored name, read open."""
 
     repository_id: str
     landing_policy: str
     park_timeout_hours: int | None = None
     landing_position: float | None = None
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
 
     @classmethod
     def candidate(
@@ -274,7 +275,14 @@ class LandingTerms:
         if record is None:
             return cls(repository_id, str(DEFAULT_LANDING_POLICY), None, position)
         fields = record.fields
-        return cls(repository_id, str(fields.landing_policy), fields.park_timeout_hours, position, fields.allow_no_ci)
+        return cls(
+            repository_id,
+            str(fields.landing_policy),
+            fields.park_timeout_hours,
+            position,
+            fields.allow_no_ci,
+            fields.no_ci_grace_seconds,
+        )
 
 
 @domain_model
@@ -365,6 +373,7 @@ def stamp_terms(
                 landing_position=taken.landing_position,
                 park_timeout_hours=taken.park_timeout_hours,
                 allow_no_ci=taken.allow_no_ci,
+                no_ci_grace_seconds=taken.no_ci_grace_seconds,
             )
             if (taken := terms.get(target.record)) is not None
             else replace(target, landing_position=positions.get(target.record))

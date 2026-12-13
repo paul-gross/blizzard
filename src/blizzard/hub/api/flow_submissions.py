@@ -49,6 +49,7 @@ def _view(record: SubmissionRecord) -> FlowSubmissionView:
                 repository_id=t.repository_id,
                 landing_policy=open_value(LandingPolicy, t.landing_policy),
                 allow_no_ci=t.allow_no_ci,
+                no_ci_grace_seconds=t.no_ci_grace_seconds,
                 park_timeout_hours=t.park_timeout_hours,
                 landing_position=t.landing_position,
             )
