@@ -23,7 +23,7 @@ class WinterCliError(RuntimeError):
 
 class SubprocessWinterCli:
     """Run ``winter <args>`` with ``workspace_root`` as the resolved workspace root, each call bounded by ``timeout``
-    seconds — a tick reaches this seam (FILL)."""
+    seconds."""
 
     def __init__(self, *, children: IChildProcesses, env: IToolProfile, timeout: float) -> None:
         self._children = children
