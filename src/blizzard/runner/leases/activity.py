@@ -27,8 +27,7 @@ from blizzard.runner.leases.model import ClosedLease, Lease
 from blizzard.runner.leases.overload import IReadOverloadRepository, backing_off_facts
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 
-#: How long a lease may stay silent before its worker counts as hung. Deliberately **conservative**: bounded below by
-#: the longest tool call a healthy worker makes.
+#: The default hung cutoff, deliberately **conservative**: it must outlast a healthy worker's longest tool call.
 DEFAULT_HUNG_AFTER_SECONDS = 3600
 
 #: How long an observably alive worker may go without substantive progress before one warning.

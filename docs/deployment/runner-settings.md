@@ -191,17 +191,18 @@ often. A change applies to the next sign-in; a session already minted keeps its 
 
 ### `workers.hung_after_seconds`
 
-Default: `3600` seconds. A live worker's lease that has shown no activity for longer than this counts as hung: the
-runner reaps and retries it, the runner panel reads it as stale, and a restart after a crash does not resume it. Raise
+Default: `3600` seconds. A running worker that has shown no activity for longer than this counts as hung: the runner
+stops it and retries its step, the runner panel reads it as stale, and a restart after a crash does not resume it. Raise
 it when healthy tool calls run longer than this with no evidence the runner can see; lower it to recover a hung worker
-sooner. The value is a positive whole number under `86400`: a host keeps one day of heartbeats, so a longer cutoff would
-judge against beats already discarded.
+sooner. The runner looks for evidence only about once a minute, so a value near or below `60` can stop a worker its
+harness reports running. Set a positive whole number under `86400`, one day.
 
 ### `workers.no_progress_after_seconds`
 
 Default: `900` seconds, set as a positive whole number. A worker that is observably alive but has made no substantive
 progress for longer than this raises one `worker-no-progress` warning in the operational event log. Lower it to hear
-about a stall sooner; raise it to stay quiet through long, healthy work. It raises a warning only, never a reap.
+about a stall sooner; raise it to stay quiet through long, healthy work. It raises a warning only and never stops the
+worker.
 
 ## Trace export
 

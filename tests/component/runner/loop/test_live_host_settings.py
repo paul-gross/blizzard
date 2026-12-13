@@ -23,6 +23,8 @@ from blizzard.runner.auth.session import SessionLength
 from blizzard.runner.cli.runtime import tick_interval
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_keys import HOST_REGISTRY
+from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import OpenedHost
@@ -247,6 +249,7 @@ def test_a_workers_write_reaches_the_next_tick_the_lease_list_and_the_next_start
         leases = child.resolver.get(LocalLeaseService)
         marking = child.resolver.get(ResumeMarking)
         store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", TEST_RUNNER_ID)
+        idle_since = datetime.now(UTC) - timedelta(seconds=600)
         store.record_mint(
             new_mint(
                 NewLease(
@@ -257,9 +260,16 @@ def test_a_workers_write_reaches_the_next_tick_the_lease_list_and_the_next_start
                     node_name="build",
                     epoch=1,
                     retries_max=2,
-                    created_at=datetime.now(UTC),
+                    created_at=idle_since,
                 )
             )
+        )
+        store.record_spawn(
+            "lease_1",
+            pid=2**30,
+            process_start_time="gone",
+            session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+            spawned_at=idle_since,
         )
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=3600)
@@ -269,6 +279,10 @@ def test_a_workers_write_reaches_the_next_tick_the_lease_list_and_the_next_start
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert seen == [(3600, 900), (120, 30)]
         assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=120)
+        # Idle for 600s: stalled already under 120, a crash orphan under 1200.
+        assert marking.on_startup() == 0
+        _write(host, workers__hung_after_seconds=1200)
+        assert marking.on_startup() == 1
     finally:
         hosted.close()
         opened.close()

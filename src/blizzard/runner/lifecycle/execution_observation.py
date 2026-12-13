@@ -211,8 +211,9 @@ class ExecutionObservationSweep:
         evidence_age = int((now - as_utc(evidence_at)).total_seconds()) if evidence_at is not None else None
         progress_age = int((now - as_utc(anchor)).total_seconds())
         progress_known = observation.progress_at is not None
-        minutes, seconds = divmod(self.ctx.config.no_progress_after_seconds, 60)
-        line = f"{minutes} min" if not seconds else f"{self.ctx.config.no_progress_after_seconds}s"
+        cutoff = self.ctx.config.no_progress_after_seconds
+        minutes, seconds = divmod(cutoff, 60)
+        cutoff_label = f"{cutoff}s" if seconds else f"{minutes} min"
         return {
             "severity": EVENT_LOG_SEVERITY[_NO_PROGRESS],
             "kind": _NO_PROGRESS,
@@ -221,7 +222,7 @@ class ExecutionObservationSweep:
             "node_name": lease.node_name,
             "message": (
                 f"worker alive ({observation.activity.value}) but no progress for {progress_age // 60} min, "
-                f"past the {line} line; last evidence {evidence_age}s ago"
+                f"past the {cutoff_label} line; last evidence {evidence_age}s ago"
                 + ("" if progress_known else "; harness progress unknown")
             ),
             "detail": {

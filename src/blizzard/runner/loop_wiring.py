@@ -621,7 +621,7 @@ def resume_marking(
         process,
         harness_sets.current.registry,
         drain_seconds=host_settings.live(lambda config: config.shutdown_drain_seconds),
-        hung_after=host_settings.live(lambda config: timedelta(seconds=config.workers.hung_after_seconds)),
+        hung_after=host_settings.live(lambda config: config.workers.hung_after),
         invocation_harnesses=harness_sets,
     )
 

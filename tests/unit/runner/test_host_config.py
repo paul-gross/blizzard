@@ -900,14 +900,16 @@ def test_the_liveness_cutoffs_default_and_are_projected_and_rewritten_only_when_
 
 
 @pytest.mark.parametrize("key", ["hung_after_seconds", "no_progress_after_seconds"])
-@pytest.mark.parametrize("value", ["0", "-1"])
-def test_a_liveness_cutoff_that_is_not_positive_is_refused_naming_the_key(tmp_path: Path, key: str, value: str) -> None:
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"100"', "99.5", "inf"])
+def test_a_liveness_cutoff_that_is_not_a_positive_integer_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
     root = _write(tmp_path / "host", _VALID + f"\n[workers]\n{key} = {value}\n")
 
     with pytest.raises(HostConfigError) as refused:
         load_host_config(root)
 
-    assert any(f"workers.{key} must be a positive" in error for error in refused.value.errors)
+    assert any(f"workers.{key} must be a positive whole number" in error for error in refused.value.errors)
 
 
 def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_window(tmp_path: Path) -> None:

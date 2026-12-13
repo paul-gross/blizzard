@@ -576,8 +576,13 @@ def test_staleness_and_the_reported_cutoff_are_the_configured_one(tmp_path: Path
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
+    _seed_lease(store, lease_id="lease_2", chunk_id="ch_2")
+    store.record_closure(lease_id="lease_2", chunk_id="ch_2", node_id="nd_build", reason="failed", closed_at=_NOW)
 
     with runner_client(app) as client:
-        [item] = client.get("/api/leases").json()["items"]
+        active, closed = client.get("/api/leases").json()["items"]
+        [of_chunk] = client.get("/api/leases", params={"chunk_id": "ch_1"}).json()["items"]
+        [closed_of_chunk] = client.get("/api/leases", params={"chunk_id": "ch_2"}).json()["items"]
 
-    assert (item["state"], item["stale_after_seconds"]) == ("stale", 120)
+    assert (active["state"], of_chunk["state"]) == ("stale", "stale")
+    assert [item["stale_after_seconds"] for item in (active, closed, of_chunk, closed_of_chunk)] == [120] * 4

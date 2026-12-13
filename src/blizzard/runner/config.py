@@ -10,6 +10,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -595,27 +596,30 @@ class Workers:
 
     @property
     def hung_after_seconds(self) -> int:
-        """Bounded below the heartbeat window: a longer cutoff would judge against beats already pruned."""
-        return self._within_heartbeat_window()
+        """Bounded below the heartbeat retention window."""
+        return self._seconds(
+            "hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS, under=int(HEARTBEAT_RETENTION_WINDOW.total_seconds())
+        )
 
-    def _within_heartbeat_window(self) -> int:
-        seconds = self._positive("hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS)
-        window = int(HEARTBEAT_RETENTION_WINDOW.total_seconds())
-        if seconds >= window:
-            raise ConfigError(
-                f"workers.hung_after_seconds must be under the {window}-second heartbeat retention window, "
-                f"got {seconds}"
-            )
-        return seconds
+    @property
+    def hung_after(self) -> timedelta:
+        return timedelta(seconds=self.hung_after_seconds)
 
     @property
     def no_progress_after_seconds(self) -> int:
-        return self._positive("no_progress_after_seconds", DEFAULT_NO_PROGRESS_AFTER_SECONDS)
+        return self._seconds("no_progress_after_seconds", DEFAULT_NO_PROGRESS_AFTER_SECONDS)
 
-    def _positive(self, key: str, default: int) -> int:
-        seconds = self.table.count(key, default)
-        if seconds <= 0:
-            raise ConfigError(f"workers.{key} must be a positive number of seconds, got {seconds}")
+    def _seconds(self, key: str, default: int, *, under: int | None = None) -> int:
+        """A positive TOML integer: ``int()`` would read ``true`` as a one-second cutoff."""
+        seconds = self.table.get(key)
+        if seconds is None:
+            return default
+        if type(seconds) is not int or seconds <= 0:
+            raise ConfigError(f"workers.{key} must be a positive whole number of seconds, got {seconds!r}")
+        if under is not None and seconds >= under:
+            raise ConfigError(
+                f"workers.{key} must be under the {under}-second heartbeat retention window, got {seconds}"
+            )
         return seconds
 
 
