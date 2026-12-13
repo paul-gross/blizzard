@@ -39,7 +39,7 @@ from blizzard.hub.auth.facts import AuthFactsService
 from blizzard.hub.auth.invitations import InvitationToken
 from blizzard.hub.auth.oauth.provider import IOAuthProvider, OAuthExchangeError
 from blizzard.hub.auth.oauth.registry import IOAuthProviderRegistry
-from blizzard.hub.auth.service import ABSOLUTE_MAX_AGE, PROVIDER_LOGIN_STATE_KIND, AuthService, InvitationAccepted
+from blizzard.hub.auth.service import PROVIDER_LOGIN_STATE_KIND, AuthService, InvitationAccepted
 from blizzard.hub.auth.sessions import IReadSessionRepository
 from blizzard.hub.auth.sign_in import SignIn
 from blizzard.hub.auth.throttle import LiveIpThrottle
@@ -244,7 +244,7 @@ def callback(
         httponly=True,
         samesite="lax",
         secure=login.origin.secure,
-        max_age=int(ABSOLUTE_MAX_AGE.total_seconds()),
+        max_age=login.config.auth.session_max_age_seconds,
     )
     return response
 

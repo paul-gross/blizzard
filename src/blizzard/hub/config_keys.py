@@ -29,6 +29,8 @@ from blizzard.hub.config_defaults import (
     DEFAULT_HOST,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_SESSION_IDLE_SECONDS,
+    DEFAULT_SESSION_MAX_AGE_SECONDS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -85,6 +87,10 @@ HUB_REGISTRY = ConfigRegistry(
         ConfigKey("auth", TABLE),
         ConfigKey("auth.mode", STRING, default=AUTH_MODE_NONE, lifetime=Lifetime.BOOT),
         ConfigKey("auth.superuser", STRING, lifetime=Lifetime.BOOT),
+        ConfigKey("auth.session_idle_seconds", INTEGER, default=DEFAULT_SESSION_IDLE_SECONDS, lifetime=Lifetime.PASS),
+        ConfigKey(
+            "auth.session_max_age_seconds", INTEGER, default=DEFAULT_SESSION_MAX_AGE_SECONDS, lifetime=Lifetime.PASS
+        ),
         ConfigKey("auth.login_throttle", TABLE),
         ConfigKey("auth.login_throttle.enabled", BOOLEAN, default=True, lifetime=Lifetime.PASS),
         ConfigKey("auth.login_throttle.capacity", INTEGER, default=DEFAULT_CAPACITY, lifetime=Lifetime.PASS),

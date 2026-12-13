@@ -18,14 +18,21 @@ def _session(*, expires_at: datetime = _T0 + _IDLE, last_seen_at: datetime = _T0
 
 def test_expired_at_the_idle_boundary() -> None:
     session = _session()
-    assert not session.expired(_T0 + _IDLE - timedelta(seconds=1), absolute_max_age=_MAX)
-    assert session.expired(_T0 + _IDLE, absolute_max_age=_MAX)
+    assert not session.expired(_T0 + _IDLE - timedelta(seconds=1), idle_ttl=_IDLE, absolute_max_age=_MAX)
+    assert session.expired(_T0 + _IDLE, idle_ttl=_IDLE, absolute_max_age=_MAX)
 
 
 def test_expired_at_the_absolute_boundary() -> None:
     session = _session(expires_at=_T0 + _MAX + _IDLE)
-    assert not session.expired(_T0 + _MAX - timedelta(seconds=1), absolute_max_age=_MAX)
-    assert session.expired(_T0 + _MAX, absolute_max_age=_MAX)
+    assert not session.expired(_T0 + _MAX - timedelta(seconds=1), idle_ttl=_MAX + _IDLE, absolute_max_age=_MAX)
+    assert session.expired(_T0 + _MAX, idle_ttl=_MAX + _IDLE, absolute_max_age=_MAX)
+
+
+def test_expired_once_idle_past_a_shortened_window() -> None:
+    session = _session(expires_at=_T0 + _MAX)
+    shorter = timedelta(minutes=30)
+    assert not session.expired(_T0 + shorter - timedelta(seconds=1), idle_ttl=shorter, absolute_max_age=_MAX)
+    assert session.expired(_T0 + shorter, idle_ttl=shorter, absolute_max_age=_MAX)
 
 
 def test_touch_due_at_the_granularity_boundary() -> None:

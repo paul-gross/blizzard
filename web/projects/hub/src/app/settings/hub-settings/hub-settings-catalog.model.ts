@@ -159,6 +159,31 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
     ],
   },
   {
+    id: 'sessions',
+    title: 'Sign-in sessions',
+    intro:
+      'How long a person stays signed in to the hub. A change applies to sessions already signed in, so ' +
+      'shortening either length can sign people out on their next request.',
+    settings: [
+      {
+        key: 'auth.session_idle_seconds',
+        title: 'Sign out after inactivity',
+        prose:
+          'How long a signed-in person can go without using the hub before they have to sign in again. Each use ' +
+          'restarts this window.',
+        kind: seconds(1),
+      },
+      {
+        key: 'auth.session_max_age_seconds',
+        title: 'Longest sign-in',
+        prose:
+          'How long a sign-in lasts at most, however active the person is. After this they have to sign in again. ' +
+          'The browser also forgets the sign-in after this long.',
+        kind: seconds(1),
+      },
+    ],
+  },
+  {
     id: 'sign-in',
     title: 'Sign-in protection',
     intro:

@@ -32,6 +32,8 @@ names overlap.
 | `auth.login_throttle.capacity`             | `HUB_REGISTRY`     | `10`                               | hub          | UNDOCUMENTED                                                         |
 | `auth.login_throttle.enabled`              | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                         |
 | `auth.login_throttle.refill_seconds`       | `HUB_REGISTRY`     | `6`                                | hub          | UNDOCUMENTED                                                         |
+| `auth.session_idle_seconds`                | `HUB_REGISTRY`     | `86400`                            | hub          | [Account](./hub-settings.md#authsession_idle_seconds)                |
+| `auth.session_max_age_seconds`             | `HUB_REGISTRY`     | `2592000`                          | hub          | [Account](./hub-settings.md#authsession_max_age_seconds)             |
 | `close_forge_writes_enabled`               | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                         |
 | `egress.backfill_max_window`               | `HUB_REGISTRY`     | `604800`                           | hub          | UNDOCUMENTED                                                         |
 | `egress.batch_limit`                       | `HUB_REGISTRY`     | `5000`                             | hub          | UNDOCUMENTED                                                         |

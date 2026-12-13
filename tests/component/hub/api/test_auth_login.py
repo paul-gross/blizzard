@@ -113,6 +113,20 @@ def test_full_dance_ends_with_a_session_cookie_and_a_working_me(tmp_path: Path) 
     assert (body["role"], body["tenants"]) == (None, [])
 
 
+def test_the_session_cookie_lives_for_the_configured_max_age(tmp_path: Path) -> None:
+    github = FakeOAuthProvider(name="github")
+    github.codes["code1"] = ADA
+    hub = build_hub(tmp_path, auth_mode="oauth", oauth_providers={"github": github}, session_max_age_seconds=7200)
+    known_ada(hub)
+    state = state_from_redirect(
+        hub.client.get("/api/auth/github/authorize", follow_redirects=False).headers["location"]
+    )
+
+    callback_resp = hub.client.get(f"/api/auth/github/callback?code=code1&state={state}", follow_redirects=False)
+
+    assert "Max-Age=7200" in callback_resp.headers["set-cookie"]
+
+
 def test_no_provider_token_is_ever_set_as_a_cookie(tmp_path: Path) -> None:
     """Only the session-id cookie is set — no provider access/refresh/id token."""
     github = FakeOAuthProvider(name="github")

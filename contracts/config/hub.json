@@ -183,6 +183,26 @@
       "type": "string"
     },
     {
+      "default": 86400,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_idle_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 2592000,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_max_age_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
