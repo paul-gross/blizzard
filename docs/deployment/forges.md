@@ -38,11 +38,12 @@ forge.
 ## `rate_reserve_watching_pct`
 
 Default: unset (`null`), resolving to 20. This is the percent of the forge's rate limit held back from watching callers:
-a watching call is sent only while more than this share remains ([the rate budget](#the-rate-budget)). Raising it turns
-watching callers away sooner and leaves more for landings; lowering it lets them spend further down. It takes 0 to 100,
-and the share in force for [`rate_reserve_sweeping_pct`](#rate_reserve_sweeping_pct) must not be below it, an unset side
-reading its default: 50 here with sweeping unset is refused `422 rate_reserve_inverted`, naming both fields. An edit
-applies from the next call, with no restart.
+a watching call is sent only while more than this share remains ([the rate budget](#the-rate-budget)). Nothing in the
+hub calls as watching today, so moving it turns no call away or lets none through; its one effect is the floor it puts
+under the sweeping share. It takes 0 to 100, and the share in force for
+[`rate_reserve_sweeping_pct`](#rate_reserve_sweeping_pct) must not be below it, an unset side reading its default: 50
+here with sweeping unset is refused `422 rate_reserve_inverted`, naming both fields. An edit applies from the next call,
+with no restart.
 
 ## `rate_reserve_sweeping_pct`
 
@@ -134,7 +135,7 @@ is sent, so each one waits for the reset rather than spending the last of the bu
 | Caller                                                                  | Sent while the remaining is                                                        |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | A landing (`land` and the step's other forge reads and writes)          | above none                                                                         |
-| A watching caller                                                       | above [`rate_reserve_watching_pct`](#rate_reserve_watching_pct)% of the limit (20) |
+| A watching caller (none today)                                          | above [`rate_reserve_watching_pct`](#rate_reserve_watching_pct)% of the limit (20) |
 | The work-source sweeps — labels, closes, fetches — and the commit check | above [`rate_reserve_sweeping_pct`](#rate_reserve_sweeping_pct)% of the limit (40) |
 
 A budget the forge has not answered yet, one answered without rate headers, one whose reset has passed, and every budget

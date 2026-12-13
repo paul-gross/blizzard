@@ -180,6 +180,7 @@ def exchanges(role: str) -> Generator[Exchange]:
             ["--clear-rate-reserve-watching", "--clear-rate-reserve-sweeping"],
             {"rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None},
         ),
+        (["--clear-rate-reserve-watching"], {"rate_reserve_watching_pct": None}),
     ):
         yield Exchange(
             "forge edit",

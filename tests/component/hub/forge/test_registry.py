@@ -42,7 +42,6 @@ from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.forge.auth import IForgeAuthorizations
 from blizzard.hub.forge.budget import (
     BudgetKey,
-    BudgetReading,
     ForgeBudgetLow,
     ForgeBudgets,
     ForgePriority,
@@ -52,7 +51,6 @@ from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import ForgeCapabilityMissing, ForgeRateLimited, MergeMethod
 from blizzard.hub.forge.rates import rate_dialect
 from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry, TurnCutOff, WriteLocks
-from blizzard.hub.forge.wiring import forge_budgets
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
@@ -408,14 +406,3 @@ def test_a_rebuilt_adapter_keeps_its_budget(world: _World, loop: ActionLoop) -> 
         loop.submit(world.registry.changes(world.repository, priority=ForgePriority.SWEEPING).change(7)).result(5)
 
     assert len(world.transports) == 2 and world.transports[1].requests == []
-
-
-def test_a_forge_edit_moves_the_next_admits_threshold(world: _World) -> None:
-    budgets = forge_budgets(FixedClock(_NOW), world.tenant_scope.get(ForgeRecordStore))
-    budgets.learn(world.key, BudgetReading("core", 100, 30, _NOW + timedelta(minutes=5)))
-    with pytest.raises(ForgeBudgetLow):
-        budgets.admit(world.key, ForgePriority.SWEEPING)
-
-    world.authoring.edit_forge(world.forge(), ForgeEdit(rate_reserve_sweeping_pct=20), OP)
-
-    budgets.admit(world.key, ForgePriority.SWEEPING)

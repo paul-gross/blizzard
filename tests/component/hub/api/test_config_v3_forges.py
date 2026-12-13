@@ -222,6 +222,9 @@ def test_v3_round_trips_the_rate_reserve_and_refuses_a_broken_pair(tmp_path: Pat
     assert "rate_reserve_watching_pct" in error["msg"] and "rate_reserve_sweeping_pct" in error["msg"]
     assert hub.client.get("/api/config/export").json() == exported
 
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]}).status_code == 200
+    assert hub.client.get("/api/config/export").json() == exported
+
     cleared = {**FORGE, "rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None}
     assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [cleared]}).status_code == 200
     (forge,) = hub.client.get("/api/config/export").json()["forges"]

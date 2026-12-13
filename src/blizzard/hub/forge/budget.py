@@ -1,12 +1,9 @@
 """Each forge key's rate budget — one per (forge, authority) pair, held per tenant beside the forge registry.
 
-A budget learns from the readings its forge's answers carry, and turns its least important callers away before a
-request is made once the remaining budget falls: ``landing`` while any remains, ``watching`` and ``sweeping`` above the
-share of the limit the forge's :class:`~blizzard.hub.domain.config.forges.RateReserve` holds back from each. A budget
-with no live reading — never heard from, answered without a reading, past its reset, or just restarted — admits every
-caller; one marked spent by a forge refusal refuses every caller until that refusal lifts. How a forge's answer becomes
-a reading or a refusal verdict is its kind's :class:`IForgeRateDialect`; this module holds only the arithmetic over
-readings, free of any HTTP library."""
+``watching`` and ``sweeping`` callers are turned away before a request once the remaining budget falls to the share
+its forge's :class:`~blizzard.hub.domain.config.forges.RateReserve` holds back; ``landing`` spends while any remains.
+No live reading admits all and a spent budget refuses all. This is only that arithmetic, free of any HTTP library:
+:class:`IForgeRateDialect` reads a forge's answers."""
 
 from __future__ import annotations
 
@@ -93,16 +90,6 @@ class ForgeBudgetLow(ForgeRateLimited):
     """A forge call turned away before it was sent: its budget is too low for its caller's priority."""
 
 
-def _admits(priority: ForgePriority, reading: BudgetReading, reserve: RateReserve) -> bool:
-    match priority:
-        case ForgePriority.LANDING:
-            return reading.remaining > 0
-        case ForgePriority.WATCHING:
-            return reading.remaining * 100 > reading.limit * reserve.watching_pct
-        case ForgePriority.SWEEPING:
-            return reading.remaining * 100 > reading.limit * reserve.sweeping_pct
-
-
 @domain_model
 @dataclass
 class _Budget:
@@ -125,7 +112,7 @@ class ForgeBudgets:
         dialects: Callable[[str], IForgeRateDialect],
         reserve_for: Callable[[str], RateReserve],
     ) -> None:
-        """``reserve_for`` answers a forge id's reserve in force; it is asked on every admit."""
+        """``reserve_for`` answers a forge id's reserve in force; it is asked on every admit it can bear on."""
         self._clock = clock
         self._dialects = dialects
         self._reserve_for = reserve_for
@@ -136,7 +123,7 @@ class ForgeBudgets:
     def admit(self, key: BudgetKey, priority: ForgePriority, bucket: str = CORE_BUCKET) -> None:
         """Return when ``key``'s budget admits a ``priority`` caller to ``bucket``; :class:`ForgeBudgetLow`, resuming
         at the reading's reset or the spent-until, when it does not."""
-        reserve = self._reserve_for(key.forge_id)
+        held_pct = self._held_back_pct(key.forge_id, priority)
         budget = self._budget(key)
         now = self._clock.now()
         with budget.lock:
@@ -144,7 +131,7 @@ class ForgeBudgets:
             if spent_until is not None and now < spent_until:
                 raise ForgeBudgetLow(spent_until, f"{key.forge_id}: spent until {spent_until}")
             reading = budget.readings.get(bucket)
-            if reading is None or reading.reset <= now or _admits(priority, reading, reserve):
+            if reading is None or reading.reset <= now or reading.remaining * 100 > reading.limit * held_pct:
                 return
             self._notice(budget, BudgetNoticeKind.BUDGET_LOW, key, bucket, reading, reading.reset)
         raise ForgeBudgetLow(
@@ -193,6 +180,17 @@ class ForgeBudgets:
         """Put back, ahead of any newer ones, notices a drain took but could not record."""
         with self._guard:
             self._notices = [*notices, *self._notices]
+
+    def _held_back_pct(self, forge_id: str, priority: ForgePriority) -> int:
+        """The percent of the limit ``priority`` leaves unspent. ``landing`` leaves none and reads nothing, so no
+        store stall or error reaches a landing."""
+        match priority:
+            case ForgePriority.LANDING:
+                return 0
+            case ForgePriority.WATCHING:
+                return self._reserve_for(forge_id).watching_pct
+            case ForgePriority.SWEEPING:
+                return self._reserve_for(forge_id).sweeping_pct
 
     def _budget(self, key: BudgetKey) -> _Budget:
         with self._guard:

@@ -54,6 +54,7 @@ describe('the forge rules', () => {
 
   it('judge a reserve only while its default is not chosen, as a whole percentage', () => {
     expect(judge(forgeCreateRules, FILLED).f.watchingReservePct().disabled()).toBe(true);
+    expect(judge(forgeCreateRules, FILLED).f.sweepingReservePct().disabled()).toBe(true);
     expect(judge(forgeCreateRules, stated('0', '100')).f().valid()).toBe(true);
     for (const text of ['', '101', '-1', '2.5', 'x']) {
       expect(judge(forgeCreateRules, stated(text, null)).invalid('watchingReservePct')).toBe(true);

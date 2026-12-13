@@ -82,6 +82,16 @@ def test_the_default_reserve_admits_as_a_fifth_and_two_fifths_do(limit: int) -> 
         ], (limit, remaining)
 
 
+def test_a_landing_admit_never_reads_the_reserve() -> None:
+    def unreadable(forge: str) -> RateReserve:
+        raise OSError("store unavailable")
+
+    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=unreadable)
+    budgets.learn(_KEY, _rate(1))
+
+    assert _admitted(budgets, ForgePriority.LANDING)
+
+
 def test_each_forge_is_admitted_at_its_own_reserve_read_on_every_admit() -> None:
     reserves = {"frg_github": RateReserve(watching_pct=10, sweeping_pct=75)}
     budgets, _ = _budgets(reserves)

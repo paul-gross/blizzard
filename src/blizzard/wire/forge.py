@@ -105,8 +105,9 @@ class ForgeSummary(WireModel):
     api_base: str
     web_base: str | None
     web_origin: str
-    #: Percent of the rate limit held back from watching and sweeping callers; ``None`` reads the default.
+    #: Percent of the rate limit held back from watching callers; ``None`` reads the default.
     rate_reserve_watching_pct: int | None = None
+    #: Percent of the rate limit held back from sweeping callers; ``None`` reads the default.
     rate_reserve_sweeping_pct: int | None = None
     revision: int
     created_at: str
