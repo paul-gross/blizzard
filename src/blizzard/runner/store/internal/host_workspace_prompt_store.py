@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.harness.workspace_prompts import IWriteWorkspacePromptRepository
@@ -25,18 +26,21 @@ class WorkspacePromptStore:
         return str(rows[0].prompt) if rows else None
 
     def set_workspace_prompt(self, workspace_id: str, *, prompt: str, at: datetime) -> None:
+        # Update, else insert under a savepoint; a writer losing the insert updates, so the last writer's prompt stands.
+        update = (
+            workspace_prompt.update()
+            .where(workspace_prompt.c.workspace_id == workspace_id)
+            .values(prompt=prompt, updated_at=at)
+        )
         with self._store.begin() as conn:
-            existing = conn.execute(
-                select(workspace_prompt.c.workspace_id).where(workspace_prompt.c.workspace_id == workspace_id)
-            ).one_or_none()
-            if existing is None:
-                conn.execute(workspace_prompt.insert().values(workspace_id=workspace_id, prompt=prompt, updated_at=at))
-            else:
-                conn.execute(
-                    workspace_prompt.update()
-                    .where(workspace_prompt.c.workspace_id == workspace_id)
-                    .values(prompt=prompt, updated_at=at)
-                )
+            if not conn.execute(update).rowcount:
+                try:
+                    with conn.begin_nested():
+                        conn.execute(
+                            workspace_prompt.insert().values(workspace_id=workspace_id, prompt=prompt, updated_at=at)
+                        )
+                except IntegrityError:
+                    conn.execute(update)
         _log.info("workspace prompt override set", workspace_id=workspace_id, length=len(prompt))
 
     def clear_workspace_prompt(self, workspace_id: str) -> bool:

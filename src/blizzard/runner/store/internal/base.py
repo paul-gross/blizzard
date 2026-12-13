@@ -9,7 +9,7 @@ are confined to the bound runner as it is built: no runner-scoped statement is b
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -35,6 +35,7 @@ from blizzard.runner.store.schema import (
     fact_counters,
     lease_closures,
     lease_context,
+    lease_tokens,
     leases,
     outbound_buffer,
     outbox_counters,
@@ -352,6 +353,42 @@ def insert_fact_row(store: RunnerStoreConnections, conn: Connection, table: Tabl
     seq = _advance_counter(store, conn, fact_counters)
     conn.execute(store.insert(table).values(seq=seq, **values))
     return seq
+
+
+def replace_keyed_row(
+    store: RunnerStoreConnections,
+    conn: Connection,
+    table: Table,
+    where: ColumnElement[bool],
+    key: Mapping[str, Any],
+    values: Mapping[str, Any],
+) -> None:
+    """Write ``values`` onto the bound runner's row of ``table`` that ``where`` selects on ``conn``, creating it with
+    ``key`` when absent. The update runs first; a miss inserts under a savepoint, and a writer that loses that insert
+    to a competing first write updates the winner's row, so the last writer's values stand on every dialect."""
+    update = store.update(table).where(where).values(**values)
+    if conn.execute(update).rowcount:
+        return
+    try:
+        with conn.begin_nested():
+            conn.execute(store.insert(table).values(**key, **values))
+    except IntegrityError:
+        conn.execute(update)
+
+
+def replace_lease_token(
+    store: RunnerStoreConnections, conn: Connection, lease_id: str, *, token_hash: str, minted_at: datetime
+) -> None:
+    """Mint ``lease_id``'s token on ``conn``, replacing any prior one — the one door every lease-token write passes
+    through, so a re-mint racing a first mint settles on the key (:func:`replace_keyed_row`)."""
+    replace_keyed_row(
+        store,
+        conn,
+        lease_tokens,
+        lease_tokens.c.lease_id == lease_id,
+        {"lease_id": lease_id},
+        {"token_hash": token_hash, "minted_at": minted_at},
+    )
 
 
 def _advance_counter(

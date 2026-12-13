@@ -6,6 +6,7 @@ from datetime import datetime
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.auth.tokens import IWriteTokenRepository
+from blizzard.runner.store.internal.base import replace_lease_token
 from blizzard.runner.store.schema import lease_tokens, route_tokens
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -53,12 +54,9 @@ class TokenStore:
         _log.info("route token stashed", chunk_id=chunk_id)
 
     def record_lease_token(self, lease_id: str, token_hash: str, at: datetime) -> None:
-        # Delete-then-insert: a re-mint replaces the prior row under the `lease_id` PK, so
-        # the old token is invalidated by construction.
-        st = self._store
-        with st.begin() as conn:
-            conn.execute(st.delete(lease_tokens).where(lease_tokens.c.lease_id == lease_id))
-            conn.execute(st.insert(lease_tokens).values(lease_id=lease_id, token_hash=token_hash, minted_at=at))
+        # A re-mint replaces the prior row under the `lease_id` PK, so the old token is invalidated by construction.
+        with self._store.begin() as conn:
+            replace_lease_token(self._store, conn, lease_id, token_hash=token_hash, minted_at=at)
         _log.info("lease token minted", lease_id=lease_id)
 
 

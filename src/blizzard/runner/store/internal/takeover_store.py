@@ -29,6 +29,7 @@ from blizzard.runner.store.internal.base import (
     lock_identity_row,
     pending_recovery,
     pending_release,
+    replace_lease_token,
     row_to_lease,
     takeover_unit_conn,
 )
@@ -38,7 +39,6 @@ from blizzard.runner.store.schema import (
     binding_release_intents,
     env_bindings,
     lease_closures,
-    lease_tokens,
     leases,
     outbound_buffer,
     park_facts,
@@ -261,12 +261,7 @@ class TakeoverStore:
                 created_at=opened_at,
             )
         if lease_token_hash is not None and lease_id is not None:
-            conn.execute(self._store.delete(lease_tokens).where(lease_tokens.c.lease_id == lease_id))
-            conn.execute(
-                self._store.insert(lease_tokens).values(
-                    lease_id=lease_id, token_hash=lease_token_hash, minted_at=opened_at
-                )
-            )
+            replace_lease_token(self._store, conn, lease_id, token_hash=lease_token_hash, minted_at=opened_at)
         if entered_at is not None:
             conn.execute(self._store.insert(takeover_entries).values(takeover_id=takeover_id, entered_at=entered_at))
         _log.info("takeover opened", takeover_id=takeover_id, chunk_id=chunk_id, lease_id=lease_id, forced=fence_epoch)
