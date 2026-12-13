@@ -680,6 +680,36 @@
       "deprecated": false,
       "env": null,
       "lifetime": null,
+      "path": "runner[].node_defaults",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 600,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].node_defaults.checks_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 2,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].node_defaults.retries_max",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
       "path": "runner[].opencode",
       "replaced_by": null,
       "required": false,

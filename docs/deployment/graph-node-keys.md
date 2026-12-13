@@ -22,12 +22,12 @@ This applies to hub nodes.
 
 ## `retries.max`
 
-Default: 2 retries. Increasing it permits more retries when a runner node fails; decreasing it exhausts the budget
-sooner.
+Defaults to `runner[].node_defaults.retries_max` (2 retries). Increasing it permits more retries when a runner node
+fails; decreasing it exhausts the budget sooner.
 
 ## `checks_timeout`
 
-For agent runner nodes, the default is 600 seconds per check. For shell runner nodes, the default is 1800 seconds per
-command; an individual shell check may override it with its own `timeout`. Increasing the limit allows checks longer to
-finish; decreasing it times them out sooner. A timeout fails the check. See [runner checks](../runner-checks.md) for
-shell check configuration.
+Agent runner nodes fall back to `runner[].node_defaults.checks_timeout_seconds` (600 seconds per check). For shell
+runner nodes, the default is 1800 seconds per command; an individual shell check may override it with its own `timeout`.
+Increasing the limit allows checks longer to finish; decreasing it times them out sooner. A timeout fails the check. See
+[runner checks](../runner-checks.md) for shell check configuration.

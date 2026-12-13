@@ -13,7 +13,7 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import DEFAULT_CHECK_TIMEOUT, CheckOutcome
+from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
 from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
 from blizzard.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
@@ -239,9 +239,3 @@ def test_checks_gate_violated_predicate() -> None:
     assert ChecksGate(True, red).violated is True
     # Gated with no results is vacuously satisfied (the validator forbids this shape anyway).
     assert ChecksGate(True, []).violated is False
-
-
-def test_the_default_check_timeout_is_ten_minutes() -> None:
-    # Pinned to the literal, not the constant: every other test compares against the
-    # constant, so a changed default would pass them all.
-    assert DEFAULT_CHECK_TIMEOUT == 600

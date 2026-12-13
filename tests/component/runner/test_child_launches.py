@@ -16,6 +16,7 @@ from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
 from tests.support.child_launch import CHILDREN, tool_env
+from tests.support.host_files import load_runner_config, write_minimal_host
 
 _TOKEN_VARIABLE = hub_token_variable("r-launch")
 
@@ -26,6 +27,18 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_largest_runner_check_timeout_fits_the_subprocess_wait(tmp_path: Path) -> None:
+    write_minimal_host(
+        tmp_path,
+        runner="[runner.node_defaults]\nretries_max = 2147483647\nchecks_timeout_seconds = 2147483",
+    )
+    defaults = load_runner_config(tmp_path).node_defaults
+    assert defaults.retries_max == 2_147_483_647
+    assert defaults.checks_timeout_seconds == 2_147_483
+    runner = SubprocessCheckRunner(children=CHILDREN, env=tool_env())
+    assert runner.run("exit 0", cwd=str(tmp_path), timeout=defaults.checks_timeout_seconds).passed
 
 
 def test_a_timed_out_check_leaves_no_grandchild_behind(tmp_path: Path) -> None:

@@ -15,9 +15,9 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.runner.config import ConfigError, RunnerConfig
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import DEFAULT_CHECK_TIMEOUT, CheckOutcome
+from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.loop.context import DEFAULT_RETRIES_MAX, LoopContext
+from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import Resume
 from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from tests.support.host_files import one_workspace
@@ -40,11 +40,6 @@ from tests.support.runner_fakes import (
     migrated_store_at,
 )
 from tests.support.runner_mint import new_mint
-
-
-def test_default_retries_max_is_two() -> None:
-    """``nodes.md``: an omitted `retries:` resolves to two retries specifically."""
-    assert DEFAULT_RETRIES_MAX == 2
 
 
 def test_resume_parks_a_paused_chunk_whose_derived_status_hides_the_pause(tmp_path: Path) -> None:
@@ -126,7 +121,7 @@ def test_checks_rerun_under_a_fresh_lease_epoch_at_the_same_chunk_and_node(tmp_p
 
     results = Judgement(_ctx(green), second, envelope, bindings).checks()
 
-    assert green.calls == [("mise run lint", "/ws/e1", DEFAULT_CHECK_TIMEOUT)], (
+    assert green.calls == [("mise run lint", "/ws/e1", 600)], (
         "the retry read a prior attempt's recorded result back instead of re-running its checks"
     )
     assert [(r.command, r.passed) for r in results] == [("mise run lint", True)]
