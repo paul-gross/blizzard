@@ -32,6 +32,8 @@ class RepositorySummary(WireModel):
     landing_policy: str
     history: Annotated[RepositoryHistory | Unrecognized, OPEN] = RepositoryHistory.ANY
     allow_no_ci: bool = False
+    #: How long a commit whose checks read empty waits before it escalates, in seconds; ``None`` reads as the default.
+    no_ci_grace_seconds: int | None = None
     #: How long a parked change may wait, in hours; ``None`` reads as the default.
     park_timeout_hours: int | None = None
     revision: int
@@ -73,13 +75,14 @@ class RepositoryCreateRequest(MovedFieldsRequest):
     history: RepositoryHistory = RepositoryHistory.ANY
     allow_no_ci: bool = False
     park_timeout_hours: int | None = None
+    no_ci_grace_seconds: int | None = None
 
 
 class RepositoryPatchRequest(MovedFieldsRequest):
     """A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
-    field but ``park_timeout_hours``, where it clears the timeout back to its default. ``forge`` re-points the
-    repository at a forge by id or slug. A slug that changes keeps resolving to the repository until another claims
-    it."""
+    field but ``park_timeout_hours`` and ``no_ci_grace_seconds``, where it clears the field back to its default.
+    ``forge`` re-points the repository at a forge by id or slug. A slug that changes keeps resolving to the repository
+    until another claims it."""
 
     moved_fields = REPOSITORY_MOVED_FIELDS
     credential_fields = REPOSITORY_CREDENTIAL_FIELDS
@@ -97,6 +100,7 @@ class RepositoryPatchRequest(MovedFieldsRequest):
     history: RepositoryHistory | None = None
     allow_no_ci: bool | None = None
     park_timeout_hours: int | None = None
+    no_ci_grace_seconds: int | None = None
 
 
 class RepositoriesListView(WireModel):

@@ -73,6 +73,7 @@ def _summary(
         landing_policy=fields.landing_policy,
         history=fields.history,
         allow_no_ci=fields.allow_no_ci,
+        no_ci_grace_seconds=fields.no_ci_grace_seconds,
         park_timeout_hours=fields.park_timeout_hours,
         revision=record.revision,
         created_at=iso_utc(record.created_at),
@@ -167,6 +168,7 @@ def create_repository(
         history=request.history,
         allow_no_ci=request.allow_no_ci,
         park_timeout_hours=request.park_timeout_hours,
+        no_ci_grace_seconds=request.no_ci_grace_seconds,
     )
     try:
         created = authoring.create_repository_naming(
@@ -205,13 +207,13 @@ def patch_repository(
     reads: Reads,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RepositorySummary:
-    """Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other
-    field, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to
-    the repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a
-    slug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`
-    re-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a
-    `secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:
-    422 `credential_forge_mismatch` without one."""
+    """Apply only the fields present; an explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is
+    refused naming any other field, `credential` included. A patch that changes nothing writes nothing. A slug that
+    changes keeps resolving to the repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming
+    the current revision), a slug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded
+    as on create. `forge` re-points the repository at a forge, and `credential` at a credential, resolved and refused as
+    on create; a `secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new
+    forge too: 422 `credential_forge_mismatch` without one."""
     present = request.model_fields_set
     stated = {field: getattr(request, field) for field in present if field not in (FORGE_FIELD, CREDENTIAL_FIELD)}
     edit = RepositoryEdit(**stated)

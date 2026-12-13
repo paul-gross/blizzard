@@ -4,6 +4,7 @@ inherited-failure rule and its one-time re-run."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from typing import Any
 
 from blizzard.foundation.roles import domain_model
@@ -19,6 +20,7 @@ from blizzard.hub.delivery.actions.landing.repo import (
     Waiting,
 )
 from blizzard.hub.domain.actions.check_observations import (
+    DEFAULT_NO_CI_GRACE_SECONDS,
     Eligibility,
     marker_content,
     marker_name,
@@ -194,6 +196,8 @@ async def read_verdict(repo: RepoLanding, ref: str) -> Verdict:
 async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | Waiting | NeedsPerson:
     """Apply the same empty-check policy to each landing candidate."""
     visit = repo.run.visit
+    seconds = repo.record.no_ci_grace_seconds
+    grace = timedelta(seconds=DEFAULT_NO_CI_GRACE_SECONDS if seconds is None else seconds)
     decision = decide_eligibility(
         green=verdict.green,
         empty=verdict.checks == (),
@@ -203,6 +207,7 @@ async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | W
         repository=repo.record.record,
         sha=sha,
         now=visit.now,
+        grace=grace,
     )
     if decision.outcome is Eligibility.ELIGIBLE:
         return True
@@ -214,7 +219,7 @@ async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | W
         )
     if decision.outcome is Eligibility.ESCALATE:
         assert decision.first is not None
-        return NeedsPerson(missing_checks(repo.repo, repo.record.landing_policy, sha, decision.first))
+        return NeedsPerson(missing_checks(repo.repo, repo.record.landing_policy, sha, decision.first, grace=grace))
     return Waiting(f"{repo.repo}: waiting for checks on {sha}", DeliveryCause.CHECKS_PENDING)
 
 

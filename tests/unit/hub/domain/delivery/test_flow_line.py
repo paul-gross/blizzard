@@ -397,6 +397,7 @@ def test_a_candidate_takes_its_records_policy_and_timeout_and_its_projects_posit
             LandingPolicy.MERGE_ON_CHECKS,
             None,
             True,
+            45,
             credential_id=CredentialId("cred_gh"),
         ),
         revision=1,
@@ -405,7 +406,7 @@ def test_a_candidate_takes_its_records_policy_and_timeout_and_its_projects_posit
     )
 
     assert LandingTerms.candidate("repo_a", record, position=2.0) == LandingTerms(
-        "repo_a", "merge-on-checks", None, 2.0, True
+        "repo_a", "merge-on-checks", None, 2.0, True, 45
     )
 
 
@@ -433,6 +434,16 @@ def test_a_target_takes_its_position_from_its_terms_and_one_without_terms_from_t
 
     assert [t.landing_position for t in stamped.targets] == [1.0, 2.0]
     assert [t.allow_no_ci for t in stamped.targets] == [True, False]
+
+
+def test_a_target_keeps_the_no_ci_grace_its_terms_captured_over_its_records_current_one() -> None:
+    resolution = _resolution()
+    edited = replace(resolution, targets=tuple(replace(t, no_ci_grace_seconds=90) for t in resolution.targets))
+    terms = {"repo_a": LandingTerms("repo_a", "merge-on-checks", None, 1.0, False, 30)}
+
+    stamped = stamp_terms(edited, terms)
+
+    assert [t.no_ci_grace_seconds for t in stamped.targets] == [30, 90]
 
 
 # --- withdrawal_for --------------------------------------------------------------------------------------------------

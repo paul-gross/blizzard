@@ -1,8 +1,8 @@
 """Repository records: the stored shape, validation, sparse merge, and the seams.
 
 A repository has the configured-record shape (``bzh:configured-record``) and its three names
-(``bzh:configured-record-names``). Every field is required but the park timeout, so an edit carrying ``None`` on any
-other field is refused naming it; ``None`` on the timeout clears it."""
+(``bzh:configured-record-names``). Every field is required but the park timeout and the no-CI grace, so an edit
+carrying ``None`` on any other field is refused naming it; ``None`` on either of those two clears it."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ RepositoryId = NewType("RepositoryId", str)
 #: The mutable text fields, in the order a diff lists them; none may be blank.
 _FIELDS = ("forge_id", "owner", "repo", "base_branch")
 #: The landing fields, listed after the text fields.
-_LANDING_FIELDS = ("landing_policy", "park_timeout_hours", "allow_no_ci")
+_LANDING_FIELDS = ("landing_policy", "park_timeout_hours", "allow_no_ci", "no_ci_grace_seconds")
 #: Every field a diff lists, by wire name: the record's own handle and label, then the mutable fields — the forge
 #: recorded by its id under ``forge``, as every reference is held, and the credential by its id under ``credential``.
 _DIFF_FIELDS = ("slug", "name", "forge", *_FIELDS[1:], *_LANDING_FIELDS, "credential", "history")
@@ -110,7 +110,8 @@ type IRepositoryLookup = IIdOrSlugLookup[RepositoryId, RepositorySlug, Configure
 @dataclass(frozen=True)
 class RepositoryFields:
     """The mutable fields of a repository: the forge it lives on, by id, its coordinate there, the credential it acts
-    with, and how work lands into it. ``park_timeout_hours`` of ``None`` is unset, read as the default."""
+    with, and how work lands into it. ``park_timeout_hours`` and ``no_ci_grace_seconds`` of ``None`` are unset, each
+    read as its default."""
 
     forge_id: ForgeId
     owner: str
@@ -119,6 +120,7 @@ class RepositoryFields:
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
     credential_id: CredentialId = field(kw_only=True)
     history: RepositoryHistory = RepositoryHistory.ANY
 
@@ -134,6 +136,7 @@ class RepositoryDraft:
     landing_policy: LandingPolicy = DEFAULT_LANDING_POLICY
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
     history: RepositoryHistory = RepositoryHistory.ANY
 
     def on(self, forge_id: ForgeId, *, credential_id: CredentialId) -> RepositoryFields:
@@ -146,6 +149,7 @@ class RepositoryDraft:
             self.landing_policy,
             self.park_timeout_hours,
             self.allow_no_ci,
+            self.no_ci_grace_seconds,
             credential_id=credential_id,
             history=self.history,
         )
@@ -259,8 +263,9 @@ class RepositoryRef:
 @domain_model
 @dataclass(frozen=True)
 class RepositoryEdit:
-    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``park_timeout_hours`` and is refused on every
-    other field — ``credential_id`` among them, so a write never unlinks a record from its credential."""
+    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``park_timeout_hours`` or ``no_ci_grace_seconds``
+    and is refused on every other field — ``credential_id`` among them, so a write never unlinks a record from its
+    credential."""
 
     slug: str | None | UnsetType = UNSET
     name: str | None | UnsetType = UNSET
@@ -271,6 +276,7 @@ class RepositoryEdit:
     landing_policy: LandingPolicy | None | UnsetType = UNSET
     park_timeout_hours: int | None | UnsetType = UNSET
     allow_no_ci: bool | None | UnsetType = UNSET
+    no_ci_grace_seconds: int | None | UnsetType = UNSET
     credential_id: CredentialId | None | UnsetType = UNSET
     history: RepositoryHistory | None | UnsetType = UNSET
 
@@ -291,6 +297,7 @@ class ResolvedRepository:
     landing_position: float | None = None
     park_timeout_hours: int | None = None
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
     history: RepositoryHistory | str = RepositoryHistory.ANY
 
 
@@ -456,6 +463,7 @@ def resolve_chunk_repositories(
                 row.slug,
                 row.fields.landing_policy,
                 allow_no_ci=row.fields.allow_no_ci,
+                no_ci_grace_seconds=row.fields.no_ci_grace_seconds,
                 history=row.fields.history,
             )
             for row in picked
@@ -496,13 +504,16 @@ def resolve_repository(
 
 
 def validate_fields(fields: RepositoryFields) -> None:
-    """:class:`ConfigFieldError` naming the first invalid field: a blank text field, an unknown policy, a timeout below
-    one hour, or a timeout on a repository whose policy does not park."""
+    """:class:`ConfigFieldError` naming the first invalid field: a blank text field, an unknown policy, a no-CI grace
+    below one second, a timeout below one hour, or a timeout on a repository whose policy does not park."""
     for name in _FIELDS:
         value = getattr(fields, name)
         if not value or not value.strip():
             raise ConfigFieldError("forge" if name == "forge_id" else name, "must not be blank")
     policy = parse_policy(fields.landing_policy)
+    grace = fields.no_ci_grace_seconds
+    if grace is not None and grace < 1:
+        raise ConfigFieldError("no_ci_grace_seconds", f"must be at least 1, got {grace}")
     timeout = fields.park_timeout_hours
     if timeout is None:
         return
@@ -513,8 +524,9 @@ def validate_fields(fields: RepositoryFields) -> None:
 
 
 def merge(current: RepositoryFields, edit: RepositoryEdit) -> RepositoryFields:
-    """``current`` with every set field of ``edit`` applied; ``None`` clears the park timeout and is refused naming any
-    other field. An edit that moves the repository off a parking policy drops its timeout in the same revision."""
+    """``current`` with every set field of ``edit`` applied; ``None`` clears the park timeout or the no-CI grace and is
+    refused naming any other field. An edit that moves the repository off a parking policy drops its timeout in the same
+    revision."""
     policy = _merged_required("landing_policy", current.landing_policy, edit.landing_policy)
     timeout = current.park_timeout_hours if isinstance(edit.park_timeout_hours, UnsetType) else edit.park_timeout_hours
     if isinstance(edit.park_timeout_hours, UnsetType) and policy not in PARKING_POLICIES:
@@ -528,6 +540,9 @@ def merge(current: RepositoryFields, edit: RepositoryEdit) -> RepositoryFields:
         landing_policy=policy,
         park_timeout_hours=timeout,
         allow_no_ci=_merged_required("allow_no_ci", current.allow_no_ci, edit.allow_no_ci),
+        no_ci_grace_seconds=current.no_ci_grace_seconds
+        if isinstance(edit.no_ci_grace_seconds, UnsetType)
+        else edit.no_ci_grace_seconds,
         credential_id=_merged_required("credential", current.credential_id, edit.credential_id),
         history=_merged_required("history", current.history, edit.history),
     )

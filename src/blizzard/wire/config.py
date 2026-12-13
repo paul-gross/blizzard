@@ -254,6 +254,9 @@ class RepositoryEntryV3WithHistory(RepositoryEntryV3):
     """A version-3 repository entry including its history requirement."""
 
     history: RepositoryHistory = RepositoryHistory.ANY
+    #: How long a commit whose checks read empty waits before it escalates, in seconds; ``null`` reads as the
+    #: default, and on an existing repository clears it back to the default.
+    no_ci_grace_seconds: int | None = None
 
 
 class ConfigDocumentV3WithHistory(BaseModel):

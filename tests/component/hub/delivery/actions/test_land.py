@@ -2081,6 +2081,24 @@ def test_empty_grace_only_escalates_on_a_current_empty_read(policy: LandingPolic
 
 
 @pytest.mark.parametrize("policy", [LandingPolicy.MERGE_ON_CHECKS, LandingPolicy.FAST_FORWARD])
+@pytest.mark.parametrize("grace", [None, 30], ids=["default", "set"])
+def test_empty_checks_escalate_after_the_repositorys_no_ci_grace(policy: LandingPolicy, grace: int | None) -> None:
+    double = _forge(checks={_SUBMITTED: ()}, compares={("base-tip", _SUBMITTED): comparison()})
+    visit = _visit()
+    target = replace(visit.resolution.targets[0], landing_policy=policy, no_ci_grace_seconds=grace)
+    visit = replace(visit, resolution=replace(visit.resolution, targets=(target,)))
+    _, sink = _land(double, visit)
+    name = f"empty-checks/re_widget/{_SUBMITTED}"
+    marker = _row(ArtifactKind.ASSET, name, sink.markers()[name])
+    seconds = 600 if grace is None else grace
+    before = replace(visit, markers=(marker,), now=visit.now + timedelta(seconds=seconds - 1))
+    assert _land(double, before)[0].choice == "pending"
+    escalation = _land(double, replace(before, now=visit.now + timedelta(seconds=seconds)))[0].escalation
+    assert escalation is not None and escalation.cause == EscalationCause.MISSING_CHECKS
+    assert f"after the {seconds}-second grace period (no_ci_grace_seconds)" in escalation.detail
+
+
+@pytest.mark.parametrize("policy", [LandingPolicy.MERGE_ON_CHECKS, LandingPolicy.FAST_FORWARD])
 def test_a_read_finding_checks_supersedes_the_empty_observation(policy: LandingPolicy) -> None:
     double = _forge(checks={_SUBMITTED: ()}, compares={("base-tip", _SUBMITTED): comparison()})
     visit = _visit()

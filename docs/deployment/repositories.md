@@ -51,28 +51,29 @@ Name such a repository by its new slug.
 
 ## Fields
 
-| Field                | Meaning                                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `slug`               | The handle you type. It may be edited; the one it leaves still resolves.                                                                               |
-| `name`               | The display name, free text. It may be edited.                                                                                                         |
-| `forge`              | The forge it lives on, by id or slug; reads carry `forge_id`, `forge_slug` and `forge_name`.                                                           |
-| `owner`              | The repository's owner on the forge.                                                                                                                   |
-| `repo`               | The repository's name on the forge.                                                                                                                    |
-| `base_branch`        | The branch work lands on — the default a project's link may override ([projects.md](./projects.md#a-links-base-branch)).                               |
-| `credential`         | The [credential](./credentials.md) it acts with, by id or slug (`--credential`); reads carry `credential_id`, `credential_slug` and `credential_name`. |
-| `landing_policy`     | How the repository's changes land (`--policy`): `merge-on-checks`, the default.                                                                        |
-| `allow_no_ci`        | Opt in to landing without CI (`--allow-no-ci`); defaults to false.                                                                                     |
-| `park_timeout_hours` | Optional (`--park-timeout`). Only a repository whose policy parks changes takes one, so `merge-on-checks` refuses it.                                  |
-| `history`            | Required commit history shape (`--history`): `any` (default), `linear`, or `single-commit`.                                                            |
+| Field                 | Meaning                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `slug`                | The handle you type. It may be edited; the one it leaves still resolves.                                                                               |
+| `name`                | The display name, free text. It may be edited.                                                                                                         |
+| `forge`               | The forge it lives on, by id or slug; reads carry `forge_id`, `forge_slug` and `forge_name`.                                                           |
+| `owner`               | The repository's owner on the forge.                                                                                                                   |
+| `repo`                | The repository's name on the forge.                                                                                                                    |
+| `base_branch`         | The branch work lands on — the default a project's link may override ([projects.md](./projects.md#a-links-base-branch)).                               |
+| `credential`          | The [credential](./credentials.md) it acts with, by id or slug (`--credential`); reads carry `credential_id`, `credential_slug` and `credential_name`. |
+| `landing_policy`      | How the repository's changes land (`--policy`): `merge-on-checks`, the default.                                                                        |
+| `allow_no_ci`         | Opt in to landing without CI (`--allow-no-ci`); defaults to false.                                                                                     |
+| `park_timeout_hours`  | Optional (`--park-timeout`). Only a repository whose policy parks changes takes one, so `merge-on-checks` refuses it.                                  |
+| `no_ci_grace_seconds` | Optional (`--no-ci-grace`). How long a commit whose checks read empty waits before it escalates, in seconds; at least 1.                               |
+| `history`             | Required commit history shape (`--history`): `any` (default), `linear`, or `single-commit`.                                                            |
 
-Every field but `landing_policy`, `allow_no_ci` and `park_timeout_hours` is required; a create without `forge` is
-refused `422 forge_required`. `landing_policy` defaults to `merge-on-checks` and cannot be cleared; `park_timeout_hours`
-is the one field that can, with `edit --clear park-timeout` or a `PATCH` sending `null`.
-[Delivery policy](./delivery-policy.md) helps choose and operate each policy. A policy is refused
-`422 forge_capability_missing` when the repository's forge does not offer every capability it needs, naming each one;
-`GET /api/config/schema/repositories` lists each policy with the capabilities it requires, and `blizzard hub forge get`
-lists the capabilities a forge offers. Each `(forge, owner, repo)` belongs to one record. The forge carries the API
-origin, so a `forge_api_url` is refused `422 field_moved_to_forge`, naming the forge
+Every field but `landing_policy`, `allow_no_ci`, `park_timeout_hours` and `no_ci_grace_seconds` is required; a create
+without `forge` is refused `422 forge_required`. `landing_policy` defaults to `merge-on-checks` and cannot be cleared;
+`park_timeout_hours` and `no_ci_grace_seconds` are the two fields that can, with `edit --clear park-timeout` or
+`edit --clear no-ci-grace`, or a `PATCH` sending `null`. [Delivery policy](./delivery-policy.md) helps choose and
+operate each policy. A policy is refused `422 forge_capability_missing` when the repository's forge does not offer every
+capability it needs, naming each one; `GET /api/config/schema/repositories` lists each policy with the capabilities it
+requires, and `blizzard hub forge get` lists the capabilities a forge offers. Each `(forge, owner, repo)` belongs to one
+record. The forge carries the API origin, so a `forge_api_url` is refused `422 field_moved_to_forge`, naming the forge
 ([forges.md](./forges.md#records-that-name-a-forge)).
 
 ### The forge token
@@ -89,9 +90,9 @@ honour the policy. Taking a slug another repository left moves it to the new rep
 revision by one:
 
 - `edit <repository>` changes only the flags given: `--slug`, `--name`, `--forge`, `--owner`, `--repo`, `--base-branch`,
-  `--credential`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, `--history`, and `--park-timeout`;
-  `--clear park-timeout` clears the timeout, and is refused beside `--park-timeout`. An edit that leaves every field as
-  it is writes nothing and keeps the revision.
+  `--credential`, `--policy`, `--allow-no-ci` / `--no-allow-no-ci`, `--history`, `--park-timeout`, and `--no-ci-grace`;
+  `--clear park-timeout` clears the timeout and `--clear no-ci-grace` the grace, each refused beside its own flag. An
+  edit that leaves every field as it is writes nothing and keeps the revision.
 - `retire <repository>` hides the repository from `list` unless `--include-retired` is given. A retired repository keeps
   its forge, owner and repo, so `create` for another slug on the same coordinate is refused with a message naming the
   holder; `enable` the holder instead.
@@ -107,8 +108,8 @@ Writes need the `config:edit` permission and reads need `fleet:view`. Over HTTP 
 `/api/repositories`, `GET` and `PATCH` `/api/repositories/{repository}`, and
 `POST /api/repositories/{repository}/retire` and `/enable`, where `{repository}` is an id or a slug. A body carries
 `slug` and `name`; `name` defaults to `slug` on create. `PATCH` applies only the fields present and refuses an explicit
-`null` on every field but `park_timeout_hours`, where it clears the timeout. The document schema is served at
-`GET /api/config/schema/repositories`.
+`null` on every field but `park_timeout_hours` and `no_ci_grace_seconds`, where it clears the field. The document schema
+is served at `GET /api/config/schema/repositories`.
 
 The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)) lists repositories, with each record's
 revision, last change, and history. On a desktop, a user with `config:edit` can create, edit, retire, and enable them
@@ -243,3 +244,11 @@ reaches only chunks that have not captured that repository's branch. A hub whose
 Default: unset (`null`), resolving to 168 hours. This is the maximum time a parked landing waits; increasing it allows a
 longer wait and decreasing it escalates sooner. It applies only to parking policies, and is captured on the visit's
 first turn, so edits apply to later visits.
+
+## `no_ci_grace_seconds`
+
+Default: unset (`null`), resolving to 600 seconds. This is how long, in seconds, a commit whose check read succeeds but
+finds no checks waits for CI to register before delivery escalates `missing-checks`; it is at least 1. Increasing it
+gives slow-to-register CI longer to appear, and decreasing it escalates a repository that has no CI sooner. It applies
+under every landing policy and is kept when the policy changes. It is captured on the visit's first turn, so edits apply
+to later visits ([delivery policy](./delivery-policy.md#checks-and-missing-ci)).

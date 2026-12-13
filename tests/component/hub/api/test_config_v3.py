@@ -43,6 +43,7 @@ _REPO = {
     "history": "any",
     "allow_no_ci": False,
     "park_timeout_hours": None,
+    "no_ci_grace_seconds": None,
 }
 _SOURCE = {
     "slug": "issues",
@@ -142,7 +143,7 @@ def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHa
 
 def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     document = _document()
-    document["repositories"] = [{**_REPO, "history": "linear"}]
+    document["repositories"] = [{**_REPO, "history": "linear", "no_ci_grace_seconds": 30}]
     assert _apply(hub, document).status_code == 200
 
     old = hub.client.get("/api/config/export", params={"version": 3})
@@ -151,13 +152,20 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     assert set(old.json()) == set(ConfigDocumentV3.model_fields)
     assert set(old.json()["repositories"][0]) == set(RepositoryEntryV3.model_fields)
     assert "history" not in old.json()["repositories"][0]
+    assert "no_ci_grace_seconds" not in old.json()["repositories"][0]
 
     full = hub.client.get("/api/config/export/full", params={"version": 3})
     assert full.status_code == 200, full.text
     assert full.json()["repositories"][0]["history"] == "linear"
+    assert full.json()["repositories"][0]["no_ci_grace_seconds"] == 30
     again = hub.client.post("/api/config/apply", json=full.json())
     assert again.status_code == 200, again.text
     assert all(outcome["op"] == "unchanged" for outcome in again.json()["outcomes"])
+
+    cleared = _apply(hub, {**document, "repositories": [{**_REPO, "history": "linear", "no_ci_grace_seconds": None}]})
+    assert cleared.status_code == 200, cleared.text
+    exported = hub.client.get("/api/config/export/full").json()["repositories"][0]
+    assert (exported["no_ci_grace_seconds"], exported["history"]) == (None, "linear")
 
 
 def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> None:

@@ -1084,7 +1084,7 @@ def test_a_final_pass_that_waits_with_an_empty_check_observation_escalates_missi
 
     def observed(markers: object, node_id: str, epoch: int) -> ActionEscalation:
         passes_when_read.append(world.hooked.passes)
-        return missing_checks(_REPO, "merge-on-checks", "sha1", world.hub.clock.now(), timed_out=True)
+        return missing_checks(_REPO, "merge-on-checks", "sha1", world.hub.clock.now())
 
     monkeypatch.setattr("blizzard.hub.delivery.flow_turn.timeout_observation", observed)
 

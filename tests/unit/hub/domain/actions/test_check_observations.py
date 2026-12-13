@@ -67,15 +67,21 @@ def test_observation_uses_first_marker_in_current_epoch() -> None:
     assert observation((old, first, later), 2, "re_1", "sha1") == now + timedelta(minutes=1)
 
 
-@pytest.mark.parametrize("timed_out", [False, True])
-def test_missing_checks_remedy_names_captured_terms(timed_out: bool) -> None:
-    detail = missing_checks(
-        "org/repo", "fast-forward", "sha", datetime(2026, 1, 2, tzinfo=UTC), timed_out=timed_out
-    ).detail
+@pytest.mark.parametrize("grace", [timedelta(seconds=30), None])
+def test_missing_checks_remedy_names_captured_terms(grace: timedelta | None) -> None:
+    detail = missing_checks("org/repo", "fast-forward", "sha", datetime(2026, 1, 2, tzinfo=UTC), grace=grace).detail
     assert "strict (allow_no_ci=false)" in detail
     assert "Configure CI checks" in detail
     assert "explicitly enable allow_no_ci" in detail
     assert "requeue to capture the new terms" in detail
+
+
+def test_missing_checks_names_the_grace_in_force_and_the_field_that_sets_it() -> None:
+    detail = missing_checks(
+        "org/repo", "fast-forward", "sha", datetime(2026, 1, 2, tzinfo=UTC), grace=timedelta(seconds=45)
+    ).detail
+    assert "after the 45-second grace period (no_ci_grace_seconds)" in detail
+    assert "overall deadline" not in detail
 
 
 def test_eligibility_decisions_are_scoped_and_require_a_current_empty_read() -> None:
@@ -92,6 +98,7 @@ def test_eligibility_decisions_are_scoped_and_require_a_current_empty_read() -> 
         epoch: int = 1,
         sha: str = "sha1",
         at: datetime = now,
+        grace: timedelta = timedelta(minutes=10),
     ) -> Eligibility:
         return eligibility(
             green=green,
@@ -102,6 +109,7 @@ def test_eligibility_decisions_are_scoped_and_require_a_current_empty_read() -> 
             repository="re_1",
             sha=sha,
             now=at,
+            grace=grace,
         ).outcome
 
     assert decide(green=True, empty=False) is Eligibility.ELIGIBLE
@@ -111,6 +119,8 @@ def test_eligibility_decisions_are_scoped_and_require_a_current_empty_read() -> 
     assert decide(sha="sha2") is Eligibility.RECORD
     assert decide(at=now + timedelta(minutes=9, seconds=59)) is Eligibility.WAIT
     assert decide(at=now + timedelta(minutes=10)) is Eligibility.ESCALATE
+    assert decide(at=now + timedelta(seconds=29), grace=timedelta(seconds=30)) is Eligibility.WAIT
+    assert decide(at=now + timedelta(seconds=30), grace=timedelta(seconds=30)) is Eligibility.ESCALATE
 
 
 @pytest.mark.parametrize("marker_naive,now_naive", [(True, False), (False, True), (True, True), (False, False)])
@@ -129,7 +139,15 @@ def test_eligibility_coerces_observation_and_now_to_utc(
     if now_naive:
         now = now.replace(tzinfo=None)
     decision = eligibility(
-        green=False, empty=True, allow_no_ci=False, markers=(marker,), epoch=1, repository="re_1", sha="sha1", now=now
+        green=False,
+        empty=True,
+        allow_no_ci=False,
+        markers=(marker,),
+        epoch=1,
+        repository="re_1",
+        sha="sha1",
+        now=now,
+        grace=timedelta(minutes=10),
     )
     assert decision.outcome is outcome
     if outcome is Eligibility.ESCALATE:

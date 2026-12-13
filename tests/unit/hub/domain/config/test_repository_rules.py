@@ -231,3 +231,28 @@ def test_allow_no_ci_is_sparse_and_can_be_disabled() -> None:
     opted_in = merge(_FIELDS, RepositoryEdit(allow_no_ci=True))
     assert merge(opted_in, RepositoryEdit()).allow_no_ci is True
     assert merge(opted_in, RepositoryEdit(allow_no_ci=False)).allow_no_ci is False
+
+
+@pytest.mark.parametrize("seconds", [0, -1])
+def test_a_no_ci_grace_below_one_second_is_refused_naming_the_field(seconds: int) -> None:
+    with pytest.raises(ConfigFieldError) as refused:
+        validate_fields(replace(_FIELDS, no_ci_grace_seconds=seconds))
+    assert refused.value.field == "no_ci_grace_seconds"
+    assert "at least 1" in refused.value.message
+
+
+def test_a_no_ci_grace_is_sparse_and_none_clears_it_to_the_default() -> None:
+    assert _FIELDS.no_ci_grace_seconds is None
+    graced = merge(_FIELDS, RepositoryEdit(no_ci_grace_seconds=30))
+    assert merge(graced, RepositoryEdit()).no_ci_grace_seconds == 30
+    assert merge(graced, RepositoryEdit(no_ci_grace_seconds=None)).no_ci_grace_seconds is None
+    record = _record()
+    assert diff(record, replace(record, fields=graced)) == (FieldChange("no_ci_grace_seconds", None, 30),)
+
+
+@pytest.mark.parametrize("policy", list(LandingPolicy))
+def test_a_policy_change_keeps_the_no_ci_grace(policy: LandingPolicy) -> None:
+    graced = replace(_FIELDS, landing_policy=LandingPolicy.PARK, no_ci_grace_seconds=30)
+    merged = merge(graced, RepositoryEdit(landing_policy=policy))
+    assert merged.no_ci_grace_seconds == 30
+    validate_fields(merged)
