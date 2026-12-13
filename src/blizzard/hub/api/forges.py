@@ -94,6 +94,8 @@ def _summary(record: ConfiguredForge, names: Mapping[str, str]) -> ForgeSummary:
         api_base=record.fields.api_base,
         web_base=record.fields.web_base,
         web_origin=record.web_origin,
+        rate_reserve_watching_pct=record.fields.rate_reserve_watching_pct,
+        rate_reserve_sweeping_pct=record.fields.rate_reserve_sweeping_pct,
         revision=record.revision,
         created_at=iso_utc(record.created_at),
         created_by=record.created_by,
@@ -182,7 +184,12 @@ def create_forge(
             request.slug,
             request.name,
             request.kind,
-            ForgeFields(request.api_base, request.web_base),
+            ForgeFields(
+                request.api_base,
+                request.web_base,
+                request.rate_reserve_watching_pct,
+                request.rate_reserve_sweeping_pct,
+            ),
             change_context(identity, door),
         )
     except ConfigFieldError as exc:

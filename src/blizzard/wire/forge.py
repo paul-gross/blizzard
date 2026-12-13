@@ -76,6 +76,8 @@ class ForgeCreateRequest(BaseModel):
     kind: str
     api_base: str
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
 
 
 class ForgePatchRequest(BaseModel):
@@ -85,6 +87,8 @@ class ForgePatchRequest(BaseModel):
     name: str | None = None
     api_base: str | None = None
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
 
 
 class ForgeReferenceView(WireModel):
@@ -101,6 +105,9 @@ class ForgeSummary(WireModel):
     api_base: str
     web_base: str | None
     web_origin: str
+    #: Percent of the rate limit held back from watching and sweeping callers; ``None`` reads the default.
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
     revision: int
     created_at: str
     created_by: str

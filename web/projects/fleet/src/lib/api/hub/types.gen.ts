@@ -8330,6 +8330,14 @@ export type ForgeCreateRequest = {
      */
     name?: string | null;
     /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
      * Slug
      */
     slug: string;
@@ -8383,6 +8391,14 @@ export type ForgeDetail = {
      * Offered
      */
     offered: Array<string>;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct: number | null;
     /**
      * Repositories
      */
@@ -8484,6 +8500,14 @@ export type ForgeEntry = {
      * Name
      */
     name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
     /**
      * Slug
      */
@@ -8605,6 +8629,14 @@ export type ForgePatchRequest = {
      * Name
      */
     name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
     /**
      * Slug
      */
@@ -8731,6 +8763,14 @@ export type ForgeSummary = {
      * Name
      */
     name: string;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct: number | null;
     /**
      * Retired
      */

@@ -505,7 +505,7 @@ def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
                 slug=f.slug,
                 name=f.name,
                 kind=f.kind,
-                fields=ForgeFields(f.api_base, f.web_base),
+                fields=ForgeFields(f.api_base, f.web_base, f.rate_reserve_watching_pct, f.rate_reserve_sweeping_pct),
                 edit=ForgeEdit(**{name: getattr(f, name) for name in f.model_fields_set if name != "kind"}),
             )
             for f in document.forges
@@ -843,7 +843,15 @@ def export_config_full(
         ],
         cadences=[_cadence_entry(c, slug_of[c.project_id], urgencies) for c in live_cadences],
         forges=[
-            ForgeEntry(slug=f.slug, name=f.name, kind=f.kind, api_base=f.fields.api_base, web_base=f.fields.web_base)
+            ForgeEntry(
+                slug=f.slug,
+                name=f.name,
+                kind=f.kind,
+                api_base=f.fields.api_base,
+                web_base=f.fields.web_base,
+                rate_reserve_watching_pct=f.fields.rate_reserve_watching_pct,
+                rate_reserve_sweeping_pct=f.fields.rate_reserve_sweeping_pct,
+            )
             for f in records.forge_records.list_all(include_retired=False)
         ],
         credentials=[

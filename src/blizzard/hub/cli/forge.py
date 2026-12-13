@@ -41,9 +41,38 @@ def forge_group() -> None:
 @click.option("--kind", required=True, help="The forge kind (github).")
 @click.option("--api-base", required=True, help="The forge's HTTP API origin.")
 @click.option("--web-base", default=None, help="The forge's web origin (default: derived from its API origin).")
-def forge_create(cli: CliContext, slug: str, name: str | None, kind: str, api_base: str, web_base: str | None) -> None:
+@click.option(
+    "--rate-reserve-watching",
+    type=int,
+    default=None,
+    help="Percent of the rate limit held back from watching callers (default: 20).",
+)
+@click.option(
+    "--rate-reserve-sweeping",
+    type=int,
+    default=None,
+    help="Percent of the rate limit held back from sweeping callers (default: 40).",
+)
+def forge_create(
+    cli: CliContext,
+    slug: str,
+    name: str | None,
+    kind: str,
+    api_base: str,
+    web_base: str | None,
+    rate_reserve_watching: int | None,
+    rate_reserve_sweeping: int | None,
+) -> None:
     """Add forge SLUG at revision 1."""
-    body = {"slug": slug, "name": name, "kind": kind, "api_base": api_base, "web_base": web_base}
+    body = {
+        "slug": slug,
+        "name": name,
+        "kind": kind,
+        "api_base": api_base,
+        "web_base": web_base,
+        "rate_reserve_watching_pct": rate_reserve_watching,
+        "rate_reserve_sweeping_pct": rate_reserve_sweeping,
+    }
     resp = cli.post("/api/forges", "POST /forges", json_body=body, door=True)
     raw, row = cli.decode(resp, _FORGE, "POST /forges")
     cli.show_lines(raw, f"forge {row.slug} created at revision 1 — id {row.forge_id}")
@@ -89,6 +118,20 @@ def forge_show(cli: CliContext, forge: str) -> None:
 @click.option("--api-base", default=None, help="The new API origin.")
 @click.option("--web-base", default=None, help="The new web origin.")
 @click.option("--clear-web-base", is_flag=True, help="Derive the web origin from the API origin.")
+@click.option(
+    "--rate-reserve-watching",
+    type=int,
+    default=None,
+    help="Percent of the rate limit held back from watching callers (20 when unset).",
+)
+@click.option(
+    "--rate-reserve-sweeping",
+    type=int,
+    default=None,
+    help="Percent of the rate limit held back from sweeping callers (40 when unset).",
+)
+@click.option("--clear-rate-reserve-watching", is_flag=True, help="Return the watching reserve to its default.")
+@click.option("--clear-rate-reserve-sweeping", is_flag=True, help="Return the sweeping reserve to its default.")
 @_IF_MATCH
 def forge_edit(
     cli: CliContext,
@@ -98,18 +141,27 @@ def forge_edit(
     api_base: str | None,
     web_base: str | None,
     clear_web_base: bool,
+    rate_reserve_watching: int | None,
+    rate_reserve_sweeping: int | None,
+    clear_rate_reserve_watching: bool,
+    clear_rate_reserve_sweeping: bool,
     if_match: int | None,
 ) -> None:
     """Change only the stated fields of FORGE; a no-op keeps its revision."""
-    if web_base is not None and clear_web_base:
-        raise click.UsageError("choose either --web-base or --clear-web-base")
-    body: dict[str, str | None] = {
-        k: v
-        for k, v in {"slug": slug, "name": name, "api_base": api_base, "web_base": web_base}.items()
-        if v is not None
+    stated = (
+        ("web_base", "web-base", web_base, clear_web_base),
+        ("rate_reserve_watching_pct", "rate-reserve-watching", rate_reserve_watching, clear_rate_reserve_watching),
+        ("rate_reserve_sweeping_pct", "rate-reserve-sweeping", rate_reserve_sweeping, clear_rate_reserve_sweeping),
+    )
+    for _, option, value, clear in stated:
+        if value is not None and clear:
+            raise click.UsageError(f"choose either --{option} or --clear-{option}")
+    body: dict[str, str | int | None] = {
+        k: v for k, v in {"slug": slug, "name": name, "api_base": api_base}.items() if v is not None
     }
-    if clear_web_base:
-        body["web_base"] = None
+    for field, _, value, clear in stated:
+        if clear or value is not None:
+            body[field] = value
     if not body:
         raise click.UsageError("nothing to change — give a field to set")
     resp = cli.patch(
