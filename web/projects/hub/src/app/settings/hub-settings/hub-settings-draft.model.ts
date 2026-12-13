@@ -37,7 +37,11 @@ export function textOf(spec: SettingSpec, value: unknown, unit: number): string 
 export function draftOf(spec: SettingSpec, value: unknown, unit?: number): SettingDraft {
   if (spec.kind.type !== 'number') return { text: textOf(spec, value, 1), unit: 1, reset: false };
   unit ??= unitFor(spec.kind.units, value);
-  return { text: textOf(spec, value, unit), unit, reset: false };
+  // A unit-only change leaves no edited draft. Rebuild from the saved number, not its rounded display text.
+  const draft = { text: textOf(spec, value, unit), unit, reset: false };
+  return typeof value === 'number' && Number.isFinite(value) && (!spec.kind.integer || Number.isSafeInteger(value))
+    ? { ...draft, exact: value }
+    : draft;
 }
 
 /** Scale decimal digits before converting to a JS number: even a safe whole product can be off by one

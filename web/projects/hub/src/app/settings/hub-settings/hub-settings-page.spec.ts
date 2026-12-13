@@ -49,6 +49,7 @@ describe('HubSettingsPage', () => {
     const permissions = [...OPERATOR_ME_RESPONSE.permissions, 'settings:admin' as const];
     const me = { ...OPERATOR_ME_RESPONSE, permissions, tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })) };
     const rows = () => [
+      { key: 'sweeps.cadence.interval_seconds', value: 61, default: 60, lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
       { key: 'produces_mode', value: 'warn', default: 'warn', lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
       { key: 'route_token_mode', value: 'enforce', default: 'warn', lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
       { key: 'action_pass_seconds', value: revision === 9 ? 600 : 300, default: 300, lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
@@ -153,6 +154,25 @@ describe('HubSettingsPage', () => {
     expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
     expect(text('hub-setting-action_pass_seconds-status')).toBe('Default');
     expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
+  });
+
+  it('keeps 61 seconds unchanged across a minutes round trip and saves only the unrelated edit', async () => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    const id = 'hub-setting-sweeps.cadence.interval_seconds';
+    for (const unit of [60, 1]) {
+      byId<HTMLButtonElement>(`${id}-input-unit`)!.click();
+      await settle(fixture);
+      byId<HTMLElement>(`${id}-input-unit-${unit}`)!.click();
+      await settle(fixture);
+      expect(byId<HTMLInputElement>(`${id}-input`)!.value).toBe(String(61 / unit));
+      expect(text(`${id}-error`)).toBeFalsy();
+      expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+    }
+    typeSeconds('10');
+    await settle(fixture);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(written()[0].body).toEqual({ set: { action_pass_seconds: 600 }, unset: [] });
   });
 
   it('lets go of the read once an edit is reverted, so a refetch shows and saves against the new one', async () => {

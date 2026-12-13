@@ -25,7 +25,7 @@ describe('units and text', () => {
     expect(textOf(spec('action_pass_seconds'), 300, 60)).toBe('5');
     expect(textOf(spec('egress.datasets'), ['a', 'b'], 1)).toBe('a,b');
     expect(textOf(spec('produces_mode'), 'warn', 1)).toBe('warn');
-    expect(draftOf(spec('action_pass_seconds'), 300)).toEqual({ text: '5', unit: 60, reset: false });
+    expect(draftOf(spec('action_pass_seconds'), 300)).toEqual({ text: '5', unit: 60, reset: false, exact: 300 });
   });
 });
 
@@ -152,7 +152,8 @@ describe('values the page does not know or touch', () => {
   it('keeps a large byte value exact', () => {
     const big = 1234567890123457;
     expect(textOf(settingSpec('transcripts.record_max_bytes')!, big, 1024)).not.toBe('');
-    expect(draftOf(settingSpec('transcripts.record_max_bytes')!, 1024 * 1024 * 1024 * 1024 * 3)).toEqual({ text: '3072', unit: 1024 ** 3, reset: false });
+    expect(draftOf(settingSpec('transcripts.record_max_bytes')!, 1024 ** 4 * 3))
+      .toEqual({ text: '3072', unit: 1024 ** 3, reset: false, exact: 1024 ** 4 * 3 });
     const f = fieldOf(row('transcripts.record_max_bytes', big), { text: String(big), unit: 1, reset: false });
     expect(f.parsed).toEqual({ value: big });
     expect(f.dirty).toBe(false);
@@ -208,7 +209,7 @@ describe('a unit switch', () => {
       for (const unit of [1024 ** 3, 1024 ** 2, 1024]) {
         expect(parseDraft(bytes, switched(value, unit), value)).toEqual({ value });
         const back = draftOf(bytes, value, unit);
-        expect(parseDraft(bytes, { ...back, exact: value }, value)).toEqual({ value });
+        expect(parseDraft(bytes, back, value)).toEqual({ value });
       }
     }
   });
