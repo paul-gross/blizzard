@@ -4352,7 +4352,7 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithHistory
  *
- * A version-3 document including repository history requirements and no-CI graces.
+ * A version-3 document including repository history requirements, no-CI graces, and forge call timing.
  */
 export type ConfigDocumentV3WithHistory = {
     /**

@@ -5895,7 +5895,7 @@
               "type": "text"
             },
             {
-              "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+              "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
               "hidden": false,
               "kind": "option",
               "name": "attempt_timeout",
@@ -6105,7 +6105,7 @@
               "type": "boolean"
             },
             {
-              "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+              "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
               "hidden": false,
               "kind": "option",
               "name": "attempt_timeout",

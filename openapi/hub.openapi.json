@@ -7147,7 +7147,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements and no-CI graces.",
+        "description": "A version-3 document including repository history requirements, no-CI graces, and forge call timing.",
         "properties": {
           "cadences": {
             "default": [],

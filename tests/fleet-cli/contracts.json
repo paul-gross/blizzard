@@ -142,7 +142,7 @@
     "#/components/schemas/ConfigDocumentInvalidProblem": "a74392b4587979077ab647139388037cc85a140ba955bf898b02bb220a11cd99",
     "#/components/schemas/ConfigDocumentV3": "704c800d50b19409c44cfe8ecc0222a0b5330fc471780a7f91a9d5ccfc16ae77",
     "#/components/schemas/ConfigDocumentV3Export": "7225d98b82e24d01ad998e393deaea3f64aee12ebe7599133abbc1a5a08e3ad3",
-    "#/components/schemas/ConfigDocumentV3WithHistory": "c87c0ee9c9aafa62545aa8f87ef5fc77fe036e799be1851fbd1d41d0c7fcb929",
+    "#/components/schemas/ConfigDocumentV3WithHistory": "9862e53b66eeaa048d562857e164235d21bcb7ca79e9aa249203da7fc87c362e",
     "#/components/schemas/ConfigFieldInvalidProblem": "4aee90925edc07609b3f65677afa95b9d8313566e6337cf686984e70f1834279",
     "#/components/schemas/ConfigMediaTypeUnsupportedProblem": "0b38062ad6371bc0b547c8dd5980eb9b9fff8b3430564f301f6390e8aed6459d",
     "#/components/schemas/ConfigSchemaNotFoundProblem": "30aa62e25ea8ded7f3e18488370312c76b01a373ac2605e9b7653a18ee8538d8",
