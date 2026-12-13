@@ -42,7 +42,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HUB_URL = "http://hub.local:8421"
@@ -106,7 +106,8 @@ def _seed_all_sections(store: SqlAlchemyRunnerStore) -> None:
     """Puts real data behind each of the seven local sections."""
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
     _seed_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

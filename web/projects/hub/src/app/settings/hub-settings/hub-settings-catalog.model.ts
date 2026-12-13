@@ -1,63 +1,11 @@
 // What each hub setting means to an operator: its title, prose, and control. The hub's settings read carries each
 // key's value and default but not how to edit it, so the control is declared here beside the prose that explains it.
 
-/** A unit a number may be typed in, and how many of the key's base unit one of it holds. */
-export interface SettingUnit {
-  readonly label: string;
-  readonly factor: number;
-}
+import { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
+import type { SettingGroupSpec, SettingKind, SettingSpec } from './hub-settings-spec.model';
 
-export interface SettingChoice {
-  readonly value: string;
-  readonly label: string;
-  readonly description: string;
-}
-
-export type SettingKind =
-  | { readonly type: 'bool'; readonly on: string; readonly off: string }
-  | { readonly type: 'enum'; readonly choices: readonly SettingChoice[] }
-  | {
-      readonly type: 'number';
-      readonly integer: boolean;
-      readonly min: number;
-      /** Inclusive when set. */
-      readonly max?: number;
-      /** The key's base unit, as the raw-value hint names it. */
-      readonly base: string;
-      /** Units the value may be typed in, smallest first; absent for a plain count. */
-      readonly units?: readonly SettingUnit[];
-    }
-  | { readonly type: 'set'; readonly choices: readonly SettingChoice[] }
-  | { readonly type: 'json' };
-
-export interface SettingSpec {
-  readonly key: string;
-  readonly title: string;
-  readonly prose: string;
-  readonly kind: SettingKind;
-}
-
-export interface SettingGroupSpec {
-  readonly id: string;
-  readonly title: string;
-  readonly intro: string;
-  readonly settings: readonly SettingSpec[];
-}
-
-const KIB = 1024;
-const MIB = KIB * KIB;
-const GIB = MIB * KIB;
-export const SECOND_UNITS: readonly SettingUnit[] = [
-  { label: 'seconds', factor: 1 },
-  { label: 'minutes', factor: 60 },
-  { label: 'hours', factor: 3600 },
-  { label: 'days', factor: 86400 },
-];
-export const BYTE_UNITS: readonly SettingUnit[] = [
-  { label: 'KiB', factor: KIB },
-  { label: 'MiB', factor: MIB },
-  { label: 'GiB', factor: GIB },
-];
+export { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
+export type { SettingChoice, SettingGroupSpec, SettingKind, SettingSpec, SettingUnit } from './hub-settings-spec.model';
 
 const seconds = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'seconds', units: SECOND_UNITS });
 const bytes = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'bytes', units: BYTE_UNITS });
@@ -132,12 +80,67 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
     intro: 'Limits on the work the hub carries out itself, rather than through a runner.',
     settings: [
       {
+        key: 'delivery_tick_seconds',
+        title: 'Delivery idle interval',
+        prose: 'How long the delivery driver waits between ticks when nothing wakes it. Shorter intervals check for work sooner but use more resources.',
+        kind: { type: 'number', integer: false, min: Number.MIN_VALUE, base: 'seconds', units: SECOND_UNITS },
+      },
+      {
         key: 'action_pass_seconds',
         title: 'Hub action time limit',
         prose:
           'The longest the hub spends on one round of its own actions. A round that runs over is stopped, with a ' +
           'further 30 seconds allowed for it to wrap up. A change already being saved is always allowed to finish, ' +
           'so the limit never leaves a change half saved.',
+        kind: seconds(1),
+      },
+    ],
+  },
+  {
+    id: 'node-defaults',
+    title: 'Graph node defaults',
+    intro:
+      'What a hub step in a workflow falls back to when its graph sets no value of its own. A value the graph sets ' +
+      'always wins. Changes reach work already in flight on its next turn.',
+    settings: [
+      {
+        key: 'node_defaults.bounce_cap',
+        title: 'Bounce limit',
+        prose:
+          'How many times work may be sent back from a hub step before the chunk is handed to a person. A higher ' +
+          'limit allows more retries; a lower one asks for help sooner.',
+        kind: count(1, 'bounces'),
+      },
+      {
+        key: 'node_defaults.poll_interval_seconds',
+        title: 'Check interval',
+        prose:
+          'How often the hub checks again on a hub step that is waiting, such as one waiting for checks to pass. ' +
+          'Checking less often spends less of the forge request budget.',
+        kind: seconds(1),
+      },
+      {
+        key: 'node_defaults.poll_timeout_seconds',
+        title: 'Waiting time limit',
+        prose:
+          'How long a hub step may keep waiting before the hub makes one last check and gives up on it. Set this ' +
+          'longer than your slowest checks usually take.',
+        kind: seconds(1),
+      },
+      {
+        key: 'node_defaults.stuck_after',
+        title: 'Stuck after',
+        prose:
+          'How many turns in a row a hub step may run out of time before it is handed to a person as stuck. A turn ' +
+          'interrupted by a restart does not count.',
+        kind: count(1, 'turns'),
+      },
+      {
+        key: 'node_defaults.park_poll_floor_seconds',
+        title: 'Parked check interval',
+        prose:
+          'The least time between checks on a change that is waiting for someone to merge it, however often its ' +
+          'step checks otherwise. A longer interval spends less of the forge request budget on parked changes.',
         kind: seconds(1),
       },
     ],
@@ -154,6 +157,31 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
           'How long the hub waits after last hearing from a runner or host before showing it as offline. When it ' +
           'is next heard from after that, it counts as reconnecting. Set this longer than the gaps between check-ins ' +
           'your runners and hosts actually have, or they will appear to drop off and reconnect.',
+        kind: seconds(1),
+      },
+    ],
+  },
+  {
+    id: 'sessions',
+    title: 'Sign-in sessions',
+    intro:
+      'How long a person stays signed in to the hub. A change applies to sessions already signed in, so ' +
+      'shortening either length can sign people out on their next request.',
+    settings: [
+      {
+        key: 'auth.session_idle_seconds',
+        title: 'Sign out after inactivity',
+        prose:
+          'How long a signed-in person can go without using the hub before they have to sign in again. Each use ' +
+          'restarts this window.',
+        kind: seconds(1),
+      },
+      {
+        key: 'auth.session_max_age_seconds',
+        title: 'Longest sign-in',
+        prose:
+          'How long a sign-in lasts at most, however active the person is. After this they have to sign in again. ' +
+          'The browser also forgets the sign-in after this long.',
         kind: seconds(1),
       },
     ],

@@ -183,6 +183,26 @@
       "type": "string"
     },
     {
+      "default": 86400,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_idle_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 2592000,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_max_age_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
@@ -211,6 +231,16 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 2.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "delivery_tick_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,
@@ -375,6 +405,66 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "node_defaults",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 5,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.bounce_cap",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 120,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.park_poll_floor_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 30,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.poll_interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 10800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.poll_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 3,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.stuck_after",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,

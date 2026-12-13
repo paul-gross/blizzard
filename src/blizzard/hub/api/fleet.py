@@ -74,6 +74,7 @@ from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.config.check_definitions import CheckConfigurationError
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
 from blizzard.hub.domain.delivery.flows import Flow, describe_standing
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
 from blizzard.hub.domain.execution.apply import ApplyService
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
@@ -926,6 +927,7 @@ def hub_advance(
     flows: FromDishka[IReadFlows],
     clock: FromDishka[IClock],
     repository_records: FromDishka[IReadRepositoryRecordRepository],
+    node_defaults: FromDishka[LiveNodeDefaults],
 ) -> HubAdvanceResponse:
     """Wake the hub's flow driver for a chunk parked at a hub command node, and answer where its visit stands in the
     flows it holds — ``detail`` names it. The call never takes a pass itself: ``ran`` is always false."""
@@ -955,6 +957,7 @@ def hub_advance(
             epoch=epoch,
             now=clock.now(),
             flow_name=_flow_namer(repository_records, standing.submission.flows if standing is not None else ()),
+            defaults=node_defaults.current(),
         ),
     )
 

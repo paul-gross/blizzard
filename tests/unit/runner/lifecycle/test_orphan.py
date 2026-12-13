@@ -38,7 +38,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-b", pid=200, process_start_time="start-200", pgid=200)
@@ -159,7 +159,8 @@ def test_an_exit_without_a_result_orphans_the_session_and_is_still_judged(tmp_pa
 
 def test_an_exit_without_a_result_that_parks_on_an_ask_is_orphaned(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

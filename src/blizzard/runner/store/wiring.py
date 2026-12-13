@@ -62,6 +62,11 @@ from blizzard.runner.store.internal.selftest_result_store import SelfTestResultS
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.internal.takeover_store import TakeoverStore
 from blizzard.runner.store.internal.token_store import TokenStore
+from blizzard.runner.store.internal.transactions import (
+    RunnerBoundTransactions,
+    RunnerOfflineUnits,
+    RunnerTransactions,
+)
 from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
@@ -225,6 +230,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
+    registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
@@ -246,6 +252,16 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
         invariants=checker,
         bundle=bundle,
     )
+
+
+def host_transactions(connections: RunnerStoreConnections, locks: HostLockStore) -> RunnerTransactions:
+    """The host's unit-of-work opener, over its unbound connections."""
+    return RunnerTransactions(connections, locks)
+
+
+def offline_units(connections: RunnerStoreConnections, stores: HostStores) -> RunnerOfflineUnits:
+    """The unit-of-work opener of a stopped host's store."""
+    return RunnerOfflineUnits(connections, stores.locks)
 
 
 def host_settings_apply_store(
@@ -425,6 +441,10 @@ def bound_external_usage(connections: RunnerBoundConnections) -> RunnerBoundExte
     return RunnerBoundExternalUsageStore(connections)
 
 
+def bound_transactions(connections: RunnerBoundConnections, locks: HostLockStore) -> RunnerBoundTransactions:
+    return RunnerBoundTransactions(connections, locks)
+
+
 def _register_bound[T](registry: Registry, adapter: type[T]) -> Ref[T]:
     """Register ``adapter`` once per runner over its bound connections. Registered as a service, its
     ``RunnerStoreConnections`` parameter would resolve the host's unbound ones."""
@@ -485,6 +505,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.alias(port(IRunnerBinding), connections)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
+    registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)
     liveness = _register_bound(registry, LeaseLivenessStore)

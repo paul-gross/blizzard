@@ -18,7 +18,7 @@ from blizzard.runner.api.lease_scope import authorize_worker_lease
 from blizzard.runner.api.lease_token import presented_lease_token
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
-from blizzard.runner.leases.asks import AskOnClosedLease, AskService, IReadAskRepository, OpenAsk
+from blizzard.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService, IReadAskRepository, OpenAsk
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.runner_status import AskListResponse, AskView
@@ -41,7 +41,16 @@ class AskResponse(BaseModel):
     lease_id: str
 
 
-@router.post("/leases/{lease_id}/asks", response_model=AskResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/leases/{lease_id}/asks",
+    response_model=AskResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "description": "The lease is closed, or its chunk's binding recovery or release is pending."
+        }
+    },
+)
 @inject_sync
 def record_ask(
     lease_id: str,
@@ -55,13 +64,14 @@ def record_ask(
     """Record a worker's ask against its lease, minting the question id.
 
     Token-authorized like every other worker verb, since activeness alone would admit an open takeover's
-    closed reference lease too. ``409`` when the lease is that closed reference lease."""
+    closed reference lease too. ``409`` when the lease is closed, or while its chunk's binding recovery or release
+    is pending."""
     worker = authorize_worker_lease(
         lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
     )
     try:
         question_id = service.record_ask(worker, question=request_body.question, options=request_body.options)
-    except AskOnClosedLease as exc:
+    except (AskOnClosedLease, AskDuringRecovery) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return AskResponse(recorded=True, question_id=question_id, lease_id=lease_id)
 

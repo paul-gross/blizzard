@@ -15,6 +15,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.environments.recovery import BindingRelease
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import NewLease
@@ -34,7 +35,7 @@ _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)  # strictly after the seede
 def _app_with_requeue(tmp_path: Path, *, clock: FixedClock | None = None):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = RequeueService(store, clock or FixedClock(_LATER))
+    service = RequeueService(store, store, clock or FixedClock(_LATER))
 
     def overrides(registry: RecordingRegistry) -> OverrideSet:
         replaced = OverrideSet(registry)
@@ -182,3 +183,21 @@ def test_requeue_after_an_ended_takeover_returns_202(tmp_path: Path) -> None:
 
     assert resp.status_code == 202, resp.text
     assert "ch_1" in store.pending_requeue_chunk_ids()
+
+
+def test_requeue_while_the_chunks_binding_is_released_is_409_naming_it(tmp_path: Path) -> None:
+    app, store = _app_with_requeue(tmp_path)
+    _seed_escalated_chunk(store)
+    with store.locked_takeover() as unit:
+        store.record_binding_release(
+            BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "incomplete-binding"),
+            recorded_at=_NOW,
+            unit=unit,
+        )
+
+    with runner_client(app) as client:
+        resp = client.post("/api/chunks/ch_1/requeues")
+
+    _assert_refused(resp, CHUNK_NOT_REQUEUEABLE)
+    assert "is recovering or releasing its binding" in resp.json()["detail"]
+    assert store.pending_requeue_chunk_ids() == set()

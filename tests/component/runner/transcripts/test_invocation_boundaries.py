@@ -41,6 +41,7 @@ from tests.support.runner_fakes import (
     make_stores,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 9, 18, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -408,7 +409,8 @@ def test_a_stranded_nudge_boundary_blocks_a_later_unrelated_wakes_own_resume_bou
         start_position="tail-at-nudge",
         opened_at=_NOW,
     )
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_r",
         chunk_id="ch_1",
         question_id="qn_1",

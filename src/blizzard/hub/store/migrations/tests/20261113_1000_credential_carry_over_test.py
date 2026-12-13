@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.tools.invariants import hub_invariants
 from tests.support.migrations.project_columns_migration import insert, query
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -153,8 +153,10 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def test_a_shared_secret_yields_one_credential_and_one_on_each_forge_distinct_in_slug(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_a_shared_secret_yields_one_credential_and_one_on_each_forge_distinct_in_slug(
+    migrated_hub: MigratedHub,
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
 
     runner.upgrade(_REVISION)
@@ -171,8 +173,8 @@ def test_a_shared_secret_yields_one_credential_and_one_on_each_forge_distinct_in
     assert query(engine, "SELECT count(*) FROM repositories WHERE secret_name IS NULL") == [(0,)]
 
 
-def test_a_work_source_without_a_secret_keeps_none(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_a_work_source_without_a_secret_keeps_none(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
 
     runner.upgrade(_REVISION)
@@ -180,8 +182,10 @@ def test_a_work_source_without_a_secret_keeps_none(tmp_path: Path) -> None:
     assert _links(engine)["wsrc_no-secret"] is None
 
 
-def test_a_retired_secret_yields_a_retired_credential_unless_an_enabled_referrer_names_it(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_a_retired_secret_yields_a_retired_credential_unless_an_enabled_referrer_names_it(
+    migrated_hub: MigratedHub,
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _seed(engine, tenant)
     insert(
@@ -199,8 +203,8 @@ def test_a_retired_secret_yields_a_retired_credential_unless_an_enabled_referrer
     assert facts == [(True, _ACTOR)]
 
 
-def test_an_enabled_referrer_enables_the_retired_credential_it_names(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_an_enabled_referrer_enables_the_retired_credential_it_names(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
 
     runner.upgrade(_REVISION)
@@ -216,8 +220,8 @@ def test_an_enabled_referrer_enables_the_retired_credential_it_names(tmp_path: P
     assert json.loads(ops[0][2])[-1] == {"field": "settings", "old": None, "new": {}}
 
 
-def test_the_credential_a_door_created_is_linked_not_duplicated(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_credential_a_door_created_is_linked_not_duplicated(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
 
     runner.upgrade(_REVISION)
@@ -228,8 +232,8 @@ def test_the_credential_a_door_created_is_linked_not_duplicated(tmp_path: Path) 
     assert query(engine, "SELECT count(*) FROM credentials WHERE secret_name = 'door'") == [(1,)]
 
 
-def test_a_rerun_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_a_rerun_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     # Re-seeding at the parent is the case that matters, so seed there and run twice.
     runner.downgrade(_PARENT)
     _seed(engine, default_tenant(engine))
@@ -243,8 +247,8 @@ def test_a_rerun_changes_nothing(tmp_path: Path) -> None:
     assert (_credentials(engine), _links(engine), query(engine, "SELECT count(*) FROM config_changes")) == once
 
 
-def test_every_credential_invariant_holds_after_the_revision(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_every_credential_invariant_holds_after_the_revision(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _seed(engine, tenant)
     # An enabled referrer on a retired secret is no store the invariants accept, so the case is a retired referrer.
@@ -262,8 +266,8 @@ def test_every_credential_invariant_holds_after_the_revision(tmp_path: Path) -> 
     assert [v for v in hub_invariants(engine).run() if v.invariant in _CREDENTIAL_INVARIANTS] == []
 
 
-def test_the_downgrade_removes_only_what_it_created(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_removes_only_what_it_created(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed(engine, default_tenant(engine))
     before = (_snapshot(engine), _links(engine))
     runner.upgrade(_REVISION)

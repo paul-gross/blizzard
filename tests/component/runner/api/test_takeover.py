@@ -41,6 +41,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_requeue_in_unit
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 
@@ -204,7 +205,7 @@ def test_open_over_a_needs_human_chunk_with_a_requeue_pending_is_409(tmp_path: P
     app, store = _app_with_takeover(tmp_path)
     _seed_lease(store)
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
-    store.record_requeue(chunk_id="ch_1", at=_NOW + timedelta(seconds=1))  # after the lease: not yet consumed
+    record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW + timedelta(seconds=1))  # after the lease: not yet consumed
 
     with runner_client(app) as client:
         resp = client.post("/api/chunks/ch_1/takeovers", json={})

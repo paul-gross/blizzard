@@ -1,31 +1,34 @@
 """The opt-in defaults old repositories and captured terms to strict CI."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
-from tests.support.scaffolding import migrate_to
+from tests.support.migrations.historical_hub_cases import seed_chunk, seed_repository
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import MigratedHub
 
 pytestmark = [pytest.mark.component]
 _PARENT = "20261109_0900_urgency_references"
 _REVISION = "20261111_0900_allow_no_ci"
 
 
-def test_upgrade_defaults_existing_rows_and_is_reversible(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
-    with engine.begin() as conn:
-        conn.execute(sa.text("PRAGMA foreign_keys = OFF"))
-        conn.execute(
-            sa.text(
-                "INSERT INTO repositories (repository_id, slug, name, owner, repo, base_branch, secret_name, revision, created_at, created_by, tenant_id, forge_id) VALUES ('r', 'r', 'r', 'o', 'r', 'main', 's', 1, '2026-11-11', 'u', 't', 'f')"
-            )
-        )
-        conn.execute(
-            sa.text(
-                "INSERT INTO flow_submission_terms (submission_id, tenant_id, repository_id, landing_policy) VALUES ('s', 't', 'r', 'merge-on-checks')"
-            )
-        )
+def test_upgrade_defaults_existing_rows_and_is_reversible(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    tenant, project = seed_repository(engine)
+    seed_chunk(engine, tenant, project)
+    insert(engine, "flow_submissions", [{"submission_id": "submission", "chunk_id": "chunk", "tenant_id": tenant}])
+    insert(
+        engine,
+        "flow_submission_terms",
+        [
+            {
+                "submission_id": "submission",
+                "tenant_id": tenant,
+                "repository_id": "repo",
+                "landing_policy": "merge-on-checks",
+            }
+        ],
+    )
     runner.upgrade(_REVISION)
     with engine.connect() as conn:
         for table in ("repositories", "flow_submission_terms"):

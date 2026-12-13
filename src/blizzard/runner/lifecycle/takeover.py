@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import shlex
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -30,6 +29,7 @@ from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerPream
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import IHarnessLifecycleRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import resume_workdir
 from blizzard.runner.leases.lease_auth import LeaseToken
@@ -62,7 +62,6 @@ __all__ = [
     "ChunkNotTakeable",
     "EscalationCommands",
     "IReadTakeoverRepository",
-    "ITakeoverUnit",
     "IWriteTakeoverRepository",
     "LiveWorkerConflict",
     "OpenTakeover",
@@ -79,7 +78,6 @@ __all__ = [
     "TakeoverRecovery",
     "TakeoverService",
     "TakeoverState",
-    "TakeoverUnitMisuse",
     "TakeoverVerb",
     "admit_takeover",
     "bounded_takeover_env",
@@ -260,44 +258,12 @@ class IReadTakeoverRepository(Protocol):
         ...
 
 
-class TakeoverUnitMisuse(RuntimeError):
-    """A takeover unit was handed to a statement it was not minted for — another runner store's unit, or a unit whose
-    block has ended. A programming error: no caller catches it, and the statement writes nothing."""
-
-
-class ITakeoverUnit(Protocol):
-    """The opaque token of an open takeover-locked unit. A repository method that takes one runs on the unit's
-    transaction; the domain only passes it through, and the adapter alone knows what it carries."""
-
-
-class IWriteTakeoverRepository(IReadTakeoverRepository, Protocol):
+class IWriteTakeoverRepository(IReadTakeoverRepository, IWriteChunkHoldUnits, Protocol):
     """Read-write takeover store — held only by the domain."""
-
-    def locked_takeover(self) -> AbstractContextManager[ITakeoverUnit]:
-        """One write transaction whose first statement locks the bound runner's identity row: takeover opens on this
-        runner serialize on it. Commits when the block leaves cleanly; rolls back when it raises."""
-        ...
-
-    def binding_recovery_pending(self, chunk_id: str, *, unit: ITakeoverUnit) -> bool:
-        """Whether a recovery holds this chunk under the identity lock."""
-        ...
 
     def takeover_scope_current(self, scope: TakeoverOpenScope, *, unit: ITakeoverUnit) -> bool:
         """Revalidate the admitted lease and held bindings under the identity lock."""
         ...
-
-    def recovery_lease_ask_clear(self, lease: Lease, *, unit: ITakeoverUnit) -> bool:
-        """Revalidate the active lease and its unforwarded ask under the identity lock."""
-        ...
-
-    def lease_less_release_allowed(
-        self,
-        chunk_id: str,
-        *,
-        unit: ITakeoverUnit,
-        allow_escalation_and_requeue: bool = False,
-        ignore_pending_recovery: bool = False,
-    ) -> bool: ...
 
     def record_takeover(
         self,
@@ -465,6 +431,15 @@ def refuse_open_takeover(chunk_id: str, open_takeover: OpenTakeover | None) -> N
         raise ChunkNotTakeable(
             f"chunk {chunk_id} already has an open takeover — end it with `blizzard runner takeover {chunk_id} --end`"
         )
+
+
+def refuse_held_takeover(chunk_id: str, facts: ChunkHoldFacts) -> None:
+    """Raise :class:`ChunkNotTakeable` while the chunk's binding recovery or release is pending, or a shell cleanup of
+    it is unproven."""
+    if facts.recovery_pending:
+        raise ChunkNotTakeable(f"chunk {chunk_id} has a binding recovery pending")
+    if facts.shell_quarantined:
+        raise ChunkNotTakeable(f"chunk {chunk_id} is quarantined: a shell cleanup of it is unproven")
 
 
 def admit_takeover(scope: TakeoverOpenScope, *, force: bool) -> TakeoverAdmission:
@@ -676,8 +651,7 @@ class TakeoverService:
         # serialize here and the later one is refused.
         with self._takeover.locked_takeover() as unit:
             refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, unit=unit))
-            if self._takeover.binding_recovery_pending(chunk_id, unit=unit):
-                raise ChunkNotTakeable(f"chunk {chunk_id} has a binding recovery pending")
+            refuse_held_takeover(chunk_id, self._takeover.hold_facts(chunk_id, unit=unit))
             if not self._takeover.takeover_scope_current(scope, unit=unit):
                 raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
             seq = self._takeover.record_takeover(

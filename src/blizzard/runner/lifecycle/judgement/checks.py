@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.lifecycle.judgement.check_runner import DEFAULT_CHECK_TIMEOUT
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.node_steps.envelope import EnvelopeNode
 
 __all__ = ["CheckPlan", "ExecutedCheck", "IReadCheckRepository", "IWriteCheckRepository"]
@@ -26,13 +26,17 @@ class CheckPlan:
     timeout: int
 
     @classmethod
-    def of(cls, node: EnvelopeNode, workdir: str) -> CheckPlan:
-        """The plan for ``node`` at the worker's spawn cwd: ``checks_cwd`` joined
-        onto it when the node names one, and the node's ``checks_timeout`` or the default."""
+    def of(cls, node: EnvelopeNode, workdir: str, frozen_timeout: int | None = None) -> CheckPlan:
+        """Run checks under the spawn cwd with the bound frozen at mint.
+
+        Unstamped leases use the node's limit or the built-in fallback.
+        """
         return cls(
             commands=tuple(node.checks),
             cwd=posixpath.join(workdir, node.checks_cwd) if node.checks_cwd else workdir,
-            timeout=node.checks_timeout or DEFAULT_CHECK_TIMEOUT,
+            timeout=frozen_timeout
+            if frozen_timeout is not None
+            else node.checks_timeout or RunnerNodeDefaults.checks_timeout_seconds,
         )
 
 

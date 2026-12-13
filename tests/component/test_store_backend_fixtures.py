@@ -10,6 +10,7 @@ from typing import cast
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
@@ -89,6 +90,20 @@ def test_migrated_hub_builds_one_store_per_case(migrated_hub: MigratedHub) -> No
 
     with pytest.raises(RuntimeError, match="one store per case"):
         migrated_hub(_HUB_PARENT)
+
+
+def test_hub_foreign_keys_reject_a_missing_tenant(migrated_hub: MigratedHub) -> None:
+    _, engine = migrated_hub("head")
+    if engine.dialect.name == "sqlite":
+        with engine.begin() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys = ON")
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO runner_registrations (runner_id, name, added_at, tenant_id)"
+                " VALUES ('rn_invalid', 'invalid', '2026-01-01', 'tenant_missing')"
+            )
+        )
 
 
 @pytest.mark.parametrize("revision", ["head", _RUNNER_PARENT])

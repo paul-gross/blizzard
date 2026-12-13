@@ -1,21 +1,19 @@
 """Old owners survive the revision in both directions; never discard a command on downgrade."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from tests.support.migrations.project_columns_migration import insert, query
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 _PARENT = "20261212_0900_merge_history_credentials"
 _REVISION = "20261212_1000"
 
 
-def test_upgrade_existing_owners_and_downgrade_only_when_empty(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_upgrade_existing_owners_and_downgrade_only_when_empty(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     tenant = "ten_checks"
     insert(engine, "tenants", [{"tenant_id": tenant, "name": "checks"}])
@@ -46,4 +44,3 @@ def test_upgrade_existing_owners_and_downgrade_only_when_empty(tmp_path: Path) -
     assert schema_snapshot(engine, exemptions={}, name_exemptions={}) == before
     for table in owners:
         assert query(engine, f"SELECT revision FROM {table} WHERE tenant_id = :t", t=tenant) == [(7,)]
-    engine.dispose()

@@ -27,6 +27,12 @@ from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
+from blizzard.runner.lifecycle.recovery_admission import (
+    incomplete_release_allowed,
+    recovery_admissible,
+    release_completion_allowed,
+    throttled_release_allowed,
+)
 from blizzard.runner.lifecycle.recovery_decisions import (
     mismatch_held,
     old_tenure_ended,
@@ -252,9 +258,9 @@ class BindingRecoverySweep:
             attempt_id=Id.mint(_ATTEMPT_ID_PREFIX, ctx.clock).value,
         )
         with ctx.stores.takeover.locked_takeover() as unit:
-            if not ctx.stores.takeover.lease_less_release_allowed(
-                chunk_id, unit=unit, allow_escalation_and_requeue=kind == "incomplete-binding"
-            ):
+            facts = ctx.stores.takeover.hold_facts(chunk_id, unit=unit)
+            allowed = incomplete_release_allowed if kind == "incomplete-binding" else throttled_release_allowed
+            if not allowed(facts):
                 return True
             current = ctx.stores.environments.identified_held_bindings(chunk_id, unit=unit)
             if tuple(row.binding_id for row in current) != item.binding_ids:
@@ -374,9 +380,7 @@ class BindingRecoverySweep:
                 return
             if mismatch_handoff:
                 with ctx.stores.takeover.locked_takeover() as unit:
-                    if not ctx.stores.takeover.lease_less_release_allowed(
-                        item.chunk_id, unit=unit, ignore_pending_recovery=True
-                    ) or not {
+                    if not release_completion_allowed(ctx.stores.takeover.hold_facts(item.chunk_id, unit=unit)) or not {
                         row.binding_id
                         for row in ctx.stores.environments.identified_held_bindings(item.chunk_id, unit=unit)
                     }.issubset(item.binding_ids):
@@ -435,11 +439,7 @@ class BindingRecoverySweep:
     def _admit(self, item: BindingRecovery, observed: Lease) -> bool:
         ctx = self.ctx
         with ctx.stores.takeover.locked_takeover() as unit:
-            if (
-                ctx.stores.takeover.open_takeover_for_chunk(item.chunk_id, unit=unit) is not None
-                or ctx.stores.takeover.binding_recovery_pending(item.chunk_id, unit=unit)
-                or not ctx.stores.takeover.recovery_lease_ask_clear(observed, unit=unit)
-            ):
+            if not recovery_admissible(ctx.stores.takeover.hold_facts(item.chunk_id, unit=unit), observed):
                 return False
             identified = ctx.stores.environments.identified_held_bindings(item.chunk_id, unit=unit)
             if tuple(row.binding_id for row in identified) != item.binding_ids or not self._dormant(observed):

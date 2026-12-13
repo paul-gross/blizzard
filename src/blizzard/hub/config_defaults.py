@@ -19,7 +19,21 @@ AUTH_MODE_OAUTH = "oauth"
 DEFAULT_ANNOTATION_INTERVAL_SECONDS = 120
 #: A hub action pass's bound, in seconds.
 DEFAULT_ACTION_PASS_SECONDS = 300
+#: Idle interval between delivery driver ticks, in seconds.
+DEFAULT_DELIVERY_INTERVAL_SECONDS = 2.0
 #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
 DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS = 300
+#: How long a hub sign-in session stays valid with no activity, in seconds — a generous working-day window.
+DEFAULT_SESSION_IDLE_SECONDS = 86400
+#: The cap on a hub sign-in session's lifetime regardless of activity, in seconds — thirty days.
+DEFAULT_SESSION_MAX_AGE_SECONDS = 2592000
+#: The ``[node_defaults]`` a hub node falls back to where its graph authored no value: its kick-back cap, its
+#: pending-poll interval and timeout in seconds, how many cut-off turns in a row escalate a visit, and the least
+#: interval, in seconds, a parked visit is polled at.
+DEFAULT_NODE_BOUNCE_CAP = 5
+DEFAULT_NODE_POLL_INTERVAL_SECONDS = 30
+DEFAULT_NODE_POLL_TIMEOUT_SECONDS = 10800
+DEFAULT_NODE_STUCK_TURNS = 3
+DEFAULT_NODE_PARK_FLOOR_SECONDS = 120
 DEFAULT_FOLLOW_LATEST = False
 DEFAULT_CLOSE_FORGE_WRITES_ENABLED = True

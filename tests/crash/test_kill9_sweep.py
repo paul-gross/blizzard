@@ -126,6 +126,7 @@ from tests.support.scaffolding import (
     read_daemon_log,
     seed_drainable_history,
 )
+from tests.support.takeover_unit import record_ask_in_unit
 
 pytestmark = pytest.mark.crash_sweep
 
@@ -976,7 +977,8 @@ def test_kill9_at_attach_crash_point(crash_env: CrashEnv, tmp_path: Path, refuse
         )
     )
     store.record_lease_token("lease_attach", TokenHash(_ATTACH_TOKEN).hex, _ATTACH_NOW)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_attach",
         chunk_id="ch_attach",
         question_id="q_park",
@@ -1108,7 +1110,8 @@ def test_kill9_at_declare_commit_crash_point(crash_env: CrashEnv, tmp_path: Path
         bound_at=_DECLARE_COMMIT_NOW,
         workspace_id=TEST_WORKSPACE_ID,
     )
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_declare_commit",
         chunk_id="ch_declare_commit",
         question_id="q_park",

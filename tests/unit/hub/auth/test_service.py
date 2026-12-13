@@ -8,7 +8,7 @@ work; the real SQLAlchemy adapters are exercised at component tier
 
 from __future__ import annotations
 
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
@@ -34,6 +34,7 @@ from blizzard.hub.auth.models import (
 )
 from blizzard.hub.auth.permissions import permissions_for
 from blizzard.hub.auth.service import PROVIDER_LOGIN_STATE_KIND, AuthService
+from blizzard.hub.config import AuthConfig
 from blizzard.hub.domain.kernel.locks import HubLock
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantId
@@ -267,13 +268,15 @@ def _identities(service: AuthService) -> _Identity:
 
 
 class _SessionPolicy(TypedDict, total=False):
-    idle_ttl: timedelta
-    absolute_max_age: timedelta
     touch_granularity: timedelta
 
 
 def _service(
-    clock: FixedClock, **kwargs: Unpack[_SessionPolicy]
+    clock: FixedClock,
+    *,
+    idle_ttl: timedelta | Callable[[], timedelta] = AuthConfig().session_idle,
+    absolute_max_age: timedelta | Callable[[], timedelta] = AuthConfig().session_max_age,
+    **kwargs: Unpack[_SessionPolicy],
 ) -> tuple[
     AuthService,
     _FakeUserRepository,
@@ -312,6 +315,8 @@ def _service(
         hub_admins=identity.hub_admins,
         transactions=_FakeTransactions(writes),
         invitations=_no_invitations,
+        idle_ttl=idle_ttl if callable(idle_ttl) else lambda: idle_ttl,
+        absolute_max_age=absolute_max_age if callable(absolute_max_age) else lambda: absolute_max_age,
         **kwargs,
     )
     _IDENTITIES[id(service)] = identity
@@ -464,6 +469,42 @@ def test_touch_session_returns_none_once_idle_expired() -> None:
 
     clock.advance(timedelta(hours=2))
     assert service.touch_session(session, tenant=_TENANT) is None
+
+
+def test_touch_session_reads_the_session_lengths_live() -> None:
+    """A shortened idle or max-age setting refuses a session slid under the longer one, with no rebuild."""
+    clock = FixedClock(_T0)
+    lengths = {"idle": timedelta(hours=24), "max": timedelta(days=30)}
+    service, users, sessions, _ident, _, _ = _service(
+        clock, idle_ttl=lambda: lengths["idle"], absolute_max_age=lambda: lengths["max"]
+    )
+    user = _user()
+    users.create(user)
+    _, minted = service.mint_session(user)
+    clock.advance(timedelta(hours=2))
+    assert service.touch_session(minted, tenant=_TENANT) is not None
+    slid = sessions.by_hash[minted.id_hash]
+
+    lengths["max"] = timedelta(hours=1)
+    assert service.touch_session(slid, tenant=_TENANT) is None
+
+    lengths["idle"], lengths["max"] = timedelta(hours=1), timedelta(days=30)
+    clock.advance(timedelta(minutes=59))
+    assert service.touch_session(slid, tenant=_TENANT) is not None
+    clock.advance(timedelta(minutes=1))
+    assert service.touch_session(slid, tenant=_TENANT) is None
+
+
+def test_an_idle_window_under_the_touch_granularity_keeps_an_active_session_alive() -> None:
+    clock = FixedClock(_T0)
+    service, users, sessions, _ident, _, _ = _service(clock, idle_ttl=timedelta(minutes=2))
+    user = _user()
+    users.create(user)
+    _, minted = service.mint_session(user)
+
+    for _ in range(10):
+        clock.advance(timedelta(seconds=30))
+        assert service.touch_session(sessions.by_hash[minted.id_hash], tenant=_TENANT) is not None
 
 
 def test_touch_session_returns_none_past_absolute_max_age_even_if_recently_touched() -> None:

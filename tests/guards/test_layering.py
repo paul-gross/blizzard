@@ -273,9 +273,8 @@ _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
     "blizzard.foundation.secrets.rotation": (
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),
-    "blizzard.foundation.store.units": "only the hub reaches it until the runner's units adopt the shared kernel",
-    "blizzard.foundation.store.unit_errors": (
-        "only the hub reaches it until the runner's units adopt the shared kernel"
+    "blizzard.foundation.store.write_transaction": (
+        "the write twin of read_transaction; only the runner reaches it until the hub's unit of work opens through it"
     ),
 }
 
@@ -3651,7 +3650,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "usage",
         }
     ),
-    "operator": frozenset({"hub", "leases", "lifecycle"}),
+    "operator": frozenset({"hub", "leases"}),
     "tracing": frozenset({"harness", "hub", "leases", "route_paths", "transcripts"}),
     "selftest": frozenset({"environments", "harness", "lifecycle", "node_steps", "process"}),
     "status": frozenset({"environments", "harness", "hub", "leases", "lifecycle", "throttle"}),

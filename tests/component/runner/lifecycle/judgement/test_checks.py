@@ -6,6 +6,7 @@ judgement, in the declared cwd, and each result is recorded as a durable fact in
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,9 +15,10 @@ from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.hub.client import QueueEntry
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import DEFAULT_CHECK_TIMEOUT, CheckOutcome
-from blizzard.runner.loop.steps import Advance, Pull
+from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
+from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FakeCheckRunner,
@@ -25,6 +27,7 @@ from tests.support.runner_fakes import (
     FakeProbe,
     FakeProvider,
     SqlAlchemyRunnerStore,
+    claimed_outcome,
     make_context,
     make_envelope,
     make_store,
@@ -97,7 +100,7 @@ def test_advance_runs_checks_records_facts_and_injects_them_into_the_submission(
 
     # Both checks ran, in the env workdir root (no checks_cwd), under the default timeout.
     assert [c[0] for c in check_runner.calls] == ["mise run lint", "mise run test"]
-    assert all(c[1] == "/ws/e1" and c[2] == DEFAULT_CHECK_TIMEOUT for c in check_runner.calls)
+    assert all(c[1] == "/ws/e1" and c[2] == 600 for c in check_runner.calls)
 
     # Durable facts survive to be read back (AC #2).
     assert store.checks_ran("lease_b", 1) is True
@@ -318,3 +321,38 @@ def test_advance_accepts_a_requires_checks_pass_when_checks_are_green(tmp_path: 
 
     assert len(hub.completions) == 1
     assert hub.completions[0][1].choice == "pass"
+
+
+def test_only_the_next_lease_takes_changed_node_defaults(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    hub = FakeHub()
+    checks = FakeCheckRunner()
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=FakeProvider({"e1": "/ws/e1", "e2": "/ws/e2"}),
+        harness=FakeHarness(
+            handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100), verdict="pass"
+        ),
+        probe=FakeProbe(),
+        check_runner=checks,
+    )
+    for chunk, retries, timeout in [("ch_1", 4, 42), ("ch_2", 0, 17)]:
+        ctx = replace(
+            ctx,
+            config=replace(ctx.config, agents=2, default_retries_max=retries, default_checks_timeout_seconds=timeout),
+        )
+        envelope = make_envelope(
+            chunk, "build", node_id="nd_build", choices=_CHOICES, retries_max=None, checks=["lint"]
+        )
+        hub.envelopes[chunk] = envelope
+        hub.queue = [QueueEntry(chunk_id=chunk, graph_id="gr_1", position=0)]
+        hub.claim_outcome = claimed_outcome(chunk, envelope)
+        Fill(ctx).run()
+
+    first = store.active_lease_for_chunk("ch_1")
+    second = store.active_lease_for_chunk("ch_2")
+    assert first is not None and (first.retries_max, first.checks_timeout_seconds) == (4, 42)
+    assert second is not None and (second.retries_max, second.checks_timeout_seconds) == (0, 17)
+    Advance(ctx).run()
+    assert sorted(checks.calls) == [("lint", "/ws/e1", 42), ("lint", "/ws/e2", 17)]

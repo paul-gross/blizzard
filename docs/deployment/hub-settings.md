@@ -67,6 +67,51 @@ for it. Quote dates and times as strings: TOML date/time values are not configur
 values TOML can represent; use `--json` for values such as null. The CLI reads the current revision before a set or
 unset. Runner credentials cannot use these routes.
 
+## `auth.session_idle_seconds`
+
+Default: 86400 seconds (24 hours). A sign-in session is refused once it has gone this long without a request; each
+request slides it forward. The value is read live, so lowering it also refuses sessions already idle past the new
+window.
+
+## `auth.session_max_age_seconds`
+
+Default: 2592000 seconds (30 days). A sign-in session is refused this long after it was minted, however active it is. A
+new sign-in cookie carries the same value as its `Max-Age`. The value is read live, so lowering it also refuses sessions
+already older than the new cap; raising it lengthens existing sessions only up to their cookie's lifetime.
+
+## Node defaults
+
+The `node_defaults` keys are what a hub node falls back to where its graph authored no value of its own. A node's own
+[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval) or
+[`poll_timeout`](./graph-node-keys.md#poll_timeout) still wins. Each is read on every pass, so an edit reaches chunks on
+graphs minted before it on their next turn.
+
+## `node_defaults.bounce_cap`
+
+Default: 5 bounces. How many kick-backs a visit to a hub node may take before its chunk escalates `bounce-cap`. A larger
+cap permits more kick-backs; a smaller one escalates sooner.
+
+## `node_defaults.poll_interval_seconds`
+
+Default: 30 seconds. How often a pending hub node is polled. A longer interval polls the forge less often; a shorter one
+notices a change sooner.
+
+## `node_defaults.poll_timeout_seconds`
+
+Default: 10800 seconds (3 hours). How long a hub node stays pending before delivery takes its final pass and gives up. A
+longer timeout permits a longer wait for checks or a merge.
+
+## `node_defaults.stuck_after`
+
+Default: 3 turns. How many turns in a row cut off at the pass deadline or build bound escalate a visit
+`hub-action-stuck` on its next. An interrupted turn neither counts nor resets the run. The escalation names the
+threshold in force.
+
+## `node_defaults.park_poll_floor_seconds`
+
+Default: 120 seconds. The least interval a visit parked awaiting a merge is polled at, whatever its node's interval. A
+higher floor spends less of the forge budget on parked changes; a lower one lands them sooner once merged.
+
 ## `route_token_mode`
 
 Default: `"warn"` (mode). `warn` logs a failed claim token or runner identity check and lets the submission proceed.
@@ -191,3 +236,9 @@ Lower it to allow writes with less space remaining.
 
 Default: 604800 seconds (seven days) per backfill. Raise it to allow wider backfills or lower it to require shorter
 windows.
+
+## `delivery_tick_seconds`
+
+Default: 2.0 seconds. This positive number sets the delivery driver’s idle interval. A shorter interval checks for work
+sooner at greater resource cost; a longer one reduces idle work but can delay delivery. A change applies at the next
+wait, not to a wait already underway. Wakes can shorten the wait, subject to the one-second wake floor.

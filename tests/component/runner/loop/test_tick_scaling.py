@@ -46,6 +46,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
 _SIZES = (1, 2, 4)
@@ -194,7 +195,8 @@ def test_the_pause_parked_arm_is_flat_in_leases(tmp_path: Path) -> None:
 def _seed_ask_parked(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) -> None:
     _seed_lease(store, i)
     question_id = f"qn_{i}"
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id=f"lease_{i}",
         chunk_id=f"ch_{i}",
         question_id=question_id,
@@ -242,12 +244,13 @@ def _seed_adopt_candidate(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) ->
 def test_the_adopt_arm_holds_its_slope_in_held_chunks(tmp_path: Path) -> None:
     # Per adopted chunk: the adopt and its spawn, then the same tick's ADVANCE and execution observation of the
     # new lease, whose pid the probe does not hold, so ADVANCE takes it as exited and launches its elicitation.
-    # The missing route token is also rekeyed and stored for each adoption.
+    # The missing route token is also rekeyed and stored for each adoption. Each of those write units also opens with
+    # its own ``BEGIN IMMEDIATE``, and the lease token's first insert runs under its own savepoint.
     runs = [_run(tmp_path / f"n{n}", n, _seed_adopt_candidate) for n in _SIZES]
     counts = [run.measure(warm_up=False) for run in runs]
     for n, run in zip(_SIZES, runs, strict=True):
         assert run.ctx.stores.lease_record.active_lease_chunk_ids() == {f"ch_{i}" for i in range(n)}
-    _assert_slope(counts, 63)
+    _assert_slope(counts, 75)
 
 
 # --- held in adopt: the node entry is not FILL's ---------------------------------------------

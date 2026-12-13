@@ -21,3 +21,7 @@ class HubSettingsReader:
             if self._cached is None or self._cached.revision != revision:
                 self._cached = self._store.snapshot()
             return self._cached
+
+    def isolated(self) -> HubSettingsReader:
+        """A reader of the same store with its own cache and lock."""
+        return HubSettingsReader(self._store)

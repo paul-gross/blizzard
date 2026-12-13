@@ -26,8 +26,9 @@ def test_only_a_same_repo_hotfix_pull_request_into_master_runs_the_gate_and_tier
         assert _WORKFLOW["jobs"][name]["with"]["lint_only"] == _HOTFIX_LANE
 
 
-def test_the_store_baseline_and_rehearsal_never_take_the_hotfix_lane() -> None:
-    for name in ("store-baseline", "store-baseline-result", "cut-wheel", "rehearsal", "rehearsal-result"):
+def test_the_conditional_proofs_never_take_the_hotfix_lane() -> None:
+    proofs = ("store-baseline", "migrations-changed", "migration-backends", "store-baseline-result")
+    for name in (*proofs, "cut-wheel", "rehearsal", "rehearsal-result"):
         assert "lint_only" not in str(_WORKFLOW["jobs"][name])
 
 
@@ -81,14 +82,51 @@ def test_the_revision_check_diffs_both_versions_directories_between_base_and_hea
     assert job["outputs"] == {"changed": "${{ steps.diff.outputs.changed }}"}
 
 
-def test_the_store_baseline_is_required_through_an_always_running_result_job() -> None:
+def test_the_migration_check_runs_the_paths_script_between_base_and_head() -> None:
+    job = _WORKFLOW["jobs"]["migrations-changed"]
+    checkout = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    diff = next(s for s in job["steps"] if s.get("id") == "diff")
+    assert diff["env"] == {
+        "BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+        "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+    }
+    # A command substitution inside `echo` would swallow the script's failure.
+    assert diff["run"].splitlines() == [
+        'changed="$(./scripts/migration-paths-changed.sh "$BASE_SHA" "$HEAD_SHA")"',
+        'echo "changed=$changed" >> "$GITHUB_OUTPUT"',
+    ]
+    assert job["outputs"] == {"changed": "${{ steps.diff.outputs.changed }}"}
+
+
+def test_the_migration_tests_run_only_on_a_relevant_path() -> None:
+    job = _WORKFLOW["jobs"]["migration-backends"]
+    assert job["uses"] == "./.github/workflows/migration-backends.yml"
+    assert job["needs"] == ["migrations-changed"]
+    assert job["if"] == "${{ needs.migrations-changed.outputs.changed == 'true' }}"
+    assert job["permissions"] == {"contents": "read"}
+
+
+def test_both_store_proofs_are_required_through_one_always_running_result_job() -> None:
     job = _WORKFLOW["jobs"]["store-baseline-result"]
     assert job["name"] == "store baseline (blizzard:store-baseline)"
-    assert job["needs"] == ["versions-changed", "store-baseline"]
+    assert job["needs"] == ["versions-changed", "store-baseline", "migrations-changed", "migration-backends"]
     assert job["if"] == "${{ !cancelled() }}"
-    run = job["steps"][0]["run"]
-    assert '[ "$RESULT" = success ] && exit 0' in run
-    assert '[ "$RESULT" = skipped ] && [ "$CHANGED" = false ] && exit 0' in run
+    checkout, verdict = job["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+    assert verdict["env"] == {
+        "BASELINE_DETECT": "${{ needs.versions-changed.result }}",
+        "BASELINE_CHANGED": "${{ needs.versions-changed.outputs.changed }}",
+        "BASELINE_RESULT": "${{ needs.store-baseline.result }}",
+        "MIGRATIONS_DETECT": "${{ needs.migrations-changed.result }}",
+        "MIGRATIONS_CHANGED": "${{ needs.migrations-changed.outputs.changed }}",
+        "MIGRATIONS_RESULT": "${{ needs.migration-backends.result }}",
+    }
+    run = verdict["run"]
+    assert run.startswith("./scripts/conditional-proof-result.sh")
+    assert '"$BASELINE_DETECT" "$BASELINE_CHANGED" "$BASELINE_RESULT"' in run
+    assert '"$MIGRATIONS_DETECT" "$MIGRATIONS_CHANGED" "$MIGRATIONS_RESULT"' in run
 
 
 def test_a_release_cut_is_detected_by_the_trailer_helper_the_line_provenance_check_shares() -> None:

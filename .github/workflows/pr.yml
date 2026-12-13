@@ -5,7 +5,8 @@
 # kill-9 crash sweep, the acceptance journey, the real-browser shell sweep, and the hub-image and
 # compose smokes (blizzard-context verification/blizzard.md: blizzard:service-test,
 # blizzard:crash-sweep, blizzard:journey, web:shell-sweep, blizzard:image-smoke,
-# blizzard:compose-smoke). A change to a store revision also runs the store baseline proof, and
+# blizzard:compose-smoke). A change to a store revision also runs the store baseline proof, a change
+# to a migration-relevant path also runs the migration tests on SQLite and PostgreSQL, and
 # a release cut (a commit carrying a `Release-Cut:` trailer) also runs the upgrade rehearsal
 # against a wheel built from the pull request's head. So a release needs no local test run: the
 # cut PR's own checks are the proof.
@@ -14,9 +15,10 @@
 # instead of only breaking master after merge. The tier jobs live in upper-tiers.yml, which owns
 # the sibling `blizzard-mock` checkout they need and the crash-sweep-profile rationale.
 #
-# The jobs a pull request skips by condition (the store baseline, the rehearsal) become required
-# through an always-running result job, which passes when the job was skipped by its condition and
-# fails on any other non-success. The names of every job here are the required status contexts on
+# The jobs a pull request skips by condition (the store baseline, the migration tests, the rehearsal)
+# become required through an always-running result job, which passes when the job was skipped by its
+# condition and fails on any other non-success; the store baseline's result job answers for the
+# migration tests too. The names of every job here are the required status contexts on
 # `master` (blizzard-context verification/blizzard/commands/packaging.md); `line provenance` runs
 # only on a release-line base, so it is not among them.
 #
@@ -24,8 +26,9 @@
 # lane: `gate` and `upper-tiers` get `lint_only`, so of their jobs the lint-class jobs and full Fleet acceptance run
 # (ruff + pyright + structural gate; spec drift + change notes + flag lifecycle + dprint including Fleet; the
 # process-reference lint; the restatement sweep) and the rest are skipped by condition, a skipped job passing its required
-# check. The store baseline and the rehearsal keep their own conditions, so a hotfix that changes a
-# store revision or cuts a release still runs its proof.
+# check. The store baseline, the migration tests and the rehearsal keep their own conditions, so a
+# hotfix that changes a store revision or a migration-relevant path, or cuts a release, still runs its
+# proof.
 name: pr
 
 on:
@@ -84,21 +87,55 @@ jobs:
       contents: read
     uses: ./.github/workflows/store-baseline.yml
 
+  # The migration tests need a Postgres service, so they run only on a path the script lists.
+  migrations-changed:
+    name: migration paths changed
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: a migration-relevant path differs from the base
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed="$(./scripts/migration-paths-changed.sh "$BASE_SHA" "$HEAD_SHA")"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  migration-backends:
+    needs: [migrations-changed]
+    if: ${{ needs.migrations-changed.outputs.changed == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/migration-backends.yml
+
+  # The one required check for both store proofs; its name is a required status context.
   store-baseline-result:
     name: store baseline (blizzard:store-baseline)
-    needs: [versions-changed, store-baseline]
+    needs: [versions-changed, store-baseline, migrations-changed, migration-backends]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - name: the proof passed, or no store revision changed
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: each proof passed, or nothing it covers changed
         env:
-          CHANGED: ${{ needs.versions-changed.outputs.changed }}
-          RESULT: ${{ needs.store-baseline.result }}
+          BASELINE_DETECT: ${{ needs.versions-changed.result }}
+          BASELINE_CHANGED: ${{ needs.versions-changed.outputs.changed }}
+          BASELINE_RESULT: ${{ needs.store-baseline.result }}
+          MIGRATIONS_DETECT: ${{ needs.migrations-changed.result }}
+          MIGRATIONS_CHANGED: ${{ needs.migrations-changed.outputs.changed }}
+          MIGRATIONS_RESULT: ${{ needs.migration-backends.result }}
         run: |
-          [ "$RESULT" = success ] && exit 0
-          [ "$RESULT" = skipped ] && [ "$CHANGED" = false ] && exit 0
-          echo "::error::the store baseline finished '$RESULT' (revisions changed: '$CHANGED')"
-          exit 1
+          ./scripts/conditional-proof-result.sh \
+            "the store baseline" "$BASELINE_DETECT" "$BASELINE_CHANGED" "$BASELINE_RESULT" \
+            "the migration tests" "$MIGRATIONS_DETECT" "$MIGRATIONS_CHANGED" "$MIGRATIONS_RESULT"
 
   # A release cut is the pull request that moves a release line's version: a commit carrying a
   # `Release-Cut:` trailer, read by the same helper line-provenance uses.

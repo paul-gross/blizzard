@@ -794,3 +794,34 @@ def test_a_host_with_no_runner_and_no_tools_table_has_an_empty_tool_profile(tmp_
     config = load_host_config(_write(tmp_path / "host", ""))
 
     assert config.host_view().worker_path_prepend == ()
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [("", (2, 600)), ("[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 32", (0, 32))],
+)
+def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expected: tuple[int, int]) -> None:
+    host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n' + body)))
+    reloaded = load_host_config(_write(tmp_path / "copy", host.to_toml()))
+    values = _built(reloaded, _TOKEN).config.settings_values()
+    assert (values["node_defaults.retries_max"], values["node_defaults.checks_timeout_seconds"]) == expected
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    [
+        "retries_max = -1",
+        "retries_max = true",
+        "retries_max = 2147483648",
+        "checks_timeout_seconds = 0",
+        "checks_timeout_seconds = 2.5",
+        "checks_timeout_seconds = 2147484",
+        "checks_timeout_seconds = 2592000",
+        "checks_timeout_seconds = 2147483648",
+    ],
+)
+def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:
+    host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n[runner.node_defaults]\n' + assignment)))
+    (halted,) = projected_holding(host, _TOKEN)
+    assert isinstance(halted, HaltedRunner)
+    assert any(assignment.split()[0] in error for error in halted.errors)

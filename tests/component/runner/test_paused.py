@@ -79,6 +79,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 
 class _BlipOnceHub(FakeHub):
@@ -370,7 +371,8 @@ def test_restart_resume_suppressed_then_advance_does_not_judge_or_spawn(tmp_path
 def test_answer_resume_suppressed_while_locally_paused(tmp_path: Path):
     store = _store(tmp_path)
     _seed_exited_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

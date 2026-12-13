@@ -9,7 +9,7 @@ are confined to the bound runner as it is built: no runner-scoped statement is b
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -19,23 +19,29 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.store.batching import id_batches
+from blizzard.runner.leases.chunk_hold import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.leases.lease_lock import ILeaseUnit, LeaseUnitMisuse
 from blizzard.runner.leases.model import Lease, WorkRefStamp
-from blizzard.runner.lifecycle.takeover import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.store.schema import (
     OUTBOX_LANE_OUTBOUND,
     OUTBOX_LANE_TRANSCRIPT,
+    binding_recoveries,
+    binding_recovery_completions,
+    binding_release_completions,
+    binding_release_intents,
     binding_releases,
     env_bindings,
     escalation_closures,
     fact_counters,
     lease_closures,
     lease_context,
+    lease_tokens,
     leases,
     outbound_buffer,
     outbox_counters,
     pause_park_resumes,
     pause_parks,
+    requeues,
     resume_clears,
     resume_intents,
     runner_identity,
@@ -76,7 +82,7 @@ def unit_conn(store: RunnerStoreConnections, unit: ILeaseUnit, lease_id: str | N
 class TakeoverUnit:
     """The concrete takeover-locked unit — the statements it joins run on :attr:`conn`, the transaction the runner's
     identity row was locked on, minted by :attr:`store`.
-    :class:`~blizzard.runner.lifecycle.takeover.ITakeoverUnit` is what the domain holds it as."""
+    :class:`~blizzard.runner.leases.chunk_hold.ITakeoverUnit` is what the domain holds it as."""
 
     conn: Connection
     store: RunnerStoreConnections
@@ -204,6 +210,36 @@ UNRESOLVED_ESCALATION = Unsuperseded(
 )
 
 
+# A mint consumes only an earlier mark, by append order — pinned by
+# tests/unit/runner/store/test_pin.py::test_a_same_instant_mint_consumes_its_requeue_mark.
+UNCONSUMED_REQUEUE = Unsuperseded(
+    leases.c.lease_id,
+    (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
+)
+
+
+def pending_recovery(store: RunnerStoreConnections) -> ColumnElement[bool]:
+    """A binding recovery stands until a completion of the same attempt, lease and route."""
+    return ~store.exists(
+        binding_recovery_completions,
+        binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
+        binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
+        binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
+        binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
+    )
+
+
+def pending_release(store: RunnerStoreConnections) -> ColumnElement[bool]:
+    """A binding release intent stands until a completion of the same attempt, route and epoch."""
+    return ~store.exists(
+        binding_release_completions,
+        binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
+        binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
+        binding_release_completions.c.route_id == binding_release_intents.c.route_id,
+        binding_release_completions.c.epoch == binding_release_intents.c.epoch,
+    )
+
+
 def lease_select(store: RunnerStoreConnections) -> Select[Any]:
     """The lease+context join every lease read selects from — shared with the transcripts
     ledger's backfill read, which also joins a lease — both sides confined to ``store``'s runner."""
@@ -222,6 +258,7 @@ def lease_select(store: RunnerStoreConnections) -> Select[Any]:
         lease_context.c.node_id,
         lease_context.c.node_name,
         lease_context.c.retries_max,
+        lease_context.c.checks_timeout_seconds,
         # The session stamps — selected on the shared join rather than a
         # second query, so every lease read carries them.
         lease_context.c.session_name,
@@ -257,6 +294,7 @@ def row_to_lease(r: Row[Any]) -> Lease:
         node_name=str(r.node_name),
         epoch=int(r.epoch),
         retries_max=int(r.retries_max),
+        checks_timeout_seconds=r.checks_timeout_seconds,
         created_at=r.created_at,
         session_name=r.session_name,
         resolved_model=r.resolved_model,
@@ -317,6 +355,42 @@ def insert_fact_row(store: RunnerStoreConnections, conn: Connection, table: Tabl
     seq = _advance_counter(store, conn, fact_counters)
     conn.execute(store.insert(table).values(seq=seq, **values))
     return seq
+
+
+def replace_keyed_row(
+    store: RunnerStoreConnections,
+    conn: Connection,
+    table: Table,
+    where: ColumnElement[bool],
+    key: Mapping[str, Any],
+    values: Mapping[str, Any],
+) -> None:
+    """Write ``values`` onto the bound runner's row of ``table`` that ``where`` selects on ``conn``, creating it with
+    ``key`` when absent. The update runs first; a miss inserts under a savepoint, and a writer that loses that insert
+    to a competing first write updates the winner's row, so the last writer's values stand on every dialect."""
+    update = store.update(table).where(where).values(**values)
+    if conn.execute(update).rowcount:
+        return
+    try:
+        with conn.begin_nested():
+            conn.execute(store.insert(table).values(**key, **values))
+    except IntegrityError:
+        conn.execute(update)
+
+
+def replace_lease_token(
+    store: RunnerStoreConnections, conn: Connection, lease_id: str, *, token_hash: str, minted_at: datetime
+) -> None:
+    """Mint ``lease_id``'s token on ``conn``, replacing any prior one — the one door every lease-token write passes
+    through, so a re-mint racing a first mint settles on the key (:func:`replace_keyed_row`)."""
+    replace_keyed_row(
+        store,
+        conn,
+        lease_tokens,
+        lease_tokens.c.lease_id == lease_id,
+        {"lease_id": lease_id},
+        {"token_hash": token_hash, "minted_at": minted_at},
+    )
 
 
 def _advance_counter(

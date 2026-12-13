@@ -11,10 +11,7 @@ from fastapi.responses import JSONResponse
 
 from blizzard.runner.api.chunk_scope import requeue_scope
 from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
-from blizzard.runner.leases.operator_requests import IReadRequeueRepository
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.operator.requeue import ChunkNotRequeueable, RequeueBlockedByOpenTakeover, RequeueService
 from blizzard.wire.requeue import RequeueResponse
 
@@ -27,7 +24,7 @@ router = APIRouter(prefix="/api", tags=["runner"])
     status_code=status.HTTP_202_ACCEPTED,
     responses={
         status.HTTP_409_CONFLICT: {
-            "description": "The chunk's takeover is still open, or it carries no open escalation.",
+            "description": "The chunk's takeover is still open, or it cannot be requeued now.",
             "content": RUNNER_PROBLEM_MEDIA,
         }
     },
@@ -36,18 +33,14 @@ router = APIRouter(prefix="/api", tags=["runner"])
 def requeue_chunk(
     chunk_id: str,
     service: FromDishka[RequeueService],
-    takeover: FromDishka[IReadTakeoverRepository],
     escalations: FromDishka[IReadEscalationRepository],
-    environments: FromDishka[IReadEnvironmentRepository],
-    requeue: FromDishka[IReadRequeueRepository],
 ) -> RequeueResponse | JSONResponse:
     """Clear a needs_human chunk's local hold.
 
-    ``409`` while the chunk's takeover is still open (end the interactive session first),
-    or while the chunk carries no open escalation (nothing needs_human to clear)."""
-    scope = requeue_scope(
-        chunk_id, takeover=takeover, escalations=escalations, environments=environments, requeue=requeue
-    )
+    ``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries
+    no open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery
+    or release is pending."""
+    scope = requeue_scope(chunk_id, escalations=escalations)
     try:
         service.requeue(scope)
     except RequeueBlockedByOpenTakeover as exc:

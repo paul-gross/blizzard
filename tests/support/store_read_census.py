@@ -357,7 +357,7 @@ from tests.support.scaffolding import (
     seed_work_item,
     stamp,
 )
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 from tests.support.trace_hub import FnWorkRefLabels
 
 _BASE = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
@@ -643,7 +643,9 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     stores.checks.record_checks_ran(lease_id=lease_2, epoch=2, at=_t(12))
     stores.checks.record_nudge_fired(lease_id=lease_2, epoch=2, at=_t(12))
-    stores.asks.record_ask(
+    record_ask_in_unit(
+        stores.asks,
+        holds=stores.takeover,
         lease_id=lease_2,
         chunk_id=chunk_1,
         question_id="qn_open1",
@@ -692,7 +694,9 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         spawned_at=_t(21),
     )
     stores.environments.record_binding(chunk_id=chunk_2, environment_id="env-2", workdir="/ws/env-2", bound_at=_t(21))
-    stores.asks.record_ask(
+    record_ask_in_unit(
+        stores.asks,
+        holds=stores.takeover,
         lease_id=lease_3,
         chunk_id=chunk_2,
         question_id="qn_parked1",
@@ -777,7 +781,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     stores.lease_record.record_closure(
         lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
     )
-    stores.requeue.record_requeue(chunk_id=chunk_5, at=_t(52))
+    record_requeue_in_unit(stores.requeue, holds=stores.takeover, chunk_id=chunk_5, at=_t(52))
 
     # --- chunk 6: an in-flight elicitation ----------------------------------------------
     lease_7 = "lease_6a"

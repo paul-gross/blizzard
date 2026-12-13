@@ -1,12 +1,12 @@
 """Adding the mode discriminator keeps pinned inline commands intact."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.migrations.store_backends import MigratedHub
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -14,8 +14,8 @@ _PARENT = "20261212_1000"
 _MODE = "20261212_1010"
 
 
-def test_old_row_and_definition_survive_both_directions(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_old_row_and_definition_survive_both_directions(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     with engine.begin() as conn:
         conn.execute(

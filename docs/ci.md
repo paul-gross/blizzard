@@ -156,12 +156,12 @@ A suite the evidence does not measure keeps its previous inventory and is report
 measurement no longer holds is reported stale and dropped. A sharded suite whose evidence lacks a shard's file (a failed
 shard uploads none) is reported incomplete and keeps its previous entries. Commit the regenerated file.
 
-**CI evidence.** The gate pytest shards, the service pytest shards, the service Playwright shards and the store baseline
-upload their timing file as a `timings-*` artifact on success only; a failed or cancelled job's timings are never kept.
-The service Playwright step's local command is `mise run playwright-shard -- <project flags> --shard=<index>/<count>`
-(`scripts/playwright-shard.sh`): it lists the suite, plans that shard's units by the inventory, and runs them with
-`--test-list`. A shard the plan leaves empty exits 0 without starting Playwright. Each shard still runs the
-setup/teardown dependency projects its units need.
+**CI evidence.** The gate pytest shards, the service pytest shards, the service Playwright shards, the store baseline
+and the migration proof's second pass upload their timing file as a `timings-*` artifact on success only; a failed or
+cancelled job's timings are never kept. The service Playwright step's local command is
+`mise run playwright-shard -- <project flags> --shard=<index>/<count>` (`scripts/playwright-shard.sh`): it lists the
+suite, plans that shard's units by the inventory, and runs them with `--test-list`. A shard the plan leaves empty exits
+0 without starting Playwright. Each shard still runs the setup/teardown dependency projects its units need.
 
 ### Measurement record
 
@@ -241,7 +241,8 @@ reproduces the unconditional pull-request tiers: `mise run gate-full` (`blizzard
 `service-test`, the full `crash-sweep`, `ui`, `journey`, `image-smoke`, `compose-smoke` and `web-shell-sweep` serially,
 since the smokes bind fixed ports. A red tier does not stop the later ones; it ends with a per-tier verdict and exits
 non-zero on any red. Run the conditional checks separately when applicable: `mise run store-baseline` for store
-revisions and `mise run rehearsal` for a release cut (both need `gh` and Postgres).
+revisions and `mise run rehearsal` for a release cut (both need `gh` and Postgres), and
+`mise run postgres-migration-fixtures` for a migration-relevant path (needs Postgres).
 
 Individual commands include `mise run service-test` (`BLIZZARD_SERVICE=1 uv run pytest -n auto tests/service/`) and
 `mise run crash-sweep-ci` for the bounded profile `push.yml` runs. The `ui`, `journey`, `image-smoke`, `compose-smoke`
@@ -375,8 +376,10 @@ that check, so no other `pr.yml` job is gated on the paths. `release.yml` calls 
 and skips it on a stable promotion `vX.Y.0`, whose tree is its last candidate's; `build` waits on it and runs past it
 when skipped. On a pull request the always-running `store-baseline-result` job
 (`store baseline
-(blizzard:store-baseline)`) is the required branch-protection check: it passes when the proof passed,
-or when no revision changed and the proof was skipped.
+(blizzard:store-baseline)`) is the required branch-protection check. It answers for this proof and for
+the migration tests (§Migration fixtures), judged by
+[`scripts/conditional-proof-result.sh`](../scripts/conditional-proof-result.sh): each passes when it passed, or when its
+detection job found nothing it covers and it was skipped.
 
 Locally the same tier is `mise run store-baseline`; set `BLIZZARD_STORE_BASELINE_PG_URL` to a Postgres server to run the
 Postgres legs, and give `gh` a token (`GH_TOKEN`, plus `GH_REPO` outside a GitHub checkout) to download the floor's
@@ -401,7 +404,11 @@ Locally, set `BLIZZARD_UOW_POSTGRES_URL` to a Postgres server whose user may cre
 The `migrated_hub` and `runner_host` fixtures
 ([`tests/support/migrations/store_backends.py`](../tests/support/migrations/store_backends.py)) give a migration case
 its own hub or runner store at a requested revision. `BLIZZARD_TEST_STORE_BACKEND` selects the backend. A test takes
-SQLite when it is unset, so the gate and every plain run stay on SQLite. No workflow runs the PostgreSQL modes.
+SQLite when it is unset, so the gate and every plain run stay on SQLite. Of the workflows, only
+`migration-backends.yml`, below, runs a PostgreSQL mode for these fixtures.
+
+The rule for which backends a new migration case runs on is `bzh:colocated-migration-tests` in blizzard-context's tier
+rules.
 
 Start a disposable server, and point the fixtures at it (`docker` takes the same arguments):
 
@@ -422,8 +429,29 @@ BLIZZARD_TEST_STORE_BACKEND=postgres uv run --extra postgres pytest tests/compon
 BLIZZARD_TEST_STORE_BACKEND=both uv run --extra postgres pytest tests/component/test_store_backend_fixtures.py
 ```
 
-`mise run postgres-migration-fixtures` (`blizzard:postgres-migration-fixtures`) runs, in `both` mode and with retired
-revisions included, every case that takes its store from the fixtures.
+Run the complete local proof with the server URL set:
+
+```bash
+mise run postgres-migration-fixtures
+```
+
+`blizzard:postgres-migration-fixtures` is
+[`scripts/postgres-migration-fixtures.sh`](../scripts/postgres-migration-fixtures.sh), which runs with both backends and
+retired revisions included. Its first pass (`census`) runs both shipped migration test trees with a census that
+reconciles each collected case and backend execution, and tallies the passed cases per store and backend; its second
+pass (`backends`) runs all fixture-marked cases, including those outside the trees, and fails on a skipped one. Both
+passes run even if the first fails; naming one as the script's argument runs it alone. The census requires the complete,
+unfiltered trees; a focused module run is not a substitute. Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to bound parallelism
+when needed. Each pass can outlast ten minutes against a server with default settings on a busy host; a throwaway server
+started with `-c fsync=off` after the image name is much faster.
+
+**In CI.** [`.github/workflows/migration-backends.yml`](../.github/workflows/migration-backends.yml) runs the same two
+passes, one to a step, against a `postgres:16` service, and writes the census tally to the job summary. It runs:
+
+- on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
+  lists, which the required `store baseline (blizzard:store-baseline)` check enforces (§The store baseline); any other
+  pull request starts no PostgreSQL service for it
+- daily and on demand (`workflow_dispatch`), which catches drift from the broad files that list leaves out
 
 Remove the server when done, which also discards any database an interrupted run left behind:
 
@@ -443,8 +471,10 @@ journey, the shell sweep and the two smokes, and on a release cut the upgrade re
 branch also runs `line-provenance`, which has [`scripts/check-line-provenance.sh`](../scripts/check-line-provenance.sh)
 fail any commit the pull request adds that is not a cherry-pick of a commit on `master`, a `Line-only:` commit, or a
 `Release-Cut:` commit. A push to a release branch runs nothing: `push.yml` is `master`'s alone. A pull request that
-changes a store's `versions/` directory also runs the store baseline proof. Two workflows run on a schedule and never on
-a pull request or a `master` push: `isolation-cross-check` weekly, and `postgres-uow-concurrency` daily.
+changes a store's `versions/` directory also runs the store baseline proof, and one that changes a migration-relevant
+path runs the migration tests on both backends (§Migration fixtures). Two workflows run on a schedule and never on a
+pull request or a `master` push: `isolation-cross-check` weekly, and `postgres-uow-concurrency` daily.
+`migration-backends` runs daily too.
 
 A pull request into `master` from a `hotfix/` branch of this repository — never a fork — is the operator's fast lane.
 `pr.yml` sets `gate.yml` and `upper-tiers.yml`'s `lint_only` input, so of their jobs only
@@ -453,8 +483,9 @@ A pull request into `master` from a `hotfix/` branch of this repository — neve
 spec drift job (`repo-checks`) includes full Fleet acceptance even on hotfix PRs. Every other gate and upper-tier job,
 including the crash sweep, is skipped by condition and still reports its check name, which passes its required check, so
 one required set on `master` merges both lanes. The `pr.yml` jobs outside those workflows keep their own conditions: a
-hotfix that changes a store revision still runs the store baseline, and one that cuts a release still runs the
-rehearsal. `push.yml` runs its gate and tiers on the landed commit either way.
+hotfix that changes a store revision still runs the store baseline, one that changes a migration-relevant path still
+runs the migration tests, and one that cuts a release still runs the rehearsal. `push.yml` runs its gate and tiers on
+the landed commit either way.
 
 [`.github/workflows/push.yml`](../.github/workflows/push.yml) (push to `master`) runs the gate, the service tier and the
 bounded crash sweep, and alongside them uploads a dev-build wheel versioned `X.(Y+1).0.dev<run>+g<9-char-sha>` from the

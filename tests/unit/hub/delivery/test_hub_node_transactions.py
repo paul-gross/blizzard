@@ -3,8 +3,10 @@
 from typing import cast
 from unittest.mock import MagicMock
 
+from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.delivery.hub_node import HubNodeRouter
 from blizzard.hub.domain.chunk.model import Chunk
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.graph.model import Node
 from tests.support.fake_transactions import FakeTransactions
 
@@ -28,6 +30,7 @@ def _router(
         work_sources=MagicMock(),
         movement=MagicMock(),
         decisions=MagicMock(),
+        node_defaults=LiveNodeDefaults(NodeDefaultsConfig().node_defaults),
         graphs=MagicMock(),
         facts=facts,
         shell=MagicMock(),

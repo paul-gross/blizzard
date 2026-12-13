@@ -106686,10 +106686,6 @@
         }
       }
     },
-    "web-shell-sweep": {
-      "fallback": 1,
-      "missing": "no timing evidence yet"
-    },
     "image-smoke": {
       "fallback": 89,
       "entries": {
@@ -106715,6 +106711,10 @@
           "weight": 55
         }
       }
+    },
+    "postgres-migration-fixtures": {
+      "fallback": 1,
+      "missing": "no timing evidence yet"
     },
     "postgres-uow-concurrency": {
       "fallback": 5,
@@ -107435,7 +107435,7 @@
           "seconds": 6.295,
           "weight": 5
         },
-        "harness-auth \u203a harness/checks/auth/clock-sessions.spec.ts \u203a sessions on a controlled stack with authentication on \u203a after an advance past IDLE_TTL, the superuser\u2019s api and a person\u2019s client each answer 200": {
+        "harness-auth \u203a harness/checks/auth/clock-sessions.spec.ts \u203a sessions on a controlled stack with authentication on \u203a after an advance past the session idle window, the superuser\u2019s api and a person\u2019s client each answer 200": {
           "seconds": 6.97,
           "weight": 8
         },
@@ -110443,6 +110443,10 @@
           "weight": 21
         }
       }
+    },
+    "web-shell-sweep": {
+      "fallback": 1,
+      "missing": "no timing evidence yet"
     },
     "web-story-render": {
       "fallback": 377,

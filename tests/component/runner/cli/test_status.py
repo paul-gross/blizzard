@@ -49,7 +49,7 @@ from tests.support.runner_cli_home import (
 )
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 from tests.support.worker_http import Bound, bind_local_only
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
@@ -98,7 +98,8 @@ def test_status_renders_the_full_view_with_the_hub_unreachable(tmp_path: Path) -
     )
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -812,7 +813,8 @@ def _seed_full_world(root: Path) -> None:
     )
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

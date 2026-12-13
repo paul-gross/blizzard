@@ -34,13 +34,13 @@ from blizzard.runner.store.internal.base import (
     insert_fact_row,
     insert_outbox_row,
     lease_select,
+    replace_lease_token,
     row_to_lease,
 )
 from blizzard.runner.store.schema import (
     binding_releases,
     lease_closures,
     lease_context,
-    lease_tokens,
     leases,
     outbound_buffer,
     shell_attempt_events,
@@ -409,11 +409,8 @@ class LeaseRecordStore:
                     .where(leases.c.lease_id == lease.lease_id)
                     .values(harness_id=mint.harness_id)
                 )
-            conn.execute(self._store.delete(lease_tokens).where(lease_tokens.c.lease_id == lease.lease_id))
-            conn.execute(
-                self._store.insert(lease_tokens).values(
-                    lease_id=lease.lease_id, token_hash=mint.token_hash, minted_at=lease.created_at
-                )
+            replace_lease_token(
+                self._store, conn, lease.lease_id, token_hash=mint.token_hash, minted_at=lease.created_at
             )
             seq = insert_outbox_row(
                 self._store,
@@ -448,6 +445,7 @@ class LeaseRecordStore:
                 node_id=lease.node_id,
                 node_name=lease.node_name,
                 retries_max=lease.retries_max,
+                checks_timeout_seconds=lease.checks_timeout_seconds,
                 session_name=lease.session_name,
                 resolved_model=lease.resolved_model,
                 resolved_effort=lease.resolved_effort,

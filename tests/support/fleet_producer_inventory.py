@@ -171,7 +171,7 @@ _MODELS = {
         ),
         (
             "blizzard.hub.api.fleet.hub_advance",
-            "HubAdvanceResponse(chunk_id=chunk_id, status=facts.status(), ran=False, detail=describe_standing(facts, node, standing, epoch=epoch, now=clock.now(), flow_name=_flow_namer(repository_records, standing.submission.flows if standing is not None else ())))",
+            "HubAdvanceResponse(chunk_id=chunk_id, status=facts.status(), ran=False, detail=describe_standing(facts, node, standing, epoch=epoch, now=clock.now(), flow_name=_flow_namer(repository_records, standing.submission.flows if standing is not None else ()), defaults=node_defaults.current()))",
         ),
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/release"): {

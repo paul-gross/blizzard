@@ -1,25 +1,27 @@
 """Existing held targets acquire the permissive history default."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = pytest.mark.component
+RUNNER_ID = "r"
 _PARENT = "20261207_1000_binding_release"
 _REVISION = "20261210_1000_binding_history"
 
 
-def test_existing_targets_default_and_migration_is_reversible(tmp_path: Path) -> None:
-    config = init_host(tmp_path)
+def test_existing_targets_default_and_migration_is_reversible(runner_host: RunnerHost) -> None:
+    config = runner_host(_PARENT)
     migration = runtime.migration_runner(config)
-    migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)
     with engine.begin() as conn:
+        conn.execute(
+            sa.text("INSERT INTO runner_identity (runner_id, runner_name, registered_at) VALUES (:id, :id, :at)"),
+            {"id": RUNNER_ID, "at": "2026-01-01"},
+        )
         conn.execute(
             sa.text(
                 "INSERT INTO env_bindings (id, chunk_id, environment_id, workdir, bound_at, runner_id) "
