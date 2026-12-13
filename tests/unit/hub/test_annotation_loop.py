@@ -374,10 +374,17 @@ class _FakeApp(FastAPI):
 
 
 @pytest.mark.parametrize(
-    "name", [SweepName.EVENT_DERIVATION, SweepName.CLOSE_DRAIN, SweepName.TENANT_TEARDOWN, SweepName.CADENCE]
+    ("name", "initial"),
+    [
+        (SweepName.EVENT_DERIVATION, 300),
+        (SweepName.CLOSE_DRAIN, 300),
+        (SweepName.TENANT_TEARDOWN, 300),
+        (SweepName.CADENCE, 300),
+        (SweepName.CADENCE, 10**400),
+    ],
 )
 @pytest.mark.usefixtures("no_early_second_pass")
-async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name: SweepName) -> None:
+async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name: SweepName, initial: int) -> None:
     def configured(seconds: int) -> HubConfig:
         (tmp_path / "blizzard-hub.toml").write_text(f"[sweeps.{name}]\ninterval_seconds = {seconds}\n")
         return load_hub_config(tmp_path)
@@ -389,20 +396,25 @@ async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name:
         return listeners.clear
 
     services = _FakeProcess(work_sources=_FakeWorkSources())
-    current = configured(300)
+    current = configured(initial)
     app = _FakeApp(services, current)
     resolve = services.process.resolver.get
+    read = asyncio.Event()
+
+    def resolved() -> HubConfig:
+        read.set()
+        return current
 
     def get(key: object) -> object:
         if key == (HubSettingsAuthoring | None):
             return SimpleNamespace(subscribe=subscribe)
         if key is HubConfigSource:
-            return SimpleNamespace(resolved=lambda: current)
+            return SimpleNamespace(resolved=resolved)
         return resolve(key)
 
     services.process.resolver.get = get
     sweep = next(s for s in Sweep.all(app) if s.config_name == name)
-    assert sweep.interval_seconds == 300
+    assert sweep.interval_seconds == initial
     counter = {
         SweepName.CLOSE_DRAIN: services.close_drain,
         SweepName.EVENT_DERIVATION: services.event_derivation,
@@ -414,6 +426,12 @@ async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name:
         async with asyncio.timeout(3):
             while counter.calls < 1:
                 await asyncio.sleep(0.01)
+            # Recompute the live wait from the integer itself, not the initial float jitter.
+            read.clear()
+            current = configured(initial + 1)
+            listeners[0](frozenset({f"sweeps.{name}.interval_seconds"}))
+            await read.wait()
+            assert counter.calls == 1
             current = configured(1)
             listeners[0](frozenset({f"sweeps.{name}.interval_seconds"}))
             while counter.calls < 2:

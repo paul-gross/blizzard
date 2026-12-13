@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import os
 import random
+import sys
 import time
 from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -188,6 +189,11 @@ from blizzard.wire.components import HUB_SCHEMA_COMPONENTS
 PLATFORM_TRACING_SHUTDOWN_SECONDS = 3.0
 
 
+def _timer_seconds(seconds: float) -> float:
+    """Saturate integer settings beyond the float clock's horizon before jitter or timeout arithmetic."""
+    return min(seconds, sys.float_info.max)
+
+
 @collaborator
 @dataclass(frozen=True)
 class Sweep:
@@ -239,7 +245,7 @@ class Sweep:
                 partial(roster.pass_every_tenant, name, tracer),
                 interval,
                 app.state.shutdown,
-                jitter_seconds=random.uniform(0, interval),
+                jitter_seconds=random.uniform(0, _timer_seconds(interval)),
                 live_interval=(
                     partial(_live_sweep_interval, name, source) if source is not None and interval_key else None
                 ),
@@ -259,7 +265,7 @@ class Sweep:
 
     async def _wait(self, timeout: float) -> None:
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(self.shutdown.wait(), timeout=timeout)
+            await asyncio.wait_for(self.shutdown.wait(), timeout=_timer_seconds(timeout))
 
     async def run(self) -> None:
         """Run a pass immediately, then after ``jitter_seconds`` (default: plain ``interval_seconds``),
@@ -300,7 +306,9 @@ class Sweep:
                 changed = asyncio.create_task(wake.wait())
                 try:
                     done, _ = await asyncio.wait(
-                        (shutdown, changed), timeout=max(self.interval_seconds, 1), return_when=asyncio.FIRST_COMPLETED
+                        (shutdown, changed),
+                        timeout=_timer_seconds(max(self.interval_seconds, 1)),
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
                     if changed in done:
                         wake.clear()
@@ -342,7 +350,7 @@ class Sweep:
                         if not isinstance(exc, HubStoreError):
                             log.exception("sweep settings read failed")
                         retry_read = True
-                remaining = delay - (self.timer() - wait_started)
+                remaining = _timer_seconds(delay) - (self.timer() - wait_started)
                 if remaining <= 0:
                     break
                 shutdown = asyncio.create_task(self.shutdown.wait())
