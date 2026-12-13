@@ -1,13 +1,13 @@
 """Old writers and rows cannot opt in implicitly, even across a migration retry."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from tests.support.scaffolding import default_tenant, migrate_to, seed_chunk, seed_graph, stamp
+from tests.support.migrations.store_backends import MigratedHub
+from tests.support.scaffolding import default_tenant, seed_chunk, seed_graph, stamp
 
 pytestmark = pytest.mark.component
 _PARENT = "20261212_1010"
@@ -46,13 +46,13 @@ def _seed_route(engine: sa.Engine) -> None:
         )
 
 
-def test_existing_registration_and_route_survive_upgrade_retry_and_downgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_existing_registration_and_route_survive_upgrade_retry_and_downgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _seed_route(engine)
     with engine.begin() as conn:
         # An interrupted upgrade already installed the first column.
-        conn.execute(sa.text("ALTER TABLE runner_registrations ADD COLUMN shell_checks BOOLEAN NOT NULL DEFAULT 0"))
+        conn.execute(sa.text("ALTER TABLE runner_registrations ADD COLUMN shell_checks BOOLEAN NOT NULL DEFAULT false"))
     for _ in range(2):
         runner.upgrade(_REVISION)
         with engine.connect() as conn:
@@ -66,8 +66,8 @@ def test_existing_registration_and_route_survive_upgrade_retry_and_downgrade(tmp
                 assert conn.execute(query).one() == ("r", "ws")
 
 
-def test_refused_downgrade_past_shell_mode_preserves_admission_on_upgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_refused_downgrade_past_shell_mode_preserves_admission_on_upgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     tenant = default_tenant(engine)
     _seed_route(engine)
     with engine.begin() as conn:
