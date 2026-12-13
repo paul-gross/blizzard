@@ -22,7 +22,6 @@ from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.hub.client import BindingDeclaration, RegistrationReply, UnenforceableGate
 from blizzard.runner.hub.identity import RunnerIdentityHolder
 from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopConfig, LoopContext
@@ -32,6 +31,7 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FakeHarness,
@@ -274,7 +274,7 @@ def test_a_reply_naming_another_runner_refuses_and_leaves_the_store_row(tmp_path
 
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-_LATER = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+_LATER = _NOW + HUNG_AFTER + timedelta(minutes=5)
 
 
 def _running_lease(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, *, pid: int, env: str) -> None:

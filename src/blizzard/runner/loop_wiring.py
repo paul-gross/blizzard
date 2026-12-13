@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
-from datetime import tzinfo
+from datetime import timedelta, tzinfo
 from functools import cache, partial
 from typing import Protocol, TypeVar
 
@@ -234,6 +234,8 @@ class LoopContextFactory:
             worker_stdout_dir=str(worker_stdout_dir),
             worker_stdout_retention_days=config.worker_stdout_retention_days,
             shutdown_drain_seconds=config.shutdown_drain_seconds,
+            hung_after_seconds=config.hung_after_seconds,
+            no_progress_after_seconds=config.no_progress_after_seconds,
             elicitation_output_dir=str(elicitation_output_dir),
             chunk_cap_usd=config.chunk_cap_usd,
             runner_ceiling_usd=config.runner_ceiling_usd,
@@ -534,6 +536,8 @@ class ResumeMarking:
     harnesses: IHarnessRegistry
     #: The drain's budget, read as a shutdown starts its drain.
     drain_seconds: Callable[[], float] = field(kw_only=True)
+    #: The hung cutoff, read as a startup judges which sessions a crash orphaned.
+    hung_after: Callable[[], timedelta] = field(kw_only=True)
     #: The drain's injected wait (``bzh:injected-clock``) — a test steps `clock` from here.
     sleep: Callable[[float], None] = time.sleep
     invocation_harnesses: HarnessSets | None = None
@@ -566,7 +570,7 @@ class ResumeMarking:
         """Mark the sessions a crash orphaned, before the loop starts — the ungraceful
         counterpart, needing a process probe as well as the store."""
         return ResumeIntents(self.stores).mark_crashed(
-            process=self.process, liveness=self.daemon_liveness, now=self.clock.now()
+            process=self.process, liveness=self.daemon_liveness, now=self.clock.now(), stale_after=self.hung_after()
         )
 
     def reconcile_sessions(self) -> int:
@@ -617,6 +621,7 @@ def resume_marking(
         process,
         harness_sets.current.registry,
         drain_seconds=host_settings.live(lambda config: config.shutdown_drain_seconds),
+        hung_after=host_settings.live(lambda config: config.workers.hung_after),
         invocation_harnesses=harness_sets,
     )
 

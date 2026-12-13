@@ -64,6 +64,7 @@ from blizzard.runner.config import (
     SubscriptionDeclaration,
     Throttle,
     Transcripts,
+    Workers,
     WorkerStdout,
     effective_autonomy_source,
     expanded_path_prepend,
@@ -144,6 +145,7 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
     "tracing": _LegacyKey(_Placement.HOST),
     "transcripts": _LegacyKey(_Placement.HOST),
     "worker_stdout": _LegacyKey(_Placement.HOST),
+    "workers": _LegacyKey(_Placement.HOST),
     "host_token": _LegacyKey(_Placement.HOST),
     "hub_tokens": _LegacyKey(
         _Placement.HOST, retired="a runner's hub token sealed in the host store, set with `blizzard runner token set`"
@@ -306,6 +308,7 @@ class HostConfig:
     strict: bool = False
     transcripts: Transcripts = field(default_factory=lambda: Transcripts.of(None))
     worker_stdout: WorkerStdout = field(default_factory=lambda: WorkerStdout.of(None))
+    workers: Workers = field(default_factory=lambda: Workers.of(None))
     #: Authored scratch root, or None for the host-local default.
     worker_scratch_root: str | None = None
     #: The authored ``[tools]`` table, kept so a rewritten file carries it.
@@ -339,6 +342,8 @@ class HostConfig:
             "transcripts.chunk_max_bytes": self.transcripts.chunk_max_bytes,
             "worker_stdout.retention_days": self.worker_stdout.retention_days,
             "auth.session_seconds": self.auth.session_seconds,
+            "workers.hung_after_seconds": self.workers.hung_after_seconds,
+            "workers.no_progress_after_seconds": self.workers.no_progress_after_seconds,
             "tracing.sweep_seconds": tracing.sweep_seconds,
             "tracing.settle_seconds": tracing.settle_seconds,
             "tracing.batch_limit": tracing.batch_limit,
@@ -591,6 +596,8 @@ class HostConfig:
             auth_session_seconds=self.auth.session_seconds,
             trusted_proxies=self.trusted_proxies,
             worker_stdout_retention_days=self.worker_stdout.retention_days,
+            hung_after_seconds=self.workers.hung_after_seconds,
+            no_progress_after_seconds=self.workers.no_progress_after_seconds,
             worker_scratch_root=self.resolved_worker_scratch_root,
             tracing=self.tracing,
             flags=self.flags,
@@ -829,6 +836,9 @@ class HostConfig:
         if self.worker_stdout.table.body:
             lines.append("\n[worker_stdout]\n")
             lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.worker_stdout.table.body.items())
+        if self.workers.table.body:
+            lines.append("\n[workers]\n")
+            lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.workers.table.body.items())
         if self.worker_scratch_root is not None:
             lines.append(f"\n[worker_scratch]\nroot = {_toml_scalar(self.worker_scratch_root)}\n")
         if self.tools.body:
@@ -959,6 +969,8 @@ def parse(
     errors.attempt("[worker_stdout]", lambda: worker_stdout.retention_days, 0)
     auth = Auth.of(document.table("auth"))
     errors.attempt("[auth]", lambda: auth.session_seconds, 0)
+    workers = Workers.of(document.table("workers"))
+    errors.attempt("[workers]", lambda: (workers.hung_after_seconds, workers.no_progress_after_seconds), None)
     scratch_table = document.get("worker_scratch")
     if scratch_table is not None and not isinstance(scratch_table, dict):
         errors.add("[worker_scratch] must be a table")
@@ -1052,6 +1064,7 @@ def parse(
         strict=strict,
         transcripts=transcripts,
         worker_stdout=worker_stdout,
+        workers=workers,
         worker_scratch_root=scratch_root,
         tools=tools,
         tool_path_prepend=tool_path_prepend,

@@ -56,7 +56,6 @@ from blizzard.runner.hub.client import (
     RouteClaimOutcome,
     SubscriptionDeclaration,
 )
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.claim import InterruptedClaims
@@ -78,6 +77,7 @@ from blizzard.runner.store.schema import lease_closures, lease_spawns
 from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -2996,7 +2996,7 @@ def test_reap_stalled_but_alive_worker(tmp_path: Path):
     store = _store(tmp_path)
     _seed_running_lease(store)  # created_at = _NOW, pid 100 alive
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)
     hub = FakeHub()
     hub.envelopes["ch_1"] = _build_envelope()
     harness = FakeHarness(
@@ -3043,7 +3043,7 @@ def test_reap_leaves_exited_worker_for_advance(tmp_path: Path):
     """An exited (dead-pid) worker is ADVANCE's exit-is-done, not REAP's."""
     store = _store(tmp_path)
     _seed_running_lease(store)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)  # heartbeat is stale
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)  # heartbeat is stale
     hub = FakeHub()
     probe = FakeProbe(alive=set())  # pid 100 has exited
     ctx = make_context(

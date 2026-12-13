@@ -6,8 +6,9 @@ import { RUNNER_LIVE_COVERED_POLL_BACKSTOP_MS, ageMs, formatAge, injectNowSignal
  * {@link RUNNER_LIVE_COVERED_POLL_BACKSTOP_MS}, 0% at {@link staleAfterSeconds}.
  * The bar only decorates the server-derived `stale` state; it decides nothing.
  *
- * Healthy heartbeat gaps run seconds to minutes against a reap threshold of about
- * an hour, so a linear drain would pin every healthy lease near 100%. Past the
+ * Healthy heartbeat gaps run seconds to minutes against a reap threshold that is
+ * the host's configured cutoff, an hour by default, so a linear drain would pin
+ * every healthy lease near 100%. Past the
  * anchor the drain is logarithmic — `1 - log(1+age)/log(1+threshold)` — so the bar
  * moves in the band where a lease actually lives. The anchor is the interval this
  * row's heartbeat is sampled at, the finest age the bar can back.

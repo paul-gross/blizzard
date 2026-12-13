@@ -48,6 +48,7 @@ from blizzard.runner.transcripts.internal.harness_transcript_repositories import
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support import transcript_fixtures as transcript_fx
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeArchivedTranscriptRepository,
     FakeHarness,
@@ -831,6 +832,7 @@ def test_startup_reconciliation_uses_newly_composed_set(tmp_path: Path) -> None:
         old_registry,
         invocation_harnesses=sets,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.reconcile_sessions()

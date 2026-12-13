@@ -105,6 +105,7 @@ from tests.support.host_files import (
     write_minimal_host,
 )
 from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.loop_roots import loop_context_of, stepper_of
 from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import (
@@ -1263,6 +1264,7 @@ def test_resume_marking_on_shutdown_marks_via_its_injected_clock(tmp_path: Path)
         FakeProbe(),
         _NO_HARNESSES,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marked = marking.on_shutdown()
@@ -1298,6 +1300,7 @@ def test_resume_marking_on_shutdown_drains_the_marked_leases_recorded_group(tmp_
         _NO_HARNESSES,
         sleep,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marked = marking.on_shutdown()
@@ -1351,6 +1354,7 @@ def test_resume_marking_drain_signals_exactly_the_active_marked_leases(tmp_path:
         _NO_HARNESSES,
         sleep,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
@@ -1382,6 +1386,7 @@ def test_resume_marking_on_shutdown_orphans_a_survivor_through_its_harness_owner
         HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
         lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
@@ -1420,6 +1425,7 @@ def test_resume_marking_drain_waits_the_budget_it_reads_at_shutdown(tmp_path: Pa
         HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
         sleep,
         drain_seconds=lambda: budget[0],
+        hung_after=lambda: HUNG_AFTER,
     )
     budget[0] = 2.0
 
@@ -1464,6 +1470,7 @@ def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_se
         lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
         sets,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
@@ -1481,6 +1488,7 @@ def test_resume_marking_on_startup_marks_via_its_injected_clock_and_probe(tmp_pa
         FakeProbe(alive=set()),
         _NO_HARNESSES,
         drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )  # the pid is dead
 
     marked = marking.on_startup()

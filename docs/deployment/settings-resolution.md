@@ -127,6 +127,8 @@ names overlap.
 | `transcripts.record_max_bytes`                  | `HOST_REGISTRY`    | `null`                             | host         | [Account](./runner-settings.md#transcriptsrecord_max_bytes)               |
 | `transcripts.ship`                              | `HOST_REGISTRY`    | `false`                            | host         | [Account](./runner-settings.md#transcriptsship)                           |
 | `worker_stdout.retention_days`                  | `HOST_REGISTRY`    | `14`                               | host         | [Account](./runner-settings.md#worker_stdoutretention_days)               |
+| `workers.hung_after_seconds`                    | `HOST_REGISTRY`    | `3600`                             | host         | [Account](./runner-settings.md#workershung_after_seconds)                 |
+| `workers.no_progress_after_seconds`             | `HOST_REGISTRY`    | `900`                              | host         | [Account](./runner-settings.md#workersno_progress_after_seconds)          |
 | `workspace[].base_branch`                       | `HOST_REGISTRY`    | `"main"`                           | workspace    | [Account](./runner-settings.md#workspacebase_branch)                      |
 | `workspace[].envs`                              | `HOST_REGISTRY`    | `["e1"]`                           | workspace    | [Account](./runner-settings.md#workspaceenvs)                             |
 | `workspace[].git_timeout_seconds`               | `HOST_REGISTRY`    | `null`                             | workspace    | [Account](./runner-settings.md#workspacegit_timeout_seconds)              |

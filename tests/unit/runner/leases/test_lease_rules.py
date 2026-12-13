@@ -12,8 +12,6 @@ import pytest
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.leases.activity import (
-    HEARTBEAT_STALENESS_THRESHOLD,
-    NO_PROGRESS_THRESHOLD,
     LeaseActivity,
     Liveness,
     progress_anchor,
@@ -24,6 +22,7 @@ from blizzard.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
 from blizzard.runner.leases.liveness import ExecutionEvidence, LeaseLivenessFacts
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.worker_lease import WORKER_VERBS, WorkerLease, WorkerLeaseStanding, WorkerVerb
+from tests.support.liveness_cutoffs import HUNG_AFTER, NO_PROGRESS_AFTER
 
 _MINT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 
@@ -127,20 +126,30 @@ def test_the_progress_anchor_is_the_newest_of_spawn_heartbeat_and_reported_progr
 
 
 def test_a_stall_past_the_threshold_warns_only_while_alive() -> None:
-    now = _MINT + NO_PROGRESS_THRESHOLD + timedelta(seconds=1)
-    assert warns_no_progress(alive=True, generation=1, anchor=_MINT, warned=None, now=now)
-    assert not warns_no_progress(alive=False, generation=1, anchor=_MINT, warned=None, now=now)
-    at_line = _MINT + NO_PROGRESS_THRESHOLD
-    assert not warns_no_progress(alive=True, generation=1, anchor=_MINT, warned=None, now=at_line)
+    now = _MINT + NO_PROGRESS_AFTER + timedelta(seconds=1)
+    assert warns_no_progress(alive=True, generation=1, anchor=_MINT, warned=None, now=now, threshold=NO_PROGRESS_AFTER)
+    assert not warns_no_progress(
+        alive=False, generation=1, anchor=_MINT, warned=None, now=now, threshold=NO_PROGRESS_AFTER
+    )
+    at_line = _MINT + NO_PROGRESS_AFTER
+    assert not warns_no_progress(
+        alive=True, generation=1, anchor=_MINT, warned=None, now=at_line, threshold=NO_PROGRESS_AFTER
+    )
 
 
 def test_a_stall_warns_once_and_a_moved_anchor_or_new_generation_re_arms() -> None:
     now = _MINT + timedelta(hours=1)
     warned = WarnedStall(generation=1, anchor_at=_MINT)
-    assert not warns_no_progress(alive=True, generation=1, anchor=_MINT, warned=warned, now=now)
+    assert not warns_no_progress(
+        alive=True, generation=1, anchor=_MINT, warned=warned, now=now, threshold=NO_PROGRESS_AFTER
+    )
     moved = _MINT + timedelta(minutes=10)
-    assert warns_no_progress(alive=True, generation=1, anchor=moved, warned=warned, now=now)
-    assert warns_no_progress(alive=True, generation=2, anchor=_MINT, warned=warned, now=now)
+    assert warns_no_progress(
+        alive=True, generation=1, anchor=moved, warned=warned, now=now, threshold=NO_PROGRESS_AFTER
+    )
+    assert warns_no_progress(
+        alive=True, generation=2, anchor=_MINT, warned=warned, now=now, threshold=NO_PROGRESS_AFTER
+    )
 
 
 # --- LeaseActivity.of -----------------------------------------------------------------
@@ -164,7 +173,7 @@ def _activity(*, lease: Lease | None = None, **overrides: Unpack[_ActivityFields
         "bindings": [],
         "alive": True,
         "now": _MINT + timedelta(minutes=1),
-        "stale_after": HEARTBEAT_STALENESS_THRESHOLD,
+        "stale_after": HUNG_AFTER,
     }
     fields.update(overrides)
     return LeaseActivity.of(lease or _lease(), **fields)
@@ -192,9 +201,9 @@ def test_a_dead_process_reads_exited() -> None:
 
 
 def test_a_beat_older_than_the_threshold_reads_stale() -> None:
-    now = _MINT + HEARTBEAT_STALENESS_THRESHOLD + timedelta(seconds=1)
+    now = _MINT + HUNG_AFTER + timedelta(seconds=1)
     assert _activity(now=now).state == "stale"
-    assert _activity(now=now, stale_after=HEARTBEAT_STALENESS_THRESHOLD * 2).state == "running"
+    assert _activity(now=now, stale_after=HUNG_AFTER * 2).state == "running"
 
 
 def test_no_liveness_facts_measures_from_the_mint_and_reports_no_heartbeat() -> None:
@@ -210,7 +219,7 @@ def test_the_reported_heartbeat_is_the_heartbeat_fact_not_the_spawn() -> None:
 
 
 def test_each_liveness_fact_alone_reaches_the_staleness_baseline() -> None:
-    fresh = _MINT + HEARTBEAT_STALENESS_THRESHOLD
+    fresh = _MINT + HUNG_AFTER
     now = fresh + timedelta(seconds=1)
     by_beat = _activity(facts=LeaseLivenessFacts(latest_heartbeat=fresh, latest_spawn=None), now=now)
     by_spawn = _activity(facts=LeaseLivenessFacts(latest_heartbeat=None, latest_spawn=fresh), now=now)

@@ -7,7 +7,7 @@ holds the read model, which derives state from facts at read time
 
 from __future__ import annotations
 
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -27,14 +27,14 @@ from blizzard.runner.leases.model import ClosedLease, Lease
 from blizzard.runner.leases.overload import IReadOverloadRepository, backing_off_facts
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 
-#: Deliberately **conservative**: bounded below by the longest tool call a healthy worker makes.
-HEARTBEAT_STALENESS_THRESHOLD = timedelta(hours=1)
+#: The default hung cutoff, deliberately **conservative**: it must outlast a healthy worker's longest tool call.
+DEFAULT_HUNG_AFTER_SECONDS = 3600
+
+#: How long an observably alive worker may go without substantive progress before one warning.
+DEFAULT_NO_PROGRESS_AFTER_SECONDS = 900
 
 #: How often each live lease's current execution is observed through its harness.
 EXECUTION_OBSERVATION_INTERVAL = timedelta(seconds=60)
-
-#: How long an observably alive worker may go without substantive progress before one warning.
-NO_PROGRESS_THRESHOLD = timedelta(minutes=15)
 
 #: A **list-length affordance**, not a retention policy.
 RECENT_LEASE_LIMIT = 20
@@ -83,7 +83,7 @@ class Liveness:
             lease, heartbeat=facts.latest_heartbeat, spawn=facts.latest_spawn, evidence=facts.current_evidence()
         )
 
-    def stale(self, now: datetime, *, threshold: timedelta = HEARTBEAT_STALENESS_THRESHOLD) -> bool:
+    def stale(self, now: datetime, *, threshold: timedelta) -> bool:
         """True iff the baseline is older than ``threshold`` as of ``now``."""
         return now - as_utc(self.last_activity) > threshold
 
@@ -105,7 +105,7 @@ def warns_no_progress(
     anchor: datetime,
     warned: WarnedStall | None,
     now: datetime,
-    threshold: timedelta = NO_PROGRESS_THRESHOLD,
+    threshold: timedelta,
 ) -> bool:
     """Whether this observation raises the no-progress warning: the worker is observably alive and
     its progress anchor is older than ``threshold``, and no warning has already fired on this same
@@ -197,6 +197,8 @@ class LeaseActivity:
     parked: bool
     alive: bool
     stale: bool
+    #: The hung cutoff ``stale`` was judged with.
+    stale_after: timedelta
     backing_off: bool = False
     environment_id: str | None = None
     workdir: str | None = None
@@ -218,7 +220,7 @@ class LeaseActivity:
         bindings: Sequence[EnvBinding],
         alive: bool,
         now: datetime,
-        stale_after: timedelta = HEARTBEAT_STALENESS_THRESHOLD,
+        stale_after: timedelta,
         human: OpenHumanFacts = NO_HUMAN_FACTS,
         project_id: str | None = None,
         stamps: LeaseStamps = NO_STAMPS,
@@ -235,6 +237,7 @@ class LeaseActivity:
             parked=lease.lease_id in parked_ids,
             alive=alive,
             stale=liveness.stale(now, threshold=stale_after),
+            stale_after=stale_after,
             backing_off=lease.lease_id in backing_off,
             environment_id=binding.environment_id if binding else None,
             workdir=binding.workdir if binding else None,
@@ -288,6 +291,8 @@ class ClosedLeaseActivity:
     lease: Lease
     closed_at: datetime
     closure_reason: str
+    #: The hung cutoff in force for the list this entry is part of.
+    stale_after: timedelta
     human: OpenHumanFacts = NO_HUMAN_FACTS
     #: The chunk's project, read off its retained (released) bindings; ``None`` when none named one.
     project_id: str | None = None
@@ -352,7 +357,7 @@ class LocalLeaseService:
         git_commits: IReadGitCommitDeclarationRepository,
         takeovers: IOpenTakeoverChunks,
         escalations: IOpenEscalations,
-        stale_after: timedelta = HEARTBEAT_STALENESS_THRESHOLD,
+        stale_after: Callable[[], timedelta],
         recent_limit: int = RECENT_LEASE_LIMIT,
     ) -> None:
         self._lease_record = lease_record
@@ -372,7 +377,7 @@ class LocalLeaseService:
     def list_active(self) -> list[LeaseActivity]:
         """Every active lease, joined with its binding and derived state."""
         leases = self._lease_record.list_active_leases()
-        return self._active(leases, self._stamps([lease.lease_id for lease in leases]))
+        return self._active(leases, self._stamps([lease.lease_id for lease in leases]), self._stale_after())
 
     def list_recent(self) -> list[LeaseActivity | ClosedLeaseActivity]:
         """Active leases, then the most recently closed — the panel's list.
@@ -382,7 +387,8 @@ class LocalLeaseService:
         leases = self._lease_record.list_active_leases()
         records = self._lease_record.list_closed_leases(self._recent_limit)
         stamps = self._stamps([*(lease.lease_id for lease in leases), *(r.lease.lease_id for r in records)])
-        return [*self._active(leases, stamps), *self._closed(records, stamps)]
+        stale_after = self._stale_after()
+        return [*self._active(leases, stamps, stale_after), *self._closed(records, stamps, stale_after)]
 
     def list_for_chunk(self, chunk_id: str) -> list[LeaseActivity | ClosedLeaseActivity]:
         """Every lease of ``chunk_id``, open or closed, oldest mint first.
@@ -393,9 +399,10 @@ class LocalLeaseService:
         closed = [entry for entry in entries if isinstance(entry, ClosedLease)]
         order = [entry.lease_id if isinstance(entry, Lease) else entry.lease.lease_id for entry in entries]
         stamps = self._stamps(order)
+        stale_after = self._stale_after()
         by_id: dict[str, LeaseActivity | ClosedLeaseActivity] = {
             activity.lease.lease_id: activity
-            for activity in [*self._active(opened, stamps), *self._closed(closed, stamps)]
+            for activity in [*self._active(opened, stamps, stale_after), *self._closed(closed, stamps, stale_after)]
         }
         return [by_id[lease_id] for lease_id in order]
 
@@ -414,7 +421,9 @@ class LocalLeaseService:
             for lease_id in set(versions) | set(settings) | set(commits)
         }
 
-    def _active(self, leases: Sequence[Lease], stamps: Mapping[str, LeaseStamps]) -> list[LeaseActivity]:
+    def _active(
+        self, leases: Sequence[Lease], stamps: Mapping[str, LeaseStamps], stale_after: timedelta
+    ) -> list[LeaseActivity]:
         """``leases``' activity: the reported heartbeat and the staleness baseline share one bulk
         :meth:`~IReadLeaseLivenessRepository.liveness_facts` read; bindings come from one
         :meth:`~IReadEnvironmentRepository.held_bindings` read — no per-lease reads."""
@@ -435,7 +444,7 @@ class LocalLeaseService:
                 bindings=bindings_by_chunk.get(lease.chunk_id, []),
                 alive=self._is_alive(lease),
                 now=now,
-                stale_after=self._stale_after,
+                stale_after=stale_after,
                 human=human.of_chunk(lease.chunk_id),
                 project_id=projects.get(lease.chunk_id),
                 stamps=stamps.get(lease.lease_id, NO_STAMPS),
@@ -444,7 +453,9 @@ class LocalLeaseService:
             for lease in leases
         ]
 
-    def _closed(self, records: Sequence[ClosedLease], stamps: Mapping[str, LeaseStamps]) -> list[ClosedLeaseActivity]:
+    def _closed(
+        self, records: Sequence[ClosedLease], stamps: Mapping[str, LeaseStamps], stale_after: timedelta
+    ) -> list[ClosedLeaseActivity]:
         """``records``' activity — no probe, no heartbeat read.
 
         A closed lease's pid may have been reused, so a pid read here would be actively
@@ -456,6 +467,7 @@ class LocalLeaseService:
                 lease=record.lease,
                 closed_at=record.closed_at,
                 closure_reason=record.reason,
+                stale_after=stale_after,
                 human=human.of_chunk(record.lease.chunk_id),
                 project_id=projects.get(record.lease.chunk_id),
                 stamps=stamps.get(record.lease.lease_id, NO_STAMPS),

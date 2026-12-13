@@ -10,6 +10,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -29,6 +30,8 @@ from blizzard.runner.harness.bundle import HARNESS_CONFIG_DIRNAME
 from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
+from blizzard.runner.leases.liveness import HEARTBEAT_RETENTION_WINDOW
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
@@ -582,6 +585,46 @@ class WorkerStdout:
 
 @domain_model
 @dataclass(frozen=True)
+class Workers:
+    """The ``[workers]`` table — when a silent worker counts as hung, and when a live one is flagged."""
+
+    table: Table
+
+    @classmethod
+    def of(cls, view: ConfigView | None) -> Workers:
+        return cls(Table.of(view))
+
+    @property
+    def hung_after_seconds(self) -> int:
+        """Bounded below the heartbeat retention window."""
+        return self._seconds(
+            "hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS, under=int(HEARTBEAT_RETENTION_WINDOW.total_seconds())
+        )
+
+    @property
+    def hung_after(self) -> timedelta:
+        return timedelta(seconds=self.hung_after_seconds)
+
+    @property
+    def no_progress_after_seconds(self) -> int:
+        return self._seconds("no_progress_after_seconds", DEFAULT_NO_PROGRESS_AFTER_SECONDS)
+
+    def _seconds(self, key: str, default: int, *, under: int | None = None) -> int:
+        """A positive TOML integer: ``int()`` would read ``true`` as a one-second cutoff."""
+        seconds = self.table.get(key)
+        if seconds is None:
+            return default
+        if type(seconds) is not int or seconds <= 0:
+            raise ConfigError(f"workers.{key} must be a positive whole number of seconds, got {seconds!r}")
+        if under is not None and seconds >= under:
+            raise ConfigError(
+                f"workers.{key} must be under the {under}-second heartbeat retention window, got {seconds}"
+            )
+        return seconds
+
+
+@domain_model
+@dataclass(frozen=True)
 class Transcripts:
     """The ``[transcripts]`` table — the dedicated outbound lane's own switch,
     distinct from the top-level ``transcripts_root`` (the harness source's read location)."""
@@ -868,6 +911,9 @@ class RunnerConfig:
     #: independent of lease release, which leaves them in place.
     worker_stdout_retention_days: int = DEFAULT_WORKER_STDOUT_RETENTION_DAYS
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
+    #: The ``[workers]`` cutoffs a tick judges a lease's silence and stall with.
+    hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS
+    no_progress_after_seconds: int = DEFAULT_NO_PROGRESS_AFTER_SECONDS
     #: Lease-trace sweep knobs; every field at its default when ``[tracing]`` is absent.
     tracing: RunnerTracingConfig = field(default_factory=RunnerTracingConfig)
     #: The host's ``[flags]`` overrides — flag name to on or off; matched to the registry at composition.
