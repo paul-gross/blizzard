@@ -18,7 +18,13 @@ from blizzard.hub.domain.config.credentials import (
     IReadCredentialRepository,
     ResolvedCredential,
 )
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, IReadForgeRepository
+from blizzard.hub.domain.config.forges import (
+    DEFAULT_RATE_RESERVE,
+    ConfiguredForge,
+    ForgeFields,
+    ForgeId,
+    IReadForgeRepository,
+)
 from blizzard.hub.domain.config.work_sources import (
     DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS,
     DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS,
@@ -98,7 +104,7 @@ def _reads(record: ConfiguredWorkSource, advances: Mapping[str, timedelta]) -> t
         forges=cast(IReadForgeRepository, records),
         credentials=cast(IReadCredentialRepository, records),
         authorizations=_Authorizations(),
-        budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
+        budgets=ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE),
         hold=HeldReads(clock),
         client=WorkSourceClient(transport=_forge(timeouts)),
     )
