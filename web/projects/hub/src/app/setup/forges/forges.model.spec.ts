@@ -52,6 +52,15 @@ describe('forge Setup models', () => {
     expect(facts).toContainEqual(['Sweeping reserve', '60%']);
   });
 
+  it.each([
+    [null, '1, 3 s (default)'],
+    [[], 'none'],
+    [[2, 5], '2, 5 s'],
+  ])('reads retry delays %j as %s', (retryDelaysSeconds, shown) => {
+    const facts = forgeRecordVm(forgeRecord({ retryDelaysSeconds }))!.facts.map((fact) => [fact.label, fact.value]);
+    expect(facts).toContainEqual(['Retry delays', shown]);
+  });
+
   it('shows the capabilities it offers and one fact per budget reading', () => {
     const detail = forgeRecord({
       offered: ['checks', 'merge'],

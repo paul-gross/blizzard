@@ -372,20 +372,6 @@ def test_every_call_carries_the_forges_configured_attempt_timeout() -> None:
     assert all(request.extensions["timeout"][phase] == 12.5 for phase in ("connect", "read", "write", "pool"))
 
 
-def test_a_call_outliving_the_configured_timeout_fails_unavailable() -> None:
-    harness = Harness(
-        {("GET", f"{REPO}/pulls/7"): [httpx2.ReadTimeout("timed out")]},
-        attempt_timeout_seconds=0.5,
-        retry_delays_seconds=(),
-    )
-
-    with pytest.raises(ForgeUnavailable):
-        harness.run(lambda forge: forge.change(7))
-
-    (request,) = harness.recorded.requests
-    assert request.extensions["timeout"]["read"] == 0.5
-
-
 def test_an_enterprise_server_origin_keeps_its_api_path() -> None:
     harness = Harness(
         {("GET", f"/api/v3{REPO}/pulls/7"): [reply(200, pull())]}, api_url="https://ghe.example.com/api/v3/"

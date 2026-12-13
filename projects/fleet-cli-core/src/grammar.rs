@@ -127,7 +127,7 @@ fn integer(raw: &str) -> Option<i64> {
     after_digit.then(|| normalized.parse().ok()).flatten()
 }
 
-/// A finite decimal as Python's float() reads it, surrounding whitespace allowed.
+/// A finite plain decimal, surrounding whitespace allowed: no digit separators or base prefixes.
 pub fn float(raw: &str) -> Option<f64> {
     raw.trim().parse::<f64>().ok().filter(|n| n.is_finite())
 }

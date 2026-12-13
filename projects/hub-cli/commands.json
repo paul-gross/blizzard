@@ -2733,7 +2733,7 @@
       },
       {
         "key": "attempt-timeout",
-        "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+        "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
         "kind": "float",
         "meta": "FLOAT"
       },
@@ -2811,7 +2811,7 @@
       },
       {
         "key": "attempt-timeout",
-        "help": "Seconds one forge call attempt may take (default: the hub's, 30).",
+        "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
         "kind": "float",
         "meta": "FLOAT"
       },

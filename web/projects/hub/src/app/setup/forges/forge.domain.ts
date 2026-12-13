@@ -79,10 +79,17 @@ export const DEFAULT_RETRY_DELAYS_SECONDS: readonly number[] = [1, 3];
 /** The most retry delays a forge may state. */
 export const MAX_RETRY_DELAYS = 5;
 
+/** The number spelling every client of the hub accepts: a plain decimal, no digit separators or base prefixes. */
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+
+function parseSeconds(text: string): number {
+  return DECIMAL.test(text) ? Number(text) : Number.NaN;
+}
+
 /** An attempt timeout's text as seconds: `null` when blank, `NaN` when not a number. */
 export function parseAttemptTimeout(text: string): number | null {
   const trimmed = text.trim();
-  return trimmed === '' ? null : Number(trimmed);
+  return trimmed === '' ? null : parseSeconds(trimmed);
 }
 
 /** Retry delays' text as seconds: `null` when blank, none for `none`, otherwise each comma-separated entry, `NaN`
@@ -91,7 +98,7 @@ export function parseRetryDelays(text: string): readonly number[] | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
   if (trimmed.toLowerCase() === 'none') return [];
-  return trimmed.split(',').map((part) => (part.trim() === '' ? Number.NaN : Number(part.trim())));
+  return trimmed.split(',').map((part) => parseSeconds(part.trim()));
 }
 
 /** Retry delays as the draft writes them: blank for the default, `none` for no retry. */

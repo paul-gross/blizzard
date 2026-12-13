@@ -181,7 +181,7 @@ describe('ForgeDetailPage', () => {
     expect(q('admin-forge-edit-dialog')).toBeNull();
   });
 
-  it('shows a stated timeout and no retry, and clears both to null', async () => {
+  it('shows a stated timeout, and clears both to null', async () => {
     const { click, type } = await render({ read: () => forgeDetail({ revision: 2, attempt_timeout_seconds: 12, retry_delays_seconds: [] }) });
     expect(document.body.textContent).toContain('12 s');
     await click('admin-forge-edit');

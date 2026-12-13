@@ -4,6 +4,7 @@ use crate::api::models::{
 };
 use crate::api::ports::Connections as Port;
 use crate::listing::render;
+use crate::projects::position;
 use fleet_cli_core::{Failure, Input, float, output, quote, segment};
 use serde_json::{Value, json};
 use std::io::{self, Read};
@@ -267,8 +268,13 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
         merge(&mut body, timing);
         for field in i.many("clear") {
-            let key = format!("{}_seconds", field.replace('-', "_"));
-            if body.get(&key).is_some() {
+            let key = match field {
+                "attempt-timeout" => "attempt_timeout_seconds",
+                "retry-delays" => "retry_delays_seconds",
+                _ => return Err(Failure::usage(format!("cannot clear {field}"))),
+            };
+            // A repeated --clear has already nulled the key; only a given value contradicts.
+            if body.get(key).is_some_and(|given| !given.is_null()) {
                 return Err(Failure::usage(format!(
                     "--{field} and --clear {field} contradict each other"
                 )));
@@ -348,28 +354,10 @@ fn retry_delays(raw: &str) -> Result<Vec<f64>, Failure> {
     })
 }
 
-// Python's `{:g}`: six significant digits, trailing zeros dropped, and an
-// exponent outside 1e-4..1e6.
-fn general(n: f64) -> String {
-    if n == 0.0 {
-        return if n.is_sign_negative() { "-0" } else { "0" }.into();
-    }
-    let scientific = format!("{n:.5e}");
-    let (mantissa, exponent) = scientific.split_once('e').expect("exponent");
-    let exponent: i32 = exponent.parse().expect("exponent digits");
-    let trim = |s: &str| s.trim_end_matches('0').trim_end_matches('.').to_owned();
-    if (-4..6).contains(&exponent) {
-        trim(&format!("{n:.*}", (5 - exponent) as usize))
-    } else {
-        let sign = if exponent < 0 { '-' } else { '+' };
-        format!("{}e{sign}{:02}", trim(mantissa), exponent.abs())
-    }
-}
-
 fn delays(values: &[f64]) -> String {
     let text = values
         .iter()
-        .map(|d| general(*d))
+        .map(|d| position(*d))
         .collect::<Vec<_>>()
         .join(",");
     if text.is_empty() { "none".into() } else { text }
@@ -378,8 +366,8 @@ fn delays(values: &[f64]) -> String {
 // The forge's call timing, `default (VALUE)` for a field it leaves to the hub.
 fn timing_line(r: &ForgeDetail) -> String {
     let timeout = match r.attempt_timeout_seconds {
-        Some(n) => general(n),
-        None => format!("default ({})", general(DEFAULT_ATTEMPT_TIMEOUT)),
+        Some(n) => position(n),
+        None => format!("default ({})", position(DEFAULT_ATTEMPT_TIMEOUT)),
     };
     let retries = match &r.retry_delays_seconds {
         Some(values) => delays(values),
@@ -570,10 +558,10 @@ fn operation(op: &OperationResultView) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{delays, general, retry_delays};
+    use super::{delays, position, retry_delays};
 
     #[test]
-    fn general_matches_python_g() {
+    fn timing_numbers_match_python_g() {
         for (n, text) in [
             (30.0, "30"),
             (0.5, "0.5"),
@@ -581,10 +569,13 @@ mod tests {
             (1e-5, "1e-05"),
             (0.0001, "0.0001"),
             (123456.0, "123456"),
+            (100000.0, "100000"),
+            (300000.0, "300000"),
+            (0.0, "0"),
             (1234567.0, "1.23457e+06"),
             (2.0 / 3.0, "0.666667"),
         ] {
-            assert_eq!(general(n), text);
+            assert_eq!(position(n), text);
         }
         assert_eq!(delays(&[]), "none");
         assert_eq!(delays(&[1.0, 3.5]), "1,3.5");
@@ -594,7 +585,9 @@ mod tests {
     fn retry_delays_reads_none_or_seconds() {
         assert_eq!(retry_delays(" None ").ok(), Some(vec![]));
         assert_eq!(retry_delays("1, 3").ok(), Some(vec![1.0, 3.0]));
-        assert!(retry_delays("1,x").is_err());
+        for refused in ["1,x", "1,inf", "nan", "1_000", "0x10"] {
+            assert!(retry_delays(refused).is_err(), "{refused}");
+        }
         assert!(retry_delays("").is_err());
     }
 }

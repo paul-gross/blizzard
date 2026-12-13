@@ -273,7 +273,7 @@ class RepositoryEntryV3WithHistory(RepositoryEntryV3):
 
 
 class ConfigDocumentV3WithHistory(BaseModel):
-    """A version-3 document including repository history requirements and no-CI graces."""
+    """A version-3 document including repository history requirements, no-CI graces, and forge call timing."""
 
     model_config = ConfigDict(extra="forbid")
     version: Literal[3]

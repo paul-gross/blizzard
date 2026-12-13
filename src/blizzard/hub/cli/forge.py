@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -26,9 +27,13 @@ _IF_MATCH = click.option(
 _CLEARABLE = {"attempt-timeout": "attempt_timeout_seconds", "retry-delays": "retry_delays_seconds"}
 
 
+#: The number spelling every client of the hub accepts: a plain decimal, no digit separators or base prefixes.
+_DECIMAL = re.compile(r"\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*", re.ASCII)
+
+
 def _finite(text: str) -> float:
     """``text`` as a finite number of seconds; ``inf`` and ``nan`` have no JSON form to send."""
-    value = float(text)
+    value = float(text) if _DECIMAL.fullmatch(text) else math.nan
     if not math.isfinite(value):
         raise ValueError(text)
     return value
@@ -66,7 +71,7 @@ _ATTEMPT_TIMEOUT = click.option(
     "attempt_timeout",
     type=Seconds(),
     default=None,
-    help="Seconds one forge call attempt may take (default: the hub's, 30).",
+    help="Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
 )
 _RETRY_DELAYS = click.option(
     "--retry-delays",
@@ -87,8 +92,8 @@ def _timing(attempt_timeout: float | None, retry_delays: list[float] | None) -> 
 
 
 #: The hub's call timing for a forge that leaves a field unset, shown beside ``default``.
-_DEFAULT_ATTEMPT_TIMEOUT = 30.0
-_DEFAULT_RETRY_DELAYS = (1.0, 3.0)
+SHOWN_DEFAULT_ATTEMPT_TIMEOUT = 30.0
+SHOWN_DEFAULT_RETRY_DELAYS = (1.0, 3.0)
 
 
 def _delays(delays: Sequence[float]) -> str:
@@ -98,11 +103,11 @@ def _delays(delays: Sequence[float]) -> str:
 def _timing_line(row: ForgeSummary) -> str:
     """The forge's call timing, ``default (VALUE)`` for a field it leaves to the hub."""
     if row.attempt_timeout_seconds is None:
-        timeout = f"default ({_DEFAULT_ATTEMPT_TIMEOUT:g})"
+        timeout = f"default ({SHOWN_DEFAULT_ATTEMPT_TIMEOUT:g})"
     else:
         timeout = f"{row.attempt_timeout_seconds:g}"
     if row.retry_delays_seconds is None:
-        delays = f"default ({_delays(_DEFAULT_RETRY_DELAYS)})"
+        delays = f"default ({_delays(SHOWN_DEFAULT_RETRY_DELAYS)})"
     else:
         delays = _delays(row.retry_delays_seconds)
     return f"attempt_timeout_seconds {timeout}  retry_delays_seconds {delays}"
@@ -271,9 +276,10 @@ def forge_edit(
     for field, _, value, cleared in stated:
         if cleared or value is not None:
             body[field] = value
+    given = set(body)
     for field in clear:
         key = _CLEARABLE[field]
-        if key in body:
+        if key in given:
             raise click.UsageError(f"--{field} and --clear {field} contradict each other")
         body[key] = None
     if not body:

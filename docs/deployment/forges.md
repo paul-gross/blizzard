@@ -25,7 +25,7 @@ blizzard hub forge get github
 | `web_base`                  | The server's web origin, or null. When null the web origin derives from `api_base`; `web_origin` shows the result              |
 | `rate_reserve_watching_pct` | Percent of the rate limit held back from watching callers ([account](#rate_reserve_watching_pct))                              |
 | `rate_reserve_sweeping_pct` | Percent of the rate limit held back from sweeping callers ([account](#rate_reserve_sweeping_pct))                              |
-| `attempt_timeout_seconds`   | How long one call attempt may take, or null for the default ([`attempt_timeout_seconds`](#attempt_timeout_seconds))            |
+| `attempt_timeout_seconds`   | The bound on each wait of a call attempt, or null for the default ([`attempt_timeout_seconds`](#attempt_timeout_seconds))      |
 | `retry_delays_seconds`      | The waits before re-attempting an unavailable forge, or null for the default ([`retry_delays_seconds`](#retry_delays_seconds)) |
 
 The kind decides which adapter speaks to the server and which operations a landing may rely on
@@ -185,11 +185,13 @@ the forge offers it, and otherwise routes the failure as it would after one re-r
 
 ## `attempt_timeout_seconds`
 
-Default: unset (`null`), resolving to 30 seconds. This bounds each attempt at a call a repository's adapter sends to the
-forge, for a `deliver` step's landing and for the commit check alike: connecting, sending, waiting for the answer, and
-waiting for a pooled connection are each held to it. An attempt that runs past it fails as the forge being unavailable,
-and is retried after the forge's [`retry_delays_seconds`](#retry_delays_seconds). Increasing it lets a slow forge
-answer; decreasing it gives up on a stalled one sooner. It must be a finite number greater than 0.
+Default: unset (`null`), resolving to 30 seconds. It applies to the calls a repository's adapter sends to the forge, for
+a `deliver` step's landing and for the commit check alike. It is not a bound on a whole attempt: connecting, sending,
+each read of the answer, and waiting for a pooled connection are each held to it on their own, so an answer that keeps
+arriving slowly can outlast it. Minting a GitHub App token within an attempt keeps its own 30-second bound. A wait that
+runs past it fails the attempt as the forge being unavailable, and the call is retried after the forge's
+[`retry_delays_seconds`](#retry_delays_seconds). Increasing it lets a slow forge answer; decreasing it gives up on a
+stalled one sooner. It must be a finite number greater than 0.
 
 Outer bounds still cap it. A hub node's action pass is cancelled at `action_pass_seconds`, whatever its calls' timeouts
 ([observability.md](./observability.md#the-operational-event-log)). The commit check stops waiting on the forge after 10
@@ -202,7 +204,7 @@ no restart.
 Default: unset (`null`), resolving to `[1.0, 3.0]`: a call to an unavailable forge is attempted again after 1 second,
 then after 3 more. Each wait listed adds one more attempt, so the list sets how often and how patiently a call is
 retried. An empty list (`[]`) makes one attempt with no retry, which is not the same as unset. A forge is unavailable
-when it answers `5xx`, cannot be reached, or an attempt outlives the forge's
+when it answers `5xx`, cannot be reached, or an attempt runs past the forge's
 [`attempt_timeout_seconds`](#attempt_timeout_seconds); a refusal for its rate is never retried. It holds at most 5
 waits, each a finite number of seconds, 0 or more.
 

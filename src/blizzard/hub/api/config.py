@@ -24,6 +24,7 @@ from blizzard.hub.api import problems, problems_admin
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import RequestTenant, require, tenant_bound
 from blizzard.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
+from blizzard.hub.api.forges import delays_in, delays_out
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from blizzard.hub.api.urgency_refs import urgency_slug
@@ -513,7 +514,7 @@ def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
                     f.rate_reserve_watching_pct,
                     f.rate_reserve_sweeping_pct,
                     f.attempt_timeout_seconds,
-                    None if f.retry_delays_seconds is None else tuple(f.retry_delays_seconds),
+                    delays_in(f.retry_delays_seconds),
                 ),
                 edit=_forge_edit(f),
             )
@@ -861,9 +862,7 @@ def export_config_full(
                 rate_reserve_watching_pct=f.fields.rate_reserve_watching_pct,
                 rate_reserve_sweeping_pct=f.fields.rate_reserve_sweeping_pct,
                 attempt_timeout_seconds=f.fields.attempt_timeout_seconds,
-                retry_delays_seconds=(
-                    None if f.fields.retry_delays_seconds is None else list(f.fields.retry_delays_seconds)
-                ),
+                retry_delays_seconds=delays_out(f.fields.retry_delays_seconds),
             )
             for f in records.forge_records.list_all(include_retired=False)
         ],
@@ -986,6 +985,6 @@ def _cadence_entry(cadence: Cadence, project: str, urgencies: Mapping[UrgencyId,
 def _forge_edit(entry: ForgeEntryWithTiming) -> ForgeEdit:
     """A forge entry's stated fields as a sparse edit, its retry waits as the tuple the record holds."""
     stated = {name: getattr(entry, name) for name in entry.model_fields_set if name != "kind"}
-    if stated.get("retry_delays_seconds") is not None:
-        stated["retry_delays_seconds"] = tuple(stated["retry_delays_seconds"])
+    if "retry_delays_seconds" in stated:
+        stated["retry_delays_seconds"] = delays_in(entry.retry_delays_seconds)
     return ForgeEdit(**stated)

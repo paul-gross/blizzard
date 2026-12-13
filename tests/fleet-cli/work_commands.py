@@ -598,6 +598,13 @@ def forge_timing() -> None:
     check(
         "forge get ghe", Call(*get, dict(forge, retry_delays_seconds=[])), stdout=shown.format("default (30)", "none")
     )
+    large = dict(forge, attempt_timeout_seconds=100000.0, retry_delays_seconds=[300000.0])
+    check("forge get ghe", Call(*get, large), stdout=shown.format("100000", "300000"))
+    check(
+        "forge edit ghe --clear retry-delays --clear retry-delays",
+        Call("PATCH", "/api/forges/ghe", 200, forge, {"retry_delays_seconds": None}),
+        stdout="forge ghe is at revision 2\n",
+    )
     check(
         "forge create ghe --kind github --api-base https://ghe.example/api/v3 --attempt-timeout ' 12.5' --retry-delays '1, 3'",
         Call(
@@ -637,6 +644,12 @@ def forge_timing() -> None:
         ),
         ("--retry-delays 1 --clear retry-delays", "--retry-delays and --clear retry-delays contradict each other"),
         ("--attempt-timeout soon", "Invalid value for '--attempt-timeout': 'soon' is not a valid float."),
+        ("--attempt-timeout inf", "Invalid value for '--attempt-timeout': 'inf' is not a valid float."),
+        ("--attempt-timeout 1_000", "Invalid value for '--attempt-timeout': '1_000' is not a valid float."),
+        (
+            "--retry-delays 1,nan",
+            "Invalid value for '--retry-delays': '1,nan' is not 'none' or comma-separated seconds such as 1,3",
+        ),
         (
             "--retry-delays 1,x",
             "Invalid value for '--retry-delays': '1,x' is not 'none' or comma-separated seconds such as 1,3",

@@ -86,6 +86,23 @@ def test_v3_forge_call_timing_round_trips_and_clears_back_to_the_default(tmp_pat
     assert (forge["attempt_timeout_seconds"], forge["retry_delays_seconds"]) == (None, None)
 
 
+@pytest.mark.parametrize("delays", [[2.0, 5.0], []])
+def test_v3_applying_a_full_export_creates_a_forge_with_its_call_timing(tmp_path: Path, delays: list[float]) -> None:
+    (tmp_path / "source").mkdir()
+    (tmp_path / "restored").mkdir()
+    source = build_hub(tmp_path / "source", repositories=(), link=False)
+    timed = {**FORGE, "attempt_timeout_seconds": 12.0, "retry_delays_seconds": delays}
+    assert source.client.post("/api/config/apply", json={"version": 3, "forges": [timed]}).status_code == 200
+    exported = source.client.get("/api/config/export/full").json()
+
+    restored = build_hub(tmp_path / "restored", repositories=(), link=False)
+    applied = restored.client.post("/api/config/apply", json={"version": 3, "forges": exported["forges"]})
+
+    assert applied.status_code == 200, applied.text
+    read = restored.client.get("/api/forges/enterprise").json()
+    assert (read["attempt_timeout_seconds"], read["retry_delays_seconds"]) == (12.0, delays)
+
+
 def test_v3_an_out_of_range_forge_call_timing_is_refused(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, repositories=(), link=False)
 

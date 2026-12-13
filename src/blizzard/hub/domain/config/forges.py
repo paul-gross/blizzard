@@ -170,7 +170,7 @@ GITHUB_NAME = "GitHub"
 #: The slug an origin whose host spells none falls back to.
 _FALLBACK_SLUG = "forge"
 
-#: How long one forge call attempt may take when a forge sets no ``attempt_timeout_seconds``.
+#: The bound on each phase of a forge call attempt when a forge sets no ``attempt_timeout_seconds``.
 DEFAULT_ATTEMPT_TIMEOUT_SECONDS = 30.0
 #: The waits before re-attempting an unavailable forge when a forge sets no ``retry_delays_seconds``.
 DEFAULT_RETRY_DELAYS_SECONDS: tuple[float, ...] = (1.0, 3.0)
@@ -385,9 +385,9 @@ DEFAULT_RATE_RESERVE = RateReserve(watching_pct=20, sweeping_pct=40)
 @dataclass(frozen=True)
 class ForgeFields:
     """The mutable fields of a forge, by wire name: its API origin, its own web origin (``None`` to derive it), the
-    percent of its rate limit held back from ``watching`` and ``sweeping`` callers, and how its calls are timed — each
-    attempt's timeout and the waits before re-attempting an unavailable forge. ``None`` reads a field's default; an
-    empty ``retry_delays_seconds`` is one attempt and no retry."""
+    percent of its rate limit held back from ``watching`` and ``sweeping`` callers, and how its calls are timed — the
+    timeout on each phase of an attempt and the waits before re-attempting an unavailable forge. ``None`` reads a
+    field's default; an empty ``retry_delays_seconds`` is no retry, not the default."""
 
     api_base: str
     web_base: str | None

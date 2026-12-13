@@ -589,7 +589,7 @@ fn landing(r: &RepositoryLinksView) -> String {
     }
 }
 // The operator view shows six significant digits, using scientific notation outside [-4, 6).
-fn position(n: f64) -> String {
+pub(crate) fn position(n: f64) -> String {
     let scientific = format!("{n:.5e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap();
     let exp = exponent.parse::<i32>().unwrap();

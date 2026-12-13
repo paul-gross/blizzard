@@ -228,6 +228,9 @@ also_copy = [
     # The version-3 export's goldens.
     "tests/fixtures/config_export_v3",
     "tests/fixtures/ui_surface",
+    # The forge call-timing guard reads the defaults each client states.
+    "web/projects/hub/src/app/setup/forges/forge.domain.ts",
+    "projects/hub-cli/src/connections.rs",
     ".github/workflows/gate.yml",
     ".github/workflows/pr.yml",
     ".github/workflows/push.yml",
