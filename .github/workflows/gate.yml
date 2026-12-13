@@ -67,6 +67,20 @@ jobs:
           path: blizzard
           fetch-depth: 0
           persist-credentials: false
+      - name: "DIAG after checkout"
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          echo "pwd=$PWD toplevel=$(git rev-parse --show-toplevel) gitdir=$(git rev-parse --absolute-git-dir)"
+          echo "HEAD=$(git rev-parse HEAD) base=$BASE_SHA shallow=$(git rev-parse --is-shallow-repository)"
+          ls -la .git/shallow .git/info/grafts .git/objects/info 2>&1 || true
+          cat .git/objects/info/alternates 2>/dev/null || true
+          git for-each-ref refs/replace
+          echo "base-ancestry=$(git rev-list --count "$BASE_SHA") range=$(git rev-list --count "$BASE_SHA..HEAD") range-no-graph=$(git -c core.commitGraph=false rev-list --count "$BASE_SHA..HEAD")"
+          git log --format='%h %p %s' "$BASE_SHA..HEAD" | head -12
+          git config --list --show-origin | grep -v -i extraheader || true
+          env | grep -E '^GIT_' || true
       - uses: ./blizzard/.github/actions/resolve-mock-ref
       - uses: jdx/mise-action@v4
         with:
@@ -81,6 +95,26 @@ jobs:
           python-version: "3.12"
       - id: sync
         run: uv sync
+      - name: "DIAG after sync"
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          echo "pwd=$PWD toplevel=$(git rev-parse --show-toplevel) gitdir=$(git rev-parse --absolute-git-dir)"
+          echo "HEAD=$(git rev-parse HEAD) base=$BASE_SHA shallow=$(git rev-parse --is-shallow-repository)"
+          ls -la .git/shallow .git/info/grafts .git/objects/info 2>&1 || true
+          cat .git/objects/info/alternates 2>/dev/null || true
+          git for-each-ref refs/replace
+          echo "base-ancestry=$(git rev-list --count "$BASE_SHA") range=$(git rev-list --count "$BASE_SHA..HEAD") range-no-graph=$(git -c core.commitGraph=false rev-list --count "$BASE_SHA..HEAD")"
+          git log --format='%h %p %s' "$BASE_SHA..HEAD" | head -12
+          git config --list --show-origin | grep -v -i extraheader || true
+          env | grep -E '^GIT_' || true
+      - name: "DIAG owed right after sync"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run blizzard-change-notes owed --against "$BASE_SHA"
       - name: Provision mock fleet and Playwright
         run: |
           git config --global user.email ci@blizzard.local
@@ -120,6 +154,20 @@ jobs:
       - name: change notes (blizzard-change-notes check)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: uv run blizzard-change-notes check
+      - name: "DIAG before owed"
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          echo "pwd=$PWD toplevel=$(git rev-parse --show-toplevel) gitdir=$(git rev-parse --absolute-git-dir)"
+          echo "HEAD=$(git rev-parse HEAD) base=$BASE_SHA shallow=$(git rev-parse --is-shallow-repository)"
+          ls -la .git/shallow .git/info/grafts .git/objects/info 2>&1 || true
+          cat .git/objects/info/alternates 2>/dev/null || true
+          git for-each-ref refs/replace
+          echo "base-ancestry=$(git rev-list --count "$BASE_SHA") range=$(git rev-list --count "$BASE_SHA..HEAD") range-no-graph=$(git -c core.commitGraph=false rev-list --count "$BASE_SHA..HEAD")"
+          git log --format='%h %p %s' "$BASE_SHA..HEAD" | head -12
+          git config --list --show-origin | grep -v -i extraheader || true
+          env | grep -E '^GIT_' || true
       # Judge against the base commit recorded by the pull request event; a push has already been judged.
       - name: change notes owed (blizzard-change-notes owed)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' && github.event_name == 'pull_request' }}
@@ -131,7 +179,7 @@ jobs:
           echo "PR base SHA: $BASE_SHA"
           merge_base=$(git merge-base "$BASE_SHA" HEAD)
           echo "Merge base: $merge_base"
-          uv run blizzard-change-notes owed --against "$BASE_SHA"
+          GIT_TRACE=1 uv run blizzard-change-notes owed --against "$BASE_SHA"
       # A release cut is judged in `cut` mode, found by the same detector the upgrade rehearsal
       # uses; flips are judged against the pull request's base.
       - name: flag lifecycle (cut on a release cut, else pr)
