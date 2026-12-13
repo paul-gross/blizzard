@@ -141,12 +141,15 @@ names overlap.
 | `checks_timeout`                                | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#checks_timeout)                            |
 | `park_timeout_hours`                            | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#park_timeout_hours)                           |
 | `no_ci_grace_seconds`                           | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#no_ci_grace_seconds)                          |
+| `rate_reserve_watching_pct`                     | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_watching_pct)                          |
+| `rate_reserve_sweeping_pct`                     | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_sweeping_pct)                          |
 
 ## Pairs
 
 | First                                                                               | Second                                                                                  | Rule                                                                                           |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes) | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes) | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
+| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct) | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct) | In force, the share held from sweeping is at least the share held from watching. |
 
 ## Left in code
 

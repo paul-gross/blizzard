@@ -16,7 +16,7 @@ from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.config.forges import IReadForgeRepository
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId, IReadForgeRepository, RateReserve
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
 from blizzard.hub.domain.config.secrets import ISecretReader
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
@@ -57,9 +57,15 @@ def forge_authorizations(
     return build_forge_authorizations(secrets, forges=forges, tokens=tokens)
 
 
-def forge_budgets(clock: IClock) -> ForgeBudgets:
-    """The tenant's rate budgets, one per forge key, read in each forge kind's rate dialect."""
-    return ForgeBudgets(clock=clock, dialects=rate_dialect)
+def forge_budgets(clock: IClock, forges: IReadForgeRepository) -> ForgeBudgets:
+    """The tenant's rate budgets, one per forge key, read in each forge kind's rate dialect and admitted against its
+    forge's reserve as the store holds it at that admit (``bzh:config-read-on-use``)."""
+
+    def reserve_for(forge_id: str) -> RateReserve:
+        forge = forges.get(ForgeId(forge_id))
+        return DEFAULT_RATE_RESERVE if forge is None else forge.fields.rate_reserve
+
+    return ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=reserve_for)
 
 
 def work_source_authorizations(authorizations: IForgeAuthorizations) -> IWorkSourceAuthorizations:

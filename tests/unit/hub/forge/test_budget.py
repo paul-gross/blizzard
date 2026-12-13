@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, RateReserve
 from blizzard.hub.forge.budget import (
     BudgetKey,
     BudgetNoticeKind,
@@ -29,9 +30,15 @@ def _rate(remaining: int, *, limit: int = 100, reset: datetime = _RESET, bucket:
     return BudgetReading(bucket, limit, remaining, reset)
 
 
-def _budgets() -> tuple[ForgeBudgets, FixedClock]:
+def _budgets(reserves: dict[str, RateReserve] | None = None) -> tuple[ForgeBudgets, FixedClock]:
     clock = FixedClock(_NOW)
-    return ForgeBudgets(clock=clock, dialects=rate_dialect), clock
+    held = reserves if reserves is not None else {}
+    return (
+        ForgeBudgets(
+            clock=clock, dialects=rate_dialect, reserve_for=lambda forge: held.get(forge, DEFAULT_RATE_RESERVE)
+        ),
+        clock,
+    )
 
 
 def _admitted(budgets: ForgeBudgets, priority: ForgePriority, key: BudgetKey = _KEY) -> bool:
@@ -59,6 +66,40 @@ def test_each_priority_is_admitted_above_its_threshold_and_refused_at_it(
         budgets.admit(_KEY, priority)
     assert raised.value.resume_at == _RESET
     assert isinstance(raised.value, ForgeRateLimited)
+
+
+@pytest.mark.parametrize("limit", [1, 3, 5, 7, 60, 100, 4999, 5000, 12500])
+def test_the_default_reserve_admits_as_a_fifth_and_two_fifths_do(limit: int) -> None:
+    budgets, _ = _budgets()
+    edges = {0, 1, limit // 5, (2 * limit) // 5, limit}
+    for remaining in sorted({max(0, edge + step) for edge in edges for step in (-1, 0, 1)}):
+        budgets.learn(_KEY, _rate(remaining, limit=limit))
+
+        assert [_admitted(budgets, priority) for priority in ForgePriority] == [
+            remaining > 0,
+            remaining * 5 > limit,
+            remaining * 5 > 2 * limit,
+        ], (limit, remaining)
+
+
+def test_each_forge_is_admitted_at_its_own_reserve_read_on_every_admit() -> None:
+    reserves = {"frg_github": RateReserve(watching_pct=10, sweeping_pct=75)}
+    budgets, _ = _budgets(reserves)
+    other = BudgetKey("frg_other", "gh")
+
+    for key in (_KEY, other):
+        budgets.learn(key, _rate(50))
+    assert _admitted(budgets, ForgePriority.WATCHING)
+    assert not _admitted(budgets, ForgePriority.SWEEPING)
+    assert _admitted(budgets, ForgePriority.SWEEPING, other)
+
+    budgets.learn(_KEY, _rate(11))
+    assert _admitted(budgets, ForgePriority.WATCHING)
+    budgets.learn(_KEY, _rate(10))
+    assert not _admitted(budgets, ForgePriority.WATCHING)
+
+    reserves["frg_github"] = RateReserve(watching_pct=0, sweeping_pct=0)
+    assert _admitted(budgets, ForgePriority.SWEEPING)
 
 
 def test_an_unheard_budget_admits_every_caller() -> None:

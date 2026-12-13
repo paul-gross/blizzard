@@ -1,11 +1,12 @@
 """Each forge key's rate budget — one per (forge, authority) pair, held per tenant beside the forge registry.
 
 A budget learns from the readings its forge's answers carry, and turns its least important callers away before a
-request is made once the remaining budget falls: ``landing`` while any remains, ``watching`` above a fifth of the limit,
-``sweeping`` above two fifths. A budget with no live reading — never heard from, answered without a reading, past its
-reset, or just restarted — admits every caller; one marked spent by a forge refusal refuses every caller until that
-refusal lifts. How a forge's answer becomes a reading or a refusal verdict is its kind's :class:`IForgeRateDialect`;
-this module holds only the arithmetic over readings, free of any HTTP library."""
+request is made once the remaining budget falls: ``landing`` while any remains, ``watching`` and ``sweeping`` above the
+share of the limit the forge's :class:`~blizzard.hub.domain.config.forges.RateReserve` holds back from each. A budget
+with no live reading — never heard from, answered without a reading, past its reset, or just restarted — admits every
+caller; one marked spent by a forge refusal refuses every caller until that refusal lifts. How a forge's answer becomes
+a reading or a refusal verdict is its kind's :class:`IForgeRateDialect`; this module holds only the arithmetic over
+readings, free of any HTTP library."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.domain.config.forges import RateReserve
 from blizzard.hub.forge.landing import ForgeRateLimited
 
 #: The bucket every seam call is admitted against, and the one a reading lands in when the answer names none.
@@ -91,14 +93,14 @@ class ForgeBudgetLow(ForgeRateLimited):
     """A forge call turned away before it was sent: its budget is too low for its caller's priority."""
 
 
-def _admits(priority: ForgePriority, reading: BudgetReading) -> bool:
+def _admits(priority: ForgePriority, reading: BudgetReading, reserve: RateReserve) -> bool:
     match priority:
         case ForgePriority.LANDING:
             return reading.remaining > 0
         case ForgePriority.WATCHING:
-            return reading.remaining * 5 > reading.limit
+            return reading.remaining * 100 > reading.limit * reserve.watching_pct
         case ForgePriority.SWEEPING:
-            return reading.remaining * 5 > 2 * reading.limit
+            return reading.remaining * 100 > reading.limit * reserve.sweeping_pct
 
 
 @domain_model
@@ -116,9 +118,17 @@ class ForgeBudgets:
     """Every budget of one tenant, each made on its key's first use. It outlives every adapter, so an edit that
     rebuilds one keeps the budget its calls spend."""
 
-    def __init__(self, *, clock: IClock, dialects: Callable[[str], IForgeRateDialect]) -> None:
+    def __init__(
+        self,
+        *,
+        clock: IClock,
+        dialects: Callable[[str], IForgeRateDialect],
+        reserve_for: Callable[[str], RateReserve],
+    ) -> None:
+        """``reserve_for`` answers a forge id's reserve in force; it is asked on every admit."""
         self._clock = clock
         self._dialects = dialects
+        self._reserve_for = reserve_for
         self._budgets: dict[BudgetKey, _Budget] = {}
         self._notices: list[BudgetNotice] = []
         self._guard = threading.Lock()
@@ -126,6 +136,7 @@ class ForgeBudgets:
     def admit(self, key: BudgetKey, priority: ForgePriority, bucket: str = CORE_BUCKET) -> None:
         """Return when ``key``'s budget admits a ``priority`` caller to ``bucket``; :class:`ForgeBudgetLow`, resuming
         at the reading's reset or the spent-until, when it does not."""
+        reserve = self._reserve_for(key.forge_id)
         budget = self._budget(key)
         now = self._clock.now()
         with budget.lock:
@@ -133,7 +144,7 @@ class ForgeBudgets:
             if spent_until is not None and now < spent_until:
                 raise ForgeBudgetLow(spent_until, f"{key.forge_id}: spent until {spent_until}")
             reading = budget.readings.get(bucket)
-            if reading is None or reading.reset <= now or _admits(priority, reading):
+            if reading is None or reading.reset <= now or _admits(priority, reading, reserve):
                 return
             self._notice(budget, BudgetNoticeKind.BUDGET_LOW, key, bucket, reading, reading.reset)
         raise ForgeBudgetLow(

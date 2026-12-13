@@ -389,6 +389,9 @@ forges = Table(
     Column("created_at", UtcDateTime, nullable=False),
     Column("created_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_forges_tenant_id"), nullable=False),
+    # Percent of the forge's rate limit held back from watching and sweeping callers; null reads the default.
+    Column("rate_reserve_watching_pct", Integer, nullable=True),
+    Column("rate_reserve_sweeping_pct", Integer, nullable=True),
     PrimaryKeyConstraint("forge_id", name="pk_forges"),
     UniqueConstraint("tenant_id", "slug", name="uq_forges_tenant_slug"),
     UniqueConstraint("tenant_id", "api_base", name="uq_forges_tenant_api_base"),

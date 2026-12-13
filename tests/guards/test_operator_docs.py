@@ -348,7 +348,7 @@ _NODE_NAMES = {
 }
 _KNOBS: dict[str, set[str]] = {
     "RepositoryFields": {"park_timeout_hours", "no_ci_grace_seconds"},
-    "ForgeFields": set(),
+    "ForgeFields": {"rate_reserve_watching_pct", "rate_reserve_sweeping_pct"},
     "WorkSourceFields": set(),
     "NodeDoc": {"bounce_cap", "poll_interval_seconds", "poll_timeout_seconds", "retries_max", "checks_timeout"},
 }

@@ -14,7 +14,7 @@ import pytest
 from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
 from blizzard.hub.delivery.actions.landing.repo import LandingRun as _Run
 from blizzard.hub.delivery.actions.landing.repo import RepoLanding as _Target
-from blizzard.hub.domain.config.forges import ForgeId
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
 from blizzard.hub.domain.config.repositories import RepositoryId, ResolvedRepository
 from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
@@ -175,7 +175,7 @@ def test_rebase_graphql_rate_limit_spends_the_forge_budget() -> None:
             ("POST", "/graphql"): [reply(200, {"errors": [{"type": "RATE_LIMITED"}]}, {"Retry-After": "120"})],
         }
     )
-    budgets = ForgeBudgets(clock=harness.clock, dialects=rate_dialect)
+    budgets = ForgeBudgets(clock=harness.clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
     gate = BudgetGate(budgets, BudgetKey("forge", "token"), ForgePriority.LANDING)
 
     async def update(forge: GitHubLanding) -> None:
