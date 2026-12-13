@@ -45,11 +45,12 @@ describe('HubSettingsPage', () => {
   async function mountAuthorized(
     patch: NonNullable<Parameters<typeof stubHubClient>[0]['PATCH /api/admin/settings']>,
     changes: ReturnType<typeof change>[] = [],
+    cadence = 61,
   ) {
     const permissions = [...OPERATOR_ME_RESPONSE.permissions, 'settings:admin' as const];
     const me = { ...OPERATOR_ME_RESPONSE, permissions, tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })) };
     const rows = () => [
-      { key: 'sweeps.cadence.interval_seconds', value: 61, default: 60, lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
+      { key: 'sweeps.cadence.interval_seconds', value: cadence, default: 60, lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
       { key: 'produces_mode', value: 'warn', default: 'warn', lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
       { key: 'route_token_mode', value: 'enforce', default: 'warn', lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
       { key: 'action_pass_seconds', value: revision === 9 ? 600 : 300, default: 300, lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
@@ -156,16 +157,21 @@ describe('HubSettingsPage', () => {
     expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
   });
 
-  it('keeps 61 seconds unchanged across a minutes round trip and saves only the unrelated edit', async () => {
-    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+  it.each([61, 2 ** 53])('keeps %s seconds unchanged across a minutes round trip and saves only the unrelated edit', async (cadence) => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }), [], cadence);
     const id = 'hub-setting-sweeps.cadence.interval_seconds';
     for (const unit of [60, 1]) {
       byId<HTMLButtonElement>(`${id}-input-unit`)!.click();
       await settle(fixture);
       byId<HTMLElement>(`${id}-input-unit-${unit}`)!.click();
       await settle(fixture);
-      expect(byId<HTMLInputElement>(`${id}-input`)!.value).toBe(String(61 / unit));
-      expect(text(`${id}-error`)).toBeFalsy();
+      if (Number.isSafeInteger(cadence)) {
+        expect(byId<HTMLInputElement>(`${id}-input`)!.value).toBe(String(cadence / unit));
+        expect(text(`${id}-error`)).toBeFalsy();
+      } else {
+        expect(byId<HTMLInputElement>(`${id}-input`)!.value).toBe('');
+        expect(text(`${id}-error`)).toContain('blizzard hub admin settings set sweeps.cadence.interval_seconds');
+      }
       expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
     }
     typeSeconds('10');
@@ -173,6 +179,22 @@ describe('HubSettingsPage', () => {
     byId<HTMLButtonElement>('hub-settings-save')!.click();
     await settle(fixture);
     expect(written()[0].body).toEqual({ set: { action_pass_seconds: 600 }, unset: [] });
+  });
+
+  it.each(['replace', 'reset'])('can deliberately %s an oversized cadence', async (action) => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }), [], 2 ** 53);
+    const key = 'sweeps.cadence.interval_seconds';
+    if (action === 'reset') {
+      byId<HTMLButtonElement>(`hub-setting-${key}-reset`)!.click();
+    } else {
+      const input = byId<HTMLInputElement>(`hub-setting-${key}-input`)!;
+      input.value = '90';
+      input.dispatchEvent(new Event('input'));
+    }
+    await settle(fixture);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(written()[0].body).toEqual(action === 'reset' ? { set: {}, unset: [key] } : { set: { [key]: 90 }, unset: [] });
   });
 
   it('lets go of the read once an edit is reverted, so a refetch shows and saves against the new one', async () => {

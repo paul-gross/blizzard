@@ -23,11 +23,15 @@ export function unitFor(units: readonly SettingUnit[] | undefined, value: unknow
   return (whole ?? units[0]).factor;
 }
 
+function outsideBoardPrecision(spec: SettingSpec, value: unknown): boolean {
+  return spec.kind.type === 'number' && spec.kind.integer && typeof value === 'number' && !Number.isSafeInteger(value);
+}
+
 export function textOf(spec: SettingSpec, value: unknown, unit: number): string {
   const kind = spec.kind;
   if (kind.type === 'set') return Array.isArray(value) ? value.join(',') : '';
   if (kind.type === 'number' && typeof value === 'number') {
-    if (kind.integer && !Number.isSafeInteger(value)) return '';
+    if (outsideBoardPrecision(spec, value)) return '';
     return String(value / unit);
   }
   return value === undefined ? '' : settingValueText(value);
@@ -39,7 +43,7 @@ export function draftOf(spec: SettingSpec, value: unknown, unit?: number): Setti
   unit ??= unitFor(spec.kind.units, value);
   // A unit-only change leaves no edited draft. Rebuild from the saved number, not its rounded display text.
   const draft = { text: textOf(spec, value, unit), unit, reset: false };
-  return typeof value === 'number' && Number.isFinite(value) && (!spec.kind.integer || Number.isSafeInteger(value))
+  return typeof value === 'number' && Number.isFinite(value) && !outsideBoardPrecision(spec, value)
     ? { ...draft, exact: value }
     : draft;
 }
@@ -81,8 +85,7 @@ export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unkn
       const exact = draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit) ? draft.exact : undefined;
       const product = exact ?? (kind.integer && text ? wholeUnits(text, draft.unit, kind.base) : Number(text) * draft.unit);
       if (typeof product !== 'number') return product;
-      if (kind.integer && (Math.abs(product) > Number.MAX_SAFE_INTEGER ||
-          (text === '' && typeof current === 'number' && !Number.isSafeInteger(current)))) {
+      if ((kind.integer && Math.abs(product) > Number.MAX_SAFE_INTEGER) || (text === '' && outsideBoardPrecision(spec, current))) {
         return { error: `Too large for the board. Use blizzard hub admin settings set ${spec.key} with the exact value.` };
       }
       if (exact !== undefined) return { value: exact };
@@ -170,9 +173,11 @@ function fieldOf(catalogSpec: SettingSpec, row: HubSettingRow, edited: SettingDr
   const draft = edited ?? draftOf(spec, row.value, unit);
   const overridden = row.source === 'entry';
   const parsed = parseDraft(spec, draft, row.value);
-  // A key the operator has not touched shows the hub's value and is never written.
-  const dirty = edited === undefined ? false : draft.reset ? overridden : 'error' in parsed || !same(parsed.value, row.value);
   const kind = spec.kind;
+  // Switching units on a saved integer outside board precision keeps its blank display and CLI guidance.
+  // Only a replacement or an explicit reset should put that key in the write.
+  const unchangedBlank = draft.text === '' && outsideBoardPrecision(spec, row.value);
+  const dirty = edited !== undefined && (draft.reset ? overridden : !unchangedBlank && ('error' in parsed || !same(parsed.value, row.value)));
   const rawHint =
     kind.type === 'number' && draft.unit !== 1 && 'value' in parsed ? `= ${(parsed.value as number).toLocaleString()} ${kind.base}` : null;
   const matchesDefault = row.default !== undefined && same(row.value, row.default);
