@@ -871,7 +871,8 @@ export const listChangesApiConfigChangesGet = <ThrowOnError extends boolean = fa
 /**
  * Export Config
  *
- * Export the legacy document representation without repository history requirements or no-CI graces.
+ * Export the legacy document representation, without the settings older clients do not know: repository history
+ * requirements and no-CI graces, and forge call timing.
  */
 export const exportConfigApiConfigExportGet = <ThrowOnError extends boolean = false>(options?: Options<ExportConfigApiConfigExportGetData, ThrowOnError>): RequestResult<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError>({ url: '/api/config/export', ...options });
 

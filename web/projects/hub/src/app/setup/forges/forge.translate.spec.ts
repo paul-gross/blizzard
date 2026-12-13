@@ -29,7 +29,7 @@ describe('fromForgeSummary and fromForgeDetail', () => {
     expect(fromForgeSummary(wire)).toEqual({
       id: 'frg_1', slug: 'github', name: 'GitHub', kind: 'github', apiBase: 'https://api.github.com',
       webBase: null, webOrigin: 'https://github.com', watchingReservePct: null, sweepingReservePct: null,
-      revision: 2, retired: false,
+      attemptTimeoutSeconds: null, retryDelaysSeconds: null, revision: 2, retired: false,
     });
   });
 
@@ -70,6 +70,12 @@ describe('the edit baseline', () => {
     });
     expect(toForgeDraft(forge({ webBase: 'https://w.test' })).webBase).toBe('https://w.test');
   });
+
+  it('writes a stated timeout as its number, delays comma-separated, and no retry as none', () => {
+    expect(toForgeDraft(forge({ attemptTimeoutSeconds: 12.5, retryDelaysSeconds: [2, 5] })))
+      .toMatchObject({ attemptTimeout: '12.5', retryDelays: '2, 5' });
+    expect(toForgeDraft(forge({ retryDelaysSeconds: [] })).retryDelays).toBe('none');
+  });
 });
 
 const created = (request: object) => ({ ok: true, request: { ...request, ...UNSTATED } });
@@ -90,6 +96,17 @@ describe('toForgeCreateRequest', () => {
     });
     expect(toForgeCreateRequest({ ...draft, watchingReservePct: '101' }))
       .toEqual({ ok: false, fields: { watchingReservePct: expect.any(String) } });
+  });
+
+  it('leaves out a blank timeout and delays, sends none as no delays, and a list as numbers', () => {
+    const blank = toForgeCreateRequest({ ...DRAFT, attemptTimeout: ' ', retryDelays: ' ' });
+    expect(blank).toMatchObject({ ok: true });
+    expect(blank).not.toHaveProperty('request.attempt_timeout_seconds');
+    expect(blank).not.toHaveProperty('request.retry_delays_seconds');
+    expect(toForgeCreateRequest({ ...DRAFT, retryDelays: ' None ' }))
+      .toMatchObject({ ok: true, request: { retry_delays_seconds: [] } });
+    expect(toForgeCreateRequest({ ...DRAFT, attemptTimeout: ' 12 ', retryDelays: '1, 3,0.5' }))
+      .toMatchObject({ ok: true, request: { attempt_timeout_seconds: 12, retry_delays_seconds: [1, 3, 0.5] } });
   });
 });
 
@@ -125,6 +142,16 @@ describe('toForgeEditRequest', () => {
       .toEqual(edited({ rate_reserve_sweeping_pct: 70 }));
   });
 
+  it('sends a set timeout and delays, a cleared one as null, none as an empty list, and an equal value not at all', () => {
+    expect(toForgeEditRequest(DRAFT, { ...DRAFT, attemptTimeout: '12', retryDelays: '2,5' }))
+      .toEqual(edited({ attempt_timeout_seconds: 12, retry_delays_seconds: [2, 5] }));
+    const stated = { ...DRAFT, attemptTimeout: '12', retryDelays: '2, 5' };
+    expect(toForgeEditRequest(stated, { ...stated, attemptTimeout: '', retryDelays: '' }))
+      .toEqual(edited({ attempt_timeout_seconds: null, retry_delays_seconds: null }));
+    expect(toForgeEditRequest(stated, { ...stated, retryDelays: 'none' })).toEqual(edited({ retry_delays_seconds: [] }));
+    expect(toForgeEditRequest(stated, { ...stated, attemptTimeout: '12.0', retryDelays: '2,5' })).toEqual(edited({}));
+  });
+
   it('never sends the kind', () => {
     expect(toForgeEditRequest(DRAFT, { ...DRAFT, kind: 'gitlab' })).toEqual(edited({}));
   });
@@ -143,6 +170,15 @@ describe('FORGE_REFUSALS through readRefusal', () => {
     const error = { detail: [{ loc: ['body', 'rate_reserve_sweeping_pct'], msg: 'below watching', type: 'rate_reserve_inverted' }] };
     expect(readRefusal(error, FORGE_REFUSALS))
       .toEqual({ ok: false, fields: { sweepingReservePct: 'below watching' }, form: null });
+  });
+
+  it('lands timeout and delay entries on their fields', () => {
+    const error = { detail: [
+      { loc: ['body', 'attempt_timeout_seconds'], msg: 'too small', type: 'value_error' },
+      { loc: ['body', 'retry_delays_seconds'], msg: 'too many', type: 'value_error' },
+    ] };
+    expect(readRefusal(error, FORGE_REFUSALS))
+      .toEqual({ ok: false, fields: { attemptTimeout: 'too small', retryDelays: 'too many' }, form: null });
   });
 
   it('lands a 422 api_base entry on the API base', () => {

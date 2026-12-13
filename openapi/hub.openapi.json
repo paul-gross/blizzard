@@ -7147,7 +7147,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements and no-CI graces.",
+        "description": "A version-3 document including repository history requirements, no-CI graces, and forge call timing.",
         "properties": {
           "cadences": {
             "default": [],
@@ -7168,7 +7168,7 @@
           "forges": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/ForgeEntry"
+              "$ref": "#/components/schemas/ForgeEntryWithTiming"
             },
             "title": "Forges",
             "type": "array"
@@ -13217,6 +13217,17 @@
             "title": "Api Base",
             "type": "string"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -13254,6 +13265,20 @@
             ],
             "title": "Rate Reserve Watching Pct"
           },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -13283,6 +13308,17 @@
           "api_base": {
             "title": "Api Base",
             "type": "string"
+          },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
           },
           "budgets": {
             "items": {
@@ -13371,6 +13407,20 @@
             "title": "Retired",
             "type": "boolean"
           },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -13412,6 +13462,8 @@
           "web_origin",
           "rate_reserve_watching_pct",
           "rate_reserve_sweeping_pct",
+          "attempt_timeout_seconds",
+          "retry_delays_seconds",
           "revision",
           "created_at",
           "created_by",
@@ -13608,6 +13660,100 @@
         "title": "ForgeEntry",
         "type": "object"
       },
+      "ForgeEntryWithTiming": {
+        "additionalProperties": false,
+        "description": "A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default.",
+        "properties": {
+          "api_base": {
+            "title": "Api Base",
+            "type": "string"
+          },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "web_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Base"
+          }
+        },
+        "required": [
+          "slug",
+          "kind",
+          "api_base"
+        ],
+        "title": "ForgeEntryWithTiming",
+        "type": "object"
+      },
       "ForgeInUseProblem": {
         "additionalProperties": true,
         "description": "Enabled records still name the forge.",
@@ -13748,6 +13894,17 @@
             ],
             "title": "Api Base"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "name": {
             "anyOf": [
               {
@@ -13780,6 +13937,20 @@
               }
             ],
             "title": "Rate Reserve Watching Pct"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
           },
           "slug": {
             "anyOf": [
@@ -13925,6 +14096,17 @@
             "title": "Api Base",
             "type": "string"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -13982,6 +14164,20 @@
             "title": "Retired",
             "type": "boolean"
           },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -14016,6 +14212,8 @@
           "web_origin",
           "rate_reserve_watching_pct",
           "rate_reserve_sweeping_pct",
+          "attempt_timeout_seconds",
+          "retry_delays_seconds",
           "revision",
           "created_at",
           "created_by",
@@ -44568,7 +44766,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Export the legacy document representation without repository history requirements or no-CI graces.",
+        "description": "Export the legacy document representation, without the settings older clients do not know: repository history\nrequirements and no-CI graces, and forge call timing.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {

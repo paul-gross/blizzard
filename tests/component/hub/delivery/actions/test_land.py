@@ -43,7 +43,14 @@ from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import CredentialDraft
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, ConfiguredForge, ForgeId, IReadForgeRepository
+from blizzard.hub.domain.config.forges import (
+    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+    DEFAULT_RETRY_DELAYS_SECONDS,
+    FORGE_KIND_CAPABILITIES,
+    ConfiguredForge,
+    ForgeId,
+    IReadForgeRepository,
+)
 from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryId,
@@ -154,6 +161,8 @@ def test_pending_landing_polls_use_only_conditional_forge_reads_after_the_first_
         write_lock=asyncio.Lock,
         dialect=rate_dialect("github"),
         learn=lambda _reading: None,
+        attempt_timeout_seconds=DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        retry_delays_seconds=DEFAULT_RETRY_DELAYS_SECONDS,
     )
     forge = GitHubLanding(
         binding, clock=FixedClock(datetime(2026, 10, 23, tzinfo=UTC)), transport=httpx2.MockTransport(answer)
@@ -212,6 +221,8 @@ def _escalation_refused_at(token: str, refused: str) -> ActionEscalation:
         write_lock=asyncio.Lock,
         dialect=rate_dialect("github"),
         learn=lambda _reading: None,
+        attempt_timeout_seconds=DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        retry_delays_seconds=DEFAULT_RETRY_DELAYS_SECONDS,
     )
     forge = GitHubLanding(
         binding, clock=FixedClock(datetime(2026, 10, 23, tzinfo=UTC)), transport=httpx2.MockTransport(answer)

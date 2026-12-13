@@ -12,9 +12,9 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
+from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal
-from blizzard.hub.forge.internal.github_landing import ATTEMPT_TIMEOUT_SECONDS, GitHubLanding
+from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import (
     BranchRule,
     BranchRules,
@@ -353,14 +353,23 @@ def test_open_change_posts_as_the_hub_user() -> None:
     assert sent == {"title": "Title", "head": "feat", "base": "main", "body": "Body", "user": "blizzard-hub"}
 
 
-def test_every_call_carries_the_credential_and_a_thirty_second_timeout() -> None:
+def test_every_call_carries_the_credential_and_the_default_attempt_timeout() -> None:
     harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(200, pull())]})
 
     harness.run(lambda forge: forge.change(7))
 
     (request,) = harness.recorded.requests
     assert request.headers["authorization"] == "token tok"
-    assert request.extensions["timeout"]["read"] == ATTEMPT_TIMEOUT_SECONDS
+    assert request.extensions["timeout"]["read"] == DEFAULT_ATTEMPT_TIMEOUT_SECONDS == 30.0
+
+
+def test_every_call_carries_the_forges_configured_attempt_timeout() -> None:
+    harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(200, pull())]}, attempt_timeout_seconds=12.5)
+
+    harness.run(lambda forge: forge.change(7))
+
+    (request,) = harness.recorded.requests
+    assert all(request.extensions["timeout"][phase] == 12.5 for phase in ("connect", "read", "write", "pool"))
 
 
 def test_an_enterprise_server_origin_keeps_its_api_path() -> None:
@@ -927,6 +936,26 @@ def test_an_unavailable_forge_is_retried_after_one_then_three_seconds(failure: _
     assert not isinstance(raised.value, ForgeRateLimited)
     assert harness.sleeps == [1.0, 3.0]
     assert len(harness.recorded.requests) == 3
+
+
+def test_an_unavailable_forge_is_retried_after_exactly_its_configured_waits() -> None:
+    harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(502, {})]}, retry_delays_seconds=(2.0, 0.0, 5.5))
+
+    with pytest.raises(ForgeUnavailable):
+        harness.run(lambda forge: forge.change(7))
+
+    assert harness.sleeps == [2.0, 0.0, 5.5]
+    assert len(harness.recorded.requests) == 4
+
+
+def test_no_configured_waits_make_one_attempt_and_no_sleep() -> None:
+    harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(502, {})]}, retry_delays_seconds=())
+
+    with pytest.raises(ForgeUnavailable):
+        harness.run(lambda forge: forge.change(7))
+
+    assert harness.sleeps == []
+    assert len(harness.recorded.requests) == 1
 
 
 def test_a_retry_that_gets_an_answer_answers_it() -> None:

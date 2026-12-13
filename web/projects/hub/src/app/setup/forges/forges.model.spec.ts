@@ -16,10 +16,12 @@ describe('forge Setup models', () => {
     expect(forgeRows(rows, 'retired')[0].badges).toEqual([{ label: 'retired', tone: lifecycleTone(true) }]);
   });
 
-  it('draws kind on create only, in the order and labels the legacy list had', () => {
+  it('draws kind on create only, then the call timeout and retry delays naming their defaults', () => {
     expect(FORGE_FIELD_VIEWS.map((field) => [field.key, field.label])).toEqual([
       ['slug', 'Slug'], ['name', 'Name'], ['kind', 'Kind'], ['apiBase', 'API base'], ['webBase', 'Web base'],
       ['watchingReservePct', 'Watching reserve (%)'], ['sweepingReservePct', 'Sweeping reserve (%)'],
+      ['attemptTimeout', 'Attempt timeout, seconds (blank: 30)'],
+      ['retryDelays', 'Retry delays, seconds (blank: 1, 3; none: no retry)'],
     ]);
     expect(FORGE_FIELD_VIEWS.filter((field) => field.createOnly).map((field) => field.key)).toEqual(['kind']);
   });
@@ -48,6 +50,15 @@ describe('forge Setup models', () => {
     const facts = forgeRecordVm(forgeRecord({ sweepingReservePct: 60 }))!.facts.map((fact) => [fact.label, fact.value]);
     expect(facts).toContainEqual(['Watching reserve', 'default']);
     expect(facts).toContainEqual(['Sweeping reserve', '60%']);
+  });
+
+  it.each([
+    [null, '1, 3 s (default)'],
+    [[], 'none'],
+    [[2, 5], '2, 5 s'],
+  ])('reads retry delays %j as %s', (retryDelaysSeconds, shown) => {
+    const facts = forgeRecordVm(forgeRecord({ retryDelaysSeconds }))!.facts.map((fact) => [fact.label, fact.value]);
+    expect(facts).toContainEqual(['Retry delays', shown]);
   });
 
   it('shows the capabilities it offers and one fact per budget reading', () => {

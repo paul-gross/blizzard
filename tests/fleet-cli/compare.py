@@ -124,6 +124,8 @@ FORGE: dict[str, Any] = {
     "web_origin": "https://forge.example",
     "rate_reserve_watching_pct": 30,
     "rate_reserve_sweeping_pct": 60,
+    "attempt_timeout_seconds": None,
+    "retry_delays_seconds": None,
     "revision": 2,
     "created_at": "sample",
     "created_by": "sample",

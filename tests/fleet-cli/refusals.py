@@ -34,6 +34,8 @@ EXTRA = {
     "subscription create": 'name="demo" provider="claude"',
     "artifact get": "example",
     "clear-floor": "--runner r1",
+    "forge create": "--attempt-timeout 12.5 --retry-delays 2,5",
+    "forge edit": "--retry-delays none --clear attempt-timeout",
 }
 
 # Optional options no spelling passes: (command, arguments added to its required ones, whether it reaches the hub).

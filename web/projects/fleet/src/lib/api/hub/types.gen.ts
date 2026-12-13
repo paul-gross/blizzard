@@ -4352,7 +4352,7 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithHistory
  *
- * A version-3 document including repository history requirements and no-CI graces.
+ * A version-3 document including repository history requirements, no-CI graces, and forge call timing.
  */
 export type ConfigDocumentV3WithHistory = {
     /**
@@ -4366,7 +4366,7 @@ export type ConfigDocumentV3WithHistory = {
     /**
      * Forges
      */
-    forges?: Array<ForgeEntry>;
+    forges?: Array<ForgeEntryWithTiming>;
     /**
      * Projects
      */
@@ -8322,6 +8322,10 @@ export type ForgeCreateRequest = {
      */
     api_base: string;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
      * Kind
      */
     kind: string;
@@ -8337,6 +8341,10 @@ export type ForgeCreateRequest = {
      * Rate Reserve Watching Pct
      */
     rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -8355,6 +8363,10 @@ export type ForgeDetail = {
      * Api Base
      */
     api_base: string;
+    /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds: number | null;
     /**
      * Budgets
      */
@@ -8407,6 +8419,10 @@ export type ForgeDetail = {
      * Retired
      */
     retired: boolean;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds: Array<number> | null;
     /**
      * Revision
      */
@@ -8508,6 +8524,50 @@ export type ForgeEntry = {
      * Rate Reserve Watching Pct
      */
     rate_reserve_watching_pct?: number | null;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Web Base
+     */
+    web_base?: string | null;
+};
+
+/**
+ * ForgeEntryWithTiming
+ *
+ * A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default.
+ */
+export type ForgeEntryWithTiming = {
+    /**
+     * Api Base
+     */
+    api_base: string;
+    /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -8626,6 +8686,10 @@ export type ForgePatchRequest = {
      */
     api_base?: string | null;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
      * Name
      */
     name?: string | null;
@@ -8637,6 +8701,10 @@ export type ForgePatchRequest = {
      * Rate Reserve Watching Pct
      */
     rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -8740,6 +8808,10 @@ export type ForgeSummary = {
      */
     api_base: string;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds: number | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -8775,6 +8847,10 @@ export type ForgeSummary = {
      * Retired
      */
     retired: boolean;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds: Array<number> | null;
     /**
      * Revision
      */

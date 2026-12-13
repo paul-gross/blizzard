@@ -10,6 +10,7 @@ commit. Whether a forge may be retired is the domain's judgment, not this adapte
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -104,6 +105,8 @@ def _columns(record: ConfiguredForge) -> dict[str, object]:
         "web_base": None if f.web_base is None else canonical_origin(f.web_base),
         "rate_reserve_watching_pct": f.rate_reserve_watching_pct,
         "rate_reserve_sweeping_pct": f.rate_reserve_sweeping_pct,
+        "attempt_timeout_seconds": f.attempt_timeout_seconds,
+        "retry_delays_seconds": None if f.retry_delays_seconds is None else json.dumps(list(f.retry_delays_seconds)),
     }
 
 
@@ -307,6 +310,10 @@ def _of(row: Row[Any], *, retired: bool) -> ConfiguredForge:
             web_base=row.web_base,
             rate_reserve_watching_pct=row.rate_reserve_watching_pct,
             rate_reserve_sweeping_pct=row.rate_reserve_sweeping_pct,
+            attempt_timeout_seconds=row.attempt_timeout_seconds,
+            retry_delays_seconds=None
+            if row.retry_delays_seconds is None
+            else tuple(float(delay) for delay in json.loads(row.retry_delays_seconds)),
         ),
         revision=row.revision,
         created_at=row.created_at,

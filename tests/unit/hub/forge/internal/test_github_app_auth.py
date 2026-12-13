@@ -20,7 +20,11 @@ from blizzard.foundation.clock import ControlledClock
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credentials import ResolvedCredential
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
+from blizzard.hub.domain.config.forges import (
+    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+    DEFAULT_RETRY_DELAYS_SECONDS,
+    FORGE_KIND_CAPABILITIES,
+)
 from blizzard.hub.domain.kernel.forge_refusals import (
     AuthRefusal,
     ForgeAccessUnavailable,
@@ -710,6 +714,8 @@ def _land(
         write_lock=lambda: lock,
         dialect=rate_dialect("github"),
         learn=lambda _reading: None,
+        attempt_timeout_seconds=DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        retry_delays_seconds=DEFAULT_RETRY_DELAYS_SECONDS,
     )
 
     async def nap(_seconds: float) -> None:

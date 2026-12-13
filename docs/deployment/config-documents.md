@@ -138,10 +138,11 @@ origins, so an entry carrying `forge_api_url`, `api_base`, or `web_base` is refu
 
 A forge entry is keyed by `slug` and carries `kind`, `api_base`, and optional `name`, `web_base`,
 `rate_reserve_watching_pct` and `rate_reserve_sweeping_pct`
-([what they hold back](./forges.md#rate_reserve_watching_pct)). The kind of an existing forge cannot change. A slug
-another forge left is refused, naming its holder. Forge entries reconcile after the secret check and before sources and
-repositories, so those entries may name a forge declared in the same file. [forges.md](./forges.md) owns the forge
-record.
+([what they hold back](./forges.md#rate_reserve_watching_pct)), `attempt_timeout_seconds`, and `retry_delays_seconds`;
+an explicit `null` returns either call-timing field to its default, and a full export writes both, `null` when unset.
+The kind of an existing forge cannot change. A slug another forge left is refused, naming its holder. Forge entries
+reconcile after the secret check and before sources and repositories, so those entries may name a forge declared in the
+same file. [forges.md](./forges.md) owns the forge record.
 
 A project entry is keyed by its `slug`; one the document creates needs a `name`. A `color` it states is stored, and one
 it leaves out keeps the stored color, or gives a created project the tenant's least-used one
@@ -251,11 +252,12 @@ repository also gets its `landing_order`; one that ranks nothing gets none. A pr
 base branch gets its `repository_branches`; one whose links all inherit gets none. The built-in `hub` work source is
 never exported.
 
-The CLI reads `GET /api/config/export/full`, which includes repository `history` and `no_ci_grace_seconds`, and falls
-back to `GET /api/config/export` when an older hub does not offer the full endpoint. The legacy endpoint omits both even
-on a new hub, preserving compatibility with older clients. Applying that document to an existing repository leaves both
-alone; creating a repository from it gives the defaults, `any` and no grace of its own, so it is not a lossless backup
-of either. Use the full endpoint or a current CLI against a current hub to preserve the settings.
+The CLI reads `GET /api/config/export/full`, which includes repository `history` and `no_ci_grace_seconds` and each
+forge's `attempt_timeout_seconds` and `retry_delays_seconds`, and falls back to `GET /api/config/export` when an older
+hub does not offer the full endpoint. The legacy endpoint omits those fields even on a new hub, preserving compatibility
+with older clients. Applying that document to an existing record leaves those fields alone; creating a record from it
+gives their defaults, so it is not a lossless backup of them. Use the full endpoint or a current CLI against a current
+hub to preserve the settings.
 
 An export is a version-3 document, from the CLI and from both HTTP endpoints; any other `--version`, or `?version=`, is
 refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an unreferenced

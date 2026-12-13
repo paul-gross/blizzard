@@ -293,3 +293,37 @@ def test_a_reserve_edit_moves_the_tenants_next_admit_with_no_restart(hub: HubHar
     assert hub.client.patch("/api/forges/ghe", json={"rate_reserve_sweeping_pct": 20}).status_code == 200
 
     budgets.admit(key, ForgePriority.SWEEPING)
+
+
+def test_call_timing_is_taken_on_create_set_and_cleared_on_patch_and_read_back(hub: HubHarness) -> None:
+    created = hub.client.post(
+        "/api/forges",
+        json={
+            "slug": "ghe",
+            "kind": "github",
+            "api_base": "https://ghe.example/api/v3",
+            "attempt_timeout_seconds": 12.5,
+            "retry_delays_seconds": [2, 5],
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert (created.json()["attempt_timeout_seconds"], created.json()["retry_delays_seconds"]) == (12.5, [2.0, 5.0])
+    assert hub.client.get("/api/forges/ghe").json()["retry_delays_seconds"] == [2.0, 5.0]
+
+    emptied = hub.client.patch("/api/forges/ghe", json={"retry_delays_seconds": []}).json()
+    assert (emptied["revision"], emptied["retry_delays_seconds"]) == (2, [])
+
+    cleared = hub.client.patch("/api/forges/ghe", json={"attempt_timeout_seconds": None, "retry_delays_seconds": None})
+    assert cleared.status_code == 200, cleared.text
+    read = hub.client.get("/api/forges/ghe").json()
+    assert (read["revision"], read["attempt_timeout_seconds"], read["retry_delays_seconds"]) == (3, None, None)
+
+
+def test_a_forge_created_without_call_timing_reads_null_and_a_bad_value_is_refused(hub: HubHarness) -> None:
+    created = _create(hub)
+    assert (created["attempt_timeout_seconds"], created["retry_delays_seconds"]) == (None, None)
+
+    refused = hub.client.patch("/api/forges/ghe", json={"attempt_timeout_seconds": 0})
+
+    assert refused.status_code == 422, refused.text
+    assert hub.client.get("/api/forges/ghe").json()["revision"] == 1

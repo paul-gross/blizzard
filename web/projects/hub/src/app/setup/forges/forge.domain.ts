@@ -16,6 +16,10 @@ export interface ForgeDraft {
   readonly sweepingReserveDefault: boolean;
   /** Percent as typed; judged only while the default is not chosen. */
   readonly sweepingReservePct: string;
+  /** Seconds one forge call may take; blank for the default. */
+  readonly attemptTimeout: string;
+  /** Comma-separated seconds waited before each retry; blank for the default, `none` for no retry. */
+  readonly retryDelays: string;
 }
 
 /** The draft a create opens with: nothing stated but the default reserves. */
@@ -29,6 +33,8 @@ export const EMPTY_FORGE_DRAFT: ForgeDraft = {
   watchingReservePct: '',
   sweepingReserveDefault: true,
   sweepingReservePct: '',
+  attemptTimeout: '',
+  retryDelays: '',
 };
 
 /** The percent of its rate limit a forge holds back from each caller when its record states none — the hub's own. */
@@ -67,6 +73,40 @@ export function reservePairMessage(
     : null;
 }
 
+/** What the hub uses when a forge states no attempt timeout or retry delays. */
+export const DEFAULT_ATTEMPT_TIMEOUT_SECONDS = 30;
+export const DEFAULT_RETRY_DELAYS_SECONDS: readonly number[] = [1, 3];
+/** The most retry delays a forge may state. */
+export const MAX_RETRY_DELAYS = 5;
+
+/** The number spelling every client of the hub accepts: a plain decimal, no digit separators or base prefixes. */
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+
+function parseSeconds(text: string): number {
+  return DECIMAL.test(text) ? Number(text) : Number.NaN;
+}
+
+/** An attempt timeout's text as seconds: `null` when blank, `NaN` when not a number. */
+export function parseAttemptTimeout(text: string): number | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : parseSeconds(trimmed);
+}
+
+/** Retry delays' text as seconds: `null` when blank, none for `none`, otherwise each comma-separated entry, `NaN`
+ * where an entry is not a number. */
+export function parseRetryDelays(text: string): readonly number[] | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  if (trimmed.toLowerCase() === 'none') return [];
+  return trimmed.split(',').map((part) => parseSeconds(part.trim()));
+}
+
+/** Retry delays as the draft writes them: blank for the default, `none` for no retry. */
+export function retryDelaysText(delays: readonly number[] | null): string {
+  if (delays === null) return '';
+  return delays.length === 0 ? 'none' : delays.join(', ');
+}
+
 /** A forge as the list reads it. */
 export interface Forge {
   readonly id: string;
@@ -81,6 +121,10 @@ export interface Forge {
   readonly watchingReservePct: number | null;
   /** Percent held from sweeping callers; `null` when the hub's default applies. */
   readonly sweepingReservePct: number | null;
+  /** Seconds one forge call may take; `null` for the default. */
+  readonly attemptTimeoutSeconds: number | null;
+  /** Seconds waited before each retry; `null` for the default, empty for no retry. */
+  readonly retryDelaysSeconds: readonly number[] | null;
   readonly revision: number;
   readonly retired: boolean;
 }
