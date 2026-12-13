@@ -845,8 +845,6 @@ class RunnerConfig:
     #: the periodic sweep prunes them (``[worker_stdout] retention_days``) —
     #: independent of lease release, which leaves them in place.
     worker_stdout_retention_days: int = DEFAULT_WORKER_STDOUT_RETENTION_DAYS
-    #: How long a graceful shutdown, or a pause, waits for an interrupted worker before killing it
-    #: (``shutdown_drain_seconds``).
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: Lease-trace sweep knobs; every field at its default when ``[tracing]`` is absent.
     tracing: RunnerTracingConfig = field(default_factory=RunnerTracingConfig)

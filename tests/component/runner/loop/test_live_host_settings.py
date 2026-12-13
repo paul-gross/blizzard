@@ -28,10 +28,11 @@ from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.service import IHostRunnerHub
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignal, WakeSignals
-from blizzard.runner.loop_wiring import ResumeMarking
+from blizzard.runner.loop_wiring import LoopContextFactory, ResumeMarking, with_loop_context
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -169,30 +170,64 @@ class _SweepSpy:
             action()
 
 
+def _recording_hub_timeouts(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The timeout each hub request is sent under, the hub answering none of them."""
+    sent: list[float] = []
+
+    def unreachable(transport: httpx2.HTTPTransport, request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.extensions["timeout"]["read"])
+        raise httpx2.ConnectError("down", request=request)
+
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", unreachable)
+    return sent
+
+
 def test_a_loop_timeout_write_reaches_the_next_tick_and_the_next_drain(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     opened = _opened(tmp_path, monkeypatch, "hub_timeout_seconds = 12")
     host = opened.host
     hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
+    sent = _recording_hub_timeouts(monkeypatch)
+    drains: list[float] = []
+    build = LoopContextFactory.build
+
+    def recording(*args: Any, **kwargs: Any) -> LoopContext:
+        ctx = build(*args, **kwargs)
+        drains.append(ctx.config.shutdown_drain_seconds)
+        return ctx
+
+    monkeypatch.setattr(LoopContextFactory, "build", recording)
     try:
         stepper = hosted.steppers[0]
         marking = runner_child(host_runners(host)[0]).resolver.get(ResumeMarking)
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
-        assert stepper._client is not None  # pyright: ignore[reportPrivateUsage]
-        assert stepper._client.timeout == httpx2.Timeout(12)  # pyright: ignore[reportPrivateUsage]
-        assert marking.drain_seconds() == 60
+        assert set(sent) == {12} and drains[-1] == 60 and marking.drain_seconds() == 60
 
         _write(host, hub_timeout_seconds=7, shutdown_drain_seconds=5)
+        sent.clear()
 
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
-        assert stepper._client.timeout == httpx2.Timeout(7)  # pyright: ignore[reportPrivateUsage]
-        assert stepper._ctx is not None  # pyright: ignore[reportPrivateUsage]
-        assert stepper._ctx.config.shutdown_drain_seconds == 5  # pyright: ignore[reportPrivateUsage]
-        assert marking.drain_seconds() == 5
+        assert set(sent) == {7} and drains[-1] == 5 and marking.drain_seconds() == 5
     finally:
         hosted.close()
         opened.close()
+
+
+def test_an_operator_verbs_pass_calls_the_hub_under_the_live_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = _host(tmp_path, monkeypatch, "hub_timeout_seconds = 12")
+    child = runner_child(host_runners(host)[0])
+    sent = _recording_hub_timeouts(monkeypatch)
+    try:
+        _write(host, hub_timeout_seconds=7)
+
+        with_loop_context(child, lambda ctx: IdentityCheck(ctx).run())
+
+        assert set(sent) == {7}
+    finally:
+        host.close()
 
 
 def test_a_tracing_write_reaches_the_next_sweep_and_not_the_running_one(

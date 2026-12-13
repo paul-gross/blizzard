@@ -284,9 +284,7 @@ class HostConfig:
     loop: LoopMode = LoopMode.TIMED
     #: Seconds a timed host waits between passes, as the file states it; ``None`` when it states none.
     tick_seconds: float | None = None
-    #: The timeout on each of a runner loop's calls to the hub.
     hub_timeout_seconds: float = DEFAULT_HUB_TIMEOUT_SECONDS
-    #: How long a graceful shutdown, or a pause, waits for an interrupted worker before killing it.
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     hub_url: str = DEFAULT_HUB_URL
     public_urls: tuple[str, ...] = ()

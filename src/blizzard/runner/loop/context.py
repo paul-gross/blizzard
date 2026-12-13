@@ -133,7 +133,6 @@ class LoopConfig:
     #: the periodic `Retention` sweep prunes them — unrelated to release, which
     #: leaves them in place.
     worker_stdout_retention_days: int = 14
-    #: How long a pause park waits for its interrupted processes before killing them.
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: The per-chunk spend cap; ``None`` means no cap.
     chunk_cap_usd: float | None = None
