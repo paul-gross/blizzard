@@ -69,6 +69,7 @@ describe('repositoryRecordVm', () => {
       ['Landing policy', 'merge on checks'],
       ['Allow no CI', 'No'],
       ['No CI policy', 'Only permits absent checks, not failing or pending checks. Snapshotted at the first turn of a visit; changes affect later visits.'],
+      ['No-CI grace', 'Default'],
       ['Created by', 'pgross'],
     ]);
     expect(vm.revision).toBe(2);
@@ -105,6 +106,11 @@ describe('repository detail policy facts', () => {
       'Park timeout': '6 h',
     });
     expect(facts(repository({ landingPolicy: 'park' }))['Park timeout']).toBe('default');
+  });
+
+  it('shows the no-CI grace as seconds, or Default when none is stated', () => {
+    expect(facts(BLIZZARD)['No-CI grace']).toBe('Default');
+    expect(facts(repository({ noCiGraceSeconds: 45 }))['No-CI grace']).toBe('45 s');
   });
 
   it('reads an unlisted stored policy raw', () => {
@@ -189,7 +195,12 @@ describe('repositoryFieldViews', () => {
     expect(shown('')).not.toContain('parkTimeoutHours');
   });
 
-  it('offers every draft field but the default flag, which the timeout field carries', () => {
+  it('draws the no-CI grace as seconds or the default, shown under every policy', () => {
+    expect(field('noCiGraceSeconds')).toMatchObject({ kind: 'number', orDefault: { key: 'noCiGraceDefault', label: 'Default' } });
+    expect(field('noCiGraceSeconds')?.shownWhen).toBeUndefined();
+  });
+
+  it('offers every draft field but the default flags, which the number fields carry', () => {
     expect(fields.map((view) => view.key)).toEqual([
       'slug',
       'name',
@@ -200,6 +211,7 @@ describe('repositoryFieldViews', () => {
       'credential',
       'landingPolicy',
       'allowNoCi',
+      'noCiGraceSeconds',
       'parkTimeoutHours',
     ]);
   });

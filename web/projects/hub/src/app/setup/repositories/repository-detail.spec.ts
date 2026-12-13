@@ -17,7 +17,7 @@ import {
 } from 'fleet/testing';
 
 import { RepositoryDetail } from './repository-detail';
-import { PARK_TIMEOUT_MESSAGE } from './repository.domain';
+import { NO_CI_GRACE_MESSAGE, PARK_TIMEOUT_MESSAGE } from './repository.domain';
 
 const CORE = repositorySummary({
   forge_id: 'frg_github',
@@ -167,6 +167,9 @@ describe('RepositoryDetail', () => {
     await settle(harness.fixture);
   }
 
+  const chip = (flag: string) =>
+    testid(testid(document, `admin-repository-edit-field-${flag}`)!, 'kit-or-default-chip')!;
+
   async function save(harness: RouterTestingHarness): Promise<void> {
     testid(document, 'kit-form-save')!.click();
     await settle(harness.fixture);
@@ -177,12 +180,60 @@ describe('RepositoryDetail', () => {
     const { harness } = await open('/setup/repositories/repo_c');
     expect(root(harness).textContent).toContain('6 h');
     await startEdit(harness);
-    testid(document, 'kit-or-default-chip')!.click();
+    chip('parkTimeoutDefault').click();
     await settle(harness.fixture);
     expect(testid(document, 'admin-repository-edit-diff')?.textContent).toContain('Default');
     await save(harness);
 
     expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')[0].body).toEqual({ park_timeout_hours: null });
+  });
+
+  it('shows the no-CI grace, or Default when the repository states none', async () => {
+    const { harness } = await open('/setup/repositories/repo_c');
+    const text = root(harness).textContent ?? '';
+    expect(text).toContain('No-CI grace');
+    expect(text).toContain('Default');
+  });
+
+  it('sends the default no-CI grace choice as null', async () => {
+    record = { ...CORE, no_ci_grace_seconds: 45 };
+    const { harness } = await open('/setup/repositories/repo_c');
+    expect(root(harness).textContent).toContain('45 s');
+    await startEdit(harness);
+    chip('noCiGraceDefault').click();
+    await settle(harness.fixture);
+    await save(harness);
+
+    expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')[0].body).toEqual({ no_ci_grace_seconds: null });
+  });
+
+  it('marks stated seconds that are not whole seconds from 1 and sends nothing', async () => {
+    record = { ...CORE, no_ci_grace_seconds: 45 };
+    const { harness } = await open('/setup/repositories/repo_c');
+    await startEdit(harness);
+    for (const seconds of ['4.5', '0']) {
+      await type(harness, 'admin-repository-edit-field-noCiGraceSeconds', seconds);
+      await save(harness);
+      expect(testid(document, 'admin-repository-edit-dialog')!.textContent).toContain(NO_CI_GRACE_MESSAGE);
+    }
+    expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')).toHaveLength(0);
+  });
+
+  it('lands a hub refusal on the no-CI grace field', async () => {
+    record = { ...CORE, no_ci_grace_seconds: 45 };
+    patch = () =>
+      stubError(422, {
+        type: 'urn:blizzard:problem:config-field-invalid',
+        title: 'Unprocessable',
+        instance: '/',
+        detail: 'Invalid configuration.',
+        errors: [{ loc: ['body', 'no_ci_grace_seconds'], msg: 'no_ci_grace_seconds must be at least 1' }],
+      });
+    const { harness } = await open('/setup/repositories/repo_c');
+    await startEdit(harness);
+    await type(harness, 'admin-repository-edit-field-noCiGraceSeconds', '30');
+    await save(harness);
+    expect(testid(document, 'admin-repository-edit-dialog')!.textContent).toContain('no_ci_grace_seconds must be at least 1');
   });
 
   it('marks stated hours that are not whole hours from 1 and sends nothing', async () => {

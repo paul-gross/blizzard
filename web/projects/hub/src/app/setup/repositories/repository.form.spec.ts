@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 
 import { repositoryDraft } from './repository.builders';
-import { EMPTY_REPOSITORY_DRAFT, PARK_TIMEOUT_MESSAGE, type RepositoryDraft } from './repository.domain';
+import {
+  EMPTY_REPOSITORY_DRAFT,
+  NO_CI_GRACE_MESSAGE,
+  PARK_TIMEOUT_MESSAGE,
+  type RepositoryDraft,
+} from './repository.domain';
 import { repositoryRules } from './repository.form';
 
 function tree(draft: RepositoryDraft, rules = repositoryRules) {
@@ -83,6 +88,36 @@ describe('repository rules', () => {
       expect(f().valid()).toBe(true);
       f.parkTimeoutDefault().value.set(false);
       expect(f.parkTimeoutHours().value()).toBe('0');
+      expect(f().valid()).toBe(false);
+    });
+  });
+
+  describe('no-CI grace', () => {
+    const graced = (seconds: string, noCiGraceDefault = false) =>
+      tree(repositoryDraft({ noCiGraceDefault, noCiGraceSeconds: seconds }));
+
+    it('is shown under every policy, and disabled and unjudged while the default is chosen', () => {
+      const f = graced('x', true);
+      expect(f.noCiGraceSeconds().hidden()).toBe(false);
+      expect(f.noCiGraceSeconds().disabled()).toBe(true);
+      expect(f().valid()).toBe(true);
+    });
+
+    it('takes whole seconds from 1', () => {
+      expect(graced('1')().valid()).toBe(true);
+      TestBed.resetTestingModule();
+      expect(graced('600')().valid()).toBe(true);
+    });
+
+    it.each([
+      ['blank', ''],
+      ['malformed', '4.5'],
+      ['signed', '-1'],
+      ['zero', '0'],
+      ['overflowing', '99999999999999999999'],
+    ])('marks %s stated seconds', (_name, seconds) => {
+      const f = graced(seconds);
+      expect(f.noCiGraceSeconds().errors().map((e) => e.message)).toEqual([NO_CI_GRACE_MESSAGE]);
       expect(f().valid()).toBe(false);
     });
   });

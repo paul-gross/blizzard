@@ -1684,6 +1684,10 @@ export type CapturedLandingTermsView = {
      */
     landing_position: number | null;
     /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds: number | null;
+    /**
      * Park Timeout Hours
      */
     park_timeout_hours: number | null;
@@ -14375,6 +14379,10 @@ export type RepositoryCreateRequest = {
      */
     name?: string | null;
     /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
+    /**
      * Owner
      */
     owner: string;
@@ -14510,6 +14518,10 @@ export type RepositoryEntryV3WithHistory = {
      * Name
      */
     name?: string | null;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
     /**
      * Owner
      */
@@ -14657,9 +14669,9 @@ export type RepositoryNotFoundProblem = {
  * RepositoryPatchRequest
  *
  * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
- * field but ``park_timeout_hours``, where it clears the timeout back to its default. ``forge`` re-points the
- * repository at a forge by id or slug. A slug that changes keeps resolving to the repository until another claims
- * it.
+ * field but ``park_timeout_hours`` and ``no_ci_grace_seconds``, where it clears the field back to its default.
+ * ``forge`` re-points the repository at a forge by id or slug. A slug that changes keeps resolving to the repository
+ * until another claims it.
  */
 export type RepositoryPatchRequest = {
     /**
@@ -14684,6 +14696,10 @@ export type RepositoryPatchRequest = {
      * Name
      */
     name?: string | null;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
     /**
      * Owner
      */
@@ -14791,6 +14807,10 @@ export type RepositorySummary = {
      * Name
      */
     name: string;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds: number | null;
     /**
      * Owner
      */
