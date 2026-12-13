@@ -427,8 +427,8 @@ naming it in the runner's log:
 - a binary and service of different major versions, while they differ;
 - a tier in `[runner.opencode.models.aliases]` naming a model the service's model listing does not hold, since it lists
   only the models of providers it is signed in to;
-- a variant in `[runner.opencode.effort.aliases]` that a tier's model does not offer — an effort with no alias passes
-  through as its own variant, which only the launch that asks for it checks.
+- a variant in `[runner.opencode.effort.aliases]` that a tier's model does not offer. Only the launch checks a variant
+  [passed through without an alias](./runner-settings.md#runneropencodeeffortaliases).
 
 The runner reads the listing alone, never the service's credentials, and a health check starts a service that is not
 running, as a launch does; a version still inside OpenCode 2's range is available again once observed. On OpenCode 1, a
