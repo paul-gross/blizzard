@@ -89,6 +89,7 @@ SUITES: tuple[Suite, ...] = (
     ),
     Suite("isolation-declared", "cases", "playwright", ("isolation-cross-check.yml:declared",)),
     Suite("isolation-raised", "cases", "playwright", ("isolation-cross-check.yml:raised",)),
+    Suite("postgres-migration-fixtures", "cases", "pytest", ("migration-backends.yml:migration-backends",)),
     Suite(
         "postgres-uow-concurrency",
         "unit",
@@ -115,6 +116,7 @@ NON_TEST_JOBS: frozenset[str] = frozenset(
         "isolation-cross-check.yml:mock-ref",
         "isolation-cross-check.yml:compare",
         "pr.yml:versions-changed",
+        "pr.yml:migrations-changed",
         "pr.yml:store-baseline-result",
         "pr.yml:release-cut",
         "pr.yml:cut-wheel",

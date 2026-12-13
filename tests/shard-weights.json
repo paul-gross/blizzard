@@ -106686,10 +106686,6 @@
         }
       }
     },
-    "web-shell-sweep": {
-      "fallback": 1,
-      "missing": "no timing evidence yet"
-    },
     "image-smoke": {
       "fallback": 89,
       "entries": {
@@ -106715,6 +106711,10 @@
           "weight": 55
         }
       }
+    },
+    "postgres-migration-fixtures": {
+      "fallback": 1,
+      "missing": "no timing evidence yet"
     },
     "postgres-uow-concurrency": {
       "fallback": 5,
@@ -110443,6 +110443,10 @@
           "weight": 21
         }
       }
+    },
+    "web-shell-sweep": {
+      "fallback": 1,
+      "missing": "no timing evidence yet"
     },
     "web-story-render": {
       "fallback": 377,

@@ -87,9 +87,8 @@ def test_losing_first_insert_preserves_the_outer_unit(runner_host: RunnerHost, s
         engine.dispose()
 
 
-def test_existing_row_excludes_another_unit_until_commit(runner_host: RunnerHost, store_backend: Backend) -> None:
-    if store_backend is not Backend.POSTGRES:
-        pytest.skip("SQLite serializes writers at the database level")
+@pytest.mark.migration_backend_only("postgres", reason="SQLite serializes writers at the database level")
+def test_existing_row_excludes_another_unit_until_commit(runner_host: RunnerHost) -> None:
     engine = create_engine_from_url(runner_host().db_url)
     locks = HostLockStore()
     keys = [runner_lock("r")]
