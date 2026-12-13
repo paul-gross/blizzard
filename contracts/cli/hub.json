@@ -5895,6 +5895,30 @@
               "type": "text"
             },
             {
+              "help": "Percent of the rate limit held back from watching callers (default: 20).",
+              "hidden": false,
+              "kind": "option",
+              "name": "rate_reserve_watching",
+              "opts": [
+                "--rate-reserve-watching"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
+              "help": "Percent of the rate limit held back from sweeping callers (default: 40).",
+              "hidden": false,
+              "kind": "option",
+              "name": "rate_reserve_sweeping",
+              "opts": [
+                "--rate-reserve-sweeping"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -6003,6 +6027,54 @@
               "name": "clear_web_base",
               "opts": [
                 "--clear-web-base"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Percent of the rate limit held back from watching callers (20 when unset).",
+              "hidden": false,
+              "kind": "option",
+              "name": "rate_reserve_watching",
+              "opts": [
+                "--rate-reserve-watching"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
+              "help": "Percent of the rate limit held back from sweeping callers (40 when unset).",
+              "hidden": false,
+              "kind": "option",
+              "name": "rate_reserve_sweeping",
+              "opts": [
+                "--rate-reserve-sweeping"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer"
+            },
+            {
+              "help": "Return the watching reserve to its default.",
+              "hidden": false,
+              "kind": "option",
+              "name": "clear_rate_reserve_watching",
+              "opts": [
+                "--clear-rate-reserve-watching"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Return the sweeping reserve to its default.",
+              "hidden": false,
+              "kind": "option",
+              "name": "clear_rate_reserve_sweeping",
+              "opts": [
+                "--clear-rate-reserve-sweeping"
               ],
               "required": false,
               "secondary_opts": [],
