@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.roles import collaborator
+from blizzard.foundation.roles import adapter_model, collaborator
 from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator, IWorkCloser
@@ -39,6 +39,7 @@ def _read_at(item: WorkItem) -> datetime:
     return item.fetched_at
 
 
+@adapter_model
 @dataclass(frozen=True)
 class _Held:
     """One held item, with how long its source holds it."""

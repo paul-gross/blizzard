@@ -159,13 +159,22 @@ class WorkSourceFields:
     @property
     def held_for(self) -> timedelta:
         """How long a successful read answers for its item — the default where unset."""
-        seconds = DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS if self.held_for_seconds is None else self.held_for_seconds
-        return timedelta(seconds=seconds)
+        return held_for_in_force(self.held_for_seconds)
 
     @property
     def timeout(self) -> float:
         """How long one request may take, in seconds — the default where unset."""
-        return DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS if self.timeout_seconds is None else self.timeout_seconds
+        return timeout_in_force(self.timeout_seconds)
+
+
+def held_for_in_force(held_for_seconds: int | None) -> timedelta:
+    """The hold a source stating ``held_for_seconds`` reads under; an unset one is the default."""
+    return timedelta(seconds=DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS if held_for_seconds is None else held_for_seconds)
+
+
+def timeout_in_force(timeout_seconds: float | None) -> float:
+    """The per-request timeout, in seconds, a source stating ``timeout_seconds`` reads under; unset is the default."""
+    return DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
 
 
 @domain_model
