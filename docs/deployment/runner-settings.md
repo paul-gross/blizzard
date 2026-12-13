@@ -448,13 +448,13 @@ path; `~` is accepted. A missing or non-executable shell prevents host startup.
 
 ### `runner[].node_defaults.retries_max`
 
-Default: `2` retries. Set a non-negative integer for nodes that omit `retries.max`. Zero escalates the first budgeted
-failure without retrying. The runner fixes the budget when it mints the lease. Edits affect new leases.
+Default: `2` retries. Set an integer from `0` to `2147483647` for nodes that omit `retries.max`. Zero escalates the
+first budgeted failure without retrying. The runner fixes the budget when it mints the lease. Edits affect new leases.
 
 ### `runner[].node_defaults.checks_timeout_seconds`
 
-Default: `600` seconds per check. Set a positive integer for agent nodes that omit `checks_timeout`. A check that
-exceeds the limit fails. The runner fixes the limit when it mints the lease. Edits affect new leases.
+Default: `600` seconds per check. Set an integer from `1` to `2147483` for agent nodes that omit `checks_timeout`. A
+check that exceeds the limit fails. The runner fixes the limit when it mints the lease. Edits affect new leases.
 
 ## Workspaces
 

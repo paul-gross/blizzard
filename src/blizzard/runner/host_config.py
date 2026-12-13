@@ -1290,6 +1290,11 @@ def _bindings(raw: ConfigView, errors: _Errors) -> tuple[ProjectBinding, ...]:
     return tuple(bindings)
 
 
+# Lease stamps fit signed INTEGER. The subprocess poll timeout must fit that range in milliseconds.
+_MAX_LEASE_INTEGER = 2**31 - 1
+_MAX_CHECK_SECONDS = _MAX_LEASE_INTEGER // 1000
+
+
 def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> RunnerConfig:
     """The tables only a runner owns, parsed onto a :class:`RunnerConfig` the host's keys are projected over."""
     sections = HarnessSections.parse(raw, root=root, path=path)
@@ -1305,10 +1310,14 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
     defaults = raw.table("node_defaults")
     retries = defaults.get("retries_max", RunnerNodeDefaults.retries_max)
     timeout = defaults.get("checks_timeout_seconds", RunnerNodeDefaults.checks_timeout_seconds)
-    if type(retries) is not int or retries < 0:
-        raise ConfigError(f"node_defaults.retries_max must be a non-negative integer, got {retries!r}")
-    if type(timeout) is not int or timeout <= 0:
-        raise ConfigError(f"node_defaults.checks_timeout_seconds must be a positive integer, got {timeout!r}")
+    if type(retries) is not int or not 0 <= retries <= _MAX_LEASE_INTEGER:
+        raise ConfigError(
+            f"node_defaults.retries_max must be an integer from 0 to {_MAX_LEASE_INTEGER}, got {retries!r}"
+        )
+    if type(timeout) is not int or not 1 <= timeout <= _MAX_CHECK_SECONDS:
+        raise ConfigError(
+            f"node_defaults.checks_timeout_seconds must be an integer from 1 to {_MAX_CHECK_SECONDS}, got {timeout!r}"
+        )
     return RunnerConfig(
         root=root,
         db_url=db_url,

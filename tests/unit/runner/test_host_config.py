@@ -809,7 +809,16 @@ def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expecte
 
 @pytest.mark.parametrize(
     "assignment",
-    ["retries_max = -1", "retries_max = true", "checks_timeout_seconds = 0", "checks_timeout_seconds = 2.5"],
+    [
+        "retries_max = -1",
+        "retries_max = true",
+        "retries_max = 2147483648",
+        "checks_timeout_seconds = 0",
+        "checks_timeout_seconds = 2.5",
+        "checks_timeout_seconds = 2147484",
+        "checks_timeout_seconds = 2592000",
+        "checks_timeout_seconds = 2147483648",
+    ],
 )
 def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:
     host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n[runner.node_defaults]\n' + assignment)))
