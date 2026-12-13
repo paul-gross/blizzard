@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.logging import get_logger
@@ -40,25 +41,33 @@ class GraphArtifactStore:
         # find one and every later lease off that mint would redo the check and re-log it.
         if not artifacts:
             return
-        # Check-then-insert in one transaction (`bzh:sql-portable`) — an immutable mint's
-        # declarations never change, so a second call for the same graph_id is a no-op.
+        # An immutable mint's declarations never change, so a second call for the same graph_id is a no-op. A writer
+        # that misses the check and then loses the insert to a competing mint reads the key as present; a conflict
+        # with no competing row is the mint's own and still raises, landing no partial pin.
+        present = select(graph_artifacts.c.graph_id).where(graph_artifacts.c.graph_id == graph_id)
         with self._store.begin() as conn:
-            existing = conn.execute(
-                select(graph_artifacts.c.graph_id).where(graph_artifacts.c.graph_id == graph_id)
-            ).first()
-            if existing is not None:
+            if conn.execute(present).first() is not None:
                 return
-            for artifact in artifacts:
-                conn.execute(
-                    graph_artifacts.insert().values(
-                        graph_id=graph_id,
-                        name=artifact.name,
-                        ordinal=artifact.ordinal,
-                        kind=artifact.kind.value,
-                        content=artifact.content,
-                        recorded_at=recorded_at,
+            try:
+                with conn.begin_nested():
+                    conn.execute(
+                        graph_artifacts.insert(),
+                        [
+                            {
+                                "graph_id": graph_id,
+                                "name": artifact.name,
+                                "ordinal": artifact.ordinal,
+                                "kind": artifact.kind.value,
+                                "content": artifact.content,
+                                "recorded_at": recorded_at,
+                            }
+                            for artifact in artifacts
+                        ],
                     )
-                )
+            except IntegrityError:
+                if conn.execute(present).first() is None:
+                    raise
+                return
         _log.info("graph artifacts pinned", graph_id=graph_id, count=len(artifacts))
 
 

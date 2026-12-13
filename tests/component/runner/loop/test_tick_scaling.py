@@ -245,12 +245,12 @@ def test_the_adopt_arm_holds_its_slope_in_held_chunks(tmp_path: Path) -> None:
     # Per adopted chunk: the adopt and its spawn, then the same tick's ADVANCE and execution observation of the
     # new lease, whose pid the probe does not hold, so ADVANCE takes it as exited and launches its elicitation.
     # The missing route token is also rekeyed and stored for each adoption. Each of those write units also opens with
-    # its own ``BEGIN IMMEDIATE``.
+    # its own ``BEGIN IMMEDIATE``, and the lease token's first insert runs under its own savepoint.
     runs = [_run(tmp_path / f"n{n}", n, _seed_adopt_candidate) for n in _SIZES]
     counts = [run.measure(warm_up=False) for run in runs]
     for n, run in zip(_SIZES, runs, strict=True):
         assert run.ctx.stores.lease_record.active_lease_chunk_ids() == {f"ch_{i}" for i in range(n)}
-    _assert_slope(counts, 74)
+    _assert_slope(counts, 75)
 
 
 # --- held in adopt: the node entry is not FILL's ---------------------------------------------
