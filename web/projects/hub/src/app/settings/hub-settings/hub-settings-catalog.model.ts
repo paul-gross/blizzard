@@ -1,24 +1,11 @@
 // What each hub setting means to an operator: its title, prose, and control. The hub's settings read carries each
 // key's value and default but not how to edit it, so the control is declared here beside the prose that explains it.
 
-import type { SettingGroupSpec, SettingKind, SettingSpec, SettingUnit } from './hub-settings-spec.model';
+import { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
+import type { SettingGroupSpec, SettingKind, SettingSpec } from './hub-settings-spec.model';
 
+export { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
 export type { SettingChoice, SettingGroupSpec, SettingKind, SettingSpec, SettingUnit } from './hub-settings-spec.model';
-
-const KIB = 1024;
-const MIB = KIB * KIB;
-const GIB = MIB * KIB;
-export const SECOND_UNITS: readonly SettingUnit[] = [
-  { label: 'seconds', factor: 1 },
-  { label: 'minutes', factor: 60 },
-  { label: 'hours', factor: 3600 },
-  { label: 'days', factor: 86400 },
-];
-export const BYTE_UNITS: readonly SettingUnit[] = [
-  { label: 'KiB', factor: KIB },
-  { label: 'MiB', factor: MIB },
-  { label: 'GiB', factor: GIB },
-];
 
 const seconds = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'seconds', units: SECOND_UNITS });
 const bytes = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'bytes', units: BYTE_UNITS });

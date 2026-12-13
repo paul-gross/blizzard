@@ -42,3 +42,18 @@ export interface SettingGroupSpec {
   readonly intro: string;
   readonly settings: readonly SettingSpec[];
 }
+
+const KIB = 1024;
+const MIB = KIB * KIB;
+const GIB = MIB * KIB;
+export const SECOND_UNITS: readonly SettingUnit[] = [
+  { label: 'seconds', factor: 1 },
+  { label: 'minutes', factor: 60 },
+  { label: 'hours', factor: 3600 },
+  { label: 'days', factor: 86400 },
+];
+export const BYTE_UNITS: readonly SettingUnit[] = [
+  { label: 'KiB', factor: KIB },
+  { label: 'MiB', factor: MIB },
+  { label: 'GiB', factor: GIB },
+];
