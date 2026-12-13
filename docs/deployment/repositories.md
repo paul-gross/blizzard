@@ -63,12 +63,12 @@ Name such a repository by its new slug.
 | `landing_policy`      | How the repository's changes land (`--policy`): `merge-on-checks`, the default.                                                                        |
 | `allow_no_ci`         | Opt in to landing without CI (`--allow-no-ci`); defaults to false.                                                                                     |
 | `park_timeout_hours`  | Optional (`--park-timeout`). Only a repository whose policy parks changes takes one, so `merge-on-checks` refuses it.                                  |
-| `no_ci_grace_seconds` | Optional (`--no-ci-grace`). How long a commit whose checks read empty waits before it escalates, in seconds; at least 1.                               |
+| `no_ci_grace_seconds` | Optional (`--no-ci-grace`). How long a commit whose checks read empty waits before it escalates, in seconds; from 1 to 2147483647.                     |
 | `history`             | Required commit history shape (`--history`): `any` (default), `linear`, or `single-commit`.                                                            |
 
 Every field but `landing_policy`, `allow_no_ci`, `park_timeout_hours` and `no_ci_grace_seconds` is required; a create
 without `forge` is refused `422 forge_required`. `landing_policy` defaults to `merge-on-checks` and cannot be cleared;
-`park_timeout_hours` and `no_ci_grace_seconds` are the two fields that can, with `edit --clear park-timeout` or
+`park_timeout_hours` and `no_ci_grace_seconds` can be cleared, with `edit --clear park-timeout` or
 `edit --clear no-ci-grace`, or a `PATCH` sending `null`. [Delivery policy](./delivery-policy.md) helps choose and
 operate each policy. A policy is refused `422 forge_capability_missing` when the repository's forge does not offer every
 capability it needs, naming each one; `GET /api/config/schema/repositories` lists each policy with the capabilities it
@@ -123,7 +123,7 @@ as a slug or an owner and repository already taken, lands on its field too, and 
 made since it opened is refused with the typed values kept. The park timeout appears only for `park`, as a choice
 between the default and a stated whole number of hours, one or more. The no-CI grace appears under every policy, as a
 choice between the default and a stated whole number of seconds, one or more. A repository's detail shows its landing
-policy and its no-CI grace, or `Default` when none is set, and for `park` its timeout, or `default` when none is set. A
+policy and its no-CI grace, and for `park` its timeout, each `default` when none is set. A
 [configuration document](./config-documents.md) names the forge by its slug in `forge`.
 
 ## Checking forge addresses before the forge migration
@@ -249,7 +249,7 @@ first turn, so edits apply to later visits.
 ## `no_ci_grace_seconds`
 
 Default: unset (`null`), resolving to 600 seconds. This is how long, in seconds, a commit whose check read succeeds but
-finds no checks waits for CI to register before delivery escalates `missing-checks`; it is at least 1. Increasing it
-gives slow-to-register CI longer to appear, and decreasing it escalates a repository that has no CI sooner. It applies
-under every landing policy and is kept when the policy changes. It is captured on the visit's first turn, so edits apply
-to later visits ([delivery policy](./delivery-policy.md#checks-and-missing-ci)).
+finds no checks waits for CI to register before delivery escalates `missing-checks`; it is from 1 to 2147483647.
+Increasing it gives slow-to-register CI longer to appear, and decreasing it escalates a repository that has no CI
+sooner. It applies under every landing policy and is kept when the policy changes. It is captured on the visit's first
+turn, so edits apply to later visits ([delivery policy](./delivery-policy.md#checks-and-missing-ci)).

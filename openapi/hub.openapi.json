@@ -7147,7 +7147,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements.",
+        "description": "A version-3 document including repository history requirements and no-CI graces.",
         "properties": {
           "cadences": {
             "default": [],
@@ -22549,7 +22549,7 @@
       },
       "RepositoryEntryV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 repository entry including its history requirement.",
+        "description": "A version-3 repository entry including its history requirement and no-CI grace.",
         "properties": {
           "allow_no_ci": {
             "default": false,
@@ -65473,7 +65473,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is\nrefused naming any other field, `credential` included. A patch that changes nothing writes nothing. A slug that\nchanges keeps resolving to the repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming\nthe current revision), a slug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded\nas on create. `forge` re-points the repository at a forge, and `credential` at a credential, resolved and refused as\non create; a `secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new\nforge too: 422 `credential_forge_mismatch` without one.",
+        "description": "Apply only the fields present; `null` clears `park_timeout_hours` or `no_ci_grace_seconds`, else is refused. A\nno-op writes nothing; an old slug resolves until another claims it. 404 unknown; 409 for a stale `If-Match`, a taken\nslug or `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge` and `credential` re-point the\nrepository, resolved and refused as on create, as `secret_name` is refused. Moving the forge needs a `credential` on\nthe new one: 422 `credential_forge_mismatch`.",
         "operationId": "patch_repository_api_repositories__repository__patch",
         "parameters": [
           {

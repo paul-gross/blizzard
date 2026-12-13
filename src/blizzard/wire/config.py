@@ -251,16 +251,15 @@ class ConfigDocumentV3Export(WireModel):
 
 
 class RepositoryEntryV3WithHistory(RepositoryEntryV3):
-    """A version-3 repository entry including its history requirement."""
+    """A version-3 repository entry including its history requirement and no-CI grace."""
 
     history: RepositoryHistory = RepositoryHistory.ANY
-    #: How long a commit whose checks read empty waits before it escalates, in seconds; ``null`` reads as the
-    #: default, and on an existing repository clears it back to the default.
+    #: Seconds an empty check read waits before escalating; ``null`` is, or restores, the default.
     no_ci_grace_seconds: int | None = None
 
 
 class ConfigDocumentV3WithHistory(BaseModel):
-    """A version-3 document including repository history requirements."""
+    """A version-3 document including repository history requirements and no-CI graces."""
 
     model_config = ConfigDict(extra="forbid")
     version: Literal[3]

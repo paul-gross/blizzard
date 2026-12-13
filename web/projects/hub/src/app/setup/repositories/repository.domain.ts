@@ -135,13 +135,16 @@ export function readParkTimeoutHours(text: string): number | null {
 }
 
 /** What a stated no-CI grace that is not one says. */
-export const NO_CI_GRACE_MESSAGE = 'Enter whole seconds from 1, or choose the default';
+export const NO_CI_GRACE_MESSAGE = 'Enter whole seconds from 1 to 2147483647, or choose the default';
 
-/** A stated no-CI grace's seconds, or `null` when the text is not a whole number of at least one second — the hub's
- * own bound. Blank, malformed, unsafe, and overflowing text are all `null`, never a default. */
+/** The hub's longest no-CI grace. */
+const MAX_NO_CI_GRACE_SECONDS = 2 ** 31 - 1;
+
+/** A stated no-CI grace's seconds, or `null` when the text is not a whole number of seconds within
+ * the hub's own bounds. Blank, malformed, unsafe, and overflowing text are all `null`, never a default. */
 export function readNoCiGraceSeconds(text: string): number | null {
   const seconds = readWholeNumber(text);
-  return seconds !== null && seconds >= 1 ? seconds : null;
+  return seconds !== null && seconds >= 1 && seconds <= MAX_NO_CI_GRACE_SECONDS ? seconds : null;
 }
 
 /** Whether a draft's park timeout is judged and sent: only while its policy parks. */

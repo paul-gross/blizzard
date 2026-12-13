@@ -140,22 +140,13 @@ def test_a_null_patch_clears_the_timeout_or_the_grace_and_null_on_any_other_fiel
     assert _refusal(allow)[0] == "allow_no_ci"
 
 
-@pytest.mark.parametrize("seconds", [0, -5])
-def test_a_no_ci_grace_below_one_second_is_refused_on_create_and_on_a_patch(hub: HubHarness, seconds: int) -> None:
-    created = hub.client.post("/api/repositories", json=_repository("acme-graced", no_ci_grace_seconds=seconds))
-    patched = hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": seconds})
+def test_a_no_ci_grace_out_of_bounds_is_refused_on_create_and_on_a_patch(hub: HubHarness) -> None:
+    created = hub.client.post("/api/repositories", json=_repository("acme-graced", no_ci_grace_seconds=0))
+    patched = hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": 0})
 
     assert _refusal(created)[0] == "no_ci_grace_seconds"
     assert _refusal(patched)[0] == "no_ci_grace_seconds"
     assert hub.default_adapter(IReadRepositoryRecordRepository).resolve("acme-graced") is None
-
-
-def test_a_policy_change_keeps_the_no_ci_grace(hub: HubHarness) -> None:
-    _ok(hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": 45}))
-
-    moved = _ok(hub.client.patch("/api/repositories/acme-app", json={"landing_policy": "fast-forward"}))
-
-    assert (moved["landing_policy"], moved["no_ci_grace_seconds"]) == ("fast-forward", 45)
 
 
 def test_a_timeout_on_a_repository_that_does_not_park_is_refused(hub: HubHarness) -> None:

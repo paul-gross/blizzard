@@ -167,6 +167,11 @@ describe('RepositoryDetail', () => {
     await settle(harness.fixture);
   }
 
+  const field = (label: string) =>
+    [...document.querySelectorAll('fleet-kit-field')].find((f) => f.textContent?.trim().startsWith(label))!;
+  const fact = (harness: RouterTestingHarness, label: string) =>
+    [...root(harness).querySelectorAll('dt')].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+
   const chip = (flag: string) =>
     testid(testid(document, `admin-repository-edit-field-${flag}`)!, 'kit-or-default-chip')!;
 
@@ -188,11 +193,9 @@ describe('RepositoryDetail', () => {
     expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')[0].body).toEqual({ park_timeout_hours: null });
   });
 
-  it('shows the no-CI grace, or Default when the repository states none', async () => {
+  it('shows the no-CI grace as default when the repository states none', async () => {
     const { harness } = await open('/setup/repositories/repo_c');
-    const text = root(harness).textContent ?? '';
-    expect(text).toContain('No-CI grace');
-    expect(text).toContain('Default');
+    expect(fact(harness, 'No-CI grace')).toBe('default');
   });
 
   it('sends the default no-CI grace choice as null', async () => {
@@ -233,7 +236,7 @@ describe('RepositoryDetail', () => {
     await startEdit(harness);
     await type(harness, 'admin-repository-edit-field-noCiGraceSeconds', '30');
     await save(harness);
-    expect(testid(document, 'admin-repository-edit-dialog')!.textContent).toContain('no_ci_grace_seconds must be at least 1');
+    expect(field('No-CI grace').textContent).toContain('no_ci_grace_seconds must be at least 1');
   });
 
   it('marks stated hours that are not whole hours from 1 and sends nothing', async () => {

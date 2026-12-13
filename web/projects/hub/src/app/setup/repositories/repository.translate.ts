@@ -111,7 +111,7 @@ function parkTimeout(draft: RepositoryDraft): number | null | undefined {
 const GRACE_REFUSED = { ok: false, fields: { noCiGraceSeconds: NO_CI_GRACE_MESSAGE } } as const;
 
 /** The no-CI grace a draft states: `null` for the explicit default, the seconds, or `undefined` when the text is not a
- * whole number of at least one second. */
+ * whole number of seconds in bounds. */
 function noCiGrace(draft: RepositoryDraft): number | null | undefined {
   if (draft.noCiGraceDefault) return null;
   return readNoCiGraceSeconds(draft.noCiGraceSeconds) ?? undefined;
@@ -124,7 +124,7 @@ function policyName(key: string): hubApi.LandingPolicyName {
 
 /** The create request for `draft`. A blank name and a blank landing policy are omitted; Allow no CI is always sent.
  * The park timeout goes only for `park`: `null` for the default choice, or the stated hours — text that is not whole
- * hours from 1 answers a field error and no request. The no-CI grace goes only when stated, as whole seconds from 1;
+ * hours from 1 answers a field error and no request. The no-CI grace goes only when stated, as whole seconds in bounds;
  * the default choice sends nothing. */
 export function toCreateRequest(draft: RepositoryDraft): RepositoryRequest<RepositoryCreateRequest> {
   const timeout = draftParks(draft) ? parkTimeout(draft) : null;
@@ -162,7 +162,7 @@ const TEXT_FIELDS = [
 /** The edit body for `after` against the draft it started from: only the fields that changed, text trimmed. The park
  * timeout is judged and sent only while `after` parks — `null` for a newly chosen default, the hours when they
  * changed by value — and stated hours that are not whole hours from 1 answer a field error and no request. The no-CI
- * grace is sent the same way under every policy, as `null` or whole seconds from 1. */
+ * grace is sent the same way under every policy, as `null` or whole seconds in bounds. */
 export function toEditRequest(before: RepositoryDraft, after: RepositoryDraft): RepositoryRequest<RepositoryPatchRequest> {
   const body: RepositoryPatchRequest = {};
   for (const [key, wire] of TEXT_FIELDS) {

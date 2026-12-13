@@ -8,6 +8,7 @@ import {
   NO_CI_GRACE_MESSAGE,
   PARK_TIMEOUT_MESSAGE,
   type RepositoryDraft,
+  KNOWN_LANDING_POLICIES,
 } from './repository.domain';
 import { repositoryRules } from './repository.form';
 
@@ -96,8 +97,8 @@ describe('repository rules', () => {
     const graced = (seconds: string, noCiGraceDefault = false) =>
       tree(repositoryDraft({ noCiGraceDefault, noCiGraceSeconds: seconds }));
 
-    it('is shown under every policy, and disabled and unjudged while the default is chosen', () => {
-      const f = graced('x', true);
+    it.each([...KNOWN_LANDING_POLICIES])('is shown under %s, and disabled and unjudged while the default is chosen', (landingPolicy) => {
+      const f = tree(repositoryDraft({ landingPolicy, noCiGraceDefault: true, noCiGraceSeconds: 'x' }));
       expect(f.noCiGraceSeconds().hidden()).toBe(false);
       expect(f.noCiGraceSeconds().disabled()).toBe(true);
       expect(f().valid()).toBe(true);
@@ -114,6 +115,7 @@ describe('repository rules', () => {
       ['malformed', '4.5'],
       ['signed', '-1'],
       ['zero', '0'],
+      ['past the hub bound', '2147483648'],
       ['overflowing', '99999999999999999999'],
     ])('marks %s stated seconds', (_name, seconds) => {
       const f = graced(seconds);

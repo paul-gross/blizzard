@@ -4167,7 +4167,7 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithHistory
  *
- * A version-3 document including repository history requirements.
+ * A version-3 document including repository history requirements and no-CI graces.
  */
 export type ConfigDocumentV3WithHistory = {
     /**
@@ -13827,7 +13827,7 @@ export type RepositoryEntryV3Export = {
 /**
  * RepositoryEntryV3WithHistory
  *
- * A version-3 repository entry including its history requirement.
+ * A version-3 repository entry including its history requirement and no-CI grace.
  */
 export type RepositoryEntryV3WithHistory = {
     /**

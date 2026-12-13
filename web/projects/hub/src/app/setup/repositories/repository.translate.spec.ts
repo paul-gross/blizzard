@@ -4,7 +4,7 @@ import { repositorySummary } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
 import { repository, repositoryDraft } from './repository.builders';
-import { NO_CI_GRACE_MESSAGE, PARK_TIMEOUT_MESSAGE } from './repository.domain';
+import { KNOWN_LANDING_POLICIES, NO_CI_GRACE_MESSAGE, PARK_TIMEOUT_MESSAGE } from './repository.domain';
 import {
   fromCheckPolicy,
   fromLandingPolicyName,
@@ -192,13 +192,16 @@ describe('toCreateRequest', () => {
     ).toEqual(HOURS_REFUSED);
   });
 
-  it('sends nothing for the default no-CI grace and stated seconds as their number, under any policy', () => {
-    const blank = toCreateRequest(repositoryDraft());
-    expect(blank.ok && blank.request).not.toHaveProperty('no_ci_grace_seconds');
-    expect(toCreateRequest(repositoryDraft({ noCiGraceDefault: false, noCiGraceSeconds: '45' }))).toMatchObject({
-      request: { no_ci_grace_seconds: 45 },
-    });
-  });
+  it.each([...KNOWN_LANDING_POLICIES])(
+    'sends nothing for the default no-CI grace and stated seconds as their number, under %s',
+    (landingPolicy) => {
+      const blank = toCreateRequest(repositoryDraft({ landingPolicy }));
+      expect(blank.ok && blank.request).not.toHaveProperty('no_ci_grace_seconds');
+      expect(toCreateRequest(repositoryDraft({ landingPolicy, noCiGraceDefault: false, noCiGraceSeconds: '45' }))).toMatchObject({
+        request: { no_ci_grace_seconds: 45 },
+      });
+    },
+  );
 
   it.each(BAD_HOURS)('answers %s stated seconds as a field error and no request', (_name, seconds) => {
     expect(toCreateRequest(repositoryDraft({ noCiGraceDefault: false, noCiGraceSeconds: seconds }))).toEqual(GRACE_REFUSED);

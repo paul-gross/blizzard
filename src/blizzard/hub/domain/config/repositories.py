@@ -40,6 +40,8 @@ from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 
 RepositoryId = NewType("RepositoryId", str)
 
+#: The longest no-CI grace, in seconds: the largest value the integer column holds on every backend.
+MAX_NO_CI_GRACE_SECONDS = 2**31 - 1
 #: The mutable text fields, in the order a diff lists them; none may be blank.
 _FIELDS = ("forge_id", "owner", "repo", "base_branch")
 #: The landing fields, listed after the text fields.
@@ -505,15 +507,15 @@ def resolve_repository(
 
 def validate_fields(fields: RepositoryFields) -> None:
     """:class:`ConfigFieldError` naming the first invalid field: a blank text field, an unknown policy, a no-CI grace
-    below one second, a timeout below one hour, or a timeout on a repository whose policy does not park."""
+    outside its bounds, a timeout below one hour, or a timeout on a repository whose policy does not park."""
     for name in _FIELDS:
         value = getattr(fields, name)
         if not value or not value.strip():
             raise ConfigFieldError("forge" if name == "forge_id" else name, "must not be blank")
     policy = parse_policy(fields.landing_policy)
     grace = fields.no_ci_grace_seconds
-    if grace is not None and grace < 1:
-        raise ConfigFieldError("no_ci_grace_seconds", f"must be at least 1, got {grace}")
+    if grace is not None and not 1 <= grace <= MAX_NO_CI_GRACE_SECONDS:
+        raise ConfigFieldError("no_ci_grace_seconds", f"must be from 1 to {MAX_NO_CI_GRACE_SECONDS}, got {grace}")
     timeout = fields.park_timeout_hours
     if timeout is None:
         return

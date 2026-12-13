@@ -163,7 +163,7 @@ describe('RepositoriesPage create', () => {
     expect(stub.forRoute('/api/repositories', 'POST')[0].body).toMatchObject({ landing_policy: 'park', park_timeout_hours: null });
   });
 
-  it('offers the no-CI grace as the default choice under every policy, and marks seconds below 1', async () => {
+  it('offers the no-CI grace as the default choice, and marks seconds below 1', async () => {
     const harness = await open();
     await fill(harness);
     expect(chip('noCiGraceDefault').getAttribute('aria-pressed')).toBe('true');

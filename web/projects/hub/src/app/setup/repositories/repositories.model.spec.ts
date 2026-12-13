@@ -69,7 +69,7 @@ describe('repositoryRecordVm', () => {
       ['Landing policy', 'merge on checks'],
       ['Allow no CI', 'No'],
       ['No CI policy', 'Only permits absent checks, not failing or pending checks. Snapshotted at the first turn of a visit; changes affect later visits.'],
-      ['No-CI grace', 'Default'],
+      ['No-CI grace', 'default'],
       ['Created by', 'pgross'],
     ]);
     expect(vm.revision).toBe(2);
@@ -108,8 +108,8 @@ describe('repository detail policy facts', () => {
     expect(facts(repository({ landingPolicy: 'park' }))['Park timeout']).toBe('default');
   });
 
-  it('shows the no-CI grace as seconds, or Default when none is stated', () => {
-    expect(facts(BLIZZARD)['No-CI grace']).toBe('Default');
+  it('shows the no-CI grace as seconds, or default when none is stated', () => {
+    expect(facts(BLIZZARD)['No-CI grace']).toBe('default');
     expect(facts(repository({ noCiGraceSeconds: 45 }))['No-CI grace']).toBe('45 s');
   });
 

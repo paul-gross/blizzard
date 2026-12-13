@@ -87,10 +87,10 @@ function parkTimeoutFacts(repository: Repository): readonly { label: string; val
   return [{ label: 'Park timeout', value: hours === null ? 'default' : `${hours} h` }];
 }
 
-/** A repository's no-CI grace fact: the stated seconds, or "Default" when the hub's default applies. */
+/** A repository's no-CI grace fact: the stated seconds, or "default" when the hub's default applies. */
 function noCiGraceFact(repository: Repository): { label: string; value: string } {
   const seconds = repository.noCiGraceSeconds;
-  return { label: 'No-CI grace', value: seconds === null ? 'Default' : `${seconds} s` };
+  return { label: 'No-CI grace', value: seconds === null ? 'default' : `${seconds} s` };
 }
 
 export function activeRepositoryId(repository: Repository | undefined): string | null {

@@ -14,7 +14,7 @@ import {
  * hub's own written again here. Forge, owner, repository, base
  * branch, and credential are required; name and landing policy are not. The park timeout is hidden unless the policy
  * parks, disabled while the default is chosen, and otherwise whole hours from 1. The no-CI grace is disabled while the
- * default is chosen, and otherwise whole seconds from 1.
+ * default is chosen, and otherwise whole seconds within its bounds.
  */
 export const repositoryRules = schema<RepositoryDraft>((p) => {
   required(p.slug);

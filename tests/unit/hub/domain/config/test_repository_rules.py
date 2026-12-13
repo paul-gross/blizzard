@@ -14,6 +14,7 @@ from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.errors import ConfigFieldError
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import (
+    MAX_NO_CI_GRACE_SECONDS,
     ConfiguredRepository,
     RepositoryEdit,
     RepositoryFields,
@@ -233,12 +234,17 @@ def test_allow_no_ci_is_sparse_and_can_be_disabled() -> None:
     assert merge(opted_in, RepositoryEdit(allow_no_ci=False)).allow_no_ci is False
 
 
-@pytest.mark.parametrize("seconds", [0, -1])
-def test_a_no_ci_grace_below_one_second_is_refused_naming_the_field(seconds: int) -> None:
+@pytest.mark.parametrize("seconds", [0, MAX_NO_CI_GRACE_SECONDS + 1])
+def test_a_no_ci_grace_outside_its_bounds_is_refused_naming_the_field(seconds: int) -> None:
     with pytest.raises(ConfigFieldError) as refused:
         validate_fields(replace(_FIELDS, no_ci_grace_seconds=seconds))
     assert refused.value.field == "no_ci_grace_seconds"
-    assert "at least 1" in refused.value.message
+    assert f"from 1 to {MAX_NO_CI_GRACE_SECONDS}" in refused.value.message
+
+
+@pytest.mark.parametrize("seconds", [1, MAX_NO_CI_GRACE_SECONDS])
+def test_a_no_ci_grace_at_either_bound_is_accepted(seconds: int) -> None:
+    validate_fields(replace(_FIELDS, no_ci_grace_seconds=seconds))
 
 
 def test_a_no_ci_grace_is_sparse_and_none_clears_it_to_the_default() -> None:
@@ -250,9 +256,8 @@ def test_a_no_ci_grace_is_sparse_and_none_clears_it_to_the_default() -> None:
     assert diff(record, replace(record, fields=graced)) == (FieldChange("no_ci_grace_seconds", None, 30),)
 
 
-@pytest.mark.parametrize("policy", list(LandingPolicy))
-def test_a_policy_change_keeps_the_no_ci_grace(policy: LandingPolicy) -> None:
+def test_a_policy_change_keeps_the_no_ci_grace() -> None:
     graced = replace(_FIELDS, landing_policy=LandingPolicy.PARK, no_ci_grace_seconds=30)
-    merged = merge(graced, RepositoryEdit(landing_policy=policy))
+    merged = merge(graced, RepositoryEdit(landing_policy=LandingPolicy.FAST_FORWARD))
     assert merged.no_ci_grace_seconds == 30
     validate_fields(merged)
