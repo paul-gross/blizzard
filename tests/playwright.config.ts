@@ -29,6 +29,9 @@ export default defineConfig({
   retries: 0,
   workers: process.env.CI ? 2 : undefined,
   outputDir: 'test-results',
+  // On a CI pull request Playwright otherwise fetches the base commit at depth 1 into the checkout to diff against it,
+  // leaving that checkout shallow for every later step of the job that reads its history.
+  captureGitInfo: { diff: false },
   reporter: [
     ['list'],
     ['html', { open: 'never' }],
