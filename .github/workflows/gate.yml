@@ -120,12 +120,18 @@ jobs:
       - name: change notes (blizzard-change-notes check)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: uv run blizzard-change-notes check
-      # The range is judged against the pull request's base branch; a push has already been judged.
+      # Judge against the base commit recorded by the pull request event; a push has already been judged.
       - name: change notes owed (blizzard-change-notes owed)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' && github.event_name == 'pull_request' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
-        run: uv run blizzard-change-notes owed --against "origin/$BASE_REF"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          echo "origin/master: $(git rev-parse --verify refs/remotes/origin/master || echo unavailable)"
+          echo "HEAD: $(git rev-parse HEAD)"
+          echo "PR base SHA: $BASE_SHA"
+          merge_base=$(git merge-base "$BASE_SHA" HEAD)
+          echo "Merge base: $merge_base"
+          uv run blizzard-change-notes owed --against "$BASE_SHA"
       # A release cut is judged in `cut` mode, found by the same detector the upgrade rehearsal
       # uses; flips are judged against the pull request's base.
       - name: flag lifecycle (cut on a release cut, else pr)

@@ -29,6 +29,7 @@ from blizzard.runner.harness.bundle import HARNESS_CONFIG_DIRNAME
 from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.route_paths import runner_prefix
@@ -819,6 +820,7 @@ class RunnerConfig:
     worker_env_passthrough: tuple[str, ...] = ()
     #: Absolute directories (``~`` expanded at load) led onto every worker's ``PATH`` ahead of the daemon's own.
     worker_path_prepend: tuple[str, ...] = ()
+    node_defaults: RunnerNodeDefaults = field(default_factory=RunnerNodeDefaults)
     #: Absolute path of the shell every worker's Bash tool runs under (``[worker] shell``).
     worker_shell: str = DEFAULT_WORKER_SHELL
     #: Every browser-reachable origin this runner answers on, authored as `public_url` — one URL or
@@ -875,6 +877,8 @@ class RunnerConfig:
             "worker.env_passthrough": list(self.worker_env_passthrough),
             "worker.path_prepend": list(self.worker_path_prepend),
             "worker.shell": self.worker_shell,
+            "node_defaults.retries_max": self.node_defaults.retries_max,
+            "node_defaults.checks_timeout_seconds": self.node_defaults.checks_timeout_seconds,
             "queue.strict": self.queue_strict,
             "cost.chunk_cap_usd": self.chunk_cap_usd,
             "cost.runner_ceiling_usd": self.runner_ceiling_usd,

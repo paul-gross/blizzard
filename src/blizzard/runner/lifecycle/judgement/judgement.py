@@ -410,7 +410,7 @@ class Judgement:
         lease = self.lease
         binding = self.bindings[0]
         root = SpawnCwd.of_session(self.ctx.workspaces.spawn_root(binding.workspace_id), binding.workdir)
-        plan = CheckPlan.of(node, root)
+        plan = CheckPlan.of(node, root, lease.checks_timeout_seconds)
         if not plan.commands:
             return []
         if self.ctx.stores.checks.checks_ran(lease.lease_id, lease.epoch):

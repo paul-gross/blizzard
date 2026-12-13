@@ -244,48 +244,51 @@ def test_fill_claims_acquires_binds_and_spawns(tmp_path: Path):
     assert buffered[0].lease_id == lease.lease_id
 
 
-def test_fill_spawns_a_node_with_no_authored_retry_budget_at_the_configured_default(tmp_path: Path):
-    """``nodes.md``: omitting ``retries:`` does not lift the bound — the runner supplies its
-    own configured default. Asserted against a non-default ``default_retries_max`` (5, not
-    the fixture's usual 2) so a mutant that hardcodes 2 back in cannot pass wearing green."""
+@pytest.mark.parametrize(
+    ("node_retries", "node_timeout", "settings", "expected"),
+    [
+        (None, None, None, (2, 600)),
+        (None, None, (5, 45), (5, 45)),
+        (0, 12, (5, 45), (0, 12)),
+    ],
+)
+def test_fill_freezes_node_values_then_runner_settings_then_builtins(
+    tmp_path: Path,
+    node_retries: int | None,
+    node_timeout: int | None,
+    settings: tuple[int, int] | None,
+    expected: tuple[int, int],
+) -> None:
     store = _store(tmp_path)
     hub = FakeHub()
-    env = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES, retries_max=None)
+    env = make_envelope(
+        "ch_1",
+        "build",
+        node_id="nd_build",
+        choices=_CHOICES,
+        retries_max=node_retries,
+        checks=["lint"],
+        checks_timeout=node_timeout,
+    )
     hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
     hub.claim_outcome = claimed_outcome("ch_1", env)
-    provider = FakeProvider({"e1": "/ws/e1"})
-    harness = FakeHarness(handle=_HANDLE, verdict="pass")
-    config = LoopConfig(
-        runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1, default_retries_max=5
+    config = LoopConfig(runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1)
+    if settings:
+        config = replace(config, default_retries_max=settings[0], default_checks_timeout_seconds=settings[1])
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=FakeProvider({"e1": "/ws/e1"}),
+        harness=FakeHarness(handle=_HANDLE, verdict="pass"),
+        probe=FakeProbe(),
+        config=config,
     )
-    ctx = make_context(store, hub=hub, provider=provider, harness=harness, probe=FakeProbe(), config=config)
 
     Fill(ctx).run()
 
     lease = store.active_lease_for_chunk("ch_1")
-    assert lease is not None and lease.retries_max == 5
-
-
-def test_fill_spawns_a_node_with_an_authored_retry_budget_overriding_the_configured_default(tmp_path: Path):
-    """An authored `retries:` overrides the runner's configured default — the resolution's
-    other branch from the omitted-authorship fallback pinned above, needed since every
-    other envelope's authored budget already equals the ordinary default (2)."""
-    store = _store(tmp_path)
-    hub = FakeHub()
-    env = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES, retries_max=7)
-    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
-    hub.claim_outcome = claimed_outcome("ch_1", env)
-    provider = FakeProvider({"e1": "/ws/e1"})
-    harness = FakeHarness(handle=_HANDLE, verdict="pass")
-    config = LoopConfig(
-        runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1, default_retries_max=2
-    )
-    ctx = make_context(store, hub=hub, provider=provider, harness=harness, probe=FakeProbe(), config=config)
-
-    Fill(ctx).run()
-
-    lease = store.active_lease_for_chunk("ch_1")
-    assert lease is not None and lease.retries_max == 7
+    assert lease is not None
+    assert (lease.retries_max, lease.checks_timeout_seconds) == expected
 
 
 def test_existing_session_spawn_dispatches_to_exact_owner_and_preserves_it(tmp_path: Path):

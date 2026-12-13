@@ -21,6 +21,7 @@ from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSetti
 from blizzard.runner.store import wiring
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import IRunnerOfflineUnits
 from blizzard.runner.transfer.ingest import IIngestStores
 from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
@@ -44,6 +45,15 @@ class HostRecordFileReads:
     workspace_prompt: IReadWorkspacePromptRepository
     settings: IReadHostSettings
     pass_snapshot: IReadHostPassSnapshot
+
+
+@dataclass(frozen=True)
+class OfflineStoreUnits:
+    """A stopped host's store opened for units of work: the opener, and the connections a participant in one of its
+    units resolves the token over."""
+
+    units: IRunnerOfflineUnits
+    connections: RunnerStoreConnections
 
 
 @dataclass(frozen=True)
@@ -104,6 +114,14 @@ class RunnerBoundStoreFiles:
 
     files: RunnerStoreFiles
     runner_id: str
+
+    @contextlib.contextmanager
+    def offline_units(self, url: str) -> Generator[OfflineStoreUnits]:
+        """The offline unit opener of the store at ``url``, over an engine disposed of when the block ends."""
+        with _engine(url) as engine:
+            connections = RunnerStoreConnections(engine, self.files.errors, self.runner_id)
+            host = wiring.build_host_stores(engine, errors=self.files.errors, clock=self.files.clock)
+            yield OfflineStoreUnits(wiring.offline_units(connections, host), connections)
 
     def copy_runner(
         self,

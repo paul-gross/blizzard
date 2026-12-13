@@ -23,6 +23,8 @@ Step = TypedDict(
         "id": str,
         "uses": str,
         "run": str,
+        "if": str,
+        "shell": str,
         "with": dict[str, Scalar],
         "env": dict[str, Scalar],
         "working-directory": str,
@@ -40,6 +42,7 @@ Job = TypedDict(
         "env": dict[str, Scalar],
         "permissions": dict[str, Scalar],
         "outputs": dict[str, Scalar],
+        "services": dict[str, object],
         "steps": list[Step],
     },
 )

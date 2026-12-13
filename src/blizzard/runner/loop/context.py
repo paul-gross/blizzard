@@ -49,6 +49,7 @@ from blizzard.runner.lifecycle.drain import DrainCursor
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.check_runner import ICheckRunner
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationFiles
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
@@ -62,10 +63,6 @@ from blizzard.runner.throttle.settings import ThrottleSettings
 from blizzard.runner.usage.recorder import UsageRecorder
 
 _log = get_logger("blizzard.runner.loop")
-
-#: The retry budget a node with no ``retries.max`` falls back to — a chosen constant:
-#: two execution attempts before escalation to needs-human.
-DEFAULT_RETRIES_MAX = 2
 
 
 def lease_transcript_source(
@@ -102,7 +99,8 @@ class LoopConfig:
     public_url: str = ""
     #: The redirect URI(s) this runner presents to the hub's IdP authorize endpoint (#95).
     redirect_uris: tuple[str, ...] = ()
-    default_retries_max: int = DEFAULT_RETRIES_MAX
+    default_retries_max: int = RunnerNodeDefaults.retries_max
+    default_checks_timeout_seconds: int = RunnerNodeDefaults.checks_timeout_seconds
     #: The runner's own local-API base URL, handed to a spawned worker as
     #: ``BLIZZARD_RUNNER_URL`` so its heartbeat hook posts back.
     local_api_url: str = "http://127.0.0.1:8431"

@@ -190,6 +190,8 @@ class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
     @property
     def default_retries_max(self) -> int: ...
     @property
+    def default_checks_timeout_seconds(self) -> int: ...
+    @property
     def local_api_url(self) -> str: ...
     @property
     def platform_tracing(self) -> bool: ...
@@ -894,6 +896,9 @@ class Spawner:
                     node_name=node.node_name,
                     epoch=epoch,
                     retries_max=budget,
+                    checks_timeout_seconds=node.checks_timeout
+                    if node.checks_timeout is not None
+                    else self.ctx.config.default_checks_timeout_seconds,
                     session_name=None if node.mode == "shell" else node.session_name,
                     resolved_model=model,
                     resolved_effort=effort,

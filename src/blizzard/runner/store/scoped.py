@@ -149,6 +149,10 @@ class RunnerStoreConnections:
             elif self._runner_id != runner_id:
                 raise RunnerAlreadyBound(self._runner_id, runner_id)
 
+    def same_database(self, other: RunnerStoreConnections) -> bool:
+        """Whether both address the one engine; the runner binding is not compared."""
+        return self._engine is other._engine
+
     # --- scoped builders ---------------------------------------------------------------------------------------------
 
     def _reading(self) -> KeyedStatements:
@@ -206,11 +210,11 @@ class RunnerStoreConnections:
 
     # --- connections -------------------------------------------------------------------------------------------------
 
-    def connect(self) -> Connection:
+    def connect(self, operation: str = "connect") -> Connection:
         try:
             return self._engine.connect()
         except SQLAlchemyError as exc:
-            raise self._errors.from_driver(exc, operation="connect") from exc
+            raise self._errors.from_driver(exc, operation=operation) from exc
 
     @contextmanager
     def read_transaction(self) -> Generator[Connection, None, None]:
@@ -223,7 +227,7 @@ class RunnerStoreConnections:
             raise self._errors.from_driver(exc, operation="read transaction") from exc
 
     @contextmanager
-    def begin(self) -> Generator[Connection, None, None]:
+    def begin(self, operation: str = "begin") -> Generator[Connection, None, None]:
         """A connection inside one write transaction that holds the SQLite writer lock from its ``BEGIN``; committed
         on a clean exit, rolled back on raise. Only opening the unit is mapped to a store error; the body's and the
         commit's driver errors reach the caller as raised."""
@@ -231,7 +235,7 @@ class RunnerStoreConnections:
             try:
                 conn = stack.enter_context(write_transaction(self._engine))
             except SQLAlchemyError as exc:
-                raise self._errors.from_driver(exc, operation="begin") from exc
+                raise self._errors.from_driver(exc, operation=operation) from exc
             yield conn
 
     def all(self, stmt: Select[Any]) -> list[Row[Any]]:

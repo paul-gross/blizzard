@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING
 import pytest
 import sqlalchemy as sa
 
+from tests.support.migrations import skip_refusal
+
 if TYPE_CHECKING:
     from blizzard.foundation.store.migrations import MigrationRunner
     from blizzard.runner.host_config import HostConfig
@@ -208,6 +210,12 @@ def pytest_configure(config: pytest.Config) -> None:
         if len(paths) != len(ROOTS) or set(paths) != {(config.rootpath / root).resolve() for root in ROOTS}:
             raise pytest.UsageError("migration census requires both complete shipped migration test directories")
     config.stash[_SELECTION] = select_backends(os.environ, probe=(lambda _: None) if worker else probe_server)
+    if config.getoption(skip_refusal.OPTION):
+        if config.stash[_SELECTION].backends != (Backend.SQLITE, Backend.POSTGRES):
+            raise pytest.UsageError(f"{skip_refusal.OPTION} requires both store backends")
+        # The controller sees every worker's reports.
+        if not worker:
+            config.pluginmanager.register(skip_refusal.SkipRefusal(STORE_MARKER), "store-backend-skip-refusal")
     if config.getoption("--migration-census"):
         from tests.support.migrations.census import MigrationCensus
 
@@ -220,6 +228,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--migration-census", action="store_true", help="reconcile all shipped migration cases")
+    parser.addoption(skip_refusal.OPTION, action="store_true", help="fail on any skipped store_backends case")
 
 
 @pytest.hookimpl(tryfirst=True)

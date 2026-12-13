@@ -73,6 +73,16 @@ def gaps(cases: list[Case], passed: set[str], observed: dict[str, set[str]] | No
     return problems
 
 
+def tally(cases: list[Case], passed: set[str]) -> list[str]:
+    """The passed cases per store and backend, one line for each pairing."""
+    return [
+        f"tally: {root.split('/')[2]} on {backend.value}: "
+        f"{sum(c.nodeid.startswith(root) and c.backend == backend.value and c.nodeid in passed for c in cases)} passed"
+        for root in ROOTS
+        for backend in Backend
+    ]
+
+
 class MigrationCensus:
     def __init__(self) -> None:
         self.cases: list[Case] = []
@@ -204,6 +214,8 @@ class MigrationCensus:
             for case in self.cases:
                 category = case.category or ("backend fixture" if case.backend else "unported store case")
                 terminal.write_line(f"{category}: {case.nodeid}")
+            for line in tally(self.cases, self.passed):
+                terminal.write_line(line)
             for problem in problems:
                 terminal.write_line(f"ERROR: {problem}")
         if problems and exitstatus == pytest.ExitCode.OK:

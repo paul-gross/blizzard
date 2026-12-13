@@ -141,6 +141,16 @@ def _migrated_default_store(tmp_path: Path) -> None:
     migrated_store_at(HostLayout(tmp_path).default_db_url)
 
 
+def test_runner_node_defaults_reach_the_loop_from_host_toml(tmp_path: Path) -> None:
+    write_minimal_host(
+        tmp_path,
+        runner="[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 37",
+    )
+    with loop_context(load_runner_config(tmp_path)) as loop:
+        assert loop.config.default_retries_max == 0
+        assert loop.config.default_checks_timeout_seconds == 37
+
+
 def test_basic_provider_wired_with_shared_absolute_root_and_capacity(tmp_path: Path) -> None:
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,

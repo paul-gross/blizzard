@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.store.unit_errors import TransactionMisuse
+from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RunnerUnbound
+from blizzard.runner.store.internal.transactions import RunnerBoundTransactions, RunnerTransactions
+from blizzard.runner.store.scoped import RunnerStoreConnections, RunnerUnbound
 from blizzard.runner.store.wiring import build_host_stores
-from tests.support.runner_fakes import make_store
+from tests.support.composed_host import host_get, open_host, runner_get
+from tests.support.host_files import host_config_of
+from tests.support.runner_fakes import make_store, migrated_store_at
 
 
 class _Attempt(TypedDict):
@@ -51,3 +59,33 @@ def test_cross_kind_report_is_bound_or_rolled_back(tmp_path: Path) -> None:
             == "rn_test"
         )
         assert conn.execute(select(func.count()).select_from(schema.external_usage_samples)).scalar_one() == 1
+
+
+def test_the_host_and_each_runner_hold_their_own_unit_opener(tmp_path: Path) -> None:
+    config = RunnerConfig(root=tmp_path, db_url=HostLayout(tmp_path).default_db_url, hub_url="http://127.0.0.1:9")
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    migrated_store_at(config.db_url)
+    runners = [BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in ("rn_a", "rn_b")]
+    opened = open_host(host_config_of(config), runners)
+    try:
+        engine = host_get(opened.host, Engine)
+        errors = RunnerStoreErrorFactory(get_logger("test"))
+        for runner_id in ("rn_a", "rn_b"):
+            store = RunnerStoreConnections(engine, errors, runner_id)
+            with store.begin() as conn:
+                conn.execute(
+                    store.insert(schema.leases).values(
+                        lease_id=f"lease_{runner_id}",
+                        chunk_id="ch",
+                        epoch=1,
+                        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+                    )
+                )
+        host_units = host_get(opened.host, RunnerTransactions)
+        with pytest.raises(TransactionMisuse), host_units.begin() as unit:
+            unit.lock_set(leases=["lease_rn_a"])
+        for runner in opened.runners:
+            with runner_get(runner, RunnerBoundTransactions).begin() as unit:
+                unit.lock_set(leases=[f"lease_{runner.runner_id}"])
+    finally:
+        opened.close()

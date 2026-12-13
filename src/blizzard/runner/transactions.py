@@ -1,8 +1,9 @@
-"""Runner decision locks in acquisition order."""
+"""Runner decision locks in acquisition order, and the opaque units of work that declare them."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -55,3 +56,49 @@ class IHostLocks(Protocol):
     """The host member used by store openers on their own connection."""
 
     def lock_keys(self, conn: object, keys: Sequence[RunnerLockKey]) -> None: ...
+
+
+class RunnerReadTransaction(Protocol):
+    """An open unit a read joins through ``transaction=``, opaque to its callers: a read-only unit or a write unit. A
+    write method types its ``transaction=`` as :class:`RunnerTransaction`, so a read-only unit never reaches it."""
+
+
+class RunnerTransaction(RunnerReadTransaction, Protocol):
+    """An open write unit, opaque to the domain: it declares its locks once, before any statement, or raises
+    ``GraduationError``; a token used after its unit closes raises ``TransactionMisuse``."""
+
+    def lock_set(self, *, keys: Sequence[RunnerLockKey] = (), leases: Sequence[str] = ()) -> LockedRunnerTransaction:
+        """Declare the unit's locks, taken in order: ``keys`` by rank then key, then ``leases`` sorted."""
+        ...
+
+
+class LockedRunnerTransaction(RunnerTransaction, Protocol):
+    """A graduated unit; a store checks that it covers the resource written."""
+
+    @property
+    def locked(self) -> bool: ...
+
+
+class IRunnerTransactions(Protocol):
+    """Opens write units over the host's database."""
+
+    def begin(self) -> AbstractContextManager[RunnerTransaction]:
+        """One write unit that commits when the block exits cleanly and rolls back otherwise."""
+        ...
+
+
+class IRunnerReadUnits(Protocol):
+    """Opens read-only units."""
+
+    def read(self) -> AbstractContextManager[RunnerReadTransaction]:
+        """One read-only unit: every read joining it sees the store as of one moment, a write through it is refused,
+        and it rolls back when the block exits."""
+        ...
+
+
+class IRunnerOfflineUnits(IRunnerReadUnits, Protocol):
+    """Opens the units of a stopped host's store, which no other writer reaches."""
+
+    def begin(self) -> AbstractContextManager[LockedRunnerTransaction]:
+        """One write unit that takes no lock and covers every key and lease."""
+        ...
