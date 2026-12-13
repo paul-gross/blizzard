@@ -9,8 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+
+# A daemon thread isolates a settings read; it does not arbitrate writes.
+# ast-grep-ignore: bzh:store-exclusive-write
+import threading
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -118,7 +123,7 @@ class FlowDriver:
         self._stores = stores
         self._clock = clock
         self._tick_interval = tick
-        self._interval_read: asyncio.Task[float] | None = None
+        self._interval_read: asyncio.Future[float] | None = None
         self._timer = timer
         self._floors: dict[TenantId, int] = {}
         self._converged: dict[TenantId, tuple[LineSignature, datetime]] = {}
@@ -286,7 +291,7 @@ class FlowDriver:
         """Until shutdown, a wake, or the configured interval after ``started``; a wake waits out
         :data:`WAKE_FLOOR_SECONDS` from ``started``."""
         if self._interval_read is None:
-            self._interval_read = asyncio.create_task(asyncio.to_thread(self._tick_interval))
+            self._interval_read = _start_interval_read(self._tick_interval)
             self._interval_read.add_done_callback(_consume_interval_exception)
         read = self._interval_read
         interrupted = [asyncio.create_task(event.wait()) for event in (shutdown, self._wake)]
@@ -337,7 +342,23 @@ def _started(tenant: TenantId, admitted: Iterable[AdmittedTurn]) -> list[Started
     return [StartedTurn(tenant, a.turn, a.submission) for a in admitted]
 
 
-def _consume_interval_exception(task: asyncio.Task[float]) -> None:
+def _start_interval_read(read: Callable[[], float]) -> asyncio.Future[float]:
+    """Start one detached read, without making event-loop shutdown wait for its thread."""
+    result: Future[float] = Future()
+
+    def run() -> None:
+        if not result.set_running_or_notify_cancel():
+            return
+        try:
+            result.set_result(read())
+        except BaseException as exc:
+            result.set_exception(exc)
+
+    threading.Thread(target=run, name="flow-interval-read", daemon=True).start()
+    return asyncio.wrap_future(result)
+
+
+def _consume_interval_exception(task: asyncio.Future[float]) -> None:
     """Retrieve a detached read's exception even if the driver has already stopped."""
     if not task.cancelled():
         task.exception()

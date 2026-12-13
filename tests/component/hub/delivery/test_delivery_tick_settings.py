@@ -39,3 +39,40 @@ async def test_delivery_tick_seconds_reaches_each_built_driver_wait(
     monkeypatch.setattr(driver, "tick", Mock(return_value=TickResult()))
     await driver.run(shutdown)
     assert timeouts == [2.0, 4.5]
+
+
+def test_blocked_interval_reader_cannot_hold_process_shutdown() -> None:
+    import subprocess
+    import sys
+    import textwrap
+
+    script = textwrap.dedent("""
+        import asyncio
+        import threading
+        from unittest.mock import Mock
+        from blizzard.foundation.clock import IClock
+        from blizzard.hub.delivery.flow_driver import FlowDriver, FlowLineStores, TickResult
+
+        entered = threading.Event()
+        never = threading.Event()
+        def read():
+            entered.set()
+            never.wait()
+            return 2.0
+
+        async def main():
+            driver = FlowDriver(Mock(spec=FlowLineStores), Mock(spec=IClock), tick=read)
+            driver.tick = Mock(return_value=TickResult())
+            shutdown = asyncio.Event()
+            running = asyncio.create_task(driver.run(shutdown))
+            while not entered.is_set():
+                await asyncio.sleep(0.001)
+            shutdown.set()
+            await asyncio.wait_for(running, 1)
+            print("driver stopped with reader blocked", flush=True)
+
+        asyncio.run(main())
+        print("event loop closed", flush=True)
+    """)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=10, check=True)
+    assert result.stdout.splitlines() == ["driver stopped with reader blocked", "event loop closed"]
