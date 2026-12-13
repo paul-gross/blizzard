@@ -1,5 +1,7 @@
 # Runner settings
 
+See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
+
 Each identified runner has its own settings record in the runner store, and the host has one more for its own live keys.
 On every start, explicitly authored live settings in the host file seed keys that have no stored entry. Thus a key newly
 added to the file can be seeded on a later start; omitted keys resolve to defaults. Existing entries, including an
@@ -145,3 +147,9 @@ still triggers the wrong-store guard: stop the owned host and run
 before restarting configured siblings; its outbox counters stay in the original store. This is cleanup, not automatic
 retirement-aware resolution or a way to restore a retired runner by archive ingest. See
 [runner retirement and reset](./runner-auth.md#adding-and-retiring-a-hosts-runners).
+
+## `transcripts.record_max_bytes`
+
+Declared default: unset (`null`); the effective fallback is 8388608 bytes (8 MiB). Raising it permits larger shipped
+records; lowering it shrinks more content before shipping. Keep it at or below the
+[hub cap](./hub-settings.md#transcriptsrecord_max_bytes), so the hub accepts every record the runner sends.

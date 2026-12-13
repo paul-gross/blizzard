@@ -1,5 +1,7 @@
 # Hub settings
 
+See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
+
 Hub settings govern the whole hub, independently of any tenant. Hub administrators can inspect and change live
 operational settings without restarting the hub. These are not the tenant's `blizzard hub settings` (which names its
 default urgency), nor the tenant configuration document ([configuration documents](./config-documents.md)).
@@ -64,3 +66,9 @@ provenance. PATCH accepts `set` and `unset` and requires an `If-Match` revision;
 for it. Quote dates and times as strings: TOML date/time values are not configuration values. TOML export is limited to
 values TOML can represent; use `--json` for values such as null. The CLI reads the current revision before a set or
 unset. Runner credentials cannot use these routes.
+
+## `transcripts.record_max_bytes`
+
+Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized
+records. The hub cap must be at least the [runner cap](./runner-settings.md#transcriptsrecord_max_bytes), so it accepts
+every record the runner sends.
