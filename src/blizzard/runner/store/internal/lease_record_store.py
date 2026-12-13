@@ -445,6 +445,7 @@ class LeaseRecordStore:
                 node_id=lease.node_id,
                 node_name=lease.node_name,
                 retries_max=lease.retries_max,
+                checks_timeout_seconds=lease.checks_timeout_seconds,
                 session_name=lease.session_name,
                 resolved_model=lease.resolved_model,
                 resolved_effort=lease.resolved_effort,

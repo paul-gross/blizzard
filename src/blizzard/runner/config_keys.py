@@ -63,6 +63,7 @@ from blizzard.runner.host_layout import (
     WORKER_STDOUT_DIRNAME,
 )
 from blizzard.runner.hub.token_file import ENV_FILE_MODE, ENV_FILENAME
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
 from blizzard.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
@@ -223,6 +224,16 @@ _HOST_KEYS = (
     ConfigKey("runner[].worker.env_passthrough", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.path_prepend", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.shell", STRING, default=DEFAULT_WORKER_SHELL, lifetime=Lifetime.SESSION),
+    ConfigKey("runner[].node_defaults", TABLE),
+    ConfigKey(
+        "runner[].node_defaults.retries_max", INTEGER, default=RunnerNodeDefaults.retries_max, lifetime=Lifetime.SESSION
+    ),
+    ConfigKey(
+        "runner[].node_defaults.checks_timeout_seconds",
+        INTEGER,
+        default=RunnerNodeDefaults.checks_timeout_seconds,
+        lifetime=Lifetime.SESSION,
+    ),
     ConfigKey("runner[].queue", TABLE),
     ConfigKey("runner[].queue.strict", BOOLEAN, default=DEFAULT_QUEUE_STRICT, lifetime=Lifetime.PASS),
     ConfigKey("runner[].cost", TABLE),

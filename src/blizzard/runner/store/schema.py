@@ -311,7 +311,8 @@ lease_context = Table(
     Column("graph_id", String, nullable=False),
     Column("node_id", String, nullable=False),  # which node this attempt is at
     Column("node_name", String, nullable=False),
-    Column("retries_max", Integer, nullable=False),  # the node's retry budget, from the envelope
+    Column("retries_max", Integer, nullable=False),
+    Column("checks_timeout_seconds", Integer, nullable=True),  # NULL for leases without a frozen bound
     # The model/effort the session ACTUALLY ran under, never a freshly resolved
     # preference. NULL means *unknown*, never a value.
     Column("session_name", String, nullable=True),

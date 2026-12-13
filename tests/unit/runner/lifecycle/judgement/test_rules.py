@@ -16,7 +16,6 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.asks import OpenAsk
 from blizzard.runner.leases.elicitation import ELICITATION_STALENESS_THRESHOLD, PendingElicitation
 from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.judgement.check_runner import DEFAULT_CHECK_TIMEOUT
 from blizzard.runner.lifecycle.judgement.checks import CheckPlan, ExecutedCheck
 from blizzard.runner.lifecycle.judgement.collect import CollectOutcome, ElicitationExit
 from blizzard.runner.lifecycle.judgement.exit_route import (
@@ -226,16 +225,14 @@ def test_a_requires_checks_choice_with_no_checks_accepts() -> None:
 
 def test_check_plan_empty_without_checks() -> None:
     node = make_envelope("ch_1", "build", node_id="nd_build", choices=[("pass", "ok")]).node
-    assert CheckPlan.of(node, "/ws/e1") == CheckPlan(commands=(), cwd="/ws/e1", timeout=DEFAULT_CHECK_TIMEOUT)
+    assert CheckPlan.of(node, "/ws/e1") == CheckPlan(commands=(), cwd="/ws/e1", timeout=600)
 
 
 def test_check_plan_joins_cwd_defaults_timeout() -> None:
     node = make_envelope(
         "ch_1", "build", node_id="nd_build", choices=[("pass", "ok")], checks=["mise run lint"], checks_cwd="svc"
     ).node
-    assert CheckPlan.of(node, "/ws/e1") == CheckPlan(
-        commands=("mise run lint",), cwd="/ws/e1/svc", timeout=DEFAULT_CHECK_TIMEOUT
-    )
+    assert CheckPlan.of(node, "/ws/e1") == CheckPlan(commands=("mise run lint",), cwd="/ws/e1/svc", timeout=600)
 
 
 def test_check_plan_keeps_an_authored_timeout_and_order() -> None:

@@ -90,6 +90,7 @@ from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, SAMPLED_PROVIDERS
@@ -1301,6 +1302,13 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
     throttle = Throttle.of(raw.table("throttle"))
     context = Context.of(raw.table("context"))
     worker = Table.of(raw.table("worker"))
+    defaults = raw.table("node_defaults")
+    retries = defaults.get("retries_max", RunnerNodeDefaults.retries_max)
+    timeout = defaults.get("checks_timeout_seconds", RunnerNodeDefaults.checks_timeout_seconds)
+    if type(retries) is not int or retries < 0:
+        raise ConfigError(f"node_defaults.retries_max must be a non-negative integer, got {retries!r}")
+    if type(timeout) is not int or timeout <= 0:
+        raise ConfigError(f"node_defaults.checks_timeout_seconds must be a positive integer, got {timeout!r}")
     return RunnerConfig(
         root=root,
         db_url=db_url,
@@ -1321,6 +1329,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         context_sample_interval_seconds=context.sample_interval_seconds,
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
+        node_defaults=RunnerNodeDefaults(retries, timeout),
         worker_shell=parsed_worker_shell(worker.get("shell")),
     )
 
@@ -1471,6 +1480,12 @@ def _runner_toml(entry: RunnerEntry) -> str:
         f"path_prepend = {json.dumps(list(own.worker_path_prepend))}\n"
         f"shell = {json.dumps(own.worker_shell)}\n"
     )
+    if own.node_defaults != RunnerNodeDefaults():
+        text += (
+            "\n[runner.node_defaults]\n"
+            f"retries_max = {own.node_defaults.retries_max}\n"
+            f"checks_timeout_seconds = {own.node_defaults.checks_timeout_seconds}\n"
+        )
     if own.queue_strict:
         text += "\n[runner.queue]\nstrict = true\n"
     spend = [

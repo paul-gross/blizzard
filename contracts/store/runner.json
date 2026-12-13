@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261212_1200_store_locks",
+  "head_revision": "20261213_1000_check_timeout",
   "store": "runner",
   "tables": {
     "asks": {
@@ -2144,6 +2144,12 @@
     "lease_context": {
       "checks": [],
       "columns": {
+        "checks_timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "chunk_id": {
           "deprecated": null,
           "nullable": false,
