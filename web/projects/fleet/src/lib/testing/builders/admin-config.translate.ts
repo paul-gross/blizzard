@@ -159,6 +159,8 @@ export function forgeDetail(overrides: Partial<ForgeDetail> = {}): ForgeDetail {
     api_base: 'https://api.github.com',
     web_base: null,
     web_origin: 'https://github.com',
+    rate_reserve_watching_pct: null,
+    rate_reserve_sweeping_pct: null,
     budgets: [],
     offered: [],
     landing_policies: [],

@@ -11,6 +11,8 @@ export function forge(overrides: Partial<Forge> = {}): Forge {
     apiBase: 'https://api.github.com',
     webBase: null,
     webOrigin: 'https://github.com',
+    watchingReservePct: null,
+    sweepingReservePct: null,
     revision: 2,
     retired: false,
     ...overrides,

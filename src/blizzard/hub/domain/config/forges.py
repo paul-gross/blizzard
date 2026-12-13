@@ -170,7 +170,7 @@ GITHUB_NAME = "GitHub"
 _FALLBACK_SLUG = "forge"
 
 #: The mutable fields, in the order a diff lists them.
-_FIELDS = ("api_base", "web_base")
+_FIELDS = ("api_base", "web_base", "rate_reserve_watching_pct", "rate_reserve_sweeping_pct")
 #: Every field a diff lists: the record's own handle, label and kind, then the mutable fields.
 _DIFF_FIELDS = ("slug", "name", "kind", *_FIELDS)
 
@@ -347,13 +347,48 @@ FORGE_KIND = SluggedKind(IdPrefix.FORGE, ForgeId, ForgeSlug.of)
 type IForgeLookup = IIdOrSlugLookup[ForgeId, ForgeSlug, ConfiguredForge]
 
 
+class ForgeRateReserveInverted(ConfigFieldError):
+    """A write would hold back less from ``sweeping`` callers than from ``watching`` ones."""
+
+    code = "rate_reserve_inverted"
+
+
+@domain_model
+@dataclass(frozen=True)
+class RateReserve:
+    """The percent of a forge's rate limit held back from ``watching`` and from ``sweeping`` callers."""
+
+    watching_pct: int
+    sweeping_pct: int
+
+
+#: What a forge holds back when its record sets neither field.
+DEFAULT_RATE_RESERVE = RateReserve(watching_pct=20, sweeping_pct=40)
+
+
 @domain_model
 @dataclass(frozen=True)
 class ForgeFields:
-    """The mutable fields of a forge, by wire name: its API origin and its own web origin, ``None`` to derive it."""
+    """The mutable fields of a forge, by wire name: its API origin, its own web origin (``None`` to derive it), and the
+    percent of its rate limit held back from ``watching`` and ``sweeping`` callers (``None`` for the default)."""
 
     api_base: str
     web_base: str | None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
+
+    @property
+    def rate_reserve(self) -> RateReserve:
+        """The reserve in force: each field, or its default when unset."""
+        return reserve_in_force(self.rate_reserve_watching_pct, self.rate_reserve_sweeping_pct)
+
+
+def reserve_in_force(watching_pct: int | None, sweeping_pct: int | None) -> RateReserve:
+    """The reserve a forge stating ``watching_pct`` and ``sweeping_pct`` holds back; an unset one is the default."""
+    return RateReserve(
+        watching_pct=DEFAULT_RATE_RESERVE.watching_pct if watching_pct is None else watching_pct,
+        sweeping_pct=DEFAULT_RATE_RESERVE.sweeping_pct if sweeping_pct is None else sweeping_pct,
+    )
 
 
 @domain_model
@@ -485,35 +520,61 @@ class ForgeRef:
 @domain_model
 @dataclass(frozen=True)
 class ForgeEdit:
-    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``web_base`` and is refused on any other. A forge's
-    kind is never edited."""
+    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``web_base`` or a rate reserve and is refused on any
+    other. A forge's kind is never edited."""
 
     slug: str | None | UnsetType = UNSET
     name: str | None | UnsetType = UNSET
     api_base: str | None | UnsetType = UNSET
     web_base: str | None | UnsetType = UNSET
+    rate_reserve_watching_pct: int | None | UnsetType = UNSET
+    rate_reserve_sweeping_pct: int | None | UnsetType = UNSET
 
 
 def canonical_fields(fields: ForgeFields) -> ForgeFields:
     """``fields`` with both addresses canonical; an empty ``web_base`` is none. :class:`ConfigFieldError` naming the
-    address that is not an origin."""
+    address that is not an origin or the rate reserve out of range, and :class:`ForgeRateReserveInverted` when the
+    reserves in force are out of order."""
     web_base = fields.web_base.strip() if fields.web_base is not None else ""
-    return ForgeFields(
+    canonical = replace(
+        fields,
         api_base=canonical_field("api_base", fields.api_base),
         web_base=canonical_field("web_base", web_base) if web_base else None,
     )
+    _require_rate_reserve(canonical)
+    return canonical
+
+
+def _require_rate_reserve(fields: ForgeFields) -> None:
+    for name, value in (
+        ("rate_reserve_watching_pct", fields.rate_reserve_watching_pct),
+        ("rate_reserve_sweeping_pct", fields.rate_reserve_sweeping_pct),
+    ):
+        if value is not None and not 0 <= value <= 100:
+            raise ConfigFieldError(name, f"must be between 0 and 100, got {value}")
+    reserve = fields.rate_reserve
+    if reserve.sweeping_pct < reserve.watching_pct:
+        raise ForgeRateReserveInverted(
+            "rate_reserve_sweeping_pct",
+            f"rate_reserve_sweeping_pct ({reserve.sweeping_pct}) must not be below "
+            f"rate_reserve_watching_pct ({reserve.watching_pct}); an unset field reads its default",
+        )
 
 
 def merge(current: ForgeFields, edit: ForgeEdit) -> ForgeFields:
     """``current`` with every set field of ``edit`` applied, canonical; ``None`` on ``api_base`` is refused."""
-    api_base, web_base = current.api_base, current.web_base
+    merged = current
     if edit.api_base is not UNSET:
         if edit.api_base is None:
             raise ConfigFieldError("api_base", "must not be null")
-        api_base = edit.api_base
+        merged = replace(merged, api_base=edit.api_base)
     if edit.web_base is not UNSET:
-        web_base = edit.web_base
-    return canonical_fields(ForgeFields(api_base, web_base))
+        merged = replace(merged, web_base=edit.web_base)
+    if edit.rate_reserve_watching_pct is not UNSET:
+        merged = replace(merged, rate_reserve_watching_pct=edit.rate_reserve_watching_pct)
+    if edit.rate_reserve_sweeping_pct is not UNSET:
+        merged = replace(merged, rate_reserve_sweeping_pct=edit.rate_reserve_sweeping_pct)
+    return canonical_fields(merged)
 
 
 def merge_labels(current: ConfiguredForge, edit: ForgeEdit) -> tuple[str, str]:
@@ -531,7 +592,7 @@ def diff(old: ConfiguredForge | None, new: ConfiguredForge) -> tuple[FieldChange
     )
 
 
-def _field(record: ConfiguredForge, name: str) -> str | None:
+def _field(record: ConfiguredForge, name: str) -> str | int | None:
     return getattr(record if name in ("slug", "name", "kind") else record.fields, name)
 
 

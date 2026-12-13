@@ -24,7 +24,13 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credentials import CredentialUnavailable, IReadCredentialRepository
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, ConfiguredForge, ForgeEdit, IReadForgeRepository
+from blizzard.hub.domain.config.forges import (
+    DEFAULT_RATE_RESERVE,
+    FORGE_KIND_CAPABILITIES,
+    ConfiguredForge,
+    ForgeEdit,
+    IReadForgeRepository,
+)
 from blizzard.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
@@ -34,7 +40,13 @@ from blizzard.hub.domain.config.repositories import (
 )
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority, IForgeRateDialect
+from blizzard.hub.forge.budget import (
+    BudgetKey,
+    ForgeBudgetLow,
+    ForgeBudgets,
+    ForgePriority,
+    IForgeRateDialect,
+)
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import ForgeCapabilityMissing, ForgeRateLimited, MergeMethod
 from blizzard.hub.forge.rates import rate_dialect
@@ -130,7 +142,7 @@ class _World:
         self.bindings: list[ForgeBinding] = []
         self.hold_next = False
         self.next_headers: dict[str, str] = {}
-        self.budgets = ForgeBudgets(clock=clock, dialects=rate_dialect)
+        self.budgets = ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
         self.key = BudgetKey(self.forge_id, "secret/gh")
         self.registry = ForgeRegistry(
             records=self.tenant_scope.get(RepositoryRecordStore),

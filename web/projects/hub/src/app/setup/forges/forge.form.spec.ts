@@ -5,7 +5,21 @@ import { form } from '@angular/forms/signals';
 import { EMPTY_FORGE_DRAFT, type ForgeDraft } from './forge.domain';
 import { forgeCreateRules, forgeEditRules } from './forge.form';
 
-const FILLED: ForgeDraft = { slug: 'ghe', name: 'Enterprise', kind: 'github', apiBase: 'https://ghe.test', webBase: '' };
+const FILLED: ForgeDraft = {
+  ...EMPTY_FORGE_DRAFT,
+  slug: 'ghe',
+  name: 'Enterprise',
+  kind: 'github',
+  apiBase: 'https://ghe.test',
+};
+
+const stated = (watching: string | null, sweeping: string | null): ForgeDraft => ({
+  ...FILLED,
+  watchingReserveDefault: watching === null,
+  watchingReservePct: watching ?? '',
+  sweepingReserveDefault: sweeping === null,
+  sweepingReservePct: sweeping ?? '',
+});
 
 function judge(rules: typeof forgeCreateRules, draft: Partial<ForgeDraft>) {
   const f = form(signal<ForgeDraft>({ ...EMPTY_FORGE_DRAFT, ...draft }), rules, { injector: TestBed.inject(Injector) });
@@ -37,5 +51,23 @@ describe('the forge rules', () => {
     expect(judge(forgeEditRules, { ...FILLED, name: '' }).invalid('name')).toBe(true);
     expect(judge(forgeEditRules, FILLED).f().valid()).toBe(true);
   });
-});
 
+  it('judge a reserve only while its default is not chosen, as a whole percentage', () => {
+    expect(judge(forgeCreateRules, FILLED).f.watchingReservePct().disabled()).toBe(true);
+    expect(judge(forgeCreateRules, FILLED).f.sweepingReservePct().disabled()).toBe(true);
+    expect(judge(forgeCreateRules, stated('0', '100')).f().valid()).toBe(true);
+    for (const text of ['', '101', '-1', '2.5', 'x']) {
+      expect(judge(forgeCreateRules, stated(text, null)).invalid('watchingReservePct')).toBe(true);
+      expect(judge(forgeEditRules, stated(null, text)).invalid('sweepingReservePct')).toBe(true);
+    }
+  });
+
+  it('refuse a sweeping reserve below the watching one, a default side judged at its default', () => {
+    expect(judge(forgeEditRules, stated('30', '20')).invalid('sweepingReservePct')).toBe(true);
+    expect(judge(forgeEditRules, stated(null, '19')).invalid('sweepingReservePct')).toBe(true);
+    expect(judge(forgeEditRules, stated('50', null)).invalid('watchingReservePct')).toBe(true);
+    for (const draft of [stated('40', null), stated(null, '20'), stated('30', '60'), stated(null, null)]) {
+      expect(judge(forgeEditRules, draft).f().valid()).toBe(true);
+    }
+  });
+});

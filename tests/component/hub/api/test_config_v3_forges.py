@@ -43,7 +43,8 @@ def test_v3_apply_dry_run_export_round_trip_and_noop(tmp_path: Path) -> None:
     assert "warnings" not in applied.json()
     exported = hub.client.get("/api/config/export?version=3").json()
     assert exported["version"] == 3, exported
-    assert exported["forges"] == [{**FORGE, "name": "enterprise", "web_base": None}]
+    unset = {"rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None}
+    assert exported["forges"] == [{**FORGE, "name": "enterprise", "web_base": None, **unset}]
     assert exported["repositories"][0]["forge"] == "enterprise"
     assert exported["work_sources"][0]["forge"] == "enterprise"
     assert "forge_api_url" not in exported["repositories"][0]
@@ -199,3 +200,32 @@ def test_repository_create_defaults_strict_and_rejects_null(tmp_path: Path) -> N
     created = hub.client.post("/api/repositories", json=REPO)
     assert created.status_code == 201, created.text
     assert created.json()["allow_no_ci"] is False
+
+
+def test_v3_round_trips_the_rate_reserve_and_refuses_a_broken_pair(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, repositories=(), link=False)
+    reserved = {**FORGE, "rate_reserve_watching_pct": 30, "rate_reserve_sweeping_pct": 60}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [reserved]}).status_code == 200
+    exported = hub.client.get("/api/config/export").json()
+    assert exported["forges"] == [{**reserved, "name": "enterprise", "web_base": None}]
+    again = hub.client.post("/api/config/apply", json=exported)
+    assert all(o["op"] == "unchanged" for o in again.json()["outcomes"])
+
+    refused = hub.client.post(
+        "/api/config/apply", json={"version": 3, "forges": [{**FORGE, "rate_reserve_watching_pct": 70}]}
+    )
+
+    assert refused.status_code == 422, refused.text
+    (error,) = refused.json()["errors"]
+    assert error["loc"] == ["body", "forges", 0, "rate_reserve_sweeping_pct"]
+    assert error["type"] == "rate_reserve_inverted"
+    assert "rate_reserve_watching_pct" in error["msg"] and "rate_reserve_sweeping_pct" in error["msg"]
+    assert hub.client.get("/api/config/export").json() == exported
+
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]}).status_code == 200
+    assert hub.client.get("/api/config/export").json() == exported
+
+    cleared = {**FORGE, "rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [cleared]}).status_code == 200
+    (forge,) = hub.client.get("/api/config/export").json()["forges"]
+    assert (forge["rate_reserve_watching_pct"], forge["rate_reserve_sweeping_pct"]) == (None, None)

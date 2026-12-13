@@ -27,6 +27,7 @@ from blizzard.hub.domain.config.credentials import (
     ResolvedCredential,
 )
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceDraft
@@ -186,7 +187,9 @@ class _World:
             work_sources=self.stores.get(WorkSourceRecordStore),
             forges=self.stores.get(ForgeRecordStore),
             authorizations=authorizations or self.live.authorizations,
-            budgets=ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect),
+            budgets=ForgeBudgets(
+                clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE
+            ),
             probes={"github": GitHubReadinessProbe(transport=httpx2.MockTransport(self._forge))},
             event_log=self.event_log,
             clock=FixedClock(_NOW),

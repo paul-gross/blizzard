@@ -184,8 +184,9 @@ the source and its id — once per outage, not once per pass: a source read succ
 restart during an outage announces it once more. A source whose credential the forge refuses also records one
 `forge-auth-refused` warning per pass, naming the source, and its work item's `error` carries the refusal and its
 remedy. A skip never blocks a chunk transition, an ingest, or any other hub request. The sweep is among the first
-callers the forge's [rate budget](./forges.md#the-rate-budget) turns away: at or below two fifths of the limit its
-source is skipped without a request, and the pass after the reset runs it again.
+callers the forge's [rate budget](./forges.md#the-rate-budget) turns away: at or below the forge's
+[sweeping reserve](./forges.md#rate_reserve_sweeping_pct) its source is skipped without a request, and the pass after
+the reset runs it again.
 
 Each tenant is judged on its own. The change check and the five-interval floor are kept per tenant, so a tenant whose
 source's forge cannot be read retries on every pass by itself while every other tenant keeps skipping unchanged passes,

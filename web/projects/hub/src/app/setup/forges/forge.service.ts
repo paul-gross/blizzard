@@ -27,19 +27,23 @@ export function injectForgeService(): ForgeService {
   return {
     pending: computed(() => createMutation.isPending() || editMutation.isPending()),
     async create(draft) {
+      const stated = toForgeCreateRequest(draft);
+      if (!stated.ok) return { ...stated, form: null };
       try {
-        await createMutation.mutateAsync(toForgeCreateRequest(draft));
+        await createMutation.mutateAsync(stated.request);
         return { ok: true };
       } catch (error) {
         return readRefusal(error, FORGE_REFUSALS, 'Create failed.');
       }
     },
     async edit(before, after) {
+      const stated = toForgeEditRequest(before.draft, after);
+      if (!stated.ok) return { ...stated, form: null };
       try {
         await editMutation.mutateAsync({
           forgeId: before.id,
           revision: before.revision,
-          body: toForgeEditRequest(before.draft, after),
+          body: stated.request,
         });
         return { ok: true };
       } catch (error) {

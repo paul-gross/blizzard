@@ -13232,6 +13232,28 @@
             ],
             "title": "Name"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -13316,6 +13338,28 @@
             "title": "Offered",
             "type": "array"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/ForgeReferenceView"
@@ -13366,6 +13410,8 @@
           "api_base",
           "web_base",
           "web_origin",
+          "rate_reserve_watching_pct",
+          "rate_reserve_sweeping_pct",
           "revision",
           "created_at",
           "created_by",
@@ -13515,6 +13561,28 @@
               }
             ],
             "title": "Name"
+          },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
           },
           "slug": {
             "title": "Slug",
@@ -13691,6 +13759,28 @@
             ],
             "title": "Name"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "slug": {
             "anyOf": [
               {
@@ -13866,6 +13956,28 @@
             "title": "Name",
             "type": "string"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "retired": {
             "title": "Retired",
             "type": "boolean"
@@ -13902,6 +14014,8 @@
           "api_base",
           "web_base",
           "web_origin",
+          "rate_reserve_watching_pct",
+          "rate_reserve_sweeping_pct",
           "revision",
           "created_at",
           "created_by",

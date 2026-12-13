@@ -37,6 +37,7 @@ from blizzard.hub.domain.config.credentials import (
     CredentialUnavailable,
     IReadCredentialRepository,
 )
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
 from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryEdit,
@@ -441,7 +442,11 @@ def test_a_forge_call_after_the_cut_off_is_refused_before_it_is_sent() -> None:
 
     flag = TurnCutOff()
     gate = BudgetGate(
-        ForgeBudgets(clock=FixedClock(datetime(2026, 10, 29, tzinfo=UTC)), dialects=rate_dialect),
+        ForgeBudgets(
+            clock=FixedClock(datetime(2026, 10, 29, tzinfo=UTC)),
+            dialects=rate_dialect,
+            reserve_for=lambda _: DEFAULT_RATE_RESERVE,
+        ),
         BudgetKey("frg_fixture", None),
         ForgePriority.LANDING,
     )

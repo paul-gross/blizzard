@@ -1,6 +1,6 @@
-import { apply, required, type SchemaPath, schema, validate } from '@angular/forms/signals';
+import { apply, disabled, required, type SchemaPath, schema, validate } from '@angular/forms/signals';
 
-import type { ForgeDraft } from './forge.domain';
+import { type ForgeDraft, RESERVE_RANGE_MESSAGE, readReservePct, reservePairMessage } from './forge.domain';
 
 const REQUIRED = { message: 'Required' };
 
@@ -14,11 +14,45 @@ function requiredText(p: SchemaPath<string>): void {
   validate(p, ({ value }) => (blankText(value()) ? { kind: 'required', ...REQUIRED } : null));
 }
 
+function rangeError(isDefault: boolean, text: string) {
+  return isDefault || readReservePct(text) !== null ? null : { kind: 'percent', message: RESERVE_RANGE_MESSAGE };
+}
+
+// A disabled field reports nothing, so the pair is named on the sweeping field while it is stated, and on the watching
+// one while the sweeping default is chosen.
+const reserveRules = schema<ForgeDraft>((p) => {
+  disabled(p.watchingReservePct, ({ valueOf }) => valueOf(p.watchingReserveDefault));
+  disabled(p.sweepingReservePct, ({ valueOf }) => valueOf(p.sweepingReserveDefault));
+  validate(p.watchingReservePct, ({ value, valueOf }) => {
+    const range = rangeError(valueOf(p.watchingReserveDefault), value());
+    if (range || !valueOf(p.sweepingReserveDefault)) return range;
+    const message = reservePairMessage({
+      watchingReserveDefault: valueOf(p.watchingReserveDefault),
+      watchingReservePct: value(),
+      sweepingReserveDefault: true,
+      sweepingReservePct: '',
+    });
+    return message ? { kind: 'pair', message } : null;
+  });
+  validate(p.sweepingReservePct, ({ value, valueOf }) => {
+    const range = rangeError(valueOf(p.sweepingReserveDefault), value());
+    if (range) return range;
+    const message = reservePairMessage({
+      watchingReserveDefault: valueOf(p.watchingReserveDefault),
+      watchingReservePct: valueOf(p.watchingReservePct),
+      sweepingReserveDefault: valueOf(p.sweepingReserveDefault),
+      sweepingReservePct: value(),
+    });
+    return message ? { kind: 'pair', message } : null;
+  });
+});
+
 // The frontend's own rules for a forge (`decision:ui-toolkit/validate-both`). The hub also enforces them, and refuses
 // a blank name on an edit; the origin and slug grammar and what is already taken are left to the hub.
 const sharedRules = schema<ForgeDraft>((p) => {
   requiredText(p.slug);
   requiredText(p.apiBase);
+  apply(p, reserveRules);
 });
 
 /** A forge create's rules: a slug, a kind, and an API base. */

@@ -21,6 +21,8 @@ _FORGE = {
     "kind": "github",
     "api_base": "https://api.enterprise.test",
     "web_base": None,
+    "rate_reserve_watching_pct": None,
+    "rate_reserve_sweeping_pct": None,
 }
 _OTHER = {"slug": "other", "name": "other", "kind": "github", "api_base": "https://api.other.test"}
 _CREDENTIAL = {

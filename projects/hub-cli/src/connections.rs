@@ -224,7 +224,9 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
     if kind == "forge" && create {
         return Ok(
             json!({"slug":i.arg("slug"),"name":i.arg("name"),"kind":i.arg("kind"),
-            "api_base":i.arg("api-base"),"web_base":i.arg("web-base")}),
+            "api_base":i.arg("api-base"),"web_base":i.arg("web-base"),
+            "rate_reserve_watching_pct":percent(i, "rate-reserve-watching")?,
+            "rate_reserve_sweeping_pct":percent(i, "rate-reserve-sweeping")?}),
         );
     }
     let mut body = json!({});
@@ -239,13 +241,24 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
     }
     if kind == "forge" {
-        if i.has("clear-web-base") {
-            if i.arg("web-base").is_some() {
-                return Err(Failure::usage(
-                    "choose either --web-base or --clear-web-base",
-                ));
+        for flag in ["rate-reserve-watching", "rate-reserve-sweeping"] {
+            if let Some(pct) = percent(i, flag)? {
+                body[format!("{}_pct", flag.replace('-', "_"))] = json!(pct);
             }
-            body["web_base"] = Value::Null;
+        }
+        for (flag, field) in [
+            ("web-base", "web_base"),
+            ("rate-reserve-watching", "rate_reserve_watching_pct"),
+            ("rate-reserve-sweeping", "rate_reserve_sweeping_pct"),
+        ] {
+            if i.has(&format!("clear-{flag}")) {
+                if i.arg(flag).is_some() {
+                    return Err(Failure::usage(format!(
+                        "choose either --{flag} or --clear-{flag}"
+                    )));
+                }
+                body[field] = Value::Null;
+            }
         }
     } else {
         if create {
@@ -272,6 +285,15 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         return Err(Failure::usage("nothing to change — give a field to set"));
     }
     Ok(body)
+}
+
+fn percent(i: &Input, flag: &str) -> Result<Option<i64>, Failure> {
+    i.arg(flag)
+        .map(|v| {
+            v.parse::<i64>()
+                .map_err(|_| Failure::usage(format!("--{flag} must be an integer")))
+        })
+        .transpose()
 }
 
 fn state(retired: bool) -> &'static str {

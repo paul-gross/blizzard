@@ -14,6 +14,18 @@ export const FORGE_FIELD_VIEWS: readonly ConfigFieldView<ForgeDraft>[] = [
   { key: 'kind', label: 'Kind', kind: 'text', createOnly: true },
   { key: 'apiBase', label: 'API base', kind: 'text' },
   { key: 'webBase', label: 'Web base', kind: 'text' },
+  {
+    key: 'watchingReservePct',
+    label: 'Watching reserve (%)',
+    kind: 'number',
+    orDefault: { key: 'watchingReserveDefault', label: 'Default' },
+  },
+  {
+    key: 'sweepingReservePct',
+    label: 'Sweeping reserve (%)',
+    kind: 'number',
+    orDefault: { key: 'sweepingReserveDefault', label: 'Default' },
+  },
 ];
 
 export function forgeBadges(forge: Forge): readonly ConfigBadgeVm[] {
@@ -39,6 +51,10 @@ export function budgetFacts(budgets: readonly ForgeBudget[]): readonly { label: 
   }));
 }
 
+function reserveText(pct: number | null): string {
+  return pct === null ? 'default' : `${pct}%`;
+}
+
 export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | null {
   if (!forge) return null;
   return {
@@ -47,6 +63,8 @@ export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | 
       { label: 'Name', value: forge.name }, { label: 'Kind', value: forge.kind },
       { label: 'API base', value: forge.apiBase }, { label: 'Web base', value: factText(forge.webBase) },
       { label: 'Web origin', value: forge.webOrigin },
+      { label: 'Watching reserve', value: reserveText(forge.watchingReservePct) },
+      { label: 'Sweeping reserve', value: reserveText(forge.sweepingReservePct) },
       { label: 'Created by', value: forge.createdByName ?? forge.createdBy },
       { label: 'Capabilities', value: forge.offered.length === 0 ? 'none' : forge.offered.join(', ') },
       ...budgetFacts(forge.budgets),

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261213_0900_no_ci_grace",
+  "head_revision": "20261213_1000",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4106,6 +4106,18 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "rate_reserve_sweeping_pct": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "rate_reserve_watching_pct": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "revision": {
           "deprecated": null,

@@ -14,14 +14,22 @@ import {
   toForgeEditRequest,
 } from './forge.translate';
 
-const DRAFT = { slug: 'ghe', name: 'Enterprise', kind: 'github', apiBase: 'https://ghe.test/api/v3', webBase: '' };
+const DRAFT = {
+  ...EMPTY_FORGE_DRAFT,
+  slug: 'ghe',
+  name: 'Enterprise',
+  kind: 'github',
+  apiBase: 'https://ghe.test/api/v3',
+};
+const UNSTATED = { rate_reserve_watching_pct: null, rate_reserve_sweeping_pct: null };
 
 describe('fromForgeSummary and fromForgeDetail', () => {
   it('map a summary to the domain, a null web base staying null', () => {
     const wire = forgeDetail({ forge_id: 'frg_1', revision: 2, web_base: null });
     expect(fromForgeSummary(wire)).toEqual({
       id: 'frg_1', slug: 'github', name: 'GitHub', kind: 'github', apiBase: 'https://api.github.com',
-      webBase: null, webOrigin: 'https://github.com', revision: 2, retired: false,
+      webBase: null, webOrigin: 'https://github.com', watchingReservePct: null, sweepingReservePct: null,
+      revision: 2, retired: false,
     });
   });
 
@@ -55,42 +63,88 @@ describe('the edit baseline', () => {
     const baseline = toForgeEditBaseline(forge({ revision: 4 }));
     expect(baseline).toEqual({
       id: 'frg_1', revision: 4,
-      draft: { slug: 'github', name: 'GitHub', kind: 'github', apiBase: 'https://api.github.com', webBase: '' },
+      draft: {
+        ...EMPTY_FORGE_DRAFT,
+        slug: 'github', name: 'GitHub', kind: 'github', apiBase: 'https://api.github.com',
+      },
     });
     expect(toForgeDraft(forge({ webBase: 'https://w.test' })).webBase).toBe('https://w.test');
   });
 });
 
+const created = (request: object) => ({ ok: true, request: { ...request, ...UNSTATED } });
+const edited = (request: object) => ({ ok: true, request });
+
 describe('toForgeCreateRequest', () => {
-  it('trims every field, keeps the kind, and omits a blank name or web base', () => {
+  it('trims every field, keeps the kind, omits a blank name or web base, and sends a default reserve as null', () => {
     expect(toForgeCreateRequest({ ...EMPTY_FORGE_DRAFT, slug: ' ghe ', kind: ' github ', apiBase: ' https://a.test ', name: '  ' }))
-      .toEqual({ slug: 'ghe', kind: 'github', api_base: 'https://a.test' });
+      .toEqual(created({ slug: 'ghe', kind: 'github', api_base: 'https://a.test' }));
     expect(toForgeCreateRequest({ ...DRAFT, name: ' E ', webBase: ' https://w.test ' }))
-      .toEqual({ slug: 'ghe', kind: 'github', api_base: 'https://ghe.test/api/v3', name: 'E', web_base: 'https://w.test' });
+      .toEqual(created({ slug: 'ghe', kind: 'github', api_base: 'https://ghe.test/api/v3', name: 'E', web_base: 'https://w.test' }));
+  });
+
+  it('sends each stated reserve, and answers a field error rather than a request for text that is no percentage', () => {
+    const draft = { ...DRAFT, watchingReserveDefault: false, watchingReservePct: '30' };
+    expect(toForgeCreateRequest(draft)).toMatchObject({
+      ok: true, request: { rate_reserve_watching_pct: 30, rate_reserve_sweeping_pct: null },
+    });
+    expect(toForgeCreateRequest({ ...draft, watchingReservePct: '101' }))
+      .toEqual({ ok: false, fields: { watchingReservePct: expect.any(String) } });
   });
 });
 
 describe('toForgeEditRequest', () => {
-  it('sends nothing when nothing changed, trimmed text comparing equal', () => {
-    expect(toForgeEditRequest(DRAFT, { ...DRAFT, name: ' Enterprise ' })).toEqual({});
+  const RESERVED = {
+    ...DRAFT,
+    watchingReserveDefault: false,
+    watchingReservePct: '30',
+    sweepingReserveDefault: false,
+    sweepingReservePct: '60',
+  };
+
+  it('sends nothing when nothing changed, trimmed text and equal percentages comparing equal', () => {
+    expect(toForgeEditRequest(DRAFT, { ...DRAFT, name: ' Enterprise ' })).toEqual(edited({}));
+    expect(toForgeEditRequest(RESERVED, { ...RESERVED, watchingReservePct: '030' })).toEqual(edited({}));
   });
 
   it('sends a changed name alone', () => {
-    expect(toForgeEditRequest(DRAFT, { ...DRAFT, name: 'Other' })).toEqual({ name: 'Other' });
+    expect(toForgeEditRequest(DRAFT, { ...DRAFT, name: 'Other' })).toEqual(edited({ name: 'Other' }));
   });
 
   it('sends a cleared web base as null and a changed API base as itself', () => {
     const before = { ...DRAFT, webBase: 'https://w.test' };
-    expect(toForgeEditRequest(before, { ...before, webBase: '' })).toEqual({ web_base: null });
-    expect(toForgeEditRequest(DRAFT, { ...DRAFT, apiBase: 'https://b.test' })).toEqual({ api_base: 'https://b.test' });
+    expect(toForgeEditRequest(before, { ...before, webBase: '' })).toEqual(edited({ web_base: null }));
+    expect(toForgeEditRequest(DRAFT, { ...DRAFT, apiBase: 'https://b.test' }))
+      .toEqual(edited({ api_base: 'https://b.test' }));
+  });
+
+  it('sends a newly chosen default as null and leaves the other side out', () => {
+    expect(toForgeEditRequest(RESERVED, { ...RESERVED, watchingReserveDefault: true }))
+      .toEqual(edited({ rate_reserve_watching_pct: null }));
+    expect(toForgeEditRequest(RESERVED, { ...RESERVED, sweepingReservePct: '70' }))
+      .toEqual(edited({ rate_reserve_sweeping_pct: 70 }));
   });
 
   it('never sends the kind', () => {
-    expect(toForgeEditRequest(DRAFT, { ...DRAFT, kind: 'gitlab' })).toEqual({});
+    expect(toForgeEditRequest(DRAFT, { ...DRAFT, kind: 'gitlab' })).toEqual(edited({}));
+  });
+});
+
+describe('a one-sided record', () => {
+  it('opens as one stated side and one default', () => {
+    expect(toForgeDraft(forge({ sweepingReservePct: 60 }))).toMatchObject({
+      watchingReserveDefault: true, watchingReservePct: '', sweepingReserveDefault: false, sweepingReservePct: '60',
+    });
   });
 });
 
 describe('FORGE_REFUSALS through readRefusal', () => {
+  it('lands the pair refusal on the sweeping reserve', () => {
+    const error = { detail: [{ loc: ['body', 'rate_reserve_sweeping_pct'], msg: 'below watching', type: 'rate_reserve_inverted' }] };
+    expect(readRefusal(error, FORGE_REFUSALS))
+      .toEqual({ ok: false, fields: { sweepingReservePct: 'below watching' }, form: null });
+  });
+
   it('lands a 422 api_base entry on the API base', () => {
     const error = { detail: [{ loc: ['body', 'api_base'], msg: 'not a URL', type: 'value_error' }] };
     expect(readRefusal(error, FORGE_REFUSALS)).toEqual({ ok: false, fields: { apiBase: 'not a URL' }, form: null });

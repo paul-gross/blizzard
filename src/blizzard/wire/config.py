@@ -111,6 +111,8 @@ class ForgeEntry(BaseModel):
     kind: str
     api_base: str
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
 
 
 class CredentialEntry(BaseModel):

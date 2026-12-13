@@ -102,6 +102,8 @@ def _columns(record: ConfiguredForge) -> dict[str, object]:
         "name": record.name,
         "api_base": canonical_origin(f.api_base),
         "web_base": None if f.web_base is None else canonical_origin(f.web_base),
+        "rate_reserve_watching_pct": f.rate_reserve_watching_pct,
+        "rate_reserve_sweeping_pct": f.rate_reserve_sweeping_pct,
     }
 
 
@@ -300,7 +302,12 @@ def _of(row: Row[Any], *, retired: bool) -> ConfiguredForge:
         slug=row.slug,
         name=row.name,
         kind=row.kind,
-        fields=ForgeFields(api_base=row.api_base, web_base=row.web_base),
+        fields=ForgeFields(
+            api_base=row.api_base,
+            web_base=row.web_base,
+            rate_reserve_watching_pct=row.rate_reserve_watching_pct,
+            rate_reserve_sweeping_pct=row.rate_reserve_sweeping_pct,
+        ),
         revision=row.revision,
         created_at=row.created_at,
         created_by=row.created_by,

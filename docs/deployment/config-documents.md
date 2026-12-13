@@ -135,10 +135,12 @@ when it applies.
 A work source or repository entry names its forge with `forge`, an id or a slug; the forge carries the API and web
 origins, so an entry carrying `forge_api_url`, `api_base`, or `web_base` is refused as an unknown field.
 
-A forge entry is keyed by `slug` and carries `kind`, `api_base`, and optional `name` and `web_base`. The kind of an
-existing forge cannot change. A slug another forge left is refused, naming its holder. Forge entries reconcile after the
-secret check and before sources and repositories, so those entries may name a forge declared in the same file.
-[forges.md](./forges.md) owns the forge record.
+A forge entry is keyed by `slug` and carries `kind`, `api_base`, and optional `name`, `web_base`,
+`rate_reserve_watching_pct` and `rate_reserve_sweeping_pct`
+([what they hold back](./forges.md#rate_reserve_watching_pct)). The kind of an existing forge cannot change. A slug
+another forge left is refused, naming its holder. Forge entries reconcile after the secret check and before sources and
+repositories, so those entries may name a forge declared in the same file. [forges.md](./forges.md) owns the forge
+record.
 
 A project entry is keyed by its `slug`; one the document creates needs a `name`. A `color` it states is stored, and one
 it leaves out keeps the stored color, or gives a created project the tenant's least-used one
