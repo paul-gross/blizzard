@@ -136,6 +136,31 @@ FORGE: dict[str, Any] = {
     "budgets": [],
 }
 
+SOURCE: dict[str, Any] = {
+    "work_source_id": "sample",
+    "slug": "sample",
+    "name": "sample",
+    "annotate": False,
+    "edit": True,
+    "provider": "github",
+    "locator": "user/project",
+    "forge_id": "sample",
+    "forge_slug": "sample",
+    "forge_name": "sample",
+    "revision": 2,
+    "created_at": "sample",
+    "created_by": "sample",
+    "created_by_name": None,
+    "retired": False,
+    "built_in": False,
+    "credential_id": None,
+    "credential_slug": None,
+    "credential_name": None,
+    "held_for_seconds": 0,
+    "timeout_seconds": 2.5,
+    "warnings": [],
+}
+
 
 def exchanges(role: str) -> Generator[Exchange]:
     """Independent wire examples. Refusals exercise only the path through the first refused request."""
@@ -187,6 +212,39 @@ def exchanges(role: str) -> Generator[Exchange]:
             ["sample", *options, "--json"],
             "/api/forges/sample",
             FORGE,
+            method="PATCH",
+            body=body,
+            door=True,
+        )
+    reads = ["--held-for", "0", "--timeout", "2.5"]
+    yield Exchange(
+        "source create",
+        ["sample", "--provider", "github", "--locator", "user/project", "--forge", "sample", *reads, "--json"],
+        "/api/work-sources",
+        SOURCE,
+        status=201,
+        method="POST",
+        body={
+            "slug": "sample",
+            "provider": "github",
+            "locator": "user/project",
+            "forge": "sample",
+            "annotate": False,
+            "held_for_seconds": 0,
+            "timeout_seconds": 2.5,
+        },
+        door=True,
+    )
+    for options, body in (
+        (reads, {"held_for_seconds": 0, "timeout_seconds": 2.5}),
+        (["--clear", "held-for", "--clear", "timeout"], {"held_for_seconds": None, "timeout_seconds": None}),
+        (["--timeout", "2.5", "--clear", "held-for"], {"timeout_seconds": 2.5, "held_for_seconds": None}),
+    ):
+        yield Exchange(
+            "source edit",
+            ["sample", *options, "--json"],
+            "/api/work-sources/sample",
+            SOURCE,
             method="PATCH",
             body=body,
             door=True,

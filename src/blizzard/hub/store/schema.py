@@ -526,6 +526,9 @@ work_sources = Table(
     Column("forge_id", String, ForeignKey("forges.forge_id", name="fk_work_sources_forges"), nullable=False),
     # The credential the record acts with.
     Column("credential_id", String, nullable=False),
+    # How long a read item is held, and how long one request may take, in seconds; null is the default.
+    Column("held_for_seconds", Integer, nullable=True),
+    Column("timeout_seconds", Float(), nullable=True),
     PrimaryKeyConstraint("work_source_id", name="pk_work_sources"),
     UniqueConstraint("tenant_id", "slug", name="uq_work_sources_tenant_slug"),
     UniqueConstraint("tenant_id", "provider", "forge_id", "locator", name="uq_work_sources_tenant_provider_locator"),

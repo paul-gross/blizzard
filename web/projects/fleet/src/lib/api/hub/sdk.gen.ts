@@ -3618,7 +3618,8 @@ export const getWorkSourceApiWorkSourcesSourceGet = <ThrowOnError extends boolea
 /**
  * Patch Work Source
  *
- * Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch
+ * Apply only the fields present. An explicit `null` clears `held_for_seconds` or `timeout_seconds` back to its
+ * default and is refused naming any other field, `credential` included. A patch
  * that changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404
  * unknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken
  * `(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`

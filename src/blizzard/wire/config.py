@@ -160,6 +160,11 @@ class WorkSourceEntryV3(BaseModel):
     forge: str
     annotate: bool = False
     credential: str | None = None
+    #: How long a successful read of an item answers for it, in seconds, and how long one request may take; ``null``
+    #: reads as the default, and on an existing source clears it back to the default. An export leaves an unset one
+    #: out, so a source setting neither exports as it did before either existed.
+    held_for_seconds: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    timeout_seconds: float | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class UrgencyEntry(BaseModel):

@@ -6720,6 +6720,18 @@
         "help": "Whether the hub annotates items on the forge."
       },
       {
+        "key": "held-for",
+        "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+        "kind": "integer range",
+        "min": 0,
+        "meta": "SECONDS"
+      },
+      {
+        "key": "timeout",
+        "help": "How long one request to the source may take, in seconds.",
+        "meta": "SECONDS"
+      },
+      {
         "key": "json",
         "flag": true,
         "help": "Print the raw response body as JSON."
@@ -6783,13 +6795,25 @@
         "help": "Turn forge annotation on or off."
       },
       {
+        "key": "held-for",
+        "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+        "kind": "integer range",
+        "min": 0,
+        "meta": "SECONDS"
+      },
+      {
+        "key": "timeout",
+        "help": "How long one request to the source may take, in seconds.",
+        "meta": "SECONDS"
+      },
+      {
         "key": "clear",
         "multiple": true,
         "choices": [
-          "secret"
+          "held-for",
+          "timeout"
         ],
-        "help": "Clear a field; repeatable. Clearing secret unsets it.",
-        "hidden": true
+        "help": "Clear a field; repeatable. Clearing held-for or timeout sets it back to its default."
       },
       {
         "key": "if-match",

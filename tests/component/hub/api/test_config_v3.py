@@ -170,6 +170,50 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     assert (exported["no_ci_grace_seconds"], exported["history"]) == (None, "linear")
 
 
+def test_a_source_s_hold_and_timeout_round_trip_both_exports_and_clear_back_to_unset(hub: HubHarness) -> None:
+    plain = {**_SOURCE, "slug": "plain", "locator": "acme/plain"}
+    document = {
+        **_document(),
+        "work_sources": [{**_SOURCE, "held_for_seconds": 0, "timeout_seconds": 2.5}, plain],
+    }
+    assert _apply(hub, document).status_code == 200
+
+    for route in ("/api/config/export", "/api/config/export/full"):
+        exported = hub.client.get(route, params={"version": 3})
+        assert exported.status_code == 200, exported.text
+        sources = {entry["slug"]: entry for entry in exported.json()["work_sources"]}
+        assert (sources["issues"]["held_for_seconds"], sources["issues"]["timeout_seconds"]) == (0, 2.5), route
+        assert sources["plain"] == plain, route
+        again = hub.client.post("/api/config/apply", json=exported.json())
+        assert again.status_code == 200, again.text
+        assert {outcome["op"] for outcome in again.json()["outcomes"]} == {"unchanged"}, route
+
+    cleared = {**_SOURCE, "held_for_seconds": None, "timeout_seconds": None}
+    assert _apply(hub, {**document, "work_sources": [cleared, plain]}).status_code == 200
+    source = hub.client.get("/api/work-sources/issues").json()
+    assert (source["held_for_seconds"], source["timeout_seconds"]) == (None, None)
+    exported = hub.client.get("/api/config/export/full").json()["work_sources"]
+    assert {entry["slug"]: entry for entry in exported}["issues"] == _SOURCE
+
+
+def test_a_source_s_hold_and_timeout_are_set_and_cleared_over_the_record_api(hub: HubHarness) -> None:
+    assert _apply(hub, _document()).status_code == 200
+
+    patched = hub.client.patch("/api/work-sources/issues", json={"held_for_seconds": 0, "timeout_seconds": 4})
+    assert patched.status_code == 200, patched.text
+    assert (patched.json()["held_for_seconds"], patched.json()["timeout_seconds"]) == (0, 4.0)
+    refused = hub.client.patch("/api/work-sources/issues", json={"timeout_seconds": 0})
+    assert refused.status_code == 422, refused.text
+    for unbounded in ("1e999", "Infinity", "NaN"):
+        body = f'{{"timeout_seconds": {unbounded}}}'
+        headers = {"Content-Type": "application/json"}
+        refused = hub.client.patch("/api/work-sources/issues", content=body, headers=headers)
+        assert refused.status_code == 422, (unbounded, refused.text)
+    cleared = hub.client.patch("/api/work-sources/issues", json={"held_for_seconds": None, "timeout_seconds": None})
+    assert cleared.status_code == 200, cleared.text
+    assert (cleared.json()["held_for_seconds"], cleared.json()["timeout_seconds"]) == (None, None)
+
+
 def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> None:
     schemas = hub.client.get("/openapi.json").json()["components"]["schemas"]
     assert schemas["ConfigDocumentV3"]["required"] == ["version"]

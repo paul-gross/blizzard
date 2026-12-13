@@ -195,6 +195,8 @@ def _summary(
         credential_id=None if credential is None else credential.credential_id,
         credential_slug=None if credential is None else credential.slug,
         credential_name=None if credential is None else credential.name,
+        held_for_seconds=fields.held_for_seconds,
+        timeout_seconds=fields.timeout_seconds,
     )
 
 
@@ -281,7 +283,13 @@ def create_work_source(
     credential, `credential_forge_mismatch` for one of another forge, and `credential_binding_unsupported` for a
     binding the provider cannot act with; 422 `field_moved_to_credential` for a `secret`, which the credential
     carries, whether or not `credential` is sent beside it."""
-    draft = WorkSourceDraft(provider=request.provider, locator=request.locator, annotate=request.annotate)
+    draft = WorkSourceDraft(
+        provider=request.provider,
+        locator=request.locator,
+        annotate=request.annotate,
+        held_for_seconds=request.held_for_seconds,
+        timeout_seconds=request.timeout_seconds,
+    )
     try:
         created = authoring.create_work_source_naming(
             request.slug,
@@ -322,7 +330,8 @@ def patch_work_source(
     reads: Reads,
     if_match: Annotated[int | None, Header()] = None,
 ) -> WorkSourceSummary:
-    """Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch
+    """Apply only the fields present. An explicit `null` clears `held_for_seconds` or `timeout_seconds` back to its
+    default and is refused naming any other field, `credential` included. A patch
     that changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404
     unknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken
     `(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`

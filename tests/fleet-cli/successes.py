@@ -85,6 +85,8 @@ EXAMPLES: dict[str, dict[str, Any]] = {
         "forge_slug": "sample",
         "created_by": "user",
         "created_at": STAMP,
+        "held_for_seconds": 120,
+        "timeout_seconds": 2.5,
     },
 }
 

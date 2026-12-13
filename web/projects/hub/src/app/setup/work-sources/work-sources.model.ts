@@ -94,6 +94,8 @@ export function workSourceRecordVm(source: WorkSource | undefined): ConfigRecord
       { label: 'Locator', value: factText(source.locator) },
       { label: 'Forge', value: factText(source.forgeName ?? source.forgeSlug) },
       { label: 'Annotates', value: source.annotate ? 'yes' : 'no' },
+      { label: 'Held for', value: source.heldForSeconds === null ? 'default' : `${source.heldForSeconds} s` },
+      { label: 'Timeout', value: source.timeoutSeconds === null ? 'default' : `${source.timeoutSeconds} s` },
       { label: 'Edits items', value: source.edit ? 'yes' : 'no' },
       { label: 'Created by', value: factText(source.createdByName ?? source.createdBy) },
     ],
@@ -134,5 +136,17 @@ export function workSourceFieldViews(
     { key: 'forge', label: 'Forge', kind: 'select', options: forges, filterBy: 'provider' },
     { key: 'credential', label: 'Credential', kind: 'select', options: credentials, filterBy: 'forge' },
     { key: 'annotate', label: 'Annotates', kind: 'checkbox' },
+    {
+      key: 'heldForSeconds',
+      label: 'Held for (seconds)',
+      kind: 'number',
+      orDefault: { key: 'heldForDefault', label: 'Default' },
+    },
+    {
+      key: 'timeoutSeconds',
+      label: 'Timeout (seconds)',
+      kind: 'number',
+      orDefault: { key: 'timeoutDefault', label: 'Default' },
+    },
   ];
 }

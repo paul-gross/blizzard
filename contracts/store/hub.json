@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261213_1000",
+  "head_revision": "20261213_1200_work_source_reads",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -10941,6 +10941,12 @@
           "server_default": false,
           "type": "String"
         },
+        "held_for_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "locator": {
           "deprecated": null,
           "nullable": false,
@@ -10976,6 +10982,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Float"
         },
         "work_source_id": {
           "deprecated": null,

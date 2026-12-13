@@ -28,6 +28,7 @@ from blizzard.hub.domain.chunk.ports.work_sources import (
     WorkItemGoneError,
 )
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
+from blizzard.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS
 from blizzard.hub.domain.kernel.forge_refusals import ClassifiedRefusal, ForgeMintRefused
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateGate
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReader
@@ -95,18 +96,20 @@ class GitHubWorkSource:
         gate: IWorkSourceRateGate | None = None,
         refusals: IWorkSourceRefusalReader | None = None,
         forge_id: str | None = None,
+        timeout: float = DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS,
     ) -> None:
         """``source_id`` keys every pointer parsed; ``slug`` renders in labels and errors. Relative request paths extend
         ``api_base``; ``auth`` authenticates every request. ``gate`` admits each forge-calling method once before its
         first request and learns as :meth:`_send` says; ``None`` admits every call. ``refusals`` classifies a 401 or
         403 the gate declines as a rate refusal, as the forge ``forge_id`` refusing the credential; without both, such
-        an answer fails as any other."""
+        an answer fails as any other. ``timeout`` bounds each request, in seconds."""
         self._client = client
         self._api_base = api_base.rstrip("/")
         self._auth = auth
         self._gate = gate
         self._refusals = refusals
         self._forge_id = forge_id
+        self._timeout = timeout
         self._id = source_id
         self._name = slug
         self._repo = repo
@@ -148,7 +151,7 @@ class GitHubWorkSource:
         among them, and from none ``auth`` answered by retrying."""
         if httpx2.URL(url).is_relative_url:
             url = f"{self._api_base}/{url.lstrip('/')}"
-        response = self._client.request(method, url, json=json, params=params, auth=self._auth)
+        response = self._client.request(method, url, json=json, params=params, auth=self._auth, timeout=self._timeout)
         if self._gate is not None:
             self._gate.learn(response.headers)
         return response

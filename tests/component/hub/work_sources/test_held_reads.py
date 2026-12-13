@@ -1,4 +1,4 @@
-"""The hub holds each forge-backed work item it reads for 5 minutes (component tier).
+"""The hub holds each forge-backed work item it reads for its source's hold, 5 minutes unset (component tier).
 
 A real composition over a migrated store, with the GitHub-shaped double served on a loopback port — its request log
 is the forge call counter — and a ``FixedClock`` the tests move. The cases a pass cannot trigger mid-read drive the
@@ -21,9 +21,10 @@ from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
+from blizzard.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS
 from blizzard.hub.open_tenants import OpenTenants
 from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.held_reads import HELD_FOR, HeldReads, HeldWorkSource
+from blizzard.hub.work_sources.held_reads import HeldReads, HeldWorkSource
 from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkItem, WorkSourceError
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.scaffolding import (
@@ -43,6 +44,8 @@ from tests.support.work_source_registry_ops import (
 _FIXTURES = (forge,)
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
+#: A source setting no hold holds its reads for the default.
+_HELD = timedelta(seconds=DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -100,7 +103,7 @@ def test_a_second_read_within_the_window_makes_no_forge_call_and_matches_the_fir
     chunk_id = hub.chunk()
     first = hub.bulk(chunk_id)
     hub.issue()["title"] = "edited on the forge"
-    hub.clock.advance(HELD_FOR - timedelta(seconds=1))
+    hub.clock.advance(_HELD - timedelta(seconds=1))
 
     assert hub.bulk(chunk_id) == first
     assert first["title"] == "t1"
@@ -111,7 +114,7 @@ def test_a_read_past_the_window_asks_the_forge_again(hub: _Hub) -> None:
     chunk_id = hub.chunk()
     hub.bulk(chunk_id)
     hub.issue()["title"] = "edited on the forge"
-    hub.clock.advance(HELD_FOR + timedelta(seconds=1))
+    hub.clock.advance(_HELD + timedelta(seconds=1))
 
     assert hub.bulk(chunk_id)["title"] == "edited on the forge"
     assert hub.forge_reads() == 2
@@ -260,8 +263,8 @@ def test_one_tenants_held_entry_never_answers_another(hub: _Hub) -> None:
     their_hold = process.tenants.resolve(StoreScope(other), HeldReads)
 
     assert my_hold is not their_hold
-    assert my_hold.binding(ours, "src").fetch(_POINTER).title == "ours"
-    assert their_hold.binding(theirs, "src").fetch(_POINTER).title == "theirs"
+    assert my_hold.binding(ours, "src", _HELD).fetch(_POINTER).title == "ours"
+    assert their_hold.binding(theirs, "src", _HELD).fetch(_POINTER).title == "theirs"
     assert theirs.reads == 1
 
 
@@ -317,7 +320,7 @@ _POINTER = WorkRef(source="src", ref="1")
 
 def test_a_read_in_flight_when_its_pointer_is_written_stores_nothing() -> None:
     adapter = _Adapter()
-    binding = HeldReads(FixedClock(_NOW)).binding(adapter, "src")
+    binding = HeldReads(FixedClock(_NOW)).binding(adapter, "src", _HELD)
     adapter.during = lambda: binding.clear_status(_POINTER)
 
     binding.fetch(_POINTER)
@@ -331,9 +334,9 @@ def test_a_read_in_flight_when_its_pointer_is_written_stores_nothing() -> None:
 def test_a_read_in_flight_when_its_source_is_rebuilt_stores_nothing() -> None:
     hold = HeldReads(FixedClock(_NOW))
     old, new = _Adapter("old"), _Adapter("new")
-    binding = hold.binding(old, "src")
+    binding = hold.binding(old, "src", _HELD)
     rebuilt: list[HeldWorkSource] = []
-    old.during = lambda: rebuilt.append(hold.binding(new, "src"))
+    old.during = lambda: rebuilt.append(hold.binding(new, "src", _HELD))
 
     binding.fetch(_POINTER)
 
@@ -344,8 +347,8 @@ def test_a_read_in_flight_when_its_source_is_rebuilt_stores_nothing() -> None:
 def test_a_replaced_binding_neither_stores_nor_is_answered() -> None:
     hold = HeldReads(FixedClock(_NOW))
     old, new = _Adapter("old"), _Adapter("new")
-    replaced = hold.binding(old, "src")
-    current = hold.binding(new, "src")
+    replaced = hold.binding(old, "src", _HELD)
+    current = hold.binding(new, "src", _HELD)
 
     replaced.fetch(_POINTER)
     assert current.fetch(_POINTER).title == "new"
@@ -357,8 +360,8 @@ def test_a_replaced_binding_neither_stores_nor_is_answered() -> None:
 def test_a_write_through_a_replaced_binding_drops_the_pointer() -> None:
     hold = HeldReads(FixedClock(_NOW))
     adapter = _Adapter()
-    replaced = hold.binding(_Adapter(), "src")
-    current = hold.binding(adapter, "src")
+    replaced = hold.binding(_Adapter(), "src", _HELD)
+    current = hold.binding(adapter, "src", _HELD)
     current.fetch(_POINTER)
 
     replaced.close(_POINTER, trace=None)

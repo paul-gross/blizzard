@@ -41,6 +41,10 @@ class WorkSourceSummary(WireModel):
     credential_id: str | None = None
     credential_slug: str | None = None
     credential_name: str | None = None
+    #: How long a successful read of an item answers for it, in seconds; ``0`` holds nothing, and ``null`` reads 300.
+    held_for_seconds: int | None = None
+    #: How long one request to the source may take, in seconds; ``null`` reads 30.
+    timeout_seconds: float | None = None
     #: Always empty.
     warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
@@ -67,12 +71,17 @@ class WorkSourceCreateRequest(MovedFieldsRequest):
     annotate: bool = False
     #: The credential the source acts with, by id or slug.
     credential: str | None = None
+    #: How long a successful read of an item answers for it, in seconds; ``0`` holds nothing, and ``null`` reads 300.
+    held_for_seconds: int | None = None
+    #: How long one request to the source may take, in seconds; ``null`` reads 30.
+    timeout_seconds: float | None = None
 
 
 class WorkSourcePatchRequest(MovedFieldsRequest):
-    """A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
-    field. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source
-    until another claims it."""
+    """A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` clears
+    ``held_for_seconds`` or ``timeout_seconds`` back to its default and is refused on every other field. ``forge``
+    re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source until another
+    claims it."""
 
     moved_fields = WORK_SOURCE_MOVED_FIELDS
     credential_fields = WORK_SOURCE_CREDENTIAL_FIELDS
@@ -86,6 +95,10 @@ class WorkSourcePatchRequest(MovedFieldsRequest):
     #: Re-points the source at a credential, by id or slug; an explicit ``null`` is refused, since a source needs a
     #: credential.
     credential: str | None = None
+    #: How long a successful read of an item answers for it, in seconds; ``0`` holds nothing, and ``null`` reads 300.
+    held_for_seconds: int | None = None
+    #: How long one request to the source may take, in seconds; ``null`` reads 30.
+    timeout_seconds: float | None = None
 
 
 class WorkSourcesListView(WireModel):

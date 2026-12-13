@@ -416,6 +416,8 @@ def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
                     provider=entry.provider,
                     locator=entry.locator,
                     annotate=entry.annotate,
+                    held_for_seconds=entry.held_for_seconds,
+                    timeout_seconds=entry.timeout_seconds,
                 ),
                 edit=WorkSourceEdit(**stated),
                 forge=ForgeChoice(forge=reference),
@@ -875,6 +877,8 @@ def export_config_full(
                 forge=forges[r.fields.forge_id].slug,
                 annotate=r.fields.annotate,
                 credential=credential_slugs[r.fields.credential_id],
+                held_for_seconds=r.fields.held_for_seconds,
+                timeout_seconds=r.fields.timeout_seconds,
             )
             for r in sources
         ],

@@ -20319,6 +20319,10 @@ export type WorkSourceCreateRequest = {
      */
     forge?: string | null;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
+    /**
      * Locator
      */
     locator: string;
@@ -20334,6 +20338,10 @@ export type WorkSourceCreateRequest = {
      * Slug
      */
     slug: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20356,6 +20364,10 @@ export type WorkSourceEntryV3 = {
      */
     forge: string;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
+    /**
      * Locator
      */
     locator: string;
@@ -20371,6 +20383,10 @@ export type WorkSourceEntryV3 = {
      * Slug
      */
     slug: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20463,9 +20479,10 @@ export type WorkSourceNotFoundProblem = {
 /**
  * WorkSourcePatchRequest
  *
- * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
- * field. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source
- * until another claims it.
+ * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` clears
+ * ``held_for_seconds`` or ``timeout_seconds`` back to its default and is refused on every other field. ``forge``
+ * re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source until another
+ * claims it.
  */
 export type WorkSourcePatchRequest = {
     /**
@@ -20480,6 +20497,10 @@ export type WorkSourcePatchRequest = {
      * Forge
      */
     forge?: string | null;
+    /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
     /**
      * Locator
      */
@@ -20496,6 +20517,10 @@ export type WorkSourcePatchRequest = {
      * Slug
      */
     slug?: string | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20585,6 +20610,10 @@ export type WorkSourceSummary = {
      */
     forge_slug: string | null;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds: number | null;
+    /**
      * Locator
      */
     locator: string | null;
@@ -20608,6 +20637,10 @@ export type WorkSourceSummary = {
      * Slug
      */
     slug: string | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number | null;
     /**
      * Warnings
      *
