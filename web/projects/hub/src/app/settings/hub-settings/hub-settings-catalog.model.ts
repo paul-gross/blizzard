@@ -80,6 +80,12 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
     intro: 'Limits on the work the hub carries out itself, rather than through a runner.',
     settings: [
       {
+        key: 'delivery_tick_seconds',
+        title: 'Delivery idle interval',
+        prose: 'How long the delivery driver waits between ticks when nothing wakes it. Shorter intervals check for work sooner but use more resources.',
+        kind: { type: 'number', integer: false, min: Number.MIN_VALUE, base: 'seconds', units: SECOND_UNITS },
+      },
+      {
         key: 'action_pass_seconds',
         title: 'Hub action time limit',
         prose:

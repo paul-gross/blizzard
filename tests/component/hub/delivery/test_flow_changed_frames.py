@@ -345,7 +345,7 @@ def test_the_sweep_publishes_the_facts_of_a_turn_it_ends_interrupted(tmp_path: P
         publishers=lambda tenant: hub.resolve(tenant, IFlowChangePublisher),
         notices=lambda tenant: hub.resolve(tenant, BudgetNoticeDrain),
     )
-    driver = FlowDriver(stores, hub.clock)
+    driver = FlowDriver(stores, hub.clock, tick=lambda: 2.0)
 
     for _ in range(2):
         hub.clock.advance(timedelta(seconds=1))

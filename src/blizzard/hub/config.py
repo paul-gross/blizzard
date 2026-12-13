@@ -8,6 +8,7 @@ URL. The bind port falls back to ``BZ_HUB_PORT``. There is no stdlib TOML writer
 from __future__ import annotations
 
 import json
+import math
 import os
 import tomllib
 from collections.abc import Mapping
@@ -40,6 +41,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_ACTION_PASS_SECONDS,
     DEFAULT_ANNOTATION_INTERVAL_SECONDS,
     DEFAULT_CLOSE_FORGE_WRITES_ENABLED,
+    DEFAULT_DELIVERY_INTERVAL_SECONDS,
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
@@ -703,6 +705,8 @@ class HubConfig:
     annotation_interval_seconds: int = DEFAULT_ANNOTATION_INTERVAL_SECONDS
     #: A hub action pass's bound in seconds: an overrun is cancelled at its next `await`.
     action_pass_seconds: float = DEFAULT_ACTION_PASS_SECONDS
+    #: Delivery driver idle tick interval, in seconds.
+    delivery_tick_seconds: float = DEFAULT_DELIVERY_INTERVAL_SECONDS
     #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
     runner_offline_after_seconds: int = DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
     #: Instance-level forge-write posture for closing — false declines every
@@ -1025,6 +1029,16 @@ class HubConfig:
         db_url = env.text(ENV_DB_URL) or str(raw.get("db_url") or cls.default_db_url(root))
         if not allow_external_db:
             StoreUrl(db_url).confine(root)
+        delivery_tick = raw.get("delivery_tick_seconds", DEFAULT_DELIVERY_INTERVAL_SECONDS)
+        if (
+            isinstance(delivery_tick, bool)
+            or not isinstance(delivery_tick, (int, float))
+            or not math.isfinite(delivery_tick)
+            or delivery_tick <= 0
+        ):
+            raise ConfigError(
+                f"delivery_tick_seconds must be a positive finite number of seconds, got {delivery_tick!r}"
+            )
         return cls(
             root=root,
             db_url=db_url,
@@ -1037,6 +1051,7 @@ class HubConfig:
                 raw, "annotation_interval_seconds", DEFAULT_ANNOTATION_INTERVAL_SECONDS
             ),
             action_pass_seconds=_positive_seconds(raw, "action_pass_seconds", DEFAULT_ACTION_PASS_SECONDS),
+            delivery_tick_seconds=float(delivery_tick),
             runner_offline_after_seconds=_offline_after_seconds(raw),
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
