@@ -38,6 +38,7 @@ from blizzard.runner.config import (
     DEFAULT_ENV_POOL,
     DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_HOST,
+    DEFAULT_HUB_TIMEOUT_SECONDS,
     DEFAULT_HUB_URL,
     DEFAULT_MAX_ENVIRONMENTS,
     DEFAULT_PORT,
@@ -64,6 +65,7 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.hub.token_file import ENV_FILE_MODE, ENV_FILENAME
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
 from blizzard.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
@@ -156,6 +158,8 @@ _HOST_KEYS = (
     ConfigKey("session_secret_env", STRING, default=DEFAULT_SESSION_SECRET_ENV, lifetime=Lifetime.BOOT),
     ConfigKey("host_token", STRING, lifetime=Lifetime.BOOT, env=HOST_TOKEN_VARIABLE),
     ConfigKey("tick_seconds", NUMBER, default=DEFAULT_TICK_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey("hub_timeout_seconds", NUMBER, default=DEFAULT_HUB_TIMEOUT_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey("shutdown_drain_seconds", NUMBER, default=DEFAULT_SHUTDOWN_DRAIN_SECONDS, lifetime=Lifetime.PASS),
     ConfigKey("hub_tokens", OPEN_TABLE, deprecated=True, replaced_by=SEALED_HUB_TOKEN_RECORDS, lifetime=Lifetime.BOOT),
     ConfigKey("flags", OPEN_TABLE, lifetime=Lifetime.BOOT),
     ConfigKey("auth", TABLE),

@@ -8,6 +8,7 @@ answers a :class:`HaltedRunner` for it and leaves its siblings projected."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -35,6 +36,7 @@ from blizzard.runner.config import (
     DEFAULT_BASE_BRANCH,
     DEFAULT_ENV_POOL,
     DEFAULT_HOST,
+    DEFAULT_HUB_TIMEOUT_SECONDS,
     DEFAULT_HUB_URL,
     DEFAULT_MAX_ENVIRONMENTS,
     DEFAULT_PORT,
@@ -91,6 +93,7 @@ from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, SAMPLED_PROVIDERS
@@ -281,6 +284,10 @@ class HostConfig:
     loop: LoopMode = LoopMode.TIMED
     #: Seconds a timed host waits between passes, as the file states it; ``None`` when it states none.
     tick_seconds: float | None = None
+    #: The timeout on each of a runner loop's calls to the hub.
+    hub_timeout_seconds: float = DEFAULT_HUB_TIMEOUT_SECONDS
+    #: How long a graceful shutdown, or a pause, waits for an interrupted worker before killing it.
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     hub_url: str = DEFAULT_HUB_URL
     public_urls: tuple[str, ...] = ()
     trusted_proxies: tuple[str, ...] = ()
@@ -326,6 +333,8 @@ class HostConfig:
         tracing = self.tracing
         return {
             "tick_seconds": self.tick_seconds if self.tick_seconds is not None else DEFAULT_TICK_SECONDS,
+            "hub_timeout_seconds": self.hub_timeout_seconds,
+            "shutdown_drain_seconds": self.shutdown_drain_seconds,
             "transcripts.ship": self.transcripts.ship,
             "transcripts.record_max_bytes": self.transcripts.record_max_bytes,
             "transcripts.chunk_max_bytes": self.transcripts.chunk_max_bytes,
@@ -569,6 +578,7 @@ class HostConfig:
             host=self.host,
             port=self.port,
             hub_url=self.hub_url,
+            shutdown_drain_seconds=self.shutdown_drain_seconds,
             session_secret_env=self.session_secret_env,
             session_secret=self.session_secret,
             transcripts_ship=self.transcripts.ship,
@@ -772,6 +782,10 @@ class HostConfig:
         ]
         if self.tick_seconds is not None:
             lines.append(f"tick_seconds = {self.tick_seconds}\n")
+        if self.hub_timeout_seconds != DEFAULT_HUB_TIMEOUT_SECONDS:
+            lines.append(f"hub_timeout_seconds = {self.hub_timeout_seconds}\n")
+        if self.shutdown_drain_seconds != DEFAULT_SHUTDOWN_DRAIN_SECONDS:
+            lines.append(f"shutdown_drain_seconds = {self.shutdown_drain_seconds}\n")
         if self.db_url != self.default_db_url:
             lines.append(f"db_url = {json.dumps(self.db_url)}\n")
         if self.public_urls:
@@ -893,6 +907,16 @@ def _parse_tick_seconds(value: object) -> float:
     return float(value)
 
 
+def _parse_wait_seconds(document: ConfigView, key: str, default: float) -> float:
+    """``key``'s positive, finite number of seconds, ``default`` when the file states none."""
+    if key not in document:
+        return default
+    value = document.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value <= 0:
+        raise ConfigError(f"{key} must be a positive number of seconds, got {value!r}")
+    return float(value)
+
+
 def parse(
     raw: dict[str, Any],
     *,
@@ -953,6 +977,16 @@ def parse(
         lambda: _parse_tick_seconds(document.get("tick_seconds")) if "tick_seconds" in document else None,
         None,
     )
+    hub_timeout_seconds = errors.attempt(
+        "hub_timeout_seconds",
+        lambda: _parse_wait_seconds(document, "hub_timeout_seconds", DEFAULT_HUB_TIMEOUT_SECONDS),
+        DEFAULT_HUB_TIMEOUT_SECONDS,
+    )
+    shutdown_drain_seconds = errors.attempt(
+        "shutdown_drain_seconds",
+        lambda: _parse_wait_seconds(document, "shutdown_drain_seconds", DEFAULT_SHUTDOWN_DRAIN_SECONDS),
+        DEFAULT_SHUTDOWN_DRAIN_SECONDS,
+    )
     public_urls = errors.attempt(
         "public_url", lambda: PublicOrigins.entries(document.get("public_url"), ConfigError), ()
     )
@@ -991,6 +1025,8 @@ def parse(
         port=resolved_port,
         loop=resolved_loop,
         tick_seconds=tick_seconds,
+        hub_timeout_seconds=hub_timeout_seconds,
+        shutdown_drain_seconds=shutdown_drain_seconds,
         hub_url=str(document.get("hub_url", DEFAULT_HUB_URL)),
         public_urls=public_urls,
         trusted_proxies=trusted_proxies,

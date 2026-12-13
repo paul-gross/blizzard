@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import ExitStack
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import tzinfo
 from functools import cache, partial
 from typing import Protocol, TypeVar
@@ -45,6 +45,7 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
     WORKER_STDOUT_DIRNAME,
 )
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
 from blizzard.runner.hub.client import BindingDeclaration, IHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -111,8 +112,6 @@ from blizzard.runner.usage.recorder import UsageRecorder, UsageRecorderHarnesses
 from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadUsageRepository
 
 _log = get_logger("blizzard.runner.loop")
-
-_HTTP_TIMEOUT = 30.0
 
 _T = TypeVar("_T")
 
@@ -234,6 +233,7 @@ class LoopContextFactory:
             runner_prompt=runner_prompt,
             worker_stdout_dir=str(worker_stdout_dir),
             worker_stdout_retention_days=config.worker_stdout_retention_days,
+            shutdown_drain_seconds=config.shutdown_drain_seconds,
             elicitation_output_dir=str(elicitation_output_dir),
             chunk_cap_usd=config.chunk_cap_usd,
             runner_ceiling_usd=config.runner_ceiling_usd,
@@ -380,6 +380,7 @@ def open_runner_stepper(
     identity: RunnerIdentityHolder,
     trace_sweep: LeaseTraceSweep | None,
     contexts: LoopContextFactory,
+    host_settings: HostSettingsReader,
 ) -> Iterator[RunnerStepper]:
     """The runner's stepper, closed with its child."""
     stepper = RunnerStepper(
@@ -396,11 +397,17 @@ def open_runner_stepper(
         clock=clock,
         monotonic_clock=monotonic_clock,
         contexts=contexts,
+        timeout=_hub_timeout(host_settings),
     )
     try:
         yield stepper
     finally:
         stepper.close()
+
+
+def _hub_timeout(host_settings: HostSettingsReader) -> Callable[[], float]:
+    """The live hub-call timeout: ``hub_timeout_seconds`` at the host record's current revision."""
+    return host_settings.live(lambda config: config.hub_timeout_seconds)
 
 
 def _runner_tracer(platform_tracing: IPlatformTracing, identity: ICurrentRunnerIdentity) -> IPlatformTracer:
@@ -421,7 +428,9 @@ def with_loop_context[T](runner: OwnedChild, use: Callable[[LoopContext], T]) ->
     contexts = resolver.get(LoopContextFactory)
     platform_tracing = resolver.get(IPlatformTracing)
     with httpx2.Client(
-        base_url=config.hub_url, timeout=_HTTP_TIMEOUT, auth=HeldTokenAuth(resolver.get(HubTokenHolder))
+        base_url=config.hub_url,
+        timeout=_hub_timeout(resolver.get(HostSettingsReader))(),
+        auth=HeldTokenAuth(resolver.get(HubTokenHolder)),
     ) as client:
         platform_tracing.instrument_client(client)
         ctx = contexts.build(
@@ -523,6 +532,8 @@ class ResumeMarking:
     process: IProcessProbe
     #: The runner's harness owners, each killed survivor's session is orphaned through.
     harnesses: IHarnessRegistry
+    #: The drain's budget, read as a shutdown starts its drain.
+    drain_seconds: Callable[[], float] = field(kw_only=True)
     #: The drain's injected wait (``bzh:injected-clock``) — a test steps `clock` from here.
     sleep: Callable[[float], None] = time.sleep
     invocation_harnesses: HarnessSets | None = None
@@ -543,7 +554,13 @@ class ResumeMarking:
         orphan = partial(
             orphan_session, _OrphanScope(self.harnesses, self.stores, self.invocation_harnesses), via="shutdown"
         )
-        ShutdownDrain(process=self.process, clock=self.clock, sleep=self.sleep, orphan=orphan).run(leases)
+        ShutdownDrain(
+            process=self.process,
+            clock=self.clock,
+            sleep=self.sleep,
+            orphan=orphan,
+            deadline_seconds=self.drain_seconds(),
+        ).run(leases)
 
     def on_startup(self) -> int:
         """Mark the sessions a crash orphaned, before the loop starts — the ungraceful
@@ -586,6 +603,7 @@ def resume_marking(
     clock: IClock,
     process: IProcessProbe,
     harness_sets: HarnessSets,
+    host_settings: HostSettingsReader,
 ) -> ResumeMarking:
     """A runner child's restart-resume hooks over its stores and harness sets, its current set's owners the ones a
     shutdown-drained survivor is orphaned through."""
@@ -593,7 +611,13 @@ def resume_marking(
         lease_record, asks, outbound, elicitations, overload, liveness, takeover, session, resume_intent
     )
     return ResumeMarking(
-        stores, daemon_liveness, clock, process, harness_sets.current.registry, invocation_harnesses=harness_sets
+        stores,
+        daemon_liveness,
+        clock,
+        process,
+        harness_sets.current.registry,
+        drain_seconds=host_settings.live(lambda config: config.shutdown_drain_seconds),
+        invocation_harnesses=harness_sets,
     )
 
 
@@ -620,7 +644,7 @@ class RunnerStepper:
         clock: IClock,
         monotonic_clock: IMonotonicClock,
         contexts: ILoopContextFactory,
-        timeout: Callable[[], float] = lambda: _HTTP_TIMEOUT,
+        timeout: Callable[[], float],
     ) -> None:
         # Eager so a missing prompt file fails startup (``tests/unit/runner/test_loop_build.py``).
         config.resolved_runner_prompt()

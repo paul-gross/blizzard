@@ -216,6 +216,16 @@
       "type": "string"
     },
     {
+      "default": 30.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "hub_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": null,
       "deprecated": true,
       "env": null,
@@ -1274,6 +1284,16 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 60.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "shutdown_drain_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,

@@ -74,7 +74,6 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.tick import tick
@@ -1258,7 +1257,12 @@ def test_resume_marking_on_shutdown_marks_via_its_injected_clock(tmp_path: Path)
     virtual clock and a scripted probe, both supplied as constructor dependencies."""
     store = _seeded_running_lease_store(tmp_path)
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), FakeProbe(), _NO_HARNESSES
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        FakeProbe(),
+        _NO_HARNESSES,
+        drain_seconds=lambda: 60.0,
     )
 
     marked = marking.on_shutdown()
@@ -1287,7 +1291,13 @@ def test_resume_marking_on_shutdown_drains_the_marked_leases_recorded_group(tmp_
         probe.groups_alive.discard(100)  # the worker exits on the SIGINT this drain just sent
 
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        probe,
+        _NO_HARNESSES,
+        sleep,
+        drain_seconds=lambda: 60.0,
     )
 
     marked = marking.on_shutdown()
@@ -1334,7 +1344,13 @@ def test_resume_marking_drain_signals_exactly_the_active_marked_leases(tmp_path:
         probe.groups_alive.discard(100)
 
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        probe,
+        _NO_HARNESSES,
+        sleep,
+        drain_seconds=lambda: 60.0,
     )
 
     marking.on_shutdown()
@@ -1364,12 +1380,53 @@ def test_resume_marking_on_shutdown_orphans_a_survivor_through_its_harness_owner
         clock,
         probe,
         HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
-        lambda seconds: clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE + seconds)),
+        lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
+        drain_seconds=lambda: 60.0,
     )
 
     marking.on_shutdown()
 
     assert probe.killed_groups == [100] and harness.orphaned == ["sess-a"]
+
+
+def test_resume_marking_drain_waits_the_budget_it_reads_at_shutdown(tmp_path: Path) -> None:
+    """A survivor is killed only once the budget in force when the drain starts has passed."""
+    store = _seeded_running_lease_store(tmp_path)
+    store.record_spawn(
+        "lease_1",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+        pgid=100,
+    )
+    probe = FakeProbe(alive={(100, "start-100")}, groups_alive={100})
+    clock = FixedClock(_NOW)
+    budget = [60.0]
+    killed_before_each_sleep: list[list[int]] = []
+
+    def sleep(seconds: float) -> None:
+        killed_before_each_sleep.append(list(probe.killed_groups))
+        clock.advance(timedelta(seconds=seconds))
+
+    harness = FakeHarness(
+        handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100), verdict=None
+    )
+    marking = ResumeMarking(
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        clock,
+        probe,
+        HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
+        sleep,
+        drain_seconds=lambda: budget[0],
+    )
+    budget[0] = 2.0
+
+    marking.on_shutdown()
+
+    assert clock.now() == _NOW + timedelta(seconds=2)
+    assert probe.killed_groups == [100] and not any(killed_before_each_sleep)
 
 
 def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_set(tmp_path: Path) -> None:
@@ -1404,8 +1461,9 @@ def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_se
         clock,
         probe,
         boot_registry,
-        lambda seconds: clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE + seconds)),
+        lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
         sets,
+        drain_seconds=lambda: 60.0,
     )
 
     marking.on_shutdown()
@@ -1422,6 +1480,7 @@ def test_resume_marking_on_startup_marks_via_its_injected_clock_and_probe(tmp_pa
         FixedClock(_NOW),
         FakeProbe(alive=set()),
         _NO_HARNESSES,
+        drain_seconds=lambda: 60.0,
     )  # the pid is dead
 
     marked = marking.on_startup()

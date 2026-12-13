@@ -140,6 +140,8 @@ class DormantStores(UsageLimitStores, GitCommitsStores, OverloadStores, Protocol
 class DormantConfig(SpawnConfig, Protocol):
     @property
     def gates(self) -> tuple[str, ...]: ...
+    @property
+    def shutdown_drain_seconds(self) -> float: ...
 
 
 class DormantHarnesses(UsageLimitHarnesses, IHarnessProviderOverloadRegistry, Protocol):
@@ -439,7 +441,9 @@ class DormantSession:
         relaunch. ``elicitation`` and ``bindings`` are the tick's hoisted reads of this lease's
         in-flight elicitation, if any, and its chunk's bindings."""
         lease = self.lease
-        past_deadline = pause_park_drain_expired(park, now=self.ctx.clock.now())
+        past_deadline = pause_park_drain_expired(
+            park, now=self.ctx.clock.now(), drain_seconds=self.ctx.config.shutdown_drain_seconds
+        )
         if not self._owned_group_settled(
             pid=lease.pid, process_start_time=lease.process_start_time, pgid=lease.pgid, past_deadline=past_deadline
         ):

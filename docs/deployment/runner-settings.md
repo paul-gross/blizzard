@@ -11,13 +11,14 @@ file-owned and require a restart. Runner identity is immutable.
 
 ## The host's settings
 
-The host's record holds its top-level live keys: `tick_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`,
-`transcripts.chunk_max_bytes`, `worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`,
-`tracing.batch_limit`, `tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`,
-`tracing.worker_program_services`, `tracing.harness_telemetry`, `tools.path_prepend` and `tools.env_passthrough`. A
-table value such as `tracing.worker_program_services` is one whole entry. Each key's lifetime is in the settings view: a
-`pass` key reaches the next runner tick, host pass or trace sweep, and a `session` key — the `tools.*` keys and the
-three worker tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
+The host's record holds its top-level live keys: `tick_seconds`, `hub_timeout_seconds`, `shutdown_drain_seconds`,
+`transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`, `worker_stdout.retention_days`,
+`tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`, `tracing.max_lag_seconds`,
+`tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`, `tracing.harness_telemetry`,
+`tools.path_prepend` and `tools.env_passthrough`. A table value such as `tracing.worker_program_services` is one whole
+entry. Each key's lifetime is in the settings view: a `pass` key reaches the next runner tick, host pass or trace sweep,
+and a `session` key — the `tools.*` keys and the three worker tracing keys — reaches the next worker spawn, tool child
+or worker export, never one already running.
 
 The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
 `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
@@ -153,6 +154,21 @@ retirement-aware resolution or a way to restore a retired runner by archive inge
 ### `tick_seconds`
 
 Default: `30.0` seconds between ticks. Shorten the wait to pick up work sooner or lengthen it to poll less often.
+
+### `hub_timeout_seconds`
+
+Default: `30.0` seconds each call a runner's loop makes to the hub may wait, set as a positive number. Raise it for a
+slow link or a slow hub; lower it to give up on an unreachable hub sooner and get on with the tick. It applies from the
+next pass, and to the operator verbs that run a pass of their own.
+
+### `shutdown_drain_seconds`
+
+Default: `60.0` seconds, set as a positive number. A graceful shutdown interrupts each in-flight worker and waits up to
+this long, one budget across a runner's workers, before killing those still running; a host with several runners drains
+them one after another. A pause gives its interrupted worker the same time. Raise it to give workers longer to report
+their spend; lower it to stop sooner. It is read when a shutdown starts, and by each pass for a parked worker. A service
+manager bounds the whole stop: the shipped systemd unit's `TimeoutStopSec=120` leaves room for the default, so raise it
+along with this key (see [Graceful restart](./recovery.md#graceful-restart)).
 
 ### `tools.env_passthrough`
 

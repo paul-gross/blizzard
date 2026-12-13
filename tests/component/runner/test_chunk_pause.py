@@ -40,7 +40,6 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap
@@ -748,7 +747,7 @@ def test_a_worker_that_exits_on_its_interrupt_has_its_generation_recorded_after_
 
 
 def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budget_passes(tmp_path: Path):
-    """AC4/AC6: before ``parked_at + SHUTDOWN_DRAIN_DEADLINE`` the survivor is neither
+    """AC4/AC6: before ``parked_at + shutdown_drain_seconds`` the survivor is neither
     killed nor woken, even with the pause lifted; the first tick at or past it SIGKILLs
     it; and the session wakes only once nothing of the lease's is alive. No tick sleeps."""
     store = _store(tmp_path)
@@ -766,7 +765,7 @@ def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budge
     assert store.open_pause_parks()["lease_1"].parked_at == _NOW
 
     hub.chunks["ch_1"] = _running_chunk()  # the operator resumes it right away
-    clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE - 1))
+    clock.advance(timedelta(seconds=ctx.config.shutdown_drain_seconds - 1))
     tick(ctx)
 
     assert probe.killed_groups == [] and probe.killed == []  # within the budget: left alone

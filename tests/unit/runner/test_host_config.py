@@ -722,6 +722,30 @@ def test_a_tick_seconds_that_is_not_a_positive_number_is_refused_naming_the_key(
     assert any(error.startswith("tick_seconds: tick_seconds must be a positive") for error in refused.value.errors)
 
 
+@pytest.mark.parametrize("key", ["hub_timeout_seconds", "shutdown_drain_seconds"])
+def test_a_wait_is_read_from_the_file_projected_and_rewritten(tmp_path: Path, key: str) -> None:
+    unstated = load_host_config(_write(tmp_path / "unstated", _VALID))
+    stated = load_host_config(_write(tmp_path / "stated", f"{key} = 7\n" + _VALID))
+
+    assert getattr(unstated, key) == {"hub_timeout_seconds": 30.0, "shutdown_drain_seconds": 60.0}[key]
+    assert f"\n{key} =" not in unstated.to_toml()
+    assert getattr(stated, key) == 7.0
+    assert stated.settings_values()[key] == 7.0
+    assert getattr(load_host_config(_write(tmp_path / "again", stated.to_toml())), key) == 7.0
+    assert stated.host_view().shutdown_drain_seconds == stated.shutdown_drain_seconds
+
+
+@pytest.mark.parametrize("key", ["hub_timeout_seconds", "shutdown_drain_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", '"30"', "true", "inf", "nan"])
+def test_a_wait_that_is_not_a_positive_number_is_refused_naming_the_key(tmp_path: Path, key: str, value: str) -> None:
+    root = _write(tmp_path / "host", f"{key} = {value}\n" + _VALID)
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(error.startswith(f"{key}: {key} must be a positive") for error in refused.value.errors)
+
+
 def _two_runners(first_worker: str, second_worker: str, tools: str = "") -> str:
     def runner(name: str, worker: str) -> str:
         return (
