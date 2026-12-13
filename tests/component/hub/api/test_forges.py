@@ -12,7 +12,7 @@ import pytest
 
 from blizzard.auth_core import Role
 from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgets
+from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -280,3 +280,16 @@ def test_create_patch_and_clear_the_rate_reserve(hub: HubHarness) -> None:
     assert (both.json()["revision"], reserve(both.json())) == (3, (None, None))
     changes = hub.client.get("/api/config/changes", params={"record_kind": "forge"}).json()["changes"]
     assert [diff["field"] for diff in changes[0]["diff"]] == ["rate_reserve_sweeping_pct"]
+
+
+def test_a_reserve_edit_moves_the_tenants_next_admit_with_no_restart(hub: HubHarness) -> None:
+    forge_id = _create(hub)["forge_id"]
+    budgets = hub.default_adapter(ForgeBudgets)
+    key = BudgetKey(forge_id, "secret/gh-token")
+    budgets.learn(key, BudgetReading("core", 100, 30, hub.clock.now() + timedelta(minutes=5)))
+    with pytest.raises(ForgeBudgetLow):
+        budgets.admit(key, ForgePriority.SWEEPING)
+
+    assert hub.client.patch("/api/forges/ghe", json={"rate_reserve_sweeping_pct": 20}).status_code == 200
+
+    budgets.admit(key, ForgePriority.SWEEPING)
