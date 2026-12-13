@@ -1,0 +1,333 @@
+"""The opaque runner unit's lifetime, lock declaration, coverage and statement accounting, through a test
+participant."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+import sqlalchemy as sa
+
+from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.store.unit_errors import GraduationError, TransactionMisuse
+from blizzard.runner.store import schema as s
+from blizzard.runner.store.internal import transactions as tx
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
+from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
+from blizzard.runner.store.store_files import runner_store_files
+from blizzard.runner.transactions import (
+    LockedRunnerTransaction,
+    RunnerLockKey,
+    RunnerReadTransaction,
+    RunnerTransaction,
+    host_settings_lock,
+    runner_lock,
+)
+from tests.support.runner_fakes import make_store, runner_store_errors
+from tests.support.scaffolding import capture_statements
+
+_NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class _Participant:
+    """A repository of one set of connections: a host-scoped record, and its runner's outbox."""
+
+    store: RunnerStoreConnections
+
+    def record_entry(self, key: str, *, transaction: RunnerTransaction | None = None) -> None:
+        with tx.connection_in(self.store, transaction, "record_entry", write=True) as conn:
+            conn.execute(
+                self.store.insert(s.host_setting_entries).values(key=key, value=None, at_default=True, revision=1)
+            )
+
+    def entries(self, *, transaction: RunnerReadTransaction | None = None) -> list[str]:
+        with tx.connection_in(self.store, transaction, "entries") as conn:
+            stmt = self.store.select(s.host_setting_entries, s.host_setting_entries.c.key).order_by(
+                s.host_setting_entries.c.key
+            )
+            return list(conn.execute(stmt).scalars())
+
+    def enqueue(self, seq: int, *, lease: str, transaction: RunnerTransaction | None = None) -> None:
+        with tx.connection_in(self.store, transaction, "enqueue", write=True) as conn:
+            conn.execute(
+                self.store.insert(s.outbound_buffer).values(
+                    seq=seq, kind="test.fact", lease_id=lease, payload="{}", created_at=_NOW
+                )
+            )
+
+    def record_under_lease(self, seq: int, *, lease: str, transaction: LockedRunnerTransaction) -> None:
+        conn = tx.connection_for(self.store, transaction, lease=lease)
+        conn.execute(
+            self.store.insert(s.outbound_buffer).values(
+                seq=seq, kind="test.fact", lease_id=lease, payload="{}", created_at=_NOW
+            )
+        )
+
+    def record_under_key(self, name: str, *, key: RunnerLockKey, transaction: LockedRunnerTransaction) -> None:
+        conn = tx.connection_for(self.store, transaction, key=key)
+        conn.execute(
+            self.store.insert(s.host_setting_entries).values(key=name, value=None, at_default=True, revision=1)
+        )
+
+
+@dataclass(frozen=True)
+class _Host:
+    """One store file holding a lease of each of two runners, and the connections and openers over it."""
+
+    url: str
+    engine: sa.Engine
+    unbound: RunnerStoreConnections
+    a: RunnerStoreConnections
+    b: RunnerStoreConnections
+
+    @property
+    def units(self) -> tx.RunnerTransactions:
+        return tx.RunnerTransactions(self.unbound, HostLockStore())
+
+    def units_of(self, store: RunnerStoreConnections) -> tx.RunnerTransactions:
+        return tx.RunnerTransactions(store, HostLockStore())
+
+    def rows(self) -> dict[str, list[tuple[Any, ...]]]:
+        """Every row of the tables a unit here can write."""
+        with self.engine.connect().execution_options(**{RUNNER_UNSCOPED_OPTION: True}) as conn:
+            return {
+                table.name: sorted(tuple(row) for row in conn.execute(sa.select(table)))
+                for table in (s.host_setting_entries, s.outbound_buffer, s.store_locks, s.leases)
+            }
+
+
+def _host(path: Path) -> _Host:
+    url = f"sqlite:///{path}"
+    engine = make_store(url).engine
+    errors = runner_store_errors()
+    unbound, a, b = (RunnerStoreConnections(engine, errors, runner_id) for runner_id in (None, "rn_a", "rn_b"))
+    for store, lease_id in ((a, "lease_a1"), (a, "lease_a2"), (b, "lease_b")):
+        with store.begin() as conn:
+            conn.execute(store.insert(s.leases).values(lease_id=lease_id, chunk_id="ch", epoch=1, created_at=_NOW))
+    return _Host(url, engine, unbound, a, b)
+
+
+@pytest.fixture
+def host(tmp_path: Path) -> Iterator[_Host]:
+    built = _host(tmp_path / "host.db")
+    yield built
+    built.engine.dispose()
+
+
+@contextmanager
+def _refused(engine: sa.Engine, error: type[Exception] = TransactionMisuse) -> Generator[None, None, None]:
+    """The block raises ``error`` having issued no statement."""
+    with capture_statements(engine) as statements, pytest.raises(error):
+        yield
+    assert statements == []
+
+
+def test_a_clean_exit_commits_and_a_call_without_a_unit_commits_alone(host: _Host) -> None:
+    repository = _Participant(host.a)
+    with host.units.begin() as unit:
+        repository.record_entry("joined", transaction=unit)
+        repository.enqueue(1, lease="lease_a1", transaction=unit)
+    repository.record_entry("alone")
+    assert repository.entries() == ["alone", "joined"]
+    assert len(host.rows()["outbound_buffer"]) == 1
+
+
+def test_a_raise_rolls_back_every_participant(host: _Host) -> None:
+    before = host.rows()
+    a, b = _Participant(host.a), _Participant(host.b)
+    with pytest.raises(ValueError), host.units.begin() as unit:
+        a.record_entry("host-scoped", transaction=unit)
+        a.enqueue(1, lease="lease_a1", transaction=unit)
+        b.enqueue(1, lease="lease_b", transaction=unit)
+        raise ValueError("abort")
+    assert host.rows() == before
+
+
+def test_a_runner_scoped_and_a_host_scoped_write_roll_back_together(host: _Host) -> None:
+    before = host.rows()
+    with pytest.raises(ValueError), host.units_of(host.a).begin() as unit:
+        _Participant(host.a).enqueue(1, lease="lease_a1", transaction=unit)
+        _Participant(host.unbound).record_entry("host-scoped", transaction=unit)
+        raise ValueError("abort")
+    assert host.rows() == before
+
+
+def test_another_runners_participant_joins_and_commits_its_own_rows(host: _Host) -> None:
+    with host.units_of(host.a).begin() as unit:
+        locked = unit.lock_set(leases=["lease_a1"])
+        _Participant(host.b).enqueue(7, lease="lease_b", transaction=locked)
+    assert [row[-1] for row in host.rows()["outbound_buffer"]] == ["rn_b"]
+
+
+def test_a_token_the_runner_store_did_not_open_is_refused(host: _Host) -> None:
+    foreign = cast(LockedRunnerTransaction, object())
+    with _refused(host.engine):
+        _Participant(host.a).record_entry("x", transaction=foreign)
+    with _refused(host.engine):
+        _Participant(host.a).entries(transaction=foreign)
+    with _refused(host.engine):
+        tx.connection_for(host.a, foreign)
+
+
+@pytest.mark.parametrize("abort", [False, True])
+def test_a_token_is_refused_after_its_unit_ends(host: _Host, abort: bool) -> None:
+    held: list[RunnerTransaction] = []
+    with pytest.raises(ValueError) if abort else nullcontext(), host.units_of(host.a).begin() as unit:
+        held.append(unit.lock_set(leases=["lease_a1"]))
+        if abort:
+            raise ValueError("abort")
+    before = host.rows()
+    with _refused(host.engine):
+        _Participant(host.a).record_entry("late", transaction=held[0])
+    with _refused(host.engine):
+        held[0].lock_set()
+    assert host.rows() == before
+
+
+def test_a_token_of_another_database_is_refused(host: _Host, tmp_path: Path) -> None:
+    other = _host(tmp_path / "other.db")
+    before = other.rows()
+    with host.units.begin() as unit:
+        with _refused(other.engine):
+            _Participant(other.a).record_entry("x", transaction=unit)
+        with host.units.read() as read, _refused(other.engine):
+            _Participant(other.a).entries(transaction=read)
+    assert other.rows() == before
+    other.engine.dispose()
+
+
+def test_the_unlocked_token_is_superseded_by_graduation(host: _Host) -> None:
+    before = host.rows()
+    with host.units.begin() as unit:
+        unit.lock_set()
+        with _refused(host.engine):
+            _Participant(host.a).record_entry("x", transaction=unit)
+        with _refused(host.engine):
+            _Participant(host.a).entries(transaction=unit)
+    assert host.rows() == before
+
+
+def test_graduation_follows_no_statement_and_happens_once(host: _Host) -> None:
+    before = host.rows()
+    with host.units.begin() as unit:
+        _Participant(host.a).entries(transaction=unit)
+        with _refused(host.engine, GraduationError):
+            unit.lock_set(keys=[host_settings_lock()])
+    with host.units.begin() as unit:
+        locked = unit.lock_set()
+        with _refused(host.engine, GraduationError):
+            locked.lock_set(keys=[host_settings_lock()])
+        with _refused(host.engine, GraduationError):
+            unit.lock_set()
+    assert host.rows() == before
+
+
+def test_keys_are_locked_in_rank_order_before_leases_in_id_order(host: _Host) -> None:
+    with host.units_of(host.a).begin() as unit, capture_statements(host.engine) as statements:
+        unit.lock_set(keys=[runner_lock("rn_a"), host_settings_lock()], leases=["lease_a2", "lease_a1"])
+    taken = [
+        parameters[1] if statement.startswith("UPDATE store_locks") else parameters[-1]
+        for statement, parameters in statements
+        if statement.startswith("UPDATE")
+    ]
+    assert taken == ["host_settings", "runner", "lease_a1", "lease_a2"]
+
+
+def test_a_write_requires_the_unit_to_cover_its_lease_and_key(host: _Host) -> None:
+    repository = _Participant(host.a)
+    with host.units_of(host.a).begin() as unit:
+        locked = unit.lock_set(keys=[runner_lock("rn_a")], leases=["lease_a1"])
+        repository.record_under_lease(1, lease="lease_a1", transaction=locked)
+        repository.record_under_key("covered", key=runner_lock("rn_a"), transaction=locked)
+        with _refused(host.engine):
+            repository.record_under_lease(2, lease="lease_a2", transaction=locked)
+        with _refused(host.engine):
+            repository.record_under_key("uncovered", key=runner_lock("rn_b"), transaction=locked)
+    before = host.rows()
+    with host.units_of(host.a).begin() as unit:
+        with _refused(host.engine):
+            repository.record_under_lease(3, lease="lease_a1", transaction=cast(LockedRunnerTransaction, unit))
+        with _refused(host.engine):
+            repository.record_under_key("x", key=runner_lock("rn_a"), transaction=cast(LockedRunnerTransaction, unit))
+    assert host.rows() == before
+    assert repository.entries() == ["covered"]
+
+
+def test_the_host_opener_refuses_a_lease_lock_before_any_statement(host: _Host) -> None:
+    before = host.rows()
+    with host.units.begin() as unit:
+        with _refused(host.engine):
+            unit.lock_set(keys=[host_settings_lock()], leases=["lease_a1"])
+        assert host.rows() == before
+        unit.lock_set(keys=[host_settings_lock()])
+
+
+@pytest.mark.parametrize("lease", ["lease_b", "lease_missing"])
+def test_a_lease_that_is_not_the_openers_runners_rolls_the_unit_back(host: _Host, lease: str) -> None:
+    before = host.rows()
+    with pytest.raises(TransactionMisuse), host.units_of(host.a).begin() as unit:
+        unit.lock_set(keys=[runner_lock("rn_a")], leases=[lease])
+    assert host.rows() == before
+    assert before["store_locks"] == []
+
+
+def test_an_offline_unit_covers_everything_and_locks_nothing(host: _Host) -> None:
+    files = runner_store_files(SystemClock()).for_runner("rn_a")
+    with files.offline_units(host.url) as offline:
+        repository = _Participant(offline.connections)
+        with offline.units.begin() as unit:
+            assert unit.locked
+            repository.record_under_key("offline", key=host_settings_lock(), transaction=unit)
+            repository.record_under_lease(1, lease="lease_a1", transaction=unit)
+            with pytest.raises(GraduationError):
+                unit.lock_set(keys=[host_settings_lock()])
+            with pytest.raises(TransactionMisuse):
+                tx.connection_for(host.a, unit)
+        with offline.units.read() as read:
+            assert repository.entries(transaction=read) == ["offline"]
+            with pytest.raises(TransactionMisuse):
+                repository.record_entry("x", transaction=cast(RunnerTransaction, read))
+    rows = host.rows()
+    assert rows["store_locks"] == []
+    assert len(rows["outbound_buffer"]) == 1
+
+
+def test_a_read_unit_is_refused_for_a_write(host: _Host) -> None:
+    before = host.rows()
+    with host.units.read() as read:
+        with _refused(host.engine):
+            _Participant(host.a).record_entry("x", transaction=cast(RunnerTransaction, read))
+        with _refused(host.engine):
+            tx.connection_for(host.a, cast(RunnerTransaction, read))
+    with _refused(host.engine):
+        _Participant(host.a).entries(transaction=read)
+    assert host.rows() == before
+
+
+def test_a_write_unit_serves_a_read_of_its_own_writes(host: _Host) -> None:
+    repository = _Participant(host.a)
+    with host.units.begin() as unit:
+        repository.record_entry("seen", transaction=unit)
+        assert repository.entries(transaction=unit) == ["seen"]
+    with host.units.begin() as unit:
+        assert repository.entries(transaction=unit.lock_set()) == ["seen"]
+
+
+def test_a_read_unit_holds_one_snapshot_across_a_commit(host: _Host) -> None:
+    repository = _Participant(host.a)
+    repository.record_entry("first")
+    with host.units.read() as read:
+        assert repository.entries(transaction=read) == ["first"]
+        writer = threading.Thread(target=repository.record_entry, args=("second",))
+        writer.start()
+        writer.join(timeout=30)
+        assert not writer.is_alive()
+        assert repository.entries(transaction=read) == ["first"]
+    assert repository.entries() == ["first", "second"]
