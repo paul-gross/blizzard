@@ -219,11 +219,11 @@ closer and records each outcome. A PR opened before an upgrade keeps the body it
 ## Delivery closure
 
 Closure is unconditional per source — there is no per-source `close` flag to set. The transaction that lands a chunk (or
-completes it by hand) enqueues one durable close intent per still-open work ref with a bound closer; a fixed drain sweep
-(the hub's `close_drain` sweep, [The hub's sweeps](./observability.md#the-hubs-sweeps)), on its own short interval and
-independent of `annotation_interval_seconds`, then attempts up to a fixed number of due intents per pass through that
-source's binding, shared fairly among the tenants with due intents (one tenant's backlog never takes another's turn) and
-leaving the rest to the next pass, and a failed attempt stays pending under backoff. A close the forge's
+completes it by hand) enqueues one durable close intent per still-open work ref with a bound closer; a drain sweep (the
+hub's `close_drain` sweep, [The hub's sweeps](./observability.md#the-hubs-sweeps)), on its own interval and independent
+of `annotation_interval_seconds`, then attempts up to a fixed number of due intents per pass through that source's
+binding, shared fairly among the tenants with due intents (one tenant's backlog never takes another's turn) and leaving
+the rest to the next pass, and a failed attempt stays pending under backoff. A close the forge's
 [rate budget](./forges.md#the-rate-budget) turns away, or the forge refuses for its rate, is not a failure: the intent
 waits for the reset without spending its backoff, and is attempted on the first pass after it — the guarantee half of
 closing delivered work, where a worker's own commit metadata is only an opportunistic hint that may beat the drain.

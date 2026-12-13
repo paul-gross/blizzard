@@ -184,18 +184,6 @@ from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.tenancy import TenantClosed, UnknownTenant
 from blizzard.wire.components import HUB_SCHEMA_COMPONENTS
 
-#: The transcript-event derivation sweep's own interval.
-EVENT_DERIVATION_INTERVAL_SECONDS = 60
-
-#: The close-intent drain sweep's own interval.
-CLOSE_DRAIN_INTERVAL_SECONDS = 60
-
-#: The tenant-teardown sweep's own interval — each pass drains every deletion underway by one bounded pass.
-TENANT_TEARDOWN_INTERVAL_SECONDS = 30
-
-#: The cadence sweep's own interval, on real time — each pass judges every errand against the hub's clock.
-CADENCE_INTERVAL_SECONDS = 60
-
 #: How long the hub's shutdown waits for buffered platform spans to leave.
 PLATFORM_TRACING_SHUTDOWN_SECONDS = 3.0
 
@@ -242,6 +230,7 @@ class Sweep:
             interval = _sweep_interval(name, config)
             interval_key = {
                 SweepName.FORGE_STATUS: "annotation_interval_seconds",
+                **{sweep: f"sweeps.{sweep}.interval_seconds" for sweep in config.sweep_intervals},
                 SweepName.TRACE_EXPORT: "tracing.sweep_seconds",
                 SweepName.EGRESS: "egress.sweep_seconds",
             }.get(name)
@@ -384,18 +373,12 @@ def _sweep_interval(name: SweepName, config: HubConfig) -> int:
     match name:
         case SweepName.FORGE_STATUS:
             return config.annotation_interval_seconds
-        case SweepName.EVENT_DERIVATION:
-            return EVENT_DERIVATION_INTERVAL_SECONDS
-        case SweepName.CLOSE_DRAIN:
-            return CLOSE_DRAIN_INTERVAL_SECONDS
-        case SweepName.TENANT_TEARDOWN:
-            return TENANT_TEARDOWN_INTERVAL_SECONDS
         case SweepName.TRACE_EXPORT:
             return config.tracing.sweep_seconds
         case SweepName.EGRESS:
             return config.egress.sweep_seconds
-        case SweepName.CADENCE:
-            return CADENCE_INTERVAL_SECONDS
+        case SweepName.EVENT_DERIVATION | SweepName.CLOSE_DRAIN | SweepName.TENANT_TEARDOWN | SweepName.CADENCE:
+            return config.sweep_intervals[name]
 
 
 def _refuse_retired_runner(request: Request, exc: Exception) -> JSONResponse:

@@ -72,3 +72,29 @@ unset. Runner credentials cannot use these routes.
 Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized
 records. The hub cap must be at least the [runner cap](./runner-settings.md#transcriptsrecord_max_bytes), so it accepts
 every record the runner sends.
+
+## Background sweeps
+
+Set each interval to a positive whole number of seconds. A change resets the remaining wait against the new interval
+without restarting the hub. Changing a sweep's `mode` still requires a restart.
+
+## `sweeps.event_derivation.interval_seconds`
+
+Default: 60 seconds. How often the hub derives events from new or changed transcript segments. Shorter intervals make
+new events available sooner but increase store reads.
+
+## `sweeps.close_drain.interval_seconds`
+
+Default: 60 seconds. How often the hub attempts pending closures. This also sets the first retry delay. Shorter
+intervals increase forge traffic. After a failure, the delay doubles with each failure up to one hour. A forge rate
+limit still defers the attempt until the reset.
+
+## `sweeps.tenant_teardown.interval_seconds`
+
+Default: 30 seconds. How often the hub runs another batch of work for each tenant being deleted. Shorter intervals
+finish deletion sooner but increase store load.
+
+## `sweeps.cadence.interval_seconds`
+
+Default: 60 seconds. How often the hub checks which scheduled errands are due. Longer intervals reduce store reads but
+can delay the start of a run.

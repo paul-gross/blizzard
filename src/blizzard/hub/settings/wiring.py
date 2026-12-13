@@ -16,7 +16,8 @@ from blizzard.hub.domain.observability.forge_status import LiveAnnotationInterva
 from blizzard.hub.domain.observability.tracing.repository import LiveTracingConfig
 from blizzard.hub.domain.observability.transcripts import TranscriptCaps
 from blizzard.hub.domain.runners.registration import LiveOfflineCutoff
-from blizzard.hub.domain.work_items.closure import BoardPublicUrl
+from blizzard.hub.domain.sweeps.names import SweepName
+from blizzard.hub.domain.work_items.closure import BoardPublicUrl, LiveCloseDrainInterval
 from blizzard.hub.settings.footing import HubSettingsFooting
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.settings.model import IReadHubSettingsAdmin
@@ -76,6 +77,11 @@ def live_annotation_interval(source: HubConfigSource) -> LiveAnnotationInterval:
     return LiveAnnotationInterval(lambda: source.current().annotation_interval_seconds)
 
 
+def live_close_drain_interval(source: HubConfigSource) -> LiveCloseDrainInterval:
+    """The close drain's retry base from the same snapshot as its timer."""
+    return LiveCloseDrainInterval(lambda: source.current().sweep_intervals[SweepName.CLOSE_DRAIN])
+
+
 def live_offline_cutoff(source: HubConfigSource) -> LiveOfflineCutoff:
     """The runner offline cutoff read live through ``source``."""
     return LiveOfflineCutoff(lambda: source.current().runner_offline_after_seconds)
@@ -105,6 +111,7 @@ def register_boot(registry: Registry) -> None:
     registry.factory(boot_transcript_caps, lifetime=Lifetime.PROCESS)
     registry.factory(live_tracing, lifetime=Lifetime.PROCESS)
     registry.factory(live_egress, lifetime=Lifetime.PROCESS)
+    registry.factory(live_close_drain_interval, lifetime=Lifetime.PROCESS)
     registry.factory(live_annotation_interval, lifetime=Lifetime.PROCESS)
     registry.factory(live_offline_cutoff, lifetime=Lifetime.PROCESS)
     registry.factory(board_public_url, lifetime=Lifetime.PROCESS)

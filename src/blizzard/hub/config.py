@@ -44,6 +44,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_HOST,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_SWEEP_INTERVALS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -633,6 +634,7 @@ class HubConfig:
     egress: EgressConfig = field(default_factory=EgressConfig)
     #: Each sweep's ``[sweeps.<name>] mode``; every sweep is timed when ``[sweeps]`` is absent.
     sweeps: SweepModes = field(default_factory=SweepModes)
+    sweep_intervals: Mapping[SweepName, int] = field(default_factory=DEFAULT_SWEEP_INTERVALS.copy)
     #: Reverse-proxy trust set — addresses or CIDRs whose forwarded headers are honored.
     trusted_proxies: tuple[str, ...] = ()
     #: Absolute ``http(s)`` board origin; ``None`` omits every board link.
@@ -936,6 +938,10 @@ class HubConfig:
             tracing=TracingConfig.of(raw.table("tracing"), ConfigError),
             egress=parse_egress_config(raw.table("egress")),
             sweeps=parse_sweep_modes(raw.table("sweeps")),
+            sweep_intervals={
+                name: _positive_seconds(raw.table("sweeps").table(name), "interval_seconds", seconds)
+                for name, seconds in DEFAULT_SWEEP_INTERVALS.items()
+            },
             trusted_proxies=TrustedProxies.entries(raw.get("trusted_proxies"), ConfigError),
             public_url=cls.parse_public_url(raw.get("public_url")),
             flags=parse_overrides(raw, ConfigError),

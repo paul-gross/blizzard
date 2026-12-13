@@ -38,7 +38,6 @@ from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
 from blizzard.hub.domain.work_items.closure import (
-    CLOSE_DRAIN_BACKOFF_BASE_SECONDS,
     CLOSE_DRAIN_PASS_LIMIT,
     NO_CLOSER_REASON,
     CloseDrainSweep,
@@ -66,7 +65,11 @@ def test_close_intent_is_due_exactly_at_its_exponential_threshold_capped_at_one_
 
     def due(elapsed: int) -> bool:
         return close_intent_is_due(
-            last + timedelta(seconds=elapsed), attempt_count=attempt_count, last_attempt_at=last, resume_at=None
+            last + timedelta(seconds=elapsed),
+            interval_seconds=60,
+            attempt_count=attempt_count,
+            last_attempt_at=last,
+            resume_at=None,
         )
 
     assert not due(threshold_seconds - 1)
@@ -76,17 +79,12 @@ def test_close_intent_is_due_exactly_at_its_exponential_threshold_capped_at_one_
 @pytest.mark.parametrize(("attempt_count", "last_attempt_at"), [(0, None), (None, None), (3, None)])
 def test_close_intent_is_due_with_no_prior_attempt(attempt_count: int | None, last_attempt_at: datetime | None) -> None:
     assert close_intent_is_due(
-        datetime(2026, 8, 1, tzinfo=UTC), attempt_count=attempt_count, last_attempt_at=last_attempt_at, resume_at=None
+        datetime(2026, 8, 1, tzinfo=UTC),
+        interval_seconds=60,
+        attempt_count=attempt_count,
+        last_attempt_at=last_attempt_at,
+        resume_at=None,
     )
-
-
-def test_the_backoff_base_matches_the_sweep_interval() -> None:
-    """The backoff's base second is meant to mirror the close-drain sweep's own tick;
-    a drift between the two constants would silently change the
-    backoff's real cadence relative to the sweep that drives it."""
-    from blizzard.hub.app import CLOSE_DRAIN_INTERVAL_SECONDS
-
-    assert CLOSE_DRAIN_BACKOFF_BASE_SECONDS == CLOSE_DRAIN_INTERVAL_SECONDS
 
 
 @dataclass
@@ -226,6 +224,7 @@ def _drainer(
     clock: FixedClock | None = None,
     public_url: str | None = None,
     slugs: dict[str, str] | None = None,
+    interval_seconds: int = 60,
     commit_links: ILandedCommitLinks | None = None,
 ) -> CloseDrainSweep:
     registry = WorkSourceRegistry({}, closers=closers, slugs=slugs)
@@ -244,6 +243,7 @@ def _drainer(
             public_url=public_url,
         ),
         clock,
+        interval_seconds=interval_seconds,
     )
 
 
@@ -435,14 +435,14 @@ def test_sweep_does_not_attempt_a_backed_off_intent_until_its_threshold_elapses(
     closer = FakeCloser()
     backed_off = PendingCloseIntent(chunk_id="ch_1", ref=pointer, attempt_count=1, last_attempt_at=NOW)
     chunks = _FakeCloseChunks([backed_off])
-    clock = FixedClock(NOW + timedelta(seconds=59))
-    drainer = _drainer(chunks, {"default": closer}, clock)
+    clock = FixedClock(NOW + timedelta(seconds=16))
+    drainer = _drainer(chunks, {"default": closer}, clock, interval_seconds=17)
 
     drainer.sweep()
     assert closer.closed == []
     assert chunks.closures == []
 
-    clock.advance(timedelta(seconds=1))  # exactly 60s since the one attempt
+    clock.advance(timedelta(seconds=1))  # exactly one configured interval since the attempt
     drainer.sweep()
     assert closer.closed == [pointer]
 

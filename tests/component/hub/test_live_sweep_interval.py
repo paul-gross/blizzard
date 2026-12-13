@@ -15,7 +15,34 @@ from blizzard.hub.composition import build_hub_settings
 from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.domain.sweeps.names import SweepName
 from blizzard.hub.settings.footing import HubSettingsFooting
+from blizzard.hub.settings.pass_config import bind_pass_config
+from blizzard.hub.settings.source import HubConfigSource
+from blizzard.hub.settings.wiring import live_close_drain_interval
 from tests.support.scaffolding import build_hub, hub_level_connections
+
+
+def test_close_retry_base_changes_only_at_the_next_entry(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    footing = HubSettingsFooting(tmp_path, None, None, False, FlagRegistry(), False, HUB_REGISTRY, {})
+    settings = build_hub_settings(
+        hub_level_connections(hub.engine), FixedClock(datetime(2026, 1, 1, tzinfo=UTC)), footing
+    )
+    boot = footing.resolve({})
+    assert boot.sweep_intervals == {
+        SweepName.EVENT_DERIVATION: 60,
+        SweepName.CLOSE_DRAIN: 60,
+        SweepName.TENANT_TEARDOWN: 30,
+        SweepName.CADENCE: 60,
+    }
+    source = HubConfigSource(boot, (settings.reader, footing))
+    retry = live_close_drain_interval(source)
+    with bind_pass_config(source.resolved()):
+        settings.authoring.apply(
+            Change("edit", sets={"sweeps.close_drain.interval_seconds": 17}), if_match=0, door="api", actor="test"
+        )
+        assert retry.seconds() == 60
+    with bind_pass_config(source.resolved()):
+        assert retry.seconds() == 17
 
 
 async def test_committed_shorter_interval_wakes_an_existing_wait(tmp_path: Path) -> None:

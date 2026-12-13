@@ -47,9 +47,6 @@ _EVENT_CLOSE_FAILED: EventLogKind = "work-item-close-failed"
 _EVENT_CLOSE_SKIPPED: EventLogKind = "work-item-close-skipped"
 NO_CLOSER_REASON = "no closer bound for source"
 
-#: The close-drain sweep's own backoff base — pinned equal to
-#: ``CLOSE_DRAIN_INTERVAL_SECONDS`` in ``blizzard.hub.app`` by a dedicated test.
-CLOSE_DRAIN_BACKOFF_BASE_SECONDS = 60
 #: The backoff's cap — never wait longer than this between due-checks of the same intent.
 CLOSE_DRAIN_BACKOFF_CAP_SECONDS = 3600
 #: The most due intents one pass attempts — the rest wait for the next pass, in the read's order.
@@ -57,7 +54,12 @@ CLOSE_DRAIN_PASS_LIMIT = 100
 
 
 def close_intent_is_due(
-    now: datetime, *, attempt_count: int | None, last_attempt_at: datetime | None, resume_at: datetime | None
+    now: datetime,
+    *,
+    interval_seconds: int,
+    attempt_count: int | None,
+    last_attempt_at: datetime | None,
+    resume_at: datetime | None,
 ) -> bool:
     """Never before ``resume_at``, the newest deferral's resume time; otherwise due with no prior
     attempt at all, else once ``backoff_delay(n, base, cap)`` has passed since the last one — a
@@ -68,7 +70,7 @@ def close_intent_is_due(
         return True
     threshold = backoff_delay(
         attempt_count,
-        timedelta(seconds=CLOSE_DRAIN_BACKOFF_BASE_SECONDS),
+        timedelta(seconds=interval_seconds),
         timedelta(seconds=CLOSE_DRAIN_BACKOFF_CAP_SECONDS),
     )
     return now - last_attempt_at >= threshold
@@ -314,6 +316,16 @@ class CloseIntentDrainers:
         return self._open(tenant)
 
 
+class LiveCloseDrainInterval:
+    """The retry base in seconds from the current pass or request."""
+
+    def __init__(self, read: Callable[[], int]) -> None:
+        self._read = read
+
+    def seconds(self) -> int:
+        return self._read()
+
+
 class CloseDrainSweep:
     """The close drain's one pass per hub: reads every open tenant's pending intents once, keeps up to
     ``CLOSE_DRAIN_PASS_LIMIT`` due ones by :func:`fair_share`, and hands each tenant its share through
@@ -323,10 +335,12 @@ class CloseDrainSweep:
     def __init__(
         self,
         *,
+        interval: Callable[[], int],
         corpus: IReadCloseIntentCorpus,
         tenant: Callable[[TenantId], CloseIntentDrainer],
         clock: IClock,
     ) -> None:
+        self._interval = interval
         self._corpus = corpus
         self._tenant = tenant
         self._clock = clock
@@ -383,10 +397,12 @@ class CloseDrainSweep:
         (:func:`close_intent_is_due`), not a SQL limit; :meth:`sweep` passes no ``tenants`` because
         :func:`fair_share` picks among every tenant's due set."""
         now = self._clock.now()
+        interval = self._interval()
         due: dict[TenantId, list[PendingCloseIntent]] = {}
         for row in self._corpus.pending_close_intents(tenants):
             if close_intent_is_due(
                 now,
+                interval_seconds=interval,
                 attempt_count=row.intent.attempt_count,
                 last_attempt_at=row.intent.last_attempt_at,
                 resume_at=row.intent.resume_at,

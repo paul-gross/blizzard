@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+from blizzard.hub.domain.sweeps.names import SweepName
+
+DEFAULT_SWEEP_INTERVALS = {
+    SweepName.EVENT_DERIVATION: 60,
+    SweepName.CLOSE_DRAIN: 60,
+    SweepName.TENANT_TEARDOWN: 30,
+    SweepName.CADENCE: 60,
+}
+
 #: The variables that supply ``host``, ``port`` and ``db_url`` over the file; the registry declares each as its key's
 #: ``env``. The store URL varies by environment rather than being baked per image, and every verb honors it alike.
 ENV_HOST = "BZ_HUB_HOST"

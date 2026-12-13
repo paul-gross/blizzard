@@ -23,6 +23,7 @@ from blizzard.hub.domain.work_items.closure import (
     CloseIntentDrainer,
     CloseIntentDrainers,
     IReadCloseIntentCorpus,
+    LiveCloseDrainInterval,
 )
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository, IWriteWorkItemRepository
@@ -54,9 +55,11 @@ def close_intent_drainer(
     )
 
 
-def close_drain_sweep(corpus: IReadCloseIntentCorpus, drainers: CloseIntentDrainers, clock: IClock) -> CloseDrainSweep:
+def close_drain_sweep(
+    corpus: IReadCloseIntentCorpus, drainers: CloseIntentDrainers, clock: IClock, interval: LiveCloseDrainInterval
+) -> CloseDrainSweep:
     """The close drain's one pass per hub, handing each tenant its share through its own drainer."""
-    return CloseDrainSweep(corpus=corpus, tenant=drainers, clock=clock)
+    return CloseDrainSweep(interval=interval.seconds, corpus=corpus, tenant=drainers, clock=clock)
 
 
 def register(registry: Registry, *, items: Ref[IWriteWorkItemRepository]) -> Ref[CloseDrainSweep]:
