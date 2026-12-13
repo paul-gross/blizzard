@@ -118,6 +118,7 @@ class FlowDriver:
         self._stores = stores
         self._clock = clock
         self._tick_interval = tick
+        self._interval_read: asyncio.Task[float] | None = None
         self._timer = timer
         self._floors: dict[TenantId, int] = {}
         self._converged: dict[TenantId, tuple[LineSignature, datetime]] = {}
@@ -284,12 +285,25 @@ class FlowDriver:
     async def _wait(self, shutdown: asyncio.Event, started: float) -> None:
         """Until shutdown, a wake, or the configured interval after ``started``; a wake waits out
         :data:`WAKE_FLOOR_SECONDS` from ``started``."""
+        if self._interval_read is None:
+            self._interval_read = asyncio.create_task(asyncio.to_thread(self._tick_interval))
+            self._interval_read.add_done_callback(_consume_interval_exception)
+        read = self._interval_read
+        interrupted = [asyncio.create_task(event.wait()) for event in (shutdown, self._wake)]
         try:
-            interval = await asyncio.to_thread(self._tick_interval)
-            timeout = max(0.0, started + interval - self._timer())
-        except Exception:
-            _log.exception("flow driver interval read failed")
-            timeout = DEFAULT_DELIVERY_INTERVAL_SECONDS
+            done, _ = await asyncio.wait(
+                [read, *interrupted], timeout=DEFAULT_DELIVERY_INTERVAL_SECONDS, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            for task in interrupted:
+                task.cancel()
+        timeout = DEFAULT_DELIVERY_INTERVAL_SECONDS
+        if read in done:
+            self._interval_read = None
+            try:
+                timeout = max(0.0, started + read.result() - self._timer())
+            except Exception:
+                _log.exception("flow driver interval read failed")
         await _first(shutdown, self._wake, timeout=timeout)
         if self._wake.is_set() and not shutdown.is_set():
             self._wake.clear()
@@ -321,6 +335,12 @@ class StepWake:
 
 def _started(tenant: TenantId, admitted: Iterable[AdmittedTurn]) -> list[StartedTurn]:
     return [StartedTurn(tenant, a.turn, a.submission) for a in admitted]
+
+
+def _consume_interval_exception(task: asyncio.Task[float]) -> None:
+    """Retrieve a detached read's exception even if the driver has already stopped."""
+    if not task.cancelled():
+        task.exception()
 
 
 async def _first(*events: asyncio.Event, timeout: float) -> None:
