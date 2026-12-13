@@ -159,9 +159,10 @@ The runner's session cookie is signed with a secret read from the environment va
 `openssl rand -base64 48` and set it in the runner process's environment — for the packaged unit, its `EnvironmentFile`
 (`/etc/blizzard/runner.env`). The runtime dir's `.env` won't do: the daemon reads only hub tokens from there, to import
 into its store. It must be base64 decoding to at least 32 bytes, or config load fails with a `ConfigError` naming the
-variable. With the secret set, a session minted before a restart still verifies after it, until its 8-hour TTL expires;
-unset or empty, the runner draws a fresh secret each start, logs that sessions will not survive a restart, and every
-board logs in again.
+variable. With the secret set, a session minted before a restart still verifies after it, until it expires —
+[`auth.session_seconds`](./runner-settings.md#authsession_seconds) after sign-in, 8 hours by default; unset or empty,
+the runner draws a fresh secret each start, logs that sessions will not survive a restart, and every board logs in
+again.
 
 Each runner needs its own secret. A secret shared across runners lets a session minted on one verify on another and
 carry a role resolved under the first runner's config.

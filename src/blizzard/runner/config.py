@@ -93,6 +93,9 @@ _REQUIRED_SUBSCRIPTION_KEYS = ("slug", "name", "provider")
 # Well under the minutes a context takes to move; each read is a bounded tail read.
 DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS = 60
 DEFAULT_AUTH_HUB_ROLE = "mirror"
+#: How long a runner-page sign-in lasts: hours, not days — renewal is a silent bounce through the hub, so a short
+#: session costs nothing but an invisible round trip.
+DEFAULT_AUTH_SESSION_SECONDS = 28800
 # How long a worker's captured stdout/stderr survive after release before the periodic
 # sweep prunes them — long enough to investigate a stalled or rate-limited
 # invocation days after the fact.
@@ -617,6 +620,12 @@ class Transcripts:
         return value
 
 
+def _positive_session_seconds(seconds: int) -> int:
+    if seconds <= 0:
+        raise ValueError(f"auth.session_seconds must be a positive integer, got {seconds}")
+    return seconds
+
+
 @domain_model
 @dataclass(frozen=True)
 class Auth:
@@ -639,6 +648,11 @@ class Auth:
     @property
     def users(self) -> tuple[tuple[str, str], ...]:
         return self.table.pairs("users")
+
+    @property
+    def session_seconds(self) -> int:
+        """Seconds a runner-page sign-in lasts; a positive whole number."""
+        return _positive_session_seconds(self.table.count("session_seconds", DEFAULT_AUTH_SESSION_SECONDS))
 
 
 @domain_model
@@ -838,6 +852,8 @@ class RunnerConfig:
     #: Per-username role overrides, keyed on the JWT's `username` claim only,
     #: never `email`, which is mutable and may be null.
     auth_users: tuple[tuple[str, str], ...] = ()
+    #: Seconds a runner-page sign-in lasts (`[auth] session_seconds`).
+    auth_session_seconds: int = DEFAULT_AUTH_SESSION_SECONDS
     #: The reverse-proxy trust set — addresses or CIDRs whose
     #: `X-Forwarded-Proto` is honored; empty ignores the header from every peer.
     trusted_proxies: tuple[str, ...] = ()

@@ -278,6 +278,7 @@ class HostSettingsReader:
                 tracing=parsed.tracing,
                 transcripts=parsed.transcripts,
                 worker_stdout=parsed.worker_stdout,
+                auth=parsed.auth,
                 tools=parsed.tools,
                 tool_path_prepend=parsed.tool_path_prepend,
                 tool_env_passthrough=parsed.tool_env_passthrough,

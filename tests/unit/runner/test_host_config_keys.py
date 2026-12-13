@@ -17,6 +17,7 @@ from blizzard.foundation.config_keys import (
 )
 from blizzard.runner import host_config
 from blizzard.runner.config import (
+    DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_RUNNER_CEILING_WINDOW_HOURS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
@@ -78,6 +79,7 @@ def test_every_knob_defaults_when_its_key_is_absent(tmp_path: Path) -> None:
     assert config.transcripts_ship is False
     assert (config.transcript_record_max_bytes, config.transcript_chunk_max_bytes) == (None, None)
     assert config.worker_stdout_retention_days == DEFAULT_WORKER_STDOUT_RETENTION_DAYS
+    assert config.auth_session_seconds == DEFAULT_AUTH_SESSION_SECONDS
     assert config.queue_strict is False
     assert (config.chunk_cap_usd, config.runner_ceiling_usd) == (None, None)
     assert config.runner_ceiling_window_hours == DEFAULT_RUNNER_CEILING_WINDOW_HOURS
@@ -139,6 +141,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
             'trusted_proxies = ["127.0.0.1", "10.0.0.0/8"]\n'
             "\n[transcripts]\nship = true\nrecord_max_bytes = 5000\nchunk_max_bytes = 90000\n"
             "\n[worker_stdout]\nretention_days = 3\n"
+            "\n[auth]\nsession_seconds = 3600\n"
         ),
         workspace='prompt_file = "wp.md"\n',
         runner=(
@@ -157,6 +160,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
         90000,
     )
     assert config.worker_stdout_retention_days == 3
+    assert config.auth_session_seconds == 3600
     assert config.home_workspace.prompt_file == "wp.md"
     assert (config.gates, config.runner_prompt, config.transcripts_root) == (("review",), "be brief", "/tmp/t")
     assert config.queue_strict is True
@@ -174,6 +178,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
     [
         ({"top": "[transcripts]\nship = 1\n"}, "ship"),
         ({"top": "[transcripts]\nrecord_max_bytes = 0\n"}, "positive"),
+        ({"top": "[auth]\nsession_seconds = 0\n"}, "session_seconds"),
         ({"top": '[transcripts]\nchunk_max_bytes = "big"\n'}, "integer"),
         ({"top": 'public_url = "not-a-url"\n'}, "public_url"),
         ({"top": 'trusted_proxies = ["not an address"]\n'}, "trusted_proxies"),

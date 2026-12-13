@@ -59,6 +59,7 @@ names overlap.
 | `transcripts.chunk_budget_max_bytes`            | `HUB_REGISTRY`     | `67108864`                         | hub          | UNDOCUMENTED                                                              |
 | `transcripts.record_max_bytes`                  | `HUB_REGISTRY`     | `10485760`                         | hub          | [Account](./hub-settings.md#transcriptsrecord_max_bytes)                  |
 | `transcripts.runner_daily_rate_max_bytes`       | `HUB_REGISTRY`     | `2147483648`                       | hub          | UNDOCUMENTED                                                              |
+| `auth.session_seconds`                          | `HOST_REGISTRY`    | `28800`                            | host         | [Account](./runner-settings.md#authsession_seconds)                       |
 | `runner[].agents`                               | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runneragents)                              |
 | `runner[].claude_code.binary`                   | `HOST_REGISTRY`    | `"claude"`                         | harness      | [Account](./runner-settings.md#runnerclaude_codebinary)                   |
 | `runner[].claude_code.enabled`                  | `HOST_REGISTRY`    | `true`                             | harness      | [Account](./runner-settings.md#runnerclaude_codeenabled)                  |

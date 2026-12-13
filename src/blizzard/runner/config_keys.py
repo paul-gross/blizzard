@@ -33,6 +33,7 @@ from blizzard.foundation.runner_token_names import (
 from blizzard.foundation.trace_export.config import TRACING_KEYS
 from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
+    DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_BASE_BRANCH,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_ENV_POOL,
@@ -166,6 +167,7 @@ _HOST_KEYS = (
     ConfigKey("auth.superuser", STRING, lifetime=Lifetime.BOOT),
     ConfigKey("auth.hub_role_default", STRING, default=DEFAULT_AUTH_HUB_ROLE, lifetime=Lifetime.BOOT),
     ConfigKey("auth.users", OPEN_TABLE, lifetime=Lifetime.BOOT),
+    ConfigKey("auth.session_seconds", INTEGER, default=DEFAULT_AUTH_SESSION_SECONDS, lifetime=Lifetime.PASS),
     *TRACING_KEYS,
     *RUNNER_TRACING_KEYS,
     ConfigKey("transcripts", TABLE),

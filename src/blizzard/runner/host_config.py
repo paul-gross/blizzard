@@ -337,6 +337,7 @@ class HostConfig:
             "transcripts.record_max_bytes": self.transcripts.record_max_bytes,
             "transcripts.chunk_max_bytes": self.transcripts.chunk_max_bytes,
             "worker_stdout.retention_days": self.worker_stdout.retention_days,
+            "auth.session_seconds": self.auth.session_seconds,
             "tracing.sweep_seconds": tracing.sweep_seconds,
             "tracing.settle_seconds": tracing.settle_seconds,
             "tracing.batch_limit": tracing.batch_limit,
@@ -586,6 +587,7 @@ class HostConfig:
             auth_superuser=self.auth.superuser,
             auth_hub_role_default=self.auth.hub_role_default,
             auth_users=self.auth.users,
+            auth_session_seconds=self.auth.session_seconds,
             trusted_proxies=self.trusted_proxies,
             worker_stdout_retention_days=self.worker_stdout.retention_days,
             worker_scratch_root=self.resolved_worker_scratch_root,
@@ -805,11 +807,19 @@ class HostConfig:
     def _host_tables(self) -> list[str]:
         lines: list[str] = []
         auth = self.auth
-        if auth.superuser or auth.hub_role_default != DEFAULT_AUTH_HUB_ROLE or auth.users:
+        session_seconds = auth.table.get("session_seconds")
+        if (
+            auth.superuser
+            or auth.hub_role_default != DEFAULT_AUTH_HUB_ROLE
+            or auth.users
+            or session_seconds is not None
+        ):
             lines.append("\n[auth]\n")
             if auth.superuser:
                 lines.append(f"superuser = {json.dumps(auth.superuser)}\n")
             lines.append(f"hub_role_default = {json.dumps(auth.hub_role_default)}\n")
+            if session_seconds is not None:
+                lines.append(f"session_seconds = {_toml_scalar(session_seconds)}\n")
             if auth.users:
                 lines.append("\n[auth.users]\n")
                 lines.extend(f"{json.dumps(name)} = {json.dumps(role)}\n" for name, role in auth.users)
@@ -946,6 +956,8 @@ def parse(
     )
     worker_stdout = WorkerStdout.of(document.table("worker_stdout"))
     errors.attempt("[worker_stdout]", lambda: worker_stdout.retention_days, 0)
+    auth = Auth.of(document.table("auth"))
+    errors.attempt("[auth]", lambda: auth.session_seconds, 0)
     scratch_table = document.get("worker_scratch")
     if scratch_table is not None and not isinstance(scratch_table, dict):
         errors.add("[worker_scratch] must be a table")
@@ -1030,7 +1042,7 @@ def parse(
         trusted_proxies=trusted_proxies,
         session_secret_env=session_secret_env,
         session_secret=session_secret,
-        auth=Auth.of(document.table("auth")),
+        auth=auth,
         tracing=tracing,
         flags=flags,
         flag_resolution=resolution,

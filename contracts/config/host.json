@@ -36,6 +36,16 @@
       "type": "string"
     },
     {
+      "default": 28800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
