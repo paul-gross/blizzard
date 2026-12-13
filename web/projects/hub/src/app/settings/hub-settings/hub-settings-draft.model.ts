@@ -27,6 +27,7 @@ export function textOf(spec: SettingSpec, value: unknown, unit: number): string 
   const kind = spec.kind;
   if (kind.type === 'set') return Array.isArray(value) ? value.join(',') : '';
   if (kind.type === 'number' && typeof value === 'number') {
+    if (kind.integer && !Number.isSafeInteger(value)) return '';
     return String(value / unit);
   }
   return value === undefined ? '' : settingValueText(value);
@@ -54,9 +55,14 @@ export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unkn
       return { value: kind.choices.map((c) => c.value).filter((v) => picked.includes(v)) };
     }
     case 'number': {
-      if (draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit)) return { value: draft.exact };
-      if (text === '' || !Number.isFinite(Number(text))) return { error: 'Enter a number.' };
-      const product = Number(text) * draft.unit;
+      const exact = draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit) ? draft.exact : undefined;
+      const product = exact ?? Number(text) * draft.unit;
+      if (kind.integer && (Math.abs(product) > Number.MAX_SAFE_INTEGER ||
+          (text === '' && typeof current === 'number' && !Number.isSafeInteger(current)))) {
+        return { error: `Too large for the board. Use blizzard hub admin settings set ${spec.key} with the exact value.` };
+      }
+      if (exact !== undefined) return { value: exact };
+      if (text === '' || !Number.isFinite(product)) return { error: 'Enter a number.' };
       // A typed decimal times its unit carries float noise below 15 digits (1.1 × 60 → 66.00000000000001).
       const raw = Number.isInteger(product) ? product : Number(product.toPrecision(15));
       if (kind.integer && !Number.isInteger(raw)) return { error: `Must be a whole number of ${kind.base}.` };

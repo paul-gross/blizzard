@@ -32,6 +32,27 @@ describe('units and text', () => {
 describe('parseDraft', () => {
   const draft = (text: string, unit = 1): SettingDraft => ({ text, unit, reset: false });
 
+  it('refuses rounded sweep intervals, including overflow after converting units', () => {
+    const key = 'sweeps.close_drain.interval_seconds';
+    const saved = row(key, 60);
+    for (const edit of [draft('9007199254740993'), draft('150119987579017', 60), draft('1e400')]) {
+      const field = fieldOf(saved, edit);
+      expect(field.parsed).toEqual({ error: expect.stringContaining(`blizzard hub admin settings set ${key}`) });
+      expect(writeOf([field])).toBeNull();
+    }
+    expect(parseDraft(spec(key), draft('9007199254740991'), 60)).toEqual({ value: Number.MAX_SAFE_INTEGER });
+  });
+
+  it('does not present an unsafe stored interval as an exact value or write it back', () => {
+    const key = 'sweeps.cadence.interval_seconds';
+    for (const value of [2 ** 53, Infinity]) {
+      const field = fieldOf(row(key, value, { default: 60, source: 'entry' }));
+      expect(field.draft.text).toBe('');
+      expect(field.parsed).toEqual({ error: expect.stringContaining('Too large') });
+      expect(writeOf([field])).toEqual({ set: {}, unset: [] });
+    }
+  });
+
   it('reads each kind', () => {
     expect(parseDraft(spec('close_forge_writes_enabled'), draft('true'), false)).toEqual({ value: true });
     expect(parseDraft(spec('produces_mode'), draft('enforce'), 'warn')).toEqual({ value: 'enforce' });
