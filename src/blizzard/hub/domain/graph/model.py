@@ -153,10 +153,6 @@ class RetriesExhausted(StrEnum):
 HUB_DEFAULT_SUCCESS_CHOICE = "success"
 HUB_DEFAULT_FAILURE_CHOICE = FlowOutcome.FAILURE.value
 
-# The default kick-back cap a hub node omitting ``bounce_cap`` tolerates before the
-# chunk escalates (#64). Per-node, not global.
-DEFAULT_BOUNCE_CAP = 5
-
 
 @domain_model
 @dataclass(frozen=True)
@@ -386,7 +382,7 @@ class NodeDoc(NodeShape):
     retries_max: int | None
     retries_exhausted: str | None
     judgement: JudgementDoc | None
-    # The kick-back cap (#64) — ``None`` accepts ``DEFAULT_BOUNCE_CAP``.
+    # The kick-back cap — ``None`` accepts the hub's ``node_defaults.bounce_cap`` setting.
     bounce_cap: int | None = None
     # The hub command node's declared commands (#65, #67); empty on a worker node.
     run: list[RunStepDoc] = field(default_factory=list[RunStepDoc])
@@ -758,7 +754,7 @@ class Node(NodeShape):
     retries_exhausted: str | None
     judgement_prompt: str | None = None
     choices: list[Choice] = field(default_factory=list[Choice])
-    # The kick-back cap (#64) — ``None`` accepts ``DEFAULT_BOUNCE_CAP``.
+    # The kick-back cap — ``None`` accepts the hub's ``node_defaults.bounce_cap`` setting.
     bounce_cap: int | None = None
     # See ``NodeDoc.action`` / ``NodeDoc.action_args``.
     action: str | None = None

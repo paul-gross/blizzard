@@ -71,7 +71,6 @@ from blizzard.hub.domain.config.repositories import (
     ResolvedRepository,
 )
 from blizzard.hub.domain.delivery.flows import (
-    STUCK_AFTER,
     TURN_CUT_OFF,
     TURN_SUPERSEDED,
     FlowLanding,
@@ -87,6 +86,7 @@ from blizzard.hub.domain.delivery.flows import (
     withdrawal_for,
 )
 from blizzard.hub.domain.delivery.landing_projects import read_landing_project
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IWriteFlows
 from blizzard.hub.domain.garden.delivery.materialize import DeliveryOutcome
 from blizzard.hub.domain.garden.delivery.service import GardenDeliveryRecorder
@@ -132,6 +132,16 @@ _PAST_FENCE = "the chunk is terminal or has moved past this visit"
 _FENCED_DETAIL = f"not recorded: {_PAST_FENCE}"
 
 _log = get_logger("blizzard.hub.flow_turn")
+
+
+def stuck_escalation(node: Node, *, stuck_after: int, deadline_seconds: float, build_bound: float) -> ActionEscalation:
+    """The escalation of a visit to ``node`` whose last ``stuck_after`` turns were each cut off, at its
+    ``deadline_seconds`` pass deadline or its ``build_bound`` build bound."""
+    return ActionEscalation(
+        EscalationCause.HUB_ACTION_STUCK,
+        f"hub action `{node.action}` at node `{node.name}` was cut off on each of its last {stuck_after} turns, "
+        f"at its {deadline_seconds:g}s pass deadline or its {build_bound:g}s build bound",
+    )
 
 
 class TurnEndRefused(Exception):
@@ -273,6 +283,7 @@ class TurnRunner:
         tracer: IPlatformTracer,
         build_bound_seconds: float = BUILD_BOUND_SECONDS,
         pass_config: Callable[[], HubConfig] | None = None,
+        node_defaults: LiveNodeDefaults,
     ) -> None:
         self._flows = flows
         self._facts = facts
@@ -301,6 +312,7 @@ class TurnRunner:
         self._tracer = tracer
         self._build_bound = build_bound_seconds
         self._pass_config = pass_config
+        self._node_defaults = node_defaults
 
     @property
     def router(self) -> HubNodeRouter:
@@ -370,11 +382,13 @@ class TurnRunner:
             return None
         chunk, node, epoch = at.chunk, at.node, at.epoch
         outcomes = self._flows.turn_outcomes(chunk.chunk_id, node_id=node.node_id, epoch=epoch)
-        if is_stuck(outcomes):
-            self._router.escalate(chunk, self._stuck(node), epoch=epoch, ending=ending)
+        defaults = self._node_defaults.current()
+        if is_stuck(outcomes, defaults):
+            self._router.escalate(chunk, self._stuck(node, defaults.stuck_after), epoch=epoch, ending=ending)
             return None
         pending_since = facts.hub_node_pending_since(node_id=node.node_id, epoch=epoch)
-        final_pass = pending_since is not None and self._clock.now() - pending_since >= PollPolicy.of(node).timeout
+        timeout = PollPolicy.of(node, defaults).timeout
+        final_pass = pending_since is not None and self._clock.now() - pending_since >= timeout
         action = self._actions.action(node.action) if node.action is not None else None
         return self.resolve(at, action, submission, ending, cut_off, final_pass, pending_since)
 
@@ -640,12 +654,12 @@ class TurnRunner:
             repos, cause, detail, markers=artifacts, waited=waited, timed_out=pending_since is not None
         )
 
-    def _stuck(self, node: Node) -> ActionEscalation:
-        bound = self._passes.bound.deadline_seconds()
-        return ActionEscalation(
-            EscalationCause.HUB_ACTION_STUCK,
-            f"hub action `{node.action}` at node `{node.name}` was cut off on each of its last {STUCK_AFTER} turns, "
-            f"at its {bound:g}s pass deadline or its {self._build_bound:g}s build bound",
+    def _stuck(self, node: Node, stuck_after: int) -> ActionEscalation:
+        return stuck_escalation(
+            node,
+            stuck_after=stuck_after,
+            deadline_seconds=self._passes.bound.deadline_seconds(),
+            build_bound=self._build_bound,
         )
 
     def _fail_build(self, submission: Submission, ending: _TurnEnding, log: str) -> None:

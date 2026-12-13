@@ -14,6 +14,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.flow_place_state import FlowPlaceState
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.node_steps import Executor
+from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
@@ -58,6 +59,7 @@ from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store.internal.invariants import FlowLineStanding
 
 _AT = datetime(2026, 10, 27, 12, 0, 0, tzinfo=UTC)
+_POLICY = PollPolicy.of(None, NodeDefaultsConfig().node_defaults())
 _DELIVER = "nd_deliver"
 _MAIN = Flow("flw_main", "repo_a", "main", _AT)
 _OTHER = Flow("flw_other", "repo_b", "master", _AT)
@@ -108,7 +110,7 @@ def _line(*entries: tuple[Submission, ChunkFacts], turning: frozenset[str] = fro
     return FlowLine(
         submissions=tuple(sub for sub, _ in entries),
         facts={sub.chunk_id: facts for sub, facts in entries},
-        policies={sub.submission_id: PollPolicy() for sub, _ in entries},
+        policies={sub.submission_id: _POLICY for sub, _ in entries},
         turning=turning,
     )
 
@@ -147,7 +149,7 @@ def test_a_waiting_visit_is_eligible_only_once_its_poll_is_due() -> None:
     sub = _submission("ch_1", 1, _MAIN)
     polled = _at_node(hub_node_polls=[HubNodePollFact(_DELIVER, 1, _AT)])
     line = _line((sub, polled))
-    due = PollPolicy().due_at(HubNodePollFact(_DELIVER, 1, _AT))
+    due = _POLICY.due_at(HubNodePollFact(_DELIVER, 1, _AT))
 
     assert not line.eligible(sub, now=due - timedelta(seconds=1))
     assert line.eligible(sub, now=due)
@@ -240,7 +242,7 @@ def test_a_chunk_a_person_holds_is_passed_over_and_counts_for_no_one_behind_it()
 def test_a_visit_waiting_on_its_poll_is_polling_until_due_with_its_due_instant() -> None:
     first, polled = _submission("ch_1", 1, _MAIN), _submission("ch_2", 2, _MAIN)
     poll = HubNodePollFact(_DELIVER, 1, _AT)
-    due = PollPolicy().due_at(poll)
+    due = _POLICY.due_at(poll)
     line = _line((first, _at_node()), (polled, _at_node(hub_node_polls=[poll])))
 
     [place] = line.places_of(polled, now=_AT)

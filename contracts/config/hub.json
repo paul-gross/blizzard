@@ -398,6 +398,66 @@
     },
     {
       "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "node_defaults",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 5,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.bounce_cap",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 120,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.park_poll_floor_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 30,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.poll_interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 10800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.poll_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 3,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.stuck_after",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
       "deprecated": true,
       "env": null,
       "lifetime": null,

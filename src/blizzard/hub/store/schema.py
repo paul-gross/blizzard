@@ -157,9 +157,9 @@ graph_nodes = Table(
     Column("checks_cwd", String, nullable=True),
     Column("checks_timeout", Integer, nullable=True),
     Column("mode", String, nullable=True),
-    # The kick-back cap (#64) — null accepts the fleet default (``graph.DEFAULT_BOUNCE_CAP``).
+    # The kick-back cap — null accepts the hub's ``node_defaults.bounce_cap`` setting.
     Column("bounce_cap", Integer, nullable=True),
-    # Pending-poll cadence (#66); null uses the executor defaults.
+    # Pending-poll cadence; null accepts the hub's ``node_defaults`` settings.
     Column("poll_interval_seconds", Integer, nullable=True),
     Column("poll_timeout_seconds", Integer, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_nodes_tenant_id"), nullable=False),

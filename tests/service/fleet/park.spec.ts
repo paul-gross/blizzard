@@ -100,7 +100,7 @@ type Clock = Parameters<Parameters<typeof test>[2]>[0]['clock'];
 
 // Every park case runs on a controlled hub, which starts no flow-driver timer: each wait is a bounded loop of the runner
 // host and one flow turn. A turn moves the stack's clock only to the pending visit's own `next_poll_at`, when that
-// lies ahead, so a parked visit is polled at its `PARK_POLL_FLOOR` cadence and the clock never overshoots a timeout.
+// lies ahead, so a parked visit is polled at its `node_defaults.park_poll_floor_seconds` cadence and the clock never overshoots a timeout.
 async function turn(api: HubApi, clock: Pick<Clock, 'now' | 'set'>, id: string): Promise<Wire.ChunkDetail> {
   const { pending } = await read(api, id);
   const due = pending?.next_poll_at ? Date.parse(pending.next_poll_at) : NaN;

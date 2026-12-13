@@ -26,6 +26,7 @@ from blizzard.hub.domain.chunk.flow_writes import FlowFactWritten
 from blizzard.hub.domain.chunk.model import BounceFact, ChunkFacts, HubNodePollFact
 from blizzard.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryResolution
+from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults
 from blizzard.hub.domain.graph.actions import LANDED, RESERVED_WAITS, REWORK_ANSWERS, ActionSpec
 from blizzard.hub.domain.graph.model import Node
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
@@ -40,13 +41,6 @@ TURN_CUT_OFF = FlowOutcome.CUT_OFF.value
 TURN_ESCALATED = FlowOutcome.ESCALATED.value
 #: The outcome of a turn that found its visit's resources moved under it, or its visit already left.
 TURN_SUPERSEDED = FlowOutcome.SUPERSEDED.value
-#: How many turns in a row cut off send a visit to a person on its next.
-STUCK_AFTER = 3
-
-# Pending-poll cadence defaults, overridable per node.
-DEFAULT_POLL_INTERVAL = timedelta(seconds=30)
-DEFAULT_POLL_TIMEOUT = timedelta(hours=3)
-PARK_POLL_FLOOR = timedelta(minutes=2)
 #: The longest a tenant's full reconcile is ever skipped, whatever its change probe says.
 RECONCILE_FLOOR = timedelta(minutes=1)
 #: The statuses in which a person holds a chunk: a visit they hold at a later epoch keeps its place.
@@ -379,11 +373,12 @@ def stamp_terms(
     )
 
 
-def is_stuck(outcomes: Sequence[str]) -> bool:
-    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its :data:`STUCK_AFTER` newest
-    turns not ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
-    counted = [outcome for outcome in outcomes if outcome != TURN_INTERRUPTED][:STUCK_AFTER]
-    return len(counted) == STUCK_AFTER and all(outcome == TURN_CUT_OFF for outcome in counted)
+def is_stuck(outcomes: Sequence[str], defaults: HubNodeDefaults) -> bool:
+    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its ``defaults.stuck_after``
+    newest turns not ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
+    after = defaults.stuck_after
+    counted = [outcome for outcome in outcomes if outcome != TURN_INTERRUPTED][:after]
+    return len(counted) == after and all(outcome == TURN_CUT_OFF for outcome in counted)
 
 
 def resources_moved(held: Sequence[FlowResource], resolved: Sequence[FlowResource], submitted: Sequence[str]) -> bool:
@@ -445,25 +440,21 @@ class QueueStanding:
 @domain_model
 @dataclass(frozen=True)
 class PollPolicy:
-    """A hub command node's pending-poll cadence and give-up bound."""
+    """A hub command node's pending-poll cadence and give-up bound, and the floor a parked visit's cadence keeps."""
 
-    interval: timedelta = DEFAULT_POLL_INTERVAL
-    timeout: timedelta = DEFAULT_POLL_TIMEOUT
+    interval: timedelta
+    timeout: timedelta
+    park_floor: timedelta
 
     @classmethod
-    def of(cls, node: Node) -> PollPolicy:
-        """The node's own overrides, else the module defaults."""
+    def of(cls, node: Node | None, defaults: HubNodeDefaults) -> PollPolicy:
+        """The node's own overrides, else the hub's ``defaults`` — all of them for no node."""
+        interval = node.poll_interval_seconds if node is not None else None
+        timeout = node.poll_timeout_seconds if node is not None else None
         return cls(
-            interval=(
-                timedelta(seconds=node.poll_interval_seconds)
-                if node.poll_interval_seconds is not None
-                else DEFAULT_POLL_INTERVAL
-            ),
-            timeout=(
-                timedelta(seconds=node.poll_timeout_seconds)
-                if node.poll_timeout_seconds is not None
-                else DEFAULT_POLL_TIMEOUT
-            ),
+            interval=timedelta(seconds=interval) if interval is not None else defaults.poll_interval,
+            timeout=timedelta(seconds=timeout) if timeout is not None else defaults.poll_timeout,
+            park_floor=defaults.park_poll_floor,
         )
 
     def due_at(self, row: HubNodePollFact) -> datetime:
@@ -473,8 +464,8 @@ class PollPolicy:
         return max(due, row.next_poll_at) if row.next_poll_at is not None else due
 
     def interval_for(self, kind: str) -> timedelta:
-        """Parked visits poll no more often than once every two minutes."""
-        return max(self.interval, PARK_POLL_FLOOR) if kind == "awaiting-merge" else self.interval
+        """Parked visits poll no more often than once every :attr:`park_floor`."""
+        return max(self.interval, self.park_floor) if kind == "awaiting-merge" else self.interval
 
 
 def describe_standing(
@@ -485,10 +476,11 @@ def describe_standing(
     epoch: int,
     now: datetime,
     flow_name: Callable[[Flow], str],
+    defaults: HubNodeDefaults,
 ) -> str:
     """Where a chunk's visit to ``node`` at ``epoch`` stands, as an operator reads it: held by a person, waiting to be
-    submitted, taking its turn, waiting on its next poll, or its place on each flow it holds, each named by
-    ``flow_name``."""
+    submitted, taking its turn, waiting on its next poll — at the node's cadence, else the hub's ``defaults`` — or its
+    place on each flow it holds, each named by ``flow_name``."""
     if facts.open_escalation() is not None:
         return "escalated — awaiting a person"
     if facts.status() is not ChunkStatus.DELIVERING:
@@ -499,7 +491,7 @@ def describe_standing(
     if standing.turning:
         return f"landing on {', '.join(names)}" if names else "taking its turn"
     polls = facts.hub_node_poll_history(node_id=node.node_id, epoch=epoch)
-    due = PollPolicy.of(node).due_at(polls[-1]) if polls else None
+    due = PollPolicy.of(node, defaults).due_at(polls[-1]) if polls else None
     if due is not None and due > now:
         return f"pending — next poll at {iso_utc(due)}"
     if not names:

@@ -9,20 +9,28 @@ from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.delivery.flows import FlowLine, PollPolicy, Submission
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.graph.model import IReadManyGraphs, Node
 from blizzard.hub.domain.kernel.transactions import ReadTransaction
 
 
 class FlowLineFactory:
     """Reads what a :class:`FlowLine` judges by — each submission's chunk's facts and its node's poll cadence — in a
-    fixed number of batched reads, however many submissions it is handed."""
+    fixed number of batched reads, however many submissions it is handed. A node's unauthored cadence is the hub's
+    node defaults, read once per line."""
 
     def __init__(
-        self, *, facts: IReadChunkFactsRepository, record: IReadChunkRecordRepository, graphs: IReadManyGraphs
+        self,
+        *,
+        facts: IReadChunkFactsRepository,
+        record: IReadChunkRecordRepository,
+        graphs: IReadManyGraphs,
+        node_defaults: LiveNodeDefaults,
     ) -> None:
         self._facts = facts
         self._record = record
         self._graphs = graphs
+        self._node_defaults = node_defaults
 
     def line(
         self,
@@ -33,7 +41,7 @@ class FlowLineFactory:
         known: Mapping[str, tuple[Chunk, ChunkFacts]] | None = None,
     ) -> FlowLine:
         """The line of ``submissions``, ``turning`` naming those with an open turn. A submission whose node its
-        chunk's graph no longer holds polls at the default cadence. ``known`` holds chunks, with their facts, the
+        chunk's graph no longer holds polls at the hub's default cadence. ``known`` holds chunks, with their facts, the
         caller already read, so only the line's other chunks are read; every read joins ``transaction`` when one is
         given."""
         known = known or {}
@@ -46,13 +54,12 @@ class FlowLineFactory:
         nodes = self.nodes(
             chunk_ids, transaction=transaction, known={chunk_id: chunk for chunk_id, (chunk, _) in known.items()}
         )
+        defaults = self._node_defaults.current()
         return FlowLine(
             submissions=tuple(submissions),
             facts={chunk_id: ChunkFacts.or_default(loaded.get(chunk_id)) for chunk_id in chunk_ids},
             policies={
-                sub.submission_id: PollPolicy.of(node)
-                if (node := nodes.get((sub.chunk_id, sub.node_id)))
-                else PollPolicy()
+                sub.submission_id: PollPolicy.of(nodes.get((sub.chunk_id, sub.node_id)), defaults)
                 for sub in submissions
             },
             turning=turning,

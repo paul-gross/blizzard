@@ -30,6 +30,7 @@ from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementReposito
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IHubStepRefusals, IWriteFlows
 from blizzard.hub.domain.execution.apply import IHubStepWake
 from blizzard.hub.domain.execution.auth.shell import ShellAdmission
@@ -149,8 +150,10 @@ def hub_node_router(
     facts: IReadChunkFactsRepository,
     shell: ShellAdmission,
     config: HubConfig,
+    node_defaults: LiveNodeDefaults,
 ) -> HubNodeRouter:
-    """The tenant's hub-node router, following the latest graph as the boot config says."""
+    """The tenant's hub-node router, following the latest graph as the boot config says, its unauthored bounce caps
+    the hub's live node defaults."""
     return HubNodeRouter(
         artifacts=artifacts,
         hub_exec=hub_exec,
@@ -171,6 +174,7 @@ def hub_node_router(
         facts=facts,
         shell=shell,
         follow_latest_default=config.follow_latest,
+        node_defaults=node_defaults,
     )
 
 
@@ -200,6 +204,7 @@ def turn_runner(
     tracer: IPlatformTracer,
     config: HubConfig,
     config_source: HubConfigSource,
+    node_defaults: LiveNodeDefaults,
 ) -> TurnRunner:
     """The tenant's turn runner: each turn is bound to the config the settings graph resolves when it starts, and
     announces its public URL as the boot config names it."""
@@ -229,4 +234,5 @@ def turn_runner(
         work_sources=work_sources,
         tracer=tracer,
         pass_config=config_source.resolved,
+        node_defaults=node_defaults,
     )
