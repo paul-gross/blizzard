@@ -116,6 +116,8 @@ def test_an_explicit_none_is_refused_on_the_slug_and_the_name(field: str) -> Non
         ({"held_for_seconds": -1}, "held_for_seconds"),
         ({"timeout_seconds": 0.0}, "timeout_seconds"),
         ({"timeout_seconds": -2.5}, "timeout_seconds"),
+        ({"timeout_seconds": float("inf")}, "timeout_seconds"),
+        ({"timeout_seconds": float("nan")}, "timeout_seconds"),
     ],
 )
 def test_invalid_fields_name_the_offender(changes: dict[str, object], field: str) -> None:

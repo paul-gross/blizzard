@@ -6,6 +6,7 @@ that key."""
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -339,8 +340,10 @@ def validate_fields(fields: WorkSourceFields) -> None:
         raise ConfigFieldError("locator", f"github locator must be owner/name, got {fields.locator!r}")
     if fields.held_for_seconds is not None and fields.held_for_seconds < 0:
         raise ConfigFieldError("held_for_seconds", f"must be at least 0, got {fields.held_for_seconds}")
-    if fields.timeout_seconds is not None and not fields.timeout_seconds > 0:
-        raise ConfigFieldError("timeout_seconds", f"must be greater than 0, got {fields.timeout_seconds}")
+    if fields.timeout_seconds is not None and not 0 < fields.timeout_seconds < math.inf:
+        raise ConfigFieldError(
+            "timeout_seconds", f"must be a finite number greater than 0, got {fields.timeout_seconds}"
+        )
 
 
 def merge(current: WorkSourceFields, edit: WorkSourceEdit) -> WorkSourceFields:

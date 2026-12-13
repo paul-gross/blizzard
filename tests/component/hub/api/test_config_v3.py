@@ -204,6 +204,11 @@ def test_a_source_s_hold_and_timeout_are_set_and_cleared_over_the_record_api(hub
     assert (patched.json()["held_for_seconds"], patched.json()["timeout_seconds"]) == (0, 4.0)
     refused = hub.client.patch("/api/work-sources/issues", json={"timeout_seconds": 0})
     assert refused.status_code == 422, refused.text
+    for unbounded in ("1e999", "Infinity", "NaN"):
+        body = f'{{"timeout_seconds": {unbounded}}}'
+        headers = {"Content-Type": "application/json"}
+        refused = hub.client.patch("/api/work-sources/issues", content=body, headers=headers)
+        assert refused.status_code == 422, (unbounded, refused.text)
     cleared = hub.client.patch("/api/work-sources/issues", json={"held_for_seconds": None, "timeout_seconds": None})
     assert cleared.status_code == 200, cleared.text
     assert (cleared.json()["held_for_seconds"], cleared.json()["timeout_seconds"]) == (None, None)
