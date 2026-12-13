@@ -15,16 +15,18 @@ blizzard hub forge get github
 
 ## Fields
 
-| Field                       | Meaning                                                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `forge_id`                  | `frg_` followed by a ULID. It never changes, and every repository and work source stores it                       |
-| `slug`                      | The handle you type, named like a [repository's](./repositories.md#naming-a-repository). It may be edited         |
-| `name`                      | The display name, the slug when `create` is not given one                                                         |
-| `kind`                      | What the server is. Only `github` exists. It is set at creation and never changes                                 |
-| `api_base`                  | The server's API origin, such as `https://api.github.com`                                                         |
-| `web_base`                  | The server's web origin, or null. When null the web origin derives from `api_base`; `web_origin` shows the result |
-| `rate_reserve_watching_pct` | Percent of the rate limit held back from watching callers ([account](#rate_reserve_watching_pct))                 |
-| `rate_reserve_sweeping_pct` | Percent of the rate limit held back from sweeping callers ([account](#rate_reserve_sweeping_pct))                 |
+| Field                       | Meaning                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `forge_id`                  | `frg_` followed by a ULID. It never changes, and every repository and work source stores it                                    |
+| `slug`                      | The handle you type, named like a [repository's](./repositories.md#naming-a-repository). It may be edited                      |
+| `name`                      | The display name, the slug when `create` is not given one                                                                      |
+| `kind`                      | What the server is. Only `github` exists. It is set at creation and never changes                                              |
+| `api_base`                  | The server's API origin, such as `https://api.github.com`                                                                      |
+| `web_base`                  | The server's web origin, or null. When null the web origin derives from `api_base`; `web_origin` shows the result              |
+| `rate_reserve_watching_pct` | Percent of the rate limit held back from watching callers ([account](#rate_reserve_watching_pct))                              |
+| `rate_reserve_sweeping_pct` | Percent of the rate limit held back from sweeping callers ([account](#rate_reserve_sweeping_pct))                              |
+| `attempt_timeout_seconds`   | How long one call attempt may take, or null for the default ([`attempt_timeout_seconds`](#attempt_timeout_seconds))            |
+| `retry_delays_seconds`      | The waits before re-attempting an unavailable forge, or null for the default ([`retry_delays_seconds`](#retry_delays_seconds)) |
 
 The kind decides which adapter speaks to the server and which operations a landing may rely on
 ([A missing capability](#a-missing-capability)).
@@ -59,12 +61,16 @@ down. It takes 0 to 100 and must not be below the share in force for
 `create <slug>` stores the forge at revision 1. Every later change moves the revision by one:
 
 - `edit <forge>` changes only the flags given: `--slug`, `--name`, `--api-base`, `--web-base`,
-  `--rate-reserve-watching`, and `--rate-reserve-sweeping`. `--clear-rate-reserve-watching` and
-  `--clear-rate-reserve-sweeping` each return one reserve to its default, and `--clear-web-base` returns the web origin
-  to the derived one. A forge's kind cannot change: `edit` has no flag for it, a `PATCH` body has no field for it, and a
-  configuration document entry whose `kind` differs from the stored forge's is refused `forge_kind_immutable`. An edit
-  that leaves every field as it is writes nothing and keeps the revision. An edit of an address reaches every repository
-  and work source that names the forge on its next use, with no restart.
+  `--rate-reserve-watching`, `--rate-reserve-sweeping`, `--attempt-timeout`, and `--retry-delays`.
+  `--clear-rate-reserve-watching` and `--clear-rate-reserve-sweeping` each return one reserve to its default,
+  `--clear-web-base` returns the web origin to the derived one, and `--clear attempt-timeout` and `--clear retry-delays`
+  return each call-timing field to its default; a field given both a value and its clear is refused. `create` takes
+  `--attempt-timeout` and `--retry-delays` too. `--attempt-timeout` takes seconds; `--retry-delays` takes
+  comma-separated seconds (`1,3`), or `none` for no retry. `get` prints both, `default` for an unset one. A forge's kind
+  cannot change: `edit` has no flag for it, a `PATCH` body has no field for it, and a configuration document entry whose
+  `kind` differs from the stored forge's is refused `forge_kind_immutable`. An edit that leaves every field as it is
+  writes nothing and keeps the revision. An edit of an address reaches every repository and work source that names the
+  forge on its next use, with no restart.
 - `retire <forge>` hides the forge from `list` unless `--include-retired` is given. A forge that an enabled repository
   or enabled work source names is refused `409 forge_in_use`, listing those records. A retired forge keeps its slug and
   API origin, so no other forge takes either.
@@ -80,8 +86,10 @@ recorded in the [change log](./config-changes.md).
 Writes need the `config:edit` permission and reads need `fleet:view`. Over HTTP the verbs are `GET` and `POST`
 `/api/forges`, `GET` and `PATCH` `/api/forges/{forge}`, and `POST /api/forges/{forge}/retire` and `/enable`, where
 `{forge}` is an id or a slug. A create body carries `slug`, `kind` and `api_base`, with optional `name`, `web_base`,
-`rate_reserve_watching_pct` and `rate_reserve_sweeping_pct`; a `PATCH` applies only the fields present. The forge's
-document schema is served at `GET /api/config/schema/forges`.
+`rate_reserve_watching_pct`, `rate_reserve_sweeping_pct`, `attempt_timeout_seconds`, and `retry_delays_seconds` (a JSON
+array, `[]` for no retry); a `PATCH` applies only the fields present, and `null` clears `web_base`, a rate reserve, or a
+call-timing field. A read carries the call-timing fields, `null` when unset. The forge's document schema is served at
+`GET /api/config/schema/forges`.
 
 ## Doors
 

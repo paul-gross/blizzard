@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import click
 from pydantic import TypeAdapter
 
@@ -17,6 +19,59 @@ _FORGES = TypeAdapter(ForgesListView)
 _IF_MATCH = click.option(
     "--if-match", type=int, default=None, help="Refuse the change unless the forge is still at this revision."
 )
+
+#: Each clearable field's ``--clear`` name and its wire key.
+_CLEARABLE = {"attempt-timeout": "attempt_timeout_seconds", "retry-delays": "retry_delays_seconds"}
+
+
+class RetryDelays(click.ParamType[list[float]]):
+    """Retry waits as text: ``none`` for no retry, else comma-separated seconds (``1,3``)."""
+
+    name = "list"
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> list[float]:
+        text = str(value).strip()
+        if text.lower() == "none":
+            return []
+        try:
+            return [float(part) for part in text.split(",")]
+        except ValueError:
+            self.fail(f"{value!r} is not 'none' or comma-separated seconds such as 1,3", param, ctx)
+
+
+_ATTEMPT_TIMEOUT = click.option(
+    "--attempt-timeout",
+    "attempt_timeout",
+    type=float,
+    default=None,
+    help="Seconds one forge call attempt may take (default: the hub's, 30).",
+)
+_RETRY_DELAYS = click.option(
+    "--retry-delays",
+    "retry_delays",
+    type=RetryDelays(),
+    default=None,
+    help=(
+        "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry "
+        "(default: the hub's, 1,3)."
+    ),
+)
+
+
+def _timing(attempt_timeout: float | None, retry_delays: list[float] | None) -> dict[str, Any]:
+    """The call-timing fields given, by wire key."""
+    given = {"attempt_timeout_seconds": attempt_timeout, "retry_delays_seconds": retry_delays}
+    return {k: v for k, v in given.items() if v is not None}
+
+
+def _timing_line(row: ForgeSummary) -> str:
+    """The forge's call timing, ``default`` for a field it leaves to the hub."""
+    timeout = "default" if row.attempt_timeout_seconds is None else f"{row.attempt_timeout_seconds:g}"
+    if row.retry_delays_seconds is None:
+        delays = "default"
+    else:
+        delays = ",".join(f"{d:g}" for d in row.retry_delays_seconds) or "none"
+    return f"attempt_timeout_seconds {timeout}  retry_delays_seconds {delays}"
 
 
 def _state(row: ForgeSummary) -> str:
@@ -41,6 +96,8 @@ def forge_group() -> None:
 @click.option("--kind", required=True, help="The forge kind (github).")
 @click.option("--api-base", required=True, help="The forge's HTTP API origin.")
 @click.option("--web-base", default=None, help="The forge's web origin (default: derived from its API origin).")
+@_ATTEMPT_TIMEOUT
+@_RETRY_DELAYS
 @click.option(
     "--rate-reserve-watching",
     type=int,
@@ -62,6 +119,8 @@ def forge_create(
     web_base: str | None,
     rate_reserve_watching: int | None,
     rate_reserve_sweeping: int | None,
+    attempt_timeout: float | None,
+    retry_delays: list[float] | None,
 ) -> None:
     """Add forge SLUG at revision 1."""
     body = {
@@ -72,6 +131,7 @@ def forge_create(
         "web_base": web_base,
         "rate_reserve_watching_pct": rate_reserve_watching,
         "rate_reserve_sweeping_pct": rate_reserve_sweeping,
+        **_timing(attempt_timeout, retry_delays),
     }
     resp = cli.post("/api/forges", "POST /forges", json_body=body, door=True)
     raw, row = cli.decode(resp, _FORGE, "POST /forges")
@@ -100,6 +160,7 @@ def forge_show(cli: CliContext, forge: str) -> None:
         f"{row.slug}  {row.name}  revision {row.revision}  {_state(row)}",
         f"id {row.forge_id}  kind {row.kind}",
         f"api_base {row.api_base}  web_base {row.web_base}  web_origin {row.web_origin}",
+        _timing_line(row),
         f"created {row.created_at} by {row.created_by}",
         f"offers {', '.join(row.offered) or '-'}",
         *(f"repository {r.label}  {r.key}" for r in row.repositories),
@@ -132,6 +193,15 @@ def forge_show(cli: CliContext, forge: str) -> None:
 )
 @click.option("--clear-rate-reserve-watching", is_flag=True, help="Return the watching reserve to its default.")
 @click.option("--clear-rate-reserve-sweeping", is_flag=True, help="Return the sweeping reserve to its default.")
+@_ATTEMPT_TIMEOUT
+@_RETRY_DELAYS
+@click.option(
+    "--clear",
+    "clear",
+    multiple=True,
+    type=click.Choice(list(_CLEARABLE)),
+    help="Clear a field back to its default; repeatable.",
+)
 @_IF_MATCH
 def forge_edit(
     cli: CliContext,
@@ -145,25 +215,35 @@ def forge_edit(
     rate_reserve_sweeping: int | None,
     clear_rate_reserve_watching: bool,
     clear_rate_reserve_sweeping: bool,
+    attempt_timeout: float | None,
+    retry_delays: list[float] | None,
+    clear: tuple[str, ...],
     if_match: int | None,
 ) -> None:
-    """Change only the stated fields of FORGE; a no-op keeps its revision."""
+    """Change only the stated fields of FORGE; a no-op keeps its revision. Refused when a field is given both a value
+    and its clear."""
     stated = (
         ("web_base", "web-base", web_base, clear_web_base),
         ("rate_reserve_watching_pct", "rate-reserve-watching", rate_reserve_watching, clear_rate_reserve_watching),
         ("rate_reserve_sweeping_pct", "rate-reserve-sweeping", rate_reserve_sweeping, clear_rate_reserve_sweeping),
     )
-    for _, option, value, clear in stated:
-        if value is not None and clear:
+    for _, option, value, cleared in stated:
+        if value is not None and cleared:
             raise click.UsageError(f"choose either --{option} or --clear-{option}")
-    body: dict[str, str | int | None] = {
-        k: v for k, v in {"slug": slug, "name": name, "api_base": api_base}.items() if v is not None
+    body: dict[str, Any] = {
+        **{k: v for k, v in {"slug": slug, "name": name, "api_base": api_base}.items() if v is not None},
+        **_timing(attempt_timeout, retry_delays),
     }
-    for field, _, value, clear in stated:
-        if clear or value is not None:
+    for field, _, value, cleared in stated:
+        if cleared or value is not None:
             body[field] = value
+    for field in clear:
+        key = _CLEARABLE[field]
+        if key in body:
+            raise click.UsageError(f"--{field} and --clear {field} contradict each other")
+        body[key] = None
     if not body:
-        raise click.UsageError("nothing to change — give a field to set")
+        raise click.UsageError("nothing to change — give a field to set or --clear")
     resp = cli.patch(
         f"/api/forges/{forge}",
         "PATCH /forges/{forge}",

@@ -95,7 +95,7 @@ from blizzard.wire.config import (
     ConfigDocumentV3WithHistory,
     CredentialEntry,
     FieldChangeView,
-    ForgeEntry,
+    ForgeEntryWithTiming,
     LandingPolicyNeedsView,
     ProjectDocument,
     RepositoryEntryV3,
@@ -202,7 +202,7 @@ VERSION_RETIRED = "config_version_retired"
 
 #: Each record kind's document entry schema.
 _SCHEMAS: dict[str, type[BaseModel]] = {
-    "forges": ForgeEntry,
+    "forges": ForgeEntryWithTiming,
     "credentials": CredentialEntry,
     "work-sources": WorkSourceEntryV3,
     "repositories": RepositoryEntryV3WithHistory,
@@ -507,8 +507,15 @@ def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
                 slug=f.slug,
                 name=f.name,
                 kind=f.kind,
-                fields=ForgeFields(f.api_base, f.web_base, f.rate_reserve_watching_pct, f.rate_reserve_sweeping_pct),
-                edit=ForgeEdit(**{name: getattr(f, name) for name in f.model_fields_set if name != "kind"}),
+                fields=ForgeFields(
+                    f.api_base,
+                    f.web_base,
+                    f.rate_reserve_watching_pct,
+                    f.rate_reserve_sweeping_pct,
+                    f.attempt_timeout_seconds,
+                    None if f.retry_delays_seconds is None else tuple(f.retry_delays_seconds),
+                ),
+                edit=_forge_edit(f),
             )
             for f in document.forges
         ),
@@ -845,7 +852,7 @@ def export_config_full(
         ],
         cadences=[_cadence_entry(c, slug_of[c.project_id], urgencies) for c in live_cadences],
         forges=[
-            ForgeEntry(
+            ForgeEntryWithTiming(
                 slug=f.slug,
                 name=f.name,
                 kind=f.kind,
@@ -853,6 +860,10 @@ def export_config_full(
                 web_base=f.fields.web_base,
                 rate_reserve_watching_pct=f.fields.rate_reserve_watching_pct,
                 rate_reserve_sweeping_pct=f.fields.rate_reserve_sweeping_pct,
+                attempt_timeout_seconds=f.fields.attempt_timeout_seconds,
+                retry_delays_seconds=(
+                    None if f.fields.retry_delays_seconds is None else list(f.fields.retry_delays_seconds)
+                ),
             )
             for f in records.forge_records.list_all(include_retired=False)
         ],
@@ -906,9 +917,15 @@ def export_config_full(
 def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
 ) -> ConfigDocumentV3Export:
-    """Export the legacy document representation without repository history requirements or no-CI graces."""
+    """Export the legacy document representation, without the settings older clients do not know: repository history
+    requirements and no-CI graces, and forge call timing."""
     full = export_config_full(reads, version)
-    data = full.model_dump(exclude={"repositories": {"__all__": {"history", "no_ci_grace_seconds"}}})
+    data = full.model_dump(
+        exclude={
+            "repositories": {"__all__": {"history", "no_ci_grace_seconds"}},
+            "forges": {"__all__": {"attempt_timeout_seconds", "retry_delays_seconds"}},
+        }
+    )
     return ConfigDocumentV3Export.model_validate(data)
 
 
@@ -964,3 +981,11 @@ def _cadence_entry(cadence: Cadence, project: str, urgencies: Mapping[UrgencyId,
         ],
         project=project,
     )
+
+
+def _forge_edit(entry: ForgeEntryWithTiming) -> ForgeEdit:
+    """A forge entry's stated fields as a sparse edit, its retry waits as the tuple the record holds."""
+    stated = {name: getattr(entry, name) for name in entry.model_fields_set if name != "kind"}
+    if stated.get("retry_delays_seconds") is not None:
+        stated["retry_delays_seconds"] = tuple(stated["retry_delays_seconds"])
+    return ForgeEdit(**stated)

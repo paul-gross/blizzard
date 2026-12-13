@@ -115,6 +115,13 @@ class ForgeEntry(BaseModel):
     rate_reserve_sweeping_pct: int | None = None
 
 
+class ForgeEntryWithTiming(ForgeEntry):
+    """A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default."""
+
+    attempt_timeout_seconds: float | None = None
+    retry_delays_seconds: list[float] | None = None
+
+
 class CredentialEntry(BaseModel):
     """A credential declared by slug: ``forge`` names its forge by id or slug, ``binding`` how it authenticates,
     ``secret`` the secret it reads, and ``settings`` the binding's own fields. An omitted ``name`` stays as stored; a
@@ -274,7 +281,7 @@ class ConfigDocumentV3WithHistory(BaseModel):
     urgencies: list[UrgencyEntry] = []
     urgency_order: list[str] | None = None
     settings: SettingsEntry | None = None
-    forges: list[ForgeEntry] = []
+    forges: list[ForgeEntryWithTiming] = []
     secrets: list[str] = []
     credentials: list[CredentialEntry] = []
     work_sources: list[WorkSourceEntryV3] = []

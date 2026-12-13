@@ -12,7 +12,13 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry, RepositoryEntryV3
+from blizzard.wire.config import (
+    CONFIG_DOCUMENT_INVALID,
+    ConfigDocumentV3,
+    CredentialEntry,
+    ForgeEntry,
+    RepositoryEntryV3,
+)
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -23,6 +29,8 @@ _FORGE = {
     "web_base": None,
     "rate_reserve_watching_pct": None,
     "rate_reserve_sweeping_pct": None,
+    "attempt_timeout_seconds": None,
+    "retry_delays_seconds": None,
 }
 _OTHER = {"slug": "other", "name": "other", "kind": "github", "api_base": "https://api.other.test"}
 _CREDENTIAL = {
@@ -155,6 +163,7 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     assert set(old.json()["repositories"][0]) == set(RepositoryEntryV3.model_fields)
     assert "history" not in old.json()["repositories"][0]
     assert "no_ci_grace_seconds" not in old.json()["repositories"][0]
+    assert set(old.json()["forges"][0]) == set(ForgeEntry.model_fields)
 
     full = hub.client.get("/api/config/export/full", params={"version": 3})
     assert full.status_code == 200, full.text

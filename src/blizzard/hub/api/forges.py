@@ -85,6 +85,14 @@ def _detail_reads(
 DetailReads = Annotated[_DetailReads, Depends(_detail_reads)]
 
 
+def _delays_in(delays: list[float] | None) -> tuple[float, ...] | None:
+    return None if delays is None else tuple(delays)
+
+
+def _delays_out(delays: tuple[float, ...] | None) -> list[float] | None:
+    return None if delays is None else list(delays)
+
+
 def _summary(record: ConfiguredForge, names: Mapping[str, str]) -> ForgeSummary:
     return ForgeSummary(
         forge_id=record.forge_id,
@@ -96,6 +104,8 @@ def _summary(record: ConfiguredForge, names: Mapping[str, str]) -> ForgeSummary:
         web_origin=record.web_origin,
         rate_reserve_watching_pct=record.fields.rate_reserve_watching_pct,
         rate_reserve_sweeping_pct=record.fields.rate_reserve_sweeping_pct,
+        attempt_timeout_seconds=record.fields.attempt_timeout_seconds,
+        retry_delays_seconds=_delays_out(record.fields.retry_delays_seconds),
         revision=record.revision,
         created_at=iso_utc(record.created_at),
         created_by=record.created_by,
@@ -189,6 +199,8 @@ def create_forge(
                 request.web_base,
                 request.rate_reserve_watching_pct,
                 request.rate_reserve_sweeping_pct,
+                request.attempt_timeout_seconds,
+                _delays_in(request.retry_delays_seconds),
             ),
             change_context(identity, door),
         )
@@ -217,7 +229,10 @@ def patch_forge(
     if_match: Annotated[int | None, Header()] = None,
 ) -> ForgeDetail:
     """Edit stated fields, keeping the revision on a no-op. A stale If-Match answers 409."""
-    edit = ForgeEdit(**{field: getattr(request, field) for field in request.model_fields_set})
+    stated = {field: getattr(request, field) for field in request.model_fields_set}
+    if stated.get("retry_delays_seconds") is not None:
+        stated["retry_delays_seconds"] = tuple(stated["retry_delays_seconds"])
+    edit = ForgeEdit(**stated)
     try:
         record = authoring.edit_forge(forge, edit, change_context(identity, door), if_match=if_match)
     except ConfigFieldError as exc:
