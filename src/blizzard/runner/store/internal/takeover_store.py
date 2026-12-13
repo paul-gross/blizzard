@@ -73,8 +73,8 @@ class TakeoverStore:
 
     @contextmanager
     def locked_takeover(self) -> Generator[ITakeoverUnit, None, None]:
-        # The runner's identity row is locked as the first statement: the first write takes SQLite's writer lock, and
-        # Postgres queues every takeover open of this runner on the same row (``bzh:store-exclusive-write``).
+        # The lock is the first statement: as a write it takes SQLite's writer lock, and on Postgres it queues on the
+        # row (``bzh:store-exclusive-write``).
         with self._store.begin() as conn:
             lock_identity_row(conn, self._store)
             yield TakeoverUnit(conn, self._store)

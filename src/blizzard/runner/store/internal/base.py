@@ -209,7 +209,8 @@ UNRESOLVED_ESCALATION = Unsuperseded(
 )
 
 
-# A mint consumes only an earlier mark; tests/unit/runner/store/test_pin.py pins the same-instant case.
+# A mint consumes only an earlier mark, by append order — pinned by
+# tests/unit/runner/store/test_pin.py::test_a_same_instant_mint_consumes_its_requeue_mark.
 UNCONSUMED_REQUEUE = Unsuperseded(
     leases.c.lease_id,
     (leases.c.chunk_id == requeues.c.chunk_id, leases.c.seq > requeues.c.seq),
