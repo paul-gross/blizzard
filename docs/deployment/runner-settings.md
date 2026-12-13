@@ -148,8 +148,369 @@ before restarting configured siblings; its outbox counters stay in the original 
 retirement-aware resolution or a way to restore a retired runner by archive ingest. See
 [runner retirement and reset](./runner-auth.md#adding-and-retiring-a-hosts-runners).
 
-## `transcripts.record_max_bytes`
+## Host timing and tools
+
+### `tick_seconds`
+
+Default: `30.0` seconds between ticks. Shorten the wait to pick up work sooner or lengthen it to poll less often.
+
+### `tools.env_passthrough`
+
+Default: `[]` extra environment variable names. Add names to pass their values to host tools such as workspace
+provisioning and credential renewal.
+
+### `tools.path_prepend`
+
+Default: `[]` directories. Put a directory earlier in this list to prefer its executables over those on the host's
+inherited `PATH`.
+
+## Trace export
+
+### `tracing.sweep_seconds`
+
+Default: `60` seconds between trace sweeps. Shorter intervals export eligible traces sooner but run more sweeps.
+
+### `tracing.settle_seconds`
+
+Default: `300` seconds after a claim ends. Wait longer to include more late spans or shorten the delay for earlier
+export.
+
+### `tracing.batch_limit`
+
+Default: `200` completed claims per sweep. Raise the limit to drain a backlog faster or lower it to bound work per
+sweep.
+
+### `tracing.max_lag_seconds`
+
+Default: `86400` seconds. A sweep skips older backlog to catch up. Raising the limit keeps more history eligible for
+automatic export.
+
+### `tracing.replay_max_window`
+
+Default: `604800` seconds per replay request. Larger windows let the CLI cover the same period in fewer requests.
+
+### `tracing.worker_programs`
+
+Default: `false`. With platform tracing on, enable this to let programs run by workers send their own spans to the
+runner.
+
+### `tracing.harness_telemetry`
+
+Default: `false`. With platform tracing on, enable this to direct Claude Code metrics, logs and traces to the runner for
+signals without an existing destination.
+
+### `tracing.worker_program_services`
+
+Default: `null`. Map instrumentation scope names to service names to distinguish programs in exported traces. Unlisted
+scopes keep their default service names.
+
+## Transcripts and worker output
+
+### `transcripts.ship`
+
+Default: `false`. Enable shipping to send worker transcript content to the hub. With shipping off, the runner still
+sends a content-free final record for each open segment.
+
+### `transcripts.chunk_max_bytes`
+
+Default: `null`; the runner allows 67108864 bytes (64 MiB) per chunk when unset. Raise the budget to ship more
+serialized records across the chunk's sessions or lower it to stop shipping sooner.
+
+### `transcripts.record_max_bytes`
 
 Declared default: unset (`null`); the effective fallback is 8388608 bytes (8 MiB). Raising it permits larger shipped
 records; lowering it shrinks more content before shipping. Keep it at or below the
 [hub cap](./hub-settings.md#transcriptsrecord_max_bytes), so the hub accepts every record the runner sends.
+
+### `worker_stdout.retention_days`
+
+Default: `14` days. Increase retention to keep local worker stdout and stderr longer or reduce it to reclaim disk space
+sooner.
+
+## Runner bindings and work selection
+
+### `runner[].name`
+
+Required. Set the runner's name on the host. Changing the name does not change the runner's immutable ID.
+
+### `runner[].projects[].project`
+
+Required. Name the hub project whose work this binding lets the runner claim. Add bindings to serve more projects.
+
+### `runner[].projects[].workspace`
+
+Required. Name the host workspace in which to run this project's work. Changing the binding directs new work to that
+workspace's environments.
+
+### `runner[].agents`
+
+Default: `null`. Set the number of concurrent agent slots shared across the runner's projects. A bound runner needs a
+count; raising it allows more workers to run together when environments are available.
+
+### `runner[].queue.strict`
+
+Default: `false`. Enable strict order to wait at a blocked queue head instead of passing it over for later work.
+
+### `runner[].gates`
+
+Default: `[]` node names. Add an agent node to require human judgment of its outcome. Removing the name restores
+automatic judgment.
+
+### `runner[].subscription`
+
+Default: `null`. Supply a host subscription's slug to use its samples and shared usage limits. Pace and utilization
+checks require a sampled subscription.
+
+### `runner[].runner_prompt`
+
+Default: `""`. Supply inline text to replace the built-in worker preamble when no runner prompt file is set.
+
+### `runner[].runner_prompt_file`
+
+Default: `""`. Set a path to read the preamble from a file instead of inline text. Relative paths start at the runner
+root. A missing configured file fails the load.
+
+### `runner[].transcripts_root`
+
+Default: `""`. Set a directory to look for Claude Code transcripts there instead of under the worker's Claude config
+home. OpenCode ignores this path.
+
+### `runner[].context.warn_tokens`
+
+Default: `null`. Set a context size in tokens to warn once per claim. A lower threshold warns earlier; leaving it unset
+disables sampling for warnings.
+
+### `runner[].context.sample_interval_seconds`
+
+Default: `60` seconds. When context warnings are enabled, shorter intervals check the transcript more often and can
+detect a crossing sooner.
+
+## Spending limits and throttles
+
+### `runner[].cost.chunk_cap_usd`
+
+Default: `null`. Set a cap in US dollars per chunk. A lower cap brings the chunk to human review sooner, at the next
+step boundary without interrupting a running worker.
+
+### `runner[].cost.runner_ceiling_usd`
+
+Default: `null`. Set a ceiling in US dollars for the runner's rolling spend. A lower ceiling pauses the runner sooner.
+Resuming requires an operator even after spend falls.
+
+### `runner[].cost.window_hours`
+
+Default: `24.0` hours. A longer window counts more past spending toward the runner ceiling. This has no effect without a
+ceiling.
+
+### `runner[].throttle.budget.usd`
+
+Default: `null`. Set a budget in US dollars to hold new agent starts while rolling spend meets or exceeds it. Raising
+the budget lets more work start before the hold.
+
+### `runner[].throttle.budget.window_hours`
+
+Default: `24.0` hours. A shorter window lets old spending drop out of the throttle budget sooner.
+
+### `runner[].throttle.on_decline`
+
+Default: `"hold"`. Use `"release"` to return declined work to the queue rather than wait in its environment. See
+[throttles](./spend.md#throttles) for exceptions.
+
+### `runner[].throttle.on_usage_limit`
+
+Default: `"hold"`. With `"release"`, the runner offers to release the claim while the usage limit still blocks
+continuation, unless the chunk is paused by an operator or waiting for an answer. Acceptance requeues the chunk to
+restart the step. If the hub refuses or is unreachable, the runner keeps the claim.
+
+### `runner[].throttle.pace.window`
+
+Default: `null`. Name a sampled window such as `"5h"` to pace against its elapsed share instead of the longest window
+when pacing is enabled.
+
+### `runner[].throttle.pace.lead_pct`
+
+Default: `5.0` percentage points. A higher lead lets usage run further ahead of elapsed time. A negative lead keeps
+usage behind it.
+
+### `runner[].throttle.pace.taper[].from_pct`
+
+Default: `null`. Each taper step requires a spent percentage and a lead. Lower percentages apply the new lead earlier.
+Each `from_pct` must exceed the previous step's threshold.
+
+### `runner[].throttle.pace.taper[].lead_pct`
+
+Default: `null`. Required alongside `from_pct` in each taper step. Set the lead in percentage points from that threshold
+onward. A smaller lead slows starts as the allowance runs down.
+
+### `runner[].throttle.utilization.below_pct`
+
+Default: `null`. Set a percentage that every selected window's usage must stay below for new starts. A higher threshold
+allows more usage before a hold.
+
+### `runner[].throttle.utilization.windows`
+
+Default: `null`. List window labels to check only those windows instead of every reported window. An unreported label
+blocks starts; a window reported as unlimited passes the check.
+
+### `runner[].throttle.schedule.days`
+
+Default: `null`. List weekdays (`mon` through `sun`) to restrict the days on which allowed spans start. Omitting the
+list allows every day.
+
+### `runner[].throttle.schedule.hours`
+
+Default: `null`. List spans in host local time to restrict starts within allowed days. Without spans the whole day
+qualifies. An overnight span such as `19:00-08:00` belongs to its starting day.
+
+## Harnesses and worker environments
+
+### `runner[].claude_code.binary`
+
+Default: `"claude"`. Names the Claude Code executable. A missing or non-executable binary makes the harness unavailable.
+
+### `runner[].claude_code.enabled`
+
+Default: `true`. Set to `false` to exclude Claude Code from new work and the capabilities advertised to the hub.
+
+### `runner[].effort.aliases`
+
+Default: `null`. Maps effort aliases to Claude Code effort levels. The standard `low`, `medium`, `high`, and `max`
+levels need no mapping.
+
+### `runner[].harness.autonomy`
+
+Default: `null`. Resolves to `dangerous` unless a legacy permission override applies. Choose `normal`, `auto`, or
+`dangerous` to control [tool permissions](./worker-spawn.md#harness-autonomy) on unattended invocations.
+
+### `runner[].harness.config_dir`
+
+Default: `null`. Set an absolute directory to load an operator-owned harness configuration bundle. `~` expands to the
+operator's home.
+
+### `runner[].models.aliases`
+
+Default: `null`. Adds or overrides Claude Code model mappings. The built-in tiers map `frontier` to `fable`, `advanced`
+to `opus`, and `basic` to `sonnet`.
+
+### `runner[].models.supported`
+
+Default: `null`. Accepts native Claude Code names matching `fable`, `opus`, `sonnet`, `haiku`, or `claude-*`. A supplied
+list replaces those patterns; `[]` accepts no native names. Alias targets bypass this check.
+
+### `runner[].opencode.auth_path`
+
+Default: `null`. Overrides the credential file checked for OpenCode 1 health. The runner otherwise looks for
+`opencode/auth.json` under the worker's `XDG_DATA_HOME` or `~/.local/share`. OpenCode 2 ignores this setting.
+
+### `runner[].opencode.binary`
+
+Default: `"opencode"`. Names the executable whose version selects the OpenCode 1 or 2 binding. A missing,
+non-executable, or incompatible binary makes the harness unavailable.
+
+### `runner[].opencode.effort.aliases`
+
+Default: `null`. Maps effort names to OpenCode model variants. Without an alias, `low`, `medium`, `high`, and `max` pass
+through as variant names. The runner ignores other effort names unless you map them.
+
+### `runner[].opencode.enabled`
+
+Default: `true`. Set to `false` to exclude OpenCode from new work and the capabilities advertised to the hub.
+
+### `runner[].opencode.models.aliases`
+
+Default: `null`. Maps model tiers to OpenCode `provider/model` names. OpenCode has no built-in mappings; unmapped tiers
+are unavailable.
+
+### `runner[].opencode.models.supported`
+
+Default: `null`. Accepts native OpenCode names matching `*/*`. A supplied list replaces that pattern; every entry must
+contain `/`. An empty list accepts no native names.
+
+### `runner[].opencode.worker_config_path`
+
+Default: `null`. Uses `opencode-worker-config.json` in the runner root for OpenCode 1 worker permissions and the
+heartbeat plugin. Set a path to select another file. OpenCode 2 ignores this setting.
+
+### `runner[].worker.env_passthrough`
+
+Default: `[]`. Adds named daemon environment variables to the base allowlist for workers, judges, resumed sessions,
+runner tools, and checks. Named shell checks apply additional credential and identity filters.
+
+### `runner[].worker.path_prepend`
+
+Default: `[]`. Prepends existing absolute directories to child processes' `PATH` in listed order. `~` expands at config
+load; missing directories produce a startup warning and are skipped.
+
+### `runner[].worker.shell`
+
+Default: `"/bin/bash"`. Sets the shell for Claude Code and OpenCode 1 worker Bash tools. Supply an absolute executable
+path; `~` is accepted. A missing or non-executable shell prevents host startup.
+
+## Workspaces
+
+### `workspace[].base_branch`
+
+Default: `"main"`. Winter checks out this branch when resetting an environment. The basic provider uses it for
+repositories without a target-specific base branch.
+
+### `workspace[].envs`
+
+Default: `["e1"]`. Lists the named environments Winter can allocate to work in this workspace.
+
+### `workspace[].max_environments`
+
+Default: `10` environments. Caps the number of environments the basic provider can allocate in this workspace. Must be a
+positive integer.
+
+### `workspace[].prompt`
+
+Default: `""`. Supplies inline instructions for sessions in this workspace. Leave all three prompt settings empty to add
+no workspace instructions.
+
+### `workspace[].prompt_file`
+
+Default: `""`. Reads workspace instructions from a file instead of `prompt`. Relative paths start at the host root. A
+missing file causes a configuration error.
+
+### `workspace[].prompt_package`
+
+Default: `""`. Selects a bundled workspace prompt by name. An unknown name or combining this setting with `prompt` or
+`prompt_file` causes a configuration error.
+
+### `workspace[].provider`
+
+Default: `"winter"`. Selects how the runner prepares environments. `winter` uses a named pool managed by Winter; `basic`
+creates Git worktrees from the declared repositories.
+
+### `workspace[].repo[].name`
+
+Required. Names the local directory where the basic provider clones this repository and helps match it to a work target.
+
+### `workspace[].repo[].url`
+
+Required. Sets the Git URL the basic provider clones and checks against the existing clone’s `origin`.
+
+### `workspace[].root`
+
+Default: `""`. Sets the workspace directory. When empty, Winter runs from the host root and the basic provider uses the
+`workspace` directory under the host root.
+
+## Subscriptions
+
+### `subscription[].credentials_path`
+
+Default: `null`. Overrides the provider’s default credentials file for usage sampling and credential renewal.
+
+### `subscription[].name`
+
+Required. Sets the display name operators see for this subscription. Runners reference the subscription by slug.
+
+### `subscription[].sample_interval_seconds`
+
+Default: `300` seconds between usage samples. Shorter intervals refresh the runner's view of usage sooner but make more
+requests to the provider.
+
+### `subscription[].usage_api_base`
+
+Default: `null`. Overrides the HTTP(S) base URL for usage requests. By default, Anthropic uses
+`https://api.anthropic.com` and OpenAI uses `https://chatgpt.com/backend-api`.
