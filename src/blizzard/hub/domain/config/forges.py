@@ -380,11 +380,15 @@ class ForgeFields:
     @property
     def rate_reserve(self) -> RateReserve:
         """The reserve in force: each field, or its default when unset."""
-        watching, sweeping = self.rate_reserve_watching_pct, self.rate_reserve_sweeping_pct
-        return RateReserve(
-            watching_pct=DEFAULT_RATE_RESERVE.watching_pct if watching is None else watching,
-            sweeping_pct=DEFAULT_RATE_RESERVE.sweeping_pct if sweeping is None else sweeping,
-        )
+        return reserve_in_force(self.rate_reserve_watching_pct, self.rate_reserve_sweeping_pct)
+
+
+def reserve_in_force(watching_pct: int | None, sweeping_pct: int | None) -> RateReserve:
+    """The reserve a forge stating ``watching_pct`` and ``sweeping_pct`` holds back; an unset one is the default."""
+    return RateReserve(
+        watching_pct=DEFAULT_RATE_RESERVE.watching_pct if watching_pct is None else watching_pct,
+        sweeping_pct=DEFAULT_RATE_RESERVE.sweeping_pct if sweeping_pct is None else sweeping_pct,
+    )
 
 
 @domain_model
