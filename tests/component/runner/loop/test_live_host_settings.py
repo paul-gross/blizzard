@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -19,6 +19,7 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.runner.app import build_hosted_app
+from blizzard.runner.auth.session import SessionLength
 from blizzard.runner.cli.runtime import tick_interval
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_keys import HOST_REGISTRY
@@ -154,6 +155,17 @@ def test_a_transcripts_or_worker_stdout_write_reaches_the_next_runner_tick(
     finally:
         hosted.close()
         opened.close()
+
+
+def test_a_session_seconds_write_reaches_the_next_sign_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = _host(tmp_path, monkeypatch, "[auth]\nsession_seconds = 600")
+    try:
+        length = host.infrastructure.resolver.get(SessionLength)
+        assert length.current() == timedelta(seconds=600)
+        _write(host, auth__session_seconds=1200)
+        assert length.current() == timedelta(seconds=1200)
+    finally:
+        host.close()
 
 
 class _SweepSpy:

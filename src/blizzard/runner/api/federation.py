@@ -31,10 +31,10 @@ from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.auth.roles import LocalRole, RolePolicy
 from blizzard.runner.auth.session import (
     CALLBACK_PATH,
-    SESSION_TTL,
     CookieNames,
     RunnerSession,
     SessionCookie,
+    SessionLength,
     is_superuser,
     resolve_human_session,
 )
@@ -361,6 +361,7 @@ class _TokenChecks:
     secret: SessionSecret
     clock: IClock
     trusted_proxies: TrustedProxies
+    session_length: SessionLength
 
 
 @inject_sync
@@ -371,8 +372,9 @@ def _token_checks(
     secret: FromDishka[SessionSecret],
     clock: FromDishka[IClock],
     trusted_proxies: FromDishka[TrustedProxies],
+    session_length: FromDishka[SessionLength],
 ) -> _TokenChecks:
-    return _TokenChecks(jwks, jti_cache, federation, secret, clock, trusted_proxies)
+    return _TokenChecks(jwks, jti_cache, federation, secret, clock, trusted_proxies, session_length)
 
 
 @router.post("/callback")
@@ -399,7 +401,8 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
 
     role = LocalRole(settings.role_policy, username=identity.username, hub_role=identity.role).role
     now = clock.now()
-    session = RunnerSession(username=identity.username, role=role, issued_at=now, expires_at=now + SESSION_TTL)
+    length = checks.session_length.current()
+    session = RunnerSession(username=identity.username, role=role, issued_at=now, expires_at=now + length)
     cookie_value = SessionCookie(checks.secret.value).mint(session)
 
     response = RedirectResponse(bounce.return_to, status_code=303)
@@ -410,7 +413,7 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
         httponly=True,
         samesite="lax",
         secure=bounce.origin.secure,
-        max_age=int(SESSION_TTL.total_seconds()),
+        max_age=int(length.total_seconds()),
     )
     return response
 

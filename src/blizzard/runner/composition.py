@@ -70,6 +70,7 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
+from blizzard.runner.auth.session import SessionLength
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
@@ -447,6 +448,7 @@ def build_host_process(
                 records.run(effective, in_force.taken)
         # Host entries read on use: each worker export is admitted under the host record's current revision.
         resolver.get(ReceiverTracingInForce).hold(reader.live(_receiver_tracing))
+        resolver.get(SessionLength).hold(reader.live(lambda config: config.auth.session_seconds))
         resolver.get(HostRunnerRoster).halted = tuple(halted)
         return graph
     except BaseException as failure:
@@ -1227,6 +1229,12 @@ def app_trusted_proxies(config: RunnerConfig) -> TrustedProxies:
 def app_hub_origin(config: RunnerConfig) -> HubOrigin:
     """The one cross-origin caller ``GET /api/health`` admits."""
     return HubOrigin.of(config.hub_url)
+
+
+def app_session_length(config: RunnerConfig) -> SessionLength:
+    """The sign-in length the app boots with; a host holds its live ``auth.session_seconds`` over it."""
+    seconds = config.auth_session_seconds
+    return SessionLength(lambda: seconds)
 
 
 def app_session_secret(config: RunnerConfig) -> SessionSecret:

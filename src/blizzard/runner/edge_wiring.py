@@ -29,6 +29,7 @@ from blizzard.runner.composition import (
     app_hub_auth_mode,
     app_hub_origin,
     app_jwks_cache,
+    app_session_length,
     app_session_secret,
     app_trusted_proxies,
     borrowed_runner_registry,
@@ -140,13 +141,14 @@ def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered
 
 def register_app_edges(registry: Registry) -> None:
     """The app-level services every graph an app serves from derives from its config, clock, hub client and sign-in
-    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret, federation settings and
-    controlled clock."""
+    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret and length, federation settings
+    and controlled clock."""
     registry.factory(app_hub_auth_mode, lifetime=Lifetime.PROCESS)
     registry.factory(app_jwks_cache, lifetime=Lifetime.PROCESS)
     registry.factory(app_trusted_proxies, lifetime=Lifetime.PROCESS)
     registry.factory(app_hub_origin, lifetime=Lifetime.PROCESS)
     registry.factory(app_session_secret, lifetime=Lifetime.PROCESS)
+    registry.factory(app_session_length, lifetime=Lifetime.PROCESS)
     registry.factory(federation_settings, lifetime=Lifetime.PROCESS)
     registry.factory(app_controlled_clock, lifetime=Lifetime.PROCESS)
 

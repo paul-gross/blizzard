@@ -126,6 +126,7 @@ def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
         "transcripts.record_max_bytes": Lifetime.PASS,
         "transcripts.chunk_max_bytes": Lifetime.PASS,
         "worker_stdout.retention_days": Lifetime.PASS,
+        "auth.session_seconds": Lifetime.PASS,
         "tools.path_prepend": Lifetime.SESSION,
         "tools.env_passthrough": Lifetime.SESSION,
     }

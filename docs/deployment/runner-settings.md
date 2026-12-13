@@ -11,14 +11,14 @@ file-owned and require a restart. Runner identity is immutable.
 
 ## The host's settings
 
-The host's record holds its top-level live keys: `tick_seconds`, `hub_timeout_seconds`, `shutdown_drain_seconds`,
-`transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`, `worker_stdout.retention_days`,
-`tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`, `tracing.max_lag_seconds`,
-`tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`, `tracing.harness_telemetry`,
-`tools.path_prepend` and `tools.env_passthrough`. A table value such as `tracing.worker_program_services` is one whole
-entry. Each key's lifetime is in the settings view: a `pass` key reaches the next runner tick, host pass or trace sweep,
-and a `session` key — the `tools.*` keys and the three worker tracing keys — reaches the next worker spawn, tool child
-or worker export, never one already running.
+The host's record holds its top-level live keys: `tick_seconds`, `auth.session_seconds`, `hub_timeout_seconds`,
+`shutdown_drain_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`,
+`worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`,
+`tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`,
+`tracing.harness_telemetry`, `tools.path_prepend` and `tools.env_passthrough`. A table value such as
+`tracing.worker_program_services` is one whole entry. Each key's lifetime is in the settings view: a `pass` key reaches
+the next runner tick, host pass, trace sweep or sign-in, and a `session` key — the `tools.*` keys and the three worker
+tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
 
 The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
 `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
@@ -179,6 +179,12 @@ provisioning and credential renewal.
 
 Default: `[]` directories. Put a directory earlier in this list to prefer its executables over those on the host's
 inherited `PATH`.
+
+### `auth.session_seconds`
+
+Default: `28800` seconds (8 hours). Sets how long a sign-in to the runner's pages lasts: both the session's expiry and
+its cookie's lifetime. Shorten it to make people sign in again sooner or lengthen it to bounce through the hub less
+often. A change applies to the next sign-in; a session already minted keeps its expiry.
 
 ## Trace export
 
