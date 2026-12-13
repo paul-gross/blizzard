@@ -4,6 +4,7 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { type RequestClientStub, stubError, stubHubClient, workSourceSummary } from 'fleet/testing';
 
 import { workSource } from './work-source.builders';
+import { EMPTY_WORK_SOURCE_DRAFT, HELD_FOR_MESSAGE } from './work-source.domain';
 import { injectWorkSourceService } from './work-source.service';
 import { toEditBaseline } from './work-source.translate';
 
@@ -23,7 +24,7 @@ describe('injectWorkSourceService', () => {
 
   afterEach(() => stub.restore());
 
-  const DRAFT = { slug: 'winter', name: '', provider: 'github', locator: 'a/b', forge: 'frg_github', credential: '', annotate: false };
+  const DRAFT = { ...EMPTY_WORK_SOURCE_DRAFT, slug: 'winter', provider: 'github', locator: 'a/b', forge: 'frg_github' };
 
   it('creates from a draft', async () => {
     const service = configure({ 'POST /api/work-sources': () => workSourceSummary({ slug: 'winter' }) });
@@ -49,6 +50,25 @@ describe('injectWorkSourceService', () => {
       'POST /api/work-sources': () => stubError(422, { detail: [{ loc: ['body', 'forge'], msg: 'forge is required', type: 'x' }] }),
     });
     expect(await service.create(DRAFT)).toEqual({ ok: false, fields: { forge: 'forge is required' }, form: null });
+  });
+
+  it('answers a hold out of bounds on its field and sends nothing', async () => {
+    const service = configure({ 'POST /api/work-sources': () => workSourceSummary({ slug: 'winter' }) });
+    expect(await service.create({ ...DRAFT, heldForDefault: false, heldForSeconds: 'x' })).toEqual({
+      ok: false,
+      fields: { heldForSeconds: HELD_FOR_MESSAGE },
+      form: null,
+    });
+    expect(stub.forRoute('/api/work-sources', 'POST')).toHaveLength(0);
+  });
+
+  it('edits the hold and timeout, and clears them back to the default', async () => {
+    const service = configure({ 'PATCH /api/work-sources/{source}': () => workSourceSummary({ revision: 4 }) });
+    const baseline = toEditBaseline(workSource({ id: 'wsrc_j', revision: 3, heldForSeconds: 60 }))!;
+    expect(await service.edit(baseline, { ...baseline.draft, heldForDefault: true, timeoutDefault: false, timeoutSeconds: '2.5' })).toEqual({
+      ok: true,
+    });
+    expect(stub.forRoute('/api/work-sources/wsrc_j', 'PATCH')[0].body).toEqual({ held_for_seconds: null, timeout_seconds: 2.5 });
   });
 
   it('edits against the baseline revision, sending only what changed', async () => {

@@ -143,6 +143,8 @@ names overlap.
 | `no_ci_grace_seconds`                           | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#no_ci_grace_seconds)                          |
 | `rate_reserve_watching_pct`                     | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_watching_pct)                          |
 | `rate_reserve_sweeping_pct`                     | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_sweeping_pct)                          |
+| `held_for_seconds`                              | `WorkSourceFields` | `null`                             | work source  | [Account](./work-sources.md#held_for_seconds)                             |
+| `timeout_seconds`                               | `WorkSourceFields` | `null`                             | work source  | [Account](./work-sources.md#timeout_seconds)                              |
 
 ## Pairs
 

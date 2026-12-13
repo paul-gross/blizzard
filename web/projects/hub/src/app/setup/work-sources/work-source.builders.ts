@@ -18,6 +18,8 @@ export function workSource(overrides: Partial<WorkSource> = {}): WorkSource {
     credentialId: null,
     credentialSlug: null,
     annotate: false,
+    heldForSeconds: null,
+    timeoutSeconds: null,
     edit: true,
     builtIn: false,
     retired: false,

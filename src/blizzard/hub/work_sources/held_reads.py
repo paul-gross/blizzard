@@ -1,7 +1,8 @@
-"""Holds each forge-backed work item a tenant reads for :data:`HELD_FOR`, in memory only.
+"""Holds each forge-backed work item a tenant reads for its source's hold, in memory only.
 
-:meth:`HeldReads.binding` wraps a source's built adapter: its reads answer from the hold first, and its writes drop
-the pointer's held entries. Only successful reads are held. The built-in ``hub`` source is never wrapped."""
+:meth:`HeldReads.binding` wraps a source's built adapter with the source's hold: its reads answer from the hold first,
+and its writes drop the pointer's held entries. Only successful reads are held; a hold of zero holds nothing. The
+built-in ``hub`` source is never wrapped."""
 
 from __future__ import annotations
 
@@ -22,9 +23,6 @@ from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator, IWorkCl
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
 from blizzard.hub.work_sources.source import IWorkSource, IWorkSourceBatchReader, WorkItem, WorkSourceError
 
-#: How long a successful read answers for its pointer.
-HELD_FOR = timedelta(minutes=5)
-
 
 class IHoldableWorkSource(IWorkSource, IWorkSourceBatchReader, IWorkAnnotator, IWorkCloser, Protocol):
     """A configured source's adapter: every capability the registry hands its binding out as. The batch read is
@@ -39,6 +37,17 @@ def _read_at(item: WorkItem) -> datetime:
     """A held item's stamp; every entry carries one."""
     assert item.fetched_at is not None
     return item.fetched_at
+
+
+@dataclass(frozen=True)
+class _Held:
+    """One held item, with how long its source holds it."""
+
+    item: WorkItem
+    held_for: timedelta
+
+    def expired(self, now: datetime) -> bool:
+        return _read_at(self.item) <= now - self.held_for
 
 
 @collaborator
@@ -65,15 +74,17 @@ class HeldReads:
     def __init__(self, clock: IClock) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        self._entries: dict[tuple[WorkRef, bool], WorkItem] = {}
+        self._entries: dict[tuple[WorkRef, bool], _Held] = {}
         self._generations: dict[str, int] = {}
+        self._holds: dict[str, timedelta] = {}
         self._in_flight: set[_Read] = set()
 
-    def binding(self, adapter: IHoldableWorkSource, source_id: str) -> HeldWorkSource:
-        """``adapter``, the source's newest, read through the hold."""
+    def binding(self, adapter: IHoldableWorkSource, source_id: str, held_for: timedelta) -> HeldWorkSource:
+        """``adapter``, the source's newest, read through the hold, each read it holds answering for ``held_for``."""
         with self._lock:
             generation = self._generations.get(source_id, 0) + 1
             self._generations[source_id] = generation
+            self._holds[source_id] = held_for
             for key in [key for key in self._entries if key[0].source == source_id]:
                 del self._entries[key]
         return HeldWorkSource(adapter, self, source_id, generation)
@@ -90,7 +101,7 @@ class HeldReads:
             found: dict[WorkRef, WorkItem] = {}
             for pointer in pointers:
                 flags = (True,) if include_comments else (True, False)
-                entries = [entry for flag in flags if (entry := self._entries.get((pointer, flag))) is not None]
+                entries = [entry.item for flag in flags if (entry := self._entries.get((pointer, flag))) is not None]
                 if entries:
                     item = max(entries, key=_read_at)
                     found[pointer] = item if include_comments else replace(item, comments=[])
@@ -113,10 +124,11 @@ class HeldReads:
                     pointer: replace(outcome, fetched_at=now) if isinstance(outcome, WorkItem) else outcome
                     for pointer, outcome in outcomes.items()
                 }
-                if generation == self._generations[source_id]:
+                held_for = self._holds[source_id]
+                if generation == self._generations[source_id] and held_for > timedelta(0):
                     for pointer, outcome in stamped.items():
                         if isinstance(outcome, WorkItem) and read.may_hold(pointer):
-                            self._entries[(pointer, include_comments)] = outcome
+                            self._entries[(pointer, include_comments)] = _Held(outcome, held_for)
                 return stamped
 
         with self._lock:
@@ -137,9 +149,9 @@ class HeldReads:
                 read.note_write(pointer)
 
     def _expire(self) -> None:
-        """Remove every entry past :data:`HELD_FOR`; the caller holds the lock."""
-        cutoff = self._clock.now() - HELD_FOR
-        for key in [key for key, item in self._entries.items() if _read_at(item) <= cutoff]:
+        """Remove every entry past its own source's hold; the caller holds the lock."""
+        now = self._clock.now()
+        for key in [key for key, entry in self._entries.items() if entry.expired(now)]:
             del self._entries[key]
 
 

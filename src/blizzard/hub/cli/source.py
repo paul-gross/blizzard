@@ -23,6 +23,30 @@ _IF_MATCH = click.option(
     default=None,
     help="Refuse the change unless the source is still at this revision.",
 )
+#: Each field ``--clear`` names, by the request field it clears.
+_CLEARS = {"held-for": "held_for_seconds", "timeout": "timeout_seconds"}
+_HOLD = click.option(
+    "--held-for",
+    "held_for",
+    type=click.IntRange(min=0),
+    default=None,
+    metavar="SECONDS",
+    help="How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+)
+_TIMEOUT = click.option(
+    "--timeout",
+    "timeout",
+    type=float,
+    default=None,
+    metavar="SECONDS",
+    help="How long one request to the source may take, in seconds.",
+)
+
+
+def _reads(held_for: int | None, timeout: float | None) -> dict[str, Any]:
+    """The hold and timeout fields given, by request field."""
+    given = (("held_for_seconds", held_for), ("timeout_seconds", timeout))
+    return {k: v for k, v in given if v is not None}
 
 
 def _state(row: WorkSourceSummary) -> str:
@@ -58,6 +82,8 @@ def source_group() -> None:
 @click.option(
     "--annotate/--no-annotate", "annotate", default=False, help="Whether the hub annotates items on the forge."
 )
+@_HOLD
+@_TIMEOUT
 def source_create(
     cli: CliContext,
     slug: str,
@@ -67,6 +93,8 @@ def source_create(
     credential: str | None,
     forge: str | None,
     annotate: bool,
+    held_for: int | None,
+    timeout: float | None,
 ) -> None:
     """Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the
     credential --credential names.
@@ -77,6 +105,7 @@ def source_create(
     use of the source."""
     body: dict[str, Any] = {"slug": slug, "provider": provider, "locator": locator, "annotate": annotate}
     body.update({k: v for k, v in (("name", name), ("forge", forge), ("credential", credential)) if v is not None})
+    body.update(_reads(held_for, timeout))
     resp = cli.post("/api/work-sources", "POST /work-sources", json_body=body, door=True)
     raw, out = cli.decode(resp, _SOURCE, "POST /work-sources")
     cli.show_lines(raw, f"work source {out.slug} created at revision 1 — id {out.work_source_id}")
@@ -114,7 +143,7 @@ def source_show(cli: CliContext, source: str) -> None:
         f"id {body.work_source_id}",
         f"provider {body.provider}  locator {body.locator}",
         f"forge {body.forge_slug}  credential {body.credential_slug or '-'}",
-        f"annotate {str(body.annotate).lower()}",
+        f"annotate {str(body.annotate).lower()}{_read_terms(body)}",
         f"created {body.created_at} by {body.created_by}",
     )
 
@@ -128,6 +157,15 @@ def source_show(cli: CliContext, source: str) -> None:
 @click.option("--credential", "credential", default=None, help="The credential to act with, by id or slug.")
 @click.option("--forge", "forge", default=None, help="The forge to move the source to, by id or slug.")
 @click.option("--annotate/--no-annotate", "annotate", default=None, help="Turn forge annotation on or off.")
+@_HOLD
+@_TIMEOUT
+@click.option(
+    "--clear",
+    "clear",
+    multiple=True,
+    type=click.Choice(list(_CLEARS)),
+    help="Clear a field; repeatable. Clearing held-for or timeout sets it back to its default.",
+)
 @_IF_MATCH
 def source_edit(
     cli: CliContext,
@@ -139,6 +177,9 @@ def source_edit(
     credential: str | None,
     forge: str | None,
     annotate: bool | None,
+    held_for: int | None,
+    timeout: float | None,
+    clear: tuple[str, ...],
     if_match: int | None,
 ) -> None:
     """Change only the fields given on SOURCE; every other field keeps its value.
@@ -157,6 +198,12 @@ def source_edit(
     body: dict[str, Any] = {k: v for k, v in given.items() if v is not None}
     if annotate is not None:
         body["annotate"] = annotate
+    body.update(_reads(held_for, timeout))
+    for field in clear:
+        key = _CLEARS[field]
+        if key in body:
+            raise click.UsageError(f"--{field} and --clear {field} contradict each other")
+        body[key] = None
     if not body:
         raise click.UsageError("nothing to change — give a field to set")
     resp = cli.patch(
@@ -184,6 +231,13 @@ def source_retire(cli: CliContext, source: str, if_match: int | None) -> None:
 def source_enable(cli: CliContext, source: str, if_match: int | None) -> None:
     """Re-enable a retired SOURCE. Refused while its credential's secret is retired."""
     _set_lifecycle(cli, source, "enable", if_match)
+
+
+def _read_terms(body: WorkSourceSummary) -> str:
+    """The hold and timeout the source sets, each left out when unset."""
+    held = "" if body.held_for_seconds is None else f"  held for {body.held_for_seconds}s"
+    timeout = "" if body.timeout_seconds is None else f"  timeout {body.timeout_seconds:g}s"
+    return held + timeout
 
 
 def _set_lifecycle(cli: CliContext, source: str, verb: str, if_match: int | None) -> None:

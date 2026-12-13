@@ -14425,6 +14425,30 @@
               "type": "boolean"
             },
             {
+              "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+              "hidden": false,
+              "kind": "option",
+              "name": "held_for",
+              "opts": [
+                "--held-for"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer range"
+            },
+            {
+              "help": "How long one request to the source may take, in seconds.",
+              "hidden": false,
+              "kind": "option",
+              "name": "timeout",
+              "opts": [
+                "--timeout"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "float"
+            },
+            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -14563,6 +14587,42 @@
                 "--no-annotate"
               ],
               "type": "boolean"
+            },
+            {
+              "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+              "hidden": false,
+              "kind": "option",
+              "name": "held_for",
+              "opts": [
+                "--held-for"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer range"
+            },
+            {
+              "help": "How long one request to the source may take, in seconds.",
+              "hidden": false,
+              "kind": "option",
+              "name": "timeout",
+              "opts": [
+                "--timeout"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "float"
+            },
+            {
+              "help": "Clear a field; repeatable. Clearing held-for or timeout sets it back to its default.",
+              "hidden": false,
+              "kind": "option",
+              "name": "clear",
+              "opts": [
+                "--clear"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "choice"
             },
             {
               "help": "Refuse the change unless the source is still at this revision.",

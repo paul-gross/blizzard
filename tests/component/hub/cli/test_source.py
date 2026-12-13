@@ -118,11 +118,53 @@ def test_edit_sets_and_refuses_a_stale_if_match_and_a_secret(client: TestClient)
     assert stale.exit_code != 0
     assert "revision 3" in stale.output
     assert _source(["edit", "demo"]).exit_code != 0
-    for old in (["--secret", "gh-demo"], ["--clear", "secret"]):
+    for old, refusal in (
+        (["--secret", "gh-demo"], "No such option"),
+        (["--clear", "secret"], "'secret' is not one of"),
+    ):
         refused = _source(["edit", "demo", *old])
         assert refused.exit_code == 2
-        assert "No such option" in refused.output
+        assert refusal in refused.output
     assert _source(["edit", "hub", "--annotate"]).exit_code != 0
+
+
+def test_the_hold_and_timeout_are_set_on_create_and_edit_shown_by_get_and_cleared(client: TestClient) -> None:
+    _seed_github()
+    created = _source(
+        [
+            "create",
+            "demo",
+            *_ON_GITHUB,
+            "--locator",
+            "acme/demo",
+            "--credential",
+            "gh",
+            "--held-for",
+            "0",
+            "--timeout",
+            "2.5",
+        ]
+    )
+    assert created.exit_code == 0, created.output
+    stored = client.get("/api/work-sources/demo").json()
+    assert (stored["held_for_seconds"], stored["timeout_seconds"]) == (0, 2.5)
+    assert "held for 0s  timeout 2.5s" in _source(["get", "demo"]).output
+
+    edited = _source(["edit", "demo", "--held-for", "60", "--timeout", "10"])
+    assert edited.exit_code == 0, edited.output
+    stored = client.get("/api/work-sources/demo").json()
+    assert (stored["held_for_seconds"], stored["timeout_seconds"]) == (60, 10.0)
+
+    cleared = _source(["edit", "demo", "--clear", "held-for", "--clear", "timeout"])
+    assert cleared.exit_code == 0, cleared.output
+    stored = client.get("/api/work-sources/demo").json()
+    assert (stored["held_for_seconds"], stored["timeout_seconds"]) == (None, None)
+    assert "held for" not in _source(["get", "demo"]).output
+
+    contradicted = _source(["edit", "demo", "--timeout", "5", "--clear", "timeout"])
+    assert contradicted.exit_code == 2
+    assert "--timeout and --clear timeout contradict" in contradicted.output
+    assert _source(["edit", "demo", "--held-for", "-1"]).exit_code == 2
 
 
 def test_retire_and_enable_and_the_secret_reference_guard(client: TestClient) -> None:

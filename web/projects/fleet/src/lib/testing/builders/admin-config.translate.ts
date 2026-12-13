@@ -82,6 +82,8 @@ export function workSourceSummary(overrides: Partial<WorkSourceSummary> = {}): W
     credential_id: null,
     credential_slug: null,
     credential_name: null,
+    held_for_seconds: null,
+    timeout_seconds: null,
     ...overrides,
   };
 }

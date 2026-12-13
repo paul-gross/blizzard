@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import NewType, Protocol
 
 from blizzard.foundation.ids import Id, IdPrefix
@@ -43,14 +43,29 @@ KNOWN_WORK_SOURCE_PROVIDERS = {"github"}
 #: The credential bindings each provider can act with; a provider absent here acts with none.
 PROVIDER_BINDINGS: Mapping[str, frozenset[str]] = {"github": frozenset({"github.token", "github.app-installation"})}
 
+#: How long a successful read of a source's work item answers for it, in seconds, where the source sets no hold.
+DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS = 300
+#: How long one request a source sends may take, in seconds, where the source sets no timeout.
+DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS = 30.0
+
 _GITHUB_LOCATOR = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 #: The mutable fields, in the order a diff lists them.
-_FIELDS = ("provider", "locator", "forge_id", "annotate")
+_FIELDS = ("provider", "locator", "forge_id", "annotate", "held_for_seconds", "timeout_seconds")
 #: Every field a diff lists, by wire name: the record's own handle and label, then the mutable fields — the forge
 #: recorded by its id under ``forge``, as every reference is held.
 #: The credential is recorded by its id under ``credential``.
-_DIFF_FIELDS = ("slug", "name", "provider", "locator", "forge", "annotate", "credential")
+_DIFF_FIELDS = (
+    "slug",
+    "name",
+    "provider",
+    "locator",
+    "forge",
+    "annotate",
+    "credential",
+    "held_for_seconds",
+    "timeout_seconds",
+)
 #: The field a change listed under a wire name reads, where it differs from the wire name.
 _DIFF_NAMES = {"forge": "forge_id", "credential": "credential_id"}
 
@@ -128,13 +143,28 @@ type IWorkSourceLookup = IIdOrSlugLookup[WorkSourceId, WorkSourceSlug, Configure
 @dataclass(frozen=True)
 class WorkSourceFields:
     """The mutable fields of a work source: its provider and locator, the forge whose tracker it reads, by id — of the
-    provider's kind — and the credential it acts with."""
+    provider's kind — and the credential it acts with. ``held_for_seconds`` and ``timeout_seconds`` of ``None`` are
+    unset, each reading its default: :data:`DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS` and
+    :data:`DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS`. A hold of ``0`` holds nothing."""
 
     provider: str
     locator: str
     forge_id: ForgeId
     annotate: bool
     credential_id: CredentialId = field(kw_only=True)
+    held_for_seconds: int | None = field(default=None, kw_only=True)
+    timeout_seconds: float | None = field(default=None, kw_only=True)
+
+    @property
+    def held_for(self) -> timedelta:
+        """How long a successful read answers for its item — the default where unset."""
+        seconds = DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS if self.held_for_seconds is None else self.held_for_seconds
+        return timedelta(seconds=seconds)
+
+    @property
+    def timeout(self) -> float:
+        """How long one request may take, in seconds — the default where unset."""
+        return DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS if self.timeout_seconds is None else self.timeout_seconds
 
 
 @domain_model
@@ -145,10 +175,20 @@ class WorkSourceDraft:
     provider: str
     locator: str
     annotate: bool
+    held_for_seconds: int | None = None
+    timeout_seconds: float | None = None
 
     def on(self, forge_id: ForgeId, *, credential_id: CredentialId) -> WorkSourceFields:
         """The fields of a work source reading its tracker on the forge ``forge_id``, acting with ``credential_id``."""
-        return WorkSourceFields(self.provider, self.locator, forge_id, self.annotate, credential_id=credential_id)
+        return WorkSourceFields(
+            self.provider,
+            self.locator,
+            forge_id,
+            self.annotate,
+            credential_id=credential_id,
+            held_for_seconds=self.held_for_seconds,
+            timeout_seconds=self.timeout_seconds,
+        )
 
 
 @domain_model
@@ -257,8 +297,9 @@ class WorkSourceRef:
 @domain_model
 @dataclass(frozen=True)
 class WorkSourceEdit:
-    """A sparse edit: :data:`UNSET` leaves a field and ``None`` is refused naming it — on ``credential_id`` too, so a
-    write never unlinks a record from its credential."""
+    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``held_for_seconds`` or ``timeout_seconds`` back to
+    its default and is refused naming any other field — on ``credential_id`` too, so a write never unlinks a record
+    from its credential."""
 
     slug: str | None | UnsetType = UNSET
     name: str | None | UnsetType = UNSET
@@ -267,6 +308,8 @@ class WorkSourceEdit:
     forge_id: ForgeId | UnsetType = UNSET
     annotate: bool | UnsetType = UNSET
     credential_id: CredentialId | None | UnsetType = UNSET
+    held_for_seconds: int | None | UnsetType = UNSET
+    timeout_seconds: float | None | UnsetType = UNSET
 
 
 def is_built_in(key: str) -> bool:
@@ -294,6 +337,10 @@ def validate_fields(fields: WorkSourceFields) -> None:
         raise ConfigFieldError("forge", "must not be blank")
     if fields.provider == "github" and not _GITHUB_LOCATOR.match(fields.locator):
         raise ConfigFieldError("locator", f"github locator must be owner/name, got {fields.locator!r}")
+    if fields.held_for_seconds is not None and fields.held_for_seconds < 0:
+        raise ConfigFieldError("held_for_seconds", f"must be at least 0, got {fields.held_for_seconds}")
+    if fields.timeout_seconds is not None and not fields.timeout_seconds > 0:
+        raise ConfigFieldError("timeout_seconds", f"must be greater than 0, got {fields.timeout_seconds}")
 
 
 def merge(current: WorkSourceFields, edit: WorkSourceEdit) -> WorkSourceFields:
@@ -305,7 +352,13 @@ def merge(current: WorkSourceFields, edit: WorkSourceEdit) -> WorkSourceFields:
         forge_id=_merged_required("forge_id", current.forge_id, edit.forge_id),
         annotate=_merged_required("annotate", current.annotate, edit.annotate),
         credential_id=_merged_required("credential", current.credential_id, edit.credential_id),
+        held_for_seconds=_merged_optional(current.held_for_seconds, edit.held_for_seconds),
+        timeout_seconds=_merged_optional(current.timeout_seconds, edit.timeout_seconds),
     )
+
+
+def _merged_optional[T](current: T | None, value: T | None | UnsetType) -> T | None:
+    return current if isinstance(value, UnsetType) else value
 
 
 def _merged_required[T](name: str, current: T, value: T | None | UnsetType) -> T:
