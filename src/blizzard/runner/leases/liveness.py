@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
@@ -15,12 +15,16 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import Lease, ParkResume
 
 __all__ = [
+    "HEARTBEAT_RETENTION_WINDOW",
     "ExecutionEvidence",
     "IReadLeaseLivenessRepository",
     "IWriteLeaseLivenessRepository",
     "LeaseLivenessFacts",
     "LeaseLivenessService",
 ]
+
+#: How long a heartbeat outlives :meth:`IWriteLeaseLivenessRepository.prune_heartbeats`.
+HEARTBEAT_RETENTION_WINDOW = timedelta(days=1)
 
 
 @domain_model
@@ -139,7 +143,7 @@ class IWriteLeaseLivenessRepository(IReadLeaseLivenessRepository, Protocol):
         ...
 
     def prune_heartbeats(self, *, now: datetime) -> int:
-        """Compact heartbeats older than the store's own retention window,
+        """Compact heartbeats older than :data:`HEARTBEAT_RETENTION_WINDOW`,
         keeping each lease's newest beat regardless of age — ``max(beat_at)`` per lease is
         unchanged, so :meth:`~IReadLeaseLivenessRepository.latest_heartbeat` answers
         identically before and after. Returns the number of rows pruned."""

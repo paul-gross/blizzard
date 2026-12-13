@@ -6,10 +6,13 @@ Driven through a :class:`FakeHarness` whose scripted observation each test sets,
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import Mock
+
+import pytest
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
@@ -25,12 +28,12 @@ from blizzard.runner.harness.observation import (
     ExecutionObservationRequest,
 )
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD, NO_PROGRESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import ExecutionObserve, Reap
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
+from tests.support.liveness_cutoffs import HUNG_AFTER, NO_PROGRESS_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -181,7 +184,7 @@ def test_once_evidence_stops_the_lease_is_reaped_an_hour_after_the_last_evidence
     last_evidence = clock.now()
 
     _minutes(ctx, harness, clock, store, 60, answer="unknown")
-    assert clock.now() - last_evidence == HEARTBEAT_STALENESS_THRESHOLD
+    assert clock.now() - last_evidence == HUNG_AFTER
     assert _still_held(store)
 
     _minutes(ctx, harness, clock, store, 1, answer="unknown")
@@ -220,7 +223,7 @@ def test_an_older_generations_evidence_never_renews_the_current_one(tmp_path: Pa
     store.record_execution_observation(
         lease_id="lease_1", chunk_id="ch_1", generation=1, observation=_alive(late), observed_at=late
     )
-    clock = FixedClock(respawned_at + HEARTBEAT_STALENESS_THRESHOLD + _MINUTE)
+    clock = FixedClock(respawned_at + HUNG_AFTER + _MINUTE)
     ctx, _ = _ctx(store, clock)
 
     Reap(ctx).run()
@@ -248,7 +251,7 @@ def test_an_exited_worker_with_fresh_evidence_is_still_left_to_advance(tmp_path:
     """The pid check, not the harness's answer, drives exit-is-done: REAP leaves a dead worker alone."""
     store = _store(tmp_path)
     _seed(store)
-    clock = FixedClock(_NOW + HEARTBEAT_STALENESS_THRESHOLD + _MINUTE)
+    clock = FixedClock(_NOW + HUNG_AFTER + _MINUTE)
     ctx, harness = _ctx(store, clock, alive=False)
     harness.execution_observation = _alive(clock.now())
 
@@ -285,7 +288,7 @@ def test_a_parked_lease_is_never_observed(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed(store)
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="q_1", parked_at=_NOW)
-    clock = FixedClock(_NOW + NO_PROGRESS_THRESHOLD + _MINUTE)
+    clock = FixedClock(_NOW + NO_PROGRESS_AFTER + _MINUTE)
     ctx, harness = _ctx(store, clock)
 
     ExecutionObserve(ctx).run()
@@ -307,7 +310,7 @@ def test_a_taken_over_lease_is_never_observed(tmp_path: Path) -> None:
         fence_epoch=None,
         opened_at=_NOW,
     )
-    clock = FixedClock(_NOW + NO_PROGRESS_THRESHOLD + _MINUTE)
+    clock = FixedClock(_NOW + NO_PROGRESS_AFTER + _MINUTE)
     ctx, harness = _ctx(store, clock)
 
     ExecutionObserve(ctx).run()
@@ -420,7 +423,7 @@ def test_an_unknown_answer_never_warns(tmp_path: Path) -> None:
 def test_the_warning_is_announced_as_its_buffered_fact(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed(store)
-    clock = FixedClock(_NOW + NO_PROGRESS_THRESHOLD + _MINUTE)
+    clock = FixedClock(_NOW + NO_PROGRESS_AFTER + _MINUTE)
     ctx, harness = _ctx(store, clock)
     harness.execution_observation = _alive(clock.now())
 
@@ -467,3 +470,21 @@ def test_a_retained_lease_is_observed_through_its_retained_set_after_a_replaceme
 
     assert [request.generation for request in retained.observation_requests] == [1]
     assert replacement.observation_requests == [] and composed.observation_requests == []
+
+
+@pytest.mark.parametrize(("cutoff", "named"), [(120, "2 min"), (150, "150s")])
+def test_a_configured_no_progress_cutoff_is_when_the_warning_fires_and_what_it_names(
+    tmp_path: Path, cutoff: int, named: str
+) -> None:
+    store = _store(tmp_path)
+    _seed(store)
+    clock = FixedClock(_NOW)
+    ctx, harness = _ctx(store, clock)
+    ctx = replace(ctx, config=replace(ctx.config, no_progress_after_seconds=cutoff))
+
+    _minutes(ctx, harness, clock, store, cutoff // 60)
+    assert _warnings(store) == []
+
+    _minutes(ctx, harness, clock, store, 1)
+    [warning] = _warnings(store)
+    assert f"past the {named} line" in warning["message"]

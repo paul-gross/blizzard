@@ -71,12 +71,13 @@ The crash path drops three more cases the shutdown path would have observed dire
 a spawn that recorded a session-end goes exit-is-done, ADVANCE judging the completed work — with no re-attach, unless a
 required `produces:` is still unattached, which re-attaches the session in place instead, capped at one such resume per
 `(lease, epoch)` before ADVANCE falls through to judging it anyway; a process still alive goes to REAP, which decides on
-the heartbeat — still beating, it is re-adopted untouched and never re-spawned, past the one-hour liveness window (which
-any outage over an hour guarantees, since heartbeats reach the downed runner's own API) it is reaped and retried like
-any stalled worker; a heartbeat already stale at the crash means the process is gone by construction, so REAP passes it
-and ADVANCE claims it — the verdict elicited from the dead session, a retry consumed only when none can be, a failed
-attempt recorded via ADVANCE rather than a reap. The session-end and stale-heartbeat cases converge on ADVANCE by
-different routes; ADVANCE consults no session-end fact — the exit, not the declaration, routes a lease to it.
+the heartbeat — still beating, it is re-adopted untouched and never re-spawned, past the liveness window —
+[`workers.hung_after_seconds`](./runner-settings.md#workershung_after_seconds), an hour by default — (which any outage
+longer than the window guarantees, since heartbeats reach the downed runner's own API) it is reaped and retried like any
+stalled worker; a heartbeat already stale at the crash means the process is gone by construction, so REAP passes it and
+ADVANCE claims it — the verdict elicited from the dead session, a retry consumed only when none can be, a failed attempt
+recorded via ADVANCE rather than a reap. The session-end and stale-heartbeat cases converge on ADVANCE by different
+routes; ADVANCE consults no session-end fact — the exit, not the declaration, routes a lease to it.
 
 A worker whose exit ADVANCE already claimed, but whose verdict elicitation is itself still in flight, survives a restart
 the same way any other durable state does: the launch that recorded the in-flight row and the pid it started are both
@@ -101,17 +102,18 @@ The heartbeat is not the only thing that keeps a live worker inside the liveness
 asks each live lease's harness what it can see of that lease's current execution, and records the answer in the
 `execution_observations` table of `host.db`. When the harness reports the execution running, with evidence produced
 since the current spawn, that evidence renews the window exactly as a heartbeat does, so a single tool call running
-longer than an hour is not reaped while the harness keeps reporting it. Evidence from an earlier spawn of the lease, or
-an answer the harness cannot tie to the lease's own session, renews nothing; once the evidence stops, the window runs
+longer than the window is not reaped while the harness keeps reporting it. Evidence from an earlier spawn of the lease,
+or an answer the harness cannot tie to the lease's own session, renews nothing; once the evidence stops, the window runs
 out from the last evidence, as it does from the last heartbeat. A harness that cannot observe its executions answers
 `unknown` and changes nothing: its leases are reaped on heartbeats alone, as before.
 
 Liveness is not progress. When a worker the harness reports running has made no progress — no completed tool call, no
-progress the harness reports — for 15 minutes, the runner raises one worker-no-progress warning in the operational event
-feed ([observability.md](./observability.md)), naming the worker's current activity, how old its evidence is and how
-long it has gone without progress, and logs it at WARNING. It fires once per stall; observations that only show the
-worker still running neither repeat it nor clear it, and progress resuming re-arms it. The warning stops nothing — the
-harness's own tool timeouts still bound every call.
+progress the harness reports — for
+[`workers.no_progress_after_seconds`](./runner-settings.md#workersno_progress_after_seconds), 15 minutes by default, the
+runner raises one worker-no-progress warning in the operational event feed ([observability.md](./observability.md)),
+naming the worker's current activity, how old its evidence is and how long it has gone without progress, and logs it at
+WARNING. It fires once per stall; observations that only show the worker still running neither repeat it nor clear it,
+and progress resuming re-arms it. The warning stops nothing — the harness's own tool timeouts still bound every call.
 
 On the hub side, a completion re-flushed after a hub crash applies idempotently behind the epoch fence, and a per-repo
 land already recorded is skipped on redelivery — a crash mid-delivery lands the chunk exactly once.

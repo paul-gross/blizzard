@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol
 
 from blizzard.foundation.crash import crashpoint
@@ -19,7 +20,7 @@ from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.model import ReapMove, TakeoverHolds, reap_move
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.shell_recovery import recovery_owns
-from blizzard.runner.lifecycle.spawn import Spawner, SpawnStores
+from blizzard.runner.lifecycle.spawn import SpawnConfig, Spawner, SpawnStores
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 
 _log = get_logger("blizzard.runner.loop")
@@ -41,11 +42,18 @@ class ReapStores(SpawnStores, Protocol):
     def liveness(self) -> IWriteLeaseLivenessRepository: ...
 
 
+class ReapConfig(SpawnConfig, Protocol):
+    @property
+    def hung_after_seconds(self) -> int: ...
+
+
 class ReapContext(AttemptContext, Protocol):
     @property
     def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> ReapStores: ...
+    @property
+    def config(self) -> ReapConfig: ...
 
 
 @dataclass(frozen=True)
@@ -74,6 +82,7 @@ class ReapSweep:
         liveness_facts = ctx.stores.liveness.liveness_facts(
             [lease.lease_id for lease in active_leases if lease.lease_id not in shells]
         )
+        hung_after = timedelta(seconds=ctx.config.hung_after_seconds)
         deferred = 0
         for lease in active_leases:
             if lease.chunk_id in recovering:
@@ -90,7 +99,7 @@ class ReapSweep:
                 alive=phase is None
                 and lease.pid is not None
                 and ctx.process.is_alive(lease.pid, lease.process_start_time or ""),
-                stale=phase is None and Liveness.of_facts(lease, facts).stale(now),
+                stale=phase is None and Liveness.of_facts(lease, facts).stale(now, threshold=hung_after),
                 braked=braked,
             )
             if move is ReapMove.SHELL_RECOVERY:

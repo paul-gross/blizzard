@@ -25,6 +25,7 @@ from blizzard.wire.lease import LeaseView
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FakeProbe,
@@ -39,7 +40,13 @@ from tests.support.takeover_unit import record_ask_in_unit
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
 
-def _app_with_leases(tmp_path: Path, *, clock: FixedClock | None = None, probe: FakeProbe | None = None):
+def _app_with_leases(
+    tmp_path: Path,
+    *,
+    clock: FixedClock | None = None,
+    probe: FakeProbe | None = None,
+    stale_after: timedelta = HUNG_AFTER,
+):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     service = LocalLeaseService(
@@ -54,6 +61,7 @@ def _app_with_leases(tmp_path: Path, *, clock: FixedClock | None = None, probe: 
         git_commits=store,
         takeovers=store,
         escalations=store,
+        stale_after=lambda: stale_after,
     )
     return create_runner_app(
         config,
@@ -553,3 +561,23 @@ def test_the_lease_read_s_statement_count_is_flat_in_the_lease_count(tmp_path: P
             return count_queries(store.engine, lambda: client.get("/api/leases", params=params).raise_for_status())
 
     assert statements(3) == statements(15)
+
+
+def test_staleness_and_the_reported_cutoff_are_the_configured_one(tmp_path: Path) -> None:
+    probe = FakeProbe(alive={(100, "start-100")})
+    app, store = _app_with_leases(
+        tmp_path, clock=FixedClock(_NOW + timedelta(seconds=121)), probe=probe, stale_after=timedelta(seconds=120)
+    )
+    _seed_lease(store)
+    store.record_spawn(
+        "lease_1",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
+
+    with runner_client(app) as client:
+        [item] = client.get("/api/leases").json()["items"]
+
+    assert (item["state"], item["stale_after_seconds"]) == ("stale", 120)

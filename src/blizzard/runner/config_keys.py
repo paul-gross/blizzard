@@ -66,6 +66,7 @@ from blizzard.runner.host_layout import (
     WORKER_STDOUT_DIRNAME,
 )
 from blizzard.runner.hub.token_file import ENV_FILE_MODE, ENV_FILENAME
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
@@ -178,6 +179,11 @@ _HOST_KEYS = (
     ConfigKey("worker_stdout", TABLE),
     ConfigKey(
         "worker_stdout.retention_days", INTEGER, default=DEFAULT_WORKER_STDOUT_RETENTION_DAYS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey("workers", TABLE),
+    ConfigKey("workers.hung_after_seconds", INTEGER, default=DEFAULT_HUNG_AFTER_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey(
+        "workers.no_progress_after_seconds", INTEGER, default=DEFAULT_NO_PROGRESS_AFTER_SECONDS, lifetime=Lifetime.PASS
     ),
     ConfigKey("worker_scratch", TABLE),
     ConfigKey("worker_scratch.root", STRING, lifetime=Lifetime.BOOT),

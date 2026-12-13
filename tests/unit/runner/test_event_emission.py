@@ -29,7 +29,6 @@ from blizzard.runner.hub.chunk_status_cache import IChunkViews
 from blizzard.runner.hub.client import QueueEntry
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopConfig, ResolvedSubscription
 from blizzard.runner.loop.steps import Advance, Fill, Reap
@@ -37,6 +36,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeCheckRunner,
     FakeHarness,
@@ -182,7 +182,7 @@ def test_reap_stalled_but_alive_worker_emits_via_reap(tmp_path: Path):
     store = _store(tmp_path)
     _seed_lease(store, retries_max=2)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)
     hub = FakeHub()
     hub.envelopes = {"ch_1": make_envelope("ch_1", "build", node_id="nd_build", choices=[("pass", "ok")])}
     ctx = make_context(

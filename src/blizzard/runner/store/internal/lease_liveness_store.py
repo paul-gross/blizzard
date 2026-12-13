@@ -7,7 +7,7 @@ SAME transaction — cross-concept writes kept inside this one ``store/internal/
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, Connection, FromClause, and_, func, join, or_
 
@@ -17,6 +17,7 @@ from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.observation import ExecutionLiveness
 from blizzard.runner.leases.liveness import (
+    HEARTBEAT_RETENTION_WINDOW,
     ExecutionEvidence,
     IWriteLeaseLivenessRepository,
     LeaseLivenessFacts,
@@ -37,9 +38,6 @@ from blizzard.runner.store.schema import (
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
 _log = get_logger("blizzard.runner.store")
-
-# See IWriteLeaseLivenessRepository.prune_heartbeats's own docstring for the retention contract.
-_HEARTBEAT_RETENTION_WINDOW = timedelta(days=1)
 
 
 def _lease_generation(store: RunnerStoreConnections, conn: Connection, lease_id: str) -> int:
@@ -386,7 +384,7 @@ class LeaseLivenessStore:
         _log.debug("heartbeat recorded", lease_id=lease_id)
 
     def prune_heartbeats(self, *, now: datetime) -> int:
-        cutoff = now - _HEARTBEAT_RETENTION_WINDOW
+        cutoff = now - HEARTBEAT_RETENTION_WINDOW
         newest_beat = heartbeats.alias("newest_beat")
         latest_beat = (
             self._store.select(newest_beat, func.max(newest_beat.c.beat_at))

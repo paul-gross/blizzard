@@ -882,3 +882,42 @@ def test_a_workspace_timeout_no_child_could_wait_is_refused_naming_the_key(
         load_host_config(root)
 
     assert any(f"{key} must be " in error for error in refused.value.errors)
+
+
+def test_the_liveness_cutoffs_default_and_are_projected_and_rewritten_only_when_stated(tmp_path: Path) -> None:
+    unstated = load_host_config(_write(tmp_path / "unstated", _VALID))
+    stated = load_host_config(
+        _write(tmp_path / "stated", _VALID + "\n[workers]\nhung_after_seconds = 120\nno_progress_after_seconds = 30\n")
+    )
+
+    values = unstated.settings_values()
+    assert (values["workers.hung_after_seconds"], values["workers.no_progress_after_seconds"]) == (3600, 900)
+    assert "[workers]" not in unstated.to_toml()
+    projected = stated.host_view()
+    assert (projected.hung_after_seconds, projected.no_progress_after_seconds) == (120, 30)
+    again = load_host_config(_write(tmp_path / "again", stated.to_toml()))
+    assert (again.workers.hung_after_seconds, again.workers.no_progress_after_seconds) == (120, 30)
+
+
+@pytest.mark.parametrize("key", ["hung_after_seconds", "no_progress_after_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_a_liveness_cutoff_that_is_not_positive_is_refused_naming_the_key(tmp_path: Path, key: str, value: str) -> None:
+    root = _write(tmp_path / "host", _VALID + f"\n[workers]\n{key} = {value}\n")
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(f"workers.{key} must be a positive" in error for error in refused.value.errors)
+
+
+def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_window(tmp_path: Path) -> None:
+    admitted = load_host_config(_write(tmp_path / "under", _VALID + "\n[workers]\nhung_after_seconds = 86399\n"))
+    assert admitted.workers.hung_after_seconds == 86399
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(_write(tmp_path / "at", _VALID + "\n[workers]\nhung_after_seconds = 86400\n"))
+
+    assert any(
+        "workers.hung_after_seconds" in error and "heartbeat retention window" in error
+        for error in refused.value.errors
+    )

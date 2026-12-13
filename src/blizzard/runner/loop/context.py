@@ -43,6 +43,7 @@ from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.worker_stdout import IWorkerStdoutFiles
 from blizzard.runner.lifecycle.drain import DrainCursor
@@ -134,6 +135,10 @@ class LoopConfig:
     #: leaves them in place.
     worker_stdout_retention_days: int = 14
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
+    #: How long a lease may stay silent before reap counts its worker as hung.
+    hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS
+    #: How long a live worker may go without progress before the one warning.
+    no_progress_after_seconds: int = DEFAULT_NO_PROGRESS_AFTER_SECONDS
     #: The per-chunk spend cap; ``None`` means no cap.
     chunk_cap_usd: float | None = None
     #: The runner-wide spend ceiling; ``None`` means no ceiling.

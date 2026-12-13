@@ -4,10 +4,10 @@ absent store or service refused by its own name, in order."""
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from datetime import UTC, datetime
+from collections.abc import Callable, Generator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -21,6 +21,7 @@ from blizzard.runner.composition import runner_lease_service
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.model import NewLease
@@ -32,6 +33,7 @@ from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
 from blizzard.runner.transcripts.repository import Transcript
 from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.config_inputs import create_runner_app
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FakeArtifactChecker,
@@ -58,6 +60,13 @@ class _NoTranscripts:
 class _NoArchive:
     def read_turns(self, *, chunk_id: str, node_id: str, epoch: int) -> ArchivedTranscript:
         raise AssertionError("no archived read is expected")
+
+
+class _DefaultHostSettings:
+    """A host whose record states no ``[workers]`` cutoff — the one live read the lease service takes."""
+
+    def live(self, pick: object) -> Callable[[], timedelta]:
+        return lambda: HUNG_AFTER
 
 
 def _transcripts(store: SqlAlchemyRunnerStore) -> TranscriptService:
@@ -151,6 +160,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
             stores.git_commit_declarations,
             stores.takeover,
             stores.escalations,
+            cast(HostSettingsReader, _DefaultHostSettings()),
         )
         services[TranscriptService][runner_id] = _transcripts(store)
         services[AttachmentService][runner_id] = AttachmentService(

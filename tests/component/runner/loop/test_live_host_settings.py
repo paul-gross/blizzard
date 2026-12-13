@@ -29,6 +29,8 @@ from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.service import IHostRunnerHub
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.step_passes import HostPassStepper
@@ -59,6 +61,7 @@ from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import runner_threads, stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_mint import new_mint
 from tests.support.straddle import read_straddling
 
 
@@ -221,6 +224,51 @@ def test_a_loop_timeout_write_reaches_the_next_tick_and_the_next_drain(
 
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert set(sent) == {7} and drains[-1] == 5 and marking.drain_seconds() == 5
+    finally:
+        hosted.close()
+        opened.close()
+
+
+def test_a_workers_write_reaches_the_next_tick_the_lease_list_and_the_next_startup_marking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = _opened(tmp_path, monkeypatch)
+    host = opened.host
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
+    seen: list[tuple[int, int]] = []
+
+    def observe(ctx: LoopContext) -> None:
+        seen.append((ctx.config.hung_after_seconds, ctx.config.no_progress_after_seconds))
+
+    monkeypatch.setattr(loop_wiring, "tick", observe)
+    try:
+        stepper = hosted.steppers[0]
+        child = runner_child(host_runners(host)[0])
+        leases = child.resolver.get(LocalLeaseService)
+        marking = child.resolver.get(ResumeMarking)
+        store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", TEST_RUNNER_ID)
+        store.record_mint(
+            new_mint(
+                NewLease(
+                    lease_id="lease_1",
+                    chunk_id="ch_1",
+                    graph_id="gr_1",
+                    node_id="nd_build",
+                    node_name="build",
+                    epoch=1,
+                    retries_max=2,
+                    created_at=datetime.now(UTC),
+                )
+            )
+        )
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=3600)
+
+        _write(host, workers__hung_after_seconds=120, workers__no_progress_after_seconds=30)
+
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert seen == [(3600, 900), (120, 30)]
+        assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=120)
     finally:
         hosted.close()
         opened.close()

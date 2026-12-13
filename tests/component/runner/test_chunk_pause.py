@@ -35,7 +35,6 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk
@@ -48,6 +47,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.store import schema as runner_schema
 from blizzard.runner.throttle.gate import StartKind
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -199,7 +199,9 @@ def test_restart_into_a_standing_pause_keeps_the_claim(tmp_path: Path):
     probe = FakeProbe()  # the worker died with the daemon — a real restart's shape
     # Startup crash-recovery marks the killed-mid-work lease (the ungraceful path, #13).
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=_NOW + timedelta(seconds=1))
+        ResumeIntents(make_stores(store)).mark_crashed(
+            liveness=store, process=probe, now=_NOW + timedelta(seconds=1), stale_after=HUNG_AFTER
+        )
         == 1
     )
 
@@ -245,7 +247,9 @@ def test_a_chunk_detached_and_then_paused_is_still_abandoned(tmp_path: Path):
     _seed_running_lease(store)
     probe = FakeProbe()
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=_NOW + timedelta(seconds=1))
+        ResumeIntents(make_stores(store)).mark_crashed(
+            liveness=store, process=probe, now=_NOW + timedelta(seconds=1), stale_after=HUNG_AFTER
+        )
         == 1
     )
 
@@ -359,7 +363,7 @@ def test_reap_never_reaps_a_pause_parked_lease_however_long_it_stands(tmp_path: 
 
     # Tick well past the staleness threshold, then keep going: the lease's last heartbeat
     # recedes further with every tick, which is exactly what REAP's stall signal keys on.
-    clock.advance(HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=1))
+    clock.advance(HUNG_AFTER + timedelta(minutes=1))
     tick(ctx)
     for _ in range(2):
         clock.advance(timedelta(hours=1))

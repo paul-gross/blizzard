@@ -15,10 +15,11 @@ The host's record holds its top-level live keys: `tick_seconds`, `auth.session_s
 `shutdown_drain_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`,
 `worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`,
 `tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`,
-`tracing.harness_telemetry`, `tools.path_prepend` and `tools.env_passthrough`. A table value such as
-`tracing.worker_program_services` is one whole entry. Each key's lifetime is in the settings view: a `pass` key reaches
-the next runner tick, host pass, trace sweep or sign-in, and a `session` key — the `tools.*` keys and the three worker
-tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
+`tracing.harness_telemetry`, `workers.hung_after_seconds`, `workers.no_progress_after_seconds`, `tools.path_prepend` and
+`tools.env_passthrough`. A table value such as `tracing.worker_program_services` is one whole entry. Each key's lifetime
+is in the settings view: a `pass` key reaches the next runner tick, host pass, trace sweep or sign-in, and a `session`
+key — the `tools.*` keys and the three worker tracing keys — reaches the next worker spawn, tool child or worker export,
+never one already running.
 
 The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
 `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
@@ -185,6 +186,22 @@ inherited `PATH`.
 Default: `28800` seconds (8 hours). Sets how long a sign-in to the runner's pages lasts: both the session's expiry and
 its cookie's lifetime. Shorten it to make people sign in again sooner or lengthen it to bounce through the hub less
 often. A change applies to the next sign-in; a session already minted keeps its expiry.
+
+## Worker liveness
+
+### `workers.hung_after_seconds`
+
+Default: `3600` seconds. A live worker's lease that has shown no activity for longer than this counts as hung: the
+runner reaps and retries it, the runner panel reads it as stale, and a restart after a crash does not resume it. Raise
+it when healthy tool calls run longer than this with no evidence the runner can see; lower it to recover a hung worker
+sooner. The value is a positive whole number under `86400`: a host keeps one day of heartbeats, so a longer cutoff would
+judge against beats already discarded.
+
+### `workers.no_progress_after_seconds`
+
+Default: `900` seconds, set as a positive whole number. A worker that is observably alive but has made no substantive
+progress for longer than this raises one `worker-no-progress` warning in the operational event log. Lower it to hear
+about a stall sooner; raise it to stay quiet through long, healthy work. It raises a warning only, never a reap.
 
 ## Trace export
 

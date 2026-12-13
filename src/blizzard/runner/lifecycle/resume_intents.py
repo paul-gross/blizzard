@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Container, Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.instants import as_utc
@@ -67,7 +67,14 @@ class ResumeIntents:
             _log.info("marked in-flight leases for restart-resume", count=marked)
         return marked
 
-    def mark_crashed(self, *, process: IProcessProbe, liveness: IReadDaemonLivenessRepository, now: datetime) -> int:
+    def mark_crashed(
+        self,
+        *,
+        process: IProcessProbe,
+        liveness: IReadDaemonLivenessRepository,
+        now: datetime,
+        stale_after: timedelta,
+    ) -> int:
         """Mark the leases a crash orphaned mid-session, and return the count.
 
         Staleness is measured against ``liveness``'s last beat, not the clock at recovery,
@@ -76,7 +83,7 @@ class ResumeIntents:
         # as_utc: this instant is about to be subtracted from, and a naive one compares wrong.
         last_alive = liveness.last_daemon_liveness()
         crashed_at = as_utc(last_alive) if last_alive is not None else now
-        marked = self._mark(self._crash_orphaned(ended, process, crashed_at), now=now)
+        marked = self._mark(self._crash_orphaned(ended, process, crashed_at, stale_after), now=now)
         if marked:
             _log.info("marked crash-interrupted leases for restart-resume", count=marked)
         return marked
@@ -99,7 +106,9 @@ class ResumeIntents:
             ):
                 yield lease
 
-    def _crash_orphaned(self, ended: Container[str], process: IProcessProbe, crashed_at: datetime) -> Iterator[Lease]:
+    def _crash_orphaned(
+        self, ended: Container[str], process: IProcessProbe, crashed_at: datetime, stale_after: timedelta
+    ) -> Iterator[Lease]:
         candidates = list(self._resumable())
         # One bulk read for every candidate's heartbeat/spawn (`bzh:bulk-reconstitution`).
         facts_by_lease = self.stores.liveness.liveness_facts([lease.lease_id for lease in candidates])
@@ -110,7 +119,7 @@ class ResumeIntents:
                 lease,
                 session_ended=lease.lease_id in ended,
                 alive=lease.pid is not None and process.is_alive(lease.pid, lease.process_start_time or ""),
-                stale=liveness.stale(crashed_at),
+                stale=liveness.stale(crashed_at, threshold=stale_after),
             ):
                 yield lease
 

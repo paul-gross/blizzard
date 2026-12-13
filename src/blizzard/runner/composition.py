@@ -13,6 +13,7 @@ import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
+from datetime import timedelta
 from typing import Any, cast
 
 import httpx2
@@ -1458,6 +1459,7 @@ def runner_lease_service(
     git_commits: IReadGitCommitDeclarationRepository,
     takeovers: IReadTakeoverRepository,
     escalations: IReadEscalationRepository,
+    host_settings: HostSettingsReader,
 ) -> LocalLeaseService:
     """The runner's lease reads."""
     return LocalLeaseService(
@@ -1472,6 +1474,7 @@ def runner_lease_service(
         git_commits=git_commits,
         takeovers=takeovers,
         escalations=escalations,
+        stale_after=host_settings.live(lambda config: timedelta(seconds=config.workers.hung_after_seconds)),
     )
 
 

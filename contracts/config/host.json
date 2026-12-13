@@ -1660,6 +1660,36 @@
       "deprecated": false,
       "env": null,
       "lifetime": null,
+      "path": "workers",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 3600,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "workers.hung_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "workers.no_progress_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
       "path": "workspace",
       "replaced_by": null,
       "required": false,
