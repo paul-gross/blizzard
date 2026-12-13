@@ -7,7 +7,10 @@ import {
   type Forge,
   type ForgeDraft,
   type ForgeRecord,
+  parseAttemptTimeout,
+  parseRetryDelays,
   RESERVE_RANGE_MESSAGE,
+  retryDelaysText,
 } from './forge.domain';
 
 /** A served forge summary as the domain holds it. */
@@ -22,6 +25,8 @@ export function fromForgeSummary(wire: ForgeSummary): Forge {
     webOrigin: wire.web_origin,
     watchingReservePct: wire.rate_reserve_watching_pct,
     sweepingReservePct: wire.rate_reserve_sweeping_pct,
+    attemptTimeoutSeconds: wire.attempt_timeout_seconds,
+    retryDelaysSeconds: wire.retry_delays_seconds === null ? null : [...wire.retry_delays_seconds],
     revision: wire.revision,
     retired: wire.retired,
   };
@@ -58,6 +63,8 @@ export function toForgeDraft(forge: Forge): ForgeDraft {
     watchingReservePct: forge.watchingReservePct === null ? '' : String(forge.watchingReservePct),
     sweepingReserveDefault: forge.sweepingReservePct === null,
     sweepingReservePct: forge.sweepingReservePct === null ? '' : String(forge.sweepingReservePct),
+    attemptTimeout: forge.attemptTimeoutSeconds === null ? '' : String(forge.attemptTimeoutSeconds),
+    retryDelays: retryDelaysText(forge.retryDelaysSeconds),
   };
 }
 
@@ -74,6 +81,8 @@ const REFUSAL_FIELDS: Readonly<Record<string, keyof ForgeDraft>> = {
   web_base: 'webBase',
   rate_reserve_watching_pct: 'watchingReservePct',
   rate_reserve_sweeping_pct: 'sweepingReservePct',
+  attempt_timeout_seconds: 'attemptTimeout',
+  retry_delays_seconds: 'retryDelays',
 };
 
 /** How the hub's forge refusals reach the draft: a field path to its field, a slug taken to the slug, and an origin
@@ -105,12 +114,15 @@ function reserves(draft: ForgeDraft): ForgeRequest<{ watching: number | null; sw
   };
 }
 
-/** The create request a draft states: text trimmed, a blank name or web base left out, a default reserve as `null`. */
+/** The create request a draft states: text trimmed, a blank name, web base, attempt timeout or retry delays left out,
+ * `none` as no retry delays, and a default reserve as `null`. */
 export function toForgeCreateRequest(draft: ForgeDraft): ForgeRequest<ForgeCreateRequest> {
   const reserve = reserves(draft);
   if (!reserve.ok) return reserve;
   const name = draft.name.trim();
   const webBase = draft.webBase.trim();
+  const timeout = parseAttemptTimeout(draft.attemptTimeout);
+  const delays = parseRetryDelays(draft.retryDelays);
   return {
     ok: true,
     request: {
@@ -119,6 +131,8 @@ export function toForgeCreateRequest(draft: ForgeDraft): ForgeRequest<ForgeCreat
       api_base: draft.apiBase.trim(),
       ...(name ? { name } : {}),
       ...(webBase ? { web_base: webBase } : {}),
+      ...(timeout !== null ? { attempt_timeout_seconds: timeout } : {}),
+      ...(delays !== null ? { retry_delays_seconds: [...delays] } : {}),
       rate_reserve_watching_pct: reserve.request.watching,
       rate_reserve_sweeping_pct: reserve.request.sweeping,
     },
@@ -126,7 +140,7 @@ export function toForgeCreateRequest(draft: ForgeDraft): ForgeRequest<ForgeCreat
 }
 
 /** The edit body for `after` against the draft it started from: only the fields that changed, text trimmed, a blank one
- * or a newly chosen default reserve as `null`. The kind is fixed at create and never sent. */
+ * or a newly chosen default reserve as `null` and `none` as no retry delays. The kind is fixed at create and never sent. */
 export function toForgeEditRequest(before: ForgeDraft, after: ForgeDraft): ForgeRequest<ForgePatchRequest> {
   const reserve = reserves(after);
   if (!reserve.ok) return reserve;
@@ -139,6 +153,10 @@ export function toForgeEditRequest(before: ForgeDraft, after: ForgeDraft): Forge
   const apiBase = changed('apiBase');
   const webBase = changed('webBase');
   const { watching, sweeping } = reserve.request;
+  const timeout = parseAttemptTimeout(after.attemptTimeout);
+  const delays = parseRetryDelays(after.retryDelays);
+  const timeoutChanged = timeout !== parseAttemptTimeout(before.attemptTimeout);
+  const delaysChanged = JSON.stringify(delays) !== JSON.stringify(parseRetryDelays(before.retryDelays));
   return {
     ok: true,
     request: {
@@ -146,6 +164,8 @@ export function toForgeEditRequest(before: ForgeDraft, after: ForgeDraft): Forge
       ...(name !== undefined ? { name } : {}),
       ...(apiBase !== undefined ? { api_base: apiBase } : {}),
       ...(webBase !== undefined ? { web_base: webBase } : {}),
+      ...(timeoutChanged ? { attempt_timeout_seconds: timeout } : {}),
+      ...(delaysChanged ? { retry_delays_seconds: delays === null ? null : [...delays] } : {}),
       ...(watching !== draftReservePct(before.watchingReserveDefault, before.watchingReservePct)
         ? { rate_reserve_watching_pct: watching }
         : {}),

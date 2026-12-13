@@ -13,6 +13,8 @@ export function forge(overrides: Partial<Forge> = {}): Forge {
     webOrigin: 'https://github.com',
     watchingReservePct: null,
     sweepingReservePct: null,
+    attemptTimeoutSeconds: null,
+    retryDelaysSeconds: null,
     revision: 2,
     retired: false,
     ...overrides,

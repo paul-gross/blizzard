@@ -163,6 +163,34 @@ describe('ForgeDetailPage', () => {
     expect(q('kit-form-line')).toBeNull();
   });
 
+  it('shows the default timeout and delays, sends a stated pair, and holds Save on an invalid delay', async () => {
+    const { click, type, q } = await render({ read: () => forgeDetail({ revision: 2 }) });
+    const panel = document.body.textContent ?? '';
+    expect(panel).toContain('30 s (default)');
+    expect(panel).toContain('1, 3 s (default)');
+    await click('admin-forge-edit');
+    await type('admin-forge-edit-field-retryDelays', '1,-3');
+    await click('kit-form-save');
+    expect(stub.forRoute('/api/forges/frg_g', 'PATCH')).toHaveLength(0);
+    await type('admin-forge-edit-field-attemptTimeout', '12');
+    await type('admin-forge-edit-field-retryDelays', 'none');
+    await click('kit-form-save');
+    const calls = stub.forRoute('/api/forges/frg_g', 'PATCH');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body).toEqual({ attempt_timeout_seconds: 12, retry_delays_seconds: [] });
+    expect(q('admin-forge-edit-dialog')).toBeNull();
+  });
+
+  it('shows a stated timeout and no retry, and clears both to null', async () => {
+    const { click, type } = await render({ read: () => forgeDetail({ revision: 2, attempt_timeout_seconds: 12, retry_delays_seconds: [] }) });
+    expect(document.body.textContent).toContain('12 s');
+    await click('admin-forge-edit');
+    await type('admin-forge-edit-field-attemptTimeout', '');
+    await type('admin-forge-edit-field-retryDelays', '');
+    await click('kit-form-save');
+    expect(stub.forRoute('/api/forges/frg_g', 'PATCH')[0].body).toEqual({ attempt_timeout_seconds: null, retry_delays_seconds: null });
+  });
+
   it('retires against the current revision', async () => {
     const { click } = await render({ read: () => forgeDetail({ revision: 2 }) });
     await click('admin-forge-retire');

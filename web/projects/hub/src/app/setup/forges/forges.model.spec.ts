@@ -16,10 +16,12 @@ describe('forge Setup models', () => {
     expect(forgeRows(rows, 'retired')[0].badges).toEqual([{ label: 'retired', tone: lifecycleTone(true) }]);
   });
 
-  it('draws kind on create only, in the order and labels the legacy list had', () => {
+  it('draws kind on create only, then the call timeout and retry delays naming their defaults', () => {
     expect(FORGE_FIELD_VIEWS.map((field) => [field.key, field.label])).toEqual([
       ['slug', 'Slug'], ['name', 'Name'], ['kind', 'Kind'], ['apiBase', 'API base'], ['webBase', 'Web base'],
       ['watchingReservePct', 'Watching reserve (%)'], ['sweepingReservePct', 'Sweeping reserve (%)'],
+      ['attemptTimeout', 'Attempt timeout, seconds (blank: 30)'],
+      ['retryDelays', 'Retry delays, seconds (blank: 1, 3; none: no retry)'],
     ]);
     expect(FORGE_FIELD_VIEWS.filter((field) => field.createOnly).map((field) => field.key)).toEqual(['kind']);
   });
