@@ -14,7 +14,7 @@ import pytest
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.delivery.actions.landing.repo import LandingRun, RepoLanding
 from blizzard.hub.delivery.actions.landing.rewrite_admission import admits, record_intent
-from blizzard.hub.domain.config.forges import ForgeId
+from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS, ForgeId
 from blizzard.hub.domain.config.repositories import RepositoryId, ResolvedRepository
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import RepositoryForge, UpdateMethod, UpdateOutcome
@@ -67,6 +67,8 @@ def test_large_unchanged_tree_does_not_require_blob_reads(tmp_path: Path) -> Non
             write_lock=asyncio.Lock,
             dialect=rate_dialect("github"),
             learn=lambda _reading: None,
+            attempt_timeout_seconds=DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+            retry_delays_seconds=DEFAULT_RETRY_DELAYS_SECONDS,
         )
         forge = GitHubLanding(binding, clock=FixedClock(datetime(2026, 10, 4, tzinfo=UTC)))
 

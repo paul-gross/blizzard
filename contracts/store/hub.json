@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261213_1200_work_source_reads",
+  "head_revision": "20261213_1300_forge_call_timing",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4077,6 +4077,12 @@
           "server_default": false,
           "type": "String"
         },
+        "attempt_timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Float"
+        },
         "created_at": {
           "deprecated": null,
           "nullable": false,
@@ -4118,6 +4124,12 @@
           "nullable": true,
           "server_default": false,
           "type": "Integer"
+        },
+        "retry_delays_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Text"
         },
         "revision": {
           "deprecated": null,

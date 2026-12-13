@@ -7,6 +7,7 @@ created, and two forges of a tenant never share an API origin."""
 from __future__ import annotations
 
 import ipaddress
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -169,8 +170,22 @@ GITHUB_NAME = "GitHub"
 #: The slug an origin whose host spells none falls back to.
 _FALLBACK_SLUG = "forge"
 
+#: How long one forge call attempt may take when a forge sets no ``attempt_timeout_seconds``.
+DEFAULT_ATTEMPT_TIMEOUT_SECONDS = 30.0
+#: The waits before re-attempting an unavailable forge when a forge sets no ``retry_delays_seconds``.
+DEFAULT_RETRY_DELAYS_SECONDS: tuple[float, ...] = (1.0, 3.0)
+#: The most retry waits a forge may set.
+MAX_RETRY_DELAYS = 5
+
 #: The mutable fields, in the order a diff lists them.
-_FIELDS = ("api_base", "web_base", "rate_reserve_watching_pct", "rate_reserve_sweeping_pct")
+_FIELDS = (
+    "api_base",
+    "web_base",
+    "rate_reserve_watching_pct",
+    "rate_reserve_sweeping_pct",
+    "attempt_timeout_seconds",
+    "retry_delays_seconds",
+)
 #: Every field a diff lists: the record's own handle, label and kind, then the mutable fields.
 _DIFF_FIELDS = ("slug", "name", "kind", *_FIELDS)
 
@@ -369,18 +384,36 @@ DEFAULT_RATE_RESERVE = RateReserve(watching_pct=20, sweeping_pct=40)
 @domain_model
 @dataclass(frozen=True)
 class ForgeFields:
-    """The mutable fields of a forge, by wire name: its API origin, its own web origin (``None`` to derive it), and the
-    percent of its rate limit held back from ``watching`` and ``sweeping`` callers (``None`` for the default)."""
+    """The mutable fields of a forge, by wire name: its API origin, its own web origin (``None`` to derive it), the
+    percent of its rate limit held back from ``watching`` and ``sweeping`` callers, and how its calls are timed — each
+    attempt's timeout and the waits before re-attempting an unavailable forge. ``None`` reads a field's default; an
+    empty ``retry_delays_seconds`` is one attempt and no retry."""
 
     api_base: str
     web_base: str | None
     rate_reserve_watching_pct: int | None = None
     rate_reserve_sweeping_pct: int | None = None
+    attempt_timeout_seconds: float | None = None
+    retry_delays_seconds: tuple[float, ...] | None = None
 
     @property
     def rate_reserve(self) -> RateReserve:
         """The reserve in force: each field, or its default when unset."""
         return reserve_in_force(self.rate_reserve_watching_pct, self.rate_reserve_sweeping_pct)
+
+    @property
+    def effective_attempt_timeout_seconds(self) -> float:
+        """The forge's call attempt timeout: its own, else :data:`DEFAULT_ATTEMPT_TIMEOUT_SECONDS`."""
+        if self.attempt_timeout_seconds is None:
+            return DEFAULT_ATTEMPT_TIMEOUT_SECONDS
+        return self.attempt_timeout_seconds
+
+    @property
+    def effective_retry_delays_seconds(self) -> tuple[float, ...]:
+        """The forge's retry waits: its own, else :data:`DEFAULT_RETRY_DELAYS_SECONDS`."""
+        if self.retry_delays_seconds is None:
+            return DEFAULT_RETRY_DELAYS_SECONDS
+        return self.retry_delays_seconds
 
 
 def reserve_in_force(watching_pct: int | None, sweeping_pct: int | None) -> RateReserve:
@@ -520,8 +553,8 @@ class ForgeRef:
 @domain_model
 @dataclass(frozen=True)
 class ForgeEdit:
-    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``web_base`` or a rate reserve and is refused on any
-    other. A forge's kind is never edited."""
+    """A sparse edit: :data:`UNSET` leaves a field; ``None`` clears ``web_base``, a rate reserve or a call timing field
+    and is refused on any other. A forge's kind is never edited."""
 
     slug: str | None | UnsetType = UNSET
     name: str | None | UnsetType = UNSET
@@ -529,17 +562,21 @@ class ForgeEdit:
     web_base: str | None | UnsetType = UNSET
     rate_reserve_watching_pct: int | None | UnsetType = UNSET
     rate_reserve_sweeping_pct: int | None | UnsetType = UNSET
+    attempt_timeout_seconds: float | None | UnsetType = UNSET
+    retry_delays_seconds: tuple[float, ...] | None | UnsetType = UNSET
 
 
 def canonical_fields(fields: ForgeFields) -> ForgeFields:
-    """``fields`` with both addresses canonical; an empty ``web_base`` is none. :class:`ConfigFieldError` naming the
-    address that is not an origin or the rate reserve out of range, and :class:`ForgeRateReserveInverted` when the
-    reserves in force are out of order."""
+    """``fields`` with both addresses canonical and the call timing validated; an empty ``web_base`` is none.
+    :class:`ConfigFieldError` naming the address that is not an origin or the rate reserve or timing value out of range,
+    and :class:`ForgeRateReserveInverted` when the reserves in force are out of order."""
     web_base = fields.web_base.strip() if fields.web_base is not None else ""
     canonical = replace(
         fields,
         api_base=canonical_field("api_base", fields.api_base),
         web_base=canonical_field("web_base", web_base) if web_base else None,
+        attempt_timeout_seconds=_checked_timeout(fields.attempt_timeout_seconds),
+        retry_delays_seconds=_checked_delays(fields.retry_delays_seconds),
     )
     _require_rate_reserve(canonical)
     return canonical
@@ -561,6 +598,30 @@ def _require_rate_reserve(fields: ForgeFields) -> None:
         )
 
 
+def _checked_timeout(timeout: float | None) -> float | None:
+    """``timeout`` as a float when it is finite and greater than 0; :class:`ConfigFieldError` otherwise."""
+    if timeout is None:
+        return None
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ConfigFieldError("attempt_timeout_seconds", f"must be a finite number greater than 0, got {timeout}")
+    return float(timeout)
+
+
+def _checked_delays(delays: tuple[float, ...] | None) -> tuple[float, ...] | None:
+    """``delays`` as floats when there are at most :data:`MAX_RETRY_DELAYS`, each finite and not negative;
+    :class:`ConfigFieldError` otherwise."""
+    if delays is None:
+        return None
+    if len(delays) > MAX_RETRY_DELAYS:
+        raise ConfigFieldError("retry_delays_seconds", f"must hold at most {MAX_RETRY_DELAYS} waits, got {len(delays)}")
+    for delay in delays:
+        if not math.isfinite(delay) or delay < 0:
+            raise ConfigFieldError(
+                "retry_delays_seconds", f"each wait must be a finite number of 0 or more, got {delay}"
+            )
+    return tuple(float(delay) for delay in delays)
+
+
 def merge(current: ForgeFields, edit: ForgeEdit) -> ForgeFields:
     """``current`` with every set field of ``edit`` applied, canonical; ``None`` on ``api_base`` is refused."""
     merged = current
@@ -574,6 +635,10 @@ def merge(current: ForgeFields, edit: ForgeEdit) -> ForgeFields:
         merged = replace(merged, rate_reserve_watching_pct=edit.rate_reserve_watching_pct)
     if edit.rate_reserve_sweeping_pct is not UNSET:
         merged = replace(merged, rate_reserve_sweeping_pct=edit.rate_reserve_sweeping_pct)
+    if not isinstance(edit.attempt_timeout_seconds, UnsetType):
+        merged = replace(merged, attempt_timeout_seconds=edit.attempt_timeout_seconds)
+    if not isinstance(edit.retry_delays_seconds, UnsetType):
+        merged = replace(merged, retry_delays_seconds=edit.retry_delays_seconds)
     return canonical_fields(merged)
 
 
@@ -592,7 +657,10 @@ def diff(old: ConfiguredForge | None, new: ConfiguredForge) -> tuple[FieldChange
     )
 
 
-def _field(record: ConfiguredForge, name: str) -> str | int | None:
+def _field(record: ConfiguredForge, name: str) -> object:
+    if name == "retry_delays_seconds":
+        delays = record.fields.retry_delays_seconds
+        return None if delays is None else list(delays)
     return getattr(record if name in ("slug", "name", "kind") else record.fields, name)
 
 

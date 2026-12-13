@@ -172,3 +172,30 @@ that offers the capability, a token that can use it, or an action that does not 
 
 An action can live without some operations, unlike the necessities above. `land` re-runs a failing check once only when
 the forge offers it, and otherwise routes the failure as it would after one re-run.
+
+## `attempt_timeout_seconds`
+
+Default: unset (`null`), resolving to 30 seconds. This bounds each attempt at a call a repository's adapter sends to the
+forge, for a `deliver` step's landing and for the commit check alike: connecting, sending, waiting for the answer, and
+waiting for a pooled connection are each held to it. An attempt that runs past it fails as the forge being unavailable,
+and is retried after the forge's [`retry_delays_seconds`](#retry_delays_seconds). Increasing it lets a slow forge
+answer; decreasing it gives up on a stalled one sooner. It must be a finite number greater than 0.
+
+Outer bounds still cap it. A hub node's action pass is cancelled at `action_pass_seconds`, whatever its calls' timeouts
+([observability.md](./observability.md#the-operational-event-log)). The commit check stops waiting on the forge after 10
+seconds. A write holds the lock its token takes on the forge for each whole attempt, so a longer timeout keeps the
+token's other writes waiting longer behind a stalled one. An edit reaches the forge's adapters on their next use, with
+no restart.
+
+## `retry_delays_seconds`
+
+Default: unset (`null`), resolving to `[1.0, 3.0]`: a call to an unavailable forge is attempted again after 1 second,
+then after 3 more. Each wait listed adds one more attempt, so the list sets how often and how patiently a call is
+retried. An empty list (`[]`) makes one attempt with no retry, which is not the same as unset. A forge is unavailable
+when it answers `5xx`, cannot be reached, or an attempt outlives the forge's
+[`attempt_timeout_seconds`](#attempt_timeout_seconds); a refusal for its rate is never retried. It holds at most 5
+waits, each a finite number of seconds, 0 or more.
+
+The same outer bounds cap it: the waits count toward `action_pass_seconds` and the commit check's 10 seconds. A write
+releases its token's lock during each wait, never holding it through one. An edit reaches the forge's adapters on their
+next use, with no restart.

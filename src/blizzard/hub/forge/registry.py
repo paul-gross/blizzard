@@ -77,7 +77,9 @@ class ForgeBinding:
     """Everything one repository's adapter is built from. ``authorization`` authenticates its every request.
     ``write_lock`` answers the lock every write on this forge as this authority goes out under; it is called on the
     loop the adapter runs on. ``dialect`` is the forge kind's way of reading its answers' rate facts, and ``learn``
-    takes every reading into the forge and authority's rate budget."""
+    takes every reading into the forge and authority's rate budget. ``attempt_timeout_seconds`` bounds each call
+    attempt and ``retry_delays_seconds`` are the waits before re-attempting an unavailable forge, both resolved from the
+    forge record."""
 
     kind: str
     api_url: str
@@ -87,6 +89,8 @@ class ForgeBinding:
     write_lock: Callable[[], asyncio.Lock]
     dialect: IForgeRateDialect
     learn: Callable[[BudgetReading], None]
+    attempt_timeout_seconds: float
+    retry_delays_seconds: tuple[float, ...]
 
 
 class WriteLocks:
@@ -246,6 +250,8 @@ class ForgeRegistry:
                 write_lock=partial(self._locks.lock, forge.forge_id, authorization.authority),
                 dialect=self._dialects(forge.kind),
                 learn=partial(self._budgets.learn, key),
+                attempt_timeout_seconds=forge.fields.effective_attempt_timeout_seconds,
+                retry_delays_seconds=forge.fields.effective_retry_delays_seconds,
             )
         )
         return _Built(adapter, authorization, key)

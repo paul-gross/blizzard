@@ -108,6 +108,35 @@ def test_a_forge_is_stored_canonical_and_its_create_logged_by_id(world: _World) 
     )
 
 
+@pytest.mark.parametrize("delays", [None, (), (2.0, 0.0, 5.5)], ids=["unset", "no-retry", "waits"])
+def test_the_store_keeps_unset_empty_and_listed_retry_waits_apart(
+    world: _World, delays: tuple[float, ...] | None
+) -> None:
+    created = world.authoring.create_forge(
+        "ghe", None, "github", ForgeFields(_GHE, None, attempt_timeout_seconds=12.5, retry_delays_seconds=delays), _CLI
+    )
+
+    stored = world.forges.get(created.forge_id)
+
+    assert stored is not None
+    assert (stored.fields.attempt_timeout_seconds, stored.fields.retry_delays_seconds) == (12.5, delays)
+
+
+def test_an_edit_stores_the_call_timing_and_an_explicit_none_clears_it(world: _World) -> None:
+    forge = world.ghe()
+
+    timed = world.authoring.edit_forge(forge, ForgeEdit(attempt_timeout_seconds=7.0, retry_delays_seconds=()), _CLI)
+    stored = world.forges.get(forge.forge_id)
+    assert stored is not None and stored == timed
+    assert (stored.fields.attempt_timeout_seconds, stored.fields.retry_delays_seconds) == (7.0, ())
+
+    world.authoring.edit_forge(stored, ForgeEdit(attempt_timeout_seconds=None, retry_delays_seconds=None), _CLI)
+    cleared = world.forges.get(forge.forge_id)
+    assert cleared is not None
+    assert (cleared.fields.attempt_timeout_seconds, cleared.fields.retry_delays_seconds) == (None, None)
+    assert cleared.revision == forge.revision + 2
+
+
 def test_an_origin_another_forge_holds_is_refused_naming_it(world: _World) -> None:
     world.ghe()
     with pytest.raises(ForgeOriginTaken, match="forge ghe"):

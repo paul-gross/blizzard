@@ -392,6 +392,8 @@ forges = Table(
     # Percent of the forge's rate limit held back from watching and sweeping callers; null reads the default.
     Column("rate_reserve_watching_pct", Integer, nullable=True),
     Column("rate_reserve_sweeping_pct", Integer, nullable=True),
+    Column("attempt_timeout_seconds", Float(), nullable=True),
+    Column("retry_delays_seconds", Text, nullable=True),  # a JSON array of seconds; NULL when unset
     PrimaryKeyConstraint("forge_id", name="pk_forges"),
     UniqueConstraint("tenant_id", "slug", name="uq_forges_tenant_slug"),
     UniqueConstraint("tenant_id", "api_base", name="uq_forges_tenant_api_base"),

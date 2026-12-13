@@ -145,6 +145,8 @@ names overlap.
 | `rate_reserve_sweeping_pct`                     | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_sweeping_pct)                          |
 | `held_for_seconds`                              | `WorkSourceFields` | `null`                             | work source  | [Account](./work-sources.md#held_for_seconds)                             |
 | `timeout_seconds`                               | `WorkSourceFields` | `null`                             | work source  | [Account](./work-sources.md#timeout_seconds)                              |
+| `attempt_timeout_seconds`                       | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#attempt_timeout_seconds)                            |
+| `retry_delays_seconds`                          | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#retry_delays_seconds)                               |
 
 ## Pairs
 
@@ -167,8 +169,8 @@ Everything else stays in code until there is a reason to promote it:
 - Display and judgment margins: hub contact staleness, reconciliation floor and action-pass grace.
 - Retry details: close-drain caps and limits, outage backoff, forge rate-limit fallback and optimistic-write retries.
 - Sign-in timing: browser and CLI code validity, session expiry extension, runner tokens and clock allowance.
-- Other call timeouts: other hub calls, pre-claim `WORKTREE_GIT_TIMEOUT`, sign-in, forge, subscription and harness
-  calls.
+- Other call timeouts: other hub calls, pre-claim `WORKTREE_GIT_TIMEOUT`, sign-in, subscription and harness calls, and
+  the forge calls that neither a repository's adapter nor a work source sends, such as token checks.
 - Caches and memo windows: forge repository and token checks, OpenAI renewal lead and harness health refresh.
 - Other small values: page and cache sizes, display limits, transcript shrinking, worker checks, failed-pass waits, CLI
   timeouts, selftest and compatibility tooling.
