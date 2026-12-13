@@ -562,7 +562,7 @@ def project_checks() -> None:
 
 
 def forge_timing() -> None:
-    forge = {
+    forge: dict[str, Any] = {
         "forge_id": "f1",
         "slug": "ghe",
         "name": "GHE",

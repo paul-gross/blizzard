@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
@@ -25,6 +26,26 @@ _IF_MATCH = click.option(
 _CLEARABLE = {"attempt-timeout": "attempt_timeout_seconds", "retry-delays": "retry_delays_seconds"}
 
 
+def _finite(text: str) -> float:
+    """``text`` as a finite number of seconds; ``inf`` and ``nan`` have no JSON form to send."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(text)
+    return value
+
+
+class Seconds(click.ParamType[float]):
+    """A finite number of seconds."""
+
+    name = "float"
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> float:
+        try:
+            return _finite(str(value))
+        except ValueError:
+            self.fail(f"{value!r} is not a valid float.", param, ctx)
+
+
 class RetryDelays(click.ParamType[list[float]]):
     """Retry waits as text: ``none`` for no retry, else comma-separated seconds (``1,3``)."""
 
@@ -35,7 +56,7 @@ class RetryDelays(click.ParamType[list[float]]):
         if text.lower() == "none":
             return []
         try:
-            return [float(part) for part in text.split(",")]
+            return [_finite(part) for part in text.split(",")]
         except ValueError:
             self.fail(f"{value!r} is not 'none' or comma-separated seconds such as 1,3", param, ctx)
 
@@ -43,7 +64,7 @@ class RetryDelays(click.ParamType[list[float]]):
 _ATTEMPT_TIMEOUT = click.option(
     "--attempt-timeout",
     "attempt_timeout",
-    type=float,
+    type=Seconds(),
     default=None,
     help="Seconds one forge call attempt may take (default: the hub's, 30).",
 )

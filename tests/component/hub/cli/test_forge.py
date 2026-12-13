@@ -88,6 +88,8 @@ def test_edit_sets_none_as_no_retry_and_clear_resets_each_field(client: TestClie
         (["--attempt-timeout", "5", "--clear", "attempt-timeout"], "--attempt-timeout and --clear attempt-timeout"),
         (["--retry-delays", "1", "--clear", "retry-delays"], "--retry-delays and --clear retry-delays"),
         (["--retry-delays", "1,x"], "is not 'none' or comma-separated seconds"),
+        (["--retry-delays", "1,inf"], "is not 'none' or comma-separated seconds"),
+        (["--attempt-timeout", "nan"], "'nan' is not a valid float."),
     ],
 )
 def test_edit_refuses_a_value_beside_its_clear_and_an_unreadable_list(
