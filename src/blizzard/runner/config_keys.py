@@ -48,6 +48,7 @@ from blizzard.runner.config import (
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
     DEFAULT_TRANSCRIPTS_SHIP,
+    DEFAULT_WINTER_TIMEOUT_SECONDS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
 )
 from blizzard.runner.harness.wiring import HARNESS_RUNTIME_FILES, HARNESS_SECTION_KINDS
@@ -208,6 +209,13 @@ _HOST_KEYS = (
     ConfigKey("workspace[].prompt", STRING, default="", lifetime=Lifetime.SESSION),
     ConfigKey("workspace[].prompt_file", STRING, default="", lifetime=Lifetime.SESSION),
     ConfigKey("workspace[].prompt_package", STRING, default="", lifetime=Lifetime.SESSION),
+    ConfigKey("workspace[].git_timeout_seconds", NUMBER, lifetime=Lifetime.SESSION),
+    ConfigKey(
+        "workspace[].winter_timeout_seconds",
+        NUMBER,
+        default=DEFAULT_WINTER_TIMEOUT_SECONDS,
+        lifetime=Lifetime.SESSION,
+    ),
     ConfigKey("runner", ARRAY_OF_TABLES),
     ConfigKey("runner[].id", STRING, lifetime=Lifetime.IMMUTABLE),
     ConfigKey("runner[].name", STRING, required=True, lifetime=Lifetime.PASS),

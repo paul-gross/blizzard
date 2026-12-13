@@ -3169,6 +3169,10 @@ export type HostWorkspaceCreateRequest = {
      */
     envs?: Array<string> | null;
     /**
+     * Git Timeout Seconds
+     */
+    git_timeout_seconds?: number | null;
+    /**
      * Id
      */
     id: string;
@@ -3200,6 +3204,10 @@ export type HostWorkspaceCreateRequest = {
      * Root
      */
     root?: string | null;
+    /**
+     * Winter Timeout Seconds
+     */
+    winter_timeout_seconds?: number | null;
 };
 
 /**
@@ -3241,6 +3249,10 @@ export type HostWorkspacePatchRequest = {
      */
     envs?: Array<string> | null;
     /**
+     * Git Timeout Seconds
+     */
+    git_timeout_seconds?: number | null;
+    /**
      * Max Environments
      */
     max_environments?: number | null;
@@ -3268,6 +3280,10 @@ export type HostWorkspacePatchRequest = {
      * Root
      */
     root?: string | null;
+    /**
+     * Winter Timeout Seconds
+     */
+    winter_timeout_seconds?: number | null;
 };
 
 /**

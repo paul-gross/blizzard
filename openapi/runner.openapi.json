@@ -5409,6 +5409,17 @@
             ],
             "title": "Envs"
           },
+          "git_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Timeout Seconds"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5492,6 +5503,17 @@
               }
             ],
             "title": "Root"
+          },
+          "winter_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winter Timeout Seconds"
           }
         },
         "required": [
@@ -5567,6 +5589,17 @@
               }
             ],
             "title": "Envs"
+          },
+          "git_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Timeout Seconds"
           },
           "max_environments": {
             "anyOf": [
@@ -5647,6 +5680,17 @@
               }
             ],
             "title": "Root"
+          },
+          "winter_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winter Timeout Seconds"
           }
         },
         "title": "HostWorkspacePatchRequest",

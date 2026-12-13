@@ -24,6 +24,8 @@ _WORKSPACE_VALUES: dict[str, Any] = {
     "prompt": "inline prompt",
     "prompt_file": "prompts/standing.md",
     "prompt_package": "sample",
+    "git_timeout_seconds": 45.0,
+    "winter_timeout_seconds": 90.0,
 }
 _SUBSCRIPTION_VALUES: dict[str, Any] = {
     "slug": "sub-1",

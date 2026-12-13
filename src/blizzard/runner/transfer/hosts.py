@@ -67,6 +67,8 @@ class DeclaredWorkspace:
     prompt: str
     prompt_file: str
     prompt_package: str
+    git_timeout_seconds: float | None
+    winter_timeout_seconds: float
     effective_root: str
 
 

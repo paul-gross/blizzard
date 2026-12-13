@@ -104,6 +104,7 @@ DEFAULT_WORKER_STDOUT_RETENTION_DAYS = 14
 DEFAULT_TICK_SECONDS = 30.0
 #: The timeout on each of a runner loop's calls to the hub.
 DEFAULT_HUB_TIMEOUT_SECONDS = 30.0
+DEFAULT_WINTER_TIMEOUT_SECONDS = 120.0
 # Both switches are off until an operator turns them on.
 DEFAULT_QUEUE_STRICT = False
 DEFAULT_TRANSCRIPTS_SHIP = False
@@ -672,6 +673,9 @@ class HostWorkspace:
     prompt_file: str = ""
     #: A packaged workspace-prompt sample, by name; exclusive with the two above.
     prompt_package: str = ""
+    #: Each git call's timeout; ``None`` keeps the provider's own.
+    git_timeout_seconds: float | None = None
+    winter_timeout_seconds: float = DEFAULT_WINTER_TIMEOUT_SECONDS
 
     def settings(self, host_root: Path) -> WorkspaceSettings:
         """The provider's inputs, with relative roots resolved against ``host_root``."""
@@ -685,6 +689,8 @@ class HostWorkspace:
             max_environments=self.max_environments,
             base_branch=self.base_branch,
             env_pool=self.envs,
+            git_timeout_seconds=self.git_timeout_seconds,
+            winter_timeout_seconds=self.winter_timeout_seconds,
         )
 
     def resolved_prompt(self, host_root: Path) -> str:

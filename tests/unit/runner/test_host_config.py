@@ -21,6 +21,7 @@ from blizzard.runner.host_config import (
     ResolvedToken,
     TokenSource,
     resolve_token,
+    workspace_toml,
 )
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.model import HaltedRunner
@@ -849,3 +850,35 @@ def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:
     (halted,) = projected_holding(host, _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert any(assignment.split()[0] in error for error in halted.errors)
+
+
+def _workspace_with(tmp_path: Path, line: str) -> Path:
+    runner = '[[runner]]\nname = "r"\nagents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n'
+    return _write(tmp_path, f'host_token = "tok"\n[[workspace]]\nid = "ws"\nroot = "/w"\n{line}\n{runner}')
+
+
+def test_a_workspaces_timeouts_are_read_from_the_file_and_rewritten(tmp_path: Path) -> None:
+    unstated = load_host_config(_workspace_with(tmp_path / "unstated", ""))
+    stated = load_host_config(
+        _workspace_with(tmp_path / "stated", "git_timeout_seconds = 7\nwinter_timeout_seconds = 9")
+    )
+    (default,), (read,) = unstated.workspaces, stated.workspaces
+
+    assert (default.git_timeout_seconds, default.winter_timeout_seconds) == (None, 120.0)
+    assert "_timeout_seconds = " not in workspace_toml(default)
+    assert (read.git_timeout_seconds, read.winter_timeout_seconds) == (7.0, 9.0)
+    (again,) = load_host_config(_write(tmp_path / "again", stated.to_toml())).workspaces
+    assert again == read
+
+
+@pytest.mark.parametrize("key", ["git_timeout_seconds", "winter_timeout_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", '"30"', "true", "inf", "nan", "1e12"])
+def test_a_workspace_timeout_no_child_could_wait_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    root = _workspace_with(tmp_path / "host", f"{key} = {value}")
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(f"{key} must be " in error for error in refused.value.errors)

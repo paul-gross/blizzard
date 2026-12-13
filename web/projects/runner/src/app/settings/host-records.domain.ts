@@ -55,6 +55,8 @@ export const RECORD_FIELDS = {
     field('prompt', 'Prompt', 'multiline'),
     field('prompt_file', 'Prompt file', 'text'),
     field('prompt_package', 'Prompt package', 'text'),
+    field('git_timeout_seconds', 'Git timeout (seconds)', 'whole'),
+    field('winter_timeout_seconds', 'Winter timeout (seconds)', 'whole'),
   ],
   subscription: [
     field('slug', 'Slug', 'text', { required: true, immutable: true }),

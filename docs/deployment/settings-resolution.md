@@ -129,6 +129,7 @@ names overlap.
 | `worker_stdout.retention_days`                  | `HOST_REGISTRY`    | `14`                               | host         | [Account](./runner-settings.md#worker_stdoutretention_days)               |
 | `workspace[].base_branch`                       | `HOST_REGISTRY`    | `"main"`                           | workspace    | [Account](./runner-settings.md#workspacebase_branch)                      |
 | `workspace[].envs`                              | `HOST_REGISTRY`    | `["e1"]`                           | workspace    | [Account](./runner-settings.md#workspaceenvs)                             |
+| `workspace[].git_timeout_seconds`               | `HOST_REGISTRY`    | `null`                             | workspace    | [Account](./runner-settings.md#workspacegit_timeout_seconds)              |
 | `workspace[].max_environments`                  | `HOST_REGISTRY`    | `10`                               | workspace    | [Account](./runner-settings.md#workspacemax_environments)                 |
 | `workspace[].prompt`                            | `HOST_REGISTRY`    | `""`                               | workspace    | [Account](./runner-settings.md#workspaceprompt)                           |
 | `workspace[].prompt_file`                       | `HOST_REGISTRY`    | `""`                               | workspace    | [Account](./runner-settings.md#workspaceprompt_file)                      |
@@ -137,6 +138,7 @@ names overlap.
 | `workspace[].repo[].name`                       | `HOST_REGISTRY`    | `required`                         | workspace    | [Account](./runner-settings.md#workspacereponame)                         |
 | `workspace[].repo[].url`                        | `HOST_REGISTRY`    | `required`                         | workspace    | [Account](./runner-settings.md#workspacerepourl)                          |
 | `workspace[].root`                              | `HOST_REGISTRY`    | `""`                               | workspace    | [Account](./runner-settings.md#workspaceroot)                             |
+| `workspace[].winter_timeout_seconds`            | `HOST_REGISTRY`    | `120.0`                            | workspace    | [Account](./runner-settings.md#workspacewinter_timeout_seconds)           |
 | `bounce_cap`                                    | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#bounce_cap)                                |
 | `poll_interval`                                 | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_interval)                             |
 | `poll_timeout`                                  | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_timeout)                              |

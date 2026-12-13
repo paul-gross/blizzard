@@ -4,12 +4,12 @@ import os
 from pathlib import Path
 
 from blizzard.runner.environments.factory import WorkspaceLaunch
-from blizzard.runner.environments.internal.git import ENV_GIT_TIMEOUT
 
 
 class LocalCheckInspection:
-    def __init__(self, launch: WorkspaceLaunch) -> None:
+    def __init__(self, launch: WorkspaceLaunch, *, git_timeout: float) -> None:
         self._launch = launch
+        self._git_timeout = git_timeout
         self.profile = launch.env
 
     def directory(self, path: Path) -> tuple[int, int]:
@@ -32,7 +32,7 @@ class LocalCheckInspection:
             ["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", *args],
             cwd=root,
             env=env,
-            timeout=ENV_GIT_TIMEOUT,
+            timeout=self._git_timeout,
         )
         if result.exit_code != 0 or result.stderr or result.timed_out:
             raise RuntimeError(f"{root.name}: git {args[0]} failed or produced a warning")

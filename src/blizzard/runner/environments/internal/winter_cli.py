@@ -16,21 +16,19 @@ from blizzard.runner.process.child_processes import IChildProcesses
 
 _log = get_logger("blizzard.runner.winter")
 
-# A tick reaches this seam (FILL), so it must be bounded — generous rather than tuned, since
-# a winter verb can provision, not just query.
-WINTER_CLI_TIMEOUT = 120
-
 
 class WinterCliError(RuntimeError):
     """A ``winter`` invocation against the workspace failed."""
 
 
 class SubprocessWinterCli:
-    """Run ``winter <args>`` with ``workspace_root`` as the resolved workspace root."""
+    """Run ``winter <args>`` with ``workspace_root`` as the resolved workspace root, each call bounded by ``timeout``
+    seconds — a tick reaches this seam (FILL)."""
 
-    def __init__(self, *, children: IChildProcesses, env: IToolProfile) -> None:
+    def __init__(self, *, children: IChildProcesses, env: IToolProfile, timeout: float) -> None:
         self._children = children
         self._env = env
+        self._timeout = timeout
 
     def run(self, workspace_root: Path, args: Sequence[str]) -> None:
         self._invoke(workspace_root, args)
@@ -48,10 +46,10 @@ class SubprocessWinterCli:
         return self._run(["winter", *args], cwd=workspace_root, what=f"winter {' '.join(args)}")
 
     def _run(self, cmd: list[str], *, cwd: Path, what: str) -> str:
-        result = self._children.run(cmd, cwd=cwd, env=self._env.current(), timeout=WINTER_CLI_TIMEOUT)
+        result = self._children.run(cmd, cwd=cwd, env=self._env.current(), timeout=self._timeout)
         if result.timed_out:
-            _log.error("winter timed out", what=what, timeout=WINTER_CLI_TIMEOUT)
-            raise WinterCliError(f"{what} timed out after {WINTER_CLI_TIMEOUT}s")
+            _log.error("winter timed out", what=what, timeout=self._timeout)
+            raise WinterCliError(f"{what} timed out after {self._timeout}s")
         if result.exit_code != 0:
             tail = (result.stderr or result.stdout).strip()[-2000:]
             _log.error("winter failed", what=what, exit_code=result.exit_code, detail=tail)
