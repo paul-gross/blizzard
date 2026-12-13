@@ -42,8 +42,15 @@ from blizzard.hub.config_defaults import (
     DEFAULT_CLOSE_FORGE_WRITES_ENABLED,
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
+    DEFAULT_NODE_BOUNCE_CAP,
+    DEFAULT_NODE_PARK_FLOOR_SECONDS,
+    DEFAULT_NODE_POLL_INTERVAL_SECONDS,
+    DEFAULT_NODE_POLL_TIMEOUT_SECONDS,
+    DEFAULT_NODE_STUCK_TURNS,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_SESSION_IDLE_SECONDS,
+    DEFAULT_SESSION_MAX_AGE_SECONDS,
     DEFAULT_SWEEP_INTERVALS,
     ENV_DB_URL,
     ENV_HOST,
@@ -56,6 +63,7 @@ from blizzard.hub.domain.config.legacy_keys import (
     WorkSourceConfig,
 )
 from blizzard.hub.domain.config.work_sources import KNOWN_WORK_SOURCE_PROVIDERS
+from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE, PRODUCES_WARN
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE, ROUTE_TOKEN_WARN
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
@@ -77,6 +85,9 @@ _REQUIRED_WORK_SOURCE_KEYS = ("name", "provider", "repo", "token_env")
 RENAMED_WORK_SOURCE_KEY = "pm_source"
 
 _KNOWN_AUTH_MODES = {AUTH_MODE_NONE, AUTH_MODE_OAUTH}
+
+#: The longest span a ``timedelta`` holds, in whole seconds — the ceiling of every seconds key read as one.
+_MAX_TIMEDELTA_SECONDS = timedelta.max.days * 86400 + timedelta.max.seconds
 
 # `[tracing]` keys only the runner acts on, declared deprecated with their `blizzard-host.toml` home as `replaced_by`:
 # a hub file carrying one fails the load, naming the file that owns it.
@@ -380,6 +391,10 @@ class AuthConfig:
     superuser: str | None = None
     oauth_providers: tuple[OAuthProviderConfig, ...] = ()
     login_throttle: LoginThrottleConfig = LoginThrottleConfig()
+    #: How long a sign-in session stays valid with no activity, in seconds.
+    session_idle_seconds: int = DEFAULT_SESSION_IDLE_SECONDS
+    #: The cap on a sign-in session's lifetime regardless of activity, in seconds.
+    session_max_age_seconds: int = DEFAULT_SESSION_MAX_AGE_SECONDS
 
     @classmethod
     def of(cls, auth: ConfigView) -> AuthConfig:
@@ -392,7 +407,28 @@ class AuthConfig:
             superuser=str(superuser_raw) if superuser_raw else None,
             oauth_providers=OAuthProviderConfig.providers(auth.table("oauth")),
             login_throttle=LoginThrottleConfig.of(auth.table("login_throttle")),
+            session_idle_seconds=_session_seconds(auth, "session_idle_seconds", DEFAULT_SESSION_IDLE_SECONDS),
+            session_max_age_seconds=_session_seconds(auth, "session_max_age_seconds", DEFAULT_SESSION_MAX_AGE_SECONDS),
         )
+
+    @property
+    def session_idle(self) -> timedelta:
+        """How long a sign-in session stays valid with no activity."""
+        return timedelta(seconds=self.session_idle_seconds)
+
+    @property
+    def session_max_age(self) -> timedelta:
+        """The cap on a sign-in session's lifetime regardless of activity."""
+        return timedelta(seconds=self.session_max_age_seconds)
+
+
+def _session_seconds(auth: ConfigView, key: str, default: int) -> int:
+    value = auth.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigError(f"auth.{key} must be a positive integer number of seconds, got {value!r}")
+    if value > _MAX_TIMEDELTA_SECONDS:
+        raise ConfigError(f"auth.{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
+    return value
 
 
 @domain_model
@@ -434,6 +470,54 @@ class TranscriptCapsConfig:
             # Zero would reject every record while reading as "unset" to an operator
             # skimming the file; there is no "disable the lane" meaning for a cap.
             raise ConfigError(f"transcripts.{key} must be positive, got {value!r}")
+        return value
+
+
+@domain_model
+@dataclass(frozen=True)
+class NodeDefaultsConfig:
+    """Resolved ``[node_defaults]`` — what a hub node falls back to where its graph authored no value of its own."""
+
+    bounce_cap: int = DEFAULT_NODE_BOUNCE_CAP
+    poll_interval_seconds: int = DEFAULT_NODE_POLL_INTERVAL_SECONDS
+    poll_timeout_seconds: int = DEFAULT_NODE_POLL_TIMEOUT_SECONDS
+    stuck_after: int = DEFAULT_NODE_STUCK_TURNS
+    park_poll_floor_seconds: int = DEFAULT_NODE_PARK_FLOOR_SECONDS
+
+    @classmethod
+    def of(cls, raw: ConfigView) -> NodeDefaultsConfig:
+        return cls(
+            bounce_cap=cls._positive(raw, "bounce_cap", DEFAULT_NODE_BOUNCE_CAP),
+            poll_interval_seconds=cls._seconds(raw, "poll_interval_seconds", DEFAULT_NODE_POLL_INTERVAL_SECONDS),
+            poll_timeout_seconds=cls._seconds(raw, "poll_timeout_seconds", DEFAULT_NODE_POLL_TIMEOUT_SECONDS),
+            stuck_after=cls._positive(raw, "stuck_after", DEFAULT_NODE_STUCK_TURNS),
+            park_poll_floor_seconds=cls._seconds(raw, "park_poll_floor_seconds", DEFAULT_NODE_PARK_FLOOR_SECONDS),
+        )
+
+    def node_defaults(self) -> HubNodeDefaults:
+        """The fallbacks a node's unauthored values resolve to."""
+        return HubNodeDefaults(
+            bounce_cap=self.bounce_cap,
+            poll_interval=timedelta(seconds=self.poll_interval_seconds),
+            poll_timeout=timedelta(seconds=self.poll_timeout_seconds),
+            stuck_after=self.stuck_after,
+            park_poll_floor=timedelta(seconds=self.park_poll_floor_seconds),
+        )
+
+    @staticmethod
+    def _positive(raw: ConfigView, key: str, default: int) -> int:
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ConfigError(f"node_defaults.{key} must be a positive integer, got {value!r}")
+        return value
+
+    @staticmethod
+    def _seconds(raw: ConfigView, key: str, default: int) -> int:
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ConfigError(f"node_defaults.{key} must be a positive integer number of seconds, got {value!r}")
+        if value > _MAX_TIMEDELTA_SECONDS:
+            raise ConfigError(f"node_defaults.{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
         return value
 
 
@@ -542,6 +626,9 @@ def _egress_integer(raw: ConfigView, key: str, default: int, *, minimum: int) ->
     return value
 
 
+#: The most seconds a duration setting may hold: the longest span a ``timedelta`` carries.
+
+
 def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     value = raw.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -552,9 +639,8 @@ def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
 def _offline_after_seconds(raw: ConfigView) -> int:
     key = "runner_offline_after_seconds"
     value = _positive_seconds(raw, key, DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS)
-    maximum = timedelta.max.days * 86400 + timedelta.max.seconds
-    if value > maximum:
-        raise ConfigError(f"{key} must be at most {maximum} seconds, got {value!r}")
+    if value > _MAX_TIMEDELTA_SECONDS:
+        raise ConfigError(f"{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
     return value
 
 
@@ -628,6 +714,8 @@ class HubConfig:
     auth: AuthConfig = field(default_factory=AuthConfig)
     #: Transcript ingest cap overrides; every field None = the domain defaults.
     transcripts: TranscriptCapsConfig = field(default_factory=TranscriptCapsConfig)
+    #: The fallbacks a hub node's unauthored values resolve to.
+    node_defaults: NodeDefaultsConfig = field(default_factory=NodeDefaultsConfig)
     #: Fleet-trace sweep knobs; every field at its default when ``[tracing]`` is absent.
     tracing: TracingConfig = field(default_factory=TracingConfig)
     #: Fact-egress export; no sweep runs unless ``[egress] directory`` is set.
@@ -733,6 +821,25 @@ class HubConfig:
         ]
         return lines
 
+    def _node_default_lines(self) -> list[str]:
+        """The ``[node_defaults]`` block, every fallback rendered live."""
+        node = self.node_defaults
+        return [
+            "\n# What a hub node falls back to where its graph authored no value of its own; a\n"
+            "# node's own bounce_cap, poll_interval_seconds or poll_timeout_seconds still wins.\n"
+            "# bounce_cap: kick-backs before the chunk escalates. poll_interval_seconds and\n"
+            "# poll_timeout_seconds: how often a pending hub command node is polled, and for how\n"
+            "# long before its final pass. stuck_after: cut-off turns in a row that escalate a\n"
+            "# visit. park_poll_floor_seconds: the least interval a visit parked awaiting merge\n"
+            "# is polled at.\n",
+            "[node_defaults]\n",
+            f"bounce_cap = {node.bounce_cap}\n",
+            f"poll_interval_seconds = {node.poll_interval_seconds}\n",
+            f"poll_timeout_seconds = {node.poll_timeout_seconds}\n",
+            f"stuck_after = {node.stuck_after}\n",
+            f"park_poll_floor_seconds = {node.park_poll_floor_seconds}\n",
+        ]
+
     def to_toml(self) -> str:
         lines = ["# blizzard-hub runtime configuration (blizzard hub init)\n"]
         if self.db_url != self.default_db_url(self.root):
@@ -777,6 +884,7 @@ class HubConfig:
             if self.public_url
             else '# public_url = "https://blizzard.example.com"\n',
             *self._transcript_cap_lines(),
+            *self._node_default_lines(),
             *self.tracing.to_toml(unit="closed steps"),
             *render_egress_toml(self.egress),
         ]
@@ -935,6 +1043,7 @@ class HubConfig:
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
             transcripts=TranscriptCapsConfig.of(raw.table("transcripts")),
+            node_defaults=NodeDefaultsConfig.of(raw.table("node_defaults")),
             tracing=TracingConfig.of(raw.table("tracing"), ConfigError),
             egress=parse_egress_config(raw.table("egress")),
             sweeps=parse_sweep_modes(raw.table("sweeps")),

@@ -16,6 +16,7 @@ import yaml
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.node_steps import Executor
+from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.model import (
@@ -23,7 +24,7 @@ from blizzard.hub.domain.chunk.model import (
     HubNodePollFact,
     TransitionFact,
 )
-from blizzard.hub.domain.delivery.flows import DEFAULT_POLL_INTERVAL, DEFAULT_POLL_TIMEOUT, PollPolicy
+from blizzard.hub.domain.delivery.flows import PollPolicy
 from blizzard.hub.domain.graph.authoring import Reification
 from blizzard.hub.domain.graph.model import GraphDoc
 from blizzard.hub.domain.graph.validation import Validator
@@ -237,10 +238,11 @@ def test_poll_interval_and_timeout_are_valid_when_well_formed() -> None:
     assert errors == []
 
 
-def test_poll_policy_defaults_when_unauthored() -> None:
+def test_poll_policy_takes_the_hub_defaults_when_unauthored() -> None:
     _, merge_node = _reified_merge_node()
-    assert PollPolicy.of(merge_node).interval == DEFAULT_POLL_INTERVAL
-    assert PollPolicy.of(merge_node).timeout == DEFAULT_POLL_TIMEOUT
+    defaults = NodeDefaultsConfig().node_defaults()
+    assert PollPolicy.of(merge_node, defaults).interval == defaults.poll_interval
+    assert PollPolicy.of(merge_node, defaults).timeout == defaults.poll_timeout
 
 
 def test_poll_policy_honors_the_authored_override() -> None:
@@ -254,8 +256,8 @@ def test_poll_policy_honors_the_authored_override() -> None:
     graph = Reification.of(doc, FixedClock(datetime(2026, 7, 17, tzinfo=UTC))).graph
     merge_node = graph.node_by_name("merge")
     assert merge_node is not None
-    assert PollPolicy.of(merge_node).interval == timedelta(seconds=15)
-    assert PollPolicy.of(merge_node).timeout == timedelta(seconds=90)
+    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults()).interval == timedelta(seconds=15)
+    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults()).timeout == timedelta(seconds=90)
 
 
 def _facts_at_hub_node(

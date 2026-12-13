@@ -277,6 +277,9 @@ _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
     "blizzard.foundation.store.unit_errors": (
         "only the hub reaches it until the runner's units adopt the shared kernel"
     ),
+    "blizzard.foundation.store.write_transaction": (
+        "the write twin of read_transaction; only the runner reaches it until the hub's unit of work opens through it"
+    ),
 }
 
 

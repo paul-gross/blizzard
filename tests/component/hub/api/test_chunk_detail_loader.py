@@ -22,6 +22,7 @@ from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryId
 from blizzard.hub.domain.delivery.flows import FlowResource
 from blizzard.hub.domain.delivery.lines import FlowLineFactory
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IReadFlowViews
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction, Transaction
@@ -248,6 +249,7 @@ def test_the_loader_reads_on_one_connection_and_reads_each_shared_value_once(tmp
             facts=facts,
             record=hub.default_adapter(IReadChunkRecordRepository),
             graphs=hub.default_adapter(IReadGraphRepository),
+            node_defaults=hub.default_adapter(LiveNodeDefaults),
         ),
         repositories=records,
     )
@@ -313,7 +315,12 @@ def test_a_line_reads_only_what_it_was_not_handed_and_keeps_both(tmp_path: Path)
     reads = rebuilt_default_service(
         hub,
         FlowLineReads,
-        lines=FlowLineFactory(facts=facts, record=chunks, graphs=hub.default_adapter(IReadGraphRepository)),
+        lines=FlowLineFactory(
+            facts=facts,
+            record=chunks,
+            graphs=hub.default_adapter(IReadGraphRepository),
+            node_defaults=hub.default_adapter(LiveNodeDefaults),
+        ),
         repositories=records,
     )
     chunk = ChunkRecordStore(conns, hub.clock).get(known_id)
@@ -345,7 +352,10 @@ def test_a_line_s_nodes_hold_both_the_handed_and_the_read_chunks(tmp_path: Path)
     conns = hub_store_connections(hub.engine)
     chunks = _CountingChunks(conns, hub.clock)
     factory = FlowLineFactory(
-        facts=ChunkFactsStore(conns, hub.clock), record=chunks, graphs=hub.default_adapter(IReadGraphRepository)
+        facts=ChunkFactsStore(conns, hub.clock),
+        record=chunks,
+        graphs=hub.default_adapter(IReadGraphRepository),
+        node_defaults=hub.default_adapter(LiveNodeDefaults),
     )
     chunk = ChunkRecordStore(conns, hub.clock).get(known_id)
     assert chunk is not None

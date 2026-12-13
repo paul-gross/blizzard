@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
-from tests.support.scaffolding import migrate_to
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import MigratedHub
 
 pytestmark = pytest.mark.component
 
@@ -17,10 +16,13 @@ _TABLE = "hub_exec_slot"
 _INDEX = "ix_hub_exec_slot_tenant_id"
 
 
-def test_upgrade_downgrade_and_reupgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_upgrade_downgrade_and_reupgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    insert(engine, "tenants", [{"tenant_id": "tenant_1", "name": "tenant_1"}])
+    insert(engine, "projects", [{"project_id": "prj_1", "tenant_id": "tenant_1", "slug": "p", "name": "p"}])
+    insert(engine, "graphs", [{"graph_id": "gr_1", "tenant_id": "tenant_1"}])
+    insert(engine, "chunks", [{"chunk_id": "ch_1", "graph_id": "gr_1", "tenant_id": "tenant_1", "project_id": "prj_1"}])
     with engine.begin() as conn:
-        conn.execute(sa.text("PRAGMA foreign_keys = OFF"))
         conn.execute(
             sa.text(
                 "INSERT INTO hub_exec_slot (slot_id, holder_chunk_id, node_id, acquired_at, tenant_id) "
@@ -46,9 +48,9 @@ def test_upgrade_downgrade_and_reupgrade(tmp_path: Path) -> None:
         "tenant_id",
     ]
     assert {i["name"]: i["column_names"] for i in inspector.get_indexes(_TABLE)} == {_INDEX: ["tenant_id"]}
-    assert {(fk["referred_table"], fk["name"]) for fk in inspector.get_foreign_keys(_TABLE)} == {
-        ("chunks", None),
-        ("tenants", "fk_hub_exec_slot_tenant_id"),
+    assert {tuple(fk["constrained_columns"]): fk["referred_table"] for fk in inspector.get_foreign_keys(_TABLE)} == {
+        ("holder_chunk_id",): "chunks",
+        ("tenant_id",): "tenants",
     }
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT count(*) FROM hub_exec_slot")).scalar() == 0

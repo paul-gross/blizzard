@@ -472,14 +472,14 @@ def test_a_full_tick_is_still_flat_at_n1_and_n10_with_transcript_shipping_on(tmp
     assert one == ten
 
 
-def test_a_full_tick_adds_two_statements_per_lease_when_every_lease_is_due_for_a_sample(tmp_path: Path) -> None:
-    """The context-sample INSERT and the execution-observation INSERT are legitimately per lease;
-    the binding read that locates the transcript, and every fact either sampler judges by, must
-    not add a third."""
+def test_a_full_tick_adds_two_write_units_per_lease_when_every_lease_is_due_for_a_sample(tmp_path: Path) -> None:
+    """The context-sample INSERT and the execution-observation INSERT are legitimately per lease,
+    each in its own write unit that opens with ``BEGIN IMMEDIATE``; the binding read that locates
+    the transcript, and every fact either sampler judges by, must not add a third unit."""
     one = _tick_statement_count(tmp_path / "n1", 1, due=True)
     ten = _tick_statement_count(tmp_path / "n10", 10, due=True)
 
-    assert ten - one == 18
+    assert ten - one == 36
 
 
 def test_a_full_tick_is_flat_across_1_and_10_held_chunks_with_no_lease(tmp_path: Path) -> None:

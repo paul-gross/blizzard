@@ -9,6 +9,7 @@ import pytest
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.node_steps import Executor, JudgedBy
+from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.domain.delivery.flows import PollPolicy
 from blizzard.hub.domain.graph.actions import LAND, RESERVED_WAITS
 from blizzard.hub.domain.graph.authoring import Reification, UnreadableDefinitionHeld, reconciliation_basis
@@ -324,7 +325,7 @@ def test_every_packaged_land_node_waits_three_hours(graph_name: str) -> None:
     deliver = Reification.of(PACKAGED.named(graph_name).doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None
     assert deliver.poll_timeout_seconds == 10800
-    assert PollPolicy.of(deliver).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
 
 
 def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
@@ -344,7 +345,7 @@ def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
     deliver = Reification.of(doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None and deliver.poll_timeout_seconds is None
 
-    assert PollPolicy.of(deliver).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
 
 
 def test_reconciliation_compares_against_a_readable_newest_mint() -> None:

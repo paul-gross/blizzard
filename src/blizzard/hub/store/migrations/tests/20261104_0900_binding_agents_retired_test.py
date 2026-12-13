@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.migrations.store_backends import MigratedHub
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -49,8 +49,8 @@ def _bindings(engine: sa.Engine, runner_id: str) -> list[dict[str, object]] | No
     return None if stored is None else json.loads(stored)
 
 
-def test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_none(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_none(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _runner(
         engine,
@@ -67,8 +67,8 @@ def test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_non
     assert _bindings(engine, "rn_none") is None
 
 
-def test_the_downgrade_writes_the_runners_count_back_into_each_binding(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_writes_the_runners_count_back_into_each_binding(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     _runner(engine, tenant, "rn_a", [{"project": "p", "workspace_id": "w", "agents": 2}], 3)
     _runner(engine, tenant, "rn_unset", [{"project": "p", "workspace_id": "w", "agents": 2}], None)

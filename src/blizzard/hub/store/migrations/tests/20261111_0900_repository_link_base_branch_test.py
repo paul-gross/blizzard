@@ -9,10 +9,11 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.store import schema as s
+from tests.support.migrations.historical_hub_cases import peer_engine, seed_repository
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = [pytest.mark.component]
 
@@ -28,16 +29,10 @@ def _columns(engine: sa.Engine) -> dict[str, bool]:
     return {c["name"]: bool(c["nullable"]) for c in sa.inspect(engine).get_columns("project_repository_links")}
 
 
-def test_an_existing_link_reads_a_null_base_branch(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
-    with engine.begin() as conn:
-        conn.execute(sa.text("PRAGMA foreign_keys = OFF"))
-        conn.execute(
-            sa.text(
-                "INSERT INTO project_repository_links (project_id, repository_id, revision, tenant_id)"
-                " VALUES ('prj_1', 'repo_1', 1, 'tenant_1')"
-            )
-        )
+def test_an_existing_link_reads_a_null_base_branch(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    tenant, project = seed_repository(engine)
+    insert(engine, "project_repository_links", [{"project_id": project, "repository_id": "repo", "tenant_id": tenant}])
 
     runner.upgrade(_REVISION)
 
@@ -47,18 +42,17 @@ def test_an_existing_link_reads_a_null_base_branch(tmp_path: Path) -> None:
     assert held == [None]
 
 
-def test_the_new_column_matches_the_declared_schema(tmp_path: Path) -> None:
-    _, engine = migrate_to(tmp_path, "head")
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+def test_the_new_column_matches_the_declared_schema(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    _, engine = migrated_hub("head")
+    with peer_engine(store_backend, store_selection, tmp_path) as declared:
         s.metadata.create_all(declared)
         assert _columns(engine)["base_branch"] == _columns(declared)["base_branch"]
-    finally:
-        declared.dispose()
 
 
-def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_a_rerun_over_a_store_already_reshaped_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     schema = _snapshot(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
@@ -68,8 +62,8 @@ def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -
     assert _snapshot(engine) == schema
 
 
-def test_the_downgrade_restores_the_store_exactly(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_restores_the_store_exactly(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = _snapshot(engine)
     runner.upgrade(_REVISION)
 

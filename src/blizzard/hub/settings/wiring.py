@@ -2,8 +2,8 @@
 
 A graph without settings declares each port absent. Every graph holds the borrowed boot ``HubConfig``, the transcript
 caps it resolves, and one :class:`HubConfigSource` over it, reading the settings graph's resolution when one is
-borrowed, the live ``[tracing]`` and ``[egress]`` configs, annotation interval and runner offline cutoff read through
-that source, the hub's resolved flags, and the public URL a close note links a chunk's board page under."""
+borrowed, the live ``[tracing]`` and ``[egress]`` configs, annotation interval, runner offline cutoff and node defaults
+read through that source, the hub's resolved flags, and the public URL a close note links a chunk's board page under."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from blizzard.foundation.flags import Flags, resolve_flags, warn_held_keys, warn
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.config import HubConfig
+from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from blizzard.hub.domain.observability.egress.boot import LiveEgressConfig
 from blizzard.hub.domain.observability.forge_status import LiveAnnotationInterval
 from blizzard.hub.domain.observability.tracing.repository import LiveTracingConfig
@@ -87,6 +88,11 @@ def live_offline_cutoff(source: HubConfigSource) -> LiveOfflineCutoff:
     return LiveOfflineCutoff(lambda: source.current().runner_offline_after_seconds)
 
 
+def live_node_defaults(source: HubConfigSource) -> LiveNodeDefaults:
+    """The hub's node defaults read live through ``source``."""
+    return LiveNodeDefaults(lambda: source.current().node_defaults.node_defaults())
+
+
 def board_public_url(boot: HubConfig) -> BoardPublicUrl:
     """The boot config's public URL, which a close note links each chunk's board page under."""
     return BoardPublicUrl(boot.public_url)
@@ -105,7 +111,7 @@ def build_hub_flags(config: HubConfig) -> Flags:
 
 def register_boot(registry: Registry) -> None:
     """Declare the borrowed boot config, the transcript caps, flags and board public URL it resolves, and the live
-    tracing and egress configs, annotation interval and runner offline cutoff."""
+    tracing and egress configs, annotation interval, runner offline cutoff and node defaults."""
     registry.context(port(HubConfig), lifetime=Lifetime.PROCESS)
     registry.factory(build_hub_flags, lifetime=Lifetime.PROCESS)
     registry.factory(boot_transcript_caps, lifetime=Lifetime.PROCESS)
@@ -114,6 +120,7 @@ def register_boot(registry: Registry) -> None:
     registry.factory(live_close_drain_interval, lifetime=Lifetime.PROCESS)
     registry.factory(live_annotation_interval, lifetime=Lifetime.PROCESS)
     registry.factory(live_offline_cutoff, lifetime=Lifetime.PROCESS)
+    registry.factory(live_node_defaults, lifetime=Lifetime.PROCESS)
     registry.factory(board_public_url, lifetime=Lifetime.PROCESS)
 
 

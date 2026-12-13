@@ -9,11 +9,12 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.runners.host import origins_of
 from blizzard.hub.store import schema as s
+from tests.support.migrations.historical_hub_cases import peer_engine
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import default_tenant, migrate_to
+from tests.support.scaffolding import default_tenant
 
 pytestmark = [pytest.mark.component]
 
@@ -39,8 +40,8 @@ def _hosts(engine: sa.Engine, tenant: str) -> None:
             )
 
 
-def test_a_pre_change_host_reads_as_its_one_url_or_none(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_a_pre_change_host_reads_as_its_one_url_or_none(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _hosts(engine, default_tenant(engine))
 
     runner.upgrade(_REVISION)
@@ -52,18 +53,17 @@ def test_a_pre_change_host_reads_as_its_one_url_or_none(tmp_path: Path) -> None:
     assert [origins_of(None, row.url) for row in rows] == [("https://a.example",), ()]
 
 
-def test_the_new_column_matches_the_declared_schema(tmp_path: Path) -> None:
-    _, engine = migrate_to(tmp_path, "head")
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+def test_the_new_column_matches_the_declared_schema(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    _, engine = migrated_hub("head")
+    with peer_engine(store_backend, store_selection, tmp_path) as declared:
         s.metadata.create_all(declared)
         assert _columns(engine)["urls"] == _columns(declared)["urls"]
-    finally:
-        declared.dispose()
 
 
-def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_a_rerun_over_a_store_already_reshaped_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     schema = _snapshot(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
@@ -73,8 +73,8 @@ def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -
     assert _snapshot(engine) == schema
 
 
-def test_the_downgrade_restores_the_store_exactly(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_restores_the_store_exactly(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = _snapshot(engine)
     _hosts(engine, default_tenant(engine))
     runner.upgrade(_REVISION)

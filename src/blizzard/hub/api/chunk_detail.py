@@ -61,6 +61,7 @@ from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import FlowFact, PollPolicy, SubmissionRecord
+from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults, LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, GraphSummary, IReadGraphRepository
 from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
@@ -106,6 +107,8 @@ class ChunkDetailInputs:
     node_names: Mapping[str, Mapping[str, str]]
     #: The chunk's pinned graph, read only while a hub node's poll is pending and no escalation is open.
     pending_graph: Graph | None
+    #: The hub's node defaults as the load read them, which a pending node's unauthored cadence falls back to.
+    node_defaults: HubNodeDefaults
     blocked: BlockedView | None
     neighborhood: ChunkNeighborhoodView
     delete_refusal: ChunkDeleteRefusal | None
@@ -192,6 +195,7 @@ class ChunkDetailLoader:
         flows: IReadFlows,
         flow_views: IReadFlowViews,
         lines: FlowLineReads,
+        node_defaults: LiveNodeDefaults,
     ) -> None:
         self._units = units
         self._records = records
@@ -213,6 +217,7 @@ class ChunkDetailLoader:
         self._flows = flows
         self._flow_views = flow_views
         self._lines = lines
+        self._node_defaults = node_defaults
 
     def load(self, chunk_id: str) -> ChunkDetailInputs | None:
         """The chunk's inputs, or ``None`` when no live chunk has ``chunk_id``."""
@@ -229,6 +234,7 @@ class ChunkDetailLoader:
             graph_summaries=read.graph_summaries,
             node_names=read.node_names,
             pending_graph=read.pending_graph,
+            node_defaults=self._node_defaults.current(),
             blocked=read.blocked,
             neighborhood=read.neighborhood,
             delete_refusal=read.delete_refusal,
@@ -457,7 +463,7 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         repository_targets=repository_target_views(chunk, inputs.captured, inputs.repo_config),
         cost=usage_total_view(facts.usage_total()),
         usage=_usage_views(facts),
-        pending=_pending_view(facts, inputs.pending_graph),
+        pending=_pending_view(facts, inputs.pending_graph, inputs.node_defaults),
         bounces=bounce_views(facts, inputs.submissions),
         flow_places=list(inputs.flow_places),
         # The whole flow history, not its newest fact: the board derives its wait and landing summaries from it.
@@ -504,8 +510,9 @@ def _escalation_view(facts: ChunkFacts) -> ChunkEscalationView | None:
     )
 
 
-def _pending_view(facts: ChunkFacts, graph: Graph | None) -> PendingView | None:
-    """The pending hub node's poll, named in the chunk's pinned graph — whose node alone carries the poll policy."""
+def _pending_view(facts: ChunkFacts, graph: Graph | None, defaults: HubNodeDefaults) -> PendingView | None:
+    """The pending hub node's poll, named in the chunk's pinned graph — whose node carries the poll policy, its
+    unauthored values the hub's ``defaults``."""
     pending = facts.hub_node_pending()
     if pending is None or facts.open_escalation() is not None:
         return None
@@ -514,7 +521,7 @@ def _pending_view(facts: ChunkFacts, graph: Graph | None) -> PendingView | None:
         return None
     return PendingView(
         node_name=node.name,
-        next_poll_at=iso_utc(PollPolicy.of(node).due_at(pending)),
+        next_poll_at=iso_utc(PollPolicy.of(node, defaults).due_at(pending)),
         kind=open_value(WaitKind, pending.kind),
         since=iso_utc(facts.hub_node_pending_since(node_id=pending.node_id, epoch=pending.epoch) or pending.polled_at),
     )

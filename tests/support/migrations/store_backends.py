@@ -108,7 +108,7 @@ def postgres_database(server_url: str, *, prefix: str) -> Generator[str]:
     if server.get_backend_name() != "postgresql":
         raise ValueError(f"not a PostgreSQL URL: {server.drivername}")
     name = f"{prefix}_{uuid.uuid4().hex[:12]}"
-    admin = sa.create_engine(server, isolation_level="AUTOCOMMIT")
+    admin = sa.create_engine(server, isolation_level="AUTOCOMMIT").execution_options(migration_census_admin=True)
     try:
         with admin.connect() as connection:
             connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
@@ -190,7 +190,36 @@ _SELECTION = pytest.StashKey[Selection]()
 def pytest_configure(config: pytest.Config) -> None:
     # An xdist worker inherits the environment its controller has already probed.
     worker = hasattr(config, "workerinput")
+    if config.getoption("--migration-census"):
+        from tests.support.migrations.census import ROOTS
+
+        if (
+            config.option.keyword
+            or config.option.markexpr
+            or config.option.collectonly
+            or config.getoption("ignore", default=[])
+            or config.getoption("ignore_glob", default=[])
+            or config.getoption("deselect", default=[])
+        ):
+            raise pytest.UsageError(
+                "migration census requires an unfiltered execution, not selection or collection only"
+            )
+        paths = [(config.invocation_params.dir / arg).resolve() for arg in config.args]
+        if len(paths) != len(ROOTS) or set(paths) != {(config.rootpath / root).resolve() for root in ROOTS}:
+            raise pytest.UsageError("migration census requires both complete shipped migration test directories")
     config.stash[_SELECTION] = select_backends(os.environ, probe=(lambda _: None) if worker else probe_server)
+    if config.getoption("--migration-census"):
+        from tests.support.migrations.census import MigrationCensus
+
+        if config.stash[_SELECTION].backends != (Backend.SQLITE, Backend.POSTGRES):
+            raise pytest.UsageError("migration census requires both store backends")
+        if os.environ.get("BLIZZARD_RUN_RETIRED_MIGRATION_TESTS") != "1":
+            raise pytest.UsageError("migration census requires BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1")
+        config.pluginmanager.register(MigrationCensus(), "migration-census")
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--migration-census", action="store_true", help="reconcile all shipped migration cases")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -203,6 +232,11 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "store_backend" in metafunc.fixturenames:
         backends = metafunc.config.stash[_SELECTION].backends
+        only = metafunc.definition.get_closest_marker("migration_backend_only")
+        if only:
+            if len(only.args) != 1 or only.args[0] not in (Backend.SQLITE, Backend.POSTGRES):
+                raise pytest.UsageError("migration_backend_only requires one backend: sqlite or postgres")
+            backends = tuple(backend for backend in backends if backend == only.args[0])
         metafunc.parametrize("store_backend", backends, ids=[b.value for b in backends], indirect=True)
 
 

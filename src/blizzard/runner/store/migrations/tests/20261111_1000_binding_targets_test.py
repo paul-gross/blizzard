@@ -5,15 +5,13 @@ Stores are seeded from the parent revision's tables, never from ``src/blizzard/r
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner import runtime as runner_runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = [pytest.mark.component]
 
@@ -29,10 +27,9 @@ def _insert(conn: sa.Connection, table: str, **values: object) -> None:
     conn.execute(sa.text(f"INSERT INTO {table} ({columns}) VALUES ({binds})"), values)
 
 
-def _store_at_parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
-    config = init_host(tmp_path)
+def _store_at_parent(runner_host: RunnerHost) -> tuple[MigrationRunner, sa.Engine]:
+    config = runner_host(_PARENT)
     migration = runner_runtime.migration_runner(config)
-    migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)
     with engine.begin() as conn:
         _insert(conn, "runner_identity", runner_id="rn_a", runner_name="rn_a", registered_at=_T0)
@@ -58,8 +55,8 @@ def _count(engine: sa.Engine, table: str) -> int:
         return int(conn.execute(sa.text(f"SELECT COUNT(*) FROM {table}")).scalar_one())
 
 
-def test_the_upgrade_creates_the_table_empty_and_keeps_every_binding(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_the_upgrade_creates_the_table_empty_and_keeps_every_binding(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         migration.upgrade(_REVISION)
 
@@ -69,8 +66,8 @@ def test_the_upgrade_creates_the_table_empty_and_keeps_every_binding(tmp_path: P
         engine.dispose()
 
 
-def test_the_downgrade_drops_the_table_and_a_reupgrade_creates_it_again(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_the_downgrade_drops_the_table_and_a_reupgrade_creates_it_again(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         migration.downgrade(_PARENT)
@@ -83,8 +80,8 @@ def test_the_downgrade_drops_the_table_and_a_reupgrade_creates_it_again(tmp_path
         engine.dispose()
 
 
-def test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         with engine.begin() as conn:

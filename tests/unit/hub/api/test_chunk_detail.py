@@ -8,6 +8,7 @@ from datetime import timedelta
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.node_steps import Executor
 from blizzard.hub.api.chunk_detail import ChunkDetailInputs, render_chunk_detail
+from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.domain.artifact.model import GitCommitArtifact, Provenance, StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, TransitionFact, WorkRef
@@ -45,6 +46,7 @@ def _inputs() -> ChunkDetailInputs:
         },
         node_names={"gr_1": {"nd_build": "build", "nd_review": "review"}},
         pending_graph=None,
+        node_defaults=NodeDefaultsConfig().node_defaults(),
         blocked=None,
         neighborhood=ChunkNeighborhoodView(
             prerequisites=[ChunkNeighborView(chunk_id="ch_0", status=ChunkStatus.DONE, satisfied=True)], dependents=[]

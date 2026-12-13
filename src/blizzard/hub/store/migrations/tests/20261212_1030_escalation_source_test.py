@@ -1,21 +1,21 @@
 """Legacy escalation rows keep their original detail without inventing a source."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from tests.support.scaffolding import default_tenant, migrate_to, seed_chunk, seed_graph, stamp
+from tests.support.migrations.store_backends import MigratedHub
+from tests.support.scaffolding import default_tenant, seed_chunk, seed_graph, stamp
 
 pytestmark = pytest.mark.component
 _PARENT = "20261212_1020"
 _REVISION = "20261212_1030"
 
 
-def test_escalation_source_upgrade_retry_and_downgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_escalation_source_upgrade_retry_and_downgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     tenant = default_tenant(engine)
     now = datetime(2026, 12, 12, tzinfo=UTC)
     table = s.escalations

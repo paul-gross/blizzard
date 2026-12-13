@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.store import schema
+from tests.support.migrations.historical_hub_cases import peer_engine
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = [pytest.mark.component]
 
@@ -29,20 +29,19 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def test_the_touched_tables_match_the_declared_schema(tmp_path: Path) -> None:
-    _, engine = migrate_to(tmp_path, _REVISION)
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+def test_the_touched_tables_match_the_declared_schema(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    _, engine = migrated_hub(_REVISION)
+    with peer_engine(store_backend, store_selection, tmp_path) as declared:
         schema.metadata.create_all(declared)
         migrated, wanted = _snapshot(engine), _snapshot(declared)
-    finally:
-        declared.dispose()
 
     assert {table: migrated[table] for table in _TOUCHED} == {table: wanted[table] for table in _TOUCHED}
 
 
-def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _REVISION)
+def test_a_rerun_over_a_store_already_reshaped_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
     reshaped = _snapshot(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
@@ -52,8 +51,8 @@ def test_a_rerun_over_a_store_already_reshaped_changes_nothing(tmp_path: Path) -
     assert _snapshot(engine) == reshaped
 
 
-def test_the_downgrade_restores_the_store_exactly(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_restores_the_store_exactly(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = _snapshot(engine)
     runner.upgrade(_REVISION)
     after = _snapshot(engine)

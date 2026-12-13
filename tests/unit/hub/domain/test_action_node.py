@@ -168,19 +168,23 @@ def test_poll_keys_on_a_test_action_that_can_answer_a_wait_mint() -> None:
 _AT = datetime(2026, 10, 23, 12, 0, tzinfo=UTC)
 
 
+def _policy(interval: timedelta) -> PollPolicy:
+    return PollPolicy(interval=interval, timeout=timedelta(hours=3), park_floor=timedelta(minutes=2))
+
+
 def test_a_waiting_visit_is_due_at_its_interval_without_a_hint() -> None:
     row = HubNodePollFact(node_id="nd", epoch=1, polled_at=_AT)
-    assert PollPolicy(interval=timedelta(seconds=30)).due_at(row) == _AT + timedelta(seconds=30)
+    assert _policy(timedelta(seconds=30)).due_at(row) == _AT + timedelta(seconds=30)
 
 
 def test_a_later_next_poll_at_postpones_the_visit() -> None:
     row = HubNodePollFact(node_id="nd", epoch=1, polled_at=_AT, next_poll_at=_AT + timedelta(minutes=5))
-    assert PollPolicy(interval=timedelta(seconds=30)).due_at(row) == _AT + timedelta(minutes=5)
+    assert _policy(timedelta(seconds=30)).due_at(row) == _AT + timedelta(minutes=5)
 
 
 def test_an_earlier_next_poll_at_never_hastens_the_visit() -> None:
     row = HubNodePollFact(node_id="nd", epoch=1, polled_at=_AT, next_poll_at=_AT + timedelta(seconds=5))
-    assert PollPolicy(interval=timedelta(seconds=30)).due_at(row) == _AT + timedelta(seconds=30)
+    assert _policy(timedelta(seconds=30)).due_at(row) == _AT + timedelta(seconds=30)
 
 
 def test_parked_wait_uses_latest_poll_and_two_minute_floor() -> None:
@@ -191,5 +195,5 @@ def test_parked_wait_uses_latest_poll_and_two_minute_floor() -> None:
         kind="awaiting-merge",
         last_polled_at=_AT + timedelta(minutes=3),
     )
-    assert PollPolicy(interval=timedelta(seconds=30)).due_at(row) == _AT + timedelta(minutes=5)
-    assert PollPolicy(interval=timedelta(minutes=4)).due_at(row) == _AT + timedelta(minutes=7)
+    assert _policy(timedelta(seconds=30)).due_at(row) == _AT + timedelta(minutes=5)
+    assert _policy(timedelta(minutes=4)).due_at(row) == _AT + timedelta(minutes=7)

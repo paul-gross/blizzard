@@ -17,7 +17,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.toml_emit import toml_literal
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.hub.config import ConfigError as HubConfigError
-from blizzard.hub.config import HubConfig, parse_egress_config, read_legacy_keys, render_egress_toml
+from blizzard.hub.config import HubConfig, NodeDefaultsConfig, parse_egress_config, read_legacy_keys, render_egress_toml
 from blizzard.hub.config_defaults import ENV_DB_URL as HUB_ENV_DB_URL
 from blizzard.hub.config_defaults import ENV_HOST as HUB_ENV_HOST
 from blizzard.hub.config_defaults import ENV_PORT as HUB_ENV_PORT
@@ -218,6 +218,40 @@ def test_runner_offline_after_seconds_defaults_to_300_and_round_trips_through_to
     edited.config_path.write_text(edited.to_toml())
 
     assert load_hub_config(edited.root).runner_offline_after_seconds == 14400
+
+
+def test_node_defaults_default_and_round_trip_through_to_toml_and_load(tmp_path: Path) -> None:
+    config = _hub_config(tmp_path)
+    assert config.node_defaults == NodeDefaultsConfig(
+        bounce_cap=5,
+        poll_interval_seconds=30,
+        poll_timeout_seconds=10800,
+        stuck_after=3,
+        park_poll_floor_seconds=120,
+    )
+    moved = NodeDefaultsConfig(
+        bounce_cap=8, poll_interval_seconds=45, poll_timeout_seconds=600, stuck_after=4, park_poll_floor_seconds=300
+    )
+    edited = dataclasses.replace(config, node_defaults=moved)
+    edited.config_path.write_text(edited.to_toml())
+
+    assert load_hub_config(edited.root).node_defaults == moved
+
+
+@pytest.mark.parametrize(
+    "key", ["bounce_cap", "poll_interval_seconds", "poll_timeout_seconds", "stuck_after", "park_poll_floor_seconds"]
+)
+@pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
+def test_node_defaults_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
+    (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\n{key} = {value}\n")
+    with pytest.raises(HubConfigError, match=re.escape(f"node_defaults.{key}")):
+        load_hub_config(tmp_path)
+
+
+def test_node_default_durations_must_fit_timedelta(tmp_path: Path) -> None:
+    (tmp_path / "blizzard-hub.toml").write_text("[node_defaults]\npoll_timeout_seconds = 86400000000000\n")
+    with pytest.raises(HubConfigError, match=re.escape("node_defaults.poll_timeout_seconds")):
+        load_hub_config(tmp_path)
 
 
 def test_annotation_interval_seconds_absent_from_toml_defaults_to_120(tmp_path: Path) -> None:

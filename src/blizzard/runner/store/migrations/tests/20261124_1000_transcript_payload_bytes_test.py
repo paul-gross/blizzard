@@ -8,7 +8,6 @@ Stores are seeded from SQL written against the parent revision's shape, never fr
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -16,7 +15,7 @@ import sqlalchemy as sa
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner import runtime as runner_runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 from tests.support.runner_scope_seeding import T0
 
 pytestmark = [pytest.mark.component]
@@ -34,12 +33,11 @@ _TOTAL_ROWS = sum(_PENDING_ROWS.values()) + 1
 _ESCAPED = json.dumps({"text": "café ☃"})
 
 
-def _store_at_parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
+def _store_at_parent(runner_host: RunnerHost) -> tuple[MigrationRunner, sa.Engine]:
     """A parent-revision store holding two runners' pending rows over several pages, the last one escaped non-ASCII,
     and one acked marker."""
-    config = init_host(tmp_path)
+    config = runner_host(_PARENT)
     migration = runner_runtime.migration_runner(config)
-    migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)
     rows: list[dict[str, object]] = [
         {"runner": runner, "seq": seq, "final": False, "payload": json.dumps({"i": seq}), "acked_at": None}
@@ -57,6 +55,10 @@ def _store_at_parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
         }
     )
     with engine.begin() as conn:
+        conn.execute(
+            sa.text("INSERT INTO runner_identity (runner_id, runner_name, registered_at) VALUES (:id, :id, :at)"),
+            [{"id": runner, "at": T0.isoformat()} for runner in _PENDING_ROWS],
+        )
         conn.execute(
             sa.text(
                 "INSERT INTO transcript_outbound_buffer (seq, segment_id, chunk_id, final, payload, created_at,"
@@ -83,8 +85,8 @@ def _sizes(engine: sa.Engine) -> dict[tuple[str, int], tuple[str, int]]:
         }
 
 
-def test_the_upgrade_fills_every_pending_and_acked_row_with_its_payload_byte_length(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_the_upgrade_fills_every_pending_and_acked_row_with_its_payload_byte_length(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         migration.upgrade(_REVISION)
 
@@ -97,8 +99,8 @@ def test_the_upgrade_fills_every_pending_and_acked_row_with_its_payload_byte_len
         engine.dispose()
 
 
-def test_the_downgrade_drops_the_column_and_a_second_upgrade_restores_it(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_the_downgrade_drops_the_column_and_a_second_upgrade_restores_it(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         before = _columns(engine)
         migration.upgrade(_REVISION)
@@ -118,8 +120,8 @@ def test_the_downgrade_drops_the_column_and_a_second_upgrade_restores_it(tmp_pat
         engine.dispose()
 
 
-def test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing(tmp_path: Path) -> None:
-    migration, engine = _store_at_parent(tmp_path)
+def test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing(runner_host: RunnerHost) -> None:
+    migration, engine = _store_at_parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         columns, sizes = _columns(engine), _sizes(engine)
