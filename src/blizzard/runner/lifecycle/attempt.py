@@ -608,7 +608,7 @@ class Attempt:
         inverse of :meth:`abandon`, nothing released, closed, bumped, or minted, no retry consumed. Multi-tick:
         this only SIGINTs the worker's and any in-flight elicitation's groups, then records the
         park naming that elicitation; ``DormantSession.on_unpause`` finishes the teardown on later ticks — a
-        survivor is SIGKILLed only past ``SHUTDOWN_DRAIN_DEADLINE`` from ``parked_at`` — so the envelope survives."""
+        survivor is SIGKILLed only past ``shutdown_drain_seconds`` from ``parked_at`` — so the envelope survives."""
         lease = self.lease
         now = self.ctx.clock.now()
         interrupt_owned_process(

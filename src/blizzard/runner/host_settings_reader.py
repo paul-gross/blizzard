@@ -273,6 +273,8 @@ class HostSettingsReader:
             replace(
                 self.host,
                 tick_seconds=parsed.tick_seconds,
+                hub_timeout_seconds=parsed.hub_timeout_seconds,
+                shutdown_drain_seconds=parsed.shutdown_drain_seconds,
                 tracing=parsed.tracing,
                 transcripts=parsed.transcripts,
                 worker_stdout=parsed.worker_stdout,

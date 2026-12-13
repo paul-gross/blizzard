@@ -30,6 +30,7 @@ from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.route_paths import runner_prefix
@@ -98,6 +99,8 @@ DEFAULT_AUTH_HUB_ROLE = "mirror"
 DEFAULT_WORKER_STDOUT_RETENTION_DAYS = 14
 #: Seconds a timed host waits from the end of one tick to the start of the next.
 DEFAULT_TICK_SECONDS = 30.0
+#: The timeout on each of a runner loop's calls to the hub.
+DEFAULT_HUB_TIMEOUT_SECONDS = 30.0
 # Both switches are off until an operator turns them on.
 DEFAULT_QUEUE_STRICT = False
 DEFAULT_TRANSCRIPTS_SHIP = False
@@ -842,6 +845,7 @@ class RunnerConfig:
     #: the periodic sweep prunes them (``[worker_stdout] retention_days``) —
     #: independent of lease release, which leaves them in place.
     worker_stdout_retention_days: int = DEFAULT_WORKER_STDOUT_RETENTION_DAYS
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: Lease-trace sweep knobs; every field at its default when ``[tracing]`` is absent.
     tracing: RunnerTracingConfig = field(default_factory=RunnerTracingConfig)
     #: The host's ``[flags]`` overrides — flag name to on or off; matched to the registry at composition.

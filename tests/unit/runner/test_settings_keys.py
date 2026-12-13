@@ -112,6 +112,8 @@ def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
 
     assert host_keys(HOST_REGISTRY) == {
         "tick_seconds": Lifetime.PASS,
+        "hub_timeout_seconds": Lifetime.PASS,
+        "shutdown_drain_seconds": Lifetime.PASS,
         "tracing.sweep_seconds": Lifetime.PASS,
         "tracing.settle_seconds": Lifetime.PASS,
         "tracing.batch_limit": Lifetime.PASS,

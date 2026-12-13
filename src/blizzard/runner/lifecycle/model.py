@@ -26,7 +26,6 @@ from blizzard.runner.hub.client import QueueEntry
 from blizzard.runner.leases.closure import ESCALATION_MINT
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.route_binding import holds_route
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkSpend, ChunkState
 from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode
 from blizzard.runner.throttle.pause import PausePark, needs_pause_park
@@ -585,9 +584,9 @@ def restart_disposition(view: ChunkState, runner_id: str, *, fenced: bool) -> Re
     return RestartDisposition.ABANDON
 
 
-def pause_park_drain_expired(park: PausePark, *, now: datetime) -> bool:
+def pause_park_drain_expired(park: PausePark, *, now: datetime, drain_seconds: float) -> bool:
     """The interrupt's budget has run out: a survivor of the park's interrupt is SIGKILLed."""
-    return now >= park.parked_at + timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE)
+    return now >= park.parked_at + timedelta(seconds=drain_seconds)
 
 
 def park_names_elicitation(park: PausePark, elicitation: PendingElicitation | None) -> bool:

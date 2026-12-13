@@ -53,6 +53,7 @@ from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.process.worker_scratch import IWorkerScratchDirs
@@ -132,6 +133,7 @@ class LoopConfig:
     #: the periodic `Retention` sweep prunes them — unrelated to release, which
     #: leaves them in place.
     worker_stdout_retention_days: int = 14
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: The per-chunk spend cap; ``None`` means no cap.
     chunk_cap_usd: float | None = None
     #: The runner-wide spend ceiling; ``None`` means no ceiling.

@@ -115,7 +115,6 @@ from blizzard.runner.lifecycle.session import (
     rotation_breach,
     selection_is_strict,
 )
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.lifecycle.takeover import OpenTakeover
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkSpend, ChunkState
 from blizzard.runner.node_steps.envelope import EnvelopeNode, RotateBounds
@@ -496,9 +495,9 @@ def test_fenced_out_by_newer_epoch_or_level_restart_unless_held() -> None:
 
 def test_pause_park_settled() -> None:
     park = PausePark(lease_id="lease_1", chunk_id="ch_1", parked_at=_NOW, interrupted_elicitation_id=7)
-    deadline = _NOW + timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE)
-    assert not pause_park_drain_expired(park, now=deadline - timedelta(seconds=1))
-    assert pause_park_drain_expired(park, now=deadline)
+    deadline = _NOW + timedelta(seconds=5)
+    assert not pause_park_drain_expired(park, now=deadline - timedelta(seconds=1), drain_seconds=5)
+    assert pause_park_drain_expired(park, now=deadline, drain_seconds=5)
     named = PendingElicitation(
         id=7,
         lease_id="lease_1",

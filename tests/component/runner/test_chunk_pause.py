@@ -40,7 +40,6 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap
@@ -748,9 +747,8 @@ def test_a_worker_that_exits_on_its_interrupt_has_its_generation_recorded_after_
 
 
 def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budget_passes(tmp_path: Path):
-    """AC4/AC6: before ``parked_at + SHUTDOWN_DRAIN_DEADLINE`` the survivor is neither
-    killed nor woken, even with the pause lifted; the first tick at or past it SIGKILLs
-    it; and the session wakes only once nothing of the lease's is alive. No tick sleeps."""
+    """Before ``parked_at`` plus the configured drain the survivor is neither killed nor woken, pause lifted or not;
+    the first tick at it SIGKILLs, and the session wakes only once nothing of the lease's is alive."""
     store = _store(tmp_path)
     _seed_running_lease(store)
     probe = FakeProbe(alive={(100, "start-100")}, groups_alive={100})  # ignores SIGINT: stays alive
@@ -760,13 +758,14 @@ def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budge
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = _make_ctx(store, hub, harness, probe, clock=clock)
+    ctx = replace(ctx, config=replace(ctx.config, shutdown_drain_seconds=5.0))
 
     tick(ctx)
     assert probe.interrupted_groups == [100] and probe.killed_groups == []
     assert store.open_pause_parks()["lease_1"].parked_at == _NOW
 
     hub.chunks["ch_1"] = _running_chunk()  # the operator resumes it right away
-    clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE - 1))
+    clock.advance(timedelta(seconds=4))
     tick(ctx)
 
     assert probe.killed_groups == [] and probe.killed == []  # within the budget: left alone

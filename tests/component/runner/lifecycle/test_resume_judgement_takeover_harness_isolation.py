@@ -830,6 +830,7 @@ def test_startup_reconciliation_uses_newly_composed_set(tmp_path: Path) -> None:
         FakeProbe(),
         old_registry,
         invocation_harnesses=sets,
+        drain_seconds=lambda: 60.0,
     )
 
     marking.reconcile_sessions()

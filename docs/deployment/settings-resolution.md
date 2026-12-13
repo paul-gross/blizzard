@@ -109,6 +109,8 @@ names overlap.
 | `subscription[].name`                           | `HOST_REGISTRY`    | `required`                         | subscription | [Account](./runner-settings.md#subscriptionname)                          |
 | `subscription[].sample_interval_seconds`        | `HOST_REGISTRY`    | `300`                              | subscription | [Account](./runner-settings.md#subscriptionsample_interval_seconds)       |
 | `subscription[].usage_api_base`                 | `HOST_REGISTRY`    | `null`                             | subscription | [Account](./runner-settings.md#subscriptionusage_api_base)                |
+| `hub_timeout_seconds`                           | `HOST_REGISTRY`    | `30.0`                             | host         | [Account](./runner-settings.md#hub_timeout_seconds)                       |
+| `shutdown_drain_seconds`                        | `HOST_REGISTRY`    | `60.0`                             | host         | [Account](./runner-settings.md#shutdown_drain_seconds)                    |
 | `tick_seconds`                                  | `HOST_REGISTRY`    | `30.0`                             | host         | [Account](./runner-settings.md#tick_seconds)                              |
 | `tools.env_passthrough`                         | `HOST_REGISTRY`    | `[]`                               | host         | [Account](./runner-settings.md#toolsenv_passthrough)                      |
 | `tools.path_prepend`                            | `HOST_REGISTRY`    | `[]`                               | host         | [Account](./runner-settings.md#toolspath_prepend)                         |
