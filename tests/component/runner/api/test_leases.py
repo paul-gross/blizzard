@@ -34,6 +34,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc, count_queries
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -368,7 +369,8 @@ def test_an_open_ask_on_one_chunk_changes_only_that_chunk_s_display_status(tmp_p
             session=SessionReference(CLAUDE_CODE_HARNESS_ID, f"sess-{n}"),
             spawned_at=_NOW,
         )
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="q_1",

@@ -47,6 +47,7 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _FOREIGN_HARNESS_ID = "foreign"
@@ -116,7 +117,8 @@ def test_disabled_owner_defers_wake_without_consuming_it_until_recovered(tmp_pat
         route_environment_ids=["e1"],
     )
     if wake == "answer":
-        store.record_ask(
+        record_ask_in_unit(
+            store,
             lease_id="lease_a",
             chunk_id="ch_a",
             question_id="qn_1",
@@ -198,7 +200,8 @@ def test_on_answer_blocked_by_unresolvable_owner_escalates_in_place(tmp_path: Pa
     store.record_binding(
         chunk_id="ch_blocked", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1"
     )
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_blocked",
         chunk_id="ch_blocked",
         question_id="qn_1",
@@ -412,7 +415,8 @@ def test_park_on_ask_skips_only_the_usage_record_when_owner_unresolvable(tmp_pat
     store.record_binding(
         chunk_id="ch_blocked", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1"
     )
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_blocked",
         chunk_id="ch_blocked",
         question_id="qn_1",

@@ -394,8 +394,9 @@ export const runnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmIte
  *
  * Clear a needs_human chunk's local hold.
  *
- * ``409`` while the chunk's takeover is still open (end the interactive session first),
- * or while the chunk carries no open escalation (nothing needs_human to clear).
+ * ``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries
+ * no open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery
+ * or release is pending.
  */
 export const requeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPost = <ThrowOnError extends boolean = false>(options: Options<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData, ThrowOnError>): RequestResult<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError> => (options.client ?? client).post<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError>({ url: '/runners/{runner_id}/api/chunks/{chunk_id}/requeues', ...options });
 
@@ -608,7 +609,8 @@ export const getChunkAsksRunnersRunnerIdApiLeasesLeaseIdAsksGet = <ThrowOnError 
  * Record a worker's ask against its lease, minting the question id.
  *
  * Token-authorized like every other worker verb, since activeness alone would admit an open takeover's
- * closed reference lease too. ``409`` when the lease is that closed reference lease.
+ * closed reference lease too. ``409`` when the lease is closed, or while its chunk's binding recovery or release
+ * is pending.
  */
 export const recordAskRunnersRunnerIdApiLeasesLeaseIdAsksPost = <ThrowOnError extends boolean = false>(options: Options<RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostData, ThrowOnError>): RequestResult<RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostResponses, RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostErrors, ThrowOnError> => (options.client ?? client).post<RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostResponses, RecordAskRunnersRunnerIdApiLeasesLeaseIdAsksPostErrors, ThrowOnError>({
     url: '/runners/{runner_id}/api/leases/{lease_id}/asks',

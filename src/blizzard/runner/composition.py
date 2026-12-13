@@ -174,6 +174,7 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
@@ -1522,8 +1523,8 @@ def runner_takeover(
     )
 
 
-def runner_requeue(requeue: IWriteRequeueRepository, clock: IClock) -> RequeueService:
-    return RequeueService(requeue, clock)
+def runner_requeue(requeue: IWriteRequeueRepository, holds: IWriteChunkHoldUnits, clock: IClock) -> RequeueService:
+    return RequeueService(requeue, holds, clock)
 
 
 def runner_attachments(

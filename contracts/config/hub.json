@@ -233,6 +233,16 @@
       "type": "string"
     },
     {
+      "default": 2.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "delivery_tick_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,

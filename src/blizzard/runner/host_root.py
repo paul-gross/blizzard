@@ -164,6 +164,7 @@ def register_runner_store_graph(registry: Registry) -> RunnerStoreRefs:
         stores.attachments,
         stores.requeue,
         stores.overload,
+        stores.takeover,
     )
     lifecycle.register_runner_store_ports(registry, stores.checks, stores.git_commit_declarations, stores.takeover)
     settings.register_runner_store_ports(registry, stores.settings)

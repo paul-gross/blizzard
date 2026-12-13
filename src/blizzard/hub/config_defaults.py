@@ -28,6 +28,8 @@ AUTH_MODE_OAUTH = "oauth"
 DEFAULT_ANNOTATION_INTERVAL_SECONDS = 120
 #: A hub action pass's bound, in seconds.
 DEFAULT_ACTION_PASS_SECONDS = 300
+#: Idle interval between delivery driver ticks, in seconds.
+DEFAULT_DELIVERY_INTERVAL_SECONDS = 2.0
 #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
 DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS = 300
 #: How long a hub sign-in session stays valid with no activity, in seconds — a generous working-day window.

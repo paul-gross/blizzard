@@ -29,6 +29,13 @@ class HubConfigSource:
         """The settings' live resolution, or the boot config without settings — what a pass binds."""
         return self._boot if self._live is None else resolve_live_config(*self._live)
 
+    def isolated(self) -> HubConfigSource:
+        """A source over the same settings with an independent reader lock."""
+        if self._live is None:
+            return self
+        reader, footing = self._live
+        return HubConfigSource(self._boot, (reader.isolated(), footing))
+
     def current(self) -> HubConfig:
         """The config the running pass bound, else :meth:`resolved`."""
         bound = current_pass_config()

@@ -25,6 +25,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_ACTION_PASS_SECONDS,
     DEFAULT_ANNOTATION_INTERVAL_SECONDS,
     DEFAULT_CLOSE_FORGE_WRITES_ENABLED,
+    DEFAULT_DELIVERY_INTERVAL_SECONDS,
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
@@ -78,6 +79,7 @@ HUB_REGISTRY = ConfigRegistry(
             "annotation_interval_seconds", INTEGER, default=DEFAULT_ANNOTATION_INTERVAL_SECONDS, lifetime=Lifetime.PASS
         ),
         ConfigKey("action_pass_seconds", INTEGER, default=DEFAULT_ACTION_PASS_SECONDS, lifetime=Lifetime.PASS),
+        ConfigKey("delivery_tick_seconds", NUMBER, default=DEFAULT_DELIVERY_INTERVAL_SECONDS, lifetime=Lifetime.PASS),
         ConfigKey(
             "runner_offline_after_seconds",
             INTEGER,

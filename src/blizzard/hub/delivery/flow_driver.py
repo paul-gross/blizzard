@@ -1,6 +1,7 @@
 """The flow driver — the one hub lane that is not a ``Sweep``, taking every hub step as a turn on its flows. Its
-timed coroutine steps :meth:`FlowDriver.tick` through ``asyncio.to_thread`` every two seconds beside the sweeps, gating
-each tenant's reconcile on one hub-wide probe and a floor (``bzh:probe-gated-pass``) and catching each tenant on its own
+timed coroutine steps :meth:`FlowDriver.tick` through ``asyncio.to_thread`` on its configured interval beside the
+sweeps, gating each tenant's reconcile on one hub-wide probe and a floor (``bzh:probe-gated-pass``) and catching
+each tenant on its own
 (``bzh:pass-isolates-tenants``), then runs each turn the tick started as a task of its own. It serves one hub process,
 and only ``build_hosted_app`` builds it, so no CLI or test build over a live hub's store takes that hub's turns."""
 
@@ -8,8 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+
+# A daemon thread isolates a settings read; it does not arbitrate writes.
+# ast-grep-ignore: bzh:store-exclusive-write
+import threading
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -20,14 +26,13 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.config_defaults import DEFAULT_DELIVERY_INTERVAL_SECONDS
 from blizzard.hub.delivery.flow_changes import publish_flow_facts
 from blizzard.hub.domain.delivery.flows import RECONCILE_FLOOR, AdmittedTurn, Submission, Turn
 from blizzard.hub.domain.delivery.ports.flows import IFlowChangePublisher, IReadFlowLinesCorpus, LineSignature
 from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
 from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
-#: How often the driver ticks when nothing wakes it.
-TICK_SECONDS = 2.0
 #: The least time between two ticks, however often the driver is woken.
 WAKE_FLOOR_SECONDS = 1.0
 
@@ -107,9 +112,18 @@ class FlowDriver:
     a task is running, touched only on the hub's loop and handed to a tick as a snapshot. Boot starts every floor at
     zero."""
 
-    def __init__(self, stores: FlowLineStores, clock: IClock, *, timer: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        stores: FlowLineStores,
+        clock: IClock,
+        *,
+        tick: Callable[[], float],
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._stores = stores
         self._clock = clock
+        self._tick_interval = tick
+        self._interval_read: asyncio.Future[float] | None = None
         self._timer = timer
         self._floors: dict[TenantId, int] = {}
         self._converged: dict[TenantId, tuple[LineSignature, datetime]] = {}
@@ -220,7 +234,7 @@ class FlowDriver:
         return result
 
     async def run(self, shutdown: asyncio.Event) -> None:
-        """Tick every :data:`TICK_SECONDS`, or sooner when woken, until ``shutdown``, starting a task per turn each
+        """Tick at the configured interval, or sooner when woken, until ``shutdown``, starting a task per turn each
         tick takes. A tick that raises is logged and skipped. On shutdown every turn's task is cancelled and awaited,
         writing nothing: the next boot ends those turns."""
         self._loop = asyncio.get_running_loop()
@@ -274,9 +288,28 @@ class FlowDriver:
             self.wake()
 
     async def _wait(self, shutdown: asyncio.Event, started: float) -> None:
-        """Until shutdown, a wake, or :data:`TICK_SECONDS` after ``started``; a wake waits out
+        """Until shutdown, a wake, or the configured interval after ``started``; a wake waits out
         :data:`WAKE_FLOOR_SECONDS` from ``started``."""
-        await _first(shutdown, self._wake, timeout=max(0.0, started + TICK_SECONDS - self._timer()))
+        if self._interval_read is None:
+            self._interval_read = _start_interval_read(self._tick_interval)
+            self._interval_read.add_done_callback(_consume_interval_exception)
+        read = self._interval_read
+        interrupted = [asyncio.create_task(event.wait()) for event in (shutdown, self._wake)]
+        try:
+            done, _ = await asyncio.wait(
+                [read, *interrupted], timeout=DEFAULT_DELIVERY_INTERVAL_SECONDS, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            for task in interrupted:
+                task.cancel()
+        timeout = DEFAULT_DELIVERY_INTERVAL_SECONDS
+        if read in done:
+            self._interval_read = None
+            try:
+                timeout = max(0.0, started + read.result() - self._timer())
+            except Exception:
+                _log.exception("flow driver interval read failed")
+        await _first(shutdown, self._wake, timeout=timeout)
         if self._wake.is_set() and not shutdown.is_set():
             self._wake.clear()
             with contextlib.suppress(TimeoutError):
@@ -307,6 +340,28 @@ class StepWake:
 
 def _started(tenant: TenantId, admitted: Iterable[AdmittedTurn]) -> list[StartedTurn]:
     return [StartedTurn(tenant, a.turn, a.submission) for a in admitted]
+
+
+def _start_interval_read(read: Callable[[], float]) -> asyncio.Future[float]:
+    """Start one detached read, without making event-loop shutdown wait for its thread."""
+    result: Future[float] = Future()
+
+    def run() -> None:
+        if not result.set_running_or_notify_cancel():
+            return
+        try:
+            result.set_result(read())
+        except BaseException as exc:
+            result.set_exception(exc)
+
+    threading.Thread(target=run, name="flow-interval-read", daemon=True).start()
+    return asyncio.wrap_future(result)
+
+
+def _consume_interval_exception(task: asyncio.Future[float]) -> None:
+    """Retrieve a detached read's exception even if the driver has already stopped."""
+    if not task.cancelled():
+        task.exception()
 
 
 async def _first(*events: asyncio.Event, timeout: float) -> None:

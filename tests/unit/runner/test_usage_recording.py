@@ -55,6 +55,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -679,7 +680,8 @@ def test_ask_and_exit_records_the_worker_usage_before_parking(tmp_path: Path):
     and also records that spawn usage; no judgement ran, so no judge fact."""
     store = _store(tmp_path)
     _seed_running_lease(store)
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",
@@ -751,7 +753,8 @@ def test_ask_park_worker_usage_is_idempotent_across_a_re_park(tmp_path: Path):
     )
     lease = store.active_lease_for_chunk("ch_1")
     assert lease is not None
-    store.record_ask(
+    record_ask_in_unit(
+        store,
         lease_id="lease_1",
         chunk_id="ch_1",
         question_id="qn_1",

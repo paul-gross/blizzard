@@ -36,7 +36,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -790,7 +790,7 @@ def test_partially_overlapping_handoff_respects_human_and_live_holds(tmp_path: P
         store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
         store.record_closure(lease_id="lease", chunk_id="ch", node_id="n", reason="escalated", closed_at=_NOW)
         if hold == "requeue":
-            store.record_requeue(chunk_id="ch", at=_NOW)
+            record_requeue_in_unit(store, chunk_id="ch", at=_NOW)
     with store.locked_takeover() as unit:
         store.record_binding_release(intent, recorded_at=_NOW, unit=unit)
     if hold == "active":

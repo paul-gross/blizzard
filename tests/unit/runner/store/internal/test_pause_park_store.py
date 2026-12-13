@@ -29,6 +29,7 @@ from tests.support.runner_fakes import (
     make_stores,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HANDLE_PID = 100
@@ -144,7 +145,9 @@ def test_an_ask_park_on_a_closed_lease_is_not_open(tmp_path: Path):
     across every read that hands it out."""
     store = _store(tmp_path)
     _seed_spawned_lease(store)
-    store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q_1", question="?", options=[], asked_at=_NOW)
+    record_ask_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", question_id="q_1", question="?", options=[], asked_at=_NOW
+    )
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="q_1", parked_at=_NOW)
     assert store.ask_parked_lease_ids() == {"lease_1"}
     assert store.open_park("lease_1") is not None

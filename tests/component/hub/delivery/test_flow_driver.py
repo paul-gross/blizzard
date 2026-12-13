@@ -161,7 +161,7 @@ def test_a_worker_transition_onto_the_node_is_submitted_once_and_takes_its_turn(
 
 def test_controlled_step_reports_probe_failure_and_recovers(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = ControlledClock(world.hub.clock.now())
-    driver = FlowDriver(world.stores, clock)
+    driver = FlowDriver(world.stores, clock, tick=lambda: 2.0)
     app = create_hub_app(
         world.hub.process.resolver.get(HubConfig),
         process=world.hub.process,
@@ -182,7 +182,7 @@ def test_controlled_step_reports_probe_failure_and_recovers(world: World, monkey
 def test_controlled_step_completes_turn_and_move_does_not_run_or_publish(world: World) -> None:
     chunk_id = world.at_merge()
     clock = ControlledClock(world.hub.clock.now())
-    driver = FlowDriver(world.stores, clock)
+    driver = FlowDriver(world.stores, clock, tick=lambda: 2.0)
     lock = asyncio.Lock()
     app = create_hub_app(
         world.hub.process.resolver.get(HubConfig),
@@ -219,7 +219,7 @@ async def test_controlled_step_holds_clock_until_real_turn_finishes(
 ) -> None:
     chunk_id = world.at_merge()
     clock = ControlledClock(world.hub.clock.now())
-    driver = FlowDriver(world.stores, clock)
+    driver = FlowDriver(world.stores, clock, tick=lambda: 2.0)
     lock = asyncio.Lock()
     entered, release = threading.Event(), threading.Event()
     take = world.action.take
@@ -854,7 +854,7 @@ def test_boot_ends_a_planted_open_turn_interrupted_once(world: World) -> None:
 
     assert world.driver.recover_turns(world.tenant) == 1
     events, facts = world.count(s.event_log), world.count(s.flow_facts)
-    assert FlowDriver(world.stores, world.hub.clock).recover_turns(world.tenant) == 0
+    assert FlowDriver(world.stores, world.hub.clock, tick=lambda: 2.0).recover_turns(world.tenant) == 0
 
     assert (world.count(s.event_log), world.count(s.flow_facts)) == (events, facts)
     assert [(f.kind, f.outcome) for f in world.hub.default_adapter(IReadFlows).facts_of(sub.submission_id)][-1] == (
@@ -1001,7 +1001,7 @@ def test_a_raising_tenant_does_not_stop_the_others(world: World) -> None:
         notices=world.stores.notices,
         publishers=world.stores.publishers,
     )
-    result = FlowDriver(stores, world.hub.clock).tick(stores, world.hub.clock)
+    result = FlowDriver(stores, world.hub.clock, tick=lambda: 2.0).tick(stores, world.hub.clock)
 
     assert result.failed == (world.tenant,)
     assert result.reconciled == (other.tenant,)
@@ -1022,7 +1022,7 @@ def test_a_failing_tick_skips_its_cycle_and_never_ends_run(world: World) -> None
         notices=world.stores.notices,
         publishers=world.stores.publishers,
     )
-    driver = FlowDriver(stores, world.hub.clock)
+    driver = FlowDriver(stores, world.hub.clock, tick=lambda: 2.0)
 
     async def drive() -> None:
         shutdown = asyncio.Event()

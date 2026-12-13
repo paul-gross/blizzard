@@ -71,7 +71,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
@@ -523,7 +523,7 @@ def test_requeued_nonrunning_mismatched_route_is_held_on_hub_refusal(tmp_path: P
         workspace_id="ws_a",
         project_id="pr_a",
     )
-    store.record_requeue(chunk_id="ch_a", at=_NOW)
+    record_requeue_in_unit(store, chunk_id="ch_a", at=_NOW)
     hub = _Hub()
     hub.release_refused.add("ch_a")
     hub.envelopes["ch_a"] = make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES)
@@ -612,7 +612,7 @@ def test_requeued_incomplete_route_does_not_disturb_open_takeover(tmp_path: Path
         workspace_id="ws_a",
         project_id="pr_a",
     )
-    store.record_requeue(chunk_id="ch_a", at=_NOW)
+    record_requeue_in_unit(store, chunk_id="ch_a", at=_NOW)
     record_takeover_in_unit(
         store,
         takeover_id="tko_1",

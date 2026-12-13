@@ -12,6 +12,7 @@ from blizzard.runner.environments.recovery import BindingRecovery
 from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding, IdentifiedBinding
 from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
 from blizzard.runner.hub.client import HubClientError
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.binding_recovery import (
     BindingRecoverySweep,
@@ -105,9 +106,18 @@ def test_sweep_records_only_identifiable_mismatched_routes(
     takeover = SimpleNamespace(
         open_takeover_chunk_ids=Mock(return_value=set()),
         locked_takeover=lock,
-        open_takeover_for_chunk=Mock(return_value=None),
-        binding_recovery_pending=Mock(return_value=False),
-        recovery_lease_ask_clear=Mock(return_value=True),
+        hold_facts=Mock(
+            return_value=ChunkHoldFacts(
+                takeover_open=False,
+                recovery_pending=False,
+                active_lease=lease,
+                requeue_pending=False,
+                escalation_lease_ids=frozenset(),
+                binding_held=True,
+                ask_unparked=False,
+                shell_quarantined=False,
+            )
+        ),
     )
     stores = SimpleNamespace(
         binding_recovery=journal,

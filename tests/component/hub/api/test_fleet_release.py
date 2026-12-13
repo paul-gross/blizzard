@@ -28,6 +28,7 @@ from blizzard.wire.release import RELEASE_REFUSAL, ReleaseProblem
 from blizzard.wire.route import ROUTE_NOT_HELD, RouteNotHeldProblem
 from tests.support.runner_fakes import FakeHarness, FakeHub, FakeProbe, FakeProvider, make_context, make_store
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token, report_escalation
+from tests.support.takeover_unit import record_requeue_in_unit
 
 _GRAPH_YAML = """
 name: two-step
@@ -271,7 +272,7 @@ def test_requeued_incomplete_route_releases_hub_then_whole_local_set(tmp_path: P
     store.record_binding(
         chunk_id=chunk_id, environment_id="local", workdir="/ws/local", bound_at=now, workspace_id="ws1"
     )
-    store.record_requeue(chunk_id=chunk_id, at=now)
+    record_requeue_in_unit(store, chunk_id=chunk_id, at=now)
     store.set_route_token(chunk_id, token="stale-token-from-previous-route", at=now)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="s", pid=100, process_start_time="p", pgid=100), verdict="pass"

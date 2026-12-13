@@ -38,6 +38,7 @@ names overlap.
 | `auth.session_idle_seconds`                | `HUB_REGISTRY`     | `86400`                            | hub          | [Account](./hub-settings.md#authsession_idle_seconds)                |
 | `auth.session_max_age_seconds`             | `HUB_REGISTRY`     | `2592000`                          | hub          | [Account](./hub-settings.md#authsession_max_age_seconds)             |
 | `close_forge_writes_enabled`               | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                         |
+| `delivery_tick_seconds`                    | `HUB_REGISTRY`     | `2.0`                              | hub          | [Account](./hub-settings.md#delivery_tick_seconds)                   |
 | `egress.backfill_max_window`               | `HUB_REGISTRY`     | `604800`                           | hub          | UNDOCUMENTED                                                         |
 | `egress.batch_limit`                       | `HUB_REGISTRY`     | `5000`                             | hub          | UNDOCUMENTED                                                         |
 | `egress.datasets`                          | `HUB_REGISTRY`     | `["steps","invocations","events"]` | hub          | UNDOCUMENTED                                                         |

@@ -34,9 +34,11 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
-from blizzard.runner.leases.asks import AskOnClosedLease, AskService
+from blizzard.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService
+from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
+from blizzard.runner.lifecycle.recovery_admission import recovery_admissible
 from blizzard.runner.lifecycle.session import SessionResolver
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.lifecycle.takeover import (
@@ -68,7 +70,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -178,6 +180,16 @@ def _close_scope(store: SqlAlchemyRunnerStore, takeover_id: str, chunk_id: str =
     return takeover_close_scope(chunk_id, takeover_id, store)
 
 
+def _worker(store: SqlAlchemyRunnerStore) -> WorkerLease:
+    lease = store.active_lease("lease_1")
+    assert lease is not None
+    return WorkerLease(lease=lease, active=True)
+
+
+def _ask(store: SqlAlchemyRunnerStore, worker: WorkerLease) -> str:
+    return AskService(store, store, FixedClock(_NOW)).record_ask(worker, question="?", options=[])
+
+
 def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_executor: Executor) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
@@ -185,14 +197,14 @@ def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_exec
 
     def ask() -> None:
         started.set()
-        store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+        _ask(store, _worker(store))
 
     intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws1", ("other",), store.held_binding_ids("ch_1"))
     with store.locked_takeover() as unit:
         future = spawn_executor.submit(ask)
         assert started.wait(5)
         store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
-    with pytest.raises(AskOnClosedLease):
+    with pytest.raises(AskDuringRecovery):
         future.result(timeout=5)
     assert store.open_asks() == []
 
@@ -200,30 +212,32 @@ def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_exec
 def test_ask_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
-    store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+    record_ask_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW
+    )
     lease = store.active_lease("lease_1")
     assert lease is not None
     with store.locked_takeover() as unit:
-        assert not store.recovery_lease_ask_clear(lease, unit=unit)
+        assert not recovery_admissible(store.hold_facts("ch_1", unit=unit), lease)
 
 
 def test_requeue_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
-    store.record_requeue(chunk_id="ch_1", at=_NOW)
+    record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     lease = store.active_lease("lease_1")
     assert lease is not None
     with store.locked_takeover() as unit:
-        assert not store.recovery_lease_ask_clear(lease, unit=unit)
+        assert not recovery_admissible(store.hold_facts("ch_1", unit=unit), lease)
 
 
 def test_ask_authorized_before_lease_closes_is_refused_at_write(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
-    assert store.active_lease("lease_1") is not None
+    worker = _worker(store)
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW)
     with pytest.raises(AskOnClosedLease):
-        store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+        _ask(store, worker)
     assert store.open_asks() == []
 
 
@@ -243,9 +257,20 @@ def test_stale_takeover_scope_cannot_open_after_requeue(tmp_path: Path) -> None:
     _seed_lease(store)
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
     stale = _open_scope(store)
-    store.record_requeue(chunk_id="ch_1", at=_NOW)
+    record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     with pytest.raises(ChunkNotTakeable):
         _two_workspace_service(store).open(stale, force=False)
+
+
+def test_takeover_refuses_a_shell_quarantined_chunk_and_records_nothing(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_closure(
+        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason=SHELL_QUARANTINED, closed_at=_NOW
+    )
+    with pytest.raises(ChunkNotTakeable, match="quarantined"):
+        _two_workspace_service(store).open(_open_scope(store), force=False)
+    assert store.open_takeover_for_chunk("ch_1") is None
 
 
 def test_takeover_refuses_pending_lease_less_release(tmp_path: Path) -> None:
@@ -307,7 +332,7 @@ def test_a_takeover_session_may_ask_on_the_still_active_parked_lease(tmp_path: P
     lease = store.active_lease("lease_1")
     assert lease is not None
 
-    question_id = AskService(store, FixedClock(_NOW)).record_ask(
+    question_id = AskService(store, store, FixedClock(_NOW)).record_ask(
         WorkerLease(lease=lease, active=True), question="which way?", options=[]
     )
 
