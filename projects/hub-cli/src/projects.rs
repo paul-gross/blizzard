@@ -396,6 +396,13 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
                         .map_err(|_| Failure::usage("--park-timeout must be an integer"))?
                 );
             }
+            if let Some(seconds) = i.arg("no-ci-grace") {
+                body["no_ci_grace_seconds"] = json!(
+                    seconds
+                        .parse::<i64>()
+                        .map_err(|_| Failure::usage("--no-ci-grace must be an integer"))?
+                );
+            }
             if i.given("allow-no-ci") || i.given("no-allow-no-ci") {
                 body["allow_no_ci"] = json!(i.has("allow-no-ci"));
             }
@@ -406,6 +413,7 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         let key = match (kind, field) {
             ("source", "secret") => "secret",
             ("repo", "park-timeout") => "park_timeout_hours",
+            ("repo", "no-ci-grace") => "no_ci_grace_seconds",
             _ => return Err(Failure::usage(format!("cannot clear {field}"))),
         };
         if body.get(key).is_some() {
@@ -499,8 +507,12 @@ fn repo_detail(r: &RepositorySummary) -> String {
         .park_timeout_hours
         .map(|h| format!("  park timeout {h}h"))
         .unwrap_or_default();
+    let grace = r
+        .no_ci_grace_seconds
+        .map(|s| format!("  no-CI grace {s}s"))
+        .unwrap_or_default();
     format!(
-        "{}  {}  revision {}  {}\nid {}\nforge {}  {}/{}\nbase_branch {}  credential {}\npolicy {}{timeout}  allow no CI {}\nhistory {}\ncreated {} by {}",
+        "{}  {}  revision {}  {}\nid {}\nforge {}  {}/{}\nbase_branch {}  credential {}\npolicy {}{timeout}  allow no CI {}{grace}\nhistory {}\ncreated {} by {}",
         r.slug,
         r.name,
         r.revision,
