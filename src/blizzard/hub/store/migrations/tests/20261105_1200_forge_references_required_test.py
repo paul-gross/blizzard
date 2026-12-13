@@ -11,11 +11,10 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.store import schema as s
 from tests.support.migrations.project_columns_migration import insert, query, run_step
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection, hub_stores
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 
@@ -30,6 +29,7 @@ _GHE = ("frg_ghe", "https://ghe.example.com/api/v3", "https://ghe.example.com")
 
 def _seed_forges(engine: sa.Engine) -> None:
     insert(engine, "tenants", [{"tenant_id": t, "name": t.removeprefix("ten_")} for t in (_TENANT, _OTHER)])
+    insert(engine, "secrets", [{"tenant_id": _TENANT, "name": name} for name in ("x", "github-token")])
     insert(
         engine,
         "forges",
@@ -78,6 +78,7 @@ def _source(
         "api_base": api_base,
         "web_base": web_base,
         "annotate": False,
+        "secret_name": "github-token",
         "tenant_id": tenant,
     }
 
@@ -119,8 +120,17 @@ def _snapshot(engine: sa.Engine) -> dict[str, object]:
     return schema_snapshot(engine, exemptions={}, name_exemptions={})
 
 
-def test_a_transition_era_store_crosses_over_keyed_on_its_forges(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def _rows(engine: sa.Engine) -> dict[str, list[tuple[object, ...]]]:
+    return {
+        table: query(engine, f"SELECT * FROM {table} ORDER BY {key}")
+        for table, key in (("repositories", "repository_id"), ("work_sources", "work_source_id"))
+    }
+
+
+def test_a_transition_era_store_crosses_over_keyed_on_its_forges(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed_transition_store(engine)
 
     runner.upgrade(_REVISION)
@@ -152,18 +162,17 @@ def test_a_transition_era_store_crosses_over_keyed_on_its_forges(tmp_path: Path)
     )
     # Later revisions add columns to both tables, so the crossed-over store is held to the declared schema at head.
     runner.upgrade("head")
-    declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
-    try:
+    with hub_stores(store_backend, tmp_path / "declared", store_selection.postgres_url) as peer:
+        _, declared = peer("head")
+        s.metadata.drop_all(declared)
         s.metadata.create_all(declared)
         tables = ("repositories", "work_sources")
         migrated, schema = _snapshot(engine), _snapshot(declared)
         assert {t: migrated[t] for t in tables} == {t: schema[t] for t in tables}
-    finally:
-        declared.dispose()
 
 
-def test_one_locator_on_two_forges_is_admitted_once_keyed(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_one_locator_on_two_forges_is_admitted_once_keyed(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed_transition_store(engine)
     runner.upgrade(_REVISION)
     with engine.begin() as conn:
@@ -171,7 +180,7 @@ def test_one_locator_on_two_forges_is_admitted_once_keyed(tmp_path: Path) -> Non
             sa.text(
                 "INSERT INTO work_sources (work_source_id, slug, name, provider, locator, forge_id, annotate,"
                 " revision, created_at, created_by, tenant_id) VALUES ('wsrc_twin', 'twin', 'twin', 'github',"
-                " 'acme/issues', :forge, 0, 1, '2026-11-05', 'op', :tenant)"
+                " 'acme/issues', :forge, false, 1, '2026-11-05', 'op', :tenant)"
             ),
             {"forge": _GHE[0], "tenant": _TENANT},
         )
@@ -198,12 +207,13 @@ def test_one_locator_on_two_forges_is_admitted_once_keyed(tmp_path: Path) -> Non
     ],
 )
 def test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write(
-    tmp_path: Path, table: str, row: dict[str, object], reason: str
+    migrated_hub: MigratedHub, table: str, row: dict[str, object], reason: str
 ) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+    runner, engine = migrated_hub(_PARENT)
     _seed_transition_store(engine)
     insert(engine, table, [row])
     before = _snapshot(engine)
+    rows = _rows(engine)
 
     with pytest.raises(RuntimeError) as refused:
         runner.upgrade(_REVISION)
@@ -211,10 +221,11 @@ def test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write(
     assert f"tenant a ({_TENANT}): {reason}" in str(refused.value)
     assert _version(engine) == _PARENT
     assert _snapshot(engine) == before
+    assert _rows(engine) == rows
 
 
-def test_a_rerun_over_a_crossed_store_changes_nothing(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_a_rerun_over_a_crossed_store_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed_transition_store(engine)
     runner.upgrade(_REVISION)
     crossed = _snapshot(engine)
@@ -224,8 +235,8 @@ def test_a_rerun_over_a_crossed_store_changes_nothing(tmp_path: Path) -> None:
     assert _snapshot(engine) == crossed
 
 
-def test_the_downgrade_restores_the_addresses_from_the_forges(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_restores_the_addresses_from_the_forges(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     parent = _snapshot(engine)
     _seed_transition_store(engine)
     runner.upgrade(_REVISION)
@@ -243,8 +254,8 @@ def test_the_downgrade_restores_the_addresses_from_the_forges(tmp_path: Path) ->
     ]
 
 
-def test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     _seed_transition_store(engine)
     runner.upgrade(_REVISION)
     with engine.begin() as conn:
@@ -252,11 +263,12 @@ def test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair(tmp_pat
             sa.text(
                 "INSERT INTO work_sources (work_source_id, slug, name, provider, locator, forge_id, annotate,"
                 " revision, created_at, created_by, tenant_id) VALUES ('wsrc_twin', 'twin', 'twin', 'github',"
-                " 'acme/issues', :forge, 0, 1, '2026-11-05', 'op', :tenant)"
+                " 'acme/issues', :forge, false, 1, '2026-11-05', 'op', :tenant)"
             ),
             {"forge": _GHE[0], "tenant": _TENANT},
         )
     head = _snapshot(engine)
+    rows = _rows(engine)
 
     with pytest.raises(RuntimeError) as refused:
         runner.downgrade(_PARENT)
@@ -267,3 +279,4 @@ def test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair(tmp_pat
     ) in str(refused.value)
     assert _version(engine) == _REVISION
     assert _snapshot(engine) == head
+    assert _rows(engine) == rows

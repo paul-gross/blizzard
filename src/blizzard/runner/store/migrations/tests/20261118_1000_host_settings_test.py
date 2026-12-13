@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
@@ -11,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner import runtime as runner_runtime
-from tests.support.config_inputs import init_host
+from tests.support.migrations.store_backends import RunnerHost
 
 pytestmark = [pytest.mark.component]
 
@@ -20,20 +18,24 @@ _REVISION = "20261118_1000_host_settings"
 _TABLES = {"host_settings", "host_setting_entries", "host_setting_changes"}
 
 
-def _parent(tmp_path: Path) -> tuple[MigrationRunner, sa.Engine]:
-    config = init_host(tmp_path)
+def _parent(runner_host: RunnerHost) -> tuple[MigrationRunner, sa.Engine]:
+    config = runner_host(_PARENT)
     migration = runner_runtime.migration_runner(config)
-    migration.downgrade(_PARENT)
     engine = create_engine_from_url(config.db_url)
     with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO runner_identity (runner_id, runner_name, registered_at) VALUES ('rn_a', 'a', '2026-01-01')"
+            )
+        )
         conn.execute(
             sa.text("INSERT INTO runner_settings (runner_id, revision, updated_at) VALUES ('rn_a', 2, '2026-01-01')")
         )
     return migration, engine
 
 
-def test_upgrade_adds_empty_tables_and_downgrade_removes_them(tmp_path: Path) -> None:
-    migration, engine = _parent(tmp_path)
+def test_upgrade_adds_empty_tables_and_downgrade_removes_them(runner_host: RunnerHost) -> None:
+    migration, engine = _parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         assert set(sa.inspect(engine).get_table_names()) >= _TABLES
@@ -48,8 +50,8 @@ def test_upgrade_adds_empty_tables_and_downgrade_removes_them(tmp_path: Path) ->
         engine.dispose()
 
 
-def test_the_record_holds_one_row(tmp_path: Path) -> None:
-    migration, engine = _parent(tmp_path)
+def test_the_record_holds_one_row(runner_host: RunnerHost) -> None:
+    migration, engine = _parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         with engine.begin() as conn:
@@ -60,8 +62,8 @@ def test_the_record_holds_one_row(tmp_path: Path) -> None:
         engine.dispose()
 
 
-def test_upgrade_reentry_keeps_settings(tmp_path: Path) -> None:
-    migration, engine = _parent(tmp_path)
+def test_upgrade_reentry_keeps_settings(runner_host: RunnerHost) -> None:
+    migration, engine = _parent(runner_host)
     try:
         migration.upgrade(_REVISION)
         with engine.begin() as conn:
@@ -69,7 +71,7 @@ def test_upgrade_reentry_keeps_settings(tmp_path: Path) -> None:
             conn.execute(
                 sa.text(
                     "INSERT INTO host_setting_entries (key, value, at_default, revision) "
-                    "VALUES ('tick_seconds', '5', 0, 3)"
+                    "VALUES ('tick_seconds', '5', false, 3)"
                 )
             )
             conn.execute(sa.text("UPDATE alembic_version SET version_num = :parent"), {"parent": _PARENT})

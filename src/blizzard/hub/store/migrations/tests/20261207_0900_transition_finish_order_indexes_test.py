@@ -1,12 +1,10 @@
 """The finish-order revision swaps one ``transitions`` index for two, safely rerun and reversible."""
 
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 
+from tests.support.migrations.store_backends import MigratedHub
 from tests.support.migrations.store_migrations import schema_snapshot
-from tests.support.scaffolding import migrate_to
 
 pytestmark = pytest.mark.component
 
@@ -29,8 +27,8 @@ def _assert_upgraded(engine: sa.Engine) -> None:
     assert {name: indexes.get(name) for name in _ADDED} == _ADDED
 
 
-def test_upgrade_rerun_and_downgrade(tmp_path: Path) -> None:
-    runner, engine = migrate_to(tmp_path, _PARENT)
+def test_upgrade_rerun_and_downgrade(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
     before = schema_snapshot(engine, exemptions={}, name_exemptions={})
     assert _indexes(engine)[_REPLACED] == ["tenant_id", "to_node_id"]
 

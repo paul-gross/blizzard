@@ -188,6 +188,8 @@ markers = [
     "rehearsal: the upgrade rehearsal — a supported release's own hub and runner upgraded to the candidate and its stores walked back; skipped without BLIZZARD_REHEARSAL=1",
     "winter_binding: the winter workspace binding against the real winter CLI — local-only, never run in CI; skipped without BLIZZARD_WINTER_BINDING=1",
     "store_backends: a case taking its store from the backend-selecting fixtures; applied at collection, never declared",
+    "migration_backend_only(backend, reason=...): migration case intentionally applicable only to the named backend",
+    "migration_no_store(reason=...): dialect-neutral migration check that does not open a store",
 ]
 
 [tool.mutmut]

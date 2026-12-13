@@ -422,8 +422,17 @@ BLIZZARD_TEST_STORE_BACKEND=postgres uv run --extra postgres pytest tests/compon
 BLIZZARD_TEST_STORE_BACKEND=both uv run --extra postgres pytest tests/component/test_store_backend_fixtures.py
 ```
 
-`mise run postgres-migration-fixtures` (`blizzard:postgres-migration-fixtures`) runs, in `both` mode and with retired
-revisions included, every case that takes its store from the fixtures.
+Run the complete local proof with the server URL set:
+
+```bash
+mise run postgres-migration-fixtures
+```
+
+`blizzard:postgres-migration-fixtures` runs with both backends and retired revisions included. Its first pass runs both
+shipped migration test trees with a census that reconciles each collected case and backend execution; its second pass
+runs all fixture-marked cases, including those outside the trees. Both passes run even if the first fails. The census
+requires the complete, unfiltered trees; a focused module run is not a substitute. Set `PYTEST_XDIST_AUTO_NUM_WORKERS`
+to bound parallelism when needed. This is repeatable local proof, not a CI job.
 
 Remove the server when done, which also discards any database an interrupted run left behind:
 
