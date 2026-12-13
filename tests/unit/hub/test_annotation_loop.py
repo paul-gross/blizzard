@@ -62,7 +62,7 @@ async def test_settings_read_failure_retries_without_running_a_pass(tmp_path: Pa
         loop.call_soon_threadsafe(shutdown.set)
 
     with capture_logs() as logs:
-        await asyncio.wait_for(Sweep(SweepName.CLOSE_DRAIN, reconcile, 0, shutdown, pass_config=config).run(), 2)
+        await asyncio.wait_for(Sweep(SweepName.CLOSE_DRAIN, reconcile, 86400, shutdown, pass_config=config).run(), 3)
     assert reads == 2
     assert calls == 1
     assert any(entry["event"] == "sweep settings read failed" for entry in logs)

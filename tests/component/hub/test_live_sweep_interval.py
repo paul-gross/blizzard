@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.flags import FlagRegistry
@@ -63,6 +66,46 @@ def test_settings_preserve_intervals_beyond_the_float_clock_range(tmp_path: Path
     )
     process: HubProcess = hub.wired_app.state.hub_process
     assert process.resolver.get(HubConfigSource).resolved().sweep_intervals[SweepName.CADENCE] == 10**400
+
+
+@pytest.mark.parametrize(
+    "name", [SweepName.EVENT_DERIVATION, SweepName.CLOSE_DRAIN, SweepName.TENANT_TEARDOWN, SweepName.CADENCE]
+)
+async def test_committed_interval_reschedules_the_current_and_following_wait(tmp_path: Path, name: SweepName) -> None:
+    hub = build_hub(tmp_path, with_settings=True)
+    assert hub.settings is not None
+    key = f"sweeps.{name}.interval_seconds"
+    hub.settings.authoring.apply(Change("edit", sets={key: 300}), if_match=0, door="api", actor="test")
+    timed = next(s for s in Sweep.all(hub.wired_app) if s.config_name == name)
+    loop = asyncio.get_running_loop()
+    passes: asyncio.Queue[float] = asyncio.Queue()
+    waiting = asyncio.Event()
+    ticks = 0
+
+    def timer() -> float:
+        nonlocal ticks
+        ticks += 1
+        if ticks == 3:  # pass start, pass end, then the start of the first wait
+            waiting.set()
+        return time.monotonic()
+
+    def record() -> None:
+        loop.call_soon_threadsafe(passes.put_nowait, time.monotonic())
+
+    # Pin the first wait so random jitter cannot cause an early second pass.
+    sweep = replace(timed, reconciler=record, jitter_seconds=300, timer=timer)
+    task = asyncio.create_task(sweep.run())
+    try:
+        first = await asyncio.wait_for(passes.get(), 3)
+        await asyncio.wait_for(waiting.wait(), 3)
+        hub.settings.authoring.apply(Change("edit", sets={key: 1}), if_match=1, door="api", actor="test")
+        second = await asyncio.wait_for(passes.get(), 3)
+        third = await asyncio.wait_for(passes.get(), 3)
+        assert 0.8 <= second - first < 3
+        assert 0.8 <= third - second < 3
+    finally:
+        sweep.shutdown.set()
+        await asyncio.wait_for(task, 2)
 
 
 async def test_committed_shorter_interval_wakes_an_existing_wait(tmp_path: Path) -> None:

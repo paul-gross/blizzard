@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Literal, cast, overload
 from urllib.parse import urlsplit
 
@@ -634,7 +635,7 @@ def _egress_integer(raw: ConfigView, key: str, default: int, *, minimum: int) ->
 def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     value = raw.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ConfigError(f"{key} must be a positive integer number of seconds, got {value!r}")
+        raise ConfigError(f"{raw.join(key)} must be a positive integer number of seconds, got {value!r}")
     return value
 
 
@@ -726,7 +727,7 @@ class HubConfig:
     egress: EgressConfig = field(default_factory=EgressConfig)
     #: Each sweep's ``[sweeps.<name>] mode``; every sweep is timed when ``[sweeps]`` is absent.
     sweeps: SweepModes = field(default_factory=SweepModes)
-    sweep_intervals: Mapping[SweepName, int] = field(default_factory=DEFAULT_SWEEP_INTERVALS.copy)
+    sweep_intervals: Mapping[SweepName, int] = field(default_factory=lambda: DEFAULT_SWEEP_INTERVALS)
     #: Reverse-proxy trust set — addresses or CIDRs whose forwarded headers are honored.
     trusted_proxies: tuple[str, ...] = ()
     #: Absolute ``http(s)`` board origin; ``None`` omits every board link.
@@ -741,6 +742,9 @@ class HubConfig:
     flag_registry: FlagRegistry = field(default_factory=FlagRegistry)
     #: Whether the load read the file strictly, which later reads of it in the same process repeat.
     strict: bool = False
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sweep_intervals", MappingProxyType(dict(self.sweep_intervals)))
 
     @staticmethod
     def parse_public_url(value: object) -> str | None:

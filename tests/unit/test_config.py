@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -25,6 +26,7 @@ from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
 from blizzard.hub.domain.observability.egress.config import EgressConfig
+from blizzard.hub.domain.sweeps.names import SweepName
 from tests.support.config_inputs import STRICT, hub_migration_runner, init_hub, load_hub_config, migrate_hub
 
 
@@ -185,6 +187,24 @@ def test_a_leftover_close_key_fails_the_read_naming_the_removal(tmp_path: Path) 
     fails fast, naming the removal, rather than silently parsing it away."""
     with pytest.raises(HubConfigError, match="blizzard"):
         _legacy(tmp_path, _BLOCK + "close = true\n")
+
+
+def test_sweep_intervals_are_immutable_snapshots(tmp_path: Path) -> None:
+    default = HubConfig(root=tmp_path, db_url="sqlite:///:memory:")
+    supplied = dict(default.sweep_intervals)
+    custom = dataclasses.replace(default, sweep_intervals=supplied)
+    supplied[SweepName.CADENCE] = 5
+    assert custom.sweep_intervals[SweepName.CADENCE] == 60
+    default.config_path.write_text("[sweeps.cadence]\ninterval_seconds = 17\n")
+    for config in (default, custom, load_hub_config(tmp_path)):
+        with pytest.raises(TypeError):
+            cast(dict[SweepName, int], config.sweep_intervals)[SweepName.CADENCE] = 1
+
+
+def test_invalid_interval_identifies_the_sweep(tmp_path: Path) -> None:
+    (tmp_path / "blizzard-hub.toml").write_text("[sweeps.cadence]\ninterval_seconds = 0\n")
+    with pytest.raises(HubConfigError, match=r"sweeps\.cadence\.interval_seconds must be a positive integer"):
+        load_hub_config(tmp_path)
 
 
 def test_annotation_interval_seconds_defaults_to_120(tmp_path: Path) -> None:

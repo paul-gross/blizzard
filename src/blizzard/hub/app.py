@@ -188,6 +188,9 @@ from blizzard.wire.components import HUB_SCHEMA_COMPONENTS
 #: How long the hub's shutdown waits for buffered platform spans to leave.
 PLATFORM_TRACING_SHUTDOWN_SECONDS = 3.0
 
+# A failed read cannot tell us the current interval. Retry independently of the boot timer.
+_SWEEP_SETTINGS_RETRY_SECONDS = 1
+
 
 def _timer_seconds(seconds: float) -> float:
     """Saturate integer settings beyond the float clock's horizon before jitter or timeout arithmetic."""
@@ -307,7 +310,7 @@ class Sweep:
                 try:
                     done, _ = await asyncio.wait(
                         (shutdown, changed),
-                        timeout=_timer_seconds(max(self.interval_seconds, 1)),
+                        timeout=_SWEEP_SETTINGS_RETRY_SECONDS,
                         return_when=asyncio.FIRST_COMPLETED,
                     )
                     if changed in done:
@@ -358,7 +361,7 @@ class Sweep:
                 try:
                     done, _ = await asyncio.wait(
                         (shutdown, changed),
-                        timeout=min(remaining, 1) if retry_read else remaining,
+                        timeout=min(remaining, _SWEEP_SETTINGS_RETRY_SECONDS) if retry_read else remaining,
                         return_when=asyncio.FIRST_COMPLETED,
                     )
                     if not done:
