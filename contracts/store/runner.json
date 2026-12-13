@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261212_1100_shell_incarnation",
+  "head_revision": "20261212_1200_store_locks",
   "store": "runner",
   "tables": {
     "asks": {
@@ -3647,6 +3647,30 @@
         "runner_id",
         "lease_id",
         "kind"
+      ],
+      "unique": []
+    },
+    "store_locks": {
+      "checks": [],
+      "columns": {
+        "key": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "namespace": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        }
+      },
+      "deprecated": null,
+      "foreign_keys": [],
+      "primary_key": [
+        "namespace",
+        "key"
       ],
       "unique": []
     },

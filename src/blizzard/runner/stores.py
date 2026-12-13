@@ -91,6 +91,7 @@ from blizzard.runner.throttle.usage_limits import (
     IWriteSubscriptionUsageLimitRepository,
 )
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
+from blizzard.runner.transactions import IHostLocks
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -381,6 +382,7 @@ class HostStores:
     workspace_prompt: IWriteWorkspacePromptRepository
     graph_artifacts: IWriteGraphArtifactRepository
     jti_cache: IJtiCache
+    locks: IHostLocks
     daemon_liveness: IWriteDaemonLivenessRepository
     external_usage: IWriteExternalUsageRepository
     host_lane: IWriteHostLaneRepository

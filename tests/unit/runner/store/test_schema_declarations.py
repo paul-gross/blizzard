@@ -18,6 +18,7 @@ from blizzard.runner.store import schema
 _SCOPES = frozenset({"host", "runner"})
 _HOST_TABLES = frozenset(
     {
+        "store_locks",
         "daemon_liveness",
         "jwt_jti_seen",
         "workspace_prompt",
@@ -222,6 +223,7 @@ def test_the_host_transfer_treatments_are_the_declared_ones() -> None:
         "workspace_prompt": schema.HOST_TRANSFER_WORKSPACE,
         **dict.fromkeys(
             (
+                "store_locks",
                 "daemon_liveness",
                 "jwt_jti_seen",
                 "host_identity",

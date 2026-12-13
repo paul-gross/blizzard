@@ -160,6 +160,14 @@ HOST_TRANSFER_NONE = "none"
 
 HOST_TRANSFERS = frozenset({HOST_TRANSFER_MERGE, HOST_TRANSFER_APPEND, HOST_TRANSFER_WORKSPACE, HOST_TRANSFER_NONE})
 
+store_locks = Table(
+    "store_locks",
+    metadata,
+    Column("namespace", String, primary_key=True),
+    Column("key", String, primary_key=True),
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+)
+
 # --- Leases (the machine's execution right now) -----------------------------
 # Pid alone is ambiguous across reuse, so liveness keys on (pid, process_start_time).
 
