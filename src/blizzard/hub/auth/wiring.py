@@ -46,6 +46,7 @@ from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.config import AUTH_MODE_OAUTH, HubConfig
 from blizzard.hub.layout import SIGNING_KEYS_PARTS
 from blizzard.hub.scopes.environ import HubEnviron
+from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.tenancy import STORE_UNAVAILABLE, StoreScope
 
@@ -91,8 +92,9 @@ def auth_service(
     hub_admins: HubAdminRepository,
     transactions: IdentityTransactions,
     invitations: InvitationWriters,
+    source: HubConfigSource,
 ) -> AuthService:
-    """Mint, resolve and slide sessions over the identity repositories."""
+    """Mint, resolve and slide sessions over the identity repositories, their lengths read live through ``source``."""
     return AuthService(
         users=users,
         identities=identities,
@@ -105,6 +107,8 @@ def auth_service(
         hub_admins=hub_admins,
         transactions=transactions,
         invitations=invitations,
+        idle_ttl=lambda: source.current().auth.session_idle,
+        absolute_max_age=lambda: source.current().auth.session_max_age,
     )
 
 

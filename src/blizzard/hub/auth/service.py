@@ -91,14 +91,6 @@ def principal(user: User, *, tenant: TenantId | None, role: Role | None, hub_adm
     )
 
 
-#: A session slides forward on every resolve by this much (idle timeout) — chosen as a
-#: generous working-day window.
-IDLE_TTL = timedelta(hours=24)
-
-#: The absolute cap on a session's lifetime regardless of activity — a session minted
-#: at T is never valid past ``T + ABSOLUTE_MAX_AGE``, even if touched continuously.
-ABSOLUTE_MAX_AGE = timedelta(days=30)
-
 #: The minimum expiry slide worth a write — a smaller slide skips the write outright.
 TOUCH_GRANULARITY = timedelta(minutes=5)
 
@@ -166,8 +158,8 @@ class AuthService:
         hub_admins: IReadHubAdminRepository,
         transactions: IIdentityTransactions,
         invitations: InvitationWriters,
-        idle_ttl: timedelta = IDLE_TTL,
-        absolute_max_age: timedelta = ABSOLUTE_MAX_AGE,
+        idle_ttl: Callable[[], timedelta],
+        absolute_max_age: Callable[[], timedelta],
         touch_granularity: timedelta = TOUCH_GRANULARITY,
     ) -> None:
         self._users = users
@@ -192,13 +184,16 @@ class AuthService:
         longer exists (takes the already-loaded ``Session``). Skips the write when
         the elapsed time since ``last_seen_at`` is under ``touch_granularity``."""
         now = self._clock.now()
-        if session.expired(now, absolute_max_age=self._absolute_max_age):
+        idle_ttl, absolute_max_age = self._idle_ttl(), self._absolute_max_age()
+        if session.expired(now, idle_ttl=idle_ttl, absolute_max_age=absolute_max_age):
             return None
         user = self._users.get(session.user_id)
         if user is None:
             return None
-        if session.touch_due(now, touch_granularity=self._touch_granularity):
-            new_expires_at = session.slid_expiry(now, idle_ttl=self._idle_ttl, absolute_max_age=self._absolute_max_age)
+        # An idle window at or under the granularity would lapse between recorded touches; touching at least twice
+        # per window keeps an active session alive however short the configured idle value.
+        if session.touch_due(now, touch_granularity=min(self._touch_granularity, idle_ttl / 2)):
+            new_expires_at = session.slid_expiry(now, idle_ttl=idle_ttl, absolute_max_age=absolute_max_age)
             self._sessions.touch(session.id_hash, last_seen_at=now, expires_at=new_expires_at)
         role = self._memberships.role_in(tenant, user.user_id) if tenant is not None else None
         return principal(user, tenant=tenant, role=role, hub_admin=self._hub_admins.is_hub_admin(user.user_id))
@@ -215,7 +210,7 @@ class AuthService:
             id_hash=SessionId(plaintext).hash,
             user_id=user.user_id,
             created_at=now,
-            expires_at=now + self._idle_ttl,
+            expires_at=now + self._idle_ttl(),
             last_seen_at=now,
         )
         sessions.create(session)

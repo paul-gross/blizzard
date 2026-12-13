@@ -52,9 +52,13 @@ class Session:
     expires_at: datetime
     last_seen_at: datetime
 
-    def expired(self, now: datetime, *, absolute_max_age: timedelta) -> bool:
-        """Whether the session is idle-expired at ``now`` or past its absolute maximum age."""
-        return self.expires_at <= now or now - self.created_at >= absolute_max_age
+    def expired(self, now: datetime, *, idle_ttl: timedelta, absolute_max_age: timedelta) -> bool:
+        """Whether the session is idle-expired at ``now`` — past its stored expiry, or idle for ``idle_ttl`` since its
+        last touch — or past its absolute maximum age. Judging idleness against ``idle_ttl`` too lets a shortened
+        idle window refuse a session whose stored expiry a longer window slid."""
+        return (
+            self.expires_at <= now or now - self.last_seen_at >= idle_ttl or now - self.created_at >= absolute_max_age
+        )
 
     def touch_due(self, now: datetime, *, touch_granularity: timedelta) -> bool:
         """Whether enough time has passed since ``last_seen_at`` to record a touch. Elapsed time, not the expiry

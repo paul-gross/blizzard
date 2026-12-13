@@ -21,5 +21,9 @@ DEFAULT_ANNOTATION_INTERVAL_SECONDS = 120
 DEFAULT_ACTION_PASS_SECONDS = 300
 #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
 DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS = 300
+#: How long a hub sign-in session stays valid with no activity, in seconds — a generous working-day window.
+DEFAULT_SESSION_IDLE_SECONDS = 86400
+#: The cap on a hub sign-in session's lifetime regardless of activity, in seconds — thirty days.
+DEFAULT_SESSION_MAX_AGE_SECONDS = 2592000
 DEFAULT_FOLLOW_LATEST = False
 DEFAULT_CLOSE_FORGE_WRITES_ENABLED = True

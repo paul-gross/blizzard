@@ -1,6 +1,6 @@
 import { ClockRouteMissing, type ClockClient } from './client/clock';
 
-/** The window a hub session slides by on each touch; `src/blizzard/hub/auth/service.py::IDLE_TTL`, 24 hours. */
+/** The window a hub session slides by on each touch; the hub setting `auth.session_idle_seconds` at its default, 24 hours. */
 export const IDLE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** The mode a test's stack runs in: `'system'` reads the machine's time, `'controlled'` runs every daemon on a controlled clock. */

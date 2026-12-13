@@ -67,6 +67,18 @@ for it. Quote dates and times as strings: TOML date/time values are not configur
 values TOML can represent; use `--json` for values such as null. The CLI reads the current revision before a set or
 unset. Runner credentials cannot use these routes.
 
+## `auth.session_idle_seconds`
+
+Default: 86400 seconds (24 hours). A sign-in session is refused once it has gone this long without a request; each
+request slides it forward. The value is read live, so lowering it also refuses sessions already idle past the new
+window.
+
+## `auth.session_max_age_seconds`
+
+Default: 2592000 seconds (30 days). A sign-in session is refused this long after it was minted, however active it is. A
+new sign-in cookie carries the same value as its `Max-Age`. The value is read live, so lowering it also refuses sessions
+already older than the new cap; raising it lengthens existing sessions only up to their cookie's lifetime.
+
 ## `transcripts.record_max_bytes`
 
 Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized

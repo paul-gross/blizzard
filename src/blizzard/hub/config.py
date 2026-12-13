@@ -44,6 +44,8 @@ from blizzard.hub.config_defaults import (
     DEFAULT_HOST,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_SESSION_IDLE_SECONDS,
+    DEFAULT_SESSION_MAX_AGE_SECONDS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -76,6 +78,9 @@ _REQUIRED_WORK_SOURCE_KEYS = ("name", "provider", "repo", "token_env")
 RENAMED_WORK_SOURCE_KEY = "pm_source"
 
 _KNOWN_AUTH_MODES = {AUTH_MODE_NONE, AUTH_MODE_OAUTH}
+
+#: The longest span a ``timedelta`` holds, in whole seconds — the ceiling of every seconds key read as one.
+_MAX_TIMEDELTA_SECONDS = timedelta.max.days * 86400 + timedelta.max.seconds
 
 # `[tracing]` keys only the runner acts on, declared deprecated with their `blizzard-host.toml` home as `replaced_by`:
 # a hub file carrying one fails the load, naming the file that owns it.
@@ -379,6 +384,10 @@ class AuthConfig:
     superuser: str | None = None
     oauth_providers: tuple[OAuthProviderConfig, ...] = ()
     login_throttle: LoginThrottleConfig = LoginThrottleConfig()
+    #: How long a sign-in session stays valid with no activity, in seconds.
+    session_idle_seconds: int = DEFAULT_SESSION_IDLE_SECONDS
+    #: The cap on a sign-in session's lifetime regardless of activity, in seconds.
+    session_max_age_seconds: int = DEFAULT_SESSION_MAX_AGE_SECONDS
 
     @classmethod
     def of(cls, auth: ConfigView) -> AuthConfig:
@@ -391,7 +400,28 @@ class AuthConfig:
             superuser=str(superuser_raw) if superuser_raw else None,
             oauth_providers=OAuthProviderConfig.providers(auth.table("oauth")),
             login_throttle=LoginThrottleConfig.of(auth.table("login_throttle")),
+            session_idle_seconds=_session_seconds(auth, "session_idle_seconds", DEFAULT_SESSION_IDLE_SECONDS),
+            session_max_age_seconds=_session_seconds(auth, "session_max_age_seconds", DEFAULT_SESSION_MAX_AGE_SECONDS),
         )
+
+    @property
+    def session_idle(self) -> timedelta:
+        """How long a sign-in session stays valid with no activity."""
+        return timedelta(seconds=self.session_idle_seconds)
+
+    @property
+    def session_max_age(self) -> timedelta:
+        """The cap on a sign-in session's lifetime regardless of activity."""
+        return timedelta(seconds=self.session_max_age_seconds)
+
+
+def _session_seconds(auth: ConfigView, key: str, default: int) -> int:
+    value = auth.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigError(f"auth.{key} must be a positive integer number of seconds, got {value!r}")
+    if value > _MAX_TIMEDELTA_SECONDS:
+        raise ConfigError(f"auth.{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
+    return value
 
 
 @domain_model
@@ -551,9 +581,8 @@ def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
 def _offline_after_seconds(raw: ConfigView) -> int:
     key = "runner_offline_after_seconds"
     value = _positive_seconds(raw, key, DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS)
-    maximum = timedelta.max.days * 86400 + timedelta.max.seconds
-    if value > maximum:
-        raise ConfigError(f"{key} must be at most {maximum} seconds, got {value!r}")
+    if value > _MAX_TIMEDELTA_SECONDS:
+        raise ConfigError(f"{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
     return value
 
 
