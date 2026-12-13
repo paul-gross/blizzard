@@ -6,7 +6,9 @@
 # Prints `true` when <base>...<head> changes one of the paths below, and `false` otherwise. pr.yml reads it to decide
 # whether migration-backends.yml runs. Broad files (pyproject.toml, uv.lock, conftest.py, mise.toml) are left out: the
 # nightly run catches drift from them, and listing them would put PostgreSQL on most pull requests.
-# tests/guards/test_migration_paths_changed.py holds the list to what the proof imports.
+# tests/guards/test_migration_paths_changed.py holds the list to the direct `tests.support` imports of the migration
+# trees and the fixtures package, and to the tests outside the trees that take a fixture; the nightly run covers what
+# those import further.
 set -euo pipefail
 
 base="${1:?usage: migration-paths-changed.sh <base> <head>}"
@@ -18,10 +20,13 @@ paths=(
   src/blizzard/runner/store/migrations
   src/blizzard/hub/store/schema.py
   src/blizzard/runner/store/schema.py
-  # Shared migration code, and the column type the schemas and revisions use.
+  # Shared migration code, the engine it builds, where each tree lives, and the column type the schemas and revisions use.
   src/blizzard/foundation/store/migrations.py
+  src/blizzard/foundation/store/engine.py
+  src/blizzard/hub/store/__init__.py
+  src/blizzard/runner/store/__init__.py
   src/blizzard/foundation/store/utc.py
-  # The fixtures, and the support modules they and the two migration trees import.
+  # The fixtures, and the support modules they and the two migration trees import directly.
   tests/support/migrations
   tests/support/config_inputs.py
   tests/support/revision_age.py

@@ -161,7 +161,7 @@ def test_metadata():
 
 
 @pytest.mark.parametrize("workers", [0, 2])
-@pytest.mark.parametrize("scenario", ["complete", "call", "marker", "xfail"])
+@pytest.mark.parametrize("scenario", ["complete", "call", "marker", "xfail", "module"])
 def test_skip_refusal_fails_a_skipped_backend_case(tmp_path: Path, workers: int, scenario: str) -> None:
     (tmp_path / "conftest.py").write_text(
         """
@@ -198,6 +198,15 @@ def test_skipped_without_a_store():
     pytest.skip("not a backend case")
 """
     )
+    (tmp_path / "test_optional.py").write_text(
+        """
+import os
+import pytest
+
+if os.environ["SCENARIO"] == "module":
+    pytest.skip("deliberate", allow_module_level=True)
+"""
+    )
     env = dict(os.environ, PYTHONPATH=str(repo_root()), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", SCENARIO=scenario)
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "xdist.plugin", "-n", str(workers), "--refuse-store-backend-skips"],
@@ -212,7 +221,8 @@ def test_skipped_without_a_store():
         assert "5 passed, 1 skipped" in result.stdout
     else:
         assert result.returncode == pytest.ExitCode.TESTS_FAILED, result.stdout + result.stderr
-        assert "ERROR: skipped: test_cases.py::test_" in result.stdout
+        skipped = "test_optional.py" if scenario == "module" else "test_cases.py::test_"
+        assert f"ERROR: skipped: {skipped}" in result.stdout
         assert "test_skipped_without_a_store" not in result.stdout
 
 

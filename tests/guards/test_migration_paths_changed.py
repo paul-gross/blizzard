@@ -1,5 +1,6 @@
 """``scripts/migration-paths-changed.sh`` — which diffs call for the two-backend migration proof, and that its path
-list still holds everything that proof imports."""
+list still holds the support modules the migration trees and fixtures import directly, and the tests outside the trees
+that take a fixture."""
 
 from __future__ import annotations
 
@@ -72,6 +73,9 @@ def _changed(repo: Path, base: str = "base") -> str:
         "src/blizzard/runner/store/schema.py",
         "src/blizzard/foundation/store/migrations.py",
         "src/blizzard/foundation/store/utc.py",
+        "src/blizzard/foundation/store/engine.py",
+        "src/blizzard/hub/store/__init__.py",
+        "src/blizzard/runner/store/__init__.py",
         "tests/support/migrations/census.py",
         "tests/support/scaffolding.py",
         "tests/support/revision_age.py",

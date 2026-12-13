@@ -407,10 +407,8 @@ its own hub or runner store at a requested revision. `BLIZZARD_TEST_STORE_BACKEN
 SQLite when it is unset, so the gate and every plain run stay on SQLite. Of the workflows, only
 `migration-backends.yml`, below, runs a PostgreSQL mode for these fixtures.
 
-A new migration case takes its store from these fixtures, so it runs on every supported backend; one that applies to a
-single backend says so with `migration_backend_only`, and one that opens no store with `migration_no_store`, each with a
-reason (`bzh:colocated-migration-tests` in blizzard-context's tier rules). A case is never skipped to leave a backend
-out.
+The rule for which backends a new migration case runs on is `bzh:colocated-migration-tests` in blizzard-context's tier
+rules.
 
 Start a disposable server, and point the fixtures at it (`docker` takes the same arguments):
 
