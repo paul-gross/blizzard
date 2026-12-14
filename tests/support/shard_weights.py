@@ -95,7 +95,7 @@ SUITES: tuple[Suite, ...] = (
         "unit",
         "unit",
         ("postgres-uow-concurrency.yml:postgres-uow-concurrency",),
-        "*hub writers racing on Postgres*",
+        "*hub and runner writers racing on Postgres*",
     ),
     Suite("rehearsal-sqlite", "unit", "unit", ("rehearsal.yml:leg",), "*rehearse * on sqlite (blizzard:rehearsal)"),
     Suite("rehearsal-postgres", "unit", "unit", ("rehearsal.yml:leg",), "*rehearse * on postgres (blizzard:rehearsal)"),
