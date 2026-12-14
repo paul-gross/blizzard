@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
 
 import pytest
@@ -268,7 +268,7 @@ class _RecordingOutbound:
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:
         raise NotImplementedError
 
-    def prune_outbound(self, *, now: datetime) -> int:
+    def prune_outbound(self, *, now: datetime, retention: timedelta) -> int:
         raise NotImplementedError
 
 

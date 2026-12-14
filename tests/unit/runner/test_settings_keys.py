@@ -148,6 +148,11 @@ def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
         "auth.session_seconds": Lifetime.PASS,
         "workers.hung_after_seconds": Lifetime.PASS,
         "workers.no_progress_after_seconds": Lifetime.PASS,
+        "retention.outbound_days": Lifetime.PASS,
+        "retention.heartbeat_days": Lifetime.PASS,
+        "retention.execution_observation_days": Lifetime.PASS,
+        "retention.usage_sample_days": Lifetime.PASS,
+        "retention.credential_renewal_days": Lifetime.PASS,
         "tools.path_prepend": Lifetime.SESSION,
         "tools.env_passthrough": Lifetime.SESSION,
     }

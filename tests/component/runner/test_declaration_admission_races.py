@@ -325,7 +325,7 @@ def test_prune_keeps_an_acked_submission_of_an_unclosed_lease_and_drops_it_once_
     world.store.ack_outbound_batch([f.seq for f in world.store.pending_outbound()], acked_at=_NOW)
     later = _NOW + timedelta(days=30)
     # Only the acked `lease.minted` goes; the acked submission stays while its lease is unclosed.
-    assert world.store.prune_outbound(now=later) == 1
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=7)) == 1
     assert world.store.submission_buffered(_LEASE)
     world.store.record_closure(
         lease_id=_LEASE,
@@ -334,5 +334,16 @@ def test_prune_keeps_an_acked_submission_of_an_unclosed_lease_and_drops_it_once_
         reason=LeaseClosureReason.TRANSITIONED.value,
         closed_at=_NOW,
     )
-    assert world.store.prune_outbound(now=later) == 1
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=7)) == 1
     assert not world.store.submission_buffered(_LEASE)
+
+
+def test_a_configured_outbound_window_still_keeps_an_acked_submission_of_an_unclosed_lease(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    world.buffer()
+    world.store.ack_outbound_batch([f.seq for f in world.store.pending_outbound()], acked_at=_NOW)
+    later = _NOW + timedelta(days=3)
+
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=4)) == 0
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=2)) == 1
+    assert world.store.submission_buffered(_LEASE)

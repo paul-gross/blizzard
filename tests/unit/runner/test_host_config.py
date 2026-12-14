@@ -914,17 +914,60 @@ def test_a_liveness_cutoff_that_is_not_a_positive_integer_is_refused_naming_the_
     assert any(f"workers.{key} must be a positive whole number" in error for error in refused.value.errors)
 
 
-def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_window(tmp_path: Path) -> None:
+def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_retention_window(tmp_path: Path) -> None:
     admitted = load_host_config(_write(tmp_path / "under", _VALID + "\n[workers]\nhung_after_seconds = 86399\n"))
     assert admitted.workers.hung_after_seconds == 86399
+    widened = load_host_config(
+        _write(
+            tmp_path / "widened", _VALID + "\n[workers]\nhung_after_seconds = 86400\n[retention]\nheartbeat_days = 2\n"
+        )
+    )
+    assert (widened.workers.hung_after_seconds, widened.retention.heartbeat_days) == (86400, 2)
 
     with pytest.raises(HostConfigError) as refused:
         load_host_config(_write(tmp_path / "at", _VALID + "\n[workers]\nhung_after_seconds = 86400\n"))
 
     assert any(
-        "workers.hung_after_seconds" in error and "heartbeat retention window" in error
-        for error in refused.value.errors
+        "retention.heartbeat_days" in error and "workers.hung_after_seconds" in error for error in refused.value.errors
     )
+
+
+def test_the_retention_windows_default_to_their_former_constants_and_round_trip(tmp_path: Path) -> None:
+    defaulted = load_host_config(_write(tmp_path / "default", _VALID))
+    assert defaulted.retention.windows() == (7, 1, 1, 1, 1)
+
+    stated = load_host_config(
+        _write(
+            tmp_path / "stated",
+            _VALID
+            + "\n[retention]\noutbound_days = 3\nheartbeat_days = 2\nexecution_observation_days = 4\n"
+            + "usage_sample_days = 5\ncredential_renewal_days = 6\n",
+        )
+    )
+    projected = stated.host_view()
+    assert (
+        projected.outbound_retention_days,
+        projected.heartbeat_retention_days,
+        projected.execution_observation_retention_days,
+        projected.usage_sample_retention_days,
+        projected.credential_renewal_retention_days,
+    ) == (3, 2, 4, 5, 6)
+    assert stated.settings_values()["retention.usage_sample_days"] == 5
+    assert load_host_config(_write(tmp_path / "again", stated.to_toml())).retention.windows() == (3, 2, 4, 5, 6)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["outbound_days", "heartbeat_days", "execution_observation_days", "usage_sample_days", "credential_renewal_days"],
+)
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"3"', "1.5"])
+def test_a_retention_window_that_is_not_a_positive_integer_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(_write(tmp_path / "host", _VALID + f"\n[retention]\n{key} = {value}\n"))
+
+    assert any(f"retention.{key} must be a positive whole number of days" in error for error in refused.value.errors)
 
 
 @pytest.mark.parametrize(

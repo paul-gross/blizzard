@@ -58,6 +58,13 @@ from blizzard.runner.lifecycle.judgement.check_runner import ICheckRunner
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationFiles
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
@@ -140,6 +147,12 @@ class LoopConfig:
     #: the periodic `Retention` sweep prunes them — unrelated to release, which
     #: leaves them in place.
     worker_stdout_retention_days: int = 14
+    #: The ``[retention]`` windows, in days, the periodic sweep prunes each store lane past.
+    outbound_retention_days: int = DEFAULT_OUTBOUND_RETENTION_DAYS
+    heartbeat_retention_days: int = DEFAULT_HEARTBEAT_RETENTION_DAYS
+    execution_observation_retention_days: int = DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS
+    usage_sample_retention_days: int = DEFAULT_USAGE_SAMPLE_RETENTION_DAYS
+    credential_renewal_retention_days: int = DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: How long a lease may stay silent before reap counts its worker as hung.
     hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS

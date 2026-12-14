@@ -76,6 +76,13 @@ from blizzard.runner.leases.overload import (
     DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
 )
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
@@ -193,6 +200,24 @@ _HOST_KEYS = (
     ConfigKey("worker_stdout", TABLE),
     ConfigKey(
         "worker_stdout.retention_days", INTEGER, default=DEFAULT_WORKER_STDOUT_RETENTION_DAYS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey("retention", TABLE),
+    ConfigKey("retention.outbound_days", INTEGER, default=DEFAULT_OUTBOUND_RETENTION_DAYS, lifetime=Lifetime.PASS),
+    ConfigKey("retention.heartbeat_days", INTEGER, default=DEFAULT_HEARTBEAT_RETENTION_DAYS, lifetime=Lifetime.PASS),
+    ConfigKey(
+        "retention.execution_observation_days",
+        INTEGER,
+        default=DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "retention.usage_sample_days", INTEGER, default=DEFAULT_USAGE_SAMPLE_RETENTION_DAYS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey(
+        "retention.credential_renewal_days",
+        INTEGER,
+        default=DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+        lifetime=Lifetime.PASS,
     ),
     ConfigKey("workers", TABLE),
     ConfigKey("workers.hung_after_seconds", INTEGER, default=DEFAULT_HUNG_AFTER_SECONDS, lifetime=Lifetime.PASS),

@@ -19,9 +19,6 @@ from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
-# See IWriteOutboundRepository.prune_outbound's own docstring for the retention contract.
-_OUTBOUND_RETENTION_WINDOW = timedelta(days=7)
-
 
 class OutboundStore:
     """Read-write outbound-buffer adapter over the runner store engine."""
@@ -174,8 +171,8 @@ class OutboundStore:
                 .values(acked_at=acked_at)
             )
 
-    def prune_outbound(self, *, now: datetime) -> int:
-        cutoff = now - _OUTBOUND_RETENTION_WINDOW
+    def prune_outbound(self, *, now: datetime, retention: timedelta) -> int:
+        cutoff = now - retention
         with self._store.begin() as conn:
             # Read in the SAME transaction as the delete below, so a fact enqueued between
             # the two can never be missed as "no pending row" and pruned as if above none.

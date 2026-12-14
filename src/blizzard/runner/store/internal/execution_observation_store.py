@@ -22,9 +22,6 @@ from blizzard.runner.store.scoped import RunnerStoreConnections
 
 _log = get_logger("blizzard.runner.store")
 
-# See IWriteExecutionObservationRepository.prune_execution_observations's own docstring for the contract.
-_EXECUTION_OBSERVATION_RETENTION_WINDOW = timedelta(days=1)
-
 
 class ExecutionObservationStore:
     """Read-write execution-observation adapter over the runner store engine."""
@@ -123,8 +120,8 @@ class ExecutionObservationStore:
             )
         return seq
 
-    def prune_execution_observations(self, *, now: datetime) -> int:
-        cutoff = now - _EXECUTION_OBSERVATION_RETENTION_WINDOW
+    def prune_execution_observations(self, *, now: datetime, retention: timedelta) -> int:
+        cutoff = now - retention
         table = execution_observations
         newest_row = table.alias("newest_row")
         newest_id = (

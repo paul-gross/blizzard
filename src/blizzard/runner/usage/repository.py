@@ -339,8 +339,8 @@ class IWriteCredentialRenewalRepository(IReadCredentialRenewalRepository, Protoc
         """Record the outcome of the renewal ``claim_id`` claimed — at most once per claim."""
         ...
 
-    def prune_credential_renewals(self, *, now: datetime) -> int:
-        """Compact renewal claims older than the store's own retention window, with their
+    def prune_credential_renewals(self, *, now: datetime, retention: timedelta) -> int:
+        """Compact renewal claims older than ``retention`` (`retention.credential_renewal_days`), with their
         outcomes, keeping each slug's newest claim regardless of age — ``max(claimed_at)``
         per slug is unchanged, so :meth:`~IReadCredentialRenewalRepository.last_credential_renewal_claim_at`
         answers identically before and after. Returns the number of claims pruned."""
@@ -533,9 +533,9 @@ class IWriteExternalUsageRepository(
     """Read-write external-usage samples and credential renewals — held only by the sampling step, the renewal pass
     and retention."""
 
-    def prune_external_usage_samples(self, *, now: datetime) -> int:
-        """Compact external-usage-sample attempts older than the store's own retention
-        window, keeping each slug's newest attempt regardless of age —
+    def prune_external_usage_samples(self, *, now: datetime, retention: timedelta) -> int:
+        """Compact external-usage-sample attempts older than ``retention``
+        (`retention.usage_sample_days`), keeping each slug's newest attempt regardless of age —
         ``max(sampled_at)`` per slug is unchanged, so
         :meth:`~IReadExternalUsageRepository.last_external_usage_attempt_at` answers identically
         before and after. Returns the number of rows pruned."""

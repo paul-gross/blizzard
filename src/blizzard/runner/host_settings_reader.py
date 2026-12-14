@@ -280,6 +280,7 @@ class HostSettingsReader:
                 worker_stdout=parsed.worker_stdout,
                 auth=parsed.auth,
                 workers=parsed.workers,
+                retention=parsed.retention,
                 tools=parsed.tools,
                 tool_path_prepend=parsed.tool_path_prepend,
                 tool_env_passthrough=parsed.tool_env_passthrough,
