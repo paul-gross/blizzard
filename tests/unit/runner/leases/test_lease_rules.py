@@ -4,6 +4,7 @@ activity assembly, and the worker verbs each lease standing accepts."""
 from __future__ import annotations
 
 from collections.abc import Container, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
 
@@ -247,3 +248,13 @@ def test_a_takeover_reference_lease_accepts_only_a_git_commit() -> None:
     assert worker.standing is WorkerLeaseStanding.TAKEOVER_REFERENCE
     assert {verb for verb in WorkerVerb if worker.accepts(verb)} == {WorkerVerb.GIT_COMMIT}
     assert set(WORKER_VERBS) == set(WorkerLeaseStanding)
+
+
+@pytest.mark.parametrize(
+    ("limit", "elapsed", "over"), [(None, 10**6, False), (30, 30, False), (30, 31, True), (30, 30.5, True)]
+)
+def test_over_time_limit_is_strictly_past_the_frozen_limit_from_mint(
+    limit: int | None, elapsed: float, over: bool
+) -> None:
+    lease = replace(_lease(), time_limit_seconds=limit)
+    assert lease.over_time_limit(_MINT + timedelta(seconds=elapsed)) is over

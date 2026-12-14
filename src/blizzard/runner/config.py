@@ -1070,6 +1070,7 @@ class RunnerConfig:
             "worker.shell": self.worker_shell,
             "node_defaults.retries_max": self.node_defaults.retries_max,
             "node_defaults.checks_timeout_seconds": self.node_defaults.checks_timeout_seconds,
+            "node_defaults.time_limit_seconds": self.node_defaults.time_limit_seconds,
             "queue.strict": self.queue_strict,
             "cost.chunk_cap_usd": self.chunk_cap_usd,
             "cost.runner_ceiling_usd": self.runner_ceiling_usd,

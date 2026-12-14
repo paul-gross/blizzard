@@ -173,9 +173,13 @@ class Attempt:
             self.fail(reason=reason, via=via)
         return None
 
-    def fail(self, *, reason: LeaseChangeCause, via: str) -> None:
-        """Close a failed attempt, then abandon, retry, defer, or escalate per :func:`failure_move`."""
+    def fail(self, *, reason: LeaseChangeCause, via: str, detail: str | None = None) -> None:
+        """Close a failed attempt, then abandon, retry, defer, or escalate per :func:`failure_move`.
+
+        ``detail`` names the specific failure on the surfaced event and escalation.
+        """
         lease = self.lease
+        why = f"{reason}, via {via}" + (f"; {detail}" if detail else "")
         now = self.ctx.clock.now()
         shell = self._shell() is not None
         if not shell:
@@ -201,8 +205,8 @@ class Attempt:
                 chunk_id=lease.chunk_id,
                 lease_id=lease.lease_id,
                 node_name=lease.node_name,
-                message=f"attempt abandoned — chunk reassigned ({reason}, via {via})",
-                detail=self._detail(reason, via, tail),
+                message=f"attempt abandoned — chunk reassigned ({why})",
+                detail=self._detail(reason, via, tail, detail),
                 at=now,
             )
             self.abandon(killed=True, via=via)
@@ -212,7 +216,14 @@ class Attempt:
             self.close(
                 reason,
                 now,
-                self._event(_ATTEMPT_FAILED, f"attempt failed, retrying — {reason} (via {via})", reason, via, tail),
+                self._event(
+                    _ATTEMPT_FAILED,
+                    f"attempt failed, retrying — {reason} (via {via})" + (f" — {detail}" if detail else ""),
+                    reason,
+                    via,
+                    tail,
+                    detail,
+                ),
             )
             self.requeue()
             return
@@ -235,10 +246,9 @@ class Attempt:
         self.close_escalated(
             now,
             cause=EscalationCause.RETRIES_EXHAUSTED,
-            detail=f"retries {retried} of {lease.retries_max} used; last failure: {reason} (via {via})",
-            event=self._event(
-                _WORKER_LOST, f"worker lost — retries exhausted ({reason}, via {via})", reason, via, tail
-            ),
+            detail=f"retries {retried} of {lease.retries_max} used; last failure: {reason} (via {via})"
+            + (f"; {detail}" if detail else ""),
+            event=self._event(_WORKER_LOST, f"worker lost — retries exhausted ({why})", reason, via, tail, detail),
         )
 
     def recover_shell_retry(self, route_id: str) -> bool:
@@ -912,16 +922,20 @@ class Attempt:
             return session, exc
         return None
 
-    def _detail(self, reason: str, via: str, stderr_tail: str) -> dict[str, object]:
+    def _detail(self, reason: str, via: str, stderr_tail: str, note: str | None = None) -> dict[str, object]:
         """The ``(reason, via)`` that classified a :meth:`fail` branch, plus any captured
         stderr tail — every branch's ``detail``, whether it reaches the hub through
         :meth:`_event`'s payload or :class:`OutboundFacts.event`'s own."""
         detail: dict[str, object] = {"via": via, "reason": reason, "node": self.lease.node_name}
+        if note:
+            detail["note"] = note
         if stderr_tail:
             detail["stderr_tail"] = stderr_tail
         return detail
 
-    def _event(self, kind: EventLogKind, message: str, reason: str, via: str, stderr_tail: str) -> dict[str, object]:
+    def _event(
+        self, kind: EventLogKind, message: str, reason: str, via: str, stderr_tail: str, note: str | None = None
+    ) -> dict[str, object]:
         """The ``event.recorded`` payload one :meth:`fail` branch surfaces."""
         return {
             "severity": EVENT_LOG_SEVERITY[kind],
@@ -930,5 +944,5 @@ class Attempt:
             "lease_id": self.lease.lease_id,
             "node_name": self.lease.node_name,
             "message": message,
-            "detail": self._detail(reason, via, stderr_tail),
+            "detail": self._detail(reason, via, stderr_tail, note),
         }

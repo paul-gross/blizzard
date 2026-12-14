@@ -313,6 +313,7 @@ lease_context = Table(
     Column("node_name", String, nullable=False),
     Column("retries_max", Integer, nullable=False),
     Column("checks_timeout_seconds", Integer, nullable=True),  # NULL for leases without a frozen bound
+    Column("time_limit_seconds", Integer, nullable=True),  # NULL for leases with no wall-clock limit
     # The model/effort the session ACTUALLY ran under, never a freshly resolved
     # preference. NULL means *unknown*, never a value.
     Column("session_name", String, nullable=True),

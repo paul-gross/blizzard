@@ -305,6 +305,12 @@ _HOST_KEYS = (
         default=RunnerNodeDefaults.checks_timeout_seconds,
         lifetime=Lifetime.SESSION,
     ),
+    ConfigKey(
+        "runner[].node_defaults.time_limit_seconds",
+        INTEGER,
+        default=RunnerNodeDefaults.time_limit_seconds,
+        lifetime=Lifetime.SESSION,
+    ),
     ConfigKey("runner[].queue", TABLE),
     ConfigKey("runner[].queue.strict", BOOLEAN, default=DEFAULT_QUEUE_STRICT, lifetime=Lifetime.PASS),
     ConfigKey("runner[].cost", TABLE),

@@ -60,8 +60,8 @@ Increasing the limit allows checks longer to finish; decreasing it times them ou
 
 ## `time_limit_seconds`
 
-Defaults to `runner[].node_defaults.time_limit_seconds`, which is unset unless changed; with neither set, an attempt has
-no time limit. A positive whole number of seconds bounds one attempt on the wall clock from the moment its runner takes
-the node on. An attempt past its limit fails and spends a retry; the last retry escalates. Increasing it gives a slow
-attempt longer; decreasing it fails a stuck one sooner. This applies to agent runner nodes; a hub node or a shell runner
-node that declares it is refused at mint.
+Defaults to [`runner[].node_defaults.time_limit_seconds`](./runner-settings.md#runnernode_defaultstime_limit_seconds),
+which is unset unless changed; with neither set, an attempt has no time limit. A positive whole number of seconds bounds
+one attempt on the wall clock from the moment its runner takes the node on. An attempt past its limit fails and spends a
+retry; the last retry escalates. Increasing it gives a slow attempt longer; decreasing it fails a stuck one sooner. This
+applies to agent runner nodes; a hub node or a shell runner node that declares it is refused at mint.

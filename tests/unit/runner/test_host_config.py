@@ -825,13 +825,21 @@ def test_a_host_with_no_runner_and_no_tools_table_has_an_empty_tool_profile(tmp_
 
 @pytest.mark.parametrize(
     ("body", "expected"),
-    [("", (2, 600)), ("[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 32", (0, 32))],
+    [
+        ("", (2, 600, None)),
+        ("[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 32", (0, 32, None)),
+        ("[runner.node_defaults]\ntime_limit_seconds = 45", (2, 600, 45)),
+    ],
 )
-def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expected: tuple[int, int]) -> None:
+def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expected: tuple[int, int, int | None]) -> None:
     host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n' + body)))
     reloaded = load_host_config(_write(tmp_path / "copy", host.to_toml()))
     values = _built(reloaded, _TOKEN).config.settings_values()
-    assert (values["node_defaults.retries_max"], values["node_defaults.checks_timeout_seconds"]) == expected
+    assert (
+        values["node_defaults.retries_max"],
+        values["node_defaults.checks_timeout_seconds"],
+        values["node_defaults.time_limit_seconds"],
+    ) == expected
 
 
 @pytest.mark.parametrize(
@@ -845,6 +853,11 @@ def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expecte
         "checks_timeout_seconds = 2147484",
         "checks_timeout_seconds = 2592000",
         "checks_timeout_seconds = 2147483648",
+        "time_limit_seconds = 0",
+        "time_limit_seconds = -5",
+        "time_limit_seconds = 2.5",
+        "time_limit_seconds = true",
+        "time_limit_seconds = 2147483648",
     ],
 )
 def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:

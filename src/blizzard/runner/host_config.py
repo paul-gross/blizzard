@@ -1441,6 +1441,11 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         raise ConfigError(
             f"node_defaults.checks_timeout_seconds must be an integer from 1 to {_MAX_CHECK_SECONDS}, got {timeout!r}"
         )
+    limit = defaults.get("time_limit_seconds", RunnerNodeDefaults.time_limit_seconds)
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= _MAX_LEASE_INTEGER):
+        raise ConfigError(
+            f"node_defaults.time_limit_seconds must be an integer from 1 to {_MAX_LEASE_INTEGER}, got {limit!r}"
+        )
     overload = raw.table("overload")
     backoff_base = _positive_integer(
         overload, "backoff_base_seconds", DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS, path="overload.backoff_base_seconds"
@@ -1490,7 +1495,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         overload_attempts=_positive_integer(overload, "attempts", DEFAULT_OVERLOAD_ATTEMPTS, path="overload.attempts"),
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
-        node_defaults=RunnerNodeDefaults(retries, timeout),
+        node_defaults=RunnerNodeDefaults(retries, timeout, limit),
         worker_shell=parsed_worker_shell(worker.get("shell")),
         worker_env_values=_worker_env_values(worker),
         worker_env_file=_worker_env_file(worker.get("env_file")),
@@ -1699,6 +1704,8 @@ def _runner_toml(entry: RunnerEntry) -> str:
             f"retries_max = {own.node_defaults.retries_max}\n"
             f"checks_timeout_seconds = {own.node_defaults.checks_timeout_seconds}\n"
         )
+        if own.node_defaults.time_limit_seconds is not None:
+            text += f"time_limit_seconds = {own.node_defaults.time_limit_seconds}\n"
     if own.queue_strict:
         text += "\n[runner.queue]\nstrict = true\n"
     spend = [

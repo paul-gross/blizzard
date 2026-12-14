@@ -61,7 +61,7 @@ class ReapSweep:
     ctx: ReapContext
 
     def run(self) -> None:
-        """Expire unspawned or stalled leases after registration."""
+        """Expire unspawned, stalled, or over-limit leases after registration."""
         ctx = self.ctx
         if registered_runner_id(ctx.identity) is None:
             # Failing an attempt judges whether its route is still ours — not knowable before the
@@ -101,6 +101,7 @@ class ReapSweep:
                 and ctx.process.is_alive(lease.pid, lease.process_start_time or ""),
                 stale=phase is None and Liveness.of_facts(lease, facts).stale(now, threshold=hung_after),
                 braked=braked,
+                over_limit=lease.over_time_limit(now),
             )
             if move is ReapMove.SHELL_RECOVERY:
                 recovery_owns(ctx, lease, shells[lease.lease_id], retry=True)
@@ -113,6 +114,13 @@ class ReapSweep:
                 Attempt(ctx, lease, braked, journal=journal).fail(reason=LeaseClosureReason.REAPED, via="reap")
             elif move is ReapMove.DEFER:
                 deferred += 1
+            elif move is ReapMove.REAP_OVER_LIMIT:
+                _log.info("reaping worker past its time limit", lease_id=lease.lease_id, chunk_id=lease.chunk_id)
+                Attempt(ctx, lease, braked, journal=journal).fail(
+                    reason=LeaseClosureReason.REAPED,
+                    via="time limit",
+                    detail=f"time limit {lease.time_limit_seconds} s",
+                )
             elif move is ReapMove.REAP_STALLED:
                 _log.info("reaping stalled worker", lease_id=lease.lease_id, chunk_id=lease.chunk_id, pid=lease.pid)
                 Attempt(ctx, lease, braked, journal=journal).fail(reason=LeaseClosureReason.REAPED, via="reap")

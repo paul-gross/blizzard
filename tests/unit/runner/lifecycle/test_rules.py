@@ -236,6 +236,7 @@ def test_lease_moves_declare_only_the_pause_park_the_code_enforces() -> None:
 def test_preempt_kills_under_brake() -> None:
     assert not brake_defers(LeaseMove.PREEMPT)
     assert brake_defers(LeaseMove.START_PROCESS)  # the re-entry spawn is what waits
+    assert brake_defers(LeaseMove.REAP_OVER_LIMIT)
     assert not brake_defers(LeaseMove.ABANDON)
     assert not brake_defers(LeaseMove.PARK_PAUSED)
 
@@ -751,6 +752,14 @@ def test_reap_move_table() -> None:
     assert move(_lease()) is ReapMove.RUN_ON
     assert move(_lease(), stale=True) is ReapMove.REAP_STALLED
     assert move(_lease(), stale=True, braked=True) is ReapMove.DEFER
+    # Past its time limit: judged after unspawned and exited, ahead of stale.
+    assert move(_lease(), over_limit=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, stale=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, braked=True) is ReapMove.DEFER
+    assert move(_lease(spawned=False), over_limit=True) is ReapMove.REAP_UNSPAWNED
+    assert move(_lease(), over_limit=True, alive=False) is ReapMove.LEAVE_EXITED
+    for hold in ("taken_over", "parked", "pending_submission"):
+        assert move(_lease(), over_limit=True, **{hold: True}) is ReapMove.SKIP
 
 
 def test_resumable_exclusions() -> None:

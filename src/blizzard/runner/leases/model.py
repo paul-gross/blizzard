@@ -41,6 +41,7 @@ class NewLease:
     resolved_effort: str | None = None
     resolved_compaction_window: str | None = None
     checks_timeout_seconds: int | None = None
+    time_limit_seconds: int | None = None
     # What the envelope named at mint. `None` means *unknown*, never a value.
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
@@ -147,6 +148,7 @@ class Lease:
     resolved_effort: str | None = None
     resolved_compaction_window: str | None = None
     checks_timeout_seconds: int | None = None
+    time_limit_seconds: int | None = None
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
     pid: int | None = None
@@ -164,6 +166,10 @@ class Lease:
         if self.harness_id is None:
             raise ValueError(f"lease {self.lease_id} has session_id {self.session_id!r} but no recorded harness_id")
         return SessionReference(harness_id=self.harness_id, session_id=self.session_id)
+
+    def over_time_limit(self, now: datetime) -> bool:
+        """Whether the attempt has run past its frozen wall-clock limit, measured from mint."""
+        return self.time_limit_seconds is not None and (now - self.created_at).total_seconds() > self.time_limit_seconds
 
 
 @domain_model
