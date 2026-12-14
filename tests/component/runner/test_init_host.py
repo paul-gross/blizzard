@@ -30,11 +30,11 @@ from blizzard.runner.hub.client import TokenIdentity
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import sqlite_store_file
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores, runner_admission_store
+from blizzard.runner.store.wiring import build_host_stores
 from tests.support.config_inputs import STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
 from tests.support.host_seed import seed_runners
+from tests.support.hosting_units import admit_runner
 from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
@@ -451,7 +451,8 @@ def test_a_scaffold_joins_beside_a_runner_the_store_hosts_through_the_api(
     engine = create_engine_from_url(load_host_config(root).db_url)
     try:
         now = datetime.now(UTC)
-        runner_admission_store(RunnerStoreConnections(engine, runner_store_errors(), "rn_api"), SystemClock()).admit(
+        admit_runner(
+            engine,
             RunnerAdmission(
                 identity=RunnerIdentity("rn_api", "night-1", now),
                 entries={"name": Entry("night-1"), "projects": Entry([])},
@@ -460,6 +461,7 @@ def test_a_scaffold_joins_beside_a_runner_the_store_hosts_through_the_api(
                 at=now,
             ),
             SealedValue(key_id="unused", ciphertext=b"unused", nonce=b"unused"),
+            SystemClock(),
         )
     finally:
         engine.dispose()

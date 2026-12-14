@@ -17,7 +17,9 @@ from blizzard.wire.repository import RepositoriesListView, RepositorySummary
 _REPOSITORY = TypeAdapter(RepositorySummary)
 _REPOSITORIES = TypeAdapter(RepositoriesListView)
 
-_CLEARABLE = click.Choice(["park-timeout"])
+#: Each field ``--clear`` names, by the request field it clears.
+_CLEARS = {"park-timeout": "park_timeout_hours", "no-ci-grace": "no_ci_grace_seconds"}
+_CLEARABLE = click.Choice(list(_CLEARS))
 _POLICY = click.option(
     "--policy",
     "policy",
@@ -32,6 +34,14 @@ _PARK_TIMEOUT = click.option(
     default=None,
     metavar="HOURS",
     help="How long a parked change may wait, in hours; only a parked repository takes one.",
+)
+_NO_CI_GRACE = click.option(
+    "--no-ci-grace",
+    "no_ci_grace",
+    type=int,
+    default=None,
+    metavar="SECONDS",
+    help="How long a commit whose checks read empty waits before it escalates, in seconds.",
 )
 _ALLOW_NO_CI = click.option("--allow-no-ci/--no-allow-no-ci", default=None, help="Allow landing when CI is absent.")
 _HISTORY = click.option(
@@ -83,6 +93,7 @@ repo_group.add_command(check_group(project=False))
 )
 @_POLICY
 @_PARK_TIMEOUT
+@_NO_CI_GRACE
 @_ALLOW_NO_CI
 @_HISTORY
 def repo_create(
@@ -96,6 +107,7 @@ def repo_create(
     credential: str | None,
     policy: str | None,
     park_timeout: int | None,
+    no_ci_grace: int | None,
     allow_no_ci: bool | None,
     history: str | None,
 ) -> None:
@@ -115,6 +127,7 @@ def repo_create(
         "base_branch": base_branch,
         **({} if credential is None else {"credential": credential}),
         **_landing(policy, park_timeout),
+        **({} if no_ci_grace is None else {"no_ci_grace_seconds": no_ci_grace}),
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
         **({} if history is None else {"history": history}),
     }
@@ -154,7 +167,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
         f"id {body.repository_id}",
         f"forge {body.forge_slug}  {body.owner}/{body.repo}",
         f"base_branch {body.base_branch}  credential {body.credential_slug}",
-        f"policy {body.landing_policy}{_timeout(body)}  allow no CI {body.allow_no_ci}",
+        f"policy {body.landing_policy}{_timeout(body)}  allow no CI {body.allow_no_ci}{_grace(body)}",
         f"history {body.history}",
         f"created {body.created_at} by {body.created_by}",
     )
@@ -171,6 +184,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
 @click.option("--credential", "credential", default=None, help="The credential to act with, by id or slug.")
 @_POLICY
 @_PARK_TIMEOUT
+@_NO_CI_GRACE
 @_ALLOW_NO_CI
 @_HISTORY
 @click.option(
@@ -178,7 +192,7 @@ def repo_show(cli: CliContext, repository: str) -> None:
     "clear",
     multiple=True,
     type=_CLEARABLE,
-    help="Clear a field; repeatable. Clearing park-timeout sets it back to its default.",
+    help="Clear a field; repeatable. Clearing park-timeout or no-ci-grace sets it back to its default.",
 )
 @_IF_MATCH
 def repo_edit(
@@ -193,6 +207,7 @@ def repo_edit(
     credential: str | None,
     policy: str | None,
     park_timeout: int | None,
+    no_ci_grace: int | None,
     allow_no_ci: bool | None,
     history: str | None,
     clear: tuple[str, ...],
@@ -212,12 +227,13 @@ def repo_edit(
         "base_branch": base_branch,
         "credential": credential,
         **_landing(policy, park_timeout),
+        "no_ci_grace_seconds": no_ci_grace,
         **({} if allow_no_ci is None else {"allow_no_ci": allow_no_ci}),
         "history": history,
     }
     body: dict[str, Any] = {k: v for k, v in given.items() if v is not None}
     for field in clear:
-        key = field.replace("-", "_") + "_hours"
+        key = _CLEARS[field]
         if key in body:
             raise click.UsageError(f"--{field} and --clear {field} contradict each other")
         body[key] = None
@@ -247,6 +263,11 @@ def _landing(policy: str | None, park_timeout: int | None) -> dict[str, Any]:
 def _timeout(body: RepositorySummary) -> str:
     hours = body.park_timeout_hours
     return "" if hours is None else f"  park timeout {hours}h"
+
+
+def _grace(body: RepositorySummary) -> str:
+    seconds = body.no_ci_grace_seconds
+    return "" if seconds is None else f"  no-CI grace {seconds}s"
 
 
 @repo_group.command("retire", cls=FleetCommand)

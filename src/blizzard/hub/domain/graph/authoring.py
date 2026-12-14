@@ -175,8 +175,13 @@ class Reification:
             action_args=dict(nd.action_args),
             poll_interval_seconds=nd.poll_interval_seconds,
             poll_timeout_seconds=nd.poll_timeout_seconds,
+            stuck_after=nd.stuck_after,
+            park_poll_floor_seconds=nd.park_poll_floor_seconds,
+            action_timeout_seconds=nd.action_timeout_seconds,
+            ci_reruns=nd.ci_reruns,
             checks_cwd=nd.checks_cwd,
             checks_timeout=nd.checks_timeout,
+            time_limit_seconds=nd.time_limit_seconds,
         )
 
     def _edges(self, index: int, nd: NodeDoc) -> list[Edge]:

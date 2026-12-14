@@ -87,6 +87,10 @@ class IRunnerTransactions(Protocol):
         ...
 
 
+class IHostTransactions(IRunnerTransactions, Protocol):
+    """Opens write units over the host's database on its host-scoped connections, for writes that span runners."""
+
+
 class IRunnerReadUnits(Protocol):
     """Opens read-only units."""
 

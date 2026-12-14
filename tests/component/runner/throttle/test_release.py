@@ -102,7 +102,14 @@ def _ctx(
             worker_stdout_dir=str(stdout_dir) if stdout_dir is not None else "",
         ),
         subscriptions=(
-            ResolvedSubscription(slug=_SLUG, name="Team", provider="anthropic", sample_interval_seconds=300),
+            ResolvedSubscription(
+                slug=_SLUG,
+                name="Team",
+                provider="anthropic",
+                sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
         ),
     )
 

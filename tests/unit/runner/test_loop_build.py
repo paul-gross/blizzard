@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shlex
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -25,6 +25,7 @@ from sqlalchemy import Engine
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
+import blizzard.runner.host_records_live as host_records_live
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
@@ -74,7 +75,6 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.tick import tick
@@ -88,7 +88,9 @@ from blizzard.runner.subscriptions.internal.openai_credential_renewer import Ope
 from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.pause import PauseService
+from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
@@ -106,6 +108,7 @@ from tests.support.host_files import (
     write_minimal_host,
 )
 from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.loop_roots import loop_context_of, stepper_of
 from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import (
@@ -144,11 +147,23 @@ def _migrated_default_store(tmp_path: Path) -> None:
 def test_runner_node_defaults_reach_the_loop_from_host_toml(tmp_path: Path) -> None:
     write_minimal_host(
         tmp_path,
-        runner="[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 37",
+        runner="[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 37\ntime_limit_seconds = 41",
     )
     with loop_context(load_runner_config(tmp_path)) as loop:
         assert loop.config.default_retries_max == 0
         assert loop.config.default_checks_timeout_seconds == 37
+        assert loop.config.default_time_limit_seconds == 41
+
+
+def test_the_overload_backoff_reaches_the_loop_from_host_toml(tmp_path: Path) -> None:
+    write_minimal_host(
+        tmp_path,
+        runner="[runner.overload]\nbackoff_base_seconds = 7\nbackoff_cap_seconds = 70\nattempts = 3",
+    )
+    with loop_context(load_runner_config(tmp_path)) as loop:
+        assert loop.config.overload_backoff_base_seconds == 7
+        assert loop.config.overload_backoff_cap_seconds == 70
+        assert loop.config.overload_attempts == 3
 
 
 def test_basic_provider_wired_with_shared_absolute_root_and_capacity(tmp_path: Path) -> None:
@@ -264,6 +279,41 @@ def test_loop_wiring_threads_a_declarations_credentials_path_and_cadence_into_it
         assert sampled.sample_interval_seconds == 123
         assert isinstance(sampled.sampler, AnthropicSubscriptionSampler)
         assert sampled.sampler.credentials_path == scratch
+
+
+def test_loop_wiring_threads_a_declarations_floor_durations_to_the_gate_and_the_resample(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    triggered: list[Mapping[str, FloorTiming]] = []
+
+    def recording_triggers(usage_limits: Any, attempts: Any, timings: Mapping[str, FloorTiming]) -> Any:
+        triggered.append(timings)
+        return FloorResampleTriggers(usage_limits, attempts, timings)
+
+    monkeypatch.setattr(host_records_live, "FloorResampleTriggers", recording_triggers)
+    config = RunnerConfig(
+        runner_id=FIXTURE_RUNNER_ID,
+        root=tmp_path,
+        db_url=HostLayout(tmp_path).default_db_url,
+        workspaces=one_workspace(root=str(tmp_path / "workspace")),
+        subscriptions=(
+            SubscriptionDeclaration(
+                slug="anthropic",
+                name="Anthropic",
+                provider=PROVIDER_ANTHROPIC,
+                unconfirmed_grace_seconds=91,
+                assumed_reset_seconds=47,
+            ),
+        ),
+    )
+
+    with loop_graph(config) as graph:
+        (read_by_gate,) = loop_context_of(graph, config, FakeHub()).subscriptions
+        assert (read_by_gate.unconfirmed_grace_seconds, read_by_gate.assumed_reset_seconds) == (91, 47)
+        assert graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is not None
+        assert triggered[-1] == {
+            "anthropic": FloorTiming(unconfirmed_grace=timedelta(seconds=91), assumed_reset=timedelta(seconds=47))
+        }
 
 
 def test_a_runner_naming_no_subscription_builds_no_sampler_and_registers_an_empty_roster(tmp_path: Path) -> None:
@@ -1258,7 +1308,13 @@ def test_resume_marking_on_shutdown_marks_via_its_injected_clock(tmp_path: Path)
     virtual clock and a scripted probe, both supplied as constructor dependencies."""
     store = _seeded_running_lease_store(tmp_path)
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), FakeProbe(), _NO_HARNESSES
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        FakeProbe(),
+        _NO_HARNESSES,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marked = marking.on_shutdown()
@@ -1287,7 +1343,14 @@ def test_resume_marking_on_shutdown_drains_the_marked_leases_recorded_group(tmp_
         probe.groups_alive.discard(100)  # the worker exits on the SIGINT this drain just sent
 
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        probe,
+        _NO_HARNESSES,
+        sleep,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marked = marking.on_shutdown()
@@ -1334,7 +1397,14 @@ def test_resume_marking_drain_signals_exactly_the_active_marked_leases(tmp_path:
         probe.groups_alive.discard(100)
 
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        probe,
+        _NO_HARNESSES,
+        sleep,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
@@ -1364,12 +1434,55 @@ def test_resume_marking_on_shutdown_orphans_a_survivor_through_its_harness_owner
         clock,
         probe,
         HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
-        lambda seconds: clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE + seconds)),
+        lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
 
     assert probe.killed_groups == [100] and harness.orphaned == ["sess-a"]
+
+
+def test_resume_marking_drain_waits_the_budget_it_reads_at_shutdown(tmp_path: Path) -> None:
+    """A survivor is killed only once the budget in force when the drain starts has passed."""
+    store = _seeded_running_lease_store(tmp_path)
+    store.record_spawn(
+        "lease_1",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+        pgid=100,
+    )
+    probe = FakeProbe(alive={(100, "start-100")}, groups_alive={100})
+    clock = FixedClock(_NOW)
+    budget = [60.0]
+    killed_before_each_sleep: list[list[int]] = []
+
+    def sleep(seconds: float) -> None:
+        killed_before_each_sleep.append(list(probe.killed_groups))
+        clock.advance(timedelta(seconds=seconds))
+
+    harness = FakeHarness(
+        handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100), verdict=None
+    )
+    marking = ResumeMarking(
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        clock,
+        probe,
+        HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
+        sleep,
+        drain_seconds=lambda: budget[0],
+        hung_after=lambda: HUNG_AFTER,
+    )
+    budget[0] = 2.0
+
+    marking.on_shutdown()
+
+    assert clock.now() == _NOW + timedelta(seconds=2)
+    assert probe.killed_groups == [100] and not any(killed_before_each_sleep)
 
 
 def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_set(tmp_path: Path) -> None:
@@ -1404,8 +1517,10 @@ def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_se
         clock,
         probe,
         boot_registry,
-        lambda seconds: clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE + seconds)),
+        lambda seconds: clock.advance(timedelta(seconds=60 + seconds)),
         sets,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.on_shutdown()
@@ -1422,6 +1537,8 @@ def test_resume_marking_on_startup_marks_via_its_injected_clock_and_probe(tmp_pa
         FixedClock(_NOW),
         FakeProbe(alive=set()),
         _NO_HARNESSES,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )  # the pid is dead
 
     marked = marking.on_startup()

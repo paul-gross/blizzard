@@ -14,6 +14,8 @@ from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordUnknown, RecordWrite
 from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
+from tests.support.fake_runner_transactions import FakeRunnerTransactions
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -22,14 +24,18 @@ _AT = datetime(2026, 11, 20, tzinfo=UTC)
 class _Records:
     held: dict[str, HostRecord] = field(default_factory=dict[str, HostRecord])
     applied: list[tuple[RecordWrite, RecordActor]] = field(default_factory=list[tuple[RecordWrite, RecordActor]])
+    on: list[LockedRunnerTransaction] = field(default_factory=list[LockedRunnerTransaction])
 
     def record(self, key: str) -> HostRecord | None:
         return self.held.get(key)
 
-    def records(self, *, retired: bool = False) -> tuple[HostRecord, ...]:
+    def records(
+        self, *, retired: bool = False, transaction: RunnerReadTransaction | None = None
+    ) -> tuple[HostRecord, ...]:
         return tuple(record for record in self.held.values() if retired or not record.retired)
 
-    def apply(self, write: RecordWrite, by: RecordActor) -> None:
+    def apply(self, write: RecordWrite, by: RecordActor, *, transaction: LockedRunnerTransaction) -> None:
+        self.on.append(transaction)
         current = self.held.get(write.record.key)
         if write.creates() and current is not None:
             raise RecordExists(write.record.kind, write.record.key)
@@ -49,8 +55,16 @@ class _Validator:
         return self.refusing
 
 
-def _service(records: _Records, validator: _Validator | None = None) -> HostRecordService:
-    return HostRecordService(RecordKind.WORKSPACE, records, validator or _Validator(), FixedClock(_AT))
+def _service(
+    records: _Records,
+    validator: _Validator | None = None,
+    *,
+    kind: RecordKind = RecordKind.WORKSPACE,
+    transactions: FakeRunnerTransactions | None = None,
+) -> HostRecordService:
+    return HostRecordService(
+        kind, records, validator or _Validator(), FixedClock(_AT), (transactions or FakeRunnerTransactions()).as_port()
+    )
 
 
 def test_a_create_is_judged_then_written_under_its_door_and_actor() -> None:
@@ -132,3 +146,16 @@ def test_the_seed_writes_an_absent_record_whole_and_never_touches_a_held_one() -
     ]
     assert records.held["ws-b"].settings == {"root": "/b"}
     assert validator.judged == []
+
+
+@pytest.mark.parametrize("kind", list(RecordKind))
+def test_each_write_runs_on_its_own_unit_locking_exactly_its_kinds_key(kind: RecordKind) -> None:
+    records, transactions = _Records(), FakeRunnerTransactions()
+    service = _service(records, kind=kind, transactions=transactions)
+
+    created = service.create("a", {"root": "/srv"}, actor="ada", door="api")
+    service.retire(created, actor="ada", door="api")
+    service.seed("b", {"root": "/b"})
+
+    assert transactions.locked_keys == [[host_records_lock(kind)]] * 3
+    assert records.on == transactions.units

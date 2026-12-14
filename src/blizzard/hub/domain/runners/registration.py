@@ -25,14 +25,11 @@ from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.runners.version import VersionJudgement
 
-#: External-subscription-usage staleness threshold — deliberately wider than the default offline cutoff
-#: (:class:`LiveOfflineCutoff`), since the sample rides a slower cadence than the liveness heartbeat.
-EXTERNAL_USAGE_STALE_AFTER = timedelta(minutes=15)
 
-
-def _usage_stale(sampled_at: datetime, *, now: datetime) -> bool:
-    """The per-subscription staleness gate, applied independently for every slug."""
-    return (as_utc(now) - as_utc(sampled_at)) > EXTERNAL_USAGE_STALE_AFTER
+def _usage_stale(sampled_at: datetime, *, now: datetime, stale_after: timedelta) -> bool:
+    """The per-subscription staleness gate, applied independently for every slug: a record older than
+    ``stale_after`` — the hub's usage staleness threshold (:class:`LiveUsageStaleAfter`) — reads stale."""
+    return (as_utc(now) - as_utc(sampled_at)) > stale_after
 
 
 #: The one miss reason surfaced as a per-slug ``condition``.
@@ -492,6 +489,19 @@ class ServedEntry:
         return self.project_id is not None
 
 
+class LiveUsageStaleAfter:
+    """The hub's external-subscription-usage staleness threshold, read live: how old a usage sample or miss may be
+    before the rosterless fallback reads it stale. Its default sits wider than the default offline cutoff
+    (:class:`LiveOfflineCutoff`), since the sample rides a slower cadence than the liveness heartbeat. Read once per
+    request or pass, then handed down as the threshold."""
+
+    def __init__(self, read: Callable[[], int]) -> None:
+        self._read = read
+
+    def threshold(self) -> timedelta:
+        return timedelta(seconds=self._read())
+
+
 class LiveOfflineCutoff:
     """The hub's runner offline cutoff, read live: how long since its last contact a runner, or a host, still reads
     online. Read once per request or pass, then handed down as the threshold."""
@@ -620,7 +630,9 @@ class PerSubscriptionUsageView:
     fingerprint: str | None = None
 
     @classmethod
-    def every(cls, registration: RunnerRegistration, *, now: datetime) -> tuple[PerSubscriptionUsageView, ...]:
+    def every(
+        cls, registration: RunnerRegistration, *, now: datetime, stale_after: timedelta
+    ) -> tuple[PerSubscriptionUsageView, ...]:
         """Every subscription's usage view, sorted by slug: a declared roster switches
         membership from age-gated to roster-gated — every declared slug, whatever its
         sample or miss age. Without a roster, see :meth:`_rosterless_views`."""
@@ -629,6 +641,7 @@ class PerSubscriptionUsageView:
             registration.subscription_usage_misses,
             registration.declared_subscriptions if registration.usage_roster is None else registration.usage_roster,
             now=now,
+            stale_after=stale_after,
         )
 
     @classmethod
@@ -639,6 +652,7 @@ class PerSubscriptionUsageView:
         roster: tuple[DeclaredSubscription, ...] | None,
         *,
         now: datetime,
+        stale_after: timedelta,
     ) -> tuple[PerSubscriptionUsageView, ...]:
         """:meth:`every` over any owner's newest ``samples`` and ``misses`` per slug and its declared ``roster`` —
         ``None`` for none, which switches to the rosterless fallback."""
@@ -646,7 +660,7 @@ class PerSubscriptionUsageView:
         miss_by_slug = {record.slug: record for record in misses}
         if roster is not None:
             return cls._roster_views(roster, by_slug, miss_by_slug)
-        return cls._rosterless_views(by_slug, miss_by_slug, now=now)
+        return cls._rosterless_views(by_slug, miss_by_slug, now=now, stale_after=stale_after)
 
     @classmethod
     def _roster_views(
@@ -686,6 +700,7 @@ class PerSubscriptionUsageView:
         misses: dict[str, SubscriptionUsageMiss],
         *,
         now: datetime,
+        stale_after: timedelta,
     ) -> tuple[PerSubscriptionUsageView, ...]:
         """The rosterless membership rule, over the **union** of sample and miss rows
         per slug: a non-stale sample or a newest lapsed miss outranking it
@@ -696,8 +711,8 @@ class PerSubscriptionUsageView:
         for slug in sorted(set(samples) | set(misses)):
             sample = samples.get(slug)
             miss = misses.get(slug)
-            lapsed = cls._rosterless_lapsed(sample, miss, now=now)
-            fresh_sample = sample is not None and not _usage_stale(sample.sampled_at, now=now)
+            lapsed = cls._rosterless_lapsed(sample, miss, now=now, stale_after=stale_after)
+            fresh_sample = sample is not None and not _usage_stale(sample.sampled_at, now=now, stale_after=stale_after)
             if not lapsed and not fresh_sample:
                 continue
             if sample is not None:
@@ -738,7 +753,11 @@ class PerSubscriptionUsageView:
 
     @staticmethod
     def _rosterless_lapsed(
-        sample: SubscriptionUsageSample | None, miss: SubscriptionUsageMiss | None, *, now: datetime
+        sample: SubscriptionUsageSample | None,
+        miss: SubscriptionUsageMiss | None,
+        *,
+        now: datetime,
+        stale_after: timedelta,
     ) -> bool:
         """``True`` iff this slug's newest miss is a non-stale ``credential_lapsed`` newer
         than its newest (or absent) sample — the one condition worth surfacing."""
@@ -746,7 +765,7 @@ class PerSubscriptionUsageView:
             return False
         if sample is not None and as_utc(sample.sampled_at) >= as_utc(miss.missed_at):
             return False
-        return not _usage_stale(miss.missed_at, now=now)
+        return not _usage_stale(miss.missed_at, now=now, stale_after=stale_after)
 
 
 class IReadRunnerRegistry(Protocol):

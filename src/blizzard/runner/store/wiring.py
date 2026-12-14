@@ -38,7 +38,6 @@ from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
 from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
@@ -46,7 +45,6 @@ from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.invariants import RunnerInvariants
 from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
 from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
-from blizzard.runner.store.internal.lease_lock_store import LeaseLockStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
 from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
@@ -56,7 +54,6 @@ from blizzard.runner.store.internal.overload_store import OverloadStore
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.store.internal.projects_answer_store import ServedProjectsStore
 from blizzard.runner.store.internal.requeue_store import RequeueStore
-from blizzard.runner.store.internal.runner_admission_store import RunnerAdmissionStore
 from blizzard.runner.store.internal.runner_transfer_store import RunnerRowRemovalStore, RunnerTransferStore
 from blizzard.runner.store.internal.selftest_result_store import SelfTestResultStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
@@ -71,7 +68,7 @@ from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLed
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
 from blizzard.runner.store.runner_bound import (
-    RunnerAdmissions,
+    AdmittedRunners,
     RunnerBoundConnections,
     RunnerLeaseRecords,
     RunnerSettingsAdapters,
@@ -80,11 +77,11 @@ from blizzard.runner.store.runner_bound import (
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import (
     HostStores,
-    IHeldSettingsRecords,
     IRunnerAudit,
     IRunnerBinding,
     RunnerStores,
 )
+from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -230,7 +227,9 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
-    registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    transactions = registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHostTransactions), transactions)
+    registry.alias(port(IRunnerReadUnits), transactions)
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
@@ -264,24 +263,6 @@ def offline_units(connections: RunnerStoreConnections, stores: HostStores) -> Ru
     return RunnerOfflineUnits(connections, stores.locks)
 
 
-def host_settings_apply_store(
-    connections: RunnerStoreConnections,
-    settings: HostSettingsStore,
-    workspaces: HostWorkspaceStore,
-    subscriptions: HostSubscriptionStore,
-    runners: IHeldSettingsRecords,
-) -> HostSettingsApplyStore:
-    """The host settings document's unit of work over the host's records and each served runner's record."""
-    return HostSettingsApplyStore(
-        connections, settings=settings, workspaces=workspaces, subscriptions=subscriptions, runners=runners.records
-    )
-
-
-def register_host_settings_apply(registry: Registry) -> Ref[HostSettingsApplyStore]:
-    """Declare the host settings document's unit of work, for a host that serves settings, handing back its ``Ref``."""
-    return registry.factory(host_settings_apply_store, lifetime=Lifetime.PROCESS)
-
-
 def build_host_stores(
     engine: Engine, *, errors: RunnerStoreErrorFactory, clock: IClock, runner_id: str | None = None
 ) -> HostStores:
@@ -311,7 +292,7 @@ def assemble_runner_stores(
     usage: UsageStore,
     attachments: AttachmentStore,
     git_commit_declarations: GitCommitDeclarationStore,
-    lease_lock: LeaseLockStore,
+    transactions: RunnerBoundTransactions,
     checks: CheckStore,
     elicitations: ElicitationStore,
     invocation_boundaries: InvocationBoundaryStore,
@@ -343,7 +324,7 @@ def assemble_runner_stores(
         usage=usage,
         attachments=attachments,
         git_commit_declarations=git_commit_declarations,
-        lease_lock=lease_lock,
+        transactions=transactions,
         checks=checks,
         elicitations=elicitations,
         invocation_boundaries=invocation_boundaries,
@@ -380,7 +361,7 @@ def runner_store_bundle(connections: RunnerStoreConnections, clock: IClock) -> R
         usage=UsageStore(connections),
         attachments=AttachmentStore(connections),
         git_commit_declarations=GitCommitDeclarationStore(connections),
-        lease_lock=LeaseLockStore(connections),
+        transactions=RunnerBoundTransactions(connections, host_stores(connections, clock).locks),
         checks=CheckStore(connections),
         elicitations=ElicitationStore(connections),
         invocation_boundaries=InvocationBoundaryStore(connections),
@@ -410,16 +391,17 @@ def register_runner_settings_adapters(registry: Registry) -> None:
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
 
 
-def runner_admissions(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> RunnerAdmissions:
-    """The admission of whichever runner a caller names, over runner-bound connections on the host's engine."""
-    return RunnerAdmissions(
-        lambda runner_id: runner_admission_store(RunnerBoundConnections(engine, errors, runner_id), clock)
+def admitted_runners(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> AdmittedRunners:
+    """The repositories of whichever runner a caller admits, over runner-bound connections on the host's engine."""
+    return AdmittedRunners(
+        lambda runner_id: settings_adapters(RunnerBoundConnections(engine, errors, runner_id), clock)
     )
 
 
-def register_runner_admissions(registry: Registry) -> Ref[RunnerAdmissions]:
-    """Declare the admission of each runner the hub mints, over the host's engine and clock, answering its ``Ref``."""
-    return registry.factory(runner_admissions, lifetime=Lifetime.PROCESS)
+def register_admitted_runners(registry: Registry) -> Ref[AdmittedRunners]:
+    """Declare the repositories of each runner the hub mints or joins, over the host's engine and clock, answering
+    its ``Ref``."""
+    return registry.factory(admitted_runners, lifetime=Lifetime.PROCESS)
 
 
 def runner_lease_records(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerLeaseRecords:
@@ -485,7 +467,7 @@ class RunnerStoreRefs:
     usage: Ref[UsageStore]
     attachments: Ref[AttachmentStore]
     git_commit_declarations: Ref[GitCommitDeclarationStore]
-    lease_lock: Ref[LeaseLockStore]
+    transactions: Ref[RunnerBoundTransactions]
     checks: Ref[CheckStore]
     elicitations: Ref[ElicitationStore]
     invocation_boundaries: Ref[InvocationBoundaryStore]
@@ -505,7 +487,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.alias(port(IRunnerBinding), connections)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
-    registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
+    transactions = registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)
     liveness = _register_bound(registry, LeaseLivenessStore)
@@ -527,7 +509,6 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     usage = _register_bound(registry, UsageStore)
     attachments = _register_bound(registry, AttachmentStore)
     git_commit_declarations = _register_bound(registry, GitCommitDeclarationStore)
-    lease_lock = _register_bound(registry, LeaseLockStore)
     checks = _register_bound(registry, CheckStore)
     elicitations = _register_bound(registry, ElicitationStore)
     invocation_boundaries = _register_bound(registry, InvocationBoundaryStore)
@@ -560,7 +541,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
         usage=usage,
         attachments=attachments,
         git_commit_declarations=git_commit_declarations,
-        lease_lock=lease_lock,
+        transactions=transactions,
         checks=checks,
         elicitations=elicitations,
         invocation_boundaries=invocation_boundaries,
@@ -569,20 +550,6 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
         usage_limits=usage_limits,
         execution_observations=execution_observations,
         bundle=bundle,
-    )
-
-
-def runner_admission_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerAdmissionStore:
-    """The admission of the runner ``connections`` is bound to."""
-    identity, settings = settings_adapters(connections, clock)
-    host = host_stores(connections, clock)
-    return RunnerAdmissionStore(
-        connections,
-        identity=identity,
-        settings=settings,
-        hosted=host.hosted_runners,
-        hub_tokens=host.hub_tokens,
-        named_runners=host.runner_audit.named_runners,
     )
 
 

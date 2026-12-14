@@ -13,12 +13,7 @@ from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.leases import LeaseDisplayStatus, LeaseLiveness
-from blizzard.runner.leases.activity import (
-    HEARTBEAT_STALENESS_THRESHOLD,
-    ClosedLeaseActivity,
-    LeaseActivity,
-    LocalLeaseService,
-)
+from blizzard.runner.leases.activity import ClosedLeaseActivity, LeaseActivity, LocalLeaseService
 from blizzard.wire.git_commits import LeaseGitCommitView
 from blizzard.wire.lease import LeaseListResponse, LeaseView
 
@@ -66,7 +61,7 @@ def _view(activity: LeaseActivity | ClosedLeaseActivity) -> LeaseView:
         "liveness": activity.liveness,
         "display_status": activity.display_status,
         "project_id": activity.project_id,
-        "stale_after_seconds": int(HEARTBEAT_STALENESS_THRESHOLD.total_seconds()),
+        "stale_after_seconds": int(activity.stale_after.total_seconds()),
         "resolved_model": lease.resolved_model,
         "resolved_effort": lease.resolved_effort,
         "harness_version": activity.stamps.harness_version,

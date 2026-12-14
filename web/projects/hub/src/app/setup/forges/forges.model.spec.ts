@@ -1,4 +1,5 @@
 import { lifecycleTone } from '../../core/lifecycle-tone';
+import { defaultChoiceOf } from '../config-field-tree.model';
 import { forge, forgeRecord } from './forge.builders';
 import { budgetFacts, FORGE_FIELD_VIEWS, forgeOptions, forgeRecordVm, forgeRows } from './forges.model';
 
@@ -15,9 +16,12 @@ describe('forge Setup models', () => {
     expect(forgeRows(rows, 'retired')[0].badges).toEqual([{ label: 'retired', tone: lifecycleTone(true) }]);
   });
 
-  it('draws kind on create only, in the order and labels the legacy list had', () => {
+  it('draws kind on create only, then the call timeout and retry delays naming their defaults', () => {
     expect(FORGE_FIELD_VIEWS.map((field) => [field.key, field.label])).toEqual([
       ['slug', 'Slug'], ['name', 'Name'], ['kind', 'Kind'], ['apiBase', 'API base'], ['webBase', 'Web base'],
+      ['watchingReservePct', 'Watching reserve (%)'], ['sweepingReservePct', 'Sweeping reserve (%)'],
+      ['attemptTimeout', 'Attempt timeout, seconds (blank: 30)'],
+      ['retryDelays', 'Retry delays, seconds (blank: 1, 3; none: no retry)'],
     ]);
     expect(FORGE_FIELD_VIEWS.filter((field) => field.createOnly).map((field) => field.key)).toEqual(['kind']);
   });
@@ -37,6 +41,24 @@ describe('forge Setup models', () => {
       { kind: 'repository', recordKind: 'repository', key: 'repo_1', name: 'blizzard', route: ['/setup', 'repositories', 'repo_1'] },
       { kind: 'work source', recordKind: 'work_source', key: 'wsrc_1', name: 'issues', route: ['/setup', 'work-sources', 'wsrc_1'] },
     ]);
+  });
+
+  it('offers each reserve its own default and reads each side of the record', () => {
+    expect(FORGE_FIELD_VIEWS.map((field) => defaultChoiceOf(field)?.key).filter(Boolean)).toEqual([
+      'watchingReserveDefault', 'sweepingReserveDefault',
+    ]);
+    const facts = forgeRecordVm(forgeRecord({ sweepingReservePct: 60 }))!.facts.map((fact) => [fact.label, fact.value]);
+    expect(facts).toContainEqual(['Watching reserve', 'default']);
+    expect(facts).toContainEqual(['Sweeping reserve', '60%']);
+  });
+
+  it.each([
+    [null, '1, 3 s (default)'],
+    [[], 'none'],
+    [[2, 5], '2, 5 s'],
+  ])('reads retry delays %j as %s', (retryDelaysSeconds, shown) => {
+    const facts = forgeRecordVm(forgeRecord({ retryDelaysSeconds }))!.facts.map((fact) => [fact.label, fact.value]);
+    expect(facts).toContainEqual(['Retry delays', shown]);
   });
 
   it('shows the capabilities it offers and one fact per budget reading', () => {

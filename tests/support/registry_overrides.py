@@ -16,11 +16,10 @@ from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import OWNING, RecordingRegistry
 from blizzard.hub.auth.oauth.registry import IOAuthProviderRegistry
 from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.delivery.action_pass import ActionPassDriver, PassBound
+from blizzard.hub.delivery.action_pass import ActionPassDriver
 from blizzard.hub.domain.observability.analytics.extraction import ITurnEventExtractor, TurnEventExtractors
 from blizzard.hub.forge.readiness import ICredentialProbe
 from blizzard.hub.forge.registry import ForgeRegistry
-from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.runner.host_config import BuiltRunner
 
@@ -112,9 +111,9 @@ def replaced_adapters(
 
 
 def _action_passes_graced(grace: timedelta) -> Callable[..., ActionPassDriver]:
-    """Builds the action pass driver with ``grace`` past each pass's live bound."""
+    """Builds the action pass driver with ``grace`` past each pass's bound."""
 
-    def action_pass_driver(loop: ActionLoop, config: HubConfigSource) -> ActionPassDriver:
-        return ActionPassDriver(loop, lambda: PassBound(config.current().action_pass_seconds, grace))
+    def action_pass_driver(loop: ActionLoop) -> ActionPassDriver:
+        return ActionPassDriver(loop, grace)
 
     return action_pass_driver

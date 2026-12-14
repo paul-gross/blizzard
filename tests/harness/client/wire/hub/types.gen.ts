@@ -1586,6 +1586,10 @@ export type CapturedLandingTermsView = {
      */
     landing_position: number | null;
     /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds: number | null;
+    /**
      * Park Timeout Hours
      */
     park_timeout_hours: number | null;
@@ -4163,7 +4167,7 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithHistory
  *
- * A version-3 document including repository history requirements.
+ * A version-3 document including repository history requirements, no-CI graces, and forge call timing.
  */
 export type ConfigDocumentV3WithHistory = {
     /**
@@ -4177,7 +4181,7 @@ export type ConfigDocumentV3WithHistory = {
     /**
      * Forges
      */
-    forges?: Array<ForgeEntry>;
+    forges?: Array<ForgeEntryWithTiming>;
     /**
      * Projects
      */
@@ -7918,6 +7922,10 @@ export type ForgeCreateRequest = {
      */
     api_base: string;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
      * Kind
      */
     kind: string;
@@ -7925,6 +7933,18 @@ export type ForgeCreateRequest = {
      * Name
      */
     name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -7943,6 +7963,10 @@ export type ForgeDetail = {
      * Api Base
      */
     api_base: string;
+    /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds: number | null;
     /**
      * Budgets
      */
@@ -7980,6 +8004,14 @@ export type ForgeDetail = {
      */
     offered: Array<string>;
     /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct: number | null;
+    /**
      * Repositories
      */
     repositories: Array<ForgeReferenceView>;
@@ -7987,6 +8019,10 @@ export type ForgeDetail = {
      * Retired
      */
     retired: boolean;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds: Array<number> | null;
     /**
      * Revision
      */
@@ -8080,6 +8116,58 @@ export type ForgeEntry = {
      * Name
      */
     name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Web Base
+     */
+    web_base?: string | null;
+};
+
+/**
+ * ForgeEntryWithTiming
+ *
+ * A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default.
+ */
+export type ForgeEntryWithTiming = {
+    /**
+     * Api Base
+     */
+    api_base: string;
+    /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -8198,9 +8286,25 @@ export type ForgePatchRequest = {
      */
     api_base?: string | null;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds?: number | null;
+    /**
      * Name
      */
     name?: string | null;
+    /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct?: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct?: number | null;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds?: Array<number> | null;
     /**
      * Slug
      */
@@ -8304,6 +8408,10 @@ export type ForgeSummary = {
      */
     api_base: string;
     /**
+     * Attempt Timeout Seconds
+     */
+    attempt_timeout_seconds: number | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -8328,9 +8436,21 @@ export type ForgeSummary = {
      */
     name: string;
     /**
+     * Rate Reserve Sweeping Pct
+     */
+    rate_reserve_sweeping_pct: number | null;
+    /**
+     * Rate Reserve Watching Pct
+     */
+    rate_reserve_watching_pct: number | null;
+    /**
      * Retired
      */
     retired: boolean;
+    /**
+     * Retry Delays Seconds
+     */
+    retry_delays_seconds: Array<number> | null;
     /**
      * Revision
      */
@@ -9081,6 +9201,14 @@ export type GraphNodeView = {
         [key: string]: Array<string>;
     };
     /**
+     * Action Timeout Seconds
+     */
+    action_timeout_seconds: number | null;
+    /**
+     * Bounce Cap
+     */
+    bounce_cap: number | null;
+    /**
      * Check Specs
      */
     check_specs: Array<GraphCheckView>;
@@ -9100,6 +9228,10 @@ export type GraphNodeView = {
      * Choices
      */
     choices: Array<GraphChoiceView>;
+    /**
+     * Ci Reruns
+     */
+    ci_reruns: number | null;
     executor: Executor;
     judged_by: JudgedBy;
     /**
@@ -9118,6 +9250,18 @@ export type GraphNodeView = {
      * Node Id
      */
     node_id: string;
+    /**
+     * Park Poll Floor Seconds
+     */
+    park_poll_floor_seconds: number | null;
+    /**
+     * Poll Interval Seconds
+     */
+    poll_interval_seconds: number | null;
+    /**
+     * Poll Timeout Seconds
+     */
+    poll_timeout_seconds: number | null;
     /**
      * Produces
      */
@@ -9139,6 +9283,14 @@ export type GraphNodeView = {
      * Session Source
      */
     session_source: string | null;
+    /**
+     * Stuck After
+     */
+    stuck_after: number | null;
+    /**
+     * Time Limit Seconds
+     */
+    time_limit_seconds: number | null;
 };
 
 /**
@@ -11970,6 +12122,10 @@ export type NodeConfig = {
      * Session Source
      */
     session_source: string | null;
+    /**
+     * Time Limit Seconds
+     */
+    time_limit_seconds: number | null;
 };
 
 /**
@@ -13709,6 +13865,10 @@ export type RepositoryCreateRequest = {
      */
     name?: string | null;
     /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
+    /**
      * Owner
      */
     owner: string;
@@ -13819,7 +13979,7 @@ export type RepositoryEntryV3Export = {
 /**
  * RepositoryEntryV3WithHistory
  *
- * A version-3 repository entry including its history requirement.
+ * A version-3 repository entry including its history requirement and no-CI grace.
  */
 export type RepositoryEntryV3WithHistory = {
     /**
@@ -13844,6 +14004,10 @@ export type RepositoryEntryV3WithHistory = {
      * Name
      */
     name?: string | null;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
     /**
      * Owner
      */
@@ -13980,9 +14144,9 @@ export type RepositoryNotFoundProblem = {
  * RepositoryPatchRequest
  *
  * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
- * field but ``park_timeout_hours``, where it clears the timeout back to its default. ``forge`` re-points the
- * repository at a forge by id or slug. A slug that changes keeps resolving to the repository until another claims
- * it.
+ * field but ``park_timeout_hours`` and ``no_ci_grace_seconds``, where it clears the field back to its default.
+ * ``forge`` re-points the repository at a forge by id or slug. A slug that changes keeps resolving to the repository
+ * until another claims it.
  */
 export type RepositoryPatchRequest = {
     /**
@@ -14007,6 +14171,10 @@ export type RepositoryPatchRequest = {
      * Name
      */
     name?: string | null;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds?: number | null;
     /**
      * Owner
      */
@@ -14114,6 +14282,10 @@ export type RepositorySummary = {
      * Name
      */
     name: string;
+    /**
+     * No Ci Grace Seconds
+     */
+    no_ci_grace_seconds: number | null;
     /**
      * Owner
      */
@@ -20259,6 +20431,10 @@ export type WorkSourceCreateRequest = {
      */
     forge?: string | null;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
+    /**
      * Locator
      */
     locator: string;
@@ -20274,6 +20450,10 @@ export type WorkSourceCreateRequest = {
      * Slug
      */
     slug: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20296,6 +20476,10 @@ export type WorkSourceEntryV3 = {
      */
     forge: string;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
+    /**
      * Locator
      */
     locator: string;
@@ -20311,6 +20495,10 @@ export type WorkSourceEntryV3 = {
      * Slug
      */
     slug: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20403,9 +20591,10 @@ export type WorkSourceNotFoundProblem = {
 /**
  * WorkSourcePatchRequest
  *
- * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every
- * field. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source
- * until another claims it.
+ * A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` clears
+ * ``held_for_seconds`` or ``timeout_seconds`` back to its default and is refused on every other field. ``forge``
+ * re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source until another
+ * claims it.
  */
 export type WorkSourcePatchRequest = {
     /**
@@ -20420,6 +20609,10 @@ export type WorkSourcePatchRequest = {
      * Forge
      */
     forge?: string | null;
+    /**
+     * Held For Seconds
+     */
+    held_for_seconds?: number | null;
     /**
      * Locator
      */
@@ -20436,6 +20629,10 @@ export type WorkSourcePatchRequest = {
      * Slug
      */
     slug?: string | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -20525,6 +20722,10 @@ export type WorkSourceSummary = {
      */
     forge_slug: string | null;
     /**
+     * Held For Seconds
+     */
+    held_for_seconds: number | null;
+    /**
      * Locator
      */
     locator: string | null;
@@ -20548,6 +20749,10 @@ export type WorkSourceSummary = {
      * Slug
      */
     slug: string | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number | null;
     /**
      * Warnings
      *

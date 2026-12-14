@@ -19,7 +19,9 @@ from blizzard.foundation.roles import domain_model
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
+from blizzard.runner.leases.model import ParkResume
 from blizzard.runner.leases.worker_lease import WorkerLease, WorkerVerb
+from blizzard.runner.transactions import RunnerTransaction
 
 __all__ = [
     "ASK_TRANSITIONS",
@@ -221,6 +223,20 @@ class IWriteAskRepository(IReadAskRepository, Protocol):
 
     def record_park_resume(self, *, lease_id: str, question_id: str, resumed_at: datetime) -> None:
         """End a lease's park — the answer arrived and the session was resumed."""
+        ...
+
+    def record_answer_resume(
+        self,
+        park_resume: ParkResume,
+        *,
+        lease_id: str,
+        chunk_id: str,
+        resumed_at: datetime,
+        transaction: RunnerTransaction,
+    ) -> int:
+        """End a lease's park on ``park_resume``'s question and buffer its ``answer.delivered`` receipt, both on
+        ``transaction``, which locks the lease — the woken pid the caller writes there, the answered park and the
+        receipt are one fact. Answers the receipt's outbox ``seq``."""
         ...
 
 

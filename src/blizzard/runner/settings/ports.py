@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
@@ -12,10 +12,11 @@ from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange, Op
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 if TYPE_CHECKING:
-    from blizzard.runner.settings.apply import HeldHostState, HostSettingsPlan
+    from blizzard.runner.settings.apply import HostSettingsPlan
 
 
 @domain_model
@@ -99,7 +100,9 @@ class IAppendSettingsChange[C](Protocol):
 
 
 class IReadRunnerSettings(Protocol):
-    def snapshot(self) -> SettingsSnapshot: ...
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
+        """The record as ``transaction`` reads it, else as one fresh read does."""
+        ...
 
     def snapshot_with_provenance(self) -> tuple[SettingsSnapshot, Mapping[str, SettingsChange]]: ...
 
@@ -110,8 +113,16 @@ class IReadRunnerSettings(Protocol):
 
 class IWriteRunnerSettings(IReadRunnerSettings, Protocol):
     def seed(
-        self, file: ConfigView, keys: Sequence[str], *, validate: Validate, aliases: Mapping[str, str] | None = None
-    ) -> None: ...
+        self,
+        file: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        aliases: Mapping[str, str] | None = None,
+        transaction: LockedRunnerTransaction,
+    ) -> None:
+        """Seed on ``transaction``, which locks the bound runner's key; refused for a runner with no identity."""
+        ...
 
     def write(
         self,
@@ -122,11 +133,23 @@ class IWriteRunnerSettings(IReadRunnerSettings, Protocol):
         door: Door,
         actor: str,
         apply_id: str | None = None,
-    ) -> tuple[FieldChange, ...]: ...
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the bound runner's key; refused for a runner with no identity."""
+        ...
+
+
+class IHeldSettingsRecords(Protocol):
+    """The settings record of each runner the host serves now, by id, as a host settings document's apply reaches
+    them."""
+
+    def records(self) -> Mapping[str, IWriteRunnerSettings]: ...
 
 
 class IReadHostSettings(Protocol):
-    def snapshot(self) -> SettingsSnapshot: ...
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
+        """The record as ``transaction`` reads it, else as one fresh read does."""
+        ...
 
     def revision(self) -> int: ...
 
@@ -143,7 +166,16 @@ class IReadHostSettings(Protocol):
 
 
 class IWriteHostSettings(IReadHostSettings, Protocol):
-    def seed(self, source: ConfigView, keys: Sequence[str], *, validate: Validate) -> None: ...
+    def seed(
+        self,
+        source: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        transaction: LockedRunnerTransaction,
+    ) -> None:
+        """Seed on ``transaction``, which locks the host settings key."""
+        ...
 
     def write(
         self,
@@ -154,7 +186,10 @@ class IWriteHostSettings(IReadHostSettings, Protocol):
         door: Door,
         actor: str,
         apply_id: str | None = None,
-    ) -> tuple[FieldChange, ...]: ...
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the host settings key."""
+        ...
 
 
 class IReadHostPassSnapshot(Protocol):
@@ -186,38 +221,6 @@ class PreparedApply:
     validate_runner: Mapping[str, Validate]
 
 
-@domain_model
-@dataclass(frozen=True)
-class ApplyBy:
-    """Who an apply writes as: every change row it writes carries door ``apply``, ``actor`` and ``apply_id``."""
-
-    actor: str
-    apply_id: str | None
-    at: datetime
-
-
-class IApplyHostSettings(Protocol):
-    """The host settings document's unit of work: one transaction over the host record, the workspace and
-    subscription records and the stated runners' records."""
-
-    def apply(
-        self,
-        runners: Sequence[str],
-        prepare: Callable[[HeldHostState], PreparedApply],
-        *,
-        by: ApplyBy,
-        dry_run: bool,
-    ) -> HostSettingsPlan:
-        """Take every lock — the host record, then its workspace and subscription records, then each of ``runners``
-        the host holds, in id order — read the held state under them, ``prepare`` the apply against it, then make
-        its writes. Rolled back whole on any refusal, and on ``dry_run`` after every write ran; the plan made."""
-        ...
-
-    def held(self) -> HeldHostState:
-        """The held state as one read sees it, every hosted runner's record included — what an export states."""
-        ...
-
-
 class IJudgeHostApply(Protocol):
     """How a document apply's writes are judged: each beside the host entries and records the whole apply leaves, as
     the host file would be at boot."""
@@ -238,43 +241,3 @@ class IJudgeHostApply(Protocol):
     ) -> Mapping[str, str] | None:
         """``None`` when the host no longer serves ``runner_id``, so there is nothing to judge it against."""
         ...
-
-
-class IApplyHandle(Protocol):
-    """The one write transaction a host settings document's apply hands each of its members; opaque here."""
-
-
-class IApplySettingsRecord(Protocol):
-    """A settings record — the host's, or one runner's — as a document apply's member, on the apply's transaction."""
-
-    def lock_locked(self, handle: IApplyHandle) -> None: ...
-
-    def snapshot_locked(self, handle: IApplyHandle) -> SettingsSnapshot: ...
-
-    def write_locked(
-        self,
-        handle: IApplyHandle,
-        change: Change,
-        *,
-        if_match: int | None,
-        validate: Validate,
-        door: Door,
-        actor: str,
-        apply_id: str | None,
-    ) -> tuple[FieldChange, ...]: ...
-
-
-class IRunnerSettingsRecord(IWriteRunnerSettings, IApplySettingsRecord, Protocol):
-    """One runner's settings record, written on its own and as a document apply's member."""
-
-
-class IApplyHostRecords(Protocol):
-    """One kind of the host's workspace and subscription records as a document apply's member."""
-
-    def lock_locked(self, handle: IApplyHandle) -> None: ...
-
-    def records_locked(self, handle: IApplyHandle) -> tuple[HostRecord, ...]:
-        """Every record of the kind, retired ones included, in key order."""
-        ...
-
-    def apply_locked(self, handle: IApplyHandle, write: RecordWrite, by: RecordActor) -> None: ...

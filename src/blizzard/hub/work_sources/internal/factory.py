@@ -85,7 +85,7 @@ class WorkSourceEntry:
     ) -> BuiltWorkSource:
         """Build the record's adapter over ``client`` on its forge's addresses, authenticating with the authorization
         of the credential it acts with — :class:`WorkSourceAuthRefused` when the forge refuses the access that
-        authorization is built on. The adapter is handed out behind ``hold``."""
+        authorization is built on. The adapter is handed out behind ``hold``, held for the record's hold."""
         forge = forges.get(record.fields.forge_id)
         if forge is None:
             raise WorkSourceError(f"work source {record.slug} names no forge")
@@ -99,7 +99,7 @@ class WorkSourceEntry:
         except ForgeAccessUnavailable as exc:
             raise WorkSourceError(f"work source {record.slug}: its forge could not be read: {exc}") from exc
         entry = cls.of(record, forge, authorization, budgets, refusals)
-        source = hold.binding(entry.source(client), record.work_source_id)
+        source = hold.binding(entry.source(client), record.work_source_id, record.fields.held_for)
         return BuiltWorkSource(record=record, source=source)
 
     @classmethod
@@ -176,4 +176,5 @@ class GithubEntry(WorkSourceEntry):
             gate=self.gate,
             refusals=self.refusals,
             forge_id=self.forge.forge_id,
+            timeout=self.record.fields.timeout,
         )

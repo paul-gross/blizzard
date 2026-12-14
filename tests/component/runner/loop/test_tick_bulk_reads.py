@@ -42,6 +42,7 @@ from blizzard.runner.process.scratch_cleanup import sweep_closed_legacy
 from blizzard.runner.status.view import RunnerStatusService
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -917,7 +918,7 @@ def _crash_marking_read_count(tmp_path: Path, n: int) -> tuple[int, int]:
     def mark() -> None:
         nonlocal marked
         marked = ResumeIntents(make_stores(store)).mark_crashed(
-            process=FakeProbe(alive=set()), liveness=store, now=_NOW
+            process=FakeProbe(alive=set()), liveness=store, now=_NOW, stale_after=HUNG_AFTER
         )
 
     with support.capture_statements(engine) as statements:

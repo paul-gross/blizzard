@@ -111,6 +111,57 @@ class Exchange(NamedTuple):
     status: int = 200
     method: str = "GET"
     body: Any = None
+    door: bool = False
+
+
+FORGE: dict[str, Any] = {
+    "forge_id": "sample",
+    "slug": "sample",
+    "name": "sample",
+    "kind": "github",
+    "api_base": "https://forge.example",
+    "web_base": None,
+    "web_origin": "https://forge.example",
+    "rate_reserve_watching_pct": 30,
+    "rate_reserve_sweeping_pct": 60,
+    "attempt_timeout_seconds": None,
+    "retry_delays_seconds": None,
+    "revision": 2,
+    "created_at": "sample",
+    "created_by": "sample",
+    "created_by_name": None,
+    "retired": False,
+    "repositories": [],
+    "work_sources": [],
+    "offered": [],
+    "landing_policies": [],
+    "budgets": [],
+}
+
+SOURCE: dict[str, Any] = {
+    "work_source_id": "sample",
+    "slug": "sample",
+    "name": "sample",
+    "annotate": False,
+    "edit": True,
+    "provider": "github",
+    "locator": "user/project",
+    "forge_id": "sample",
+    "forge_slug": "sample",
+    "forge_name": "sample",
+    "revision": 2,
+    "created_at": "sample",
+    "created_by": "sample",
+    "created_by_name": None,
+    "retired": False,
+    "built_in": False,
+    "credential_id": None,
+    "credential_slug": None,
+    "credential_name": None,
+    "held_for_seconds": 0,
+    "timeout_seconds": 2.5,
+    "warnings": [],
+}
 
 
 def exchanges(role: str) -> Generator[Exchange]:
@@ -131,6 +182,75 @@ def exchanges(role: str) -> Generator[Exchange]:
         yield Exchange("transcript get", ["sample", "seg"], "/api/chunks/sample/transcripts/seg", denied, 403)
         return
 
+    reserve = ["--rate-reserve-watching", "30", "--rate-reserve-sweeping", "60"]
+    yield Exchange(
+        "forge create",
+        ["sample", "--kind", "github", "--api-base", "https://forge.example", *reserve, "--json"],
+        "/api/forges",
+        FORGE,
+        status=201,
+        method="POST",
+        body={
+            "slug": "sample",
+            "name": None,
+            "kind": "github",
+            "api_base": "https://forge.example",
+            "web_base": None,
+            "rate_reserve_watching_pct": 30,
+            "rate_reserve_sweeping_pct": 60,
+        },
+        door=True,
+    )
+    for options, body in (
+        (reserve, {"rate_reserve_watching_pct": 30, "rate_reserve_sweeping_pct": 60}),
+        (
+            ["--clear-rate-reserve-watching", "--clear-rate-reserve-sweeping"],
+            {"rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None},
+        ),
+        (["--clear-rate-reserve-watching"], {"rate_reserve_watching_pct": None}),
+    ):
+        yield Exchange(
+            "forge edit",
+            ["sample", *options, "--json"],
+            "/api/forges/sample",
+            FORGE,
+            method="PATCH",
+            body=body,
+            door=True,
+        )
+    reads = ["--held-for", "0", "--timeout", "2.5"]
+    yield Exchange(
+        "source create",
+        ["sample", "--provider", "github", "--locator", "user/project", "--forge", "sample", *reads, "--json"],
+        "/api/work-sources",
+        SOURCE,
+        status=201,
+        method="POST",
+        body={
+            "slug": "sample",
+            "provider": "github",
+            "locator": "user/project",
+            "forge": "sample",
+            "annotate": False,
+            "held_for_seconds": 0,
+            "timeout_seconds": 2.5,
+        },
+        door=True,
+    )
+    for options, body in (
+        (reads, {"held_for_seconds": 0, "timeout_seconds": 2.5}),
+        (["--clear", "held-for", "--clear", "timeout"], {"held_for_seconds": None, "timeout_seconds": None}),
+        (["--timeout", "2.5", "--clear", "held-for"], {"timeout_seconds": 2.5, "held_for_seconds": None}),
+    ):
+        yield Exchange(
+            "source edit",
+            ["sample", *options, "--json"],
+            "/api/work-sources/sample",
+            SOURCE,
+            method="PATCH",
+            body=body,
+            door=True,
+        )
     registry = WIRE["RunnerRegistryView"]
     yield Exchange("runner get", ["sample", "--json"], "/api/runners/sample", registry)
     yield Exchange("runner list", ["--all", "--json"], "/api/runners?include_retired=true", {"runners": [registry]})
@@ -538,6 +658,8 @@ def check_exchange(role: str, path: str, exchange: Exchange, install: str | None
             headers["authorization"] = "Bearer synthetic"
             if not path.startswith("admin "):
                 headers["x-blizzard-tenant"] = "ambient"
+        if exchange.door:
+            headers["x-blizzard-door"] = "cli"
         if exchange.body is not None:
             headers["content-type"] = "application/json"
         expected.append((exchange.method, script[-1][0], headers, exchange.body))

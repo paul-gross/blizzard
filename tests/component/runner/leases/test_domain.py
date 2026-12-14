@@ -13,7 +13,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.activity import (
-    HEARTBEAT_STALENESS_THRESHOLD,
     RECENT_LEASE_LIMIT,
     ClosedLeaseActivity,
     LeaseActivity,
@@ -22,6 +21,7 @@ from blizzard.runner.leases.activity import (
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import metadata as runner_metadata
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store, runner_store_errors
 from tests.support.runner_mint import new_mint
 
@@ -74,7 +74,7 @@ def _lease_service(
     clock: FixedClock,
     probe: FakeProbe,
     *,
-    stale_after: timedelta = HEARTBEAT_STALENESS_THRESHOLD,
+    stale_after: timedelta = HUNG_AFTER,
     recent_limit: int = RECENT_LEASE_LIMIT,
 ) -> LocalLeaseService:
     return LocalLeaseService(
@@ -89,7 +89,7 @@ def _lease_service(
         git_commits=store,
         takeovers=store,
         escalations=store,
-        stale_after=stale_after,
+        stale_after=lambda: stale_after,
         recent_limit=recent_limit,
     )
 
@@ -208,7 +208,7 @@ def test_list_active_honors_a_stale_after_shorter_than_the_default_threshold(
     store = _store(tmp_path)
     probe = _seed_spawned_lease(store)
     idle = timedelta(minutes=30)
-    assert idle < HEARTBEAT_STALENESS_THRESHOLD
+    assert idle < HUNG_AFTER
     service = _lease_service(store, FixedClock(_NOW + idle), probe, stale_after=timedelta(minutes=10))
 
     assert [a.state for a in service.list_active()] == ["stale"]

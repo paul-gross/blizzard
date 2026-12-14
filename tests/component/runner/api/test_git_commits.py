@@ -57,7 +57,7 @@ _WORKSPACES = single_workspace(_PROVIDER, workspace_id=TEST_WORKSPACE_ID)
 def _app_with_declarations(tmp_path: Path):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = GitCommitDeclarationService(store, FixedClock(_NOW), _WORKSPACES, outbound=store, lease_lock=store)
+    service = GitCommitDeclarationService(store, FixedClock(_NOW), _WORKSPACES, outbound=store, transactions=store)
     return create_runner_app(
         config,
         store=store,
@@ -264,7 +264,7 @@ def test_400_when_several_environments_are_held_and_none_is_named(tmp_path: Path
         FixedClock(_NOW),
         single_workspace(provider, workspace_id=TEST_WORKSPACE_ID),
         outbound=store,
-        lease_lock=store,
+        transactions=store,
     )
     app = create_runner_app(
         config,
@@ -302,7 +302,7 @@ def test_the_same_repo_in_two_environments_is_two_declarations(tmp_path: Path) -
         FixedClock(_NOW),
         single_workspace(provider, workspace_id=TEST_WORKSPACE_ID),
         outbound=store,
-        lease_lock=store,
+        transactions=store,
     )
     app = create_runner_app(
         config,
@@ -436,7 +436,7 @@ def test_a_declaration_is_checked_against_the_repos_of_the_workspace_its_environ
             WorkspaceEntry("ws_b", FakeProvider({"e1": "/b/e1"}, repos={"e1": [("repo-b", "o-b")]}), spawn_root=""),
         ]
     )
-    service = GitCommitDeclarationService(store, FixedClock(_NOW), workspaces, outbound=store, lease_lock=store)
+    service = GitCommitDeclarationService(store, FixedClock(_NOW), workspaces, outbound=store, transactions=store)
     app = create_runner_app(
         config,
         store=store,

@@ -12,8 +12,8 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.worker_lease import WorkerLease, WorkerVerb
+from blizzard.runner.transactions import RunnerReadTransaction
 
 __all__ = [
     "DeclaredLeaseCommit",
@@ -140,14 +140,10 @@ class IReadGitCommitDeclarationRepository(Protocol):
     """Read-only git-commit declaration queries."""
 
     def git_commit_declarations_for_lease(
-        self, lease_id: str, *, unit: ILeaseUnit | None = None
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
     ) -> dict[tuple[str, str], GitCommitDeclaration]:
-        """The lease's explicit git-commit declarations, newest per ``(environment_id,
-        repo)``, keyed the same way.
-
-        Append-only, latest-wins. Keying on the environment as well as the repo keeps
-        several environments from collapsing one env's branch onto another's. Given a ``unit``, read on its
-        transaction."""
+        """The lease's git-commit declarations, newest per ``(environment_id, repo)`` and keyed the same way, so one
+        env's branch never collapses onto another's. Given a ``transaction``, read on it."""
         ...
 
     def git_commit_declarations_for_leases(self, lease_ids: Sequence[str]) -> dict[str, list[DeclaredLeaseCommit]]:

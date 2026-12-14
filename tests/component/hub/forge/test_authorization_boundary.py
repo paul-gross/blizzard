@@ -23,7 +23,7 @@ from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import CredentialDraft
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.config.repositories import RepositoryDraft, RepositoryId
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import WorkSourceFields
@@ -80,7 +80,7 @@ class _Budgets(ForgeBudgets):
     """The tenant's budgets, noting every work-source gate bound from them."""
 
     def __init__(self) -> None:
-        super().__init__(clock=FixedClock(_NOW), dialects=rate_dialect)
+        super().__init__(clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
         self.gates: list[SweepingGate] = []
 
     def sweeping(self, forge_id: str, authority: str | None, forge_kind: str) -> SweepingGate:

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261212_1030",
+  "head_revision": "20261214_1300_node_time_limit",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -3666,6 +3666,12 @@
           "server_default": false,
           "type": "Float"
         },
+        "no_ci_grace_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "park_timeout_hours": {
           "deprecated": null,
           "nullable": true,
@@ -4071,6 +4077,12 @@
           "server_default": false,
           "type": "String"
         },
+        "attempt_timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Float"
+        },
         "created_at": {
           "deprecated": null,
           "nullable": false,
@@ -4100,6 +4112,24 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "rate_reserve_sweeping_pct": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "rate_reserve_watching_pct": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "retry_delays_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Text"
         },
         "revision": {
           "deprecated": null,
@@ -4733,6 +4763,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "action_timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "bounce_cap": {
           "deprecated": null,
           "nullable": true,
@@ -4752,6 +4788,12 @@
           "type": "String"
         },
         "checks_timeout": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "ci_reruns": {
           "deprecated": null,
           "nullable": true,
           "server_default": false,
@@ -4805,6 +4847,12 @@
           "server_default": false,
           "type": "String"
         },
+        "park_poll_floor_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "poll_interval_seconds": {
           "deprecated": null,
           "nullable": true,
@@ -4853,11 +4901,23 @@
           "server_default": false,
           "type": "String"
         },
+        "stuck_after": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "tenant_id": {
           "deprecated": null,
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "time_limit_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         }
       },
       "deprecated": null,
@@ -7190,6 +7250,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "no_ci_grace_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "owner": {
           "deprecated": null,
@@ -10917,6 +10983,12 @@
           "server_default": false,
           "type": "String"
         },
+        "held_for_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "locator": {
           "deprecated": null,
           "nullable": false,
@@ -10952,6 +11024,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Float"
         },
         "work_source_id": {
           "deprecated": null,

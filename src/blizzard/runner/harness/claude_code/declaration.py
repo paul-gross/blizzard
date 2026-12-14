@@ -104,7 +104,9 @@ class ClaudeCodeDeclaration:
             raise ValueError("worker CLAUDE_CONFIG_DIR must be an absolute path")
         projects_root = shared.transcripts_root or str(_config_home(shared) / "projects")
         transcript_source = ClaudeCodeTranscriptSource(
-            projects_root, TranscriptErrorFactory(get_logger("blizzard.runner.harness.transcript"))
+            projects_root,
+            TranscriptErrorFactory(get_logger("blizzard.runner.harness.transcript")),
+            section.transcript_limits,
         )
         adapter = ClaudeCodeAdapter(
             binary=section.binary,
@@ -112,6 +114,7 @@ class ClaudeCodeDeclaration:
             bundle=ClaudeCodeBundleDelivery.of(shared.bundle),
             autonomy=shared.autonomy,
             permission_mode=section.permission_mode,
+            model=section.default_model,
             worker_env=shared.worker_env,
             model_aliases=section.model_aliases,
             effort_aliases=section.effort_aliases,

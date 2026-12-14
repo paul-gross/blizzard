@@ -105,6 +105,7 @@ from blizzard.runner.host_seeding import (
     SeedRefused,
 )
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.join import RunnerJoin
 from blizzard.runner.hosting.model import (
     CLI,
     JOIN,
@@ -195,7 +196,7 @@ from blizzard.runner.runtime import (
 )
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
-from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
+from blizzard.runner.store.runner_bound import RunnerLeaseRecords
 from blizzard.runner.stores import IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
@@ -612,11 +613,12 @@ def _join_runner(
     # reaches here only by a re-add.
     now = clock.now()
     try:
-        with _store_root(config, clock, {"admissions": RunnerAdmissions, "tokens": HubTokens}) as opened:
+        with _store_root(config, clock, {"join": RunnerJoin, "tokens": HubTokens}) as opened:
             tokens = cast(HubTokens, opened["tokens"])
             sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
-            admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
-            admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed)
+            cast(RunnerJoin, opened["join"]).record(
+                joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed
+            )
     except ConfigError as exc:
         if not joined.added:
             raise click.ClickException(str(exc)) from exc
@@ -1204,6 +1206,22 @@ def start(
         process.close()
 
 
+def worker_env_warnings(config: RunnerConfig, tracing: TracingSettings) -> tuple[str, ...]:
+    """What a runner's start warns about its worker environment: each missing ``path_prepend`` entry, and each
+    ``env_passthrough`` name withheld from every worker."""
+    warnings = [
+        f"[worker] path_prepend entry does not exist: {missing}"
+        for missing in config.missing_worker_path_prepend_entries
+    ]
+    if dropped := config.dropped_otel_passthrough(tracing):
+        warnings.append(f"[worker] env_passthrough OTEL_* names are dropped while tracing is on: {', '.join(dropped)}")
+    if dropped := config.dropped_model_override_passthrough():
+        warnings.append(
+            f"[worker] env_passthrough names that override a session's model are dropped: {', '.join(dropped)}"
+        )
+    return tuple(warnings)
+
+
 def serve_seeded(
     config: HostConfig,
     process: HostProcess,
@@ -1221,14 +1239,8 @@ def serve_seeded(
             raise click.ClickException(f"runner {built.config.name}: {refusal}")
     tracing = TracingSettings.of(os.environ)
     for built in runners:
-        for missing in built.config.missing_worker_path_prepend_entries:
-            click.echo(f"warning: runner {built.config.name}: [worker] path_prepend entry does not exist: {missing}")
-        if dropped := built.config.dropped_otel_passthrough(tracing):
-            names = ", ".join(dropped)
-            click.echo(
-                f"warning: runner {built.config.name}: [worker] env_passthrough OTEL_* names are dropped while "
-                f"tracing is on: {names}"
-            )
+        for warning in worker_env_warnings(built.config, tracing):
+            click.echo(f"warning: runner {built.config.name}: {warning}")
     # The app is built over the host's own keys, never a runner's.
     shared = config.host_view()
     # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its

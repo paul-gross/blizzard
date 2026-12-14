@@ -115,7 +115,6 @@ from blizzard.runner.lifecycle.session import (
     rotation_breach,
     selection_is_strict,
 )
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.lifecycle.takeover import OpenTakeover
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkSpend, ChunkState
 from blizzard.runner.node_steps.envelope import EnvelopeNode, RotateBounds
@@ -496,9 +495,9 @@ def test_fenced_out_by_newer_epoch_or_level_restart_unless_held() -> None:
 
 def test_pause_park_settled() -> None:
     park = PausePark(lease_id="lease_1", chunk_id="ch_1", parked_at=_NOW, interrupted_elicitation_id=7)
-    deadline = _NOW + timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE)
-    assert not pause_park_drain_expired(park, now=deadline - timedelta(seconds=1))
-    assert pause_park_drain_expired(park, now=deadline)
+    deadline = _NOW + timedelta(seconds=5)
+    assert not pause_park_drain_expired(park, now=deadline - timedelta(seconds=1), drain_seconds=5)
+    assert pause_park_drain_expired(park, now=deadline, drain_seconds=5)
     named = PendingElicitation(
         id=7,
         lease_id="lease_1",
@@ -745,13 +744,21 @@ def test_reap_move_table() -> None:
         return reap_move(lease, shell_phase=None, **flags)
 
     assert move(_lease(), taken_over=True, stale=True) is ReapMove.SKIP
-    assert move(_lease(), parked=True, stale=True) is ReapMove.SKIP  # the reap clock is stopped
+    assert move(_lease(), parked=True, stale=True) is ReapMove.SKIP  # held, not reaped
     assert move(_lease(spawned=False)) is ReapMove.REAP_UNSPAWNED
     assert move(_lease(spawned=False), braked=True) is ReapMove.REAP_UNSPAWNED  # crash residue, not deferred
     assert move(_lease(), alive=False) is ReapMove.LEAVE_EXITED
     assert move(_lease()) is ReapMove.RUN_ON
     assert move(_lease(), stale=True) is ReapMove.REAP_STALLED
     assert move(_lease(), stale=True, braked=True) is ReapMove.DEFER
+    # Past its time limit: judged after unspawned and exited, ahead of stale.
+    assert move(_lease(), over_limit=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, stale=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, braked=True) is ReapMove.DEFER
+    assert move(_lease(spawned=False), over_limit=True) is ReapMove.REAP_UNSPAWNED
+    assert move(_lease(), over_limit=True, alive=False) is ReapMove.LEAVE_EXITED
+    for hold in ("taken_over", "parked", "pending_submission"):
+        assert move(_lease(), over_limit=True, **{hold: True}) is ReapMove.SKIP
 
 
 def test_resumable_exclusions() -> None:

@@ -13,9 +13,9 @@ export interface HostRecord {
   readonly settings: Readonly<Record<string, unknown>>;
 }
 
-/** How a field's text reads as its key's value: a string, a whole number, a list of names, a workspace's
- * repositories one `name url` per line, or a string kept as typed across lines. */
-export type RecordFieldType = 'text' | 'whole' | 'list' | 'repos' | 'multiline';
+/** How a field's text reads as its key's value: a string, a whole number, a positive number that may be fractional,
+ * a list of names, a workspace's repositories one `name url` per line, or a string kept as typed across lines. */
+export type RecordFieldType = 'text' | 'whole' | 'number' | 'list' | 'repos' | 'multiline';
 
 /** One key a create or an edit form states, named as its table names it. */
 export interface RecordField {
@@ -55,6 +55,8 @@ export const RECORD_FIELDS = {
     field('prompt', 'Prompt', 'multiline'),
     field('prompt_file', 'Prompt file', 'text'),
     field('prompt_package', 'Prompt package', 'text'),
+    field('git_timeout_seconds', 'Git timeout (seconds)', 'number'),
+    field('winter_timeout_seconds', 'Winter timeout (seconds)', 'number'),
   ],
   subscription: [
     field('slug', 'Slug', 'text', { required: true, immutable: true }),
@@ -63,6 +65,8 @@ export const RECORD_FIELDS = {
     field('credentials_path', 'Credentials path', 'text'),
     field('sample_interval_seconds', 'Sample interval (seconds)', 'whole'),
     field('usage_api_base', 'Usage API base', 'text'),
+    field('unconfirmed_grace_seconds', 'Unconfirmed grace (seconds)', 'whole'),
+    field('assumed_reset_seconds', 'Assumed reset (seconds)', 'whole'),
   ],
 } as const satisfies Readonly<Record<HostRecordKind, readonly RecordField[]>>;
 
@@ -85,7 +89,7 @@ export interface RecordRepo {
 }
 
 /** The value a field of `type` reads its text as ({@link parseRecordField}), blank text aside. */
-export type RecordFieldValue<T extends RecordFieldType> = T extends 'whole'
+export type RecordFieldValue<T extends RecordFieldType> = T extends 'whole' | 'number'
   ? number
   : T extends 'list'
     ? string[]
@@ -103,12 +107,19 @@ function parseRepos(text: string): { value: RecordRepo[] } | { error: string } {
   return { value: repos };
 }
 
+/** `text` as a positive number, in any decimal form `String` renders one in. */
+function parsePositive(text: string): { value: number } | { error: string } {
+  const value = /^(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text) ? Number(text) : 0;
+  return value > 0 && Number.isFinite(value) ? { value } : { error: 'Enter a positive number.' };
+}
+
 /** One field's text read as its key's value: `null` for blank text, or why the text reads as none. */
 export function parseRecordField(field: RecordField, text: string): { value: unknown } | { error: string } {
   const trimmed = text.trim();
   if (trimmed === '') return { value: null };
   if (field.type === 'multiline') return { value: text };
   if (field.type === 'whole') return /^\d+$/.test(trimmed) ? { value: Number(trimmed) } : { error: 'Enter a whole number.' };
+  if (field.type === 'number') return parsePositive(trimmed);
   if (field.type === 'list') return { value: trimmed.split(/[\s,]+/).filter((name) => name !== '') };
   if (field.type === 'repos') return parseRepos(trimmed);
   return { value: trimmed };

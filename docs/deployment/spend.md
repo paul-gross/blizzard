@@ -98,8 +98,10 @@ The limit belongs to the subscription. While the floor stands, runners spending 
 claim eligible shell-only work and run shell checks, which spend no subscription quota. If an agent step follows a shell
 step, the agent must wait for capacity. Runners on other subscriptions, or on none, keep working. Each hold has an
 expected reset: the one the harness named, or, where it named none, the soonest pending reset of an exhausted window in
-the first sample taken after the mark, and thirty minutes after the mark until such a sample exists. A sampled window at
-100% holds the floor the same way, so a subscription another host ran dry holds this host's runners too.
+the first sample taken after the mark, and, until such a sample exists, the subscription's
+[`assumed_reset_seconds`](./runner-settings.md#subscriptionassumed_reset_seconds) (default thirty minutes) after the
+mark. A sampled window at 100% holds the floor the same way, so a subscription another host ran dry holds this host's
+runners too.
 
 A held runner says so to the hub: each registration reports the throttles saying no, so on its next registration the
 board's runner row reads `waiting on <subscription> — exhausted, resets <time>` and `blizzard hub status` prints
@@ -111,8 +113,10 @@ showing it in a later period and under 100% opens it, before the expected reset 
 the host for that sample early rather than waiting out the cadence
 ([External subscription usage](#external-subscription-usage) below). Where no sample can confirm — a provider binding no
 sampler, or a runner naming no subscription — the floor opens at the expected reset. Where a sample should confirm and
-none comes, the floor opens one hour after the expected reset; a window sampled at 100% in its new period still holds.
-`blizzard runner clear-floor` opens it by hand ([control-verbs.md](./control-verbs.md)).
+none comes, the floor opens the subscription's
+[`unconfirmed_grace_seconds`](./runner-settings.md#subscriptionunconfirmed_grace_seconds) (default one hour) after the
+expected reset; a window sampled at 100% in its new period still holds. `blizzard runner clear-floor` opens it by hand
+([control-verbs.md](./control-verbs.md)).
 
 The limited lease is not failed and consumes no retry: it is parked in place, exactly like a per-chunk pause leaves a
 chunk, and resumes on its own on the first tick its floor opens. With `on_usage_limit = "release"` in the runner's

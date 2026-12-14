@@ -94,10 +94,9 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
+    register_admitted_runners,
     register_handed_engine,
-    register_host_settings_apply,
     register_host_stores,
-    register_runner_admissions,
     register_runner_stores,
 )
 from blizzard.runner.store.wiring import (
@@ -126,11 +125,11 @@ HOST_OWNER = "host"
 def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     """Register host stores and their concept-owned ports over registered connections, clock and process probe."""
     stores = register_host_stores(registry)
-    admissions = register_runner_admissions(registry)
+    admitted = register_admitted_runners(registry)
     auth.register_host_store_ports(registry, stores.jti_cache)
     harness.register_host_store_ports(registry, stores.workspace_prompt)
     host_records.register_host_store_ports(registry, stores.workspaces, stores.subscriptions)
-    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admissions)
+    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admitted, stores.hub_tokens)
     hub.register_host_store_ports(registry, stores.host_identity, stores.hub_tokens)
     lifecycle.register_host_store_ports(registry, stores.graph_artifacts, stores.daemon_liveness)
     settings.register_host_store_ports(registry, stores.settings, stores.pass_snapshot)
@@ -149,13 +148,13 @@ def register_runner_store_graph(registry: Registry) -> RunnerStoreRefs:
     environments.register_runner_store_ports(registry, stores.environments, stores.binding_recovery)
     harness.register_runner_store_ports(registry, stores.selftest_results)
     hub.register_runner_store_ports(registry, stores.identity, stores.outbound, stores.served_projects)
+    runner_wiring.register_runner_store_ports(registry, stores.transactions)
     leases.register_runner_store_ports(
         registry,
         stores.lease_record,
         stores.session,
         stores.liveness,
         stores.resume_intent,
-        stores.lease_lock,
         stores.asks,
         stores.elicitations,
         stores.escalations,
@@ -222,7 +221,6 @@ def register_host_infrastructure(
     if settings_in_force:
         runner_wiring.register_settings_in_force(registry)
         settings.register_authoring(registry)
-        settings.register_apply_unit(registry, register_host_settings_apply(registry))
     else:
         runner_wiring.register_settings_in_force_absent(registry, records_reconcile=records_reconcile)
         settings.register_authoring_absent(registry)

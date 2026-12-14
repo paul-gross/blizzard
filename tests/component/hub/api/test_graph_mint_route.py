@@ -236,6 +236,32 @@ def test_mint_round_trips_poll_interval_and_timeout_through_the_store(tmp_path: 
     assert merge.poll_timeout_seconds == 600
 
 
+_NODE_KEYS = (
+    "bounce_cap",
+    "poll_interval_seconds",
+    "poll_timeout_seconds",
+    "stuck_after",
+    "park_poll_floor_seconds",
+    "action_timeout_seconds",
+)
+
+
+def test_the_graph_view_returns_each_node_s_authored_keys_and_null_for_the_rest(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    authored = _POLL_CADENCE_GRAPH.replace(
+        "    poll_timeout: 600\n",
+        "    poll_timeout: 600\n    bounce_cap: 2\n    stuck_after: 5\n"
+        "    park_poll_floor_seconds: 300\n    action_timeout_seconds: 90\n",
+    )
+    minted = hub.client.post("/api/graphs", json={"definition_yaml": authored})
+    assert minted.status_code == 201, minted.text
+
+    resp = hub.client.get(f"/api/graphs/{minted.json()['graph_id']}")
+    nodes = {n["name"]: n for n in resp.json()["nodes"]}
+    assert [nodes["merge"][key] for key in _NODE_KEYS] == [2, 15, 600, 5, 300, 90]
+    assert [nodes["build"][key] for key in _NODE_KEYS] == [None] * len(_NODE_KEYS)
+
+
 _ARTIFACTS_GRAPH = """
 name: artifacts-graph
 entry: build

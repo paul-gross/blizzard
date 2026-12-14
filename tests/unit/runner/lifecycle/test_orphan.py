@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from structlog.testing import capture_logs
 
 from blizzard.foundation.chunk_status import ChunkStatus
@@ -17,7 +18,6 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.orphan import orphan_session
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
@@ -25,6 +25,7 @@ from blizzard.runner.lifecycle.takeover import TakeoverOpenScope, TakeoverServic
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import Advance, Pull, Reap, Resume
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -144,7 +145,7 @@ def test_an_abandoned_worker_is_killed_and_its_session_orphaned(tmp_path: Path) 
 def test_a_stalled_worker_reaped_is_killed_and_its_session_orphaned(tmp_path: Path) -> None:
     store, harness = _store(tmp_path), _harness()
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    later = FixedClock(_NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5))
+    later = FixedClock(_NOW + HUNG_AFTER + timedelta(minutes=5))
     probe = FakeProbe(alive={_ALIVE})
     Reap(_ctx(store, _hub(), harness, probe=probe, clock=later)).run()
     assert probe.killed_groups == [100] and harness.orphaned == ["sess-a"]
@@ -282,3 +283,17 @@ def test_a_session_whose_owner_is_unknown_is_left_to_reconcile(tmp_path: Path) -
         orphan_session(_ctx(store, _hub(), harness), lease, via="test")
     assert harness.orphaned == []
     assert any(entry["event"] == "orphaned session's owner unavailable — left to reconcile" for entry in logs)
+
+
+@pytest.mark.parametrize(("silent_seconds", "reaped"), [(119, False), (121, True)])
+def test_reap_judges_a_silent_worker_by_the_configured_hung_cutoff(
+    tmp_path: Path, silent_seconds: int, reaped: bool
+) -> None:
+    store, harness = _store(tmp_path), _harness()
+    store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
+    later = FixedClock(_NOW + timedelta(seconds=silent_seconds))
+    ctx = _ctx(store, _hub(), harness, probe=FakeProbe(alive={_ALIVE}), clock=later)
+
+    Reap(replace(ctx, config=replace(ctx.config, hung_after_seconds=120))).run()
+
+    assert (store.active_lease("lease_1") is None) is reaped

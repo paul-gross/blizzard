@@ -21,8 +21,7 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.hub.client import BindingDeclaration, RegistrationReply, UnenforceableGate
 from blizzard.runner.hub.identity import RunnerIdentityHolder
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
+from blizzard.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopConfig, LoopContext
@@ -32,6 +31,7 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FakeHarness,
@@ -45,8 +45,10 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import runner_settings_unit, transactions_over
 from tests.support.status_settings import fixed_status_settings
 
+_ANSWERED_AT = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)
 
 
@@ -274,7 +276,7 @@ def test_a_reply_naming_another_runner_refuses_and_leaves_the_store_row(tmp_path
 
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-_LATER = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+_LATER = _NOW + HUNG_AFTER + timedelta(minutes=5)
 
 
 def _running_lease(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, *, pid: int, env: str) -> None:
@@ -426,7 +428,7 @@ def _seeding_ctx(tmp_path: Path, hub: FakeHub, runner: str) -> tuple[LoopContext
     host = load_host_config(tmp_path)
     ctx = _ctx(tmp_path / "runner.db", hub, runner_id=TEST_RUNNER_ID)
     store = RunnerSettingsStore(make_store(url, runner_id=TEST_RUNNER_ID).connections, SystemClock())
-    seed = RunnerSettingsReader(host, host.runners[0], store).seeder(store)
+    seed = RunnerSettingsReader(host, host.runners[0], store).seeder(store, transactions_over(store))
     return replace(ctx, settings_seed=seed), store
 
 
@@ -448,7 +450,15 @@ def test_a_registration_over_an_identified_unseeded_record_seeds_around_a_held_e
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
     ctx, settings = _seeding_ctx(tmp_path, hub, 'agents = 3\ngates = ["ci"]\n')
     Registration(replace(ctx, settings_seed=None)).run()
-    settings.write(Change("edit", sets={"agents": 2}), if_match=0, validate=lambda _: {}, door="api", actor="test")
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", sets={"agents": 2}),
+            if_match=0,
+            validate=lambda _: {},
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
 
     Registration(ctx).run()
 
@@ -469,3 +479,39 @@ def test_a_refused_seed_is_warned_of_and_leaves_the_rest_of_the_registration(tmp
     assert ctx.identity_verdict.matched()
     assert ctx.stores.pause.hub_paused() is True
     assert [e["log_level"] for e in logs if e["event"] == "runner settings seed refused"] == ["warning"]
+
+
+class _AnswerMarkFails:
+    """The identity store, whose served-projects marker write raises after the answer's rows were written in the
+    same unit."""
+
+    def __init__(self, store: SqlAlchemyRunnerStore) -> None:
+        self._store = store
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._store, name)
+
+    def record_projects_answered(self, at: datetime, *, transaction: object = None) -> None:
+        raise RuntimeError("crash after the served-projects write")
+
+
+def test_a_registration_failing_after_its_served_projects_write_leaves_the_stored_answer(tmp_path: Path) -> None:
+    hub = FakeHub(default_runner_id="rn_minted")
+    first = (ServedProject(FIXTURE_PROJECT_ID, project_id=FIXTURE_PROJECT_ID),)
+    hub.served_projects = first
+    ctx = replace(_ctx(tmp_path / "runner.db", hub), clock=FixedClock(_ANSWERED_AT))
+    Registration(ctx).run()
+    assert ctx.stores.served_projects.served_projects_answer() == ServedProjectsAnswer(first, _ANSWERED_AT)
+
+    hub.served_projects = (ServedProject("other"),)
+    store = ctx.stores.identity
+    assert isinstance(store, SqlAlchemyRunnerStore)
+    failing = replace(
+        ctx,
+        clock=FixedClock(_ANSWERED_AT + timedelta(hours=1)),
+        stores=replace(ctx.stores, identity=_AnswerMarkFails(store)),
+    )
+    with pytest.raises(RuntimeError, match="crash after the served-projects write"):
+        Registration(failing).run()
+
+    assert ctx.stores.served_projects.served_projects_answer() == ServedProjectsAnswer(first, _ANSWERED_AT)

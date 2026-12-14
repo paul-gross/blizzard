@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.runner.leases.chunk_hold import ITakeoverUnit
-from blizzard.runner.leases.lease_lock import ILeaseUnit
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 __all__ = [
     "IReadAttachmentRepository",
@@ -44,10 +44,12 @@ class IWriteRequeueRepository(IReadRequeueRepository, Protocol):
 class IReadAttachmentRepository(Protocol):
     """Read-only attachment queries."""
 
-    def attachments_for_lease(self, lease_id: str, *, unit: ILeaseUnit | None = None) -> dict[str, str]:
+    def attachments_for_lease(
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
         """The lease's explicit artifact submissions, newest content per ``name``.
         Append-only, latest-wins-per-``(lease_id, name)``: a re-attach of
-        the same name reads back as the replacement, never a duplicate. Given a ``unit``, read on its transaction."""
+        the same name reads back as the replacement, never a duplicate. Given a ``transaction``, read on it."""
         ...
 
     def attachment_names_for_lease(self, lease_id: str) -> set[str]:
@@ -70,10 +72,10 @@ class IWriteAttachmentRepository(IReadAttachmentRepository, Protocol):
         name: str,
         content: str,
         attached_at: datetime,
-        unit: ILeaseUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
-        """Append a worker's explicit artifact submission for ``name`` on the lease-locked ``unit``'s transaction,
-        durable when the unit commits, so it survives a ``kill -9`` before the completion
+        """Append a worker's explicit artifact submission for ``name`` on ``transaction``, which locks the lease,
+        durable when it commits, so it survives a ``kill -9`` before the completion
         submission reads it. Append-only: a later call for the same ``(lease_id, name)``
         is a correction, read back as the replacement, never merged."""
         ...

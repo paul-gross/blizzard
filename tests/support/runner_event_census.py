@@ -156,13 +156,15 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "/api/leases renders as the row's headline label — a real leases-rail transition, "
         "distinct from open_asks()'s own unaffected derivation.",
     ),
-    "record_park_resume": Published(
+    "record_park_resume": Silent(
+        "Attempt.abandon and Attempt.preempt (runner/lifecycle/attempt.py) retire a stranded park with no "
+        "answer — the ask was not answered, and that lease's own lease-changed(released/preempted) frame "
+        "already prompts a re-read."
+    ),
+    "record_answer_resume": Published(
         RunnerEventType.ASK_CHANGED,
-        "DormantSession.on_answer (runner/lifecycle/dormant.py) — cause='answered', the answer that "
-        "actually resumed the session. The same method is also called from Attempt.abandon "
-        "(runner/lifecycle/attempt.py) to retire a stranded park with no answer — silent there, since "
-        "the ask was not answered and that lease's own lease-changed(released) frame already "
-        "prompts a re-read.",
+        "DormantSession.on_answer (runner/lifecycle/dormant.py) — cause='answered', after the wake's unit "
+        "commits: the answer that actually resumed the session, with its answer.delivered receipt.",
     ),
     # --- operator pause (local + hub-mirrored) --------------------------------
     "record_pause_park": Published(
@@ -188,6 +190,10 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "records the hub's answer to the projects a registration the PULL already made declared; no kind "
         "in the vocabulary represents it — status reads it on its next poll, as it reads the identity row."
     ),
+    "record_projects_answered": Silent(
+        "marks the identity row in the unit that records the served-projects answer; no kind in the vocabulary "
+        "represents it — status reads it on its next poll, as it reads the answer's rows."
+    ),
     "record_runner_identity": Silent(
         "records the id and name of a registration the PULL already made; no kind in the vocabulary "
         "represents it — the panel reads it on its next poll, as it reads the mirrored hub pause."
@@ -201,7 +207,6 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "(blizzard#317 review round 4, F1 — was wrongly Silent, since the write's own outbound_buffer "
         "insert bypassed enqueue_outbound and so went unannounced).",
     ),
-    "locked": Silent("opens the lease-locked unit; it writes no fact itself."),
     "locked_brakes": Silent("opens the locked brake transaction; it writes no fact itself."),
     "locked_takeover": Silent("opens the takeover-locked unit; it writes no fact itself."),
     "hold_facts": Silent("reads one chunk's hold facts under the takeover lock."),
@@ -314,9 +319,13 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "declaration, so one subscription's attempt never announces, or advances the cadence of, another's. D7's "
         "elapsed-time-derived reason covers the sampler's own cadence, not this occasional fact-log row.",
     ),
-    "record_host_external_usage_attempt": Silent(
-        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host — the attempt and its report ride the "
-        "host's own lane, which no runner's board or SSE stream carries."
+    "record_attempt_sample": Silent(
+        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host, in one unit with "
+        "enqueue_host_report — the attempt row is the host's own, which no runner's board or SSE stream carries."
+    ),
+    "enqueue_host_report": Silent(
+        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host — the attempt's "
+        "report rides the host's own lane, which no runner's board or SSE stream carries."
     ),
     "record_host_high_water": Silent(
         "HostLaneDrain (runner/lifecycle/host_lane_drain.py), once per answered push — the host's own lane, which "
@@ -342,14 +351,6 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "a runner transfer's copy, offline, with no daemon running — the host's own ingest record, which no runner's "
         "board or SSE stream carries."
     ),
-    "host_admitted_locked": Silent(
-        "a runner's admission (runner/store/internal/runner_admission_store.py) — which runners the host holds, which "
-        "no runner's board or SSE stream carries."
-    ),
-    "seal_admitted_locked": Silent(
-        "a runner's admission (runner/store/internal/runner_admission_store.py) — a runner's sealed hub token, which "
-        "no runner's board or SSE stream carries."
-    ),
     "host_carried_locked": Silent(
         "a runner transfer's copy, offline, with no daemon running — which runners the host holds, which no runner's "
         "board or SSE stream carries."
@@ -363,7 +364,8 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "runner's board or SSE stream carries."
     ),
     "seal_if_absent": Silent(
-        "the host's token import at start — a runner's sealed hub token, which no runner's board or SSE stream carries."
+        "the host's token import at start, and a runner's add or join — a runner's sealed hub token, which no runner's "
+        "board or SSE stream carries."
     ),
     "replace": Silent(
         "a runner's token replacement by its operator — a runner's sealed hub token, which no runner's board or SSE "
@@ -374,7 +376,8 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "and its hosting, which no runner's board or SSE stream carries."
     ),
     "host": Silent(
-        "the host's seed at start — which runners the host holds, which no runner's board or SSE stream carries."
+        "the host's seed at start, and a runner's add or join (runner/hosting/service.py, runner/hosting/join.py) — "
+        "which runners the host holds, which no runner's board or SSE stream carries."
     ),
     "append_fact": Silent(
         "a runner's retirement on a stopped host — which runners the host holds, which no runner's board or SSE "

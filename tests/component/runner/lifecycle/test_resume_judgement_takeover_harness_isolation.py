@@ -48,6 +48,7 @@ from blizzard.runner.transcripts.internal.harness_transcript_repositories import
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support import transcript_fixtures as transcript_fx
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeArchivedTranscriptRepository,
     FakeHarness,
@@ -66,6 +67,7 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_spawn_in_unit
 
 _NOW = datetime(2026, 9, 20, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-dispatch-session"
@@ -97,7 +99,8 @@ def _seed_lease(
             )
         )
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         lease_id,
         pid=pid,
         process_start_time=f"start-{pid}",
@@ -830,6 +833,8 @@ def test_startup_reconciliation_uses_newly_composed_set(tmp_path: Path) -> None:
         FakeProbe(),
         old_registry,
         invocation_harnesses=sets,
+        drain_seconds=lambda: 60.0,
+        hung_after=lambda: HUNG_AFTER,
     )
 
     marking.reconcile_sessions()

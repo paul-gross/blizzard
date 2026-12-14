@@ -7,6 +7,7 @@ import pytest
 from blizzard.runner.leases.activity import LeaseActivity
 from blizzard.runner.leases.model import Lease, shell_phase
 from blizzard.runner.lifecycle.model import ReapMove, reap_move
+from tests.support.liveness_cutoffs import HUNG_AFTER
 
 
 @pytest.mark.parametrize("event", ["waiting", "admitted", "running", "submitted", "denied", "route_ended"])
@@ -21,4 +22,9 @@ def test_shell_journal_takes_precedence_over_agent_liveness(event: str) -> None:
     assert shell_phase(events, pending=True, closed=False) == "submitted"
     assert shell_phase(events, pending=True, closed=True) == "closed"
     if phase == "running":
-        assert LeaseActivity(lease, parked=False, alive=False, stale=False, shell_phase=phase).state == "running"
+        assert (
+            LeaseActivity(
+                lease, parked=False, alive=False, stale=False, shell_phase=phase, stale_after=HUNG_AFTER
+            ).state
+            == "running"
+        )

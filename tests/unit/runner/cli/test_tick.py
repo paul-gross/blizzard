@@ -38,6 +38,7 @@ from tests.support.config_inputs import load_host_config
 from tests.support.loop_roots import patch_tick
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from tests.support.runner_units import host_settings_unit
 from tests.support.session_store_fakes import InMemorySessionStore
 from tests.support.worker_http import bind_transport
 
@@ -143,13 +144,15 @@ def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_th
     engine = create_engine_from_url(config.db_url)
     try:
         store = build_host_stores(engine, errors=runner_store_errors(), clock=SystemClock()).settings
-        store.write(
-            Change("edit", sets={"worker_stdout.retention_days": 9}),
-            if_match=store.revision(),
-            validate=lambda entries: {},
-            door="api",
-            actor="test",
-        )
+        with host_settings_unit(store) as unit:
+            store.write(
+                Change("edit", sets={"worker_stdout.retention_days": 9}),
+                if_match=store.revision(),
+                validate=lambda entries: {},
+                door="api",
+                actor="test",
+                transaction=unit,
+            )
     finally:
         engine.dispose()
     seen: list[tuple[int | None, bool]] = []

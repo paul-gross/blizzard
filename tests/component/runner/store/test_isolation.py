@@ -29,7 +29,7 @@ import sqlalchemy as sa
 import blizzard.runner as runner_pkg
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.logging import get_logger
+from blizzard.foundation.fact_kinds import ANSWER_DELIVERED
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.engine import create_engine_from_url
@@ -48,7 +48,6 @@ from blizzard.runner.host_records.ports import IWriteHostRecordRepository
 from blizzard.runner.hosting.model import RunnerAdmission
 from blizzard.runner.hosting.ports import (
     IReadRunnerNames,
-    IWriteAdmittedHosting,
     IWriteAdmittedHubToken,
     IWriteAdmittedIdentity,
     IWriteAdmittedSettings,
@@ -65,9 +64,8 @@ from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import IWriteExecutionObservationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
-from blizzard.runner.leases.model import NewLease, NewMint
+from blizzard.runner.leases.model import NewLease, NewMint, ParkResume
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository, IWriteRequeueRepository
 from blizzard.runner.leases.overload import IWriteOverloadRepository
 from blizzard.runner.leases.record import ClosureFact, IWriteLeaseRecordRepository
@@ -80,9 +78,7 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGit
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverOpenScope
 from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.store import schema
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_admission_store
+from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
 from blizzard.runner.throttle.pause import IWritePauseRepository
 from blizzard.runner.throttle.usage_limits import (
     FloorClear,
@@ -105,12 +101,15 @@ from blizzard.runner.usage.repository import (
     IWriteCredentialRenewalRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
+    IWriteExternalUsageSampleRepository,
     IWriteHostLaneAppendRepository,
     IWriteHostLaneMarkRepository,
     IWriteUsageRepository,
 )
-from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.hosting_units import admit_runner
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
+from tests.support.runner_units import runner_settings_unit
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 
@@ -253,6 +252,18 @@ def _admit_shell(w: RunnerWorld) -> None:
     w.stores.outbound.ack_shell_mint(seq, lease.lease_id, disposition="admitted", acked_at=_at(1))
 
 
+def _answer_resume(w: RunnerWorld) -> int:
+    with w.stores.transactions.begin() as unit:
+        transaction = unit.lock_set(leases=[w.lease_3])
+        return w.stores.asks.record_answer_resume(
+            ParkResume("qn_parked1", ANSWER_DELIVERED, "{}"),
+            lease_id=w.lease_3,
+            chunk_id=w.chunk_2,
+            resumed_at=_at(23),
+            transaction=transaction,
+        )
+
+
 def _segment(w: RunnerWorld) -> str:
     return w.stores.transcript_ledger.open_transcript_segment(
         chunk_id=w.chunk_1,
@@ -279,12 +290,6 @@ def _sample() -> UsageSample:
 
 #: Every runner ``IWrite*`` method a runner-scoped row can be written or changed by, driven through runner A's adapters
 #: against the seeded world — on A's own chunks and leases, so an unconfined write would reach B's same-shaped rows.
-
-
-def _lock_lease(w: RunnerWorld) -> None:
-    """One lease-locked unit over the world's runner alone, on one of its own leases."""
-    with w.stores.lease_lock.locked(w.lease_2):
-        pass
 
 
 def _lock_takeover(w: RunnerWorld) -> None:
@@ -335,17 +340,28 @@ def _engage_under_lock(w: RunnerWorld) -> None:
         )
 
 
+def _seed_settings(w: RunnerWorld) -> None:
+    with runner_settings_unit(w.stores.settings) as transaction:
+        w.stores.settings.seed(
+            ConfigView.unchecked({"agents": 2}), ("agents",), validate=lambda _: {}, transaction=transaction
+        )
+
+
+def _write_settings(w: RunnerWorld) -> None:
+    with runner_settings_unit(w.stores.settings) as transaction:
+        w.stores.settings.write(
+            Change("edit", sets={"agents": 3}),
+            if_match=w.stores.settings.snapshot().revision,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
+
+
 WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
-    (IWriteRunnerSettings, "seed"): lambda w: w.stores.settings.seed(
-        ConfigView.unchecked({"agents": 2}), ("agents",), validate=lambda _: {}
-    ),
-    (IWriteRunnerSettings, "write"): lambda w: w.stores.settings.write(
-        Change("edit", sets={"agents": 3}),
-        if_match=w.stores.settings.snapshot().revision,
-        validate=lambda _: {},
-        door="cli",
-        actor="test",
-    ),
+    (IWriteRunnerSettings, "seed"): _seed_settings,
+    (IWriteRunnerSettings, "write"): _write_settings,
     (IWriteLeaseRecordRepository, "record_mint"): _new_mint,
     (IWriteOutboundRepository, "ack_shell_mint"): _admit_shell,
     (IWriteLeaseRecordRepository, "record_shell_running"): lambda w: w.stores.lease_record.record_shell_running(
@@ -362,7 +378,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteLeaseLivenessRepository, "record_heartbeat"): lambda w: w.stores.liveness.record_heartbeat(
         lease_id=w.lease_2, beat_at=_at(3)
     ),
-    (IWriteLeaseLivenessRepository, "prune_heartbeats"): lambda w: w.stores.liveness.prune_heartbeats(now=_at(10**7)),
+    (IWriteLeaseLivenessRepository, "prune_heartbeats"): lambda w: w.stores.liveness.prune_heartbeats(
+        now=_at(10**7), retention=timedelta(days=1)
+    ),
     (IWriteLeaseLivenessRepository, "record_spawn"): lambda w: w.stores.liveness.record_spawn(
         w.lease_3, pid=301, process_start_time="st-301", spawned_at=_at(4), session=_SESSION
     ),
@@ -420,7 +438,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteOutboundRepository, "ack_outbound_batch"): lambda w: w.stores.outbound.ack_outbound_batch(
         [entry.seq for entry in w.read.outbound.pending_outbound()], acked_at=_at(18)
     ),
-    (IWriteOutboundRepository, "prune_outbound"): lambda w: w.stores.outbound.prune_outbound(now=_at(10**7)),
+    (IWriteOutboundRepository, "prune_outbound"): lambda w: w.stores.outbound.prune_outbound(
+        now=_at(10**7), retention=timedelta(days=7)
+    ),
     (IWriteServedProjectsRepository, "record_served_projects"): lambda w: (
         w.stores.served_projects.record_served_projects(
             (ServedProject("other", "prj_2", "other", "Other"),), at=_at(19)
@@ -445,6 +465,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteAskRepository, "record_park_resume"): lambda w: w.stores.asks.record_park_resume(
         lease_id=w.lease_3, question_id="qn_parked1", resumed_at=_at(23)
     ),
+    (IWriteAskRepository, "record_answer_resume"): lambda w: _answer_resume(w),
     (IWriteElicitationRepository, "record_elicitation_launch"): lambda w: (
         w.stores.elicitations.record_elicitation_launch(w.lease_2, 2, output_path="/tmp/elicit-w", at=_at(24))
     ),
@@ -460,7 +481,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteAttachmentRepository, "record_attachment"): lambda w: seed_attachment(
         w.stores.attachments,
-        lock=w.stores.lease_lock,
+        transactions=w.stores.transactions,
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,
         node_id=w.node_a,
@@ -502,7 +523,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteGitCommitDeclarationRepository, "record_git_commit_declaration"): lambda w: seed_git_commit_declaration(
         w.stores.git_commit_declarations,
-        lock=w.stores.lease_lock,
+        transactions=w.stores.transactions,
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,
         node_id=w.node_a,
@@ -533,7 +554,6 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWritePauseRepository, "record_local_pause"): lambda w: w.stores.pause.record_local_pause(
         paused=True, at=_at(37), by="operator", report_kind="runner.locally_paused", report_payload="{}"
     ),
-    (IWriteLeaseLock, "locked"): lambda w: _lock_lease(w),
     (IWritePauseRepository, "locked_brakes"): lambda w: _engage_under_lock(w),
     (IWriteChunkHoldUnits, "locked_takeover"): lambda w: _lock_takeover(w),
     (IWriteChunkHoldUnits, "hold_facts"): lambda w: _check_hold_facts_under_lock(w),
@@ -672,7 +692,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         )
     ),
     (IWriteExecutionObservationRepository, "prune_execution_observations"): lambda w: (
-        w.stores.execution_observations.prune_execution_observations(now=_at(10**7))
+        w.stores.execution_observations.prune_execution_observations(now=_at(10**7), retention=timedelta(days=1))
     ),
     (IWriteExternalUsageAttemptRepository, "record_external_usage_attempt"): lambda w: (
         w.host.external_usage.record_external_usage_attempt(
@@ -705,7 +725,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
 
 _HOST_ONLY = "writes only host-scoped tables, which carry no runner"
 _ADMITTED = (
-    "runs only on an admission's transaction, bound to the admitted runner — "
+    "runs on an admission's unit, bound to the admitted runner — "
     "test_an_admission_writes_none_of_another_runners_rows judges it"
 )
 
@@ -716,8 +736,8 @@ WRITE_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IWriteWorkspacePromptRepository, "set_workspace_prompt"): _HOST_ONLY + " (workspace_prompt)",
     (IWriteWorkspacePromptRepository, "clear_workspace_prompt"): _HOST_ONLY + " (workspace_prompt)",
     (IWriteExternalUsageRepository, "prune_external_usage_samples"): _HOST_ONLY + " (external_usage_samples)",
-    (IWriteHostLaneAppendRepository, "record_host_external_usage_attempt"): _HOST_ONLY
-    + " (external_usage_samples, host_outbound_buffer)",
+    (IWriteExternalUsageSampleRepository, "record_attempt_sample"): _HOST_ONLY + " (external_usage_samples)",
+    (IWriteHostLaneAppendRepository, "enqueue_host_report"): _HOST_ONLY + " (host_outbound_buffer)",
     (IWriteHostIdentityRepository, "record_host_identity"): _HOST_ONLY + " (host_identity)",
     (IWriteHostSettings, "seed"): _HOST_ONLY + " (host_settings, host_setting_entries, host_setting_changes)",
     (IWriteHostSettings, "write"): _HOST_ONLY + " (host_settings, host_setting_entries, host_setting_changes)",
@@ -731,10 +751,9 @@ WRITE_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IWriteCarriedHubTokenRepository, "seal_carried_locked"): _HOST_ONLY + " (runner_hub_tokens)",
     (IWriteHostedRunnerRepository, "host"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
     (IWriteHostedRunnerRepository, "append_fact"): _HOST_ONLY + " (hosted_runner_facts)",
-    (IWriteAdmittedHosting, "host_admitted_locked"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
-    (IWriteAdmittedHubToken, "seal_admitted_locked"): _HOST_ONLY + " (runner_hub_tokens)",
-    (IWriteAdmittedIdentity, "record_admitted_locked"): _ADMITTED + " (runner_identity)",
-    (IWriteAdmittedSettings, "create_admitted_locked"): _ADMITTED
+    (IWriteAdmittedHubToken, "seal_if_absent"): _HOST_ONLY + " (runner_hub_tokens)",
+    (IWriteAdmittedIdentity, "record_runner_identity"): _ADMITTED + " (runner_identity)",
+    (IWriteAdmittedSettings, "create_admitted"): _ADMITTED
     + " (runner_settings, runner_setting_entries, runner_setting_changes)",
     (IWriteRemovedHubTokenRepository, "drop_removed_locked"): _HOST_ONLY + " (runner_hub_tokens)",
     (IWriteRemovedHostingRepository, "drop_removed_locked"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
@@ -800,9 +819,8 @@ def test_an_admission_writes_none_of_another_runners_rows(world: RunnerWorld) ->
     a_before, b_before = _rows_of(world.engine, RUNNER_A), _rows_of(world.engine, RUNNER_B)
     at = _at(60)
 
-    runner_admission_store(
-        RunnerStoreConnections(world.engine, RunnerStoreErrorFactory(get_logger("test")), "rn_new"), FixedClock(at)
-    ).admit(
+    admit_runner(
+        world.engine,
         RunnerAdmission(
             identity=RunnerIdentity("rn_new", "night-1", at),
             entries={"name": Entry("night-1")},
@@ -811,6 +829,7 @@ def test_an_admission_writes_none_of_another_runners_rows(world: RunnerWorld) ->
             at=at,
         ),
         SealedValue(key_id="k1", ciphertext=b"c", nonce=b"n"),
+        FixedClock(at),
     )
 
     assert _rows_of(world.engine, RUNNER_A) == a_before

@@ -8,11 +8,11 @@ import sqlalchemy as sa
 from sqlalchemy import func
 
 from blizzard.foundation.logging import get_logger
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
-from blizzard.runner.store.internal.base import unit_conn
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import attachments
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -23,7 +23,9 @@ class AttachmentStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def attachments_for_lease(self, lease_id: str, *, unit: ILeaseUnit | None = None) -> dict[str, str]:
+    def attachments_for_lease(
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
         st = self._store
         newest = (
             st.select(attachments, attachments.c.name, func.max(attachments.c.id).label("id"))
@@ -34,7 +36,8 @@ class AttachmentStore:
         stmt = st.select(
             sa.join(attachments, newest, attachments.c.id == newest.c.id), attachments.c.name, attachments.c.content
         )
-        rows = self._store.all(stmt) if unit is None else unit_conn(self._store, unit, lease_id).execute(stmt).all()
+        with connection_in(self._store, transaction, "attachments_for_lease") as conn:
+            rows = conn.execute(stmt).all()
         return {str(r.name): str(r.content) for r in rows}
 
     def attachment_names_for_lease(self, lease_id: str) -> set[str]:
@@ -53,7 +56,7 @@ class AttachmentStore:
         name: str,
         content: str,
         attached_at: datetime,
-        unit: ILeaseUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
         # Commits with the unit, never alone: the admission check and this insert are one lease-locked transaction.
         stmt = self._store.insert(attachments).values(
@@ -65,7 +68,7 @@ class AttachmentStore:
             content=content,
             attached_at=attached_at,
         )
-        unit_conn(self._store, unit, lease_id).execute(stmt)
+        connection_for(self._store, transaction, lease=lease_id).execute(stmt)
         _log.info("attachment recorded", lease_id=lease_id, name=name)
 
 

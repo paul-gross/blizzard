@@ -26,6 +26,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import runner_settings_unit
 
 
 def test_live_schedule_hours_gates_and_subscription_reach_consumers(
@@ -73,20 +74,22 @@ provider = "other"
             hour = ctx.clock.now().astimezone(ctx.config.host_zone).hour
             start = (hour + 2) % 24
             end = (hour + 3) % 24
-            settings.write(
-                Change(
-                    "edit",
-                    sets={
-                        "gates": ["review"],
-                        "subscription": "plan-a",
-                        "throttle.schedule.hours": [f"{start:02d}:00-{end:02d}:00"],
-                    },
-                ),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change(
+                        "edit",
+                        sets={
+                            "gates": ["review"],
+                            "subscription": "plan-a",
+                            "throttle.schedule.hours": [f"{start:02d}:00-{end:02d}:00"],
+                        },
+                    ),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             observe(ctx)
 
     monkeypatch.setattr(loop_wiring, "tick", run)

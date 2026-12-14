@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.runners.host import Host, HostUsage
@@ -63,7 +63,7 @@ def _provider(roster: Iterable[DeclaredSubscription] | None, slug: str) -> str |
 
 
 def host_members(
-    host: Host, usage: HostUsage, under: Sequence[RunnerRegistration], *, now: datetime
+    host: Host, usage: HostUsage, under: Sequence[RunnerRegistration], *, now: datetime, stale_after: timedelta
 ) -> list[SubscriptionMember]:
     """A host's members, by slug — the views its card shows, each naming the live runners under it spending the slug."""
     spending = _spending_by_slug(under)
@@ -75,11 +75,15 @@ def host_members(
             host_id=host.host_id,
             host_name=host.name,
         )
-        for view in PerSubscriptionUsageView.over(usage.samples, usage.misses, host.subscriptions, now=now)
+        for view in PerSubscriptionUsageView.over(
+            usage.samples, usage.misses, host.subscriptions, now=now, stale_after=stale_after
+        )
     ]
 
 
-def runner_members(registration: RunnerRegistration, *, now: datetime) -> list[SubscriptionMember]:
+def runner_members(
+    registration: RunnerRegistration, *, now: datetime, stale_after: timedelta
+) -> list[SubscriptionMember]:
     """A host-less runner's members, by slug — the views its card shows, each spent by the runner when it is
     registered to that slug."""
     roster = registration.declared_subscriptions if registration.usage_roster is None else registration.usage_roster
@@ -90,7 +94,7 @@ def runner_members(registration: RunnerRegistration, *, now: datetime) -> list[S
             runners=(registration.runner_id,) if registration.subscription == view.slug else (),
             runner_id=registration.runner_id,
         )
-        for view in PerSubscriptionUsageView.every(registration, now=now)
+        for view in PerSubscriptionUsageView.every(registration, now=now, stale_after=stale_after)
     ]
 
 
@@ -101,15 +105,18 @@ def tenant_members(
     runners: Iterable[RunnerRegistration],
     *,
     now: datetime,
+    stale_after: timedelta,
 ) -> list[SubscriptionMember]:
     """The tenant's members in order: each of ``hosts``' as given, then each host-less runner's among ``runners``. A
     hosted runner is never a member of its own."""
     members: list[SubscriptionMember] = []
     for host in hosts:
-        members.extend(host_members(host, usage[host.host_id], under.get(host.host_id, ()), now=now))
+        members.extend(
+            host_members(host, usage[host.host_id], under.get(host.host_id, ()), now=now, stale_after=stale_after)
+        )
     for runner in runners:
         if runner.host_id is None:
-            members.extend(runner_members(runner, now=now))
+            members.extend(runner_members(runner, now=now, stale_after=stale_after))
     return members
 
 

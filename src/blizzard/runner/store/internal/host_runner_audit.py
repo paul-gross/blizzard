@@ -17,6 +17,7 @@ from sqlalchemy import Connection
 
 from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding
 from blizzard.runner.hosting.names import RecordedName
+from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import (
     binding_releases,
     env_bindings,
@@ -25,6 +26,7 @@ from blizzard.runner.store.schema import (
     runner_setting_entries,
 )
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction
 
 
 class RunnerAudit:
@@ -43,10 +45,15 @@ class RunnerAudit:
         with self._store.read_transaction() as conn:
             yield conn.execution_options(**{RUNNER_UNSCOPED_OPTION: True})
 
-    def named_runners(self) -> tuple[str, ...]:
-        """The ids of the runners the store's identity rows name, oldest first."""
-        with self.connect() as conn:
-            rows = conn.execute(sa.select(runner_identity.c.runner_id).order_by(runner_identity.c.id)).all()
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
+        """The ids of the runners the store's identity rows name, oldest first, read in ``transaction`` when given."""
+        statement = (
+            sa.select(runner_identity.c.runner_id)
+            .order_by(runner_identity.c.id)
+            .execution_options(**{RUNNER_UNSCOPED_OPTION: True})
+        )
+        with connection_in(self._store, transaction, "named_runners") as conn:
+            rows = conn.execute(statement).all()
         return tuple(str(row.runner_id) for row in rows)
 
     def recorded_names(self) -> dict[str, RecordedName]:

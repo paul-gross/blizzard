@@ -180,6 +180,8 @@ def host_workspace(workspace: DeclaredWorkspace) -> HostWorkspace:
         prompt=workspace.prompt,
         prompt_file=workspace.prompt_file,
         prompt_package=workspace.prompt_package,
+        git_timeout_seconds=workspace.git_timeout_seconds,
+        winter_timeout_seconds=workspace.winter_timeout_seconds,
     )
 
 
@@ -192,6 +194,8 @@ def subscription_declaration(subscription: DeclaredSubscription) -> Subscription
         credentials_path=subscription.credentials_path,
         sample_interval_seconds=subscription.sample_interval_seconds,
         usage_api_base=subscription.usage_api_base,
+        unconfirmed_grace_seconds=subscription.unconfirmed_grace_seconds,
+        assumed_reset_seconds=subscription.assumed_reset_seconds,
     )
 
 

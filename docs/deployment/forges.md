@@ -15,14 +15,18 @@ blizzard hub forge get github
 
 ## Fields
 
-| Field      | Meaning                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| `forge_id` | `frg_` followed by a ULID. It never changes, and every repository and work source stores it                       |
-| `slug`     | The handle you type, named like a [repository's](./repositories.md#naming-a-repository). It may be edited         |
-| `name`     | The display name, the slug when `create` is not given one                                                         |
-| `kind`     | What the server is. Only `github` exists. It is set at creation and never changes                                 |
-| `api_base` | The server's API origin, such as `https://api.github.com`                                                         |
-| `web_base` | The server's web origin, or null. When null the web origin derives from `api_base`; `web_origin` shows the result |
+| Field                       | Meaning                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `forge_id`                  | `frg_` followed by a ULID. It never changes, and every repository and work source stores it                                    |
+| `slug`                      | The handle you type, named like a [repository's](./repositories.md#naming-a-repository). It may be edited                      |
+| `name`                      | The display name, the slug when `create` is not given one                                                                      |
+| `kind`                      | What the server is. Only `github` exists. It is set at creation and never changes                                              |
+| `api_base`                  | The server's API origin, such as `https://api.github.com`                                                                      |
+| `web_base`                  | The server's web origin, or null. When null the web origin derives from `api_base`; `web_origin` shows the result              |
+| `rate_reserve_watching_pct` | Percent of the rate limit held back from watching callers ([account](#rate_reserve_watching_pct))                              |
+| `rate_reserve_sweeping_pct` | Percent of the rate limit held back from sweeping callers ([account](#rate_reserve_sweeping_pct))                              |
+| `attempt_timeout_seconds`   | The bound on each wait of a call attempt, or null for the default ([`attempt_timeout_seconds`](#attempt_timeout_seconds))      |
+| `retry_delays_seconds`      | The waits before re-attempting an unavailable forge, or null for the default ([`retry_delays_seconds`](#retry_delays_seconds)) |
 
 The kind decides which adapter speaks to the server and which operations a landing may rely on
 ([A missing capability](#a-missing-capability)).
@@ -33,15 +37,40 @@ password, a query, or a fragment is refused `422`. Two spellings of one origin a
 forge per server: a create or edit whose `api_base` another forge holds is refused `409 forge_origin_taken`, naming that
 forge.
 
+## `rate_reserve_watching_pct`
+
+Default: unset (`null`), resolving to 20. This is the percent of the forge's rate limit held back from watching callers:
+a watching call is sent only while more than this share remains ([the rate budget](#the-rate-budget)). Nothing in the
+hub calls as watching today, so moving it turns no call away or lets none through; its one effect is the floor it puts
+under the sweeping share. It takes 0 to 100, and the share in force for
+[`rate_reserve_sweeping_pct`](#rate_reserve_sweeping_pct) must not be below it, an unset side reading its default: 50
+here with sweeping unset is refused `422 rate_reserve_inverted`, naming both fields. An edit applies from the next call,
+with no restart.
+
+## `rate_reserve_sweeping_pct`
+
+Default: unset (`null`), resolving to 40. This is the percent of the forge's rate limit held back from sweeping callers:
+the work-source sweeps and the commit check are sent only while more than this share remains
+([the rate budget](#the-rate-budget)). Raising it makes the sweeps wait sooner; lowering it lets them spend further
+down. It takes 0 to 100 and must not be below the share in force for
+[`rate_reserve_watching_pct`](#rate_reserve_watching_pct), an unset side reading its default, or the write is refused
+`422 rate_reserve_inverted`, naming both fields. An edit applies from the next call, with no restart.
+
 ## Verbs
 
 `create <slug>` stores the forge at revision 1. Every later change moves the revision by one:
 
-- `edit <forge>` changes only the flags given: `--slug`, `--name`, `--api-base`, and `--web-base`. `--clear-web-base`
-  returns the web origin to the derived one. A forge's kind cannot change: `edit` has no flag for it, a `PATCH` body has
-  no field for it, and a configuration document entry whose `kind` differs from the stored forge's is refused
-  `forge_kind_immutable`. An edit that leaves every field as it is writes nothing and keeps the revision. An edit of an
-  address reaches every repository and work source that names the forge on its next use, with no restart.
+- `edit <forge>` changes only the flags given: `--slug`, `--name`, `--api-base`, `--web-base`,
+  `--rate-reserve-watching`, `--rate-reserve-sweeping`, `--attempt-timeout`, and `--retry-delays`.
+  `--clear-rate-reserve-watching` and `--clear-rate-reserve-sweeping` each return one reserve to its default,
+  `--clear-web-base` returns the web origin to the derived one, and `--clear attempt-timeout` and `--clear retry-delays`
+  return each call-timing field to its default; a field given both a value and its clear is refused. `create` takes
+  `--attempt-timeout` and `--retry-delays` too. `--attempt-timeout` takes seconds; `--retry-delays` takes
+  comma-separated seconds (`1,3`), or `none` for no retry. `get` prints both, `default` for an unset one. A forge's kind
+  cannot change: `edit` has no flag for it, a `PATCH` body has no field for it, and a configuration document entry whose
+  `kind` differs from the stored forge's is refused `forge_kind_immutable`. An edit that leaves every field as it is
+  writes nothing and keeps the revision. An edit of an address reaches every repository and work source that names the
+  forge on its next use, with no restart.
 - `retire <forge>` hides the forge from `list` unless `--include-retired` is given. A forge that an enabled repository
   or enabled work source names is refused `409 forge_in_use`, listing those records. A retired forge keeps its slug and
   API origin, so no other forge takes either.
@@ -56,8 +85,11 @@ recorded in the [change log](./config-changes.md).
 
 Writes need the `config:edit` permission and reads need `fleet:view`. Over HTTP the verbs are `GET` and `POST`
 `/api/forges`, `GET` and `PATCH` `/api/forges/{forge}`, and `POST /api/forges/{forge}/retire` and `/enable`, where
-`{forge}` is an id or a slug. A create body carries `slug`, `kind` and `api_base`, with optional `name` and `web_base`;
-a `PATCH` applies only the fields present. The forge's document schema is served at `GET /api/config/schema/forges`.
+`{forge}` is an id or a slug. A create body carries `slug`, `kind` and `api_base`, with optional `name`, `web_base`,
+`rate_reserve_watching_pct`, `rate_reserve_sweeping_pct`, `attempt_timeout_seconds`, and `retry_delays_seconds` (a JSON
+array, `[]` for no retry); a `PATCH` applies only the fields present, and `null` clears `web_base`, a rate reserve, or a
+call-timing field. A read carries the call-timing fields, `null` when unset. The forge's document schema is served at
+`GET /api/config/schema/forges`.
 
 ## Doors
 
@@ -70,11 +102,13 @@ A forge is configured through the same doors as the records that name it:
 - The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)), whose Forges tab lists each forge
   with its revision, history, and the records that name it, and lets a user with `config:edit` create, edit, retire and
   enable one on a desktop. On a phone the tab is read-only and names the `blizzard hub forge` command that makes the
-  change. A forge's detail shows its capabilities and each budget's last reading, or "no reading yet" before the forge
-  has answered. Beside it, the Credentials tab lists each credential with its forge, binding, and how many records name
-  it, and lets a user with `config:edit` create, edit, retire and enable one on a desktop: the binding offers only those
-  of the picked forge's kind, and a credential's detail shows its authority, read-only, the records naming it, and its
-  history. On a phone the tab is read-only and names the `blizzard hub credential edit` command.
+  change. A forge's detail shows its capabilities, its attempt timeout and retry delays (the default named as such), and
+  each budget's last reading, or "no reading yet" before the forge has answered. Its create and edit forms take the
+  attempt timeout in seconds and the retry delays as comma-separated seconds: blank keeps the default, and `none` means
+  a single attempt with no retry. Beside it, the Credentials tab lists each credential with its forge, binding, and how
+  many records name it, and lets a user with `config:edit` create, edit, retire and enable one on a desktop: the binding
+  offers only those of the picked forge's kind, and a credential's detail shows its authority, read-only, the records
+  naming it, and its history. On a phone the tab is read-only and names the `blizzard hub credential edit` command.
 
 ## Records that name a forge
 
@@ -108,10 +142,11 @@ goes out one at a time. The budget learns from the `X-RateLimit-Limit`, `X-RateL
 headers the forge answers with, and once its remaining falls it turns the least important callers away before a request
 is sent, so each one waits for the reset rather than spending the last of the budget and failing:
 
-| Caller                                                                  | Sent while the remaining is   |
-| ----------------------------------------------------------------------- | ----------------------------- |
-| A landing (`land` and the step's other forge reads and writes)          | above none                    |
-| The work-source sweeps — labels, closes, fetches — and the commit check | above two fifths of the limit |
+| Caller                                                                  | Sent while the remaining is                                                        |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A landing (`land` and the step's other forge reads and writes)          | above none                                                                         |
+| A watching caller (none today)                                          | above [`rate_reserve_watching_pct`](#rate_reserve_watching_pct)% of the limit (20) |
+| The work-source sweeps — labels, closes, fetches — and the commit check | above [`rate_reserve_sweeping_pct`](#rate_reserve_sweeping_pct)% of the limit (40) |
 
 A budget the forge has not answered yet, one answered without rate headers, one whose reset has passed, and every budget
 after a hub restart send every caller. A forge that refuses a call for its rate — a `403` or `429` with nothing left, a
@@ -147,3 +182,33 @@ that offers the capability, a token that can use it, or an action that does not 
 
 An action can live without some operations, unlike the necessities above. `land` re-runs a failing check once only when
 the forge offers it, and otherwise routes the failure as it would after one re-run.
+
+## `attempt_timeout_seconds`
+
+Default: unset (`null`), resolving to 30 seconds. It applies to the calls a repository's adapter sends to the forge, for
+a `deliver` step's landing and for the commit check alike. It is not a bound on a whole attempt: connecting, sending,
+each read of the answer, and waiting for a pooled connection are each held to it on their own, so an answer that keeps
+arriving slowly can outlast it. Minting a GitHub App token within an attempt keeps its own 30-second bound. A wait that
+runs past it fails the attempt as the forge being unavailable, and the call is retried after the forge's
+[`retry_delays_seconds`](#retry_delays_seconds). Increasing it lets a slow forge answer; decreasing it gives up on a
+stalled one sooner. It must be a finite number greater than 0.
+
+Outer bounds still cap it. A hub node's action pass is cancelled at the node's
+[`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds), else `action_pass_seconds`, whatever its calls'
+timeouts ([observability.md](./observability.md#the-operational-event-log)). The commit check stops waiting on the forge
+after 10 seconds. A write holds the lock its token takes on the forge for each whole attempt, so a longer timeout keeps
+the token's other writes waiting longer behind a stalled one. An edit reaches the forge's adapters on their next use,
+with no restart.
+
+## `retry_delays_seconds`
+
+Default: unset (`null`), resolving to `[1.0, 3.0]`: a call to an unavailable forge is attempted again after 1 second,
+then after 3 more. Each wait listed adds one more attempt, so the list sets how often and how patiently a call is
+retried. An empty list (`[]`) makes one attempt with no retry, which is not the same as unset. A forge is unavailable
+when it answers `5xx`, cannot be reached, or an attempt runs past the forge's
+[`attempt_timeout_seconds`](#attempt_timeout_seconds); a refusal for its rate is never retried. It holds at most 5
+waits, each a finite number of seconds, 0 or more.
+
+The same outer bounds cap it: the waits count toward the action pass's bound and the commit check's 10 seconds. A write
+releases its token's lock during each wait, never holding it through one. An edit reaches the forge's adapters on their
+next use, with no restart.

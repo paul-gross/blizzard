@@ -1212,6 +1212,12 @@ class ForgeDouble(TestClient):
         super().__init__(app)
         self.forge_state = state
 
+    def request(self, method: str, url: Any, **kwargs: Any) -> Any:
+        """The request, with any per-request ``timeout`` dropped: the double answers in process, so no network wait
+        is left for one to bound, and ``TestClient`` refuses one."""
+        kwargs.pop("timeout", None)
+        return super().request(method, url, **kwargs)
+
 
 def github_double(
     *,

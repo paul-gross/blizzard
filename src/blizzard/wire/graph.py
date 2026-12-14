@@ -133,6 +133,8 @@ class GraphNodeView(WireModel):
     # Where this node's checks run, and the per-check timeout.
     checks_cwd: str | None = None
     checks_timeout: int | None = None
+    # The wall-clock bound on one attempt, in seconds; null defers to the runner's default.
+    time_limit_seconds: int | None = None
     produces: list[ProducesEntry] = []
     judgement_prompt: str | None = None
     choices: list[GraphChoiceView] = []
@@ -140,6 +142,15 @@ class GraphNodeView(WireModel):
     # ``None`` and empty on a runner node or a hub node naming ``run:``.
     action: str | None = None
     action_args: dict[str, list[str]] = {}
+    # The node's own values for these keys; ``None`` where the graph authored none.
+    bounce_cap: int | None = None
+    poll_interval_seconds: int | None = None
+    poll_timeout_seconds: int | None = None
+    stuck_after: int | None = None
+    park_poll_floor_seconds: int | None = None
+    action_timeout_seconds: int | None = None
+    # How many times landing reruns a failed inherited check on one head; ``None`` where the graph authored none.
+    ci_reruns: int | None = None
 
 
 class GraphView(WireModel):

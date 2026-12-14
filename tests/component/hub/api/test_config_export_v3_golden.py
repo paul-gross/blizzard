@@ -36,7 +36,13 @@ def _seeded(tmp_path: Path) -> HubHarness:
         "urgencies": [{"slug": "background", "name": "Background", "color": "blue", "emoji": "🌙"}],
         "settings": {"default_urgency": "background"},
         "forges": [
-            {"slug": "enterprise", "kind": "github", "api_base": "https://api.enterprise.test"},
+            {
+                "slug": "enterprise",
+                "kind": "github",
+                "api_base": "https://api.enterprise.test",
+                "rate_reserve_watching_pct": 30,
+                "rate_reserve_sweeping_pct": 60,
+            },
             {"slug": "internal", "kind": "github", "api_base": "https://api.internal.test", "web_base": None},
         ],
         "secrets": ["gh", "ops"],

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
@@ -18,18 +19,25 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.runner.app import build_hosted_app
+from blizzard.runner.auth.session import SessionLength
 from blizzard.runner.cli.runtime import tick_interval
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_keys import HOST_REGISTRY
+from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.service import IHostRunnerHub
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.model import NewLease
+from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignal, WakeSignals
+from blizzard.runner.loop_wiring import LoopContextFactory, ResumeMarking, with_loop_context
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -55,6 +63,8 @@ from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import runner_threads, stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_mint import new_mint
+from tests.support.runner_units import host_settings_unit, transactions_over
 from tests.support.straddle import read_straddling
 
 
@@ -84,13 +94,15 @@ def _seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: str) -> tuple[
 def _write(host: HostProcess, **sets: object) -> int:
     reader = host.infrastructure.resolver.get(HostSettingsReader)
     settings = host_get(host, HostStores).settings
-    settings.write(
-        Change("edit", sets={key.replace("__", "."): value for key, value in sets.items()}),
-        if_match=settings.revision(),
-        validate=reader.validate,
-        door="api",
-        actor="test",
-    )
+    with host_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", sets={key.replace("__", "."): value for key, value in sets.items()}),
+            if_match=settings.revision(),
+            validate=reader.validate,
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
     return settings.revision()
 
 
@@ -153,6 +165,17 @@ def test_a_transcripts_or_worker_stdout_write_reaches_the_next_runner_tick(
         opened.close()
 
 
+def test_a_session_seconds_write_reaches_the_next_sign_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = _host(tmp_path, monkeypatch, "[auth]\nsession_seconds = 600")
+    try:
+        length = host.infrastructure.resolver.get(SessionLength)
+        assert length.current() == timedelta(seconds=600)
+        _write(host, auth__session_seconds=1200)
+        assert length.current() == timedelta(seconds=1200)
+    finally:
+        host.close()
+
+
 class _SweepSpy:
     def __init__(self, during: list[object]) -> None:
         self.seen: list[TracingConfig] = []
@@ -165,6 +188,123 @@ class _SweepSpy:
             action = self._during.pop()
             assert callable(action)
             action()
+
+
+def _recording_hub_timeouts(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The timeout each hub request is sent under, the hub answering none of them."""
+    sent: list[float] = []
+
+    def unreachable(transport: httpx2.HTTPTransport, request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.extensions["timeout"]["read"])
+        raise httpx2.ConnectError("down", request=request)
+
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", unreachable)
+    return sent
+
+
+def test_a_loop_timeout_write_reaches_the_next_tick_and_the_next_drain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = _opened(tmp_path, monkeypatch, "hub_timeout_seconds = 12")
+    host = opened.host
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
+    sent = _recording_hub_timeouts(monkeypatch)
+    drains: list[float] = []
+    build = LoopContextFactory.build
+
+    def recording(*args: Any, **kwargs: Any) -> LoopContext:
+        ctx = build(*args, **kwargs)
+        drains.append(ctx.config.shutdown_drain_seconds)
+        return ctx
+
+    monkeypatch.setattr(LoopContextFactory, "build", recording)
+    try:
+        stepper = hosted.steppers[0]
+        marking = runner_child(host_runners(host)[0]).resolver.get(ResumeMarking)
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert set(sent) == {12} and drains[-1] == 60 and marking.drain_seconds() == 60
+
+        _write(host, hub_timeout_seconds=7, shutdown_drain_seconds=5)
+        sent.clear()
+
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert set(sent) == {7} and drains[-1] == 5 and marking.drain_seconds() == 5
+    finally:
+        hosted.close()
+        opened.close()
+
+
+def test_a_workers_write_reaches_the_next_tick_the_lease_list_and_the_next_startup_marking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = _opened(tmp_path, monkeypatch)
+    host = opened.host
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
+    seen: list[tuple[int, int]] = []
+
+    def observe(ctx: LoopContext) -> None:
+        seen.append((ctx.config.hung_after_seconds, ctx.config.no_progress_after_seconds))
+
+    monkeypatch.setattr(loop_wiring, "tick", observe)
+    try:
+        stepper = hosted.steppers[0]
+        child = runner_child(host_runners(host)[0])
+        leases = child.resolver.get(LocalLeaseService)
+        marking = child.resolver.get(ResumeMarking)
+        store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", TEST_RUNNER_ID)
+        idle_since = datetime.now(UTC) - timedelta(seconds=600)
+        store.record_mint(
+            new_mint(
+                NewLease(
+                    lease_id="lease_1",
+                    chunk_id="ch_1",
+                    graph_id="gr_1",
+                    node_id="nd_build",
+                    node_name="build",
+                    epoch=1,
+                    retries_max=2,
+                    created_at=idle_since,
+                )
+            )
+        )
+        store.record_spawn(
+            "lease_1",
+            pid=2**30,
+            process_start_time="gone",
+            session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+            spawned_at=idle_since,
+        )
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=3600)
+
+        _write(host, workers__hung_after_seconds=120, workers__no_progress_after_seconds=30)
+
+        assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert seen == [(3600, 900), (120, 30)]
+        assert leases.list_active()[0].stale_after == marking.hung_after() == timedelta(seconds=120)
+        # Idle for 600s: stalled already under 120, a crash orphan under 1200.
+        assert marking.on_startup() == 0
+        _write(host, workers__hung_after_seconds=1200)
+        assert marking.on_startup() == 1
+    finally:
+        hosted.close()
+        opened.close()
+
+
+def test_an_operator_verbs_pass_calls_the_hub_under_the_live_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = _host(tmp_path, monkeypatch, "hub_timeout_seconds = 12")
+    child = runner_child(host_runners(host)[0])
+    sent = _recording_hub_timeouts(monkeypatch)
+    try:
+        _write(host, hub_timeout_seconds=7)
+
+        with_loop_context(child, lambda ctx: IdentityCheck(ctx).run())
+
+        assert set(sent) == {7}
+    finally:
+        host.close()
 
 
 def test_a_tracing_write_reaches_the_next_sweep_and_not_the_running_one(
@@ -315,7 +455,11 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
     try:
         assert ticks.acquire(timeout=10) and host_passes.acquire(timeout=10)
         authoring = HostSettingsAuthoring(
-            held.reader, host_get(host, HostStores).settings, HOST_REGISTRY, drivers=wakes
+            held.reader,
+            host_get(host, HostStores).settings,
+            HOST_REGISTRY,
+            transactions_over(host_get(host, HostStores).settings),
+            drivers=wakes,
         )
         authoring.edit(
             {"tick_seconds": 1},
@@ -341,7 +485,11 @@ def test_a_write_not_naming_an_interval_wakes_no_driver(tmp_path: Path, monkeypa
     signal = wakes.signal()
     try:
         authoring = HostSettingsAuthoring(
-            held.reader, host_get(host, HostStores).settings, HOST_REGISTRY, drivers=wakes
+            held.reader,
+            host_get(host, HostStores).settings,
+            HOST_REGISTRY,
+            transactions_over(host_get(host, HostStores).settings),
+            drivers=wakes,
         )
         authoring.edit(
             {"worker_stdout.retention_days": 4},
@@ -473,13 +621,15 @@ def test_a_host_revision_that_does_not_resolve_keeps_the_last_in_force_and_is_re
         assert hosted.root.owner.resolver.get(HostPassStepper).request().outcome is SweepPassOutcome.COMPLETED
         good, settings = in_force.revision, host_get(host, HostStores).settings
         # Committed past the record's validator, as a revision a newer build wrote would be.
-        settings.write(
-            Change("edit", sets={"tick_seconds": "soon"}),
-            if_match=settings.revision(),
-            validate=lambda entries: {},
-            door="api",
-            actor="test",
-        )
+        with host_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"tick_seconds": "soon"}),
+                if_match=settings.revision(),
+                validate=lambda entries: {},
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         with capture_logs():
             assert hosted.root.owner.resolver.get(HostPassStepper).request().outcome is SweepPassOutcome.COMPLETED
         assert in_force.revision == good

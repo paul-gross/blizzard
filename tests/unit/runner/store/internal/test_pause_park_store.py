@@ -14,10 +14,10 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
 from blizzard.runner.loop.steps import Reap
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -195,7 +195,7 @@ def test_reap_skips_a_pause_parked_lease_though_pid_reads_alive_and_stale(tmp_pa
     _seed_spawned_lease(store)
     store.record_pause_park(lease_id="lease_1", chunk_id="ch_1", parked_at=_NOW)
 
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(hours=1)
+    later = _NOW + HUNG_AFTER + timedelta(hours=1)
     probe = FakeProbe(alive={(_HANDLE_PID, _HANDLE_START)})
     ctx = _ctx(store, probe=probe, clock=FixedClock(later))
 
@@ -229,14 +229,17 @@ def test_mark_crash_resume_intents_skips_a_pause_parked_lease(tmp_path: Path):
     later = _NOW + timedelta(seconds=1)
 
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=later) == 1
+        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=later, stale_after=HUNG_AFTER)
+        == 1
     )  # unparked: marked
     store.record_resume_clear(lease_id="lease_1", cleared_at=later)
 
     store.record_pause_park(lease_id="lease_1", chunk_id="ch_1", parked_at=later)
 
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=_NOW + timedelta(seconds=2))
+        ResumeIntents(make_stores(store)).mark_crashed(
+            liveness=store, process=probe, now=_NOW + timedelta(seconds=2), stale_after=HUNG_AFTER
+        )
         == 0
     )
 

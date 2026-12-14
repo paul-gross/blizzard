@@ -15,12 +15,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.runner.hosting.ports import IAdmissionHandle, IWriteAdmittedHubToken
+from blizzard.foundation.store.units import create_in_unit
+from blizzard.runner.hosting.ports import IWriteAdmittedHubToken
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, IWriteHubTokenRepository, SealedHubToken
-from blizzard.runner.store.internal.admission_handle import admission_of
 from blizzard.runner.store.internal.row_transfer import handle_of, removal_of
+from blizzard.runner.store.internal.transactions import connection_for
 from blizzard.runner.store.schema import runner_hub_tokens
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.transfer.rows import (
     IRunnerRemovalHandle,
     IRunnerTransferHandle,
@@ -62,15 +64,20 @@ class HostHubTokenStore:
                 str(runner_id) for runner_id in conn.execute(select(runner_hub_tokens.c.runner_id)).scalars()
             )
 
-    def seal_if_absent(self, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
-        try:
-            with self._store.begin() as conn:
-                if not seal_if_absent_locked(conn, runner_id, sealed, at=at):
-                    return False
-        except IntegrityError:
-            return False
-        _log.info("runner hub token sealed", runner_id=runner_id, revision=FIRST_REVISION, key_id=sealed.key_id)
-        return True
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        if transaction is not None:
+            inserted = _seal_in_unit(connection_for(self._store, transaction), runner_id, sealed, at=at)
+        else:
+            try:
+                with self._store.begin() as conn:
+                    inserted = seal_if_absent_locked(conn, runner_id, sealed, at=at)
+            except IntegrityError:
+                inserted = False
+        if inserted:
+            _log.info("runner hub token sealed", runner_id=runner_id, revision=FIRST_REVISION, key_id=sealed.key_id)
+        return inserted
 
     def replace(self, runner_id: str, seal: Callable[[int], SealedValue], *, at: datetime) -> int:
         try:
@@ -119,10 +126,6 @@ class HostHubTokenStore:
         _log.info("runner hub token carried", runner_id=copy.runner_id, sealed=carried, key_id=sealed.key_id)
         return carried
 
-    def seal_admitted_locked(self, handle: IAdmissionHandle, sealed: SealedValue, *, at: datetime) -> bool:
-        admission = admission_of(handle)
-        return seal_if_absent_locked(admission.conn, admission.runner_id, sealed, at=at)
-
     def drop(self, runner_id: str) -> bool:
         with self._store.begin() as conn:
             dropped = _drop_locked(conn, runner_id)
@@ -143,6 +146,35 @@ def _drop_locked(conn: Connection, runner_id: str) -> bool:
     if runner_hub_tokens.name not in inspect(conn).get_table_names():
         return False
     return bool(conn.execute(runner_hub_tokens.delete().where(runner_hub_tokens.c.runner_id == runner_id)).rowcount)
+
+
+class _AlreadySealed(Exception):
+    """A concurrent first seal inserted the runner's row before this one."""
+
+
+def _seal_in_unit(conn: Connection, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
+    """Insert the runner's first row in the caller's unit unless one exists, under a savepoint, so a lost first insert
+    reads as already sealed and leaves the unit usable; whether it was inserted."""
+    if _held(conn, runner_id) is not None:
+        return False
+
+    def insert(unit: Connection) -> None:
+        unit.execute(
+            runner_hub_tokens.insert().values(
+                runner_id=runner_id, revision=FIRST_REVISION, updated_at=at, **_sealed_columns(sealed)
+            )
+        )
+
+    try:
+        create_in_unit(
+            conn,
+            insert,
+            holder=select(runner_hub_tokens.c.runner_id).where(runner_hub_tokens.c.runner_id == runner_id),
+            taken=_AlreadySealed(),
+        )
+    except _AlreadySealed:
+        return False
+    return True
 
 
 def seal_if_absent_locked(conn: Connection, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:

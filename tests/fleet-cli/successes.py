@@ -74,6 +74,7 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     },
     "TenantDeletionResponse": {"rows_removed": 2},
     "RunnerEnrollmentResponse": {"runner_id": "sample"},
+    "RepositorySummary": {"no_ci_grace_seconds": 30},
     "SelfTestView": {"status": "passed"},
     "WorkSourceSummary": {
         "work_source_id": "sample",
@@ -84,6 +85,8 @@ EXAMPLES: dict[str, dict[str, Any]] = {
         "forge_slug": "sample",
         "created_by": "user",
         "created_at": STAMP,
+        "held_for_seconds": 120,
+        "timeout_seconds": 2.5,
     },
 }
 

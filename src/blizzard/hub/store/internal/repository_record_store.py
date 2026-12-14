@@ -95,6 +95,7 @@ def _columns(record: ConfiguredRepository) -> dict[str, object]:
         "landing_policy": f.landing_policy.value,
         "history": f.history.value,
         "allow_no_ci": f.allow_no_ci,
+        "no_ci_grace_seconds": f.no_ci_grace_seconds,
         "park_timeout_hours": f.park_timeout_hours,
         "credential_id": f.credential_id,
     }
@@ -323,6 +324,7 @@ def _of(row: Row[Any], *, retired_at: datetime | None) -> ConfiguredRepository:
             landing_policy=LandingPolicy(row.landing_policy),
             history=RepositoryHistory(row.history),
             allow_no_ci=row.allow_no_ci,
+            no_ci_grace_seconds=row.no_ci_grace_seconds,
             park_timeout_hours=row.park_timeout_hours,
             credential_id=CredentialId(row.credential_id),
         ),

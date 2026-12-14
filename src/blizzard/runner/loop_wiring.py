@@ -9,8 +9,8 @@ import threading
 import time
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import ExitStack
-from dataclasses import dataclass, replace
-from datetime import tzinfo
+from dataclasses import dataclass, field, replace
+from datetime import timedelta, tzinfo
 from functools import cache, partial
 from typing import Protocol, TypeVar
 
@@ -45,6 +45,7 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
     WORKER_STDOUT_DIRNAME,
 )
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
 from blizzard.runner.hub.client import BindingDeclaration, IHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -111,8 +112,6 @@ from blizzard.runner.usage.recorder import UsageRecorder, UsageRecorderHarnesses
 from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadUsageRepository
 
 _log = get_logger("blizzard.runner.loop")
-
-_HTTP_TIMEOUT = 30.0
 
 _T = TypeVar("_T")
 
@@ -190,6 +189,8 @@ class LoopContextFactory:
                 name=declaration.name,
                 provider=declaration.provider,
                 sample_interval_seconds=declaration.sample_interval_seconds,
+                unconfirmed_grace_seconds=declaration.unconfirmed_grace_seconds,
+                assumed_reset_seconds=declaration.assumed_reset_seconds,
             )
             for declaration in config.resolved_subscriptions()
         )
@@ -214,6 +215,7 @@ class LoopContextFactory:
         loop_config = LoopConfig(
             default_retries_max=config.node_defaults.retries_max,
             default_checks_timeout_seconds=config.node_defaults.checks_timeout_seconds,
+            default_time_limit_seconds=config.node_defaults.time_limit_seconds,
             runner_name=config.name,
             runner_id=self.runner_id,
             public_url=config.public_url,  # this runner's own federation identity
@@ -234,12 +236,25 @@ class LoopContextFactory:
             runner_prompt=runner_prompt,
             worker_stdout_dir=str(worker_stdout_dir),
             worker_stdout_retention_days=config.worker_stdout_retention_days,
+            outbound_retention_days=config.outbound_retention_days,
+            heartbeat_retention_days=config.heartbeat_retention_days,
+            execution_observation_retention_days=config.execution_observation_retention_days,
+            usage_sample_retention_days=config.usage_sample_retention_days,
+            credential_renewal_retention_days=config.credential_renewal_retention_days,
+            shutdown_drain_seconds=config.shutdown_drain_seconds,
+            hung_after_seconds=config.hung_after_seconds,
+            no_progress_after_seconds=config.no_progress_after_seconds,
             elicitation_output_dir=str(elicitation_output_dir),
             chunk_cap_usd=config.chunk_cap_usd,
             runner_ceiling_usd=config.runner_ceiling_usd,
             runner_ceiling_window_hours=config.runner_ceiling_window_hours,
             context_warn_tokens=config.context_warn_tokens,
             context_sample_interval_seconds=config.context_sample_interval_seconds,
+            judgement_verdict_stale_after_seconds=config.judgement_verdict_stale_after_seconds,
+            overload_backoff_base_seconds=config.overload_backoff_base_seconds,
+            overload_backoff_cap_seconds=config.overload_backoff_cap_seconds,
+            overload_attempts=config.overload_attempts,
+            harness_identity_timeout_seconds=config.harness_identity_timeout_seconds,
             runner_dir=str(config.root),
             transcripts_ship=config.transcripts_ship,
             transcript_record_max_bytes=config.transcript_record_max_bytes,
@@ -273,7 +288,9 @@ class LoopContextFactory:
                 SubprocessEnvGit(children=self.children, env=tool_env, timeout=WORKTREE_GIT_TIMEOUT)
             ),
             # The check-runner seam — see `src/blizzard/runner/lifecycle/judgement/check_runner.py`.
-            check_runner=SubprocessCheckRunner(children=self.children, env=tool_env),
+            check_runner=SubprocessCheckRunner(
+                children=self.children, env=tool_env, tail_chars=config.judgement_check_output_chars
+            ),
             config=loop_config,
             worker_files=_worker_files,
             elicitation_files=_elicitation_files,
@@ -380,6 +397,7 @@ def open_runner_stepper(
     identity: RunnerIdentityHolder,
     trace_sweep: LeaseTraceSweep | None,
     contexts: LoopContextFactory,
+    host_settings: HostSettingsReader,
 ) -> Iterator[RunnerStepper]:
     """The runner's stepper, closed with its child."""
     stepper = RunnerStepper(
@@ -396,11 +414,17 @@ def open_runner_stepper(
         clock=clock,
         monotonic_clock=monotonic_clock,
         contexts=contexts,
+        timeout=_hub_timeout(host_settings),
     )
     try:
         yield stepper
     finally:
         stepper.close()
+
+
+def _hub_timeout(host_settings: HostSettingsReader) -> Callable[[], float]:
+    """The live hub-call timeout: ``hub_timeout_seconds`` at the host record's current revision."""
+    return host_settings.live(lambda config: config.hub_timeout_seconds)
 
 
 def _runner_tracer(platform_tracing: IPlatformTracing, identity: ICurrentRunnerIdentity) -> IPlatformTracer:
@@ -421,7 +445,9 @@ def with_loop_context[T](runner: OwnedChild, use: Callable[[LoopContext], T]) ->
     contexts = resolver.get(LoopContextFactory)
     platform_tracing = resolver.get(IPlatformTracing)
     with httpx2.Client(
-        base_url=config.hub_url, timeout=_HTTP_TIMEOUT, auth=HeldTokenAuth(resolver.get(HubTokenHolder))
+        base_url=config.hub_url,
+        timeout=_hub_timeout(resolver.get(HostSettingsReader))(),
+        auth=HeldTokenAuth(resolver.get(HubTokenHolder)),
     ) as client:
         platform_tracing.instrument_client(client)
         ctx = contexts.build(
@@ -523,6 +549,10 @@ class ResumeMarking:
     process: IProcessProbe
     #: The runner's harness owners, each killed survivor's session is orphaned through.
     harnesses: IHarnessRegistry
+    #: The drain's budget, read as a shutdown starts its drain.
+    drain_seconds: Callable[[], float] = field(kw_only=True)
+    #: The hung cutoff, read as a startup judges which sessions a crash orphaned.
+    hung_after: Callable[[], timedelta] = field(kw_only=True)
     #: The drain's injected wait (``bzh:injected-clock``) — a test steps `clock` from here.
     sleep: Callable[[float], None] = time.sleep
     invocation_harnesses: HarnessSets | None = None
@@ -543,13 +573,19 @@ class ResumeMarking:
         orphan = partial(
             orphan_session, _OrphanScope(self.harnesses, self.stores, self.invocation_harnesses), via="shutdown"
         )
-        ShutdownDrain(process=self.process, clock=self.clock, sleep=self.sleep, orphan=orphan).run(leases)
+        ShutdownDrain(
+            process=self.process,
+            clock=self.clock,
+            sleep=self.sleep,
+            orphan=orphan,
+            deadline_seconds=self.drain_seconds(),
+        ).run(leases)
 
     def on_startup(self) -> int:
         """Mark the sessions a crash orphaned, before the loop starts — the ungraceful
         counterpart, needing a process probe as well as the store."""
         return ResumeIntents(self.stores).mark_crashed(
-            process=self.process, liveness=self.daemon_liveness, now=self.clock.now()
+            process=self.process, liveness=self.daemon_liveness, now=self.clock.now(), stale_after=self.hung_after()
         )
 
     def reconcile_sessions(self) -> int:
@@ -586,6 +622,7 @@ def resume_marking(
     clock: IClock,
     process: IProcessProbe,
     harness_sets: HarnessSets,
+    host_settings: HostSettingsReader,
 ) -> ResumeMarking:
     """A runner child's restart-resume hooks over its stores and harness sets, its current set's owners the ones a
     shutdown-drained survivor is orphaned through."""
@@ -593,7 +630,14 @@ def resume_marking(
         lease_record, asks, outbound, elicitations, overload, liveness, takeover, session, resume_intent
     )
     return ResumeMarking(
-        stores, daemon_liveness, clock, process, harness_sets.current.registry, invocation_harnesses=harness_sets
+        stores,
+        daemon_liveness,
+        clock,
+        process,
+        harness_sets.current.registry,
+        drain_seconds=host_settings.live(lambda config: config.shutdown_drain_seconds),
+        hung_after=host_settings.live(lambda config: config.workers.hung_after),
+        invocation_harnesses=harness_sets,
     )
 
 
@@ -620,7 +664,7 @@ class RunnerStepper:
         clock: IClock,
         monotonic_clock: IMonotonicClock,
         contexts: ILoopContextFactory,
-        timeout: Callable[[], float] = lambda: _HTTP_TIMEOUT,
+        timeout: Callable[[], float],
     ) -> None:
         # Eager so a missing prompt file fails startup (``tests/unit/runner/test_loop_build.py``).
         config.resolved_runner_prompt()
@@ -967,7 +1011,7 @@ class PeriodicDriver:
         judgement elicitation itself: `judge` launches detached and returns
         immediately rather than blocking a tick on a live model turn. One known exception:
         a fresh OpenCode spawn still blocks the tick synchronously on its own identity
-        handshake, bounded by `DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS` (60s) rather than
+        handshake, bounded by `[harness] identity_timeout_seconds` (default 60s) rather than
         returning immediately — left open by design, since OpenCode self-mints its session
         id with nowhere durable to poll it from until that handshake completes."""
         self._waits.stop()

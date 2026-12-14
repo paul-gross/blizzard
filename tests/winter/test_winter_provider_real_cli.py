@@ -12,10 +12,10 @@ import pytest
 
 from blizzard.runner.environments.checks import CheckTarget
 from blizzard.runner.environments.internal.git import ENV_GIT_TIMEOUT
-from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli, WinterCliError
+from blizzard.runner.environments.internal.winter_cli import WinterCliError
 from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
 from blizzard.runner.environments.provider import WorktreeTarget
-from tests.support.child_launch import CHILDREN, env_git, inspection, tool_env
+from tests.support.child_launch import env_git, inspection, winter_cli
 from tests.winter.support import require_winter_source, winter_binding_gate
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
@@ -60,7 +60,7 @@ def _make_workspace(tmp_path: Path, repos: tuple[str, ...] = ("toy",)) -> Path:
 
 def _init_workspace_or_skip(workspace: Path) -> None:
     """Workspace-level init (source checkouts off the file:// origins) via the vendored CLI."""
-    cli = SubprocessWinterCli(children=CHILDREN, env=tool_env())
+    cli = winter_cli()
     try:
         cli.run(workspace, ["ws", "init"])
     except WinterCliError as exc:  # environment-specific winter failure
@@ -74,7 +74,7 @@ def test_check_binding_uses_real_winter_worktree_and_full_origin(tmp_path: Path)
         str(workspace),
         env_pool=["e1"],
         spawn_root=str(workspace),
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=env_git(ENV_GIT_TIMEOUT),
         inspection=inspection(),
     )
@@ -102,7 +102,7 @@ def test_real_winter_acquire_returns_clean_worktree_and_resets(tmp_path: Path) -
         str(workspace),
         env_pool=["e1"],
         base_branch="main",
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=env_git(ENV_GIT_TIMEOUT),
     )
     acquired = provider.acquire("ch_1", 1, held_ids=[])
@@ -127,7 +127,7 @@ def test_real_winter_acquires_every_requested_environment(tmp_path: Path, demand
         str(workspace),
         env_pool=pool,
         base_branch="main",
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=env_git(ENV_GIT_TIMEOUT),
     )
 
@@ -152,7 +152,7 @@ def test_real_winter_acquire_recovers_stale_feature_branch_tracking(tmp_path: Pa
         str(workspace),
         env_pool=["e1"],
         base_branch="main",
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=env_git(ENV_GIT_TIMEOUT),
     )
     workdir = Path(provider.acquire("ch_1", 1, held_ids=[])[0].workdir)

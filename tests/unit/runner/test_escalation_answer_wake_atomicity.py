@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import Column, MetaData, String, Table
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.crash import CrashPoint
@@ -36,7 +35,7 @@ from blizzard.runner.lifecycle.session import SkippedHarness
 from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.steps import Advance
 from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.store.internal import lease_liveness_store, lease_record_store
+from blizzard.runner.store.internal import ask_store, lease_record_store
 from blizzard.runner.throttle.pause import RunnerBrakes
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -265,15 +264,13 @@ def test_no_acceptable_harness_buffers_its_escalation_inside_the_closure(
 # --- record_spawn: the woken pid and the answered park, one transaction ---
 
 
-def _missing_park_resumes() -> Table:
-    """A table the store never created: the park-resume insert fails inside the transaction."""
-    return Table(
-        "no_such_park_resumes",
-        MetaData(),
-        Column("lease_id", String),
-        Column("question_id", String),
-        Column("resumed_at", String),
-    )
+def _fail_the_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The receipt's insert fails inside the unit, after the pid and the park resume are written."""
+
+    def failing(*args: Any, **kwargs: Any) -> int:
+        raise RuntimeError("receipt insert failed")
+
+    monkeypatch.setattr(ask_store, "insert_outbox_row", failing)
 
 
 _BRAKES = RunnerBrakes(local=False, hub=False)
@@ -300,18 +297,31 @@ def _seed_parked(store: SqlAlchemyRunnerStore) -> None:
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
 
 
-def test_record_spawn_with_a_park_resume_lands_the_pid_and_the_resume_together(tmp_path: Path):
+def _record_answer_wake(store: SqlAlchemyRunnerStore, *, park_resume: ParkResume | None = _RESUME) -> int | None:
+    """The answer wake's record as the dormant session composes it: the woken pid and, when resuming a park, its
+    resume and receipt, in one unit."""
+    with store.begin() as unit:
+        transaction = unit.lock_set(leases=["lease_1"])
+        store.record_spawn(
+            "lease_1",
+            pid=4321,
+            process_start_time="start-4321",
+            session=_SESSION,
+            spawned_at=_NOW,
+            transaction=transaction,
+        )
+        if park_resume is None:
+            return None
+        return store.record_answer_resume(
+            park_resume, lease_id="lease_1", chunk_id="ch_1", resumed_at=_NOW, transaction=transaction
+        )
+
+
+def test_an_answer_wake_lands_the_pid_and_the_resume_together(tmp_path: Path):
     store = _store(tmp_path)
     _seed_parked(store)
 
-    seq = store.record_spawn(
-        "lease_1",
-        pid=4321,
-        process_start_time="start-4321",
-        session=_SESSION,
-        spawned_at=_NOW,
-        park_resume=_RESUME,
-    )
+    seq = _record_answer_wake(store)
 
     assert store.open_park("lease_1") is None
     lease = store.active_lease("lease_1")
@@ -321,41 +331,25 @@ def test_record_spawn_with_a_park_resume_lands_the_pid_and_the_resume_together(t
     assert receipts[0].lease_id == "lease_1" and receipts[0].chunk_id == "ch_1"
 
 
-def test_record_spawn_without_a_park_resume_buffers_no_receipt(tmp_path: Path):
+def test_record_spawn_buffers_no_receipt(tmp_path: Path):
     store = _store(tmp_path)
     _seed_lease(store)
 
-    seq = store.record_spawn("lease_1", pid=4321, process_start_time="start-4321", session=_SESSION, spawned_at=_NOW)
+    _record_answer_wake(store, park_resume=None)
 
-    assert seq is None
     assert not [f for f in store.pending_outbound() if f.kind == ANSWER_DELIVERED]
 
 
-def test_a_raise_inside_record_spawn_leaves_neither_the_pid_nor_the_park_resume(
+def test_a_raise_inside_the_answer_wake_unit_leaves_neither_the_pid_nor_the_park_resume(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     store = _store(tmp_path)
     _seed_parked(store)
-    # A table the store never created: the park-resume insert fails inside the transaction.
-    missing = Table(
-        "no_such_park_resumes",
-        MetaData(),
-        Column("lease_id", String),
-        Column("question_id", String),
-        Column("resumed_at", String),
-    )
-    monkeypatch.setattr(lease_liveness_store, "park_resumes", missing)
+    _fail_the_receipt(monkeypatch)
     before = [f.seq for f in store.pending_outbound()]
 
-    with pytest.raises(Exception, match="no_such_park_resumes"):
-        store.record_spawn(
-            "lease_1",
-            pid=4321,
-            process_start_time="start-4321",
-            session=_SESSION,
-            spawned_at=_NOW,
-            park_resume=_RESUME,
-        )
+    with pytest.raises(Exception, match="receipt insert failed"):
+        _record_answer_wake(store)
 
     park = store.open_park("lease_1")
     assert park is not None and park.question_id == "qn_1"
@@ -363,9 +357,7 @@ def test_a_raise_inside_record_spawn_leaves_neither_the_pid_nor_the_park_resume(
     assert lease is not None and lease.pid == 100
     assert [f.seq for f in store.pending_outbound()] == before
     monkeypatch.undo()
-    seq = store.record_spawn(
-        "lease_1", pid=4321, process_start_time="start-4321", session=_SESSION, spawned_at=_NOW, park_resume=_RESUME
-    )
+    seq = _record_answer_wake(store)
     assert seq == before[-1] + 1  # the rolled-back attempt consumed no seq
 
 
@@ -424,14 +416,7 @@ def test_on_answer_replayed_after_the_record_finds_the_receipt_durable_and_wakes
     durable together. The next pass's park read omits the lease, so nothing is woken or enqueued."""
     store = _store(tmp_path)
     _seed_parked(store)
-    store.record_spawn(
-        "lease_1",
-        pid=4321,
-        process_start_time="start-4321",
-        session=_SESSION,
-        spawned_at=_NOW,
-        park_resume=_RESUME,
-    )
+    _record_answer_wake(store)
     before = [f.seq for f in store.pending_outbound() if f.kind == ANSWER_DELIVERED]
     assert len(before) == 1
     # The sweep hands each ask-parked lease its park from this read; the resumed one is absent, so no wake runs.
@@ -478,11 +463,11 @@ def test_a_failed_record_publishes_no_receipt_and_buffers_none(tmp_path: Path, m
         return 0
 
     monkeypatch.setattr(broker, "publish_fact_changed", spy)
-    monkeypatch.setattr(lease_liveness_store, "park_resumes", _missing_park_resumes())
+    _fail_the_receipt(monkeypatch)
     lease = store.active_lease("lease_1")
     assert lease is not None
 
-    with pytest.raises(Exception, match="no_such_park_resumes"):
+    with pytest.raises(Exception, match="receipt insert failed"):
         DormantSession(ctx, lease).on_answer(_park(store), brakes=_BRAKES)
 
     assert ANSWER_DELIVERED not in published

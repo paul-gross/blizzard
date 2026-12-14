@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Annotated, ClassVar
 
@@ -55,6 +55,7 @@ from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
 from blizzard.hub.domain.runners.registration import (
     ExternalSubscriptionUsageWindow,
     IReadRunnerRegistry,
+    LiveUsageStaleAfter,
     PerSubscriptionUsageView,
     RunnerBinding,
     RunnerHoldsRoutes,
@@ -111,6 +112,7 @@ Frames = FromDishka[ChunkFrameLoader]
 Clock = FromDishka[IClock]
 Enrollment = FromDishka[RunnerEnrollmentService]
 HostEnrollment = FromDishka[HostEnrollmentService]
+UsageStale = FromDishka[LiveUsageStaleAfter]
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,7 @@ class RunnerReads:
     projects: IReadProjectRepository
     hosts: IReadHostRegistry
     executors: IReadNodeExecutors
+    usage_stale: LiveUsageStaleAfter
 
     def registration(self, runner_id: str) -> RunnerRegistration:
         """The runner's loaded registration, 404 on an unknown one."""
@@ -137,6 +140,7 @@ class RunnerReads:
         return registry_view(
             self.fleet.get_liveness(registration),
             now=self.clock.now(),
+            stale_after=self.usage_stale.threshold(),
             projects=served_projects(self.projects, registration.served),
             hosts=hosts_of(self.hosts, [registration]),
             executors=executors_for(self.executors, [registration]),
@@ -188,7 +192,12 @@ class Resumed(RunnerBrake):
 
 
 def runner_view(
-    liveness: RunnerLiveness, *, now: datetime, projects: Mapping[ProjectId, Project], hosts: Mapping[str, Host]
+    liveness: RunnerLiveness,
+    *,
+    now: datetime,
+    stale_after: timedelta,
+    projects: Mapping[ProjectId, Project],
+    hosts: Mapping[str, Host],
 ) -> RunnerView:
     """The runner's own view of its registration — the fleet read, which only a runner that
     has registered reaches. ``hosts`` holds the host it stands under (:func:`hosts_of`), which its bindings are
@@ -211,7 +220,7 @@ def runner_view(
         locally_paused_reason=r.locally_paused_reason,
         env_capacity=r.env_capacity,
         agents=r.agents,
-        subscriptions=_subscription_views(r, now=now),
+        subscriptions=_subscription_views(r, now=now, stale_after=stale_after),
         capabilities=_capability_views(r),
         retired=r.retired,
         retired_at=_iso_or_none(r.retired_at),
@@ -246,6 +255,7 @@ def registry_view(
     liveness: RunnerLiveness,
     *,
     now: datetime,
+    stale_after: timedelta,
     projects: Mapping[ProjectId, Project],
     hosts: Mapping[str, Host],
     executors: Mapping[str, Collection[NodeExecution]],
@@ -273,7 +283,7 @@ def registry_view(
         locally_paused_reason=r.locally_paused_reason,
         env_capacity=r.env_capacity,
         agents=r.agents,
-        subscriptions=_subscription_views(r, now=now),
+        subscriptions=_subscription_views(r, now=now, stale_after=stale_after),
         declared_subscriptions=_declared_subscription_views(r),
         capabilities=_capability_views(r),
         retired=r.retired,
@@ -367,8 +377,10 @@ def _declared_subscription_views(r: RunnerRegistration) -> list[RunnerSubscripti
     ]
 
 
-def _subscription_views(r: RunnerRegistration, *, now: datetime) -> list[SubscriptionUsageViewWire]:
-    return usage_views(PerSubscriptionUsageView.every(r, now=now))
+def _subscription_views(
+    r: RunnerRegistration, *, now: datetime, stale_after: timedelta
+) -> list[SubscriptionUsageViewWire]:
+    return usage_views(PerSubscriptionUsageView.every(r, now=now, stale_after=stale_after))
 
 
 def window_views(windows: Iterable[ExternalSubscriptionUsageWindow]) -> list[ExternalSubscriptionUsageWindowView]:
@@ -504,18 +516,23 @@ def list_runners(
     projects: Projects,
     hosts: Hosts,
     executors: Executors,
+    usage_stale: UsageStale,
     include_retired: Annotated[bool, Query()] = False,
 ) -> RunnerRegistryListResponse:
     """The fleet registry — every added runner, oldest first, with its connection condition and
     paused state; a retired runner excluded by default, included and marked when ``include_retired``. Not paged: a
     tenant has tens of runners, and callers read the whole roster."""
     now = clock.now()
+    stale_after = usage_stale.threshold()
     listed = fleet.list_with_liveness(now=now, include_retired=include_retired)
     served = served_projects(projects, (e for item in listed for e in item.registration.served))
     standing = hosts_of(hosts, [item.registration for item in listed])
     running = executors_for(executors, [item.registration for item in listed])
     return RunnerRegistryListResponse(
-        runners=[registry_view(item, now=now, projects=served, hosts=standing, executors=running) for item in listed]
+        runners=[
+            registry_view(item, now=now, stale_after=stale_after, projects=served, hosts=standing, executors=running)
+            for item in listed
+        ]
     )
 
 

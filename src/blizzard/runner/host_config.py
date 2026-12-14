@@ -8,6 +8,7 @@ answers a :class:`HaltedRunner` for it and leaves its siblings projected."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -33,14 +34,18 @@ from blizzard.foundation.untyped import as_list, as_table
 from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
     DEFAULT_BASE_BRANCH,
+    DEFAULT_CHECK_OUTPUT_CHARS,
     DEFAULT_ENV_POOL,
     DEFAULT_HOST,
+    DEFAULT_HUB_TIMEOUT_SECONDS,
     DEFAULT_HUB_URL,
     DEFAULT_MAX_ENVIRONMENTS,
     DEFAULT_PORT,
     DEFAULT_RUNNER_NAME,
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
+    DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+    DEFAULT_WINTER_TIMEOUT_SECONDS,
     ENV_ENV_PASSTHROUGH,
     ENV_GATES,
     ENV_HOST,
@@ -56,25 +61,29 @@ from blizzard.runner.config import (
     HostWorkspace,
     ProjectBinding,
     Queue,
+    Retention,
     RunnerConfig,
     Spend,
     SubscriptionDeclaration,
     Throttle,
     Transcripts,
+    Workers,
     WorkerStdout,
     effective_autonomy_source,
     expanded_path_prepend,
     parse_autonomy,
     parse_harness_config_dir,
     parsed_worker_shell,
+    refuse_heartbeat_retention_within_hung_cutoff,
     resolve_session_secret,
     workspace_repos,
 )
 from blizzard.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
 from blizzard.runner.config_table import ConfigError, Table, decode_host_text
 from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceLaunch, build_workspace_provider
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.declaration import RunnerPathKey
-from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
+from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections, worker_env_refusal
 from blizzard.runner.host_layout import (
     DATA_DIRNAME,
     HOST_CONFIG_FILENAME,
@@ -90,8 +99,15 @@ from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
+from blizzard.runner.process.child_env import is_env_name
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, SAMPLED_PROVIDERS
 from blizzard.runner.throttle.settings import DAY_NAMES, HoldOrRelease, ThrottleSettings
@@ -140,6 +156,8 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
     "tracing": _LegacyKey(_Placement.HOST),
     "transcripts": _LegacyKey(_Placement.HOST),
     "worker_stdout": _LegacyKey(_Placement.HOST),
+    "workers": _LegacyKey(_Placement.HOST),
+    "retention": _LegacyKey(_Placement.HOST),
     "host_token": _LegacyKey(_Placement.HOST),
     "hub_tokens": _LegacyKey(
         _Placement.HOST, retired="a runner's hub token sealed in the host store, set with `blizzard runner token set`"
@@ -191,6 +209,7 @@ RUNNER_PATH_KEYS: tuple[RunnerPathKey, ...] = (
     RunnerPathKey(("runner_prompt_file",), "RunnerConfig.runner_prompt_file"),
     RunnerPathKey(("transcripts_root",), "RunnerConfig.transcripts_root"),
     RunnerPathKey(("harness", "config_dir"), "RunnerConfig.harness_config_dir"),
+    RunnerPathKey(("worker", "env_file"), "RunnerConfig.worker_env_file"),
     *(key for kind in HARNESS_SECTION_KINDS for key in kind.path_keys),
 )
 
@@ -281,6 +300,8 @@ class HostConfig:
     loop: LoopMode = LoopMode.TIMED
     #: Seconds a timed host waits between passes, as the file states it; ``None`` when it states none.
     tick_seconds: float | None = None
+    hub_timeout_seconds: float = DEFAULT_HUB_TIMEOUT_SECONDS
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     hub_url: str = DEFAULT_HUB_URL
     public_urls: tuple[str, ...] = ()
     trusted_proxies: tuple[str, ...] = ()
@@ -300,6 +321,8 @@ class HostConfig:
     strict: bool = False
     transcripts: Transcripts = field(default_factory=lambda: Transcripts.of(None))
     worker_stdout: WorkerStdout = field(default_factory=lambda: WorkerStdout.of(None))
+    workers: Workers = field(default_factory=lambda: Workers.of(None))
+    retention: Retention = field(default_factory=lambda: Retention.of(None))
     #: Authored scratch root, or None for the host-local default.
     worker_scratch_root: str | None = None
     #: The authored ``[tools]`` table, kept so a rewritten file carries it.
@@ -326,10 +349,20 @@ class HostConfig:
         tracing = self.tracing
         return {
             "tick_seconds": self.tick_seconds if self.tick_seconds is not None else DEFAULT_TICK_SECONDS,
+            "hub_timeout_seconds": self.hub_timeout_seconds,
+            "shutdown_drain_seconds": self.shutdown_drain_seconds,
             "transcripts.ship": self.transcripts.ship,
             "transcripts.record_max_bytes": self.transcripts.record_max_bytes,
             "transcripts.chunk_max_bytes": self.transcripts.chunk_max_bytes,
             "worker_stdout.retention_days": self.worker_stdout.retention_days,
+            "auth.session_seconds": self.auth.session_seconds,
+            "workers.hung_after_seconds": self.workers.hung_after_seconds,
+            "workers.no_progress_after_seconds": self.workers.no_progress_after_seconds,
+            "retention.outbound_days": self.retention.outbound_days,
+            "retention.heartbeat_days": self.retention.heartbeat_days,
+            "retention.execution_observation_days": self.retention.execution_observation_days,
+            "retention.usage_sample_days": self.retention.usage_sample_days,
+            "retention.credential_renewal_days": self.retention.credential_renewal_days,
             "tracing.sweep_seconds": tracing.sweep_seconds,
             "tracing.settle_seconds": tracing.settle_seconds,
             "tracing.batch_limit": tracing.batch_limit,
@@ -569,6 +602,7 @@ class HostConfig:
             host=self.host,
             port=self.port,
             hub_url=self.hub_url,
+            shutdown_drain_seconds=self.shutdown_drain_seconds,
             session_secret_env=self.session_secret_env,
             session_secret=self.session_secret,
             transcripts_ship=self.transcripts.ship,
@@ -578,8 +612,16 @@ class HostConfig:
             auth_superuser=self.auth.superuser,
             auth_hub_role_default=self.auth.hub_role_default,
             auth_users=self.auth.users,
+            auth_session_seconds=self.auth.session_seconds,
             trusted_proxies=self.trusted_proxies,
             worker_stdout_retention_days=self.worker_stdout.retention_days,
+            hung_after_seconds=self.workers.hung_after_seconds,
+            no_progress_after_seconds=self.workers.no_progress_after_seconds,
+            outbound_retention_days=self.retention.outbound_days,
+            heartbeat_retention_days=self.retention.heartbeat_days,
+            execution_observation_retention_days=self.retention.execution_observation_days,
+            usage_sample_retention_days=self.retention.usage_sample_days,
+            credential_renewal_retention_days=self.retention.credential_renewal_days,
             worker_scratch_root=self.resolved_worker_scratch_root,
             tracing=self.tracing,
             flags=self.flags,
@@ -772,6 +814,10 @@ class HostConfig:
         ]
         if self.tick_seconds is not None:
             lines.append(f"tick_seconds = {self.tick_seconds}\n")
+        if self.hub_timeout_seconds != DEFAULT_HUB_TIMEOUT_SECONDS:
+            lines.append(f"hub_timeout_seconds = {self.hub_timeout_seconds}\n")
+        if self.shutdown_drain_seconds != DEFAULT_SHUTDOWN_DRAIN_SECONDS:
+            lines.append(f"shutdown_drain_seconds = {self.shutdown_drain_seconds}\n")
         if self.db_url != self.default_db_url:
             lines.append(f"db_url = {json.dumps(self.db_url)}\n")
         if self.public_urls:
@@ -793,11 +839,19 @@ class HostConfig:
     def _host_tables(self) -> list[str]:
         lines: list[str] = []
         auth = self.auth
-        if auth.superuser or auth.hub_role_default != DEFAULT_AUTH_HUB_ROLE or auth.users:
+        session_seconds = auth.table.get("session_seconds")
+        if (
+            auth.superuser
+            or auth.hub_role_default != DEFAULT_AUTH_HUB_ROLE
+            or auth.users
+            or session_seconds is not None
+        ):
             lines.append("\n[auth]\n")
             if auth.superuser:
                 lines.append(f"superuser = {json.dumps(auth.superuser)}\n")
             lines.append(f"hub_role_default = {json.dumps(auth.hub_role_default)}\n")
+            if session_seconds is not None:
+                lines.append(f"session_seconds = {_toml_scalar(session_seconds)}\n")
             if auth.users:
                 lines.append("\n[auth.users]\n")
                 lines.extend(f"{json.dumps(name)} = {json.dumps(role)}\n" for name, role in auth.users)
@@ -806,6 +860,12 @@ class HostConfig:
         if self.worker_stdout.table.body:
             lines.append("\n[worker_stdout]\n")
             lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.worker_stdout.table.body.items())
+        if self.workers.table.body:
+            lines.append("\n[workers]\n")
+            lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.workers.table.body.items())
+        if self.retention.table.body:
+            lines.append("\n[retention]\n")
+            lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.retention.table.body.items())
         if self.worker_scratch_root is not None:
             lines.append(f"\n[worker_scratch]\nroot = {_toml_scalar(self.worker_scratch_root)}\n")
         if self.tools.body:
@@ -893,6 +953,16 @@ def _parse_tick_seconds(value: object) -> float:
     return float(value)
 
 
+def _parse_wait_seconds(document: ConfigView, key: str, default: float) -> float:
+    """``key``'s positive, finite number of seconds, ``default`` when the file states none."""
+    if key not in document:
+        return default
+    value = document.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value <= 0:
+        raise ConfigError(f"{key} must be a positive number of seconds, got {value!r}")
+    return float(value)
+
+
 def parse(
     raw: dict[str, Any],
     *,
@@ -924,6 +994,16 @@ def parse(
     )
     worker_stdout = WorkerStdout.of(document.table("worker_stdout"))
     errors.attempt("[worker_stdout]", lambda: worker_stdout.retention_days, 0)
+    auth = Auth.of(document.table("auth"))
+    errors.attempt("[auth]", lambda: auth.session_seconds, 0)
+    workers = Workers.of(document.table("workers"))
+    hung_cutoff = errors.attempt(
+        "[workers]", lambda: (workers.hung_after_seconds, workers.no_progress_after_seconds), None
+    )
+    retention = Retention.of(document.table("retention"))
+    windows = errors.attempt("[retention]", retention.windows, None)
+    if hung_cutoff is not None and windows is not None:
+        errors.attempt("[retention]", lambda: refuse_heartbeat_retention_within_hung_cutoff(retention, workers), None)
     scratch_table = document.get("worker_scratch")
     if scratch_table is not None and not isinstance(scratch_table, dict):
         errors.add("[worker_scratch] must be a table")
@@ -952,6 +1032,16 @@ def parse(
         "tick_seconds",
         lambda: _parse_tick_seconds(document.get("tick_seconds")) if "tick_seconds" in document else None,
         None,
+    )
+    hub_timeout_seconds = errors.attempt(
+        "hub_timeout_seconds",
+        lambda: _parse_wait_seconds(document, "hub_timeout_seconds", DEFAULT_HUB_TIMEOUT_SECONDS),
+        DEFAULT_HUB_TIMEOUT_SECONDS,
+    )
+    shutdown_drain_seconds = errors.attempt(
+        "shutdown_drain_seconds",
+        lambda: _parse_wait_seconds(document, "shutdown_drain_seconds", DEFAULT_SHUTDOWN_DRAIN_SECONDS),
+        DEFAULT_SHUTDOWN_DRAIN_SECONDS,
     )
     public_urls = errors.attempt(
         "public_url", lambda: PublicOrigins.entries(document.get("public_url"), ConfigError), ()
@@ -991,12 +1081,14 @@ def parse(
         port=resolved_port,
         loop=resolved_loop,
         tick_seconds=tick_seconds,
+        hub_timeout_seconds=hub_timeout_seconds,
+        shutdown_drain_seconds=shutdown_drain_seconds,
         hub_url=str(document.get("hub_url", DEFAULT_HUB_URL)),
         public_urls=public_urls,
         trusted_proxies=trusted_proxies,
         session_secret_env=session_secret_env,
         session_secret=session_secret,
-        auth=Auth.of(document.table("auth")),
+        auth=auth,
         tracing=tracing,
         flags=flags,
         flag_resolution=resolution,
@@ -1005,6 +1097,8 @@ def parse(
         strict=strict,
         transcripts=transcripts,
         worker_stdout=worker_stdout,
+        workers=workers,
+        retention=retention,
         worker_scratch_root=scratch_root,
         tools=tools,
         tool_path_prepend=tool_path_prepend,
@@ -1183,6 +1277,8 @@ def _workspace(entry: ConfigView) -> HostWorkspace:
     cap = entry.get("max_environments", DEFAULT_MAX_ENVIRONMENTS)
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
         raise ConfigError(f"max_environments must be a positive integer, got {cap!r}")
+    git_timeout = _parse_call_timeout(entry, "git_timeout_seconds", 0.0) if "git_timeout_seconds" in entry else None
+    winter_timeout = _parse_call_timeout(entry, "winter_timeout_seconds", DEFAULT_WINTER_TIMEOUT_SECONDS)
     envs = entry.get("envs", DEFAULT_ENV_POOL)
     if not isinstance(envs, (list, tuple)):
         raise ConfigError(f"envs must be a list of environment names, got {envs!r}")
@@ -1197,7 +1293,17 @@ def _workspace(entry: ConfigView) -> HostWorkspace:
         prompt=str(entry.get("prompt", "")),
         prompt_file=str(entry.get("prompt_file", "")),
         prompt_package=str(entry.get("prompt_package", "")),
+        git_timeout_seconds=git_timeout,
+        winter_timeout_seconds=winter_timeout,
     )
+
+
+def _parse_call_timeout(entry: ConfigView, key: str, default: float) -> float:
+    """A child process's timeout: :func:`_parse_wait_seconds`, within what the subprocess poll can wait."""
+    seconds = _parse_wait_seconds(entry, key, default)
+    if seconds > _MAX_CHECK_SECONDS:
+        raise ConfigError(f"{key} must be at most {_MAX_CHECK_SECONDS} seconds, got {entry.get(key)!r}")
+    return seconds
 
 
 def _runner_entries(
@@ -1295,6 +1401,22 @@ _MAX_LEASE_INTEGER = 2**31 - 1
 _MAX_CHECK_SECONDS = _MAX_LEASE_INTEGER // 1000
 
 
+def _positive_integer(table: ConfigView, key: str, default: int, *, path: str) -> int:
+    """``key`` of ``table`` as a whole number from 1 to :data:`_MAX_LEASE_INTEGER`, or ``default`` when absent."""
+    value = table.get(key, default)
+    if type(value) is not int or not 1 <= value <= _MAX_LEASE_INTEGER:
+        raise ConfigError(f"{path} must be an integer from 1 to {_MAX_LEASE_INTEGER}, got {value!r}")
+    return value
+
+
+def _positive_number(table: ConfigView, key: str, default: float, *, path: str) -> float:
+    """``key`` of ``table`` as a finite number above zero, or ``default`` when absent."""
+    value = table.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value < math.inf:
+        raise ConfigError(f"{path} must be a positive number, got {value!r}")
+    return float(value)
+
+
 def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> RunnerConfig:
     """The tables only a runner owns, parsed onto a :class:`RunnerConfig` the host's keys are projected over."""
     sections = HarnessSections.parse(raw, root=root, path=path)
@@ -1307,6 +1429,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
     throttle = Throttle.of(raw.table("throttle"))
     context = Context.of(raw.table("context"))
     worker = Table.of(raw.table("worker"))
+    judgement = raw.table("judgement")
     defaults = raw.table("node_defaults")
     retries = defaults.get("retries_max", RunnerNodeDefaults.retries_max)
     timeout = defaults.get("checks_timeout_seconds", RunnerNodeDefaults.checks_timeout_seconds)
@@ -1318,6 +1441,22 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         raise ConfigError(
             f"node_defaults.checks_timeout_seconds must be an integer from 1 to {_MAX_CHECK_SECONDS}, got {timeout!r}"
         )
+    limit = defaults.get("time_limit_seconds", RunnerNodeDefaults.time_limit_seconds)
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= _MAX_LEASE_INTEGER):
+        raise ConfigError(
+            f"node_defaults.time_limit_seconds must be an integer from 1 to {_MAX_LEASE_INTEGER}, got {limit!r}"
+        )
+    overload = raw.table("overload")
+    backoff_base = _positive_integer(
+        overload, "backoff_base_seconds", DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS, path="overload.backoff_base_seconds"
+    )
+    backoff_cap = _positive_integer(
+        overload, "backoff_cap_seconds", DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS, path="overload.backoff_cap_seconds"
+    )
+    if backoff_cap < backoff_base:
+        raise ConfigError(
+            f"overload.backoff_cap_seconds {backoff_cap} is below overload.backoff_base_seconds {backoff_base}"
+        )
     return RunnerConfig(
         root=root,
         db_url=db_url,
@@ -1325,6 +1464,12 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         autonomy=parse_autonomy(harness.get("autonomy"), path),
         autonomy_source=effective_autonomy_source(sections, "autonomy" in harness.view),
         harness_config_dir=parse_harness_config_dir(harness.get("config_dir"), root, path),
+        harness_identity_timeout_seconds=_positive_number(
+            harness.view,
+            "identity_timeout_seconds",
+            declared_identity_timeout_seconds(),
+            path="harness.identity_timeout_seconds",
+        ),
         gates=tuple(str(gate) for gate in gates),
         runner_prompt=str(raw.get("runner_prompt", "")),
         runner_prompt_file=str(raw.get("runner_prompt_file", "")),
@@ -1336,11 +1481,54 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         throttle=throttle.settings(ceiling_usd=spend.ceiling_usd, ceiling_window_hours=spend.window_hours),
         context_warn_tokens=context.warn_tokens,
         context_sample_interval_seconds=context.sample_interval_seconds,
+        judgement_verdict_stale_after_seconds=_positive_integer(
+            judgement,
+            "verdict_stale_after_seconds",
+            DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+            path="judgement.verdict_stale_after_seconds",
+        ),
+        judgement_check_output_chars=_positive_integer(
+            judgement, "check_output_chars", DEFAULT_CHECK_OUTPUT_CHARS, path="judgement.check_output_chars"
+        ),
+        overload_backoff_base_seconds=backoff_base,
+        overload_backoff_cap_seconds=backoff_cap,
+        overload_attempts=_positive_integer(overload, "attempts", DEFAULT_OVERLOAD_ATTEMPTS, path="overload.attempts"),
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
-        node_defaults=RunnerNodeDefaults(retries, timeout),
+        node_defaults=RunnerNodeDefaults(retries, timeout, limit),
         worker_shell=parsed_worker_shell(worker.get("shell")),
+        worker_env_values=_worker_env_values(worker),
+        worker_env_file=_worker_env_file(worker.get("env_file")),
     )
+
+
+def _worker_env_values(worker: Table) -> tuple[tuple[str, str], ...]:
+    """``[worker] env``: string values under environment names, none a name the runner writes itself."""
+    declared = worker.get("env")
+    if declared is None:
+        return ()
+    table = as_table(declared)
+    if table is None:
+        raise ConfigError(f"worker.env must be a table of names to string values, got {declared!r}")
+    values: list[tuple[str, str]] = []
+    for name, value in table.items():
+        if not is_env_name(name):
+            raise ConfigError(f"worker.env name {name!r} is not an environment variable name")
+        if reason := worker_env_refusal(name):
+            raise ConfigError(f"worker.env {name} {reason}")
+        if not isinstance(value, str):
+            raise ConfigError(f"worker.env {name} must be a string, got {value!r}")
+        values.append((name, value))
+    return tuple(values)
+
+
+def _worker_env_file(declared: object) -> str | None:
+    """``[worker] env_file``: an absolute path, read at each worker launch rather than here."""
+    if declared is None or declared == "":
+        return None
+    if not isinstance(declared, str) or not Path(declared).is_absolute():
+        raise ConfigError(f"worker.env_file must be an absolute path, got {declared!r}")
+    return declared
 
 
 def _check_runner_uniqueness(entries: tuple[RunnerEntry, ...], *, has_host_token: bool, errors: _Errors) -> None:
@@ -1423,6 +1611,8 @@ def _subscription_toml(subscription: SubscriptionDeclaration) -> str:
         f"name = {json.dumps(subscription.name)}\n"
         f"provider = {json.dumps(subscription.provider)}\n"
         f"sample_interval_seconds = {subscription.sample_interval_seconds}\n"
+        f"unconfirmed_grace_seconds = {subscription.unconfirmed_grace_seconds}\n"
+        f"assumed_reset_seconds = {subscription.assumed_reset_seconds}\n"
         + (
             f"credentials_path = {json.dumps(subscription.credentials_path)}\n"
             if subscription.credentials_path is not None
@@ -1448,11 +1638,22 @@ def _workspace_toml(workspace: HostWorkspace) -> str:
         f"prompt = {json.dumps(workspace.prompt)}\n"
         f"prompt_file = {json.dumps(workspace.prompt_file)}\n"
         f"prompt_package = {json.dumps(workspace.prompt_package)}\n"
+        + _workspace_timeouts_toml(workspace)
         + "".join(
             f"\n[[workspace.repo]]\nname = {json.dumps(repo.name)}\nurl = {json.dumps(repo.url)}\n"
             for repo in workspace.repos
         )
     )
+
+
+def _workspace_timeouts_toml(workspace: HostWorkspace) -> str:
+    """The timeouts ``workspace`` sets away from their defaults, which an unset key leaves to the provider."""
+    lines = ""
+    if workspace.git_timeout_seconds is not None:
+        lines += f"git_timeout_seconds = {workspace.git_timeout_seconds}\n"
+    if workspace.winter_timeout_seconds != DEFAULT_WINTER_TIMEOUT_SECONDS:
+        lines += f"winter_timeout_seconds = {workspace.winter_timeout_seconds}\n"
+    return lines
 
 
 _TABLE_HEADER = re.compile(r"^\[([^\[\]]+)\]$", re.MULTILINE)
@@ -1482,6 +1683,8 @@ def _runner_toml(entry: RunnerEntry) -> str:
     text += f"\n[runner.harness]\nautonomy = {json.dumps(str(own.autonomy))}\n"
     if own.harness_config_dir:
         text += f"config_dir = {json.dumps(str(own.harness_config_dir))}\n"
+    if own.harness_identity_timeout_seconds != declared_identity_timeout_seconds():
+        text += f"identity_timeout_seconds = {own.harness_identity_timeout_seconds}\n"
     text += _under_runner("".join(section.table_toml() for section in own.harness_sections))
     text += (
         "\n[runner.worker]\n"
@@ -1489,12 +1692,20 @@ def _runner_toml(entry: RunnerEntry) -> str:
         f"path_prepend = {json.dumps(list(own.worker_path_prepend))}\n"
         f"shell = {json.dumps(own.worker_shell)}\n"
     )
+    if own.worker_env_file:
+        text += f"env_file = {json.dumps(own.worker_env_file)}\n"
+    if own.worker_env_values:
+        text += "\n[runner.worker.env]\n" + "".join(
+            f"{name} = {json.dumps(value)}\n" for name, value in own.worker_env_values
+        )
     if own.node_defaults != RunnerNodeDefaults():
         text += (
             "\n[runner.node_defaults]\n"
             f"retries_max = {own.node_defaults.retries_max}\n"
             f"checks_timeout_seconds = {own.node_defaults.checks_timeout_seconds}\n"
         )
+        if own.node_defaults.time_limit_seconds is not None:
+            text += f"time_limit_seconds = {own.node_defaults.time_limit_seconds}\n"
     if own.queue_strict:
         text += "\n[runner.queue]\nstrict = true\n"
     spend = [
@@ -1511,7 +1722,31 @@ def _runner_toml(entry: RunnerEntry) -> str:
             f"warn_tokens = {own.context_warn_tokens}\n"
             f"sample_interval_seconds = {own.context_sample_interval_seconds}\n"
         )
+    if (own.judgement_verdict_stale_after_seconds, own.judgement_check_output_chars) != (
+        DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+        DEFAULT_CHECK_OUTPUT_CHARS,
+    ):
+        text += (
+            "\n[runner.judgement]\n"
+            f"verdict_stale_after_seconds = {own.judgement_verdict_stale_after_seconds}\n"
+            f"check_output_chars = {own.judgement_check_output_chars}\n"
+        )
+    text += _overload_toml(own)
     return text
+
+
+def _overload_toml(own: RunnerConfig) -> str:
+    """``[runner.overload]``, holding only the keys set away from their defaults."""
+    lines = "".join(
+        f"{key} = {value}\n"
+        for key, value, default in (
+            ("backoff_base_seconds", own.overload_backoff_base_seconds, DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS),
+            ("backoff_cap_seconds", own.overload_backoff_cap_seconds, DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS),
+            ("attempts", own.overload_attempts, DEFAULT_OVERLOAD_ATTEMPTS),
+        )
+        if value != default
+    )
+    return f"\n[runner.overload]\n{lines}" if lines else ""
 
 
 def throttle_toml(settings: ThrottleSettings | None) -> str:

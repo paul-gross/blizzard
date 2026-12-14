@@ -93,7 +93,13 @@ describe('injectForgeService', () => {
   it('creates the trimmed sparse draft and answers ok', async () => {
     const service = configure({ 'POST /api/forges': () => forgeDetail() });
     expect(await service.create({ ...EMPTY_FORGE_DRAFT, slug: ' ghe ', kind: 'github', apiBase: ' https://a.test ' })).toEqual({ ok: true });
-    expect(stub.forRoute('/api/forges', 'POST')[0].body).toEqual({ slug: 'ghe', kind: 'github', api_base: 'https://a.test' });
+    expect(stub.forRoute('/api/forges', 'POST')[0].body).toEqual({
+      slug: 'ghe',
+      kind: 'github',
+      api_base: 'https://a.test',
+      rate_reserve_watching_pct: null,
+      rate_reserve_sweeping_pct: null,
+    });
   });
 
   describe.each([

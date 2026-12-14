@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from blizzard.foundation.roles import adapter_model, collaborator
-from blizzard.runner.hosting.ports import IRunnerAdmission
+from blizzard.runner.hosting.ports import AdmittedRunner, IWriteAdmittedIdentity, IWriteAdmittedSettings
 from blizzard.runner.hub.identity import IRunnerIdentityStore
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.settings.ports import IWriteRunnerSettings
@@ -54,10 +54,12 @@ class RunnerLeaseRecords:
 
 @collaborator
 @dataclass(frozen=True)
-class RunnerAdmissions:
-    """The admission of whichever runner the hub mints, bound to it, built per call over the host's engine."""
+class AdmittedRunners:
+    """The identity and settings repositories of whichever runner the hub mints or joins, bound to it, built per call
+    over the host's engine."""
 
-    admit: Callable[[str], IRunnerAdmission]
+    build: Callable[[str], tuple[IWriteAdmittedIdentity, IWriteAdmittedSettings]]
 
-    def admission(self, runner_id: str) -> IRunnerAdmission:
-        return self.admit(runner_id)
+    def of(self, runner_id: str) -> AdmittedRunner:
+        identity, settings = self.build(runner_id)
+        return AdmittedRunner(identity=identity, settings=settings)

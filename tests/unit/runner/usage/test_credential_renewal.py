@@ -81,9 +81,9 @@ class _FailingWrites:
         self._refuse("record_credential_renewal_outcome")
         self._store.record_credential_renewal_outcome(claim_id=claim_id, outcome=outcome, recorded_at=recorded_at)
 
-    def prune_credential_renewals(self, *, now: datetime) -> int:
+    def prune_credential_renewals(self, *, now: datetime, retention: timedelta) -> int:
         self._refuse("prune_credential_renewals")
-        return self._store.prune_credential_renewals(now=now)
+        return self._store.prune_credential_renewals(now=now, retention=retention)
 
 
 def test_a_due_renewal_is_claimed_then_renewed_and_its_outcome_recorded(tmp_path: Path) -> None:

@@ -49,6 +49,7 @@ from tests.support.runner_cli_home import (
 )
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import record_served_answer
 from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 from tests.support.worker_http import Bound, bind_local_only
 
@@ -254,8 +255,8 @@ def test_status_names_the_served_projects_unresolved_and_not_yet_answered_with_t
     _configure_runner_id(root, "rn_1")
     store = _store(root)
     store.record_runner_identity(RunnerIdentity(runner_id="rn_1", runner_name="r-one", registered_at=_NOW))
-    store.record_served_projects(
-        (ServedProject("blizzard", "prj_1", "blizzard", "Blizzard"), ServedProject("old-slug")), at=_NOW
+    record_served_answer(
+        store, (ServedProject("blizzard", "prj_1", "blizzard", "Blizzard"), ServedProject("old-slug")), at=_NOW
     )
     with serve_local_api(root):
         result = bound.runner.invoke(runner_group, ["status", "--dir", str(root)])
@@ -276,7 +277,8 @@ def test_status_names_two_bindings_resolving_to_one_project_as_not_claiming(tmp_
     _configure_runner_id(root, "rn_1")
     store = _store(root)
     store.record_runner_identity(RunnerIdentity(runner_id="rn_1", runner_name="r-one", registered_at=_NOW))
-    store.record_served_projects(
+    record_served_answer(
+        store,
         (
             ServedProject("blizzard", "prj_1", "blizzard", "Blizzard"),
             ServedProject("old-slug", "prj_1", "blizzard", "Blizzard"),

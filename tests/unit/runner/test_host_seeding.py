@@ -20,7 +20,9 @@ from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused, host_s
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.settings.keys import host_keys
 from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_settings_lock
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
+from tests.support.fake_runner_transactions import FakeRunnerTransactions
 from tests.support.host_files import write_minimal_host
 
 
@@ -33,7 +35,7 @@ class _Settings:
         self.refusal = refusal
         self.seeded: Mapping[str, Any] = {}
 
-    def snapshot(self) -> SettingsSnapshot:
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
         return SettingsSnapshot(0, self.held)
 
     def revision(self) -> int:
@@ -47,7 +49,9 @@ class _Settings:
     ) -> tuple[HostSettingsChange, ...]:
         raise NotImplementedError
 
-    def seed(self, source: ConfigView, keys: Sequence[str], *, validate: Validate) -> None:
+    def seed(
+        self, source: ConfigView, keys: Sequence[str], *, validate: Validate, transaction: LockedRunnerTransaction
+    ) -> None:
         self.calls.append("settings")
         if self.refusal is not None:
             raise self.refusal
@@ -62,6 +66,7 @@ class _Settings:
         door: Door,
         actor: str,
         apply_id: str | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> tuple[FieldChange, ...]:
         raise NotImplementedError
 
@@ -75,13 +80,20 @@ class _Host:
         refusal: Exception | None = None,
     ) -> None:
         self.calls: list[str] = []
+        self.transactions = FakeRunnerTransactions()
+        self.open_at_records: list[bool] = []
         self.settings = _Settings(held or {}, self.calls, refusal)
         self.seeder = HostSettingsSeeder(
             config,
             self.settings,
             HostSettingsReader(config, self.settings),
-            lambda: self.calls.append("records"),
+            self._seed_records,
+            self.transactions.as_port(),
         )
+
+    def _seed_records(self) -> None:
+        self.calls.append("records")
+        self.open_at_records.extend(unit.open for unit in self.transactions.units)
 
 
 def _config(root: Path, top: str = "") -> HostConfig:
@@ -153,6 +165,17 @@ def test_the_seeder_writes_the_record_then_the_records(tmp_path: Path) -> None:
 
     assert host.calls == ["settings", "records"]
     assert host.settings.seeded["tick_seconds"] == 0.5
+
+
+def test_the_seeder_writes_the_record_on_a_unit_locking_the_host_settings_key_closed_before_the_records(
+    tmp_path: Path,
+) -> None:
+    host = _Host(_config(tmp_path))
+
+    host.seeder.seed()
+
+    assert host.transactions.locked_keys == [[host_settings_lock()]]
+    assert host.open_at_records == [False]
 
 
 @pytest.mark.parametrize("refusal", [SettingsInvalid({"tick_seconds": "too small"}), ValueError("unreadable")])

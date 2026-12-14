@@ -36,6 +36,7 @@ from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
 from blizzard.hub.domain.delivery.flows import RECONCILE_FLOOR, Submission, Withdrawal
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
@@ -955,7 +956,7 @@ def test_a_new_window_drains_its_notice_again(world: World) -> None:
 
 def test_a_failed_notice_write_requeues_it_and_the_ones_after_for_the_next_drain() -> None:
     clock = FixedClock(datetime(2026, 10, 29, 12, 0, tzinfo=UTC))
-    budgets = ForgeBudgets(clock=clock, dialects=rate_dialect)
+    budgets = ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
     key = BudgetKey("github", None)
     budgets.learn(key, BudgetReading("core", 100, 10, clock.now() + timedelta(minutes=1)))
     with pytest.raises(ForgeBudgetLow):

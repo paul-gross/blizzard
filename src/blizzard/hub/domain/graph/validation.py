@@ -37,6 +37,9 @@ from blizzard.hub.domain.graph.model import (
 # version string, a sentence-ending abbreviation — is not read as one.
 _FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,8}$")
 
+# The largest value an ``INTEGER`` column holds on every backend.
+_MAX_STORED_INTEGER = 2_147_483_647
+
 
 def _is_uninlined_file_reference(content: str) -> bool:
     """An ``artifacts:`` value that still reads as a bare path — one whitespace-free token, no
@@ -244,6 +247,9 @@ class NodeCheck:
         self._check_choice_targets()
         self._check_session_ref()
         self._check_retries()
+        self._check_hub_overrides()
+        self._check_ci_reruns()
+        self._check_time_limit()
         self._check_retired_keys()
 
     def _check_shell(self) -> None:
@@ -262,6 +268,18 @@ class NodeCheck:
             self.errors.append(f"{where}: `judgement` must be by `worker`")
         if judgement is None or {choice.name for choice in judgement.choices} != {"pass", "fail"}:
             self.errors.append(f"{where}: `judgement.choices` must be exactly `pass` and `fail`")
+
+    def _check_time_limit(self) -> None:
+        node, limit = self.node, self.node.time_limit_seconds
+        if limit is None:
+            return
+        if node.executor is Executor.HUB:
+            self.errors.append(f"hub node `{node.name}`: `time_limit_seconds` is only legal on runner nodes")
+        if not 0 < limit <= _MAX_STORED_INTEGER:
+            self.errors.append(
+                f"node `{node.name}`: `time_limit_seconds` must be a positive number of seconds, "
+                f"at most {_MAX_STORED_INTEGER}"
+            )
 
     def _check_run(self) -> None:
         # Refused here, at mint, rather than in parsing, so a stored version that carried
@@ -337,6 +355,29 @@ class NodeCheck:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be a positive number of seconds")
         if interval is not None and timeout is not None and timeout < interval:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be >= `poll_interval`")
+
+    def _check_hub_overrides(self) -> None:
+        node = self.node
+        for key, value in (
+            ("stuck_after", node.stuck_after),
+            ("park_poll_floor_seconds", node.park_poll_floor_seconds),
+            ("action_timeout_seconds", node.action_timeout_seconds),
+        ):
+            if value is None:
+                continue
+            if node.executor is not Executor.HUB:
+                self.errors.append(f"node `{node.name}`: `{key}` is only legal on a hub node (`executor: hub`)")
+            elif not 0 < value <= _MAX_STORED_INTEGER:
+                self.errors.append(f"hub node `{node.name}`: `{key}` must be from 1 to {_MAX_STORED_INTEGER}")
+
+    def _check_ci_reruns(self) -> None:
+        node = self.node
+        if node.ci_reruns is None:
+            return
+        if node.executor is not Executor.HUB:
+            self.errors.append(f"node `{node.name}`: `ci_reruns` is only legal on a hub node (`executor: hub`)")
+        elif not 0 <= node.ci_reruns <= _MAX_STORED_INTEGER:
+            self.errors.append(f"hub node `{node.name}`: `ci_reruns` must be from 0 to {_MAX_STORED_INTEGER}")
 
     def _can_wait(self) -> bool:
         node = self.node

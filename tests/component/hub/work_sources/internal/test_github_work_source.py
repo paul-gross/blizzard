@@ -26,7 +26,7 @@ from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, Work
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeId
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, GITHUB_API_BASE, ForgeId
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import WorkSourceFields, WorkSourceId
 from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
@@ -139,7 +139,7 @@ def _registry_world(
         work_item_store=stores.get(WorkItemStore),
         edits=stores.get(WorkItemEditService),
         resolution=stores.get(GardenProposalDeliveryResolution),
-        budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
+        budgets=ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE),
         hold=HeldReads(clock),
         client=client or WorkSourceClient(),
         close_forge_writes_enabled=close_forge_writes_enabled,
@@ -523,7 +523,7 @@ def test_a_source_whose_credential_builds_no_authorization_raises_work_source_er
             forges=stores.get(ForgeRecordStore),
             credentials=stores.get(CredentialRecordStore),
             authorizations=ScopedAuthorizations(live.authorizations, ForgeScope.WORK_SOURCE),
-            budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
+            budgets=ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE),
             hold=HeldReads(clock),
             client=WorkSourceClient(),
         )

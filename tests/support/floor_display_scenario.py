@@ -36,7 +36,7 @@ from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from blizzard.runner.throttle.floor import FLOOR_UNCONFIRMED_GRACE
+from blizzard.runner.throttle.floor import FloorTiming
 from tests.support.composed_host import host_get, host_runners, host_tick_of, open_host, runner_get
 from tests.support.config_inputs import init_host
 from tests.support.host_files import host_config_of
@@ -158,7 +158,7 @@ def main() -> None:
                 httpx2.Client(base_url=f"http://127.0.0.1:{args.port}") as client,
             ):
                 reset = mark.resets_at.isoformat().replace("+00:00", "Z")
-                grace = (mark.resets_at + FLOOR_UNCONFIRMED_GRACE).isoformat().replace("+00:00", "Z")
+                grace = (mark.resets_at + FloorTiming().unconfirmed_grace).isoformat().replace("+00:00", "Z")
 
                 def check(phase: str) -> dict[str, str | None]:
                     ticks: dict[str, str | None] = {}

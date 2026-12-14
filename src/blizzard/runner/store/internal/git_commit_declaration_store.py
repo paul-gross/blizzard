@@ -10,11 +10,11 @@ from sqlalchemy import func
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.leases.git_commit_declaration import DeclaredLeaseCommit, GitCommitDeclaration
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.store.internal.base import unit_conn
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import git_commit_declarations
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -26,7 +26,7 @@ class GitCommitDeclarationStore:
         self._store = store
 
     def git_commit_declarations_for_lease(
-        self, lease_id: str, *, unit: ILeaseUnit | None = None
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
     ) -> dict[tuple[str, str], GitCommitDeclaration]:
         newest = (
             self._store.select(
@@ -46,6 +46,8 @@ class GitCommitDeclarationStore:
             git_commit_declarations.c.branch,
             git_commit_declarations.c.commit,
         ).join(newest, git_commit_declarations.c.id == newest.c.id)
+        with connection_in(self._store, transaction, "git_commit_declarations_for_lease") as conn:
+            rows = conn.execute(stmt).all()
         return {
             (str(r.environment_id), str(r.repo)): GitCommitDeclaration(
                 environment_id=str(r.environment_id),
@@ -53,9 +55,7 @@ class GitCommitDeclarationStore:
                 branch=str(r.branch),
                 commit=str(r.commit),
             )
-            for r in (
-                self._store.all(stmt) if unit is None else unit_conn(self._store, unit, lease_id).execute(stmt).all()
-            )
+            for r in rows
         }
 
     def git_commit_declarations_for_leases(self, lease_ids: Sequence[str]) -> dict[str, list[DeclaredLeaseCommit]]:
@@ -108,7 +108,7 @@ class GitCommitDeclarationStore:
         branch: str,
         commit: str,
         declared_at: datetime,
-        unit: ILeaseUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
         # Commits with the unit, never alone: the admission check and this insert are one lease-locked transaction.
         stmt = self._store.insert(git_commit_declarations).values(
@@ -122,7 +122,7 @@ class GitCommitDeclarationStore:
             commit=commit,
             declared_at=declared_at,
         )
-        unit_conn(self._store, unit, lease_id).execute(stmt)
+        connection_for(self._store, transaction, lease=lease_id).execute(stmt)
         _log.info("git-commit declaration recorded", lease_id=lease_id, repo=repo)
 
 

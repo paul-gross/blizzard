@@ -25,6 +25,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import runner_settings_unit
 
 
 def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
@@ -63,13 +64,15 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"projects": [{"project": "pr_a", "workspace": "second"}]}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"projects": [{"project": "pr_a", "workspace": "second"}]}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         after = stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert roots[-2:] == [("first",), ("second",)]
         assert after.harness_health is not before.harness_health
@@ -114,13 +117,15 @@ def test_health_listing_tracks_published_harnesses_after_settings_edits(
 
             check(True)
             for enabled in (False, True):
-                settings.write(
-                    Change("edit", sets={"opencode.enabled": enabled}),
-                    if_match=settings.snapshot().revision,
-                    validate=reader.validate,
-                    door="api",
-                    actor="test",
-                )
+                with runner_settings_unit(settings) as tx:
+                    settings.write(
+                        Change("edit", sets={"opencode.enabled": enabled}),
+                        if_match=settings.snapshot().revision,
+                        validate=reader.validate,
+                        door="api",
+                        actor="test",
+                        transaction=tx,
+                    )
                 stepper._context()  # pyright: ignore[reportPrivateUsage]
                 check(enabled)
                 assert "opencode" in known.known_harnesses

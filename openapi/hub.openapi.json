@@ -2658,6 +2658,17 @@
             ],
             "title": "Landing Position"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "park_timeout_hours": {
             "anyOf": [
               {
@@ -2678,6 +2689,7 @@
           "repository_id",
           "landing_policy",
           "allow_no_ci",
+          "no_ci_grace_seconds",
           "park_timeout_hours",
           "landing_position"
         ],
@@ -7135,7 +7147,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements.",
+        "description": "A version-3 document including repository history requirements, no-CI graces, and forge call timing.",
         "properties": {
           "cadences": {
             "default": [],
@@ -7156,7 +7168,7 @@
           "forges": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/ForgeEntry"
+              "$ref": "#/components/schemas/ForgeEntryWithTiming"
             },
             "title": "Forges",
             "type": "array"
@@ -13205,6 +13217,17 @@
             "title": "Api Base",
             "type": "string"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -13219,6 +13242,42 @@
               }
             ],
             "title": "Name"
+          },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
           },
           "slug": {
             "title": "Slug",
@@ -13249,6 +13308,17 @@
           "api_base": {
             "title": "Api Base",
             "type": "string"
+          },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
           },
           "budgets": {
             "items": {
@@ -13304,6 +13374,28 @@
             "title": "Offered",
             "type": "array"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/ForgeReferenceView"
@@ -13314,6 +13406,20 @@
           "retired": {
             "title": "Retired",
             "type": "boolean"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
           },
           "revision": {
             "title": "Revision",
@@ -13354,6 +13460,10 @@
           "api_base",
           "web_base",
           "web_origin",
+          "rate_reserve_watching_pct",
+          "rate_reserve_sweeping_pct",
+          "attempt_timeout_seconds",
+          "retry_delays_seconds",
           "revision",
           "created_at",
           "created_by",
@@ -13504,6 +13614,28 @@
             ],
             "title": "Name"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -13526,6 +13658,100 @@
           "api_base"
         ],
         "title": "ForgeEntry",
+        "type": "object"
+      },
+      "ForgeEntryWithTiming": {
+        "additionalProperties": false,
+        "description": "A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default.",
+        "properties": {
+          "api_base": {
+            "title": "Api Base",
+            "type": "string"
+          },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "web_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Base"
+          }
+        },
+        "required": [
+          "slug",
+          "kind",
+          "api_base"
+        ],
+        "title": "ForgeEntryWithTiming",
         "type": "object"
       },
       "ForgeInUseProblem": {
@@ -13668,6 +13894,17 @@
             ],
             "title": "Api Base"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "name": {
             "anyOf": [
               {
@@ -13678,6 +13915,42 @@
               }
             ],
             "title": "Name"
+          },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
           },
           "slug": {
             "anyOf": [
@@ -13823,6 +14096,17 @@
             "title": "Api Base",
             "type": "string"
           },
+          "attempt_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Timeout Seconds"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -13854,9 +14138,45 @@
             "title": "Name",
             "type": "string"
           },
+          "rate_reserve_sweeping_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Sweeping Pct"
+          },
+          "rate_reserve_watching_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Reserve Watching Pct"
+          },
           "retired": {
             "title": "Retired",
             "type": "boolean"
+          },
+          "retry_delays_seconds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delays Seconds"
           },
           "revision": {
             "title": "Revision",
@@ -13890,6 +14210,10 @@
           "api_base",
           "web_base",
           "web_origin",
+          "rate_reserve_watching_pct",
+          "rate_reserve_sweeping_pct",
+          "attempt_timeout_seconds",
+          "retry_delays_seconds",
           "revision",
           "created_at",
           "created_by",
@@ -15075,6 +15399,28 @@
             "title": "Action Args",
             "type": "object"
           },
+          "action_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Timeout Seconds"
+          },
+          "bounce_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounce Cap"
+          },
           "check_specs": {
             "default": [],
             "items": {
@@ -15121,6 +15467,17 @@
             "title": "Choices",
             "type": "array"
           },
+          "ci_reruns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci Reruns"
+          },
           "executor": {
             "$ref": "#/components/schemas/Executor",
             "x-blizzard-open": true
@@ -15163,6 +15520,39 @@
           "node_id": {
             "title": "Node Id",
             "type": "string"
+          },
+          "park_poll_floor_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Park Poll Floor Seconds"
+          },
+          "poll_interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Interval Seconds"
+          },
+          "poll_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Timeout Seconds"
           },
           "produces": {
             "default": [],
@@ -15219,6 +15609,28 @@
               }
             ],
             "title": "Session Source"
+          },
+          "stuck_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck After"
+          },
+          "time_limit_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds"
           }
         },
         "required": [
@@ -15236,11 +15648,19 @@
           "check_specs",
           "checks_cwd",
           "checks_timeout",
+          "time_limit_seconds",
           "produces",
           "judgement_prompt",
           "choices",
           "action",
-          "action_args"
+          "action_args",
+          "bounce_cap",
+          "poll_interval_seconds",
+          "poll_timeout_seconds",
+          "stuck_after",
+          "park_poll_floor_seconds",
+          "action_timeout_seconds",
+          "ci_reruns"
         ],
         "title": "GraphNodeView",
         "type": "object"
@@ -19610,6 +20030,17 @@
               }
             ],
             "title": "Session Source"
+          },
+          "time_limit_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds"
           }
         },
         "required": [
@@ -19629,6 +20060,7 @@
           "checks",
           "checks_cwd",
           "checks_timeout",
+          "time_limit_seconds",
           "produces",
           "retries_max",
           "choices"
@@ -22329,6 +22761,17 @@
             ],
             "title": "Name"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "owner": {
             "title": "Owner",
             "type": "string"
@@ -22526,7 +22969,7 @@
       },
       "RepositoryEntryV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 repository entry including its history requirement.",
+        "description": "A version-3 repository entry including its history requirement and no-CI grace.",
         "properties": {
           "allow_no_ci": {
             "default": false,
@@ -22569,6 +23012,17 @@
               }
             ],
             "title": "Name"
+          },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
           },
           "owner": {
             "title": "Owner",
@@ -22767,7 +23221,7 @@
       },
       "RepositoryPatchRequest": {
         "additionalProperties": false,
-        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield but ``park_timeout_hours``, where it clears the timeout back to its default. ``forge`` re-points the\nrepository at a forge by id or slug. A slug that changes keeps resolving to the repository until another claims\nit.",
+        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield but ``park_timeout_hours`` and ``no_ci_grace_seconds``, where it clears the field back to its default.\n``forge`` re-points the repository at a forge by id or slug. A slug that changes keeps resolving to the repository\nuntil another claims it.",
         "properties": {
           "allow_no_ci": {
             "anyOf": [
@@ -22843,6 +23297,17 @@
               }
             ],
             "title": "Name"
+          },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
           },
           "owner": {
             "anyOf": [
@@ -22996,6 +23461,17 @@
             "title": "Name",
             "type": "string"
           },
+          "no_ci_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Ci Grace Seconds"
+          },
           "owner": {
             "title": "Owner",
             "type": "string"
@@ -23055,6 +23531,7 @@
           "landing_policy",
           "history",
           "allow_no_ci",
+          "no_ci_grace_seconds",
           "park_timeout_hours",
           "revision",
           "created_at",
@@ -32691,6 +33168,17 @@
             ],
             "title": "Forge"
           },
+          "held_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held For Seconds"
+          },
           "locator": {
             "title": "Locator",
             "type": "string"
@@ -32713,6 +33201,17 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
           }
         },
         "required": [
@@ -32747,6 +33246,17 @@
             "title": "Forge",
             "type": "string"
           },
+          "held_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held For Seconds"
+          },
           "locator": {
             "title": "Locator",
             "type": "string"
@@ -32769,6 +33279,17 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
           }
         },
         "required": [
@@ -32890,7 +33411,7 @@
       },
       "WorkSourcePatchRequest": {
         "additionalProperties": false,
-        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` is refused on every\nfield. ``forge`` re-points the source at a forge by id or slug. A slug that changes keeps resolving to the source\nuntil another claims it.",
+        "description": "A sparse edit: an absent field is unchanged, a present one is set, and an explicit ``null`` clears\n``held_for_seconds`` or ``timeout_seconds`` back to its default and is refused on every other field. ``forge``\nre-points the source at a forge by id or slug. A slug that changes keeps resolving to the source until another\nclaims it.",
         "properties": {
           "annotate": {
             "anyOf": [
@@ -32924,6 +33445,17 @@
               }
             ],
             "title": "Forge"
+          },
+          "held_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held For Seconds"
           },
           "locator": {
             "anyOf": [
@@ -32968,6 +33500,17 @@
               }
             ],
             "title": "Slug"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
           }
         },
         "title": "WorkSourcePatchRequest",
@@ -33124,6 +33667,17 @@
             ],
             "title": "Forge Slug"
           },
+          "held_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held For Seconds"
+          },
           "locator": {
             "anyOf": [
               {
@@ -33177,6 +33731,17 @@
             ],
             "title": "Slug"
           },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          },
           "warnings": {
             "default": [],
             "deprecated": true,
@@ -33218,6 +33783,8 @@
           "credential_id",
           "credential_slug",
           "credential_name",
+          "held_for_seconds",
+          "timeout_seconds",
           "warnings"
         ],
         "title": "WorkSourceSummary",
@@ -44307,7 +44874,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Export the legacy document representation without repository history requirements.",
+        "description": "Export the legacy document representation, without the settings older clients do not know: repository history\nrequirements and no-CI graces, and forge call timing.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {
@@ -65416,7 +65983,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` clears `park_timeout_hours` and is refused naming any other\nfield, `credential` included. A patch that changes nothing writes nothing. A slug that changes keeps resolving to\nthe repository until another claims it. 404 unknown; 409 for a stale `If-Match` (naming the current revision), a\nslug some repository holds, or a taken `(forge, owner, repo)`; 422 naming the field, coded as on create. `forge`\nre-points the repository at a forge, and `credential` at a credential, resolved and refused as on create; a\n`secret_name` is refused as on create. Moving the forge of a repository needs a `credential` on the new forge too:\n422 `credential_forge_mismatch` without one.",
+        "description": "Apply only the fields present. An explicit `null` clears `park_timeout_hours` or `no_ci_grace_seconds` and is\nrefused on any other field. A patch that changes nothing writes nothing. 404 unknown; 409 for a stale `If-Match`,\nor a slug or `(forge, owner, repo)` already taken; 422 names the field, coded as on create. Moving the forge needs a\n`credential` on the new forge, else 422 `credential_forge_mismatch`.",
         "operationId": "patch_repository_api_repositories__repository__patch",
         "parameters": [
           {
@@ -74148,7 +74715,7 @@
         ]
       },
       "patch": {
-        "description": "Apply only the fields present; an explicit `null` is refused naming the field, `credential` included. A patch\nthat changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404\nunknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken\n`(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`\nnaming the source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential`\nat a credential, resolved and refused as on create; a `secret` is refused as on create. Moving the forge of a\nsource needs a `credential` on the new forge too: 422 `credential_forge_mismatch` without one.",
+        "description": "Apply only the fields present. An explicit `null` clears `held_for_seconds` or `timeout_seconds` back to its\ndefault and is refused naming any other field, `credential` included. A patch\nthat changes nothing writes nothing. A slug that changes keeps resolving to the source until another claims it. 404\nunknown, 409 for `hub`, a stale `If-Match` (naming the current revision), a slug some work source holds, or a taken\n`(provider, locator)`; 422 naming the field (`hub` refused as a slug), coded as on create, a `field_moved_to_forge`\nnaming the source's own forge when the patch names none. `forge` re-points the source at a forge, and `credential`\nat a credential, resolved and refused as on create; a `secret` is refused as on create. Moving the forge of a\nsource needs a `credential` on the new forge too: 422 `credential_forge_mismatch` without one.",
         "operationId": "patch_work_source_api_work_sources__source__patch",
         "parameters": [
           {

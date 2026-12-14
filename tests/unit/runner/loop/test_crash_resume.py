@@ -10,14 +10,16 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
 from blizzard.runner.loop.steps import Resume
 from blizzard.runner.loop.tick import tick
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -33,7 +35,7 @@ from tests.support.runner_resume_world import running_chunk
 from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-_STALE_LATER = _NOW + timedelta(hours=2)  # past HEARTBEAT_STALENESS_THRESHOLD (~1h)
+_STALE_LATER = _NOW + timedelta(hours=2)  # past HUNG_AFTER (~1h)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
 
 
@@ -93,7 +95,9 @@ def test_marks_worker_killed_mid_work(tmp_path: Path):
     _seed_running_lease(store)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)  # was actively working when killed
 
-    marked = ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    marked = ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     assert marked == 1
     assert store.resume_intent_lease_ids() == {"lease_1"}
@@ -106,7 +110,9 @@ def test_skips_worker_that_declared_done(tmp_path: Path):
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
     store.record_session_end(lease_id="lease_1", ended_at=_NOW)  # the worker declared done
 
-    marked = ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    marked = ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     assert marked == 0
     assert store.resume_intent_lease_ids() == set()
@@ -122,7 +128,7 @@ def test_skips_stalled_worker(tmp_path: Path):
     _crashed_at(store, _STALE_LATER)  # daemon still ticking until here
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=_STALE_LATER
+        liveness=store, process=FakeProbe(alive=set()), now=_STALE_LATER, stale_after=HUNG_AFTER
     )
 
     assert marked == 0
@@ -137,9 +143,9 @@ def test_marks_worker_killed_before_a_long_outage(tmp_path: Path):
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)  # actively working when killed
     _crashed_at(store, _NOW)  # daemon died here
 
-    # Back on its feet 90 minutes later — well past HEARTBEAT_STALENESS_THRESHOLD (~1h).
+    # Back on its feet 90 minutes later — well past HUNG_AFTER (~1h).
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=_NOW + timedelta(minutes=90)
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW + timedelta(minutes=90), stale_after=HUNG_AFTER
     )
 
     assert marked == 1
@@ -167,7 +173,7 @@ def test_marks_crash_after_an_earlier_session_ended(tmp_path: Path):
     _crashed_at(store, answered_at)  # then kill -9 lands mid-work
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=answered_at
+        liveness=store, process=FakeProbe(alive=set()), now=answered_at, stale_after=HUNG_AFTER
     )
 
     assert marked == 1
@@ -194,7 +200,7 @@ def test_marks_worker_respawned_just_before_the_crash_with_no_beat_of_its_own(tm
     _crashed_at(store, crashed_at)
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=crashed_at
+        liveness=store, process=FakeProbe(alive=set()), now=crashed_at, stale_after=HUNG_AFTER
     )
 
     assert marked == 1
@@ -216,11 +222,11 @@ def test_still_skips_a_worker_whose_newest_spawn_is_also_stale(tmp_path: Path):
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=respawned_at,
     )
-    crashed_at = respawned_at + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=1)
+    crashed_at = respawned_at + HUNG_AFTER + timedelta(minutes=1)
     _crashed_at(store, crashed_at)
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=crashed_at
+        liveness=store, process=FakeProbe(alive=set()), now=crashed_at, stale_after=HUNG_AFTER
     )
 
     assert marked == 0
@@ -246,7 +252,7 @@ def test_skips_worker_that_declared_done_in_its_current_spawn(tmp_path: Path):
     _crashed_at(store, respawned_at + timedelta(minutes=2))
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive=set()), now=respawned_at + timedelta(minutes=2)
+        liveness=store, process=FakeProbe(alive=set()), now=respawned_at + timedelta(minutes=2), stale_after=HUNG_AFTER
     )
 
     assert marked == 0
@@ -260,7 +266,7 @@ def test_skips_orphaned_but_alive_worker(tmp_path: Path):
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
 
     marked = ResumeIntents(make_stores(store)).mark_crashed(
-        liveness=store, process=FakeProbe(alive={(100, "start-100")}), now=_NOW
+        liveness=store, process=FakeProbe(alive={(100, "start-100")}), now=_NOW, stale_after=HUNG_AFTER
     )
 
     assert marked == 0
@@ -304,7 +310,9 @@ def test_skips_parked_pending_and_unspawned(tmp_path: Path):
         )
     )
 
-    marked = ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    marked = ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     assert marked == 0
     assert store.resume_intent_lease_ids() == set()
@@ -319,7 +327,9 @@ def test_skips_a_lease_with_an_in_flight_elicitation(tmp_path: Path):
     _seed_running_lease(store)
     store.record_elicitation_launch("lease_1", 1, output_path="/tmp/lease_1.1.0.elicitation", at=_NOW)
 
-    marked = ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    marked = ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     assert marked == 0
     assert store.resume_intent_lease_ids() == set()
@@ -334,7 +344,9 @@ def test_marked_crash_lease_resumes_in_place(tmp_path: Path):
     store = _store(tmp_path)
     _seed_running_lease(store)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     hub = FakeHub()
     hub.chunks["ch_1"] = running_chunk()
@@ -360,7 +372,9 @@ def test_crash_resumed_lease_is_not_judged_by_advance(tmp_path: Path):
     store = _store(tmp_path)
     _seed_running_lease(store)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=FakeProbe(alive=set()), now=_NOW)
+    ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=_NOW, stale_after=HUNG_AFTER
+    )
 
     hub = FakeHub()
     hub.chunks["ch_1"] = running_chunk()
@@ -375,3 +389,20 @@ def test_crash_resumed_lease_is_not_judged_by_advance(tmp_path: Path):
     assert [f for f in store.pending_outbound() if f.kind == "completion.submitted"] == []
     lease = store.active_lease("lease_1")
     assert lease is not None and lease.pid == 4321
+
+
+@pytest.mark.parametrize(("idle_seconds", "marked"), [(119, 1), (121, 0)])
+def test_marking_judges_idleness_at_the_crash_by_the_cutoff_it_is_given(
+    tmp_path: Path, idle_seconds: int, marked: int
+) -> None:
+    store = _store(tmp_path)
+    _seed_running_lease(store)
+    store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
+    crashed_at = _NOW + timedelta(seconds=idle_seconds)
+    _crashed_at(store, crashed_at)
+
+    found = ResumeIntents(make_stores(store)).mark_crashed(
+        liveness=store, process=FakeProbe(alive=set()), now=crashed_at, stale_after=timedelta(seconds=120)
+    )
+
+    assert found == marked

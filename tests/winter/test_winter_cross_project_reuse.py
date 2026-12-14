@@ -13,10 +13,10 @@ from pathlib import Path
 import pytest
 
 from blizzard.runner.environments.internal.git import ENV_GIT_TIMEOUT
-from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli, WinterCliError
+from blizzard.runner.environments.internal.winter_cli import WinterCliError
 from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
 from blizzard.runner.environments.provider import WorktreeTarget
-from tests.support.child_launch import CHILDREN, env_git, tool_env
+from tests.support.child_launch import env_git, winter_cli
 from tests.winter.support import require_winter_source, winter_binding_gate
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
@@ -61,7 +61,7 @@ def _workspace(tmp_path: Path, origin: Path) -> Path:
         f'main_branch = "main"\n\n[[project_repository]]\nname = "{_REPO}"\nurl = "file://localhost{origin}"\n'
     )
     (workspace / ".winter" / "config.lock").unlink(missing_ok=True)
-    cli = SubprocessWinterCli(children=CHILDREN, env=tool_env())
+    cli = winter_cli()
     try:
         cli.run(workspace, ["ws", "init"])
     except WinterCliError as exc:  # environment-specific winter failure
@@ -87,7 +87,7 @@ def test_a_released_env_reacquired_by_the_other_projects_chunk_starts_on_that_ch
         str(workspace),
         env_pool=["e1"],
         base_branch="main",
-        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        winter=winter_cli(),
         git=env_git(ENV_GIT_TIMEOUT),
     )
     overriding, inheriting = _target("rust-rewrite", inherited=False), _target("main", inherited=True)

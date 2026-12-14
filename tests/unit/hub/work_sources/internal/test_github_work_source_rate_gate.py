@@ -14,7 +14,7 @@ from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
 from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ConfiguredForge, ForgeFields, ForgeId
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
 from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.rates import rate_dialect
@@ -54,7 +54,7 @@ def _reading(headers: dict[str, str]) -> BudgetReading:
 class _World:
     def __init__(self, answer: Callable[[httpx2.Request], httpx2.Response] | None = None) -> None:
         self.clock = FixedClock(_NOW)
-        self.budgets = ForgeBudgets(clock=self.clock, dialects=rate_dialect)
+        self.budgets = ForgeBudgets(clock=self.clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
         self.requests: list[httpx2.Request] = []
         self._answer = answer or _issue
 
@@ -202,7 +202,7 @@ _CONFIGURED_FORGE = ConfiguredForge(
 
 @pytest.mark.parametrize("secret", ["gh", None])
 def test_the_factory_binds_each_source_to_its_forge_key_s_budget(secret: str | None) -> None:
-    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
+    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
     authorization = token_authorization(secret_name=secret) if secret is not None else None
     entry = WorkSourceEntry.of(_record(), _CONFIGURED_FORGE, authorization, budgets=budgets)
     assert entry.gate == budgets.sweeping(_FORGE, f"secret/{secret}" if secret is not None else None, "github")
@@ -210,7 +210,7 @@ def test_the_factory_binds_each_source_to_its_forge_key_s_budget(secret: str | N
 
 @pytest.mark.parametrize("status", [200, 500])
 def test_the_factory_s_adapter_teaches_the_budget_from_each_answer(status: int) -> None:
-    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
+    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
     entry = WorkSourceEntry.of(_record(), _CONFIGURED_FORGE, token_authorization(), budgets=budgets)
     answer = httpx2.MockTransport(lambda _request: httpx2.Response(status, json=[], headers=_rate(7)))
     source = entry.source(WorkSourceClient(transport=answer))

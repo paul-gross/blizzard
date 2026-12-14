@@ -461,7 +461,7 @@ def test_running_shell_renews_between_commands_through_local_pause(tmp_path: Pat
         git_commits=stores.git_commit_declarations,
         takeovers=stores.takeover,
         escalations=stores.escalations,
-        stale_after=timedelta(seconds=5),
+        stale_after=lambda: timedelta(seconds=5),
     )
     sweep = AdvanceSweep(ctx)
     sweep.run()

@@ -14,6 +14,7 @@ export function repository(overrides: Partial<Repository> = {}): Repository {
     landingPolicy: 'merge-on-checks',
     allowNoCi: false,
     parkTimeoutHours: null,
+    noCiGraceSeconds: null,
     retired: false,
     revision: 2,
     createdBy: 'pgross',
@@ -30,7 +31,7 @@ export function policyHonour(
   return { policy, honoured: missing.length === 0, missing };
 }
 
-/** A complete create draft for `blizzard` on the GitHub forge, merging on checks, the park timeout left at its default. */
+/** A complete create draft for `blizzard` on the GitHub forge, merging on checks, the park timeout and no-CI grace left at their defaults. */
 export function repositoryDraft(overrides: Partial<RepositoryDraft> = {}): RepositoryDraft {
   return {
     slug: 'blizzard',
@@ -44,6 +45,8 @@ export function repositoryDraft(overrides: Partial<RepositoryDraft> = {}): Repos
     allowNoCi: false,
     parkTimeoutDefault: true,
     parkTimeoutHours: '',
+    noCiGraceDefault: true,
+    noCiGraceSeconds: '',
     ...overrides,
   };
 }

@@ -44,14 +44,17 @@ blizzard hub source get blizzard
 - `credential` names the [credential](./credentials.md) the source acts with, by id or slug; its token is revealed only
   when the hub calls the forge, and reads carry `credential_id`, `credential_slug` and `credential_name`. A create must
   name one, and a write sending the removed `secret` is refused `field_moved_to_credential`.
+- `held_for_seconds` (`--held-for`) and `timeout_seconds` (`--timeout`) are optional: how long the hub reuses an item it
+  read from the source, and how long one request to the source may take. Unset, each reads its default;
+  [`held_for_seconds`](#held_for_seconds) and [`timeout_seconds`](#timeout_seconds) own them.
 
 `create <slug>` stores the source at revision 1, named `--name` (default: the slug). It is refused when another source
 holds the slug as its current one or the slug is `hub`. Taking a slug another source left moves it to the new source.
 Every later change moves the revision by one:
 
 - `edit <source>` changes only the flags given: `--slug`, `--name`, `--provider`, `--locator`, `--credential`,
-  `--forge`, and `--annotate` or `--no-annotate`. An edit that leaves every field as it is writes nothing and keeps the
-  revision.
+  `--forge`, `--annotate` or `--no-annotate`, `--held-for`, and `--timeout`. `--clear held-for` and `--clear timeout`
+  set those back to their defaults. An edit that leaves every field as it is writes nothing and keeps the revision.
 - `retire <source>` hides the source from `list` unless `--include-retired` is given, and ingest naming it is refused
   with a 422. Items already ingested from it keep their labels, close and annotate through it. A retired source keeps
   its provider and locator, so `create` for another slug on the same locator is refused with a message naming the
@@ -67,8 +70,9 @@ refused. Every write is recorded in the [change log](./config-changes.md).
 Writes need the `config:edit` permission and reads need `fleet:view`. The record fields are also served over
 `GET /api/work-sources` and `GET /api/work-sources/{source}`, where `{source}` is an id or a slug, and the document
 schema at `GET /api/config/schema/work-sources`. A body carries `slug` and `name`; `name` defaults to `slug` on create.
-`PATCH` applies only the fields present, and an explicit `null` on `credential` is refused. A source whose secret cannot
-be revealed is an error on every call through it, never an absent source.
+`PATCH` applies only the fields present; an explicit `null` clears `held_for_seconds` or `timeout_seconds` back to its
+default and is refused on `credential`. A source whose secret cannot be revealed is an error on every call through it,
+never an absent source.
 
 ## Close diagnostics
 
@@ -91,9 +95,9 @@ them there; an edit shows the fields that will change before it saves. On a phon
 `blizzard hub source` command that makes the change. The built-in `hub` source is listed and cannot be changed. The form
 picks a matching enabled forge instead of editing its API and web origins, and a
 [configuration document](./config-documents.md) names it with `forge`. It picks the credential the source acts with from
-that forge's enabled credentials, in place of a token secret; changing the forge clears the pick. The form checks fields
-as you type and marks the required ones. A save made after someone else changed the source is refused, and the form
-keeps what you typed.
+that forge's enabled credentials, in place of a token secret; changing the forge clears the pick. The hold and the
+timeout each take seconds or a Default choice, which clears the field. The form checks fields as you type and marks the
+required ones. A save made after someone else changed the source is refused, and the form keeps what you typed.
 
 ## Naming a work source
 
@@ -184,8 +188,9 @@ the source and its id — once per outage, not once per pass: a source read succ
 restart during an outage announces it once more. A source whose credential the forge refuses also records one
 `forge-auth-refused` warning per pass, naming the source, and its work item's `error` carries the refusal and its
 remedy. A skip never blocks a chunk transition, an ingest, or any other hub request. The sweep is among the first
-callers the forge's [rate budget](./forges.md#the-rate-budget) turns away: at or below two fifths of the limit its
-source is skipped without a request, and the pass after the reset runs it again.
+callers the forge's [rate budget](./forges.md#the-rate-budget) turns away: at or below the forge's
+[sweeping reserve](./forges.md#rate_reserve_sweeping_pct) its source is skipped without a request, and the pass after
+the reset runs it again.
 
 Each tenant is judged on its own. The change check and the five-interval floor are kept per tenant, so a tenant whose
 source's forge cannot be read retries on every pass by itself while every other tenant keeps skipping unchanged passes,
@@ -291,20 +296,33 @@ carries the `error` and the time the budget lifts, as the single-chunk read's do
 
 ### How long an item is held
 
-The hub holds each GitHub item it read successfully for 5 minutes, in memory, and answers a repeat read from it without
-asking the source. A read with comments is held apart from one without, and also answers a later read without them, so
-the first read with comments after one without asks again. So do reads that arrive together before the first is
-answered, and the first read after one of the hub's own writes.
+The hub holds each GitHub item it read successfully for the source's [`held_for_seconds`](#held_for_seconds), 5 minutes
+unset, in memory, and answers a repeat read from it without asking the source. A read with comments is held apart from
+one without, and also answers a later read without them, so the first read with comments after one without asks again.
+So do reads that arrive together before the first is answered, and the first read after one of the hub's own writes.
 
-- An edit made on the forge shows in the hub's reads within 5 minutes. An entry's `fetched_at` says when the item was
-  read. The board holds the titles it has read for 45 to 75 minutes ([board.md](./board.md)), so an edit can take that
-  long to show there.
+- An edit made on the forge shows in the hub's reads within the source's hold. An entry's `fetched_at` says when the
+  item was read. The board holds the titles it has read for 45 to 75 minutes ([board.md](./board.md)), so an edit can
+  take that long to show there.
 - The hub's own label and close writes show on the next read.
 - A failed read is not held: the next read asks the source again. An item already held keeps answering when the forge
   starts refusing.
 - An edit to the source, its forge or its credential drops the source's held items, as does a hub restart.
 
 The hub's own items are never held.
+
+## `held_for_seconds`
+
+Default: unset (`null`), resolving to 300 seconds. This is how long, in seconds, the hub reuses an item it read from the
+source before asking the source again; it is 0 or more, and 0 holds nothing, so every read asks the source. Increasing
+it spends less of the forge's rate budget and shows a forge edit later; decreasing it shows edits sooner at the cost of
+more calls. Each source's held items expire by its own hold, and an edit to it drops the items it holds.
+
+## `timeout_seconds`
+
+Default: unset (`null`), resolving to 30 seconds. This is how long, in seconds, one request to the source may take
+before it fails; it is greater than 0. A read that times out fails as any other failed read and is not held. Increasing
+it lets a slow forge answer; decreasing it fails a stalled read sooner. It bounds that source's own requests only.
 
 ## Upgrading past the `close` flag
 

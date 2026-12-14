@@ -36,6 +36,16 @@
       "type": "string"
     },
     {
+      "default": 28800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "auth.session_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
@@ -216,6 +226,16 @@
       "type": "string"
     },
     {
+      "default": 30.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "hub_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": null,
       "deprecated": true,
       "env": null,
@@ -387,6 +407,66 @@
     },
     {
       "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "retention",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.credential_renewal_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.execution_observation_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.heartbeat_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 7,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.outbound_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.usage_sample_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
       "deprecated": true,
       "env": null,
       "lifetime": "pass",
@@ -436,6 +516,16 @@
       "type": "string"
     },
     {
+      "default": "claude-opus-5",
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.default_model",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": true,
       "deprecated": false,
       "env": null,
@@ -444,6 +534,46 @@
       "replaced_by": null,
       "required": false,
       "type": "boolean"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].claude_code.transcript",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 1048576,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.context_tail_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 8388608,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.max_batch_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 67108864,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.max_file_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -596,6 +726,16 @@
       "type": "string"
     },
     {
+      "default": 60.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].harness.identity_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": null,
       "deprecated": true,
       "env": null,
@@ -624,6 +764,36 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].judgement",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 4000,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].judgement.check_output_chars",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].judgement.verdict_stale_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -701,6 +871,16 @@
       "env": null,
       "lifetime": "session",
       "path": "runner[].node_defaults.retries_max",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].node_defaults.time_limit_seconds",
       "replaced_by": null,
       "required": false,
       "type": "integer"
@@ -804,6 +984,46 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].overload",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 5,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.attempts",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 60,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.backoff_base_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.backoff_cap_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -1116,6 +1336,26 @@
       "type": "table"
     },
     {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].worker.env",
+      "replaced_by": null,
+      "required": false,
+      "type": "open table"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].worker.env_file",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": [],
       "deprecated": false,
       "env": null,
@@ -1276,6 +1516,16 @@
       "type": "string"
     },
     {
+      "default": 60.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "shutdown_drain_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
@@ -1284,6 +1534,16 @@
       "replaced_by": null,
       "required": false,
       "type": "array of tables"
+    },
+    {
+      "default": 1800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "subscription[].assumed_reset_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -1334,6 +1594,16 @@
       "replaced_by": null,
       "required": true,
       "type": "string"
+    },
+    {
+      "default": 3600,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "subscription[].unconfirmed_grace_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -1630,6 +1900,36 @@
       "deprecated": false,
       "env": null,
       "lifetime": null,
+      "path": "workers",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 3600,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "workers.hung_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "workers.no_progress_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
       "path": "workspace",
       "replaced_by": null,
       "required": false,
@@ -1656,6 +1956,16 @@
       "replaced_by": null,
       "required": false,
       "type": "list of strings"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "workspace[].git_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,
@@ -1756,6 +2066,16 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 120.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "workspace[].winter_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,

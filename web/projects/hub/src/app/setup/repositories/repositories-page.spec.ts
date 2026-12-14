@@ -17,7 +17,7 @@ import {
 } from 'fleet/testing';
 
 import { RepositoriesPage } from './repositories-page';
-import { PARK_TIMEOUT_MESSAGE } from './repository.domain';
+import { NO_CI_GRACE_MESSAGE, PARK_TIMEOUT_MESSAGE } from './repository.domain';
 
 const CREDENTIALS = [
   credentialSummary({ credential_id: 'cred_g', slug: 'gh-main', forge_id: 'frg_github' }),
@@ -65,6 +65,7 @@ describe('RepositoriesPage create', () => {
 
   const q = <E extends HTMLElement = HTMLElement>(root: ParentNode, id: string) =>
     root.querySelector<E>(`[data-testid="${id}"]`);
+  const chip = (flag: string) => q(q(document, `admin-repositories-create-field-${flag}`)!, 'kit-or-default-chip')!;
   const field = (label: string) =>
     [...document.querySelectorAll('fleet-kit-field')].find((f) => f.textContent?.trim().startsWith(label))!;
   const options = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane [role="option"]:not(fleet-kit-select-row)')];
@@ -148,18 +149,34 @@ describe('RepositoriesPage create', () => {
     await fill(harness);
     expect(q(document, 'admin-repositories-create-field-parkTimeoutHours')).toBeNull();
     await choose(harness, 'landingPolicy', 'park');
-    expect(q(document, 'kit-or-default-chip')!.getAttribute('aria-pressed')).toBe('true');
-    q(document, 'kit-or-default-chip')!.click();
+    expect(chip('parkTimeoutDefault').getAttribute('aria-pressed')).toBe('true');
+    chip('parkTimeoutDefault').click();
     await settle(harness.fixture);
     await type(harness, 'parkTimeoutHours', '4.5');
     await save(harness);
     expect(field('Park timeout').textContent).toContain(PARK_TIMEOUT_MESSAGE);
     expect(stub.forRoute('/api/repositories', 'POST')).toHaveLength(0);
 
-    q(document, 'kit-or-default-chip')!.click();
+    chip('parkTimeoutDefault').click();
     await settle(harness.fixture);
     await save(harness);
     expect(stub.forRoute('/api/repositories', 'POST')[0].body).toMatchObject({ landing_policy: 'park', park_timeout_hours: null });
+  });
+
+  it('offers the no-CI grace as the default choice, and marks seconds below 1', async () => {
+    const harness = await open();
+    await fill(harness);
+    expect(chip('noCiGraceDefault').getAttribute('aria-pressed')).toBe('true');
+    chip('noCiGraceDefault').click();
+    await settle(harness.fixture);
+    await type(harness, 'noCiGraceSeconds', '0');
+    await save(harness);
+    expect(field('No-CI grace').textContent).toContain(NO_CI_GRACE_MESSAGE);
+    expect(stub.forRoute('/api/repositories', 'POST')).toHaveLength(0);
+
+    await type(harness, 'noCiGraceSeconds', '45');
+    await save(harness);
+    expect(stub.forRoute('/api/repositories', 'POST')[0].body).toMatchObject({ no_ci_grace_seconds: 45 });
   });
 
   it('lands a taken slug on the slug field and keeps the dialog open', async () => {

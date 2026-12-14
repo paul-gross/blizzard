@@ -6,11 +6,13 @@ from __future__ import annotations
 from typing import Any
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.runner.hosting.join import RunnerJoin
 from blizzard.runner.hosting.ports import (
+    IAdmittedRunners,
     IHostRunnerHub,
     IReadHostedRunnerRepository,
     IReadRunnerNames,
-    IRunnerAdmissions,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import (
@@ -26,14 +28,17 @@ def register_host_store_ports(
     registry: Registry,
     hosted_runners: Ref[IWriteHostedRunnerRepository],
     runner_names: Ref[IReadRunnerNames],
-    admissions: Ref[IRunnerAdmissions],
+    admitted: Ref[IAdmittedRunners],
+    hub_tokens: Ref[IWriteAdmittedHubToken],
 ) -> None:
-    """Alias this area's host ports onto the adapters handed by the process root, and declare the host's roster over
-    them."""
+    """Alias this area's host ports onto the adapters handed by the process root, and declare the host's roster and
+    its join of a runner over them."""
     registry.alias(port(IReadHostedRunnerRepository), hosted_runners)
     registry.alias(port(IWriteHostedRunnerRepository), hosted_runners)
     registry.alias(port(IReadRunnerNames), runner_names)
-    registry.alias(port(IRunnerAdmissions), admissions)
+    registry.alias(port(IAdmittedRunners), admitted)
+    registry.alias(port(IWriteAdmittedHubToken), hub_tokens)
+    registry.service(RunnerJoin, lifetime=Lifetime.PROCESS)
     roster = registry.service(HostRosterReader, lifetime=Lifetime.PROCESS)
     registry.alias(port(IReadHostRoster), roster)
 

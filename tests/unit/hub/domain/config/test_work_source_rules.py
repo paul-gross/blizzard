@@ -113,6 +113,11 @@ def test_an_explicit_none_is_refused_on_the_slug_and_the_name(field: str) -> Non
         ({"provider": "svn"}, "provider"),
         ({"locator": "no-slash"}, "locator"),
         ({"locator": "a/b/c"}, "locator"),
+        ({"held_for_seconds": -1}, "held_for_seconds"),
+        ({"timeout_seconds": 0.0}, "timeout_seconds"),
+        ({"timeout_seconds": -2.5}, "timeout_seconds"),
+        ({"timeout_seconds": float("inf")}, "timeout_seconds"),
+        ({"timeout_seconds": float("nan")}, "timeout_seconds"),
     ],
 )
 def test_invalid_fields_name_the_offender(changes: dict[str, object], field: str) -> None:
@@ -160,3 +165,19 @@ def test_a_create_diff_lists_every_set_field_against_null() -> None:
         FieldChange("annotate", None, False),
         FieldChange("credential", None, "cred_gh"),
     )
+
+
+def test_a_hold_of_zero_is_kept_apart_from_an_unset_one_and_null_clears_either_field() -> None:
+    zero = merge(_FIELDS, WorkSourceEdit(held_for_seconds=0, timeout_seconds=2.5))
+    validate_fields(zero)
+    assert (zero.held_for_seconds, zero.held_for.total_seconds(), zero.timeout) == (0, 0, 2.5)
+    assert (_FIELDS.held_for.total_seconds(), _FIELDS.timeout) == (300, 30.0)
+    assert merge(zero, WorkSourceEdit()) == zero
+    cleared = merge(zero, WorkSourceEdit(held_for_seconds=None, timeout_seconds=None))
+    assert (cleared.held_for_seconds, cleared.timeout_seconds) == (None, None)
+
+
+def test_the_hold_and_timeout_are_diffed_by_their_own_names() -> None:
+    record = _record()
+    new = replace(record, fields=merge(_FIELDS, WorkSourceEdit(held_for_seconds=0, timeout_seconds=5.0)))
+    assert diff(record, new) == (FieldChange("held_for_seconds", None, 0), FieldChange("timeout_seconds", None, 5.0))

@@ -34,7 +34,19 @@ EXTRA = {
     "subscription create": 'name="demo" provider="claude"',
     "artifact get": "example",
     "clear-floor": "--runner r1",
+    "forge create": "--attempt-timeout 12.5 --retry-delays 2,5",
+    "forge edit": "--retry-delays none --clear attempt-timeout",
 }
+
+# Optional options no spelling passes: (command, arguments added to its required ones, whether it reaches the hub).
+OPTIONAL = [
+    ("repo create", "--no-ci-grace 30", True),
+    ("repo create", "--no-ci-grace 4.5", False),
+    ("repo edit", "--no-ci-grace 30", True),
+    ("repo edit", "--no-ci-grace 4.5", False),
+    ("repo edit", "--clear no-ci-grace", True),
+    ("repo edit", "--no-ci-grace 30 --clear no-ci-grace", False),
+]
 
 
 def arguments(role: str, key: str, meta: dict[str, Any]) -> list[str]:
@@ -147,6 +159,7 @@ def run(home: str, server: HTTPServer) -> None:
                     if bool(expected[0]) == local or expected != actual:
                         print(role, path, expected, actual, flush=True)
                         problems.append(path)
+        problems += check_optional(env, runner)
         uds.shutdown()
     assert not problems, problems
     assert checked == 325, checked
@@ -154,6 +167,31 @@ def run(home: str, server: HTTPServer) -> None:
 
 
 events: list[tuple[str, str, list[tuple[str, str]], dict[str, str], Any]] = []
+
+
+def check_optional(env: dict[str, str], runner: CliRunner) -> list[str]:
+    catalog = json.loads((ROOT / "projects/hub-cli/commands.json").read_text())
+    problems: list[str] = []
+    for key, extra, sends in OPTIONAL:
+        args = [*key.split(), *arguments("hub", key, catalog[key]), *extra.split()]
+        events.clear()
+        result = runner.invoke(blizzard, ["hub", *args], input="example\n")
+        error = result.stderr_bytes.replace(b"Usage: blizzard hub ", b"Usage: winter hub ")
+        error = error.replace(b"Try 'blizzard hub ", b"Try 'winter hub ")
+        expected = events.copy(), result.exit_code, result.stdout_bytes, error
+        events.clear()
+        proc = subprocess.run(
+            [ROOT / "target/debug/winter-hub", *args],
+            env=dict(env, WINTER_INVOKED_AS="winter hub"),
+            capture_output=True,
+            input=b"example\n",
+            timeout=10,
+        )
+        actual = events.copy(), proc.returncode, proc.stdout, proc.stderr
+        if bool(expected[0]) != sends or expected != actual:
+            print(key, extra, expected, actual, flush=True)
+            problems.append(f"{key} {extra}")
+    return problems
 
 
 def check_tracing(env: dict[str, str], base: str) -> None:

@@ -15,7 +15,7 @@ from typing import Protocol
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.subscriptions.subscription_sampler import SAMPLED_PROVIDERS
-from blizzard.runner.throttle.floor import FloorAnswer, floor_answer
+from blizzard.runner.throttle.floor import FloorAnswer, FloorTiming, floor_answer
 from blizzard.runner.throttle.levers import LeverAnswer, budget_answer, pace_answer, schedule_answer, utilization_answer
 from blizzard.runner.throttle.pause import RunnerBrakes
 from blizzard.runner.throttle.settings import ThrottleSettings
@@ -144,6 +144,10 @@ class GateSubscription(Protocol):
     def provider(self) -> str: ...
     @property
     def sample_interval_seconds(self) -> int: ...
+    @property
+    def unconfirmed_grace_seconds(self) -> int: ...
+    @property
+    def assumed_reset_seconds(self) -> int: ...
 
 
 class GateConfig(Protocol):
@@ -269,8 +273,10 @@ class ThrottleGate:
                 sample=None,
                 clear=runner.latest_floor_clear(),
                 now=now,
+                timing=FloorTiming(),
             )
-        sampled = any(s.slug == slug and s.provider in SAMPLED_PROVIDERS for s in ctx.subscriptions)
+        subscription = next((s for s in ctx.subscriptions if s.slug == slug), None)
+        sampled = subscription is not None and subscription.provider in SAMPLED_PROVIDERS
         return floor_from_sample(
             slug,
             sampled=sampled,
@@ -278,6 +284,7 @@ class ThrottleGate:
             usage_limits=ctx.host_stores.usage_limits,
             external_usage=ctx.host_stores.external_usage,
             now=now,
+            timing=FloorTiming.of(subscription),
         )
 
 
@@ -288,12 +295,19 @@ def subscription_floor(
     usage_limits: IReadSubscriptionUsageLimitRepository,
     external_usage: IReadExternalUsageRepository,
     now: datetime,
+    timing: FloorTiming,
 ) -> FloorAnswer:
     """``slug``'s floor at ``now``, read fresh: its newest mark, newest sample and newest clear — and, when a sample
     came after the clear, the sample standing at the clear, whose exhausted windows the clear set aside."""
     sample = external_usage.latest_external_usage_samples_by_slug((slug,)).get(slug) if sampled else None
     return floor_from_sample(
-        slug, sampled=sampled, sample=sample, usage_limits=usage_limits, external_usage=external_usage, now=now
+        slug,
+        sampled=sampled,
+        sample=sample,
+        usage_limits=usage_limits,
+        external_usage=external_usage,
+        now=now,
+        timing=timing,
     )
 
 
@@ -305,6 +319,7 @@ def floor_from_sample(
     usage_limits: IReadSubscriptionUsageLimitRepository,
     external_usage: IReadExternalUsageRepository,
     now: datetime,
+    timing: FloorTiming,
 ) -> FloorAnswer:
     """:func:`subscription_floor` over a ``sample`` the caller already read."""
     return floor_from_mark(
@@ -315,6 +330,7 @@ def floor_from_sample(
         usage_limits=usage_limits,
         external_usage=external_usage,
         now=now,
+        timing=timing,
     )
 
 
@@ -327,6 +343,7 @@ def floor_from_mark(
     usage_limits: IReadSubscriptionUsageLimitRepository,
     external_usage: IReadExternalUsageRepository,
     now: datetime,
+    timing: FloorTiming,
 ) -> FloorAnswer:
     """The floor over an already loaded mark and sample."""
     clear = usage_limits.latest_floor_clear(slug)
@@ -341,4 +358,5 @@ def floor_from_mark(
         clear=clear,
         clear_sample=clear_sample,
         now=now,
+        timing=timing,
     )

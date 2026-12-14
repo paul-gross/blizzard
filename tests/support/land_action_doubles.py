@@ -96,6 +96,7 @@ def _visit(
     work_items: tuple[dict[str, str | None], ...] = (),
     public_url: str | None = None,
     branches: dict[str, str] | None = None,
+    ci_reruns: int = 1,
 ) -> Visit:
     commits = [
         _row(
@@ -131,6 +132,7 @@ def _visit(
             action="land",
             action_args=MappingProxyType({}),
             expects_git_commits=expects,
+            ci_reruns=ci_reruns,
         ),
         epoch=1,
         artifacts=(*commits, *earlier_rows, *marker_rows),

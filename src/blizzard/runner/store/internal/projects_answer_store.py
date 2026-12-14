@@ -7,15 +7,17 @@ from datetime import datetime
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject, ServedProjectsAnswer
+from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import hub_served_projects, runner_identity
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 
 _log = get_logger("blizzard.runner.store")
 
 
 class ServedProjectsStore:
-    """Read-write adapter over the hub's latest served-projects answer: its rows, and the identity
-    row's marker saying an answer was stored."""
+    """Read-write adapter over the hub's latest served-projects answer: it writes the answer's rows, and reads the
+    identity row's marker saying an answer was stored, which the identity store writes."""
 
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
@@ -46,8 +48,10 @@ class ServedProjectsStore:
             answered_at=marker[0].projects_answered_at,
         )
 
-    def record_served_projects(self, projects: Sequence[ServedProject], *, at: datetime) -> None:
-        with self._store.begin() as conn:
+    def record_served_projects(
+        self, projects: Sequence[ServedProject], *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> None:
+        with connection_in(self._store, transaction, "record_served_projects", write=True) as conn:
             conn.execute(self._store.delete(hub_served_projects))
             if projects:
                 conn.execute(
@@ -65,7 +69,6 @@ class ServedProjectsStore:
                         for position, p in enumerate(projects)
                     ],
                 )
-            conn.execute(self._store.update(runner_identity).values(projects_answered_at=at))
         _log.debug(
             "served projects recorded",
             entries=[p.entry for p in projects],

@@ -110,9 +110,10 @@ evidence that CI is absent. Ensure the repository's forge token can read both ki
 ([forge token](./repositories.md#the-forge-token)).
 
 By default `allow_no_ci` is false, including on existing repositories migrated to this version. If a successful read
-finds no checks, the hub records the first observation for that repository and SHA, then waits ten minutes for CI to
-register. If a later read still finds no checks after that grace, it escalates `missing-checks`, identifying the
-repository, policy, SHA and first observation time. A new SHA has its own grace period.
+finds no checks, the hub records the first observation for that repository and SHA, then waits the repository's
+[`no_ci_grace_seconds`](./repositories.md#no_ci_grace_seconds), 600 seconds when it sets none, for CI to register. If a
+later read still finds no checks after that grace, it escalates `missing-checks`, identifying the repository, policy,
+SHA, first observation time and the grace in force. A new SHA has its own grace period.
 
 The node's overall pending deadline (`poll_timeout`) may expire first. Delivery then takes one final pass before giving
 up: checks that have turned green land, and a parked change waiting on a person is not timed out. Work still pending
@@ -127,10 +128,10 @@ For a repository intentionally without CI, explicitly opt in with `blizzard hub 
 permits a successful empty check read for either automatic policy; it does not turn failed, pending, or unreadable
 checks green. `park` leaves the merge decision to a person.
 
-The delivery visit snapshots the policy, this setting and landing order on its first turn, and retains them across
-retries and hub restarts. Editing a repository does not change an already waiting visit. After fixing CI or enabling the
-opt-in, requeue the escalated chunk for a fresh visit that takes the current settings. Alternatively, inspect and merge
-the pull request manually where appropriate, then requeue so delivery can observe the result. See
+The delivery visit snapshots the policy, this setting, the no-CI grace and landing order on its first turn, and retains
+them across retries and hub restarts. Editing a repository does not change an already waiting visit. After fixing CI or
+enabling the opt-in, requeue the escalated chunk for a fresh visit that takes the current settings. Alternatively,
+inspect and merge the pull request manually where appropriate, then requeue so delivery can observe the result. See
 [chunk control verbs](./control-verbs.md#notes-to-later-sessions) for requeue and notes; verify what actually landed
 before using hand-completion.
 

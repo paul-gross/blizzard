@@ -3,10 +3,11 @@
 from collections.abc import Mapping
 
 from blizzard.runner.settings.ports import SettingsChange, SettingsSnapshot
+from blizzard.runner.transactions import RunnerReadTransaction
 
 
 class SnapshotSettingsStore:
-    def snapshot(self) -> SettingsSnapshot:
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
         raise NotImplementedError
 
     def snapshot_with_provenance(self) -> tuple[SettingsSnapshot, Mapping[str, SettingsChange]]:

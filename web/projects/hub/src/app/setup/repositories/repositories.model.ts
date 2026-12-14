@@ -87,6 +87,12 @@ function parkTimeoutFacts(repository: Repository): readonly { label: string; val
   return [{ label: 'Park timeout', value: hours === null ? 'default' : `${hours} h` }];
 }
 
+/** A repository's no-CI grace fact: the stated seconds, or "default" when the hub's default applies. */
+function noCiGraceFact(repository: Repository): { label: string; value: string } {
+  const seconds = repository.noCiGraceSeconds;
+  return { label: 'No-CI grace', value: seconds === null ? 'default' : `${seconds} s` };
+}
+
 export function activeRepositoryId(repository: Repository | undefined): string | null {
   return repository && !repository.retired ? repository.id : null;
 }
@@ -139,6 +145,7 @@ export function repositoryRecordVm(repository: Repository | undefined): ConfigRe
       { label: 'Landing policy', value: landingPolicyLabel(repository.landingPolicy) },
       { label: 'Allow no CI', value: repository.allowNoCi ? 'Yes' : 'No' },
       { label: 'No CI policy', value: 'Only permits absent checks, not failing or pending checks. Snapshotted at the first turn of a visit; changes affect later visits.' },
+      noCiGraceFact(repository),
       ...parkTimeoutFacts(repository),
       { label: 'Created by', value: factText(repository.createdByName ?? repository.createdBy) },
     ],
@@ -154,7 +161,8 @@ export function repositoryRecordVm(repository: Repository | undefined): ConfigRe
 
 /** A repository's form fields, presentation only. The slug is the handle people type and may be renamed; the name is
  * its display label, and left blank on create it takes the slug. The credential it acts with is one of its forge's,
- * and the park timeout, shown only for `park`, is the default or a stated number of hours. */
+ * the no-CI grace is the default or a stated number of seconds, and the park timeout, shown only for `park`, is the
+ * default or a stated number of hours. */
 const REPOSITORY_FIELD_VIEWS: readonly ConfigFieldView<RepositoryDraft>[] = [
   { key: 'slug', label: 'Slug', kind: 'text' },
   { key: 'name', label: 'Name', kind: 'text' },
@@ -165,6 +173,12 @@ const REPOSITORY_FIELD_VIEWS: readonly ConfigFieldView<RepositoryDraft>[] = [
   { key: 'credential', label: 'Credential', kind: 'select', filterBy: 'forge' },
   { key: 'landingPolicy', label: 'Landing policy', kind: 'select' },
   { key: 'allowNoCi', label: 'Allow no CI', kind: 'checkbox' },
+  {
+    key: 'noCiGraceSeconds',
+    label: 'No-CI grace (seconds)',
+    kind: 'number',
+    orDefault: { key: 'noCiGraceDefault', label: 'Default' },
+  },
   {
     key: 'parkTimeoutHours',
     label: 'Park timeout (hours)',

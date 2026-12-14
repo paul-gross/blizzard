@@ -23,9 +23,10 @@ from blizzard.runner.harness.registry import (
     UnknownHarnessError,
 )
 from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.overload import BACKOFF_LIMIT, InvocationKind, IWriteOverloadRepository, OverloadStreak
+from blizzard.runner.leases.overload import InvocationKind, IWriteOverloadRepository, OverloadStreak
 
 __all__ = [
+    "OverloadConfig",
     "OverloadContext",
     "OverloadStores",
     "classify_judge_overload",
@@ -43,7 +44,20 @@ class OverloadStores(Protocol):
     def overload(self) -> IWriteOverloadRepository: ...
 
 
+class OverloadConfig(Protocol):
+    """The runner's provider-overload backoff settings."""
+
+    @property
+    def overload_backoff_base_seconds(self) -> int: ...
+    @property
+    def overload_backoff_cap_seconds(self) -> int: ...
+    @property
+    def overload_attempts(self) -> int: ...
+
+
 class OverloadContext(Protocol):
+    @property
+    def config(self) -> OverloadConfig: ...
     @property
     def stores(self) -> OverloadStores: ...
     @property
@@ -127,6 +141,9 @@ def _record(
         invocation_kind=invocation_kind,
         invocation_identity=invocation_identity,
         at=ctx.clock.now(),
+        base_seconds=ctx.config.overload_backoff_base_seconds,
+        cap_seconds=ctx.config.overload_backoff_cap_seconds,
+        attempts=ctx.config.overload_attempts,
     )
     standing = ctx.stores.overload.record_overload(
         lease_id=candidate.lease_id,
@@ -152,7 +169,7 @@ def _record(
             lease_id=lease.lease_id,
             invocation_kind=invocation_kind,
             streak=fact.streak_ordinal,
-            backoff_limit=BACKOFF_LIMIT,
+            backoff_limit=ctx.config.overload_attempts,
             resume_after=iso_utc(resume_after) if resume_after is not None else None,
             detail=overload.detail,
         )
@@ -163,7 +180,7 @@ def _record(
             lease_id=lease.lease_id,
             invocation_kind=invocation_kind,
             streak=fact.streak_ordinal,
-            backoff_limit=BACKOFF_LIMIT,
+            backoff_limit=ctx.config.overload_attempts,
             detail=overload.detail,
         )
     return fact.backing_off

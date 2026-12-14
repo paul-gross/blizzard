@@ -21,6 +21,7 @@ from blizzard.runner.host_config import (
     ResolvedToken,
     TokenSource,
     resolve_token,
+    workspace_toml,
 )
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.model import HaltedRunner
@@ -28,6 +29,7 @@ from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.settings.ports import SettingsSnapshot
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.hub_tokens import projected_holding
@@ -393,6 +395,8 @@ def test_a_subscription_the_host_does_not_serve_halts_nothing_and_resolves_as_na
         ('id = "x"\n[runner.external_subscription_usage]\nsample_interval_seconds = 5', "[[subscription]]"),
         ('id = "x"\ngates = "review"', "gates must be a list"),
         ('id = "x"\n[runner.harness]\nautonomy = "reckless"', "autonomy"),
+        ('id = "x"\n[runner.worker.env]\nANTHROPIC_MODEL = "m"', "worker.env ANTHROPIC_MODEL"),
+        ('id = "x"\n[runner.worker]\nenv_file = "relative.env"', "worker.env_file must be an absolute path"),
     ],
 )
 def test_each_runner_error_halts_only_that_runner(tmp_path: Path, body: str, error: str) -> None:
@@ -722,6 +726,30 @@ def test_a_tick_seconds_that_is_not_a_positive_number_is_refused_naming_the_key(
     assert any(error.startswith("tick_seconds: tick_seconds must be a positive") for error in refused.value.errors)
 
 
+@pytest.mark.parametrize("key", ["hub_timeout_seconds", "shutdown_drain_seconds"])
+def test_a_wait_is_read_from_the_file_projected_and_rewritten(tmp_path: Path, key: str) -> None:
+    unstated = load_host_config(_write(tmp_path / "unstated", _VALID))
+    stated = load_host_config(_write(tmp_path / "stated", f"{key} = 7\n" + _VALID))
+
+    assert getattr(unstated, key) == {"hub_timeout_seconds": 30.0, "shutdown_drain_seconds": 60.0}[key]
+    assert f"\n{key} =" not in unstated.to_toml()
+    assert getattr(stated, key) == 7.0
+    assert stated.settings_values()[key] == 7.0
+    assert getattr(load_host_config(_write(tmp_path / "again", stated.to_toml())), key) == 7.0
+    assert stated.host_view().shutdown_drain_seconds == stated.shutdown_drain_seconds
+
+
+@pytest.mark.parametrize("key", ["hub_timeout_seconds", "shutdown_drain_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", '"30"', "true", "inf", "nan"])
+def test_a_wait_that_is_not_a_positive_number_is_refused_naming_the_key(tmp_path: Path, key: str, value: str) -> None:
+    root = _write(tmp_path / "host", f"{key} = {value}\n" + _VALID)
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(error.startswith(f"{key}: {key} must be a positive") for error in refused.value.errors)
+
+
 def _two_runners(first_worker: str, second_worker: str, tools: str = "") -> str:
     def runner(name: str, worker: str) -> str:
         return (
@@ -771,7 +799,7 @@ def test_stored_runner_profiles_do_not_change_the_file_derived_host_profile(tmp_
         def __init__(self, path: str) -> None:
             self.path = path
 
-        def snapshot(self) -> SettingsSnapshot:
+        def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
             return SettingsSnapshot(
                 1,
                 {
@@ -798,13 +826,21 @@ def test_a_host_with_no_runner_and_no_tools_table_has_an_empty_tool_profile(tmp_
 
 @pytest.mark.parametrize(
     ("body", "expected"),
-    [("", (2, 600)), ("[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 32", (0, 32))],
+    [
+        ("", (2, 600, None)),
+        ("[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 32", (0, 32, None)),
+        ("[runner.node_defaults]\ntime_limit_seconds = 45", (2, 600, 45)),
+    ],
 )
-def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expected: tuple[int, int]) -> None:
+def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expected: tuple[int, int, int | None]) -> None:
     host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n' + body)))
     reloaded = load_host_config(_write(tmp_path / "copy", host.to_toml()))
     values = _built(reloaded, _TOKEN).config.settings_values()
-    assert (values["node_defaults.retries_max"], values["node_defaults.checks_timeout_seconds"]) == expected
+    assert (
+        values["node_defaults.retries_max"],
+        values["node_defaults.checks_timeout_seconds"],
+        values["node_defaults.time_limit_seconds"],
+    ) == expected
 
 
 @pytest.mark.parametrize(
@@ -818,6 +854,11 @@ def test_node_defaults_round_trip_and_project(tmp_path: Path, body: str, expecte
         "checks_timeout_seconds = 2147484",
         "checks_timeout_seconds = 2592000",
         "checks_timeout_seconds = 2147483648",
+        "time_limit_seconds = 0",
+        "time_limit_seconds = -5",
+        "time_limit_seconds = 2.5",
+        "time_limit_seconds = true",
+        "time_limit_seconds = 2147483648",
     ],
 )
 def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:
@@ -825,3 +866,158 @@ def test_bad_node_default_halts_runner(tmp_path: Path, assignment: str) -> None:
     (halted,) = projected_holding(host, _TOKEN)
     assert isinstance(halted, HaltedRunner)
     assert any(assignment.split()[0] in error for error in halted.errors)
+
+
+def _workspace_with(tmp_path: Path, line: str) -> Path:
+    runner = '[[runner]]\nname = "r"\nagents = 1\nprojects = [{ project = "p", workspace = "ws" }]\n'
+    return _write(tmp_path, f'host_token = "tok"\n[[workspace]]\nid = "ws"\nroot = "/w"\n{line}\n{runner}')
+
+
+def test_a_workspaces_timeouts_are_read_from_the_file_and_rewritten(tmp_path: Path) -> None:
+    unstated = load_host_config(_workspace_with(tmp_path / "unstated", ""))
+    stated = load_host_config(
+        _workspace_with(tmp_path / "stated", "git_timeout_seconds = 7\nwinter_timeout_seconds = 9")
+    )
+    (default,), (read,) = unstated.workspaces, stated.workspaces
+
+    assert (default.git_timeout_seconds, default.winter_timeout_seconds) == (None, 120.0)
+    assert "_timeout_seconds = " not in workspace_toml(default)
+    assert (read.git_timeout_seconds, read.winter_timeout_seconds) == (7.0, 9.0)
+    (again,) = load_host_config(_write(tmp_path / "again", stated.to_toml())).workspaces
+    assert again == read
+
+
+@pytest.mark.parametrize("key", ["git_timeout_seconds", "winter_timeout_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", '"30"', "true", "inf", "nan", "1e12"])
+def test_a_workspace_timeout_no_child_could_wait_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    root = _workspace_with(tmp_path / "host", f"{key} = {value}")
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(f"{key} must be " in error for error in refused.value.errors)
+
+
+def test_the_liveness_cutoffs_default_and_are_projected_and_rewritten_only_when_stated(tmp_path: Path) -> None:
+    unstated = load_host_config(_write(tmp_path / "unstated", _VALID))
+    stated = load_host_config(
+        _write(tmp_path / "stated", _VALID + "\n[workers]\nhung_after_seconds = 120\nno_progress_after_seconds = 30\n")
+    )
+
+    values = unstated.settings_values()
+    assert (values["workers.hung_after_seconds"], values["workers.no_progress_after_seconds"]) == (3600, 900)
+    assert "[workers]" not in unstated.to_toml()
+    projected = stated.host_view()
+    assert (projected.hung_after_seconds, projected.no_progress_after_seconds) == (120, 30)
+    again = load_host_config(_write(tmp_path / "again", stated.to_toml()))
+    assert (again.workers.hung_after_seconds, again.workers.no_progress_after_seconds) == (120, 30)
+
+
+@pytest.mark.parametrize("key", ["hung_after_seconds", "no_progress_after_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"100"', "99.5", "inf"])
+def test_a_liveness_cutoff_that_is_not_a_positive_integer_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    root = _write(tmp_path / "host", _VALID + f"\n[workers]\n{key} = {value}\n")
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(root)
+
+    assert any(f"workers.{key} must be a positive whole number" in error for error in refused.value.errors)
+
+
+def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_retention_window(tmp_path: Path) -> None:
+    admitted = load_host_config(_write(tmp_path / "under", _VALID + "\n[workers]\nhung_after_seconds = 86399\n"))
+    assert admitted.workers.hung_after_seconds == 86399
+    widened = load_host_config(
+        _write(
+            tmp_path / "widened", _VALID + "\n[workers]\nhung_after_seconds = 86400\n[retention]\nheartbeat_days = 2\n"
+        )
+    )
+    assert (widened.workers.hung_after_seconds, widened.retention.heartbeat_days) == (86400, 2)
+
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(_write(tmp_path / "at", _VALID + "\n[workers]\nhung_after_seconds = 86400\n"))
+
+    assert any(
+        "retention.heartbeat_days" in error and "workers.hung_after_seconds" in error for error in refused.value.errors
+    )
+
+
+def test_the_retention_windows_default_to_their_former_constants_and_round_trip(tmp_path: Path) -> None:
+    defaulted = load_host_config(_write(tmp_path / "default", _VALID))
+    assert defaulted.retention.windows() == (7, 1, 1, 1, 1)
+
+    stated = load_host_config(
+        _write(
+            tmp_path / "stated",
+            _VALID
+            + "\n[retention]\noutbound_days = 3\nheartbeat_days = 2\nexecution_observation_days = 4\n"
+            + "usage_sample_days = 5\ncredential_renewal_days = 6\n",
+        )
+    )
+    projected = stated.host_view()
+    assert (
+        projected.outbound_retention_days,
+        projected.heartbeat_retention_days,
+        projected.execution_observation_retention_days,
+        projected.usage_sample_retention_days,
+        projected.credential_renewal_retention_days,
+    ) == (3, 2, 4, 5, 6)
+    assert stated.settings_values()["retention.usage_sample_days"] == 5
+    assert load_host_config(_write(tmp_path / "again", stated.to_toml())).retention.windows() == (3, 2, 4, 5, 6)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["outbound_days", "heartbeat_days", "execution_observation_days", "usage_sample_days", "credential_renewal_days"],
+)
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"3"', "1.5"])
+def test_a_retention_window_that_is_not_a_positive_integer_is_refused_naming_the_key(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    with pytest.raises(HostConfigError) as refused:
+        load_host_config(_write(tmp_path / "host", _VALID + f"\n[retention]\n{key} = {value}\n"))
+
+    assert any(f"retention.{key} must be a positive whole number of days" in error for error in refused.value.errors)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("", (60, 900, 5)),
+        ("[runner.overload]\nbackoff_base_seconds = 7\nbackoff_cap_seconds = 7\nattempts = 1", (7, 7, 1)),
+    ],
+)
+def test_the_overload_backoff_round_trips_and_projects(
+    tmp_path: Path, body: str, expected: tuple[int, int, int]
+) -> None:
+    host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n' + body)))
+    text = host.to_toml()
+    assert ("[runner.overload]" in text) is bool(body)
+    values = _built(load_host_config(_write(tmp_path / "copy", text)), _TOKEN).config.settings_values()
+    keys = ("overload.backoff_base_seconds", "overload.backoff_cap_seconds", "overload.attempts")
+    assert tuple(values[key] for key in keys) == expected
+
+
+@pytest.mark.parametrize("key", ["backoff_base_seconds", "backoff_cap_seconds", "attempts"])
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"9"', "9.5", "2147483648"])
+def test_an_overload_setting_outside_the_positive_integers_halts_the_runner(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    body = f'id = "rn_ONE"\n[runner.overload]\n{key} = {value}'
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "host", _runner(body))), _TOKEN)
+    assert isinstance(halted, HaltedRunner)
+    assert any(f"overload.{key} must be an integer from 1 to" in error for error in halted.errors)
+
+
+@pytest.mark.parametrize("body", ["backoff_cap_seconds = 59", "backoff_base_seconds = 901"])
+def test_an_overload_cap_below_the_base_halts_the_runner_naming_both_keys(tmp_path: Path, body: str) -> None:
+    text = _runner('id = "rn_ONE"\n[runner.overload]\n' + body)
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "host", text)), _TOKEN)
+    assert isinstance(halted, HaltedRunner)
+    assert any(
+        "overload.backoff_cap_seconds" in error and "overload.backoff_base_seconds" in error for error in halted.errors
+    )

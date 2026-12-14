@@ -1,8 +1,8 @@
 """SQLAlchemy adapter for the host-lane repository seam (package-private).
 
-Host-scoped: ``host_outbound_buffer`` and ``external_usage_samples`` are both facts about this host,
-never a runner's, so its statements carry no runner equality and the adapter writes no runner-scoped row. The host's
-lane drain reads its pending facts here and records the hub's answered mark, which clears every fact at or below
+Host-scoped: ``host_outbound_buffer`` is a fact about this host, never a runner's, so its statements carry no runner
+equality and the adapter writes no runner-scoped row; a sampling attempt's own row is the external-usage store's. The
+host's lane drain reads its pending facts here and records the hub's answered mark, which clears every fact at or below
 it."""
 
 from __future__ import annotations
@@ -12,8 +12,10 @@ from datetime import datetime
 from sqlalchemy import delete, func, select, update
 
 from blizzard.foundation.logging import get_logger
-from blizzard.runner.store.schema import external_usage_samples, host_high_water_seen, host_outbound_buffer
+from blizzard.runner.store.internal.transactions import connection_in
+from blizzard.runner.store.schema import host_high_water_seen, host_outbound_buffer
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.usage.repository import HostBufferedFact, IWriteHostLaneRepository
 
 _log = get_logger("blizzard.runner.store")
@@ -25,29 +27,16 @@ class HostLaneStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def record_host_external_usage_attempt(
-        self,
-        *,
-        slug: str,
-        sampled_at: datetime,
-        payload: str | None,
-        report_kind: str,
-        report_payload: str,
-        miss_reason: str | None = None,
+    def enqueue_host_report(
+        self, *, kind: str, payload: str, created_at: datetime, transaction: RunnerTransaction | None = None
     ) -> int:
-        # The attempt row and its host-lane report land in ONE transaction, as the runner lane's do.
-        with self._store.begin() as conn:
-            conn.execute(
-                external_usage_samples.insert().values(
-                    slug=slug, sampled_at=sampled_at, payload=payload, miss_reason=miss_reason
-                )
-            )
+        with connection_in(self._store, transaction, "enqueue_host_report", write=True) as conn:
             result = conn.execute(
-                host_outbound_buffer.insert().values(kind=report_kind, payload=report_payload, created_at=sampled_at)
+                host_outbound_buffer.insert().values(kind=kind, payload=payload, created_at=created_at)
             )
         key = result.inserted_primary_key
         assert key is not None  # an autoincrement insert always returns its key
-        _log.info("host external subscription usage attempt recorded", slug=slug, sampled=payload is not None)
+        _log.info("host report buffered", kind=kind)
         return int(key[0])
 
     def host_buffered_count(self) -> int:

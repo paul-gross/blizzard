@@ -17,7 +17,7 @@ from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
 from blizzard.hub.domain.kernel.forge_refusals import (
     AuthRefusal,
@@ -137,7 +137,9 @@ def _work_source() -> CheckedUse:
 
 
 def _gate(budgets: ForgeBudgets | None = None) -> SweepingGate:
-    budgets = budgets or ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
+    budgets = budgets or ForgeBudgets(
+        clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE
+    )
     return budgets.sweeping("forge_1", "secret/deploy", "github")
 
 
@@ -462,7 +464,7 @@ def test_a_connection_error_ends_its_use_unreached() -> None:
 
 
 def test_a_spent_budget_turns_the_check_away_before_any_call() -> None:
-    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
+    budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
     budgets.spent(_gate(budgets).key, _NOW.replace(hour=13))
     forge = _Recorder(_forge())
 

@@ -70,6 +70,7 @@ from tests.support.runner_fakes import (
     registered_identity,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import record_served_answer, runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
@@ -697,26 +698,30 @@ def test_live_capacity_reduction_keeps_existing_holds_and_resumes_claiming(
     try:
         old = stepper._context()  # pyright: ignore[reportPrivateUsage]
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"agents": 1}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 1}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         reduced = stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert old.config.agents == 3
         ctx = _ctx(store, hub, _bindings(), agents=reduced.config.agents, runner_id=TEST_RUNNER_ID)
         Fill(ctx).run()
         assert not hub.claims and not hub.peek_queue_requests
         assert [row.chunk_id for row in store.held_bindings()] == ["ch_running"]
-        settings.write(
-            Change("edit", sets={"agents": 2}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 2}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         increased = stepper._context()  # pyright: ignore[reportPrivateUsage]
         Fill(replace(ctx, config=replace(ctx.config, agents=increased.config.agents))).run()
         assert [claim.chunk_id for claim in hub.claims] == ["ch_new"]
@@ -757,13 +762,15 @@ def test_live_budget_edit_gates_claims_at_the_next_snapshot(tmp_path: Path, monk
     try:
         before = stepper._context()  # pyright: ignore[reportPrivateUsage]
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"throttle.budget.usd": 5, "throttle.budget.window_hours": 12}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"throttle.budget.usd": 5, "throttle.budget.window_hours": 12}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         after = stepper._context()  # pyright: ignore[reportPrivateUsage]
         ctx = _ctx(store, hub, _bindings(), agents=1, runner_id=TEST_RUNNER_ID)
         Fill(replace(ctx, config=replace(ctx.config, throttle=after.config.throttle))).run()
@@ -829,13 +836,15 @@ def test_stepper_live_budget_and_queue_policy_survive_hub_outage(
     )
 
     def edit(values: dict[str, object]) -> None:
-        settings.write(
-            Change("edit", sets=values),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets=values),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
 
     calls = 0
 
@@ -952,7 +961,8 @@ def test_two_bindings_resolving_to_one_project_claim_nothing_and_status_names_bo
     hub.queue = [_entry("ch_a", "pr_a")]
 
     ctx = _ctx(store, hub, bindings)
-    store.record_served_projects(
+    record_served_answer(
+        store,
         [
             ServedProject("pr_a", project_id="pr_a", slug="alpha"),
             ServedProject("alpha", project_id="pr_a", slug="alpha"),

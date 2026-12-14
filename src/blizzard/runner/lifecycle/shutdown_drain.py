@@ -1,7 +1,7 @@
 """The graceful-shutdown worker drain — ``ResumeMarking.on_shutdown``'s step.
 
-SIGINTs every marked lease's process group, waits at most :data:`SHUTDOWN_DRAIN_DEADLINE`
-in total (one shared budget, not one per worker), then SIGKILLs any survivor and orphans its
+SIGINTs every marked lease's process group, waits at most its
+``deadline_seconds`` in total (one shared budget, not one per worker), then SIGKILLs any survivor and orphans its
 session, each orphan held to its harness's own bound. Makes no durable write: it only waits for
 the worker's own envelope to reach the stdout file the next startup's usage recording reads back."""
 
@@ -17,8 +17,8 @@ from blizzard.runner.process.owned_process import IOwnedProcessControl, interrup
 
 _log = get_logger("blizzard.runner.loop")
 
-#: The drain's total time budget — one shared deadline across every marked worker.
-SHUTDOWN_DRAIN_DEADLINE = 60.0
+#: How long a graceful shutdown, or a pause, waits for an interrupted worker before killing it.
+DEFAULT_SHUTDOWN_DRAIN_SECONDS = 60.0
 
 #: How often the drain re-polls the still-signalled groups between now and the deadline.
 _POLL_INTERVAL_SECONDS = 0.5
@@ -33,7 +33,8 @@ class ShutdownDrain:
     sleep: Callable[[float], None]
     #: Called with each killed survivor's lease, so a turn that outlives its worker is stopped.
     orphan: Callable[[Lease], None]
-    deadline_seconds: float = SHUTDOWN_DRAIN_DEADLINE
+    #: The drain's total time budget (``shutdown_drain_seconds``) — one shared deadline across every marked worker.
+    deadline_seconds: float
 
     def run(self, leases: Sequence[Lease]) -> None:
         signalled: dict[int, Lease] = {}

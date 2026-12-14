@@ -31,6 +31,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
+from tests.support.spawn_records import record_spawn_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -116,7 +117,8 @@ def _mint(
 def test_index_returns_the_chunks_segments(tmp_path: Path) -> None:
     app, store = _app_with_segments(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -140,7 +142,8 @@ def test_index_returns_the_chunks_segments(tmp_path: Path) -> None:
 def test_index_is_empty_for_a_chunk_this_runner_never_held(tmp_path: Path) -> None:
     app, store = _app_with_segments(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -162,7 +165,8 @@ def test_index_includes_every_segment_under_the_chunk_regardless_of_which_runner
     every segment this store holds; confinement is the physical store, never a filter on ``runner_id``."""
     app, store = _app_with_segments(tmp_path)
     _mint(store, lease="lease_1", node="nd_build", epoch=1, runner_id="r1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -170,7 +174,8 @@ def test_index_includes_every_segment_under_the_chunk_regardless_of_which_runner
         spawned_at=_NOW,
     )
     _mint(store, lease="lease_2", node="nd_verify", epoch=1, runner_id="r2")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -201,7 +206,8 @@ def test_content_returns_turns_for_a_known_segment(tmp_path: Path) -> None:
     )
     app, store = _app_with_segments(tmp_path, repo=repo)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -243,7 +249,8 @@ def test_content_windows_a_same_session_resume_to_each_segments_own_turns(tmp_pa
     )
     app, store = _app_with_segments(tmp_path, repo=repo)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -262,7 +269,8 @@ def test_content_windows_a_same_session_resume_to_each_segments_own_turns(tmp_pa
         payloads=["{}"],
         created_at=_NOW,
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -295,7 +303,8 @@ def test_content_windows_a_same_session_resume_to_each_segments_own_turns(tmp_pa
 def test_content_reports_unavailability_rather_than_404_when_the_session_file_is_gone(tmp_path: Path) -> None:
     app, store = _app_with_segments(tmp_path)  # no fake entry for "sess-a" -> not_found
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -325,7 +334,8 @@ def test_content_404s_for_an_unknown_segment_id(tmp_path: Path) -> None:
 def test_content_is_503_transcript_owner_unavailable_when_the_recorded_owner_is_unavailable(tmp_path: Path) -> None:
     app, store = _app_with_segments(tmp_path, resolver=_UnavailableOwnerResolver())
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -345,7 +355,8 @@ def test_content_is_503_transcript_owner_unavailable_when_the_recorded_owner_is_
 def test_content_404s_when_the_segment_belongs_to_a_different_chunk_in_the_url(tmp_path: Path) -> None:
     app, store = _app_with_segments(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -377,7 +388,8 @@ def test_a_segment_that_stopped_shipping_reads_truncated_in_the_index_and_its_co
     )
     app, store = _app_with_segments(tmp_path, repo=repo)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",

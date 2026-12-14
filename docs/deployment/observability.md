@@ -21,16 +21,24 @@ and the stored command, whether the chunk reaches the node, a hub-advance poll f
 the hub booted. The hub never runs the command. The remedy is moving the chunk onto a graph whose node names an action,
 with `chunk restart --to-graph` ([control-verbs.md](./control-verbs.md#restart)), or stopping it.
 
-`hub-action-overran` (warning): a hub node's action pass ran past `action_pass_seconds`
+`hub-action-overran` (warning): a hub node's action pass ran past its bound, the node's
+[`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds), else `action_pass_seconds`
 ([install.md](./install.md#configuration-and-credentials)). A pass cancelled at its next wait answered `pending` where
 its action can wait, so the node's poll timeout still decides when waiting has gone on too long, and its failure choice
 where it cannot. A pass still running thirty seconds past the bound is cut off: its turn ends `cut-off`, nothing routes
 the chunk, and it keeps its place for its next turn. A node that keeps reaching the bound is one whose forge is slow or
-unreachable; the remedy is that forge, or a larger `action_pass_seconds`.
+unreachable; the remedy is that forge, or a larger bound. `action_pass_seconds` reaches only a node with no
+`action_timeout_seconds` of its own. A node's own is fixed in its minted graph: mint a graph with a larger one and move
+the chunk onto it with `chunk restart --to-graph` ([control-verbs.md](./control-verbs.md#restart)).
 
-A visit cut off at its deadline on each of its last three turns escalates, cause `hub-action-stuck`, at the start of its
-fourth turn, before the hub takes another pass; a turn a hub restart interrupted neither counts nor resets the three.
-The remedy is the forge the action calls, or a larger `action_pass_seconds`, then requeuing.
+A visit cut off at its deadline on as many turns in a row as its stuck threshold escalates, cause `hub-action-stuck`, at
+the start of its next turn, before the hub takes another pass; a turn a hub restart interrupted neither counts nor
+resets the run. The threshold is the node's [`stuck_after`](./graph-node-keys.md#stuck_after), else
+[`node_defaults.stuck_after`](./hub-settings.md#node_defaultsstuck_after). The remedy is the forge the action calls,
+then requeuing. Where the pass bound is too short, raise `action_pass_seconds` before requeuing if the node sets no
+`action_timeout_seconds`. Requeuing keeps the chunk's minted graph, so a node's own bound changes only by minting a
+graph with a larger one and moving the chunk onto it with `chunk restart --to-graph`
+([control-verbs.md](./control-verbs.md#restart)).
 
 `flow-landed` (info): a hub step's turn merged a chunk onto a repository branch. The event's detail names the flow, its
 repository and branch, the revision, and the chunks the landing carried. It is written in the same transaction as the

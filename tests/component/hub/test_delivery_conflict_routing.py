@@ -119,6 +119,22 @@ def test_a_graph_minted_before_the_bounce_cap_default_moves_runs_with_the_moved_
     _cross_the_bounce_cap(hub, chunk_id, nodes, 2)
 
 
+def test_a_graph_minted_before_the_ci_reruns_default_moves_runs_with_the_moved_default(tmp_path: Path) -> None:
+    double = github_double(checks={_COMMIT: RED, "main": RED})
+    hub = build_hub(tmp_path, forges=double.forges, with_settings=True)
+    chunk_id, nodes = mint_and_claim(hub)
+
+    edit = hub.client.patch(
+        "/api/admin/settings", headers={"If-Match": "0"}, json={"set": {"node_defaults.ci_reruns": 0}}
+    )
+    assert edit.status_code == 200, edit.text
+
+    seed_at_deliver_with_an_unlanded_commit(hub, chunk_id, nodes)
+    report_lease(hub, chunk_id, epoch=1, seq=1)
+    assert hub.turn_outcome(chunk_id) == "inherited-failure"
+    assert double.named("rerun_check") == []
+
+
 def _envelope(hub: HubHarness, chunk_id: str) -> dict[str, Any]:
     (bounce,) = hub.client.get(f"/api/chunks/{chunk_id}").json()["bounces"]
     return json.loads(bounce["envelope"])

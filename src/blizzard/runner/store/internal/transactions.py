@@ -15,6 +15,7 @@ from blizzard.runner.store.schema import leases as leases_table
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import (
     IHostLocks,
+    IHostTransactions,
     IRunnerOfflineUnits,
     IRunnerReadUnits,
     IRunnerTransactions,
@@ -196,9 +197,30 @@ def connection_in(
         if not isinstance(transaction, _Transaction):
             raise TransactionMisuse("transaction was not created by the runner store")
         return nullcontext(connection_for(store, transaction))
-    return store.begin(operation) if write else store.connect(operation)
+    return store.begin(operation) if write else store.reading(operation)
+
+
+def read_in(
+    store: RunnerStoreConnections, transaction: RunnerReadTransaction | None, operation: str
+) -> AbstractContextManager[Connection]:
+    """The connection a read runs on: the caller's unit when it passes one, else one fresh read transaction, so every
+    statement of the read sees the store as of one moment."""
+    if transaction is None:
+        return store.read_transaction()
+    return connection_in(store, transaction, operation)
+
+
+def lease_write_in(
+    store: RunnerStoreConnections, transaction: RunnerTransaction | None, lease_id: str, operation: str
+) -> AbstractContextManager[Connection]:
+    """The connection a write to ``lease_id`` runs on: the caller's unit, which must lock that lease, else a fresh
+    write transaction that commits with the operation."""
+    if transaction is None:
+        return store.begin(operation)
+    return nullcontext(connection_for(store, transaction, lease=lease_id))
 
 
 _transactions_conform: type[IRunnerTransactions] = RunnerTransactions
+_host_transactions_conform: type[IHostTransactions] = RunnerTransactions
 _read_units_conform: type[IRunnerReadUnits] = RunnerTransactions
 _offline_units_conform: type[IRunnerOfflineUnits] = RunnerOfflineUnits

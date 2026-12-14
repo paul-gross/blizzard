@@ -187,7 +187,7 @@ class BindingRecoveryStore:
             recorded_at=recorded_at,
         )
         if unit is not None:
-            recovery_unit_conn(self._store, unit, recovery.lease_id).execute(stmt)
+            recovery_unit_conn(self._store, unit).execute(stmt)
         else:
             with self._store.begin() as conn:
                 conn.execute(stmt)

@@ -29,7 +29,7 @@ from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey
 from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_pass import ActionPassDriver, PassRun
+from blizzard.hub.delivery.action_pass import ActionPassDriver, PassBound, PassRun
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.actions.base import IHubAction
 from blizzard.hub.delivery.actions.forge_auth import credential_kind, forge_auth_escalation
@@ -244,6 +244,7 @@ class _Ready:
     forges: Mapping[RepositoryId, RepositoryForge]
     resolution: RepositoryResolution
     commits: list[dict[str, str]]
+    bound: PassBound
 
 
 class ITurnPublisher(IEventLogPublisher, IFlowChangePublisher, Protocol):
@@ -383,14 +384,17 @@ class TurnRunner:
         chunk, node, epoch = at.chunk, at.node, at.epoch
         outcomes = self._flows.turn_outcomes(chunk.chunk_id, node_id=node.node_id, epoch=epoch)
         defaults = self._node_defaults.current()
-        if is_stuck(outcomes, defaults):
-            self._router.escalate(chunk, self._stuck(node, defaults.stuck_after), epoch=epoch, ending=ending)
+        bound = self._passes.bound_of(defaults.action_timeout_of(node.action_timeout_seconds).total_seconds())
+        stuck_after = defaults.stuck_after_of(node.stuck_after)
+        if is_stuck(outcomes, stuck_after):
+            self._router.escalate(chunk, self._stuck(node, stuck_after, bound), epoch=epoch, ending=ending)
             return None
         pending_since = facts.hub_node_pending_since(node_id=node.node_id, epoch=epoch)
         timeout = PollPolicy.of(node, defaults).timeout
         final_pass = pending_since is not None and self._clock.now() - pending_since >= timeout
         action = self._actions.action(node.action) if node.action is not None else None
-        return self.resolve(at, action, submission, ending, cut_off, final_pass, pending_since)
+        ci_reruns = defaults.ci_reruns_of(node.ci_reruns)
+        return self.resolve(at, action, submission, ending, cut_off, bound, ci_reruns, final_pass, pending_since)
 
     def resolve(
         self,
@@ -399,6 +403,8 @@ class TurnRunner:
         submission: Submission,
         ending: _TurnEnding,
         cut_off: TurnCutOff,
+        bound: PassBound,
+        ci_reruns: int,
         final_pass: bool = False,
         pending_since: datetime | None = None,
     ) -> _Ready | None:
@@ -450,6 +456,7 @@ class TurnRunner:
                 action=spec.name,
                 action_args=MappingProxyType(dict(node.action_args)),
                 expects_git_commits=graph.declares_git_commit,
+                ci_reruns=ci_reruns,
             ),
             epoch=epoch,
             artifacts=tuple(artifacts),
@@ -517,7 +524,7 @@ class TurnRunner:
                     self._hold_silent(at, ending, target, exc, final_pass=final_pass, pending_since=pending_since)
                     return None
         commits = [{k: v or "" for k, v in c.items()} for c in git_commits.payload(resolution.qualified, resolution)]
-        return _Ready(at, action, visit, MappingProxyType(forges), resolution, commits)
+        return _Ready(at, action, visit, MappingProxyType(forges), resolution, commits, bound)
 
     def _first_turn_at(self, submission: Submission) -> datetime:
         """When the visit's first turn started; the visit is built inside a turn, so one has."""
@@ -654,11 +661,11 @@ class TurnRunner:
             repos, cause, detail, markers=artifacts, waited=waited, timed_out=pending_since is not None
         )
 
-    def _stuck(self, node: Node, stuck_after: int) -> ActionEscalation:
+    def _stuck(self, node: Node, stuck_after: int, bound: PassBound) -> ActionEscalation:
         return stuck_escalation(
             node,
             stuck_after=stuck_after,
-            deadline_seconds=self._passes.bound.deadline_seconds(),
+            deadline_seconds=bound.deadline_seconds(),
             build_bound=self._build_bound,
         )
 
@@ -690,7 +697,9 @@ class TurnRunner:
         hub_exec = DerivedContext.of(StepKey.attempt(chunk.chunk_id, epoch + 1), SpanRole.HUB_EXEC, turn.turn_id)
         write = partial(self.write_effect, chunk, node, epoch, submission)
         with self._tracer.under(hub_exec), self._tracer.child(ACTION_PASS_SPAN, {ACTION_NAME: ready.action.spec.name}):
-            run = await self._passes.drive(ready.action, ready.visit, ready.forges, write, cut_off=cut_off.set)
+            run = await self._passes.drive(
+                ready.action, ready.visit, ready.forges, write, bound=ready.bound, cut_off=cut_off.set
+            )
             annotate({ACTION_CHOICE: _choice_of(run, ready.action.spec, node) or ""})
         return run
 

@@ -1,7 +1,7 @@
-"""Provider-overload backoff policy and closure — pure domain.
+"""Provider-overload closure — pure domain.
 
-``backoff_delay`` is a pure formula and :meth:`OverloadExit.still_open` closes a fact against a
-lease's own current generation or elicitation launch instant — both pinned by value.
+:meth:`OverloadExit.still_open` closes a fact against a lease's own current generation or
+elicitation launch instant, pinned by value.
 ``backing_off_facts``, the bulk read that applies the predicate, runs against minimal in-memory
 fakes, no I/O."""
 
@@ -27,13 +27,10 @@ from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.leases.elicitation import PendingElicitation
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.overload import (
-    BACKOFF_CAP_SECONDS,
-    BACKOFF_LIMIT,
     OverloadExit,
     backing_off_facts,
-    backoff_delay,
 )
-from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.throttle.overload import (
     classify_judge_overload,
     classify_worker_overload,
@@ -42,27 +39,6 @@ from blizzard.runner.throttle.overload import (
 from tests.support.runner_fakes import FakeHarness, make_store
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-
-
-@pytest.mark.parametrize(
-    ("streak_ordinal", "expected_seconds"),
-    [(1, 60), (2, 120), (3, 240), (4, 480)],
-)
-def test_backoff_delay_doubles_each_consecutive_ordinal(streak_ordinal: int, expected_seconds: int) -> None:
-    assert backoff_delay(streak_ordinal) == timedelta(seconds=expected_seconds)
-
-
-def test_backoff_delay_caps_rather_than_keeps_doubling() -> None:
-    """A streak position past the cap (never actually reached at ``BACKOFF_LIMIT`` — the
-    streak falls through first) still reads as the capped delay, not an ever-growing one."""
-    assert backoff_delay(10) == timedelta(seconds=BACKOFF_CAP_SECONDS)
-
-
-def test_backoff_delay_never_reaches_the_cap_within_the_limit() -> None:
-    """The policy's own promise: every ordinal short of the fall-through stays under
-    the cap, so the cap is dead code short of a future policy change to the limit."""
-    for streak_ordinal in range(1, BACKOFF_LIMIT):
-        assert backoff_delay(streak_ordinal) < timedelta(seconds=BACKOFF_CAP_SECONDS)
 
 
 @dataclass
@@ -234,7 +210,7 @@ def test_re_classifying_a_recorded_worker_exit_keeps_the_standing_backoff(tmp_pa
     still backing off, to the stored resume instant — rather than recounting the streak to
     the limit and falling through."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    resume_after = _NOW + backoff_delay(BACKOFF_LIMIT - 1)
+    resume_after = _NOW + timedelta(seconds=480)
     for ordinal, generation in enumerate((4, 5, 6, 7), start=1):
         store.record_overload(
             lease_id="lease_1",
@@ -254,6 +230,7 @@ def test_re_classifying_a_recorded_worker_exit_keeps_the_standing_backoff(tmp_pa
             clock=FixedClock(_NOW + timedelta(seconds=5)),
             events=None,
             harnesses=HarnessRegistry({}),
+            config=LoopConfig(runner_name="r", runner_id="rn_1"),
         ),
     )
     lease = cast(Lease, SimpleNamespace(lease_id="lease_1", chunk_id="ch_1", epoch=1))

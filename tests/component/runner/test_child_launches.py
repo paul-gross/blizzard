@@ -12,10 +12,9 @@ import pytest
 
 from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
-from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
-from tests.support.child_launch import CHILDREN, tool_env
+from tests.support.child_launch import CHILDREN, tool_env, winter_cli
 from tests.support.host_files import load_runner_config, write_minimal_host
 
 _TOKEN_VARIABLE = hub_token_variable("r-launch")
@@ -37,14 +36,14 @@ def test_largest_runner_check_timeout_fits_the_subprocess_wait(tmp_path: Path) -
     defaults = load_runner_config(tmp_path).node_defaults
     assert defaults.retries_max == 2_147_483_647
     assert defaults.checks_timeout_seconds == 2_147_483
-    runner = SubprocessCheckRunner(children=CHILDREN, env=tool_env())
+    runner = SubprocessCheckRunner(children=CHILDREN, env=tool_env(), tail_chars=4000)
     assert runner.run("exit 0", cwd=str(tmp_path), timeout=defaults.checks_timeout_seconds).passed
 
 
 def test_a_timed_out_check_leaves_no_grandchild_behind(tmp_path: Path) -> None:
     """A check's timeout kills its whole group, so a descendant it forked cannot outlive the red outcome."""
     pidfile = tmp_path / "grandchild.pid"
-    runner = SubprocessCheckRunner(children=CHILDREN, env=tool_env())
+    runner = SubprocessCheckRunner(children=CHILDREN, env=tool_env(), tail_chars=4000)
     outcome = runner.run(f"sh -c 'sleep 900 & echo $! > {pidfile}; wait'", cwd=str(tmp_path), timeout=1)
     assert outcome.passed is False
     assert "timed out" in outcome.output_tail
@@ -75,7 +74,7 @@ def _names(dump: str) -> set[str]:
 
 
 def test_a_winter_cli_launch_carries_no_hub_token(env_dumping_bin: Path, tmp_path: Path) -> None:
-    dump = SubprocessWinterCli(children=CHILDREN, env=tool_env()).capture(tmp_path, ["status"])
+    dump = winter_cli().capture(tmp_path, ["status"])
     assert "PATH" in _names(dump)
     assert _TOKEN_VARIABLE not in _names(dump)
 

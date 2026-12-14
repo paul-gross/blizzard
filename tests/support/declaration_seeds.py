@@ -1,25 +1,34 @@
 """Seed a lease's attachments and git-commit declarations the way production admits them — each inside a real
-lease-locked unit, since both write methods require one."""
+unit that locks the lease, since both write methods require one."""
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import cast
 
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from blizzard.runner.transactions import IRunnerTransactions, LockedRunnerTransaction
 
 
-def _locker(store: object, lock: IWriteLeaseLock | None) -> IWriteLeaseLock:
-    """The lock seam: the explicit one, else the store itself — the test facade is both."""
-    return lock if lock is not None else cast(IWriteLeaseLock, store)
+@contextmanager
+def lease_locked(transactions: IRunnerTransactions, lease_id: str) -> Generator[LockedRunnerTransaction, None, None]:
+    """One unit of work that locks ``lease_id``."""
+    with transactions.begin() as unit:
+        yield unit.lock_set(leases=[lease_id])
+
+
+def _opener(store: object, transactions: IRunnerTransactions | None) -> IRunnerTransactions:
+    """The explicit opener, else the store itself — the test facade is both."""
+    return transactions if transactions is not None else cast(IRunnerTransactions, store)
 
 
 def seed_attachment(
     store: IWriteAttachmentRepository,
     *,
-    lock: IWriteLeaseLock | None = None,
+    transactions: IRunnerTransactions | None = None,
     lease_id: str,
     chunk_id: str,
     node_id: str,
@@ -28,8 +37,8 @@ def seed_attachment(
     content: str,
     attached_at: datetime,
 ) -> None:
-    """Record one attachment on a freshly locked unit for ``lease_id``."""
-    with _locker(store, lock).locked(lease_id) as unit:
+    """Record one attachment on a fresh unit locking ``lease_id``."""
+    with lease_locked(_opener(store, transactions), lease_id) as transaction:
         store.record_attachment(
             lease_id=lease_id,
             chunk_id=chunk_id,
@@ -38,14 +47,14 @@ def seed_attachment(
             name=name,
             content=content,
             attached_at=attached_at,
-            unit=unit,
+            transaction=transaction,
         )
 
 
 def seed_git_commit_declaration(
     store: IWriteGitCommitDeclarationRepository,
     *,
-    lock: IWriteLeaseLock | None = None,
+    transactions: IRunnerTransactions | None = None,
     lease_id: str,
     chunk_id: str,
     node_id: str,
@@ -56,8 +65,8 @@ def seed_git_commit_declaration(
     commit: str,
     declared_at: datetime,
 ) -> None:
-    """Record one git-commit declaration on a freshly locked unit for ``lease_id``."""
-    with _locker(store, lock).locked(lease_id) as unit:
+    """Record one git-commit declaration on a fresh unit locking ``lease_id``."""
+    with lease_locked(_opener(store, transactions), lease_id) as transaction:
         store.record_git_commit_declaration(
             lease_id=lease_id,
             chunk_id=chunk_id,
@@ -68,5 +77,5 @@ def seed_git_commit_declaration(
             branch=branch,
             commit=commit,
             declared_at=declared_at,
-            unit=unit,
+            transaction=transaction,
         )

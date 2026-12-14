@@ -24,7 +24,7 @@ from blizzard.hub.domain.runners.consolidated_subscriptions import (
     tenant_members,
 )
 from blizzard.hub.domain.runners.host import IReadHostRegistry
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
+from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, LiveUsageStaleAfter
 from blizzard.wire.host import (
     ConsolidatedSubscriptionListResponse,
     ConsolidatedSubscriptionView,
@@ -41,12 +41,18 @@ class SubscriptionLoader:
     runners read on one read unit, so membership and samples come from one committed state."""
 
     def __init__(
-        self, units: IHubReadUnits, hosts: IReadHostRegistry, runners: IReadRunnerRegistry, clock: IClock
+        self,
+        units: IHubReadUnits,
+        hosts: IReadHostRegistry,
+        runners: IReadRunnerRegistry,
+        clock: IClock,
+        usage_stale: LiveUsageStaleAfter,
     ) -> None:
         self._units = units
         self._hosts = hosts
         self._runners = runners
         self._clock = clock
+        self._usage_stale = usage_stale
 
     def load(self) -> list[ConsolidatedSubscription]:
         with self._units.read() as transaction:
@@ -55,7 +61,11 @@ class SubscriptionLoader:
             usage = self._hosts.usage_of(host_ids, transaction=transaction)
             under = self._runners.runners_under(host_ids, transaction=transaction)
             runners = self._runners.list_runners(include_retired=False, transaction=transaction)
-        return consolidate(tenant_members(hosts, usage, under, runners, now=self._clock.now()))
+        return consolidate(
+            tenant_members(
+                hosts, usage, under, runners, now=self._clock.now(), stale_after=self._usage_stale.threshold()
+            )
+        )
 
 
 def _iso_or_none(value: datetime | None) -> str | None:

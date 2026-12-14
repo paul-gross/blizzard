@@ -20,6 +20,7 @@ from blizzard.runner.environments.free import FreeEnvironments, IWorkspaceFreeEn
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.environments.worktree import IWorktreeGit
 from blizzard.runner.events.publisher import IRunnerEventPublisher
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.capability_snapshot import (
     HarnessCapability,
     HarnessVersionCache,
@@ -43,7 +44,13 @@ from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.leases.worker_stdout import IWorkerStdoutFiles
 from blizzard.runner.lifecycle.drain import DrainCursor
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
@@ -51,8 +58,16 @@ from blizzard.runner.lifecycle.judgement.check_runner import ICheckRunner
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationFiles
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.process.worker_scratch import IWorkerScratchDirs
@@ -101,6 +116,7 @@ class LoopConfig:
     redirect_uris: tuple[str, ...] = ()
     default_retries_max: int = RunnerNodeDefaults.retries_max
     default_checks_timeout_seconds: int = RunnerNodeDefaults.checks_timeout_seconds
+    default_time_limit_seconds: int | None = RunnerNodeDefaults.time_limit_seconds
     #: The runner's own local-API base URL, handed to a spawned worker as
     #: ``BLIZZARD_RUNNER_URL`` so its heartbeat hook posts back.
     local_api_url: str = "http://127.0.0.1:8431"
@@ -132,6 +148,17 @@ class LoopConfig:
     #: the periodic `Retention` sweep prunes them — unrelated to release, which
     #: leaves them in place.
     worker_stdout_retention_days: int = 14
+    #: The ``[retention]`` windows, in days, the periodic sweep prunes each store lane past.
+    outbound_retention_days: int = DEFAULT_OUTBOUND_RETENTION_DAYS
+    heartbeat_retention_days: int = DEFAULT_HEARTBEAT_RETENTION_DAYS
+    execution_observation_retention_days: int = DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS
+    usage_sample_retention_days: int = DEFAULT_USAGE_SAMPLE_RETENTION_DAYS
+    credential_renewal_retention_days: int = DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
+    #: How long a lease may stay silent before reap counts its worker as hung.
+    hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS
+    #: How long a live worker may go without progress before the one warning.
+    no_progress_after_seconds: int = DEFAULT_NO_PROGRESS_AFTER_SECONDS
     #: The per-chunk spend cap; ``None`` means no cap.
     chunk_cap_usd: float | None = None
     #: The runner-wide spend ceiling; ``None`` means no ceiling.
@@ -142,6 +169,14 @@ class LoopConfig:
     context_warn_tokens: int | None = None
     #: The context sample step's per-lease cadence in seconds; unused while the lane is off.
     context_sample_interval_seconds: int = 60
+    #: How long a judgement elicitation may go, from its first launch, before it is relaunched or given up.
+    judgement_verdict_stale_after_seconds: int = 900
+    #: A provider overload's first wait, the ceiling its doubling stops at, and the streak that falls through.
+    overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
+    overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
+    overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
+    #: How long a fresh spawn waits for its session id before the launch fails.
+    harness_identity_timeout_seconds: float = declared_identity_timeout_seconds()
     #: This runner's runtime directory (``RunnerConfig.root``), absolute; empty means
     #: unresolved, and readers compose nothing from it rather than guessing.
     runner_dir: str = ""
@@ -186,6 +221,8 @@ class ResolvedSubscription:
     name: str
     provider: str
     sample_interval_seconds: int
+    unconfirmed_grace_seconds: int
+    assumed_reset_seconds: int
 
 
 @dataclass(frozen=True)

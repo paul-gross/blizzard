@@ -2,7 +2,7 @@
 
 A small JSON payload HMAC-signed with a caller-supplied secret (``bzh:injected-clock`` for
 the timestamps), so it costs no store schema. A session verifies only under the secret that
-signed it, until its TTL."""
+signed it, until it expires."""
 
 from __future__ import annotations
 
@@ -20,12 +20,22 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 
 _COOKIE_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9!#$%&'*+.^_`|~-]")
-#: Runner sessions are short: hours, not days — renewal is a silent bounce
-#: through the hub, so a short TTL costs nothing but an invisible round trip.
-SESSION_TTL = timedelta(hours=8)
 #: The federation callback route, owned here so the registered URI set and the URL the bounce
 #: presents cannot drift.
 CALLBACK_PATH = "/api/auth/callback"
+
+
+class SessionLength:
+    """How long a sign-in minted now lasts — the host's ``auth.session_seconds`` in force, read on each sign-in."""
+
+    def __init__(self, read: Callable[[], int]) -> None:
+        self._read = read
+
+    def current(self) -> timedelta:
+        return timedelta(seconds=self._read())
+
+    def hold(self, read: Callable[[], int]) -> None:
+        self._read = read
 
 
 @domain_model

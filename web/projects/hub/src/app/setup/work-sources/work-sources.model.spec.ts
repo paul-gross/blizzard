@@ -143,7 +143,7 @@ describe('workSourceFieldViews', () => {
 
   it('draws the forge and credential from the given choices, each hanging on its parent', () => {
     const fields = workSourceFieldViews(forges, credentials);
-    expect(fields.map((f) => f.key)).toEqual(['slug', 'name', 'provider', 'locator', 'forge', 'credential', 'annotate']);
+    expect(fields.map((f) => f.key)).toEqual(['slug', 'name', 'provider', 'locator', 'forge', 'credential', 'annotate', 'heldForSeconds', 'timeoutSeconds']);
     expect(fields.find((f) => f.key === 'forge')).toMatchObject({ options: forges, filterBy: 'provider' });
     expect(fields.find((f) => f.key === 'credential')).toMatchObject({ options: credentials, filterBy: 'forge' });
   });

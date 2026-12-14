@@ -4,7 +4,8 @@ use crate::api::models::{
 };
 use crate::api::ports::Connections as Port;
 use crate::listing::render;
-use fleet_cli_core::{Failure, Input, output, segment};
+use crate::projects::position;
+use fleet_cli_core::{Failure, Input, float, output, quote, segment};
 use serde_json::{Value, json};
 use std::io::{self, Read};
 
@@ -221,11 +222,18 @@ fn metadata(row: &mut Value) -> Result<(), Failure> {
 }
 
 fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
+    let timing = if kind == "forge" {
+        timing(i)?
+    } else {
+        json!({})
+    };
     if kind == "forge" && create {
-        return Ok(
-            json!({"slug":i.arg("slug"),"name":i.arg("name"),"kind":i.arg("kind"),
-            "api_base":i.arg("api-base"),"web_base":i.arg("web-base")}),
-        );
+        let mut body = json!({"slug":i.arg("slug"),"name":i.arg("name"),"kind":i.arg("kind"),
+            "api_base":i.arg("api-base"),"web_base":i.arg("web-base"),
+            "rate_reserve_watching_pct":percent(i, "rate-reserve-watching")?,
+            "rate_reserve_sweeping_pct":percent(i, "rate-reserve-sweeping")?});
+        merge(&mut body, timing);
+        return Ok(body);
     }
     let mut body = json!({});
     let keys: &[&str] = if kind == "forge" {
@@ -239,13 +247,44 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
     }
     if kind == "forge" {
-        if i.has("clear-web-base") {
-            if i.arg("web-base").is_some() {
-                return Err(Failure::usage(
-                    "choose either --web-base or --clear-web-base",
-                ));
+        for flag in ["rate-reserve-watching", "rate-reserve-sweeping"] {
+            if let Some(pct) = percent(i, flag)? {
+                body[format!("{}_pct", flag.replace('-', "_"))] = json!(pct);
             }
-            body["web_base"] = Value::Null;
+        }
+        for (flag, field) in [
+            ("web-base", "web_base"),
+            ("rate-reserve-watching", "rate_reserve_watching_pct"),
+            ("rate-reserve-sweeping", "rate_reserve_sweeping_pct"),
+        ] {
+            if i.has(&format!("clear-{flag}")) {
+                if i.arg(flag).is_some() {
+                    return Err(Failure::usage(format!(
+                        "choose either --{flag} or --clear-{flag}"
+                    )));
+                }
+                body[field] = Value::Null;
+            }
+        }
+        merge(&mut body, timing);
+        for field in i.many("clear") {
+            let key = match field {
+                "attempt-timeout" => "attempt_timeout_seconds",
+                "retry-delays" => "retry_delays_seconds",
+                _ => return Err(Failure::usage(format!("cannot clear {field}"))),
+            };
+            // A repeated --clear has already nulled the key; only a given value contradicts.
+            if body.get(key).is_some_and(|given| !given.is_null()) {
+                return Err(Failure::usage(format!(
+                    "--{field} and --clear {field} contradict each other"
+                )));
+            }
+            body[key] = Value::Null;
+        }
+        if body == json!({}) {
+            return Err(Failure::usage(
+                "nothing to change — give a field to set or --clear",
+            ));
         }
     } else {
         if create {
@@ -273,6 +312,73 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
     }
     Ok(body)
 }
+
+fn percent(i: &Input, flag: &str) -> Result<Option<i64>, Failure> {
+    i.arg(flag)
+        .map(|v| {
+            v.parse::<i64>()
+                .map_err(|_| Failure::usage(format!("--{flag} must be an integer")))
+        })
+        .transpose()
+}
+
+fn merge(body: &mut Value, fields: Value) {
+    if let (Some(body), Value::Object(fields)) = (body.as_object_mut(), fields) {
+        body.extend(fields);
+    }
+}
+
+// The call-timing fields given, by wire key.
+fn timing(i: &Input) -> Result<Value, Failure> {
+    let mut body = json!({});
+    if let Some(raw) = i.arg("attempt-timeout") {
+        body["attempt_timeout_seconds"] = json!(float(raw).expect("checked by the grammar"));
+    }
+    if let Some(raw) = i.arg("retry-delays") {
+        body["retry_delays_seconds"] = json!(retry_delays(raw)?);
+    }
+    Ok(body)
+}
+
+// Retry waits as text: `none` for no retry, else comma-separated seconds.
+fn retry_delays(raw: &str) -> Result<Vec<f64>, Failure> {
+    let text = raw.trim();
+    if text.to_lowercase() == "none" {
+        return Ok(Vec::new());
+    }
+    text.split(',').map(float).collect::<Option<_>>().ok_or_else(|| {
+        Failure::usage(format!(
+            "Invalid value for '--retry-delays': {} is not 'none' or comma-separated seconds such as 1,3",
+            quote(raw)
+        ))
+    })
+}
+
+fn delays(values: &[f64]) -> String {
+    let text = values
+        .iter()
+        .map(|d| position(*d))
+        .collect::<Vec<_>>()
+        .join(",");
+    if text.is_empty() { "none".into() } else { text }
+}
+
+// The forge's call timing, `default (VALUE)` for a field it leaves to the hub.
+fn timing_line(r: &ForgeDetail) -> String {
+    let timeout = match r.attempt_timeout_seconds {
+        Some(n) => position(n),
+        None => format!("default ({})", position(DEFAULT_ATTEMPT_TIMEOUT)),
+    };
+    let retries = match &r.retry_delays_seconds {
+        Some(values) => delays(values),
+        None => format!("default ({})", delays(&DEFAULT_RETRY_DELAYS)),
+    };
+    format!("attempt_timeout_seconds {timeout}  retry_delays_seconds {retries}")
+}
+
+// The hub's call timing for a forge that leaves a field unset.
+const DEFAULT_ATTEMPT_TIMEOUT: f64 = 30.0;
+const DEFAULT_RETRY_DELAYS: [f64; 2] = [1.0, 3.0];
 
 fn state(retired: bool) -> &'static str {
     if retired { "retired" } else { "enabled" }
@@ -319,6 +425,7 @@ fn forge_detail(r: &ForgeDetail) -> String {
             r.web_base.as_deref().unwrap_or("None"),
             r.web_origin
         ),
+        timing_line(r),
         format!("created {} by {}", r.created_at, r.created_by),
         format!("offers {}", if offers.is_empty() { "-" } else { &offers }),
     ];
@@ -447,4 +554,40 @@ fn operation(op: &OperationResultView) -> String {
         op.outcome,
         suffix(op.detail.as_deref())
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{delays, position, retry_delays};
+
+    #[test]
+    fn timing_numbers_match_python_g() {
+        for (n, text) in [
+            (30.0, "30"),
+            (0.5, "0.5"),
+            (12.25, "12.25"),
+            (1e-5, "1e-05"),
+            (0.0001, "0.0001"),
+            (123456.0, "123456"),
+            (100000.0, "100000"),
+            (300000.0, "300000"),
+            (0.0, "0"),
+            (1234567.0, "1.23457e+06"),
+            (2.0 / 3.0, "0.666667"),
+        ] {
+            assert_eq!(position(n), text);
+        }
+        assert_eq!(delays(&[]), "none");
+        assert_eq!(delays(&[1.0, 3.5]), "1,3.5");
+    }
+
+    #[test]
+    fn retry_delays_reads_none_or_seconds() {
+        assert_eq!(retry_delays(" None ").ok(), Some(vec![]));
+        assert_eq!(retry_delays("1, 3").ok(), Some(vec![1.0, 3.0]));
+        for refused in ["1,x", "1,inf", "nan", "1_000", "0x10"] {
+            assert!(retry_delays(refused).is_err(), "{refused}");
+        }
+        assert!(retry_delays("").is_err());
+    }
 }

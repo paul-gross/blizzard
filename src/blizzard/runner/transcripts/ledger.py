@@ -14,6 +14,7 @@ from typing import Literal, Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
     "CHUNK_BUDGET_EXCEEDED",
@@ -274,11 +275,13 @@ class IReadTranscriptLedgerRepository(Protocol):
         """Every segment with no final marker yet, across all leases."""
         ...
 
-    def open_transcript_segments_for_lease(self, lease_id: str) -> list[TranscriptSegmentState]:
+    def open_transcript_segments_for_lease(
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> list[TranscriptSegmentState]:
         """This lease's own open segments — :meth:`open_transcript_segments` narrowed to one
         lease (`bzh:bulk-reconstitution`), rather than reading every open segment in the
         store and filtering to one lease in Python. A lease ordinarily holds at most one,
-        but a re-ship can leave a second beside its source."""
+        but a re-ship can leave a second beside its source. Given a ``transaction``, read on it."""
         ...
 
     def transcript_segments_for_chunk(self, chunk_id: str) -> list[TranscriptSegmentState]:
@@ -380,16 +383,26 @@ class IWriteTranscriptLedgerRepository(IReadTranscriptLedgerRepository, Protocol
         session: SessionReference,
         supersedes: str | None = None,
         spawn_cwd: str | None = None,
+        continues_session: bool = False,
+        model: str | None = None,
+        effort: str | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> str:
-        """Stamp a segment boundary outside a spawn and return its id, cursor unset so the
-        session is read from its start. ``supersedes`` is the re-ship's own pointer at the
-        segment this one replaces on the hub. ``spawn_cwd`` is the worker's working directory, when known."""
+        """Stamp a segment boundary and return its id. ``supersedes`` is the re-ship's own pointer at the segment
+        this one replaces on the hub. ``spawn_cwd`` is the worker's working directory, when known; ``model`` and
+        ``effort`` the lease's resolved stamps.
+
+        Without ``continues_session`` the cursor is unset, so the session is read from its start. A spawn's
+        segment continues its session: the chunk's newest segment of that session lends its cursor, and is
+        finalized with its final row enqueued when still open. Given a ``transaction``, which locks the lease,
+        written on it."""
         ...
 
-    def finalize_transcript_segment(self, segment_id: str, *, finalized_at: datetime) -> bool:
-        """Close one segment out on its own, enqueuing its single final marker in the same
-        transaction — :meth:`~blizzard.runner.leases.record.IWriteLeaseRecordRepository.record_closure`'s
-        per-segment half, for a segment whose lease closed long before it existed. ``False``
+    def finalize_transcript_segment(
+        self, segment_id: str, *, finalized_at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        """Close one segment out, enqueuing its single final marker in the same transaction — on ``transaction``
+        when given, as a lease closure finalizes each of its open segments in the closure's unit. ``False``
         when it was already finalized."""
         ...
 

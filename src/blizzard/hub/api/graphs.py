@@ -81,6 +81,7 @@ def _node_view(node: Node) -> GraphNodeView:
         check_specs=[GraphCheckView(slug=c.slug, timeout=c.timeout) for c in node.shell_checks()],
         checks_cwd=node.checks_cwd,
         checks_timeout=node.checks_timeout,
+        time_limit_seconds=node.time_limit_seconds,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],
         judgement_prompt=node.judgement_prompt,
         choices=[
@@ -91,6 +92,13 @@ def _node_view(node: Node) -> GraphNodeView:
         ],
         action=node.action,
         action_args={name: list(values) for name, values in node.action_args.items()},
+        bounce_cap=node.bounce_cap,
+        poll_interval_seconds=node.poll_interval_seconds,
+        poll_timeout_seconds=node.poll_timeout_seconds,
+        stuck_after=node.stuck_after,
+        park_poll_floor_seconds=node.park_poll_floor_seconds,
+        action_timeout_seconds=node.action_timeout_seconds,
+        ci_reruns=node.ci_reruns,
     )
 
 

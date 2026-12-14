@@ -33,11 +33,14 @@ from blizzard.foundation.runner_token_names import (
 from blizzard.foundation.trace_export.config import TRACING_KEYS
 from blizzard.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
+    DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_BASE_BRANCH,
+    DEFAULT_CHECK_OUTPUT_CHARS,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_ENV_POOL,
     DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_HOST,
+    DEFAULT_HUB_TIMEOUT_SECONDS,
     DEFAULT_HUB_URL,
     DEFAULT_MAX_ENVIRONMENTS,
     DEFAULT_PORT,
@@ -46,8 +49,11 @@ from blizzard.runner.config import (
     DEFAULT_SESSION_SECRET_ENV,
     DEFAULT_TICK_SECONDS,
     DEFAULT_TRANSCRIPTS_SHIP,
+    DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+    DEFAULT_WINTER_TIMEOUT_SECONDS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
 )
+from blizzard.runner.harness.adapter import IDENTITY_TIMEOUT_KEY
 from blizzard.runner.harness.wiring import HARNESS_RUNTIME_FILES, HARNESS_SECTION_KINDS
 from blizzard.runner.host_layout import (
     DATA_DIRNAME,
@@ -63,10 +69,30 @@ from blizzard.runner.host_layout import (
     WORKER_STDOUT_DIRNAME,
 )
 from blizzard.runner.hub.token_file import ENV_FILE_MODE, ENV_FILENAME
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
-from blizzard.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
+from blizzard.runner.throttle.settings import (
+    DEFAULT_ASSUMED_RESET_SECONDS,
+    DEFAULT_BUDGET_WINDOW_HOURS,
+    DEFAULT_PACE_LEAD_PCT,
+    DEFAULT_UNCONFIRMED_GRACE_SECONDS,
+    HoldOrRelease,
+)
 from blizzard.runner.tracing.config import RUNNER_TRACING_KEYS
 
 HOST_REGISTRY_NAME = "host"
@@ -156,12 +182,15 @@ _HOST_KEYS = (
     ConfigKey("session_secret_env", STRING, default=DEFAULT_SESSION_SECRET_ENV, lifetime=Lifetime.BOOT),
     ConfigKey("host_token", STRING, lifetime=Lifetime.BOOT, env=HOST_TOKEN_VARIABLE),
     ConfigKey("tick_seconds", NUMBER, default=DEFAULT_TICK_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey("hub_timeout_seconds", NUMBER, default=DEFAULT_HUB_TIMEOUT_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey("shutdown_drain_seconds", NUMBER, default=DEFAULT_SHUTDOWN_DRAIN_SECONDS, lifetime=Lifetime.PASS),
     ConfigKey("hub_tokens", OPEN_TABLE, deprecated=True, replaced_by=SEALED_HUB_TOKEN_RECORDS, lifetime=Lifetime.BOOT),
     ConfigKey("flags", OPEN_TABLE, lifetime=Lifetime.BOOT),
     ConfigKey("auth", TABLE),
     ConfigKey("auth.superuser", STRING, lifetime=Lifetime.BOOT),
     ConfigKey("auth.hub_role_default", STRING, default=DEFAULT_AUTH_HUB_ROLE, lifetime=Lifetime.BOOT),
     ConfigKey("auth.users", OPEN_TABLE, lifetime=Lifetime.BOOT),
+    ConfigKey("auth.session_seconds", INTEGER, default=DEFAULT_AUTH_SESSION_SECONDS, lifetime=Lifetime.PASS),
     *TRACING_KEYS,
     *RUNNER_TRACING_KEYS,
     ConfigKey("transcripts", TABLE),
@@ -171,6 +200,29 @@ _HOST_KEYS = (
     ConfigKey("worker_stdout", TABLE),
     ConfigKey(
         "worker_stdout.retention_days", INTEGER, default=DEFAULT_WORKER_STDOUT_RETENTION_DAYS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey("retention", TABLE),
+    ConfigKey("retention.outbound_days", INTEGER, default=DEFAULT_OUTBOUND_RETENTION_DAYS, lifetime=Lifetime.PASS),
+    ConfigKey("retention.heartbeat_days", INTEGER, default=DEFAULT_HEARTBEAT_RETENTION_DAYS, lifetime=Lifetime.PASS),
+    ConfigKey(
+        "retention.execution_observation_days",
+        INTEGER,
+        default=DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "retention.usage_sample_days", INTEGER, default=DEFAULT_USAGE_SAMPLE_RETENTION_DAYS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey(
+        "retention.credential_renewal_days",
+        INTEGER,
+        default=DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey("workers", TABLE),
+    ConfigKey("workers.hung_after_seconds", INTEGER, default=DEFAULT_HUNG_AFTER_SECONDS, lifetime=Lifetime.PASS),
+    ConfigKey(
+        "workers.no_progress_after_seconds", INTEGER, default=DEFAULT_NO_PROGRESS_AFTER_SECONDS, lifetime=Lifetime.PASS
     ),
     ConfigKey("worker_scratch", TABLE),
     ConfigKey("worker_scratch.root", STRING, lifetime=Lifetime.BOOT),
@@ -189,6 +241,15 @@ _HOST_KEYS = (
         default=DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS,
         lifetime=Lifetime.PASS,
     ),
+    ConfigKey(
+        "subscription[].unconfirmed_grace_seconds",
+        INTEGER,
+        default=DEFAULT_UNCONFIRMED_GRACE_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "subscription[].assumed_reset_seconds", INTEGER, default=DEFAULT_ASSUMED_RESET_SECONDS, lifetime=Lifetime.PASS
+    ),
     ConfigKey("workspace", ARRAY_OF_TABLES),
     ConfigKey("workspace[].id", STRING, required=True, lifetime=Lifetime.IMMUTABLE),
     ConfigKey("workspace[].root", STRING, default="", lifetime=Lifetime.PASS),
@@ -202,6 +263,13 @@ _HOST_KEYS = (
     ConfigKey("workspace[].prompt", STRING, default="", lifetime=Lifetime.SESSION),
     ConfigKey("workspace[].prompt_file", STRING, default="", lifetime=Lifetime.SESSION),
     ConfigKey("workspace[].prompt_package", STRING, default="", lifetime=Lifetime.SESSION),
+    ConfigKey("workspace[].git_timeout_seconds", NUMBER, lifetime=Lifetime.SESSION),
+    ConfigKey(
+        "workspace[].winter_timeout_seconds",
+        NUMBER,
+        default=DEFAULT_WINTER_TIMEOUT_SECONDS,
+        lifetime=Lifetime.SESSION,
+    ),
     ConfigKey("runner", ARRAY_OF_TABLES),
     ConfigKey("runner[].id", STRING, lifetime=Lifetime.IMMUTABLE),
     ConfigKey("runner[].name", STRING, required=True, lifetime=Lifetime.PASS),
@@ -220,8 +288,11 @@ _HOST_KEYS = (
     ConfigKey("runner[].harness", TABLE),
     ConfigKey("runner[].harness.autonomy", STRING, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].harness.config_dir", STRING, lifetime=Lifetime.SESSION),
+    *_prefixed("runner[]", (IDENTITY_TIMEOUT_KEY,)),
     ConfigKey("runner[].worker", TABLE),
     ConfigKey("runner[].worker.env_passthrough", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
+    ConfigKey("runner[].worker.env", OPEN_TABLE, lifetime=Lifetime.SESSION),
+    ConfigKey("runner[].worker.env_file", STRING, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.path_prepend", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.shell", STRING, default=DEFAULT_WORKER_SHELL, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].node_defaults", TABLE),
@@ -232,6 +303,12 @@ _HOST_KEYS = (
         "runner[].node_defaults.checks_timeout_seconds",
         INTEGER,
         default=RunnerNodeDefaults.checks_timeout_seconds,
+        lifetime=Lifetime.SESSION,
+    ),
+    ConfigKey(
+        "runner[].node_defaults.time_limit_seconds",
+        INTEGER,
+        default=RunnerNodeDefaults.time_limit_seconds,
         lifetime=Lifetime.SESSION,
     ),
     ConfigKey("runner[].queue", TABLE),
@@ -270,6 +347,30 @@ _HOST_KEYS = (
         default=DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
         lifetime=Lifetime.PASS,
     ),
+    ConfigKey("runner[].judgement", TABLE),
+    ConfigKey(
+        "runner[].judgement.verdict_stale_after_seconds",
+        INTEGER,
+        default=DEFAULT_VERDICT_STALE_AFTER_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "runner[].judgement.check_output_chars", INTEGER, default=DEFAULT_CHECK_OUTPUT_CHARS, lifetime=Lifetime.PASS
+    ),
+    ConfigKey("runner[].overload", TABLE),
+    ConfigKey(
+        "runner[].overload.backoff_base_seconds",
+        INTEGER,
+        default=DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "runner[].overload.backoff_cap_seconds",
+        INTEGER,
+        default=DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey("runner[].overload.attempts", INTEGER, default=DEFAULT_OVERLOAD_ATTEMPTS, lifetime=Lifetime.PASS),
     *_prefixed("runner[]", (key for kind in HARNESS_SECTION_KINDS for key in kind.keys)),
     *(
         ConfigKey(name, kind, deprecated=True, replaced_by=home, lifetime=lifetime)

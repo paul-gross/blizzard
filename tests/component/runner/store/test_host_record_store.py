@@ -13,14 +13,20 @@ import sqlalchemy as sa
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists
+from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordWrite
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import host_records_unit
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 _BY = RecordActor(actor="ada", door="api", at=_AT)
+
+
+def _apply(records: HostWorkspaceStore | HostSubscriptionStore, write: RecordWrite, by: RecordActor) -> None:
+    with host_records_unit(records) as transaction:
+        records.apply(write, by, transaction=transaction)
 
 
 def _stores(tmp_path: Path) -> tuple[HostWorkspaceStore, HostSubscriptionStore, HostSettingsStore, sa.Engine]:
@@ -36,23 +42,23 @@ def _stores(tmp_path: Path) -> tuple[HostWorkspaceStore, HostSubscriptionStore, 
 
 def test_a_workspace_lives_through_create_edit_retire_and_enable(tmp_path: Path) -> None:
     workspaces, _, settings, _ = _stores(tmp_path)
-    workspaces.apply(HostRecord.created(RecordKind.WORKSPACE, "ws-a", {"root": "/srv", "provider": "basic"}), _BY)
+    _apply(workspaces, HostRecord.created(RecordKind.WORKSPACE, "ws-a", {"root": "/srv", "provider": "basic"}), _BY)
     created = workspaces.record("ws-a")
     assert created == HostRecord(RecordKind.WORKSPACE, "ws-a", 1, {"root": "/srv", "provider": "basic"})
     assert created is not None
 
     edited = created.edit({"max_environments": 2}, if_match=1)
     assert edited is not None
-    workspaces.apply(edited, _BY)
+    _apply(workspaces, edited, _BY)
     retired = edited.record.retire()
     assert retired is not None
-    workspaces.apply(retired, _BY)
+    _apply(workspaces, retired, _BY)
 
     assert workspaces.records() == ()
     assert workspaces.records(retired=True) == (retired.record,)
     enabled = retired.record.enable()
     assert enabled is not None
-    workspaces.apply(enabled, _BY)
+    _apply(workspaces, enabled, _BY)
     assert workspaces.records() == (enabled.record,)
     assert enabled.record.revision == 4
 
@@ -71,15 +77,15 @@ def test_a_workspace_lives_through_create_edit_retire_and_enable(tmp_path: Path)
 
 def test_a_write_decided_against_a_moved_revision_is_refused_and_writes_nothing(tmp_path: Path) -> None:
     workspaces, _, settings, _ = _stores(tmp_path)
-    workspaces.apply(HostRecord.created(RecordKind.WORKSPACE, "ws-a", {"root": "/srv"}), _BY)
+    _apply(workspaces, HostRecord.created(RecordKind.WORKSPACE, "ws-a", {"root": "/srv"}), _BY)
     held = workspaces.record("ws-a")
     assert held is not None
     first, second = held.edit({"root": "/a"}, if_match=1), held.edit({"root": "/b"}, if_match=1)
     assert first is not None and second is not None
-    workspaces.apply(first, _BY)
+    _apply(workspaces, first, _BY)
 
     with pytest.raises(SettingsRevisionConflict) as raised:
-        workspaces.apply(second, _BY)
+        _apply(workspaces, second, _BY)
 
     assert (raised.value.current, raised.value.presented) == (2, 1)
     assert workspaces.record("ws-a") == first.record
@@ -89,16 +95,16 @@ def test_a_write_decided_against_a_moved_revision_is_refused_and_writes_nothing(
 def test_a_create_of_a_held_key_is_refused(tmp_path: Path) -> None:
     workspaces, _, _, _ = _stores(tmp_path)
     write = HostRecord.created(RecordKind.WORKSPACE, "ws-a", {"root": "/srv"})
-    workspaces.apply(write, _BY)
+    _apply(workspaces, write, _BY)
 
     with pytest.raises(RecordExists):
-        workspaces.apply(write, _BY)
+        _apply(workspaces, write, _BY)
 
 
 def test_a_subscriptions_provider_is_its_own_column_and_reads_back_among_its_settings(tmp_path: Path) -> None:
     _, subscriptions, settings, engine = _stores(tmp_path)
     settings_in = {"provider": "anthropic", "name": "Team", "sample_interval_seconds": 60}
-    subscriptions.apply(HostRecord.created(RecordKind.SUBSCRIPTION, "sub-a", settings_in), _BY)
+    _apply(subscriptions, HostRecord.created(RecordKind.SUBSCRIPTION, "sub-a", settings_in), _BY)
 
     with engine.connect() as conn:
         row = conn.execute(sa.select(schema.host_subscriptions)).one()
@@ -110,7 +116,7 @@ def test_a_subscriptions_provider_is_its_own_column_and_reads_back_among_its_set
 
 def test_the_kinds_are_kept_apart(tmp_path: Path) -> None:
     workspaces, subscriptions, _, _ = _stores(tmp_path)
-    workspaces.apply(HostRecord.created(RecordKind.WORKSPACE, "shared", {"root": "/srv"}), _BY)
+    _apply(workspaces, HostRecord.created(RecordKind.WORKSPACE, "shared", {"root": "/srv"}), _BY)
 
     assert subscriptions.record("shared") is None
     assert subscriptions.records(retired=True) == ()

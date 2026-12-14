@@ -17,15 +17,18 @@ from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.vocabulary import Door, Entry
 from blizzard.runner.hosting.model import HostedRunner, HostedRunnerOp, HostingFact, RunnerAdmission, name_taken
 from blizzard.runner.hosting.ports import (
+    IAdmittedRunners,
     IHostedRunnerNames,
     IHostRunnerHub,
     IHostSealingKey,
     INewRunnerSettings,
-    IRunnerAdmissions,
+    IReadRunnerNames,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hub.client import HostRefused
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.transactions import IHostTransactions, hosting_lock, runner_lock
 
 _CP_ADD_AFTER_MINT = crashpoint(
     "hostrunner.add.after-mint.before-rows",
@@ -106,8 +109,8 @@ class AddedRunner:
 @domain_model
 @dataclass(frozen=True)
 class RetiredRunner:
-    """A runner retired: the chunks the hub released from it, and whether it was retired already, so nothing was
-    written."""
+    """A runner retired: the chunks the hub released from it, and whether it was retired before the hub was asked, so
+    neither the hub nor the store was written."""
 
     runner_id: str
     name: str
@@ -120,7 +123,10 @@ class HostedRunnerService:
     """Adds and retires the host's runners: the hub asked under the host's token, then the store written."""
 
     hosted: IWriteHostedRunnerRepository
-    admissions: IRunnerAdmissions
+    admitted: IAdmittedRunners
+    stored_names: IReadRunnerNames
+    hub_tokens: IWriteAdmittedHubToken
+    transactions: IHostTransactions
     settings: INewRunnerSettings
     names: IHostedRunnerNames
     tokens: IHostSealingKey
@@ -151,17 +157,25 @@ class HostedRunnerService:
         if isinstance(answer, HostRefused):
             raise HostRunnerHubRefused(answer)
         _CP_ADD_AFTER_MINT.reached()
+        runner_id = answer.runner_id
         at = self.clock.now()
-        self.admissions.admission(answer.runner_id).admit(
-            RunnerAdmission(
-                identity=RunnerIdentity(runner_id=answer.runner_id, runner_name=name, registered_at=at),
-                entries=entries,
-                actor=actor,
-                door=door,
-                at=at,
-            ),
-            sealer.seal_first(answer.runner_id, answer.token),
+        admission = RunnerAdmission(
+            identity=RunnerIdentity(runner_id=runner_id, runner_name=name, registered_at=at),
+            entries=entries,
+            actor=actor,
+            door=door,
+            at=at,
         )
+        token = sealer.seal_first(runner_id, answer.token)
+        admitted = self.admitted.of(runner_id)
+        with self.transactions.begin() as transaction:
+            locked = transaction.lock_set(keys=[hosting_lock(), runner_lock(runner_id)])
+            # Read under hosting_lock(), so no concurrent write moves the runners a first hosting takes up.
+            named = self.stored_names.named_runners(transaction=locked)
+            admitted.identity.record_runner_identity(admission.identity, transaction=locked)
+            admitted.settings.create_admitted(admission, transaction=locked)
+            self.hosted.host([runner_id], admission.hosting(), alongside=named, transaction=locked)
+            self.hub_tokens.seal_if_absent(runner_id, token, at=at, transaction=locked)
         _CP_ADD_AFTER_ROWS.reached()
         _log.info("runner added", runner_id=answer.runner_id, door=door, actor=actor)
         return AddedRunner(runner_id=answer.runner_id, name=name)
@@ -173,10 +187,10 @@ class HostedRunnerService:
         return HostedRunner(runner_id, self.hosted.facts(runner_id))
 
     def retire(self, runner: HostedRunner, *, force: bool, actor: str, door: Door) -> RetiredRunner:
-        """Ask the hub to retire ``runner``, then record its ``retired`` fact; the host tick drains it. A retired
-        runner's retire writes nothing and asks nothing of the hub. Raises :class:`HostRunnerHubRefused` on the hub's
-        refusal of the host, and the hub client's own errors — its refusal while the runner holds chunks among
-        them."""
+        """Ask the hub to retire ``runner``, then record its ``retired`` fact under the hosting lock unless the store
+        holds one by then; the host tick drains it. A retired runner's retire writes nothing and asks nothing of the
+        hub. Raises :class:`HostRunnerHubRefused` on the hub's refusal of the host, and the hub client's own errors —
+        its refusal while the runner holds chunks among them."""
         runner_id = runner.runner_id
         name = self.names.names_of((runner_id,))[runner_id]
         if runner.retired():
@@ -185,9 +199,12 @@ class HostedRunnerService:
         if isinstance(answer, HostRefused):
             raise HostRunnerHubRefused(answer)
         _CP_RETIRE_AFTER_HUB.reached()
-        self.hosted.append_fact(
-            runner_id, HostedRunnerOp.RETIRED, HostingFact(actor=actor, door=door, at=self.clock.now())
-        )
+        hosting = HostingFact(actor=actor, door=door, at=self.clock.now())
+        with self.transactions.begin() as transaction:
+            locked = transaction.lock_set(keys=[hosting_lock()])
+            # A hub-noticed retirement or another retire may have recorded the fact while the hub was asked.
+            if runner_id not in self.hosted.retired(transaction=locked):
+                self.hosted.append_fact(runner_id, HostedRunnerOp.RETIRED, hosting, transaction=locked)
         _CP_RETIRE_AFTER_FACT.reached()
         _log.info("runner retired", runner_id=runner_id, door=door, actor=actor, force=force)
         return RetiredRunner(runner_id=runner_id, name=name, released_chunk_ids=answer.released_chunk_ids)
