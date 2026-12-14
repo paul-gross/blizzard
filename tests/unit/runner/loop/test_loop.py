@@ -245,18 +245,19 @@ def test_fill_claims_acquires_binds_and_spawns(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
-    ("node_values", "settings", "expected"),
+    ("node_values", "node_nudges", "settings", "expected"),
     [
-        ((None, None, None), None, (2, 600, None)),
-        ((None, None, None), (5, 45, 90), (5, 45, 90)),
-        ((0, 12, 30), (5, 45, 90), (0, 12, 30)),
+        ((None, None, None), None, None, (2, 600, None, 1)),
+        ((None, None, None), None, (5, 45, 90, 3), (5, 45, 90, 3)),
+        ((0, 12, 30), 0, (5, 45, 90, 3), (0, 12, 30, 0)),
     ],
 )
 def test_fill_freezes_node_values_then_runner_settings_then_builtins(
     tmp_path: Path,
     node_values: tuple[int | None, int | None, int | None],
-    settings: tuple[int, int, int] | None,
-    expected: tuple[int, int, int | None],
+    node_nudges: int | None,
+    settings: tuple[int, int, int, int] | None,
+    expected: tuple[int, int, int | None, int],
 ) -> None:
     node_retries, node_timeout, node_limit = node_values
     store = _store(tmp_path)
@@ -270,6 +271,7 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
         checks=["lint"],
         checks_timeout=node_timeout,
         time_limit_seconds=node_limit,
+        nudges=node_nudges,
     )
     hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
     hub.claim_outcome = claimed_outcome("ch_1", env)
@@ -280,6 +282,7 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
             default_retries_max=settings[0],
             default_checks_timeout_seconds=settings[1],
             default_time_limit_seconds=settings[2],
+            default_nudges=settings[3],
         )
     ctx = make_context(
         store,
@@ -294,7 +297,7 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
 
     lease = store.active_lease_for_chunk("ch_1")
     assert lease is not None
-    assert (lease.retries_max, lease.checks_timeout_seconds, lease.time_limit_seconds) == expected
+    assert (lease.retries_max, lease.checks_timeout_seconds, lease.time_limit_seconds, lease.nudges) == expected
 
 
 def test_existing_session_spawn_dispatches_to_exact_owner_and_preserves_it(tmp_path: Path):

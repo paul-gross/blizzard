@@ -934,6 +934,7 @@ class Spawner:
                         time_limit_seconds=node.time_limit_seconds
                         if node.time_limit_seconds is not None
                         else self.ctx.config.default_time_limit_seconds,
+                        nudges=node.nudges if node.nudges is not None else self.ctx.config.default_nudges,
                         session_name=None if node.mode == "shell" else node.session_name,
                         resolved_model=model,
                         resolved_effort=effort,

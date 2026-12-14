@@ -153,7 +153,7 @@ def test_disabled_owner_defers_wake_without_consuming_it_until_recovered(tmp_pat
     Advance(ctx).run()
     assert store.active_lease("lease_a") is not None
     assert not store.open_escalations()
-    assert not store.nudge_fired("lease_a", 1)
+    assert store.nudged_generations("lease_a", 1) == []
     assert harness.resumed == [] and harness.judged == []
     if wake == "answer":
         assert store.open_park("lease_a") is not None
@@ -166,7 +166,7 @@ def test_disabled_owner_defers_wake_without_consuming_it_until_recovered(tmp_pat
     assert len(harness.resumed) == 1
     assert store.lease_generation("lease_a") == 2
     if wake == "nudge":
-        assert store.nudge_fired("lease_a", 1)
+        assert store.nudged_generations("lease_a", 1) == [1]
     elif wake == "answer":
         assert store.open_park("lease_a") is None
     else:

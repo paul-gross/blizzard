@@ -314,6 +314,7 @@ lease_context = Table(
     Column("retries_max", Integer, nullable=False),
     Column("checks_timeout_seconds", Integer, nullable=True),  # NULL for leases without a frozen bound
     Column("time_limit_seconds", Integer, nullable=True),  # NULL for leases with no wall-clock limit
+    Column("nudges", Integer, nullable=True),  # NULL for leases without a frozen nudge budget
     # The model/effort the session ACTUALLY ran under, never a freshly resolved
     # preference. NULL means *unknown*, never a value.
     Column("session_name", String, nullable=True),
@@ -807,7 +808,7 @@ attachments = Table(
 Index("ix_attachments_lease_id_name_id", attachments.c.lease_id, attachments.c.name, attachments.c.id)
 
 # --- Nudge-fired facts -------------------------------------------
-# Written BEFORE the resume it guards, so "at most one nudge" survives a crash.
+# Written BEFORE the resume it guards, so "at most one nudge per exited generation" survives a crash.
 
 nudge_facts = Table(
     "nudge_facts",
@@ -816,6 +817,7 @@ nudge_facts = Table(
     Column("lease_id", String, nullable=False),
     Column("epoch", Integer, nullable=False),
     Column("nudged_at", UtcDateTime, nullable=False),
+    Column("exit_generation", Integer, nullable=True),  # NULL for facts recorded before generations were kept
     Column("runner_id", String, nullable=False),
     info={"scope": "runner"},
 )

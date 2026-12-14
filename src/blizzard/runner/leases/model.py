@@ -42,6 +42,7 @@ class NewLease:
     resolved_compaction_window: str | None = None
     checks_timeout_seconds: int | None = None
     time_limit_seconds: int | None = None
+    nudges: int | None = None
     # What the envelope named at mint. `None` means *unknown*, never a value.
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
@@ -148,6 +149,7 @@ class Lease:
     resolved_compaction_window: str | None = None
     checks_timeout_seconds: int | None = None
     time_limit_seconds: int | None = None
+    nudges: int | None = None
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
     pid: int | None = None

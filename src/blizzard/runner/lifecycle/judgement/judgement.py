@@ -39,6 +39,7 @@ from blizzard.runner.lifecycle.judgement.exit_route import (
     ExitNotJudgeable,
     ExitRoute,
     JudgeableExit,
+    nudges_left,
     route_exit,
 )
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
@@ -83,8 +84,8 @@ _CP_ELICIT_AFTER_RECORD = crashpoint(
 )
 _CP_ELICIT_AFTER_LAUNCH = crashpoint("advance.after-elicit-launch", "elicitation launched; pid recorded")
 
-# Resume-once: the durable `(lease, epoch)` fact is recorded BEFORE the
-# resume it guards, so "at most one resume" holds across a crash at either point.
+# One nudge per exited generation: the durable `(lease, epoch, exit_generation)` fact is recorded
+# BEFORE the resume it guards, so the exit cannot spend twice across a crash at either point.
 _CP_NUDGE_AFTER_FIRED_FACT = crashpoint(
     "nudge.after-fired-fact.before-resume",
     "resume-fired fact durable; the resume that wakes the session has not run yet",
@@ -219,17 +220,26 @@ class Judgement:
             # still fetches the full `attachments_for_lease` where content is genuinely needed.
             attached_names = self.ctx.stores.attachments.attachment_names_for_lease(lease.lease_id)
             missing = produces.missing(artifacts, attached_names)
-            # The nudge fact is loaded only when there is something to nudge about.
-            spent = bool(missing) and self.ctx.stores.checks.nudge_fired(lease.lease_id, lease.epoch)
-            route = route_exit(entry, gated=gated, produces_unmet=bool(missing), nudge_spent=spent)
+            # The nudge facts are loaded only when there is something to nudge about.
+            left, exited = 0, 0
+            if missing:
+                exited = (
+                    self.generation
+                    if self.generation is not None
+                    else self.ctx.stores.liveness.lease_generation(lease.lease_id)
+                )
+                nudged = self.ctx.stores.checks.nudged_generations(lease.lease_id, lease.epoch)
+                left = nudges_left(lease.nudges, exited, nudged)
+            route = route_exit(entry, gated=gated, produces_unmet=bool(missing), nudges_left=left)
             if route is ExitRoute.NUDGE:
-                self._nudge(produces, missing)
+                self._nudge(produces, missing, exited)
                 return
         self._launch()
 
-    def _nudge(self, produces: ProducesReconciler, missing: list[ProducesSpec]) -> None:
-        """Resume-once: an exit with `produces:` unmet is resumed, not judged — no verdict
-        elicited, no attempt failed, and no `checks:` run."""
+    def _nudge(self, produces: ProducesReconciler, missing: list[ProducesSpec], exited_generation: int) -> None:
+        """An exit with `produces:` unmet and budget left is resumed, not judged — no verdict
+        elicited, no attempt failed, and no `checks:` run. The fact spends ``exited_generation``'s
+        one nudge before the resume records the next spawn."""
         lease = self.lease
         dormant = DormantSession(self.ctx, lease)
         if dormant.awaiting_recovery():
@@ -242,9 +252,11 @@ class Judgement:
             lease_id=lease.lease_id,
             epoch=lease.epoch,
         )
-        self.ctx.stores.checks.record_nudge_fired(lease_id=lease.lease_id, epoch=lease.epoch, at=self.ctx.clock.now())
-        # The nudge's own boundary, riding `record_nudge_fired`'s own
-        # pre-resume transaction — no new window, so no new crash point brackets it.
+        self.ctx.stores.checks.record_nudge_fired(
+            lease_id=lease.lease_id, epoch=lease.epoch, exit_generation=exited_generation, at=self.ctx.clock.now()
+        )
+        # The nudge's own boundary, its own transaction right after the fact's: a crash between
+        # the two leaves the fact durable with no boundary, read as unmeasured usage.
         start_position, start_unreadable = self.ctx.resolve_boundary_start(
             self.session, self.bindings[0].workdir, self.bindings[0].workspace_id, lease_id=lease.lease_id
         )

@@ -511,7 +511,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         lease_id=w.lease_2, epoch=2, at=_at(31)
     ),
     (IWriteCheckRepository, "record_nudge_fired"): lambda w: w.stores.checks.record_nudge_fired(
-        lease_id=w.lease_2, epoch=2, at=_at(32)
+        lease_id=w.lease_2, epoch=2, exit_generation=1, at=_at(32)
     ),
     (IWriteGitCommitDeclarationRepository, "record_git_commit_declaration"): lambda w: seed_git_commit_declaration(
         w.stores.git_commit_declarations,

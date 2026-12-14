@@ -114,7 +114,7 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     "record_session_end": Silent(_INTERNAL_BOOKKEEPING + " (crash-recovery's declared-done fact)"),
     "record_lease_token": Silent(_INTERNAL_BOOKKEEPING + " (capability-token hash)"),
     "record_session_preamble": Silent(_INTERNAL_BOOKKEEPING + " (prompt-fingerprint cache)"),
-    "record_nudge_fired": Silent(_INTERNAL_BOOKKEEPING + " (judgement's once-per-attempt nudge guard)"),
+    "record_nudge_fired": Silent(_INTERNAL_BOOKKEEPING + " (judgement's per-exit nudge guard)"),
     "record_check_results": Silent(_INTERNAL_BOOKKEEPING + " (judgement's checks-at-exit rows)"),
     "record_checks_ran": Silent(_INTERNAL_BOOKKEEPING + " (judgement's checks-ran marker)"),
     "record_elicitation_launch": Silent(_INTERNAL_BOOKKEEPING + " (the detached elicitation's in-flight record)"),

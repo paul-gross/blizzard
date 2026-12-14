@@ -54,10 +54,11 @@ class ExecutedCheck:
 class IReadCheckRepository(Protocol):
     """Read-only check/nudge queries."""
 
-    def nudge_fired(self, lease_id: str, epoch: int) -> bool:
-        """``True`` iff this attempt's `produces`-unmet nudge is already spent. Written by
+    def nudged_generations(self, lease_id: str, epoch: int) -> list[int | None]:
+        """The exited generation each of this attempt's `produces`-unmet nudges spent, one entry per
+        fact — ``None`` for a fact recorded before generations were kept. Written by
         :meth:`~IWriteCheckRepository.record_nudge_fired` *before* the nudge resume runs, so a
-        crash between the two still reads ``True``."""
+        crash between the two still reads the spent generation."""
         ...
 
     def checks_ran(self, lease_id: str, epoch: int) -> bool:
@@ -76,12 +77,12 @@ class IReadCheckRepository(Protocol):
 class IWriteCheckRepository(IReadCheckRepository, Protocol):
     """Read-write check/nudge store — held only by the domain."""
 
-    def record_nudge_fired(self, *, lease_id: str, epoch: int, at: datetime) -> None:
-        """Durably spend this attempt's one `produces`-unmet nudge.
-        Idempotent by its own check-then-insert, not a DB constraint
-        (``bzh:sql-portable``), mirroring :meth:`record_usage`. Called *before* the
-        resume that delivers the nudge — the ordering rationale lives at the call site
-        in ``src/blizzard/runner/loop/steps.py``."""
+    def record_nudge_fired(self, *, lease_id: str, epoch: int, exit_generation: int, at: datetime) -> None:
+        """Durably spend one of this attempt's `produces`-unmet nudges on the exit of
+        ``exit_generation``. Idempotent per ``(lease_id, epoch, exit_generation)`` by its own
+        check-then-insert, not a DB constraint (``bzh:sql-portable``), mirroring :meth:`record_usage`.
+        Called *before* the resume that delivers the nudge — the ordering rationale lives at the
+        call site in ``src/blizzard/runner/lifecycle/judgement/judgement.py``."""
         ...
 
     def record_check_results(

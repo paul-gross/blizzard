@@ -67,7 +67,7 @@ class _RecordingResumeHarness(FakeHarness):
         compaction_window: str | None = None,
         session_settings: SessionSettings | None = None,
     ) -> ResumeHandle:
-        self.fired_at_resume.append(self._store.nudge_fired(self._lease_id, self._epoch))
+        self.fired_at_resume.append(bool(self._store.nudged_generations(self._lease_id, self._epoch)))
         return super().resume_with_message(
             session_cwd,
             session_id,

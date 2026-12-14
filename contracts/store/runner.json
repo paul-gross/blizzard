@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1000_lease_time_limit",
+  "head_revision": "20261214_1100_produces_nudges",
   "store": "runner",
   "tables": {
     "asks": {
@@ -2186,6 +2186,12 @@
           "server_default": false,
           "type": "String"
         },
+        "nudges": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "recorded_at": {
           "deprecated": null,
           "nullable": false,
@@ -2514,6 +2520,12 @@
         "epoch": {
           "deprecated": null,
           "nullable": false,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "exit_generation": {
+          "deprecated": null,
+          "nullable": true,
           "server_default": false,
           "type": "Integer"
         },
