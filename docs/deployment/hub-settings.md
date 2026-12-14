@@ -128,6 +128,46 @@ running a short grace later is cut off. A node's own
 [`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds) wins. A larger value lets a slow action finish;
 a smaller one cancels it sooner.
 
+## `route_token_mode`
+
+Default: `"warn"` (mode). `warn` logs a failed claim token or runner identity check and lets the submission proceed.
+`enforce` rejects it. When a throttled runner releases a claim, the hub always enforces the check.
+
+## `produces_mode`
+
+Default: `"warn"` (mode). `warn` logs missing explicit artifacts for a node’s `produces:` list and allows the assessment
+fallback. `enforce` rejects the completion if the submitted artifacts do not cover every required output. Any Git commit
+artifact covers a `git_commit` output, regardless of name.
+
+## `annotation_interval_seconds`
+
+Default: 120 seconds between forge status sweeps. Shorten the interval for fresher annotations or lengthen it to reduce
+forge requests. At least one work source must enable `annotate`.
+
+## `close_forge_writes_enabled`
+
+Default: `true` (boolean). Set it to `false` to skip closing delivered items on external forges and posting their close
+comments. Turning it back on does not retry skipped closures.
+
+## `runner_offline_after_seconds`
+
+Default: 300 seconds since last contact. Raise it to tolerate longer gaps before the hub marks a runner or host offline.
+Lower it to report lost contact sooner.
+
+## `auth.login_throttle.enabled`
+
+Default: `true` (boolean). The hub limits login requests by client IP address. Set it to `false` to disable that limit.
+
+## `auth.login_throttle.capacity`
+
+Default: 10 requests per IP address. Raise it to allow a larger burst of login requests. Lower it to start throttling
+sooner.
+
+## `auth.login_throttle.refill_seconds`
+
+Default: 6 seconds to replenish one request per IP address. Shorten the interval to allow more login requests over time
+or lengthen it to slow the sustained rate.
+
 ## Background sweeps
 
 Set each interval to a positive whole number of seconds. A timed sweep recalculates its remaining wait when the interval
@@ -158,11 +198,85 @@ finish deletion sooner but increase store load.
 Default: 60 seconds. How often the hub checks which scheduled errands are due. Longer intervals reduce store reads but
 can delay the start of a run.
 
+## `transcripts.chunk_budget_max_bytes`
+
+Default: 67108864 bytes per chunk (64 MiB). Raise it to store more transcript data across the chunk’s sessions. Lower it
+to reject new records sooner as the chunk fills its budget.
+
 ## `transcripts.record_max_bytes`
 
 Default: 10485760 bytes (10 MiB). Raising it accepts larger transcript records; lowering it rejects more oversized
 records. The hub cap must be at least the [runner cap](./runner-settings.md#transcriptsrecord_max_bytes), so it accepts
 every record the runner sends.
+
+## `transcripts.runner_daily_rate_max_bytes`
+
+Default: 2147483648 bytes per runner per rolling 24 hours (2 GiB). Raise it to accept more transcript data from a busy
+runner. Lower it to reject records sooner across that runner’s chunks.
+
+## `tracing.sweep_seconds`
+
+Default: 60 seconds between trace export sweeps. Shorten the interval to check for eligible steps more often or lengthen
+it to reduce polling.
+
+## `tracing.settle_seconds`
+
+Default: 300 seconds after a step closes. Raise it to give late data more time to arrive. Lower it to export traces
+sooner.
+
+## `tracing.batch_limit`
+
+Default: 200 trace items per batch. Closed steps and chunk-level items share this limit. Raise it to process more items
+at once or lower it to reduce the work in each batch.
+
+## `tracing.max_lag_seconds`
+
+Default: 86400 seconds (one day). When export falls behind, the hub skips older steps to catch up. Raise the limit to
+retain more backlog or lower it to resume nearer the present.
+
+## `tracing.replay_max_window`
+
+Default: 604800 seconds (seven days) per replay. Raise it to allow wider time ranges. Lower it to require smaller replay
+requests.
+
+## `egress.datasets`
+
+Default: `["steps", "invocations", "events"]` (list of dataset names). Include a dataset to export it or remove it to
+stop exporting it. Keep at least one dataset in the list.
+
+## `egress.extractor_versions`
+
+Default: `"current"` (mode). `current` exports event derivations from the current extractor version only. Choose `all`
+to include derivations from older versions too.
+
+## `egress.sweep_seconds`
+
+Default: 60 seconds between data export sweeps. Shorten the interval to pick up eligible data sooner or lengthen it to
+poll less often.
+
+## `egress.settle_seconds`
+
+Default: 300 seconds. Raise the delay to leave more time for late data before export. Lower it to include more recent
+data in each sweep.
+
+## `egress.batch_limit`
+
+Default: 5000 source records per batch. Raise it to read more records at once or lower it to reduce the work per read. A
+source record can produce multiple output rows.
+
+## `egress.max_rows_per_file`
+
+Default: 100000 rows per file. Raise it to allow larger files or lower it to split each partition into smaller files.
+
+## `egress.min_free_bytes`
+
+Default: 1073741824 bytes (1 GiB) of free disk space. Raise the threshold to stop exports sooner as the disk fills.
+Lower it to allow writes with less space remaining.
+
+## `egress.backfill_max_window`
+
+Default: 604800 seconds (seven days) per backfill. Raise it to allow wider backfills or lower it to require shorter
+windows.
 
 ## `delivery_tick_seconds`
 

@@ -16,11 +16,9 @@ node's `action_timeout_seconds` falls back to the hub setting `action_pass_secon
 
 ## Every tuning knob
 
-Registry rows cover live `pass` and `session` declarations, including settings whose detailed account is pending.
-`UNDOCUMENTED` means that account has not yet been written, not that the setting is unavailable. `required` means the
-declaration requires a value and has no default; `null` means an optional declaration is unset by default. Some
-consumers resolve an unset value to an effective default. Declarers identify the registry or model, including where
-names overlap.
+Registry rows cover live `pass` and `session` declarations. `required` means the declaration requires a value and has no
+default; `null` means an optional declaration is unset by default. Some consumers resolve an unset value to an effective
+default. Declarers identify the registry or model, including where names overlap.
 
 | Knob                                                 | Where it lives     | Default                            | Level        | Account                                                                       |
 | ---------------------------------------------------- | ------------------ | ---------------------------------- | ------------ | ----------------------------------------------------------------------------- |
@@ -29,40 +27,40 @@ names overlap.
 | `sweeps.close_drain.interval_seconds`                | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#sweepsclose_draininterval_seconds)                |
 | `sweeps.tenant_teardown.interval_seconds`            | `HUB_REGISTRY`     | `30`                               | hub          | [Account](./hub-settings.md#sweepstenant_teardowninterval_seconds)            |
 | `sweeps.cadence.interval_seconds`                    | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#sweepscadenceinterval_seconds)                    |
-| `annotation_interval_seconds`                        | `HUB_REGISTRY`     | `120`                              | hub          | UNDOCUMENTED                                                                  |
-| `auth.login_throttle.capacity`                       | `HUB_REGISTRY`     | `10`                               | hub          | UNDOCUMENTED                                                                  |
-| `auth.login_throttle.enabled`                        | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                                  |
-| `auth.login_throttle.refill_seconds`                 | `HUB_REGISTRY`     | `6`                                | hub          | UNDOCUMENTED                                                                  |
+| `annotation_interval_seconds`                        | `HUB_REGISTRY`     | `120`                              | hub          | [Account](./hub-settings.md#annotation_interval_seconds)                      |
+| `auth.login_throttle.capacity`                       | `HUB_REGISTRY`     | `10`                               | hub          | [Account](./hub-settings.md#authlogin_throttlecapacity)                       |
+| `auth.login_throttle.enabled`                        | `HUB_REGISTRY`     | `true`                             | hub          | [Account](./hub-settings.md#authlogin_throttleenabled)                        |
+| `auth.login_throttle.refill_seconds`                 | `HUB_REGISTRY`     | `6`                                | hub          | [Account](./hub-settings.md#authlogin_throttlerefill_seconds)                 |
 | `auth.session_idle_seconds`                          | `HUB_REGISTRY`     | `86400`                            | hub          | [Account](./hub-settings.md#authsession_idle_seconds)                         |
 | `auth.session_max_age_seconds`                       | `HUB_REGISTRY`     | `2592000`                          | hub          | [Account](./hub-settings.md#authsession_max_age_seconds)                      |
-| `close_forge_writes_enabled`                         | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                                  |
+| `close_forge_writes_enabled`                         | `HUB_REGISTRY`     | `true`                             | hub          | [Account](./hub-settings.md#close_forge_writes_enabled)                       |
 | `delivery_tick_seconds`                              | `HUB_REGISTRY`     | `2.0`                              | hub          | [Account](./hub-settings.md#delivery_tick_seconds)                            |
-| `egress.backfill_max_window`                         | `HUB_REGISTRY`     | `604800`                           | hub          | UNDOCUMENTED                                                                  |
-| `egress.batch_limit`                                 | `HUB_REGISTRY`     | `5000`                             | hub          | UNDOCUMENTED                                                                  |
-| `egress.datasets`                                    | `HUB_REGISTRY`     | `["steps","invocations","events"]` | hub          | UNDOCUMENTED                                                                  |
-| `egress.extractor_versions`                          | `HUB_REGISTRY`     | `"current"`                        | hub          | UNDOCUMENTED                                                                  |
-| `egress.max_rows_per_file`                           | `HUB_REGISTRY`     | `100000`                           | hub          | UNDOCUMENTED                                                                  |
-| `egress.min_free_bytes`                              | `HUB_REGISTRY`     | `1073741824`                       | hub          | UNDOCUMENTED                                                                  |
-| `egress.settle_seconds`                              | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
-| `egress.sweep_seconds`                               | `HUB_REGISTRY`     | `60`                               | hub          | UNDOCUMENTED                                                                  |
+| `egress.backfill_max_window`                         | `HUB_REGISTRY`     | `604800`                           | hub          | [Account](./hub-settings.md#egressbackfill_max_window)                        |
+| `egress.batch_limit`                                 | `HUB_REGISTRY`     | `5000`                             | hub          | [Account](./hub-settings.md#egressbatch_limit)                                |
+| `egress.datasets`                                    | `HUB_REGISTRY`     | `["steps","invocations","events"]` | hub          | [Account](./hub-settings.md#egressdatasets)                                   |
+| `egress.extractor_versions`                          | `HUB_REGISTRY`     | `"current"`                        | hub          | [Account](./hub-settings.md#egressextractor_versions)                         |
+| `egress.max_rows_per_file`                           | `HUB_REGISTRY`     | `100000`                           | hub          | [Account](./hub-settings.md#egressmax_rows_per_file)                          |
+| `egress.min_free_bytes`                              | `HUB_REGISTRY`     | `1073741824`                       | hub          | [Account](./hub-settings.md#egressmin_free_bytes)                             |
+| `egress.settle_seconds`                              | `HUB_REGISTRY`     | `300`                              | hub          | [Account](./hub-settings.md#egresssettle_seconds)                             |
+| `egress.sweep_seconds`                               | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#egresssweep_seconds)                              |
 | `node_defaults.bounce_cap`                           | `HUB_REGISTRY`     | `5`                                | hub          | [Account](./hub-settings.md#node_defaultsbounce_cap)                          |
 | `node_defaults.ci_reruns`                            | `HUB_REGISTRY`     | `1`                                | hub          | [Account](./hub-settings.md#node_defaultsci_reruns)                           |
 | `node_defaults.park_poll_floor_seconds`              | `HUB_REGISTRY`     | `120`                              | hub          | [Account](./hub-settings.md#node_defaultspark_poll_floor_seconds)             |
 | `node_defaults.poll_interval_seconds`                | `HUB_REGISTRY`     | `30`                               | hub          | [Account](./hub-settings.md#node_defaultspoll_interval_seconds)               |
 | `node_defaults.poll_timeout_seconds`                 | `HUB_REGISTRY`     | `10800`                            | hub          | [Account](./hub-settings.md#node_defaultspoll_timeout_seconds)                |
 | `node_defaults.stuck_after`                          | `HUB_REGISTRY`     | `3`                                | hub          | [Account](./hub-settings.md#node_defaultsstuck_after)                         |
-| `produces_mode`                                      | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                                  |
-| `route_token_mode`                                   | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                                  |
-| `runner_offline_after_seconds`                       | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
+| `produces_mode`                                      | `HUB_REGISTRY`     | `"warn"`                           | hub          | [Account](./hub-settings.md#produces_mode)                                    |
+| `route_token_mode`                                   | `HUB_REGISTRY`     | `"warn"`                           | hub          | [Account](./hub-settings.md#route_token_mode)                                 |
+| `runner_offline_after_seconds`                       | `HUB_REGISTRY`     | `300`                              | hub          | [Account](./hub-settings.md#runner_offline_after_seconds)                     |
 | `runner_usage_stale_after_seconds`                   | `HUB_REGISTRY`     | `900`                              | hub          | [Account](./hub-settings.md#runner_usage_stale_after_seconds)                 |
-| `tracing.batch_limit`                                | `HUB_REGISTRY`     | `200`                              | hub          | UNDOCUMENTED                                                                  |
-| `tracing.max_lag_seconds`                            | `HUB_REGISTRY`     | `86400`                            | hub          | UNDOCUMENTED                                                                  |
-| `tracing.replay_max_window`                          | `HUB_REGISTRY`     | `604800`                           | hub          | UNDOCUMENTED                                                                  |
-| `tracing.settle_seconds`                             | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
-| `tracing.sweep_seconds`                              | `HUB_REGISTRY`     | `60`                               | hub          | UNDOCUMENTED                                                                  |
-| `transcripts.chunk_budget_max_bytes`                 | `HUB_REGISTRY`     | `67108864`                         | hub          | UNDOCUMENTED                                                                  |
+| `tracing.batch_limit`                                | `HUB_REGISTRY`     | `200`                              | hub          | [Account](./hub-settings.md#tracingbatch_limit)                               |
+| `tracing.max_lag_seconds`                            | `HUB_REGISTRY`     | `86400`                            | hub          | [Account](./hub-settings.md#tracingmax_lag_seconds)                           |
+| `tracing.replay_max_window`                          | `HUB_REGISTRY`     | `604800`                           | hub          | [Account](./hub-settings.md#tracingreplay_max_window)                         |
+| `tracing.settle_seconds`                             | `HUB_REGISTRY`     | `300`                              | hub          | [Account](./hub-settings.md#tracingsettle_seconds)                            |
+| `tracing.sweep_seconds`                              | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#tracingsweep_seconds)                             |
+| `transcripts.chunk_budget_max_bytes`                 | `HUB_REGISTRY`     | `67108864`                         | hub          | [Account](./hub-settings.md#transcriptschunk_budget_max_bytes)                |
 | `transcripts.record_max_bytes`                       | `HUB_REGISTRY`     | `10485760`                         | hub          | [Account](./hub-settings.md#transcriptsrecord_max_bytes)                      |
-| `transcripts.runner_daily_rate_max_bytes`            | `HUB_REGISTRY`     | `2147483648`                       | hub          | UNDOCUMENTED                                                                  |
+| `transcripts.runner_daily_rate_max_bytes`            | `HUB_REGISTRY`     | `2147483648`                       | hub          | [Account](./hub-settings.md#transcriptsrunner_daily_rate_max_bytes)           |
 | `auth.session_seconds`                               | `HOST_REGISTRY`    | `28800`                            | host         | [Account](./runner-settings.md#authsession_seconds)                           |
 | `runner[].agents`                                    | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runneragents)                                  |
 | `runner[].claude_code.binary`                        | `HOST_REGISTRY`    | `"claude"`                         | harness      | [Account](./runner-settings.md#runnerclaude_codebinary)                       |
