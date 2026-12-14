@@ -14,11 +14,13 @@ from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
 from blizzard.runner.settings.apply import HostSettingsPlan
 from blizzard.runner.settings.ports import ApplyBy, PreparedApply, SettingsSnapshot
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import host_records_unit
 from tests.support.scaffolding import count_queries
 from tests.support.straddle import read_straddling
 
@@ -41,11 +43,14 @@ class _Host:
             workspaces=self.workspaces,
             subscriptions=self.subscriptions,
             runners=lambda: {},
+            locks=HostLockStore(),
         )
 
     def create(self, kind: RecordKind, key: str, **settings: object) -> RecordWrite:
         write = HostRecord.created(kind, key, settings)
-        (self.workspaces if kind is RecordKind.WORKSPACE else self.subscriptions).apply(write, _BY)
+        records = self.workspaces if kind is RecordKind.WORKSPACE else self.subscriptions
+        with host_records_unit(records) as transaction:
+            records.apply(write, _BY, transaction=transaction)
         return write
 
     def apply(self, entries: dict[str, object], *records: RecordWrite) -> None:
@@ -128,7 +133,8 @@ def test_it_reads_each_record_as_the_record_adapters_do(tmp_path: Path) -> None:
     for store, write in ((host.workspaces, gone), (host.subscriptions, dropped)):
         retire = write.record.retire()
         assert retire is not None
-        store.apply(retire, _BY)
+        with host_records_unit(store) as transaction:
+            store.apply(retire, _BY, transaction=transaction)
     host.apply({"tick_seconds": 5})
 
     settings, records = host.snapshot.snapshot()

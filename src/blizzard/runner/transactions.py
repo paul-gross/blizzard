@@ -87,6 +87,10 @@ class IRunnerTransactions(Protocol):
         ...
 
 
+class IHostTransactions(IRunnerTransactions, Protocol):
+    """The host's opener, which host-scope code takes; a runner's own code takes :class:`IRunnerTransactions`."""
+
+
 class IRunnerReadUnits(Protocol):
     """Opens read-only units."""
 

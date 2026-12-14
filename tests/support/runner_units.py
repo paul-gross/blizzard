@@ -1,0 +1,68 @@
+"""Real runner units over a test's store: a write a test makes straight on a settings or record adapter runs on a
+unit that locks the key the adapter checks, and a domain caller a test builds opens its units over the same
+connections."""
+
+from __future__ import annotations
+
+from collections.abc import Generator
+from contextlib import AbstractContextManager, contextmanager
+
+from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
+from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from blizzard.runner.store.internal.transactions import RunnerBoundTransactions
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import (
+    LockedRunnerTransaction,
+    RunnerLockKey,
+    host_records_lock,
+    host_settings_lock,
+    runner_lock,
+)
+
+
+def connections_of(adapter: object) -> RunnerStoreConnections:
+    """The connections a settings or record adapter writes through."""
+    connections = vars(adapter)["_store"]
+    assert isinstance(connections, RunnerStoreConnections)
+    return connections
+
+
+def transactions_over(adapter: object) -> RunnerBoundTransactions:
+    """The opener over ``adapter``'s connections, taking real lock rows."""
+    return RunnerBoundTransactions(connections_of(adapter), HostLockStore())
+
+
+def bound_runner_id(settings: object) -> str:
+    """The runner a runner settings adapter is bound to."""
+    return connections_of(settings).bound_runner_id()
+
+
+@contextmanager
+def locked_unit(adapter: object, *keys: RunnerLockKey) -> Generator[LockedRunnerTransaction]:
+    """A unit over ``adapter``'s connections locking ``keys``, committed when the block exits cleanly."""
+    with transactions_over(adapter).begin() as unit:
+        yield unit.lock_set(keys=keys)
+
+
+def runner_settings_unit(settings: object) -> AbstractContextManager[LockedRunnerTransaction]:
+    """A unit locking the key of the runner ``settings`` is bound to."""
+    return locked_unit(settings, runner_lock(bound_runner_id(settings)))
+
+
+def host_settings_unit(settings: object) -> AbstractContextManager[LockedRunnerTransaction]:
+    """A unit locking the host settings key."""
+    return locked_unit(settings, host_settings_lock())
+
+
+def record_kind_of(records: object) -> RecordKind:
+    """The kind a host record adapter writes."""
+    if isinstance(records, HostWorkspaceStore):
+        return RecordKind.WORKSPACE
+    assert isinstance(records, HostSubscriptionStore)
+    return RecordKind.SUBSCRIPTION
+
+
+def host_records_unit(records: object) -> AbstractContextManager[LockedRunnerTransaction]:
+    """A unit locking the key of the kind ``records`` writes."""
+    return locked_unit(records, host_records_lock(record_kind_of(records)))

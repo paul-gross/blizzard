@@ -45,6 +45,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import runner_settings_unit, transactions_over
 from tests.support.status_settings import fixed_status_settings
 
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)
@@ -426,7 +427,7 @@ def _seeding_ctx(tmp_path: Path, hub: FakeHub, runner: str) -> tuple[LoopContext
     host = load_host_config(tmp_path)
     ctx = _ctx(tmp_path / "runner.db", hub, runner_id=TEST_RUNNER_ID)
     store = RunnerSettingsStore(make_store(url, runner_id=TEST_RUNNER_ID).connections, SystemClock())
-    seed = RunnerSettingsReader(host, host.runners[0], store).seeder(store)
+    seed = RunnerSettingsReader(host, host.runners[0], store).seeder(store, transactions_over(store))
     return replace(ctx, settings_seed=seed), store
 
 
@@ -448,7 +449,15 @@ def test_a_registration_over_an_identified_unseeded_record_seeds_around_a_held_e
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
     ctx, settings = _seeding_ctx(tmp_path, hub, 'agents = 3\ngates = ["ci"]\n')
     Registration(replace(ctx, settings_seed=None)).run()
-    settings.write(Change("edit", sets={"agents": 2}), if_match=0, validate=lambda _: {}, door="api", actor="test")
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", sets={"agents": 2}),
+            if_match=0,
+            validate=lambda _: {},
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
 
     Registration(ctx).run()
 

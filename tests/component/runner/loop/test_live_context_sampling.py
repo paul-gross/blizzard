@@ -38,6 +38,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import runner_settings_unit
 
 
 def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,13 +107,15 @@ def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkey
         ContextSampleSweep(current).run()
         calls.append(len(source.context_tokens_calls))
         if len(calls) == 1:
-            settings.write(
-                Change("edit", sets={"context.warn_tokens": 300000, "context.sample_interval_seconds": 10}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets={"context.warn_tokens": 300000, "context.sample_interval_seconds": 10}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             tokens["sess-live"] = 400000
             clock.advance(timedelta(seconds=20))
             ContextSampleSweep(current).run()
@@ -206,13 +209,15 @@ def test_live_chunk_cap_parks_at_completion_boundary(tmp_path: Path, monkeypatch
         assert lease is not None
         if not observed:
             observed.append(drain._spend_cap_breach(lease) is not None)  # pyright: ignore[reportPrivateUsage]
-            settings.write(
-                Change("edit", sets={"cost.chunk_cap_usd": 5}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets={"cost.chunk_cap_usd": 5}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             observed.append(drain._spend_cap_breach(lease) is not None)  # pyright: ignore[reportPrivateUsage]
         else:
             drain._consume(lease, ApplyReply(outcome=ApplyOutcome.NEXT))  # pyright: ignore[reportPrivateUsage]

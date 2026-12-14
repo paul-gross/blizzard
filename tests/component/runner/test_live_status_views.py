@@ -28,6 +28,7 @@ from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_mi
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import FakeHub, make_store
+from tests.support.runner_units import runner_settings_unit
 
 
 def _binding(project: str) -> str:
@@ -72,20 +73,22 @@ def test_a_live_rename_and_edit_show_in_the_host_list_readiness_and_status(
             assert (listed["name"], ready_view["name"], status["runner_name"]) == ("runner-local",) * 3
             assert status["gates"] == ["plan"]
 
-            settings.write(
-                Change(
-                    "edit",
-                    sets={
-                        "name": "renamed",
-                        "gates": ["review"],
-                        "projects": [{"project": "pr_b", "workspace": TEST_WORKSPACE_ID}],
-                    },
-                ),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change(
+                        "edit",
+                        sets={
+                            "name": "renamed",
+                            "gates": ["review"],
+                            "projects": [{"project": "pr_b", "workspace": TEST_WORKSPACE_ID}],
+                        },
+                    ),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             assert hosted.steppers[0].request().outcome is SweepPassOutcome.COMPLETED
             listed, ready_view, status = read()
 

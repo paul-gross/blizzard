@@ -32,6 +32,7 @@ from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_sign_in import SignIn
+from tests.support.runner_units import bound_runner_id, runner_settings_unit, transactions_over
 
 
 def test_first_registration_seeds_settings_for_http_without_another_tick(
@@ -130,7 +131,9 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
         host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
-            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+            ),
             RunnerStepper | None: stepper,
         },
     )
@@ -179,7 +182,8 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
-    store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
+    with runner_settings_unit(store) as tx:
+        store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate, transaction=tx)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
@@ -188,7 +192,9 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
         host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
-            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+            ),
             RunnerStepper | None: stepper,
         },
     )
@@ -358,7 +364,8 @@ def test_settings_human_roles_and_worker_credential(
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
-    store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
+    with runner_settings_unit(store) as tx:
+        store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate, transaction=tx)
     now = datetime.now(UTC)
     base.record_mint(
         new_mint(
@@ -386,7 +393,9 @@ def test_settings_human_roles_and_worker_credential(
         store=base,
         services={
             RunnerSettingsReader | None: reader,
-            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+            ),
             RunnerStepper | None: stepper,
         },
     )
@@ -452,7 +461,8 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
-    store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
+    with runner_settings_unit(store) as tx:
+        store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate, transaction=tx)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
@@ -461,7 +471,9 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
         host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
-            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+            ),
             RunnerStepper | None: stepper,
         },
     )

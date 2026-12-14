@@ -33,6 +33,7 @@ from blizzard.runner.settings.ports import (
     SettingsSnapshot,
 )
 from blizzard.runner.settings.seed import RunnerSettingsSeed, plan_seed
+from blizzard.runner.transactions import IRunnerTransactions
 
 
 class RunnerEntriesJudge:
@@ -56,11 +57,17 @@ class RunnerEntriesJudge:
             runner_name=self.entry.name,
         )
 
-    def seeder(self, store: IWriteRunnerSettings) -> RunnerSettingsSeed:
+    def seeder(self, store: IWriteRunnerSettings, transactions: IRunnerTransactions) -> RunnerSettingsSeed:
         """The seed of this entry's record into ``store``, judged by :meth:`seed_validate`."""
-        assert self.entry.authored is not None
+        assert self.entry.authored is not None and self.entry.id is not None
         return RunnerSettingsSeed(
-            store, self.entry.authored, tuple(self.keys), self.aliases, validate=self.seed_validate
+            store,
+            self.entry.authored,
+            tuple(self.keys),
+            self.aliases,
+            transactions,
+            self.entry.id,
+            validate=self.seed_validate,
         )
 
     def validate(self, entries: Mapping[str, Entry]) -> Mapping[str, str]:

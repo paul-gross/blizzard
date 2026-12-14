@@ -340,6 +340,7 @@ from tests.support.hub_node_artifacts import record_landing
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.runner_fakes import record_usage
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import host_settings_unit, runner_settings_unit
 from tests.support.scaffolding import (
     HubHarness,
     added_runner,
@@ -827,9 +828,15 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         paused=False, at=_t(82), by="operator", report_kind="runner.locally_resumed", report_payload="{}"
     )
     stores.identity.record_runner_identity(RunnerIdentity(runner_id, "runner-local", _t(82)))
-    stores.settings.write(
-        Change("edit", sets={"agents": 2}), if_match=0, validate=lambda _: {}, door="cli", actor="test"
-    )
+    with runner_settings_unit(stores.settings) as transaction:
+        stores.settings.write(
+            Change("edit", sets={"agents": 2}),
+            if_match=0,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
 
     stores.served_projects.record_served_projects((ServedProject("default", "prj_1", "default", "Default"),), at=_t(82))
     stores.resume_intent.record_resume_intent(lease_id=lease_8, marked_at=_t(83))
@@ -881,9 +888,15 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     host.host_identity.record_host_identity(
         HostIdentity(host_id="hs_census", tenant_id="tn_census", registered_at=_t(95))
     )
-    host.settings.write(
-        Change("edit", sets={"tick_seconds": 5}), if_match=0, validate=lambda _: {}, door="cli", actor="test"
-    )
+    with host_settings_unit(host.settings) as transaction:
+        host.settings.write(
+            Change("edit", sets={"tick_seconds": 5}),
+            if_match=0,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
     host.host_lane.record_host_external_usage_attempt(
         slug="census-host", sampled_at=_t(96), payload=None, report_kind="census.kind", report_payload="{}"
     )

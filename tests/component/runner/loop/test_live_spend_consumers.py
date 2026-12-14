@@ -39,6 +39,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store, record_usage
+from tests.support.runner_units import runner_settings_unit
 
 
 def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -78,13 +79,15 @@ def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypa
     try:
         with TestClient(hosted.app) as client:
             for budget, expected in [(5, False), (10, True)]:
-                settings.write(
-                    Change("edit", sets={"throttle.budget.usd": budget, "throttle.on_decline": "release"}),
-                    if_match=settings.snapshot().revision,
-                    validate=reader.validate,
-                    door="api",
-                    actor="test",
-                )
+                with runner_settings_unit(settings) as tx:
+                    settings.write(
+                        Change("edit", sets={"throttle.budget.usd": budget, "throttle.on_decline": "release"}),
+                        if_match=settings.snapshot().revision,
+                        validate=reader.validate,
+                        door="api",
+                        actor="test",
+                        transaction=tx,
+                    )
                 assert hosted.steppers[0].request().outcome is SweepPassOutcome.COMPLETED
                 host_status = client.get("/api/host/runners").json()["items"][0]["throttle"]
                 runner_status = client.get(f"/runners/{TEST_RUNNER_ID}/api/runner").json()["throttle"]
@@ -140,13 +143,15 @@ def test_status_retains_pass_gate_through_pending_and_failed_rebuild(
 
             def tick_with_write(ctx: LoopContext) -> None:
                 assert ThrottleGate(ctx).verdict().admits_claim
-                settings.write(
-                    Change("edit", sets={"throttle.budget.usd": 5}),
-                    if_match=settings.snapshot().revision,
-                    validate=reader.validate,
-                    door="api",
-                    actor="test",
-                )
+                with runner_settings_unit(settings) as tx:
+                    settings.write(
+                        Change("edit", sets={"throttle.budget.usd": 5}),
+                        if_match=settings.snapshot().revision,
+                        validate=reader.validate,
+                        door="api",
+                        actor="test",
+                        transaction=tx,
+                    )
                 observations.append(state())
 
             monkeypatch.setattr(loop_wiring, "tick", tick_with_write)
@@ -205,34 +210,38 @@ def test_live_spend_windows_reach_ceiling_and_budget_consumers(tmp_path: Path, m
         SpendCeilingCheck(ctx).run()
         observations.append((ctx.stores.pause.local_paused(), ThrottleGate(ctx).verdict().admits_claim))
         if len(observations) == 1:
-            settings.write(
-                Change(
-                    "edit",
-                    sets={
-                        "cost.runner_ceiling_usd": 6,
-                        "cost.window_hours": 1,
-                        "throttle.budget.usd": 5,
-                        "throttle.budget.window_hours": 1,
-                    },
-                ),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change(
+                        "edit",
+                        sets={
+                            "cost.runner_ceiling_usd": 6,
+                            "cost.window_hours": 1,
+                            "throttle.budget.usd": 5,
+                            "throttle.budget.window_hours": 1,
+                        },
+                    ),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
 
     monkeypatch.setattr(loop_wiring, "tick", run)
     stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
-        settings.write(
-            Change("edit", sets={"cost.window_hours": 3, "throttle.budget.window_hours": 3}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"cost.window_hours": 3, "throttle.budget.window_hours": 3}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
     finally:
         stepper.close()
@@ -263,13 +272,15 @@ def test_live_schedule_changes_gate_answer_on_next_pass(tmp_path: Path, monkeypa
         if len(answers) == 1:
             tomorrow = (ctx.clock.now().astimezone(ctx.config.host_zone).weekday() + 1) % 7
             days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-            settings.write(
-                Change("edit", sets={"throttle.schedule.days": [days[tomorrow]]}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets={"throttle.schedule.days": [days[tomorrow]]}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             answers.append(ThrottleGate(ctx).verdict().admits_claim)
 
     monkeypatch.setattr(loop_wiring, "tick", run)
@@ -318,21 +329,23 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
             )
         )
         if len(observations) == 1:
-            settings.write(
-                Change(
-                    "edit",
-                    sets={
-                        "throttle.pace.lead_pct": 10,
-                        "throttle.utilization.below_pct": 80,
-                        "throttle.on_decline": "release",
-                        "throttle.on_usage_limit": "release",
-                    },
-                ),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change(
+                        "edit",
+                        sets={
+                            "throttle.pace.lead_pct": 10,
+                            "throttle.utilization.below_pct": 80,
+                            "throttle.on_decline": "release",
+                            "throttle.on_usage_limit": "release",
+                        },
+                    ),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             verdict = ThrottleGate(ctx).verdict()
             observations.append(
                 (

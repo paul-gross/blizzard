@@ -110,6 +110,7 @@ from blizzard.runner.usage.repository import (
 )
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
+from tests.support.runner_units import runner_settings_unit
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 
@@ -328,17 +329,28 @@ def _engage_under_lock(w: RunnerWorld) -> None:
         )
 
 
+def _seed_settings(w: RunnerWorld) -> None:
+    with runner_settings_unit(w.stores.settings) as transaction:
+        w.stores.settings.seed(
+            ConfigView.unchecked({"agents": 2}), ("agents",), validate=lambda _: {}, transaction=transaction
+        )
+
+
+def _write_settings(w: RunnerWorld) -> None:
+    with runner_settings_unit(w.stores.settings) as transaction:
+        w.stores.settings.write(
+            Change("edit", sets={"agents": 3}),
+            if_match=w.stores.settings.snapshot().revision,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
+
+
 WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
-    (IWriteRunnerSettings, "seed"): lambda w: w.stores.settings.seed(
-        ConfigView.unchecked({"agents": 2}), ("agents",), validate=lambda _: {}
-    ),
-    (IWriteRunnerSettings, "write"): lambda w: w.stores.settings.write(
-        Change("edit", sets={"agents": 3}),
-        if_match=w.stores.settings.snapshot().revision,
-        validate=lambda _: {},
-        door="cli",
-        actor="test",
-    ),
+    (IWriteRunnerSettings, "seed"): _seed_settings,
+    (IWriteRunnerSettings, "write"): _write_settings,
     (IWriteLeaseRecordRepository, "record_mint"): _new_mint,
     (IWriteOutboundRepository, "ack_shell_mint"): _admit_shell,
     (IWriteLeaseRecordRepository, "record_shell_running"): lambda w: w.stores.lease_record.record_shell_running(

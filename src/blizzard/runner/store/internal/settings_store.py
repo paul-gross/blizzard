@@ -25,8 +25,12 @@ from blizzard.runner.store.internal.admission_handle import admission_of
 from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.settings_diff import change_diff
 from blizzard.runner.store.internal.settings_record import RunnerSettingsRecord
+from blizzard.runner.store.internal.transactions import connection_for
 from blizzard.runner.store.schema import runner_identity, runner_setting_changes, runner_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
+
+_NO_IDENTITY = "runner settings require a retained runner identity"
 
 
 class RunnerSettingsStore:
@@ -116,14 +120,19 @@ class RunnerSettingsStore:
             self._store.update(runner_identity).values(runner_id=runner_identity.c.runner_id)
         ).rowcount
         if not locked:
-            raise ValueError("runner settings require a retained runner identity")
+            raise ValueError(_NO_IDENTITY)
 
     def seed(
-        self, file: ConfigView, keys: Sequence[str], *, validate: Validate, aliases: Mapping[str, str] | None = None
+        self,
+        file: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        aliases: Mapping[str, str] | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> None:
-        with self._store.begin() as conn:
-            self._lock_identity(conn)
-            self._writes.seed(conn, file, keys, validate=validate, aliases=aliases)
+        conn = self._writable(transaction)
+        self._writes.seed(conn, file, keys, validate=validate, aliases=aliases)
 
     def write(
         self,
@@ -134,13 +143,19 @@ class RunnerSettingsStore:
         door: Door,
         actor: str,
         apply_id: str | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> tuple[FieldChange, ...]:
-        with self._store.begin() as conn:
-            # Serialize writers and identity removal, including before a settings row exists.
-            self._lock_identity(conn)
-            return self._writes.apply(
-                conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
-            )
+        conn = self._writable(transaction)
+        return self._writes.apply(
+            conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
+        )
+
+    def _writable(self, transaction: LockedRunnerTransaction) -> Connection:
+        """The unit's connection, for a unit locking the bound runner's key and a runner that has its identity."""
+        conn = connection_for(self._store, transaction, key=runner_lock(self._store.bound_runner_id()))
+        if conn.execute(self._store.select(runner_identity, runner_identity.c.runner_id)).first() is None:
+            raise ValueError(_NO_IDENTITY)
+        return conn
 
 
 _store_conforms: type[IWriteRunnerSettings] = RunnerSettingsStore

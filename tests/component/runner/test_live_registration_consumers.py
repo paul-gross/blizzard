@@ -26,6 +26,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import runner_settings_unit
 
 
 def test_registration_holds_name_capacity_and_bindings_through_inflight_edit_and_outage(
@@ -63,20 +64,22 @@ def test_registration_holds_name_capacity_and_bindings_through_inflight_edit_and
         registration = Registration(replace(ctx, hub=cast(Any, Outage())))
         registration.run()
         if len(sent) == 1:
-            settings.write(
-                Change(
-                    "edit",
-                    sets={
-                        "name": "renamed",
-                        "agents": 3,
-                        "projects": [{"project": "pr_b", "workspace": "workspace-local"}],
-                    },
-                ),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change(
+                        "edit",
+                        sets={
+                            "name": "renamed",
+                            "agents": 3,
+                            "projects": [{"project": "pr_b", "workspace": "workspace-local"}],
+                        },
+                    ),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             registration.run()
 
     monkeypatch.setattr(loop_wiring, "tick", run_registration)

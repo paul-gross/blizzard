@@ -84,6 +84,7 @@ from blizzard.runner.stores import (
     IRunnerBinding,
     RunnerStores,
 )
+from blizzard.runner.transactions import IHostTransactions
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -229,7 +230,8 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
-    registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    transactions = registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHostTransactions), transactions)
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
@@ -269,10 +271,16 @@ def host_settings_apply_store(
     workspaces: HostWorkspaceStore,
     subscriptions: HostSubscriptionStore,
     runners: IHeldSettingsRecords,
+    locks: HostLockStore,
 ) -> HostSettingsApplyStore:
     """The host settings document's unit of work over the host's records and each served runner's record."""
     return HostSettingsApplyStore(
-        connections, settings=settings, workspaces=workspaces, subscriptions=subscriptions, runners=runners.records
+        connections,
+        settings=settings,
+        workspaces=workspaces,
+        subscriptions=subscriptions,
+        runners=runners.records,
+        locks=locks,
     )
 
 

@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import Connection, and_, select
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigView
@@ -26,8 +26,10 @@ from blizzard.runner.settings.writes import SettingsWrites
 from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.host_settings_record import HostSettingsRecord
 from blizzard.runner.store.internal.settings_diff import change_diff
+from blizzard.runner.store.internal.transactions import connection_for
 from blizzard.runner.store.schema import host_setting_changes, host_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, host_settings_lock
 
 
 class HostSettingsStore:
@@ -107,10 +109,16 @@ class HostSettingsStore:
             apply_id=apply_id,
         )
 
-    def seed(self, source: ConfigView, keys: Sequence[str], *, validate: Validate) -> None:
-        with self._store.begin() as conn:
-            self._record.lock(conn)
-            self._writes.seed(conn, source, keys, validate=validate)
+    def seed(
+        self,
+        source: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        transaction: LockedRunnerTransaction,
+    ) -> None:
+        conn = self._writable(transaction)
+        self._writes.seed(conn, source, keys, validate=validate)
 
     def write(
         self,
@@ -121,12 +129,18 @@ class HostSettingsStore:
         door: Door,
         actor: str,
         apply_id: str | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> tuple[FieldChange, ...]:
-        with self._store.begin() as conn:
-            self._record.lock(conn)
-            return self._writes.apply(
-                conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
-            )
+        conn = self._writable(transaction)
+        return self._writes.apply(
+            conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
+        )
+
+    def _writable(self, transaction: LockedRunnerTransaction) -> Connection:
+        """The unit's connection, for a unit locking the host settings key, with the record's row in place."""
+        conn = connection_for(self._store, transaction, key=host_settings_lock())
+        self._record.lock(conn)
+        return conn
 
 
 _store_conforms: type[IWriteHostSettings] = HostSettingsStore
