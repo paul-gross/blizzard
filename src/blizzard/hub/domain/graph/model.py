@@ -410,8 +410,7 @@ class NodeDoc(NodeShape):
     # How many times landing reruns a failed inherited check on one head — ``None`` accepts the hub's
     # ``node_defaults.ci_reruns`` setting.
     ci_reruns: int | None = None
-    # How many times an exit leaving a ``produces:`` name unsubmitted is resumed per attempt — ``None``
-    # accepts the runner's ``node_defaults.nudges`` setting.
+    # Nudges per attempt for unmet ``produces:``; ``None`` accepts the runner's ``node_defaults.nudges``.
     nudges: int | None = None
     # See :class:`SessionRef`, whose fields these carry.
     session_source: str | None = None

@@ -39,7 +39,7 @@ from blizzard.runner.lifecycle.judgement.exit_route import (
     ExitNotJudgeable,
     ExitRoute,
     JudgeableExit,
-    nudges_left,
+    remaining_nudges,
     route_exit,
 )
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
@@ -84,8 +84,7 @@ _CP_ELICIT_AFTER_RECORD = crashpoint(
 )
 _CP_ELICIT_AFTER_LAUNCH = crashpoint("advance.after-elicit-launch", "elicitation launched; pid recorded")
 
-# One nudge per exited generation: the durable `(lease, epoch, exit_generation)` fact is recorded
-# BEFORE the resume it guards, so the exit cannot spend twice across a crash at either point.
+# The fact is recorded BEFORE the resume it guards, so one exit never spends twice across a crash.
 _CP_NUDGE_AFTER_FIRED_FACT = crashpoint(
     "nudge.after-fired-fact.before-resume",
     "resume-fired fact durable; the resume that wakes the session has not run yet",
@@ -223,18 +222,20 @@ class Judgement:
             # The nudge facts are loaded only when there is something to nudge about.
             left, exited = 0, 0
             if missing:
-                exited = (
-                    self.generation
-                    if self.generation is not None
-                    else self.ctx.stores.liveness.lease_generation(lease.lease_id)
-                )
+                exited = self._current_generation()
                 nudged = self.ctx.stores.checks.nudged_generations(lease.lease_id, lease.epoch)
-                left = nudges_left(lease.nudges, exited, nudged)
+                left = remaining_nudges(lease.nudges, exited, nudged)
             route = route_exit(entry, gated=gated, produces_unmet=bool(missing), nudges_left=left)
             if route is ExitRoute.NUDGE:
                 self._nudge(produces, missing, exited)
                 return
         self._launch()
+
+    def _current_generation(self) -> int:
+        """The lease's spawn generation, as the tick's caller read it or else read now."""
+        if self.generation is not None:
+            return self.generation
+        return self.ctx.stores.liveness.lease_generation(self.lease.lease_id)
 
     def _nudge(self, produces: ProducesReconciler, missing: list[ProducesSpec], exited_generation: int) -> None:
         """An exit with `produces:` unmet and budget left is resumed, not judged — no verdict
@@ -255,8 +256,7 @@ class Judgement:
         self.ctx.stores.checks.record_nudge_fired(
             lease_id=lease.lease_id, epoch=lease.epoch, exit_generation=exited_generation, at=self.ctx.clock.now()
         )
-        # The nudge's own boundary, its own transaction right after the fact's: a crash between
-        # the two leaves the fact durable with no boundary, read as unmeasured usage.
+        # A separate transaction: a crash after the fact leaves no boundary, read as unmeasured usage.
         start_position, start_unreadable = self.ctx.resolve_boundary_start(
             self.session, self.bindings[0].workdir, self.bindings[0].workspace_id, lease_id=lease.lease_id
         )
@@ -498,11 +498,7 @@ class Judgement:
         start_position, start_unreadable = self.ctx.resolve_boundary_start(
             self.session, self.bindings[0].workdir, self.bindings[0].workspace_id, lease_id=lease.lease_id
         )
-        generation = (
-            self.generation
-            if self.generation is not None
-            else self.ctx.stores.liveness.lease_generation(lease.lease_id)
-        )
+        generation = self._current_generation()
         self.ctx.stores.invocation_boundaries.record_boundary_open(
             lease_id=lease.lease_id,
             chunk_id=lease.chunk_id,

@@ -337,7 +337,7 @@ def test_only_the_next_lease_takes_changed_node_defaults(tmp_path: Path) -> None
         probe=FakeProbe(),
         check_runner=checks,
     )
-    for chunk, retries, timeout, limit in [("ch_1", 4, 42, 300), ("ch_2", 0, 17, None)]:
+    for chunk, retries, timeout, limit, nudges in [("ch_1", 4, 42, 300, 3), ("ch_2", 0, 17, None, 0)]:
         ctx = replace(
             ctx,
             config=replace(
@@ -346,6 +346,7 @@ def test_only_the_next_lease_takes_changed_node_defaults(tmp_path: Path) -> None
                 default_retries_max=retries,
                 default_checks_timeout_seconds=timeout,
                 default_time_limit_seconds=limit,
+                default_nudges=nudges,
             ),
         )
         envelope = make_envelope(
@@ -359,8 +360,13 @@ def test_only_the_next_lease_takes_changed_node_defaults(tmp_path: Path) -> None
     first = store.active_lease_for_chunk("ch_1")
     second = store.active_lease_for_chunk("ch_2")
     assert first is not None
-    assert (first.retries_max, first.checks_timeout_seconds, first.time_limit_seconds) == (4, 42, 300)
+    assert (first.retries_max, first.checks_timeout_seconds, first.time_limit_seconds, first.nudges) == (4, 42, 300, 3)
     assert second is not None
-    assert (second.retries_max, second.checks_timeout_seconds, second.time_limit_seconds) == (0, 17, None)
+    assert (second.retries_max, second.checks_timeout_seconds, second.time_limit_seconds, second.nudges) == (
+        0,
+        17,
+        None,
+        0,
+    )
     Advance(ctx).run()
     assert sorted(checks.calls) == [("lint", "/ws/e1", 42), ("lint", "/ws/e2", 17)]

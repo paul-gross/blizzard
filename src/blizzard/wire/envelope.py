@@ -109,8 +109,7 @@ class NodeConfig(WireModel):
     time_limit_seconds: int | None = None
     produces: list[ProducesEntry] = []
     retries_max: int | None = None
-    # How many times an exit leaving a ``produces:`` name unsubmitted is resumed per attempt; ``None`` where
-    # the graph authored none, so the runner's setting applies.
+    # Nudges per attempt for unmet ``produces:``; ``None`` leaves it to the runner's setting.
     nudges: int | None = None
     choices: list[EnvelopeChoice] = []
 

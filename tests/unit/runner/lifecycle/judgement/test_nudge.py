@@ -2,7 +2,7 @@
 
 A real ADVANCE tick against a tmp store and virtual clock, proving a step exiting with a
 required `produces:` name unattached is resumed, not judged, and that "at most one resume
-per (lease, epoch)" holds."""
+per exited generation" holds."""
 
 from __future__ import annotations
 

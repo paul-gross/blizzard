@@ -14,7 +14,15 @@ from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import Lease
 
-__all__ = ["LEGACY_NUDGES", "ExitEntry", "ExitNotJudgeable", "ExitRoute", "JudgeableExit", "nudges_left", "route_exit"]
+__all__ = [
+    "LEGACY_NUDGES",
+    "ExitEntry",
+    "ExitNotJudgeable",
+    "ExitRoute",
+    "JudgeableExit",
+    "remaining_nudges",
+    "route_exit",
+]
 
 #: The budget of a lease minted before its nudge budget was frozen — one nudge, whatever its node says.
 LEGACY_NUDGES = 1
@@ -67,7 +75,7 @@ class ExitRoute(StrEnum):
     ELICIT = "elicit"
 
 
-def nudges_left(budget: int | None, exited_generation: int, nudged: Sequence[int | None]) -> int:
+def remaining_nudges(budget: int | None, exited_generation: int, nudged: Sequence[int | None]) -> int:
     """The nudges this exit may still spend: none once ``exited_generation`` already spent one or any
     fact predates generations (``None`` in ``nudged``), else the frozen ``budget`` — :data:`LEGACY_NUDGES`
     when the lease froze none — less the facts already recorded for the attempt."""

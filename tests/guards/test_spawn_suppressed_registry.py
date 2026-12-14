@@ -34,7 +34,7 @@ _SCANNED = (
 #: ever calling it — a paused runner defers the relaunch exactly as it defers a fresh one) both
 #: fan into `_elicit`, the shared render-and-launch half the two share
 #: — reached only from those two already-gated (or gate-taking) scopes in turn. `_nudge`, the
-#: produces resume-once, is likewise reached only from `Judgement._enter`, past its gate.
+#: produces nudge, is likewise reached only from `Judgement._enter`, past its gate.
 _ALLOWED_UNGATED = frozenset({"_launch", "_relaunch", "_elicit", "_nudge", "_wake", "resume_on_unmet_produces"})
 
 #: The gate's two calls: the boolean ``suppressed``, and ``suppression``, which also says why — either takes the gate.

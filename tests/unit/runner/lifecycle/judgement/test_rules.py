@@ -23,7 +23,7 @@ from blizzard.runner.lifecycle.judgement.exit_route import (
     ExitNotJudgeable,
     ExitRoute,
     JudgeableExit,
-    nudges_left,
+    remaining_nudges,
     route_exit,
 )
 from blizzard.runner.lifecycle.judgement.verdict import Verdict, VerdictOutcome
@@ -105,20 +105,20 @@ def test_route_missing_with_no_nudges_left_elicits() -> None:
     ("budget", "spent", "left"),
     [(0, [], 0), (1, [], 1), (1, [1], 0), (2, [], 2), (2, [1], 1), (2, [1, 2], 0), (None, [], 1), (None, [1], 0)],
 )
-def test_nudges_left_is_the_frozen_budget_less_the_spent_generations(
+def test_remaining_nudges_is_the_frozen_budget_less_the_spent_generations(
     budget: int | None, spent: list[int | None], left: int
 ) -> None:
     """A lease that froze no budget counts as one nudge, whatever its node says."""
-    assert nudges_left(budget, len(spent) + 1, spent) == left
+    assert remaining_nudges(budget, len(spent) + 1, spent) == left
 
 
 def test_an_exit_whose_generation_already_spent_a_nudge_has_none_left() -> None:
     """Recovery past the fact and before the resume re-judges the same exit: it spends nothing more."""
-    assert nudges_left(2, 1, [1]) == 0
+    assert remaining_nudges(2, 1, [1]) == 0
 
 
 def test_a_legacy_fact_without_a_generation_leaves_no_nudges() -> None:
-    assert nudges_left(5, 2, [None]) == 0
+    assert remaining_nudges(5, 2, [None]) == 0
 
 
 def test_route_met_produces_elicits() -> None:

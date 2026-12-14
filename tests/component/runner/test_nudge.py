@@ -546,50 +546,6 @@ def test_second_premature_exit_under_the_same_lease_and_epoch_falls_through_to_j
     assert by_name["review-findings"].attached is False
 
 
-def test_resume_fact_already_set_skips_a_second_resume_attempt(tmp_path: Path) -> None:
-    """The durable fact is honored across recovery too — the shape a crash between the
-    fired-fact write and the resume leaves behind — resuming no second time and converging
-    straight to a judged completion with the assessment fallback."""
-    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    clock = FixedClock(_NOW)
-    _seed_exited_lease(store, lease_id="lease_r", chunk_id="ch_1", node_id="nd_review", epoch=1)
-    # Simulate recovery from a crash at `nudge.after-fired-fact.before-resume`: the fact
-    # is durable, the resume it guards may or may not have actually run.
-    store.record_nudge_fired(lease_id="lease_r", epoch=1, exit_generation=1, at=_NOW)
-
-    hub = FakeHub()
-    hub.envelopes["ch_1"] = make_envelope(
-        "ch_1", "review", node_id="nd_review", choices=_CHOICES, produces=["review-findings"]
-    )
-    hub.apply_responses = [ApplyReply(outcome=ApplyOutcome.DONE)]
-    harness = FakeHarness(
-        handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100),
-        verdict="fail",
-        assessment="the shared assessment",
-    )
-    ctx = make_context(
-        store,
-        hub=hub,
-        provider=FakeProvider({"e1": "/ws/e1"}),
-        harness=harness,
-        probe=FakeProbe(),
-        worktree_git=FakeWorktreeGit(),
-        clock=clock,
-    )
-
-    Advance(ctx).run()  # launches the detached elicitation
-    Advance(ctx).run()  # collects it — the fake pid reads dead by default
-    Pull(ctx).run()  # the flusher delivers the buffered completion to the hub
-
-    assert harness.resumed == [], "the fact already being set must suppress any resume attempt"
-    assert len(harness.judged) == 1, "the exit must still be judged, not silently dropped"
-
-    _, submission = hub.completions[0]
-    by_name = {a.name: a for a in submission.artifacts}
-    assert by_name["review-findings"].content == "the shared assessment"
-    assert by_name["review-findings"].attached is False
-
-
 def test_fully_attached_node_does_not_resume(tmp_path: Path) -> None:
     """A node whose every `produces` name is already attached (or git-covered) elicits no
     resume at all — the wake is a spawn primitive, not spent when nothing is missing."""
@@ -749,6 +705,7 @@ def test_recovery_past_the_fact_judges_the_same_exit_without_spending_again(tmp_
     assert harness.resumed == []
     assert len(harness.judged) == 1
     assert store.nudged_generations("lease_r", 1) == [1]
+    assert runner_invariants(store.engine).run() == []
 
 
 def test_a_later_recorded_spawns_exit_spends_the_second_nudge(tmp_path: Path) -> None:
