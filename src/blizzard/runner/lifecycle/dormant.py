@@ -52,7 +52,7 @@ from blizzard.runner.throttle.gate import StartKind
 from blizzard.runner.throttle.overload import OverloadConfig, OverloadContext, OverloadStores
 from blizzard.runner.throttle.pause import PausePark, RunnerBrakes
 from blizzard.runner.throttle.release import Release, ReleaseContext, ReleaseReason, releases_usage_limited
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IRunnerUnits
 from blizzard.runner.transcripts.invocation_boundaries import worker_boundary_open
 from blizzard.runner.transcripts.transcript_pump import PUMP_LEASE_MAX_SECONDS, TranscriptPump
 from blizzard.runner.usage.recorder import UsageRecorder
@@ -130,7 +130,7 @@ _ANSWER_WAKE_POINTS = WakePoints(
 
 class DormantStores(UsageLimitStores, GitCommitsStores, OverloadStores, Protocol):
     @property
-    def transactions(self) -> IRunnerTransactions: ...
+    def transactions(self) -> IRunnerUnits: ...
     @property
     def attachments(self) -> IReadAttachmentRepository: ...
     @property

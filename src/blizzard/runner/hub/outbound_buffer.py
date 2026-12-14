@@ -204,9 +204,9 @@ def transcript_truncated_event(*, segment_id: str, reason: str) -> OutboundEvent
 class IReadOutboundRepository(Protocol):
     """Read-only outbound-buffer queries."""
 
-    def pending_submission_lease_ids(self) -> set[str]:
+    def pending_submission_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         """Lease ids with an unacked ``completion.submitted`` or ``decision.submitted``
-        fact in the buffer.
+        fact in the buffer. Given a ``transaction``, read on it.
 
         The judged-and-buffered skip set, so a node-step's outcome is elicited exactly once
         while the flush is pending."""

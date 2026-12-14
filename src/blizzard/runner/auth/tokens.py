@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
+from blizzard.runner.transactions import RunnerTransaction
+
 __all__ = ["IReadTokenRepository", "IWriteTokenRepository"]
 
 
@@ -40,8 +42,10 @@ class IWriteTokenRepository(IReadTokenRepository, Protocol):
         A later call for the same chunk overwrites the prior row."""
         ...
 
-    def record_lease_token(self, lease_id: str, token_hash: str, at: datetime) -> None:
-        """Persist a lease's capability-token hash.
+    def record_lease_token(
+        self, lease_id: str, token_hash: str, at: datetime, *, transaction: RunnerTransaction | None = None
+    ) -> None:
+        """Persist a lease's capability-token hash — on ``transaction`` when given, else on its own transaction.
 
         Overwrite-safe: a later call for the same lease supersedes the prior hash, invalidating
         the previous token. The plaintext is never persisted, only this sha256 hash."""

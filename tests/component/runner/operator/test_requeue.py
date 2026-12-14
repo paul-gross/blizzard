@@ -46,7 +46,8 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.runner_units import bound_runner_id
+from tests.support.takeover_unit import record_takeover_in_unit, runner_locked
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)
@@ -59,7 +60,7 @@ def _store(tmp_path: Path) -> SqlAlchemyRunnerStore:
 
 
 def _service(store: SqlAlchemyRunnerStore, *, clock: FixedClock | None = None) -> RequeueService:
-    return RequeueService(store, store, clock or FixedClock(_LATER))
+    return RequeueService(store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
 
 
 def _scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> RequeueScope:
@@ -127,10 +128,10 @@ def test_stale_requeue_waiting_for_recovery_is_refused(tmp_path: Path, spawn_exe
         _service(store).requeue(stale)
 
     intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws", ("other",), store.held_binding_ids("ch_1"))
-    with store.locked_takeover() as unit:
+    with runner_locked(store) as unit:
         future = spawn_executor.submit(requeue)
         assert started.wait(5)
-        store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
+        store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)
     with pytest.raises(ChunkNotRequeueable):
         future.result(timeout=5)
     assert "ch_1" not in store.pending_requeue_chunk_ids()

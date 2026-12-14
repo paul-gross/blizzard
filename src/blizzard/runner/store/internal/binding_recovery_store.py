@@ -11,11 +11,11 @@ from sqlalchemy import Connection
 from blizzard.runner.environments.recovery import (
     BindingRecovery,
     BindingRelease,
-    IRecoveryUnit,
     IWriteBindingRecoveryRepository,
 )
 from blizzard.runner.leases.closure import SHELL_QUARANTINED
-from blizzard.runner.store.internal.base import pending_recovery, pending_release, recovery_unit_conn
+from blizzard.runner.store.internal.base import pending_recovery, pending_release
+from blizzard.runner.store.internal.transactions import runner_locked
 from blizzard.runner.store.schema import (
     binding_recoveries,
     binding_recovery_completions,
@@ -24,6 +24,7 @@ from blizzard.runner.store.schema import (
     lease_closures,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction
 
 
 class BindingRecoveryStore:
@@ -67,8 +68,10 @@ class BindingRecoveryStore:
             for row in rows
         ]
 
-    def record_binding_release(self, release: BindingRelease, *, recorded_at: datetime, unit: IRecoveryUnit) -> bool:
-        conn = recovery_unit_conn(self._store, unit)
+    def record_binding_release(
+        self, release: BindingRelease, *, recorded_at: datetime, transaction: LockedRunnerTransaction
+    ) -> bool:
+        conn = runner_locked(self._store, transaction)
         existing = self._store.select(binding_release_intents).where(
             binding_release_intents.c.chunk_id == release.chunk_id,
             binding_release_intents.c.attempt_id == release.attempt_id,
@@ -98,11 +101,11 @@ class BindingRecoveryStore:
         epoch: int,
         completed_at: datetime,
         attempt_id: str = "",
-        unit: IRecoveryUnit | None = None,
+        transaction: LockedRunnerTransaction | None = None,
     ) -> None:
-        if unit is not None:
+        if transaction is not None:
             self._complete_binding_release(
-                recovery_unit_conn(self._store, unit),
+                runner_locked(self._store, transaction),
                 chunk_id=chunk_id,
                 route_id=route_id,
                 epoch=epoch,
@@ -173,7 +176,7 @@ class BindingRecoveryStore:
         ]
 
     def record_binding_recovery(
-        self, recovery: BindingRecovery, *, recorded_at: datetime, unit: IRecoveryUnit | None = None
+        self, recovery: BindingRecovery, *, recorded_at: datetime, transaction: LockedRunnerTransaction
     ) -> None:
         stmt = self._store.insert(binding_recoveries).values(
             chunk_id=recovery.chunk_id,
@@ -186,11 +189,7 @@ class BindingRecoveryStore:
             binding_ids=json.dumps(recovery.binding_ids),
             recorded_at=recorded_at,
         )
-        if unit is not None:
-            recovery_unit_conn(self._store, unit).execute(stmt)
-        else:
-            with self._store.begin() as conn:
-                conn.execute(stmt)
+        runner_locked(self._store, transaction).execute(stmt)
 
     def complete_binding_recovery(
         self, *, chunk_id: str, lease_id: str, route_id: str, completed_at: datetime, attempt_id: str = ""

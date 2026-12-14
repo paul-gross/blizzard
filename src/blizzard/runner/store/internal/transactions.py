@@ -19,10 +19,12 @@ from blizzard.runner.transactions import (
     IRunnerOfflineUnits,
     IRunnerReadUnits,
     IRunnerTransactions,
+    IRunnerUnits,
     LockedRunnerTransaction,
     RunnerLockKey,
     RunnerReadTransaction,
     RunnerTransaction,
+    runner_lock,
 )
 
 
@@ -128,7 +130,11 @@ class RunnerTransactions:
 
 
 class RunnerBoundTransactions(RunnerTransactions):
-    """One runner's opener, over its bound connections."""
+    """One runner's opener, over its bound connections: the runner whose key its decisions declare."""
+
+    @property
+    def runner_id(self) -> str:
+        return self._store.bound_runner_id()
 
 
 class RunnerOfflineUnits:
@@ -170,6 +176,12 @@ def connection_for(
     if key is not None and not unit.covers_key(key):
         raise TransactionMisuse("transaction does not lock this key")
     return unit.state.conn
+
+
+def runner_locked(store: RunnerStoreConnections, transaction: RunnerTransaction) -> Connection:
+    """The unit's connection for a decision about the runner ``store`` is bound to: only a unit locking that runner's
+    key."""
+    return connection_for(store, transaction, key=runner_lock(store.bound_runner_id()))
 
 
 def _read_connection(store: RunnerStoreConnections, transaction: _ReadTransaction, *, write: bool) -> Connection:
@@ -224,3 +236,4 @@ _transactions_conform: type[IRunnerTransactions] = RunnerTransactions
 _host_transactions_conform: type[IHostTransactions] = RunnerTransactions
 _read_units_conform: type[IRunnerReadUnits] = RunnerTransactions
 _offline_units_conform: type[IRunnerOfflineUnits] = RunnerOfflineUnits
+_runner_units_conform: type[IRunnerUnits] = RunnerBoundTransactions

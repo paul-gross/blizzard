@@ -21,6 +21,7 @@ from blizzard.runner.leases.activity import (
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import metadata as runner_metadata
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store, runner_store_errors
 from tests.support.runner_mint import new_mint
@@ -64,9 +65,9 @@ class _CountingParkedIdsStore(SqlAlchemyRunnerStore):
         super().__init__(engine, errors)
         self.parked_lease_ids_calls = 0
 
-    def parked_lease_ids(self) -> set[str]:
+    def parked_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         self.parked_lease_ids_calls += 1
-        return super().parked_lease_ids()
+        return super().parked_lease_ids(transaction=transaction)
 
 
 def _lease_service(

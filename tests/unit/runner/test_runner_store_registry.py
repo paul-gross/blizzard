@@ -47,7 +47,7 @@ from blizzard.runner.stores import RunnerStores
 from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
 from blizzard.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IWriteRunnerUsageLimitRepository
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IRunnerLockOwner, IRunnerTransactions
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -82,7 +82,7 @@ _PORTS: dict[str, tuple[type[Any], ...]] = {
     "usage": (IReadUsageRepository, IWriteUsageRepository),
     "attachments": (IReadAttachmentRepository, IWriteAttachmentRepository),
     "git_commit_declarations": (IReadGitCommitDeclarationRepository, IWriteGitCommitDeclarationRepository),
-    "transactions": (IRunnerTransactions,),
+    "transactions": (IRunnerTransactions, IRunnerLockOwner),
     "checks": (IReadCheckRepository, IWriteCheckRepository),
     "elicitations": (IReadElicitationRepository, IWriteElicitationRepository),
     "invocation_boundaries": (IReadInvocationBoundaryRepository, IWriteInvocationBoundaryRepository),

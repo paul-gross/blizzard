@@ -48,6 +48,7 @@ from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunn
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
+from blizzard.runner.leases.chunk_hold import IReadChunkHolds
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.tracing.repository import IReadLeaseTraceCursor
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -212,6 +213,8 @@ RUNNER_ALLOWED_SCANS: list[Allowance] = [
         )
         for table in ("binding_release_intents", "binding_recoveries")
     ],
+    # A decision under the runner's lock reads whether the chunk's binding recovery is unfinished.
+    MethodScopedAllowance(IReadChunkHolds, "hold_facts", "binding_recoveries", 200, _ENV_SCOPED_HISTORY_REASON),
     # A settings snapshot reads the finite key vocabulary; provenance joins those keys to their changes.
     *[
         MethodScopedAllowance(

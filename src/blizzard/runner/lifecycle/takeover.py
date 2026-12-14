@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shlex
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -22,6 +22,7 @@ from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
+from blizzard.runner.auth.tokens import IWriteTokenRepository
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.environments.workspaces import IWorkspaceSpawnRoots
 from blizzard.runner.events.publisher import IRunnerEventPublisher
@@ -29,7 +30,9 @@ from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerPream
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import IHarnessLifecycleRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IReadChunkHolds
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import resume_workdir
 from blizzard.runner.leases.lease_auth import LeaseToken
@@ -37,6 +40,12 @@ from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.record import IReadLeaseRecordRepository
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.owned_process import IOwnedProcessControl, kill_owned_process
+from blizzard.runner.transactions import (
+    IRunnerTransactions,
+    LockedRunnerTransaction,
+    RunnerReadTransaction,
+    runner_lock,
+)
 
 if TYPE_CHECKING:
     from blizzard.runner.environments.repository import EnvBinding
@@ -72,6 +81,7 @@ __all__ = [
     "TakeoverCommand",
     "TakeoverDisplacement",
     "TakeoverError",
+    "TakeoverHeldReads",
     "TakeoverNotFound",
     "TakeoverOpenScope",
     "TakeoverOwnerUnresolvable",
@@ -227,12 +237,13 @@ class IReadTakeoverRepository(Protocol):
         reference lease it names, not the lease's own activeness."""
         ...
 
-    def open_takeover_for_chunk(self, chunk_id: str, *, unit: ITakeoverUnit | None = None) -> OpenTakeover | None:
+    def open_takeover_for_chunk(
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> OpenTakeover | None:
         """The chunk's open takeover, or ``None`` — a ``takeovers`` row with no
         ``takeover_ends`` row for the same ``takeover_id``.
 
-        At most one open takeover exists per chunk at a time. With ``unit`` the read joins the unit's
-        transaction; without, it reads on its own connection."""
+        At most one open takeover exists per chunk at a time. Given a ``transaction``, read on it."""
         ...
 
     def takeover_recorded(self, chunk_id: str, takeover_id: str) -> bool:
@@ -258,17 +269,17 @@ class IReadTakeoverRepository(Protocol):
         ...
 
 
-class IWriteTakeoverRepository(IReadTakeoverRepository, IWriteChunkHoldUnits, Protocol):
+class IWriteTakeoverRepository(IReadTakeoverRepository, IReadChunkHolds, Protocol):
     """Read-write takeover store — held only by the domain."""
 
-    def takeover_scope_current(self, scope: TakeoverOpenScope, *, unit: ITakeoverUnit) -> bool:
-        """Revalidate the admitted lease and held bindings under the identity lock."""
+    def takeover_scope_current(self, scope: TakeoverOpenScope, *, transaction: LockedRunnerTransaction) -> bool:
+        """Revalidate the admitted lease and held bindings on ``transaction``, which locks the runner's key."""
         ...
 
     def record_takeover(
         self,
         *,
-        unit: ITakeoverUnit,
+        transaction: LockedRunnerTransaction,
         takeover_id: str,
         chunk_id: str,
         lease_id: str | None,
@@ -278,15 +289,14 @@ class IWriteTakeoverRepository(IReadTakeoverRepository, IWriteChunkHoldUnits, Pr
         session: SessionReference,
         hold_epoch: int | None = None,
         fence_payload: str | None = None,
-        lease_token_hash: str | None = None,
         entered_at: datetime | None = None,
     ) -> int | None:
         """Open a takeover — recorded before any kill and before the interactive command
         is returned, so no later tick can race the human for the chunk.
 
-        The takeover row, the ``lease.minted`` fence fact (``fence_payload``), the reference lease's re-minted
-        token hash and — when nothing is left to kill — the entry fact (``entered_at``) commit in the ``unit``'s
-        transaction.
+        The takeover row, the ``lease.minted`` fence fact (``fence_payload``) and — when nothing is left to kill —
+        the entry fact (``entered_at``) commit with ``transaction``, which locks the runner's key; the caller writes
+        the reference lease's re-minted token on the same unit.
         Returns the fence fact's ``seq``, ``None`` when no fence was written."""
         ...
 
@@ -592,6 +602,17 @@ class TakeoverRecovery:
         return len(interrupted)
 
 
+@dataclass(frozen=True)
+class TakeoverHeldReads:
+    """The ports a takeover open reads under the runner's lock beside the takeover store's own, and the token store
+    its re-minted token is written through."""
+
+    leases: IReadLeaseRecordRepository
+    asks: IReadAskRepository
+    outbound: IReadOutboundRepository
+    tokens: IWriteTokenRepository
+
+
 class TakeoverService:
     """Composition-root-wired: the clock, harness registry, and process probe.
 
@@ -604,6 +625,9 @@ class TakeoverService:
         process: IOwnedProcessControl,
         *,
         takeover: IWriteTakeoverRepository,
+        held: TakeoverHeldReads,
+        transactions: IRunnerTransactions,
+        runner_id: str,
         elicitations: IWriteElicitationRepository,
         local_api_url: str,
         harnesses_for_lease: Callable[[str], IHarnessLifecycleRegistry],
@@ -611,6 +635,9 @@ class TakeoverService:
         events: IRunnerEventPublisher | None = None,
     ) -> None:
         self._takeover = takeover
+        self._held = held
+        self._transactions = transactions
+        self._runner_id = runner_id
         self._elicitations = elicitations
         self._workspaces = workspaces
         self._clock = clock
@@ -637,7 +664,6 @@ class TakeoverService:
             raise TakeoverOwnerUnresolvable(str(exc)) from exc
         now = self._clock.now()
         takeover_id = Id.mint(IdPrefix.TAKEOVER, self._clock).value
-        fence_epoch = admission.fence_epoch
         # A resume inherits no spawn env, so identity must be handed over. The token plaintext is never
         # persisted, so it is re-minted, invalidating the prior — in the decision transaction, so the displaced
         # worker loses runner-verb authority in the same instant the takeover holds its lease.
@@ -646,16 +672,16 @@ class TakeoverService:
 
         # Fact-before-command (bzh:crash-point-registry): the whole decision — the takeover, the fence fact for
         # a live entry, the re-minted token, and the entry itself when nothing is left to kill — commits
-        # in one transaction before anything is killed or returned.
-        # The at-most-one guard is re-read under the runner-identity lock, so two opens that both passed admission
-        # serialize here and the later one is refused.
-        with self._takeover.locked_takeover() as unit:
-            refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, unit=unit))
-            refuse_held_takeover(chunk_id, self._takeover.hold_facts(chunk_id, unit=unit))
-            if not self._takeover.takeover_scope_current(scope, unit=unit):
-                raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
+        # in one unit before anything is killed or returned. The unit locks the runner's key, the lock every lease
+        # mint, requeue, ask and binding recovery of this runner takes, so the admission is re-derived here on what
+        # they last committed: two opens that both passed admission serialize and the later one is refused, and the
+        # fence sits above every epoch a mint has taken.
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            admission = self._admitted_under_lock(scope, admission, force=force, transaction=locked)
+            fence_epoch = admission.fence_epoch
             seq = self._takeover.record_takeover(
-                unit=unit,
+                transaction=locked,
                 takeover_id=takeover_id,
                 chunk_id=chunk_id,
                 lease_id=reference.lease_id,
@@ -667,9 +693,9 @@ class TakeoverService:
                 # The fence bump: reported like a fresh lease mint, so the killed worker's
                 # buffered completion lands on a stale epoch.
                 fence_payload=json.dumps({"chunk_id": chunk_id, "epoch": fence_epoch}) if kills else None,
-                lease_token_hash=token_hash,
                 entered_at=None if kills else now,
             )
+            self._held.tokens.record_lease_token(reference.lease_id, token_hash, now, transaction=locked)
         if self._events is not None:
             self._events.publish_takeover_changed(chunk_id, takeover_id, cause="opened")
             if seq is not None:
@@ -709,6 +735,45 @@ class TakeoverService:
             harness_id=session.harness_id,
             env=env,
         )
+
+    def _admitted_under_lock(
+        self,
+        scope: TakeoverOpenScope,
+        admitted: TakeoverAdmission,
+        *,
+        force: bool,
+        transaction: LockedRunnerTransaction,
+    ) -> TakeoverAdmission:
+        """Re-admit ``scope`` on what ``transaction`` reads under the runner's lock — the open takeover, a pending
+        recovery or release, the held bindings and active lease, liveness, a buffered submission, a pending requeue
+        and the chunk's latest epoch — and derive the fence from it. Raise the refusal, or
+        :class:`ChunkNotTakeable` when the session or liveness admitted before the unit has changed."""
+        chunk_id = scope.chunk_id
+        refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, transaction=transaction))
+        facts = self._takeover.hold_facts(chunk_id, transaction=transaction)
+        refuse_held_takeover(chunk_id, facts)
+        if not self._takeover.takeover_scope_current(scope, transaction=transaction):
+            raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
+        active = facts.active_lease
+        current = replace(
+            scope,
+            open_takeover=None,
+            active_lease=active,
+            requeue_pending=facts.requeue_pending,
+            active_parked=active is not None
+            and active.lease_id in self._held.asks.parked_lease_ids(transaction=transaction),
+            submission_pending=active is not None
+            and active.lease_id in self._held.outbound.pending_submission_lease_ids(transaction=transaction),
+            latest_epoch=self._held.leases.latest_epoch(chunk_id, transaction=transaction),
+        )
+        admission = admit_takeover(current, force=force)
+        if (admission.reference, admission.session, admission.live) != (
+            admitted.reference,
+            admitted.session,
+            admitted.live,
+        ):
+            raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
+        return admission
 
     def close(self, scope: TakeoverCloseScope, takeover_id: str) -> None:
         """End ``takeover_id``, idempotently: ending one already ended — by this

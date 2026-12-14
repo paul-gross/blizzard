@@ -32,6 +32,8 @@ class FakeRunnerTransactions:
     """Opens a fresh unit per :meth:`begin`; ``units`` holds each one in the order it opened."""
 
     units: list[FakeRunnerUnit] = field(default_factory=list[FakeRunnerUnit])
+    #: The runner whose key a decision on these units declares.
+    runner_id: str = "runner"
 
     @contextmanager
     def begin(self) -> Generator[FakeRunnerUnit]:

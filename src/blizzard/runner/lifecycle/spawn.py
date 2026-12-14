@@ -82,7 +82,7 @@ from blizzard.runner.throttle.gate import (
     ThrottleGate,
 )
 from blizzard.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IRunnerUnits, runner_lock
 from blizzard.runner.transcripts.invocation_boundaries import IWriteInvocationBoundaryRepository, spawn_boundary_kind
 from blizzard.runner.transcripts.transcript_pump import (
     TranscriptPumpConfig,
@@ -172,7 +172,7 @@ class SpawnStores(TranscriptPumpStores, GateStores, OrphanStores, Protocol):
     @property
     def tokens(self) -> IWriteTokenRepository: ...
     @property
-    def transactions(self) -> IRunnerTransactions: ...
+    def transactions(self) -> IRunnerUnits: ...
 
 
 class SpawnHostStores(GateHostStores, Protocol):
@@ -880,12 +880,12 @@ class Spawner:
         retries_max: int | None = None,
         shell_route_id: str | None = None,
     ) -> MintedLease:
-        """Pin the mint's graph artifacts, record the lease, stash its capability-token hash, and
-        buffer the hub's fact. ``retries_max`` overrides the node's own declared budget when given
+        """Pin the mint's graph artifacts, then — in one unit locking the runner's key, the lock a takeover's fence
+        takes — read the chunk's latest epoch, record the lease, stash its capability-token hash, and buffer the
+        hub's fact. ``retries_max`` overrides the node's own declared budget when given
         — used only by the two zero-budget, never-spawned escalation mints; every ordinary caller
         leaves it unset. ``harness_id=None`` is the escalation-only mode: no member of the
         acceptable set resolved, so it resolves no stamps and records no mint owner."""
-        epoch = next_lease_epoch(self.ctx.stores.lease_record.latest_epoch(chunk_id), envelope.epoch)
         lease_id = Id.mint(IdPrefix.LEASE, self.ctx.clock).value
         node = envelope.node
         budget = resolved_retries_max(retries_max, node.retries_max, self.ctx.config.default_retries_max)
@@ -908,43 +908,50 @@ class Spawner:
         # plaintext carried forward to the spawn preamble alone and never persisted.
         token, token_hash = LeaseToken.mint()
         facts = OutboundFacts(self.ctx)
-        fact_kind, fact_payload = facts.lease_minted_fact(chunk_id, lease_id, epoch=epoch)
-        # One transaction: the lease, its mint owner (none for an escalation-only mint), its token hash and
+        # One unit: the epoch read, the lease, its mint owner (none for an escalation-only mint), its token hash and
         # its `lease.minted` fact. A crash before the commit leaves no lease; after it, every part of it.
-        seq = self.ctx.stores.lease_record.record_mint(
-            NewMint(
-                lease=NewLease(
-                    lease_id=lease_id,
-                    chunk_id=chunk_id,
-                    graph_id=envelope.graph_id,
-                    node_id=node.node_id,
-                    node_name=node.node_name,
-                    epoch=epoch,
-                    retries_max=budget,
-                    checks_timeout_seconds=node.checks_timeout
-                    if node.checks_timeout is not None
-                    else self.ctx.config.default_checks_timeout_seconds,
-                    time_limit_seconds=node.time_limit_seconds
-                    if node.time_limit_seconds is not None
-                    else self.ctx.config.default_time_limit_seconds,
-                    session_name=None if node.mode == "shell" else node.session_name,
-                    resolved_model=model,
-                    resolved_effort=effort,
-                    resolved_compaction_window=compaction_window,
-                    graph_name=envelope.graph_name,
-                    work_refs=tuple(
-                        WorkRefStamp(source=w["source"], ref=w["ref"], label=w.get("label")) for w in envelope.work_refs
-                    ),
-                    created_at=at,
-                ),
-                harness_id=harness_id,
-                token_hash=token_hash,
-                fact_kind=fact_kind,
-                fact_payload=fact_payload,
-                shell=node.mode == "shell",
-                shell_route_id=shell_route_id,
+        with self.ctx.stores.transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self.ctx.stores.transactions.runner_id)])
+            epoch = next_lease_epoch(
+                self.ctx.stores.lease_record.latest_epoch(chunk_id, transaction=locked), envelope.epoch
             )
-        )
+            fact_kind, fact_payload = facts.lease_minted_fact(chunk_id, lease_id, epoch=epoch)
+            seq = self.ctx.stores.lease_record.record_mint(
+                NewMint(
+                    lease=NewLease(
+                        lease_id=lease_id,
+                        chunk_id=chunk_id,
+                        graph_id=envelope.graph_id,
+                        node_id=node.node_id,
+                        node_name=node.node_name,
+                        epoch=epoch,
+                        retries_max=budget,
+                        checks_timeout_seconds=node.checks_timeout
+                        if node.checks_timeout is not None
+                        else self.ctx.config.default_checks_timeout_seconds,
+                        time_limit_seconds=node.time_limit_seconds
+                        if node.time_limit_seconds is not None
+                        else self.ctx.config.default_time_limit_seconds,
+                        session_name=None if node.mode == "shell" else node.session_name,
+                        resolved_model=model,
+                        resolved_effort=effort,
+                        resolved_compaction_window=compaction_window,
+                        graph_name=envelope.graph_name,
+                        work_refs=tuple(
+                            WorkRefStamp(source=w["source"], ref=w["ref"], label=w.get("label"))
+                            for w in envelope.work_refs
+                        ),
+                        created_at=at,
+                    ),
+                    harness_id=harness_id,
+                    fact_kind=fact_kind,
+                    fact_payload=fact_payload,
+                    shell=node.mode == "shell",
+                    shell_route_id=shell_route_id,
+                ),
+                transaction=locked,
+            )
+            self.ctx.stores.tokens.record_lease_token(lease_id, token_hash, at, transaction=locked)
         facts.published(seq, fact_kind, chunk_id, lease_id)
         if self.ctx.events is not None:
             self.ctx.events.publish_lease_changed(lease_id, chunk_id, cause="created")

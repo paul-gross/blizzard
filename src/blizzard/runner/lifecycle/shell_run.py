@@ -23,14 +23,14 @@ from blizzard.runner.lifecycle.shell_worker import ShellWorker
 from blizzard.runner.lifecycle.spawn import Spawner, SpawnStores
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.submissions import Completion, CompletionArtifact
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IRunnerUnits
 
 __all__ = ["advance_shell", "cancel_shell", "drain_shell"]
 
 
 class ShellStores(SpawnStores, Protocol):
     @property
-    def transactions(self) -> IRunnerTransactions: ...
+    def transactions(self) -> IRunnerUnits: ...
 
 
 class ShellContext(AttemptContext, Protocol):

@@ -11,7 +11,6 @@ from sqlalchemy import Row, Select
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.takeover_store import TakeoverStore
 from blizzard.runner.store.schema import lease_closures
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import (
@@ -44,7 +43,6 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
     create_all(runner_metadata, engine)
     counting = _RowCountingConnections(engine, runner_store_errors(), FIXTURE_RUNNER_ID)
     asks = AskStore(counting)
-    takeover = TakeoverStore(counting)
     leases = LeaseRecordStore(counting)
 
     def mint(lease_id: str, chunk_id: str) -> None:
@@ -68,7 +66,6 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
         mint(lease, "ch_old")
         record_ask_in_unit(
             asks,
-            holds=takeover,
             lease_id=lease,
             chunk_id="ch_old",
             question_id=question,
@@ -92,7 +89,6 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
     mint("lease_live", "ch_live")
     record_ask_in_unit(
         asks,
-        holds=takeover,
         lease_id="lease_live",
         chunk_id="ch_live",
         question_id="q_live",

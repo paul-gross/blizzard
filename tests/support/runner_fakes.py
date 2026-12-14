@@ -187,7 +187,7 @@ from tests.support import engine_lifecycle
 from tests.support.child_launch import CHECKS
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_process import StandaloneRunner, build_runner_process
-from tests.support.runner_units import record_served_answer
+from tests.support.runner_units import record_served_answer, transactions_over
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -454,7 +454,7 @@ def make_stores(store: SqlAlchemyRunnerStore) -> RunnerStores:
         usage=store,
         attachments=store,
         git_commit_declarations=store,
-        transactions=store,
+        transactions=transactions_over(store),
         checks=store,
         elicitations=store,
         invocation_boundaries=store,
