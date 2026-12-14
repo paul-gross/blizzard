@@ -1,11 +1,12 @@
-# The Postgres concurrency proof (blizzard:postgres-uow-concurrency) — `scripts/check_hub_uow_postgres.py` run against a
-# Postgres service.
+# The Postgres concurrency proofs — `scripts/check_hub_uow_postgres.py` (blizzard:postgres-uow-concurrency) and
+# `scripts/check_runner_uow_postgres.py` (blizzard:postgres-runner-uow-concurrency), run against one Postgres service.
 #
-# It races pairs of hub writers on a scratch database and, on a second database migrated to the head revision with
-# foreign keys enforced, a scoped write against a tenant's close, two closes of the last two open tenants, the drain
+# The hub proof races pairs of hub writers on a scratch database and, on a second database migrated to the head revision
+# with foreign keys enforced, a scoped write against a tenant's close, two closes of the last two open tenants, the drain
 # of a tenant with a row in every table it owns, keyed locks of different keys, and egress cursor serialization for a
-# pass followed by a reset and queued resets, including stale pass rejection. SQLite's single writer lock serializes
-# every writer, so no other tier can tell whether these hold on Postgres.
+# pass followed by a reset and queued resets, including stale pass rejection. The runner proof races the runner store's
+# locks, settings compare-and-set, unique-key first writes and counter allocations, each case on its own migrated runner
+# store. SQLite's single writer lock serializes every writer, so no other tier can tell whether these hold on Postgres.
 #
 # It runs daily and on demand; never on a pull request, a `master` push, or as a called workflow, so day-to-day
 # landings pay nothing for it. A failing case exits non-zero and fails the run.
@@ -21,7 +22,7 @@ permissions:
 
 jobs:
   postgres-uow-concurrency:
-    name: hub writers racing on Postgres (blizzard:postgres-uow-concurrency)
+    name: hub and runner writers racing on Postgres (blizzard:postgres-uow-concurrency, blizzard:postgres-runner-uow-concurrency)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -44,9 +45,15 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.12"
-      - name: provision blizzard (the proof drives the Postgres driver)
+      - name: provision blizzard (the proofs drive the Postgres driver)
         run: uv sync --extra postgres
       - name: concurrency proof — `scripts/check_hub_uow_postgres.py`
         env:
           BLIZZARD_UOW_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: uv run --extra postgres python scripts/check_hub_uow_postgres.py
+      - name: runner concurrency proof — `scripts/check_runner_uow_postgres.py`
+        # A failing hub proof does not hide the runner's result.
+        if: ${{ !cancelled() }}
+        env:
+          BLIZZARD_UOW_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: uv run --extra postgres python scripts/check_runner_uow_postgres.py
