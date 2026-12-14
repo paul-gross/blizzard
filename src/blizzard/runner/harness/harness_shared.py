@@ -15,13 +15,21 @@ from dataclasses import dataclass
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.trace_export.settings import SUPPORTED_PROTOCOL
-from blizzard.runner.harness.adapter import WorkerPreamble
+from blizzard.runner.harness.adapter import HarnessSpawnError, WorkerPreamble
+from blizzard.runner.harness.internal.env_file_text import EnvFileText
 from blizzard.runner.harness.json_value import JsonObject, decode_json
 from blizzard.runner.harness.session_settings import SessionEnvironment
 from blizzard.runner.harness.telemetry_signals import TelemetrySignal
-from blizzard.runner.process.child_env import AllowlistedEnv
+from blizzard.runner.process.child_env import AllowlistedEnv, IEnvFileText, WorkerEnvFileError
 
 _log = get_logger("blizzard.runner.harness")
+
+#: The prefix of every per-spawn identity name :func:`build_identity_env` writes.
+IDENTITY_PREFIX = "BLIZZARD_"
+#: OpenTelemetry's trace carrier, written beside ``BLIZZARD_TRACEPARENT``.
+TRACEPARENT_VARIABLE = "TRACEPARENT"
+#: The prefix of winter's own exporter names, which the runner alone hands a worker.
+WINTER_OTEL_PREFIX = "WINTER_OTEL_"
 
 # The literal `<Choice>{name}</Choice>` reply delimiters, declared once for both adapters.
 CHOICE_OPEN = "<Choice>"
@@ -96,6 +104,20 @@ def receiver_env(signal: TelemetrySignal, local_api_url: str, lease_token: str) 
     }
 
 
+def env_file_text() -> IEnvFileText:
+    """The reader a worker launch takes its ``[worker] env_file`` through."""
+    return EnvFileText()
+
+
+def captured_environment(env: AllowlistedEnv) -> SessionEnvironment:
+    """The environment a launch takes from ``env``, captured once; an unreadable or refused ``[worker] env_file``
+    fails the launch as a :class:`HarnessSpawnError` naming the file."""
+    try:
+        return SessionEnvironment.capture(env, env_file_text())
+    except WorkerEnvFileError as exc:
+        raise HarnessSpawnError(str(exc)) from exc
+
+
 def build_identity_env(
     preamble: WorkerPreamble,
     chunk_id: str,
@@ -123,12 +145,12 @@ def build_identity_env(
     if preamble.traceparent:
         # `BLIZZARD_TRACEPARENT` is the only name the CLI reads; `TRACEPARENT` is OpenTelemetry's carrier name.
         env["BLIZZARD_TRACEPARENT"] = preamble.traceparent
-        env["TRACEPARENT"] = preamble.traceparent
+        env[TRACEPARENT_VARIABLE] = preamble.traceparent
         if preamble.worker_programs and preamble.lease_token:
             env.update(receiver_env(TelemetrySignal.TRACES, preamble.local_api_url, preamble.lease_token))
             # Winter ignores the generic names and switches on only its own; it appends `/v1/traces` itself.
-            env["WINTER_OTEL_EXPORTER_OTLP_ENDPOINT"] = preamble.local_api_url
-            env["WINTER_OTEL_EXPORTER_OTLP_HEADERS"] = f"x-blizzard-lease-token={preamble.lease_token}"
+            env[f"{WINTER_OTEL_PREFIX}EXPORTER_OTLP_ENDPOINT"] = preamble.local_api_url
+            env[f"{WINTER_OTEL_PREFIX}EXPORTER_OTLP_HEADERS"] = f"x-blizzard-lease-token={preamble.lease_token}"
     if elicitation:
         env["BLIZZARD_ELICITATION"] = "1"
     return env

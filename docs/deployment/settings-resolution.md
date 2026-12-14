@@ -9,12 +9,11 @@
 | Node value            | Authored node key, then the hub's `node_defaults` setting, then that setting's default.                                                                 |
 | Record field          | Record field, then default.                                                                                                                             |
 | Captured landing term | The term captured on the visit's first turn holds until the visit ends.                                                                                 |
-| Worker environment    | Passthrough names and the base allowlist; see [worker spawn](./worker-spawn.md).                                                                        |
+| Worker environment    | `worker.env`, then `worker.env_file`, then passthrough names and the base allowlist; see [worker spawn](./worker-spawn.md).                             |
 
 The default is the one the key or field declares; a dependent effective default is explained in its account. The planned
-`action_timeout_seconds`, `worker.env`, and `worker.env_file` are **not available in this version**. Once implemented,
-`action_timeout_seconds` will fall back to `action_pass_seconds`. Worker environment precedence will be `worker.env`,
-`worker.env_file`, passthrough, then base allowlist.
+`action_timeout_seconds` is **not available in this version**. Once implemented, it will fall back to
+`action_pass_seconds`.
 
 ## Every tuning knob
 
@@ -111,6 +110,8 @@ names overlap.
 | `runner[].throttle.utilization.below_pct`            | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnerthrottleutilizationbelow_pct)            |
 | `runner[].throttle.utilization.windows`              | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnerthrottleutilizationwindows)              |
 | `runner[].transcripts_root`                          | `HOST_REGISTRY`    | `""`                               | runner       | [Account](./runner-settings.md#runnertranscripts_root)                        |
+| `runner[].worker.env`                                | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnerworkerenv)                               |
+| `runner[].worker.env_file`                           | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnerworkerenv_file)                          |
 | `runner[].worker.env_passthrough`                    | `HOST_REGISTRY`    | `[]`                               | runner       | [Account](./runner-settings.md#runnerworkerenv_passthrough)                   |
 | `runner[].worker.path_prepend`                       | `HOST_REGISTRY`    | `[]`                               | runner       | [Account](./runner-settings.md#runnerworkerpath_prepend)                      |
 | `runner[].worker.shell`                              | `HOST_REGISTRY`    | `"/bin/bash"`                      | runner       | [Account](./runner-settings.md#runnerworkershell)                             |

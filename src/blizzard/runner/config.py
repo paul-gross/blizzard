@@ -28,7 +28,8 @@ from blizzard.runner.environments.workspaces import home_workspace_id
 from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.bundle import HARNESS_CONFIG_DIRNAME
-from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
+from blizzard.runner.harness.harness_shared import WINTER_OTEL_PREFIX
+from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings, is_model_override, worker_env_refusal
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
@@ -59,9 +60,6 @@ from blizzard.runner.throttle.settings import (
     UtilizationSettings,
 )
 from blizzard.runner.tracing.config import RunnerTracingConfig
-
-#: Winter's own exporter variables; only the runner sets them, and only under `worker_programs`.
-_WINTER_OTEL_PREFIX = "WINTER_OTEL_"
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8431
@@ -930,6 +928,10 @@ class RunnerConfig:
     #: The declared extension to the worker spawn-environment allowlist — a
     #: worker's env is that allowlist, never a full ``os.environ`` copy.
     worker_env_passthrough: tuple[str, ...] = ()
+    #: The worker-only values (``[worker] env``), which no tool child takes; none states a refused name.
+    worker_env_values: tuple[tuple[str, str], ...] = ()
+    #: The absolute file of worker-only ``KEY=VALUE`` lines (``[worker] env_file``), read at each worker launch.
+    worker_env_file: str | None = None
     #: Absolute directories (``~`` expanded at load) led onto every worker's ``PATH`` ahead of the daemon's own.
     worker_path_prepend: tuple[str, ...] = ()
     node_defaults: RunnerNodeDefaults = field(default_factory=RunnerNodeDefaults)
@@ -994,6 +996,8 @@ class RunnerConfig:
             "harness.config_dir": str(self.harness_config_dir) if self.harness_config_dir else None,
             "harness.identity_timeout_seconds": self.harness_identity_timeout_seconds,
             "worker.env_passthrough": list(self.worker_env_passthrough),
+            "worker.env": dict(self.worker_env_values),
+            "worker.env_file": self.worker_env_file,
             "worker.path_prepend": list(self.worker_path_prepend),
             "worker.shell": self.worker_shell,
             "node_defaults.retries_max": self.node_defaults.retries_max,
@@ -1040,10 +1044,19 @@ class RunnerConfig:
         # `worker_programs`, so a passed-through value would skip the receiver's lease check and redaction.
         dropped = {
             *self.dropped_otel_passthrough(tracing),
-            *(n for n in self.worker_env_passthrough if n.startswith(_WINTER_OTEL_PREFIX)),
+            *self.dropped_model_override_passthrough(),
+            *(n for n in self.worker_env_passthrough if n.startswith(WINTER_OTEL_PREFIX)),
         }
         passthrough = tuple(name for name in self.worker_env_passthrough if name not in dropped)
-        return AllowlistedEnv.of(passthrough, path_prepend=self.worker_path_prepend, shell=self.worker_shell)
+        return AllowlistedEnv.of(
+            passthrough,
+            path_prepend=self.worker_path_prepend,
+            shell=self.worker_shell,
+            values=dict(self.worker_env_values),
+            env_file=self.worker_env_file,
+            refusal=worker_env_refusal,
+            withhold_otel=tracing.enabled(),
+        )
 
     def tool_env(self, tracing: TracingSettings) -> ChildEnv:
         """The tool profile every runner-launched tool child (``git``, ``winter``, checks, probes) is built from —
@@ -1056,7 +1069,12 @@ class RunnerConfig:
         credentials."""
         if not tracing.enabled():
             return ()
-        return tuple(name for name in self.worker_env_passthrough if name.startswith(("OTEL_", _WINTER_OTEL_PREFIX)))
+        return tuple(name for name in self.worker_env_passthrough if name.startswith(("OTEL_", WINTER_OTEL_PREFIX)))
+
+    def dropped_model_override_passthrough(self) -> tuple[str, ...]:
+        """The ``ANTHROPIC_MODEL``-family names in ``[worker] env_passthrough``, withheld from every child: they
+        override the model a resumed session restores. Dropped rather than refused, so an existing host file loads."""
+        return tuple(name for name in self.worker_env_passthrough if is_model_override(name))
 
     @property
     def missing_worker_path_prepend_entries(self) -> tuple[str, ...]:  # ast-grep-ignore: bzh:property-delegates

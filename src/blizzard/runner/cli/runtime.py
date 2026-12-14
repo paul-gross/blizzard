@@ -1204,6 +1204,22 @@ def start(
         process.close()
 
 
+def worker_env_warnings(config: RunnerConfig, tracing: TracingSettings) -> tuple[str, ...]:
+    """What a runner's start warns about its worker environment: each missing ``path_prepend`` entry, and each
+    ``env_passthrough`` name withheld from every worker."""
+    warnings = [
+        f"[worker] path_prepend entry does not exist: {missing}"
+        for missing in config.missing_worker_path_prepend_entries
+    ]
+    if dropped := config.dropped_otel_passthrough(tracing):
+        warnings.append(f"[worker] env_passthrough OTEL_* names are dropped while tracing is on: {', '.join(dropped)}")
+    if dropped := config.dropped_model_override_passthrough():
+        warnings.append(
+            f"[worker] env_passthrough names that override a session's model are dropped: {', '.join(dropped)}"
+        )
+    return tuple(warnings)
+
+
 def serve_seeded(
     config: HostConfig,
     process: HostProcess,
@@ -1221,14 +1237,8 @@ def serve_seeded(
             raise click.ClickException(f"runner {built.config.name}: {refusal}")
     tracing = TracingSettings.of(os.environ)
     for built in runners:
-        for missing in built.config.missing_worker_path_prepend_entries:
-            click.echo(f"warning: runner {built.config.name}: [worker] path_prepend entry does not exist: {missing}")
-        if dropped := built.config.dropped_otel_passthrough(tracing):
-            names = ", ".join(dropped)
-            click.echo(
-                f"warning: runner {built.config.name}: [worker] env_passthrough OTEL_* names are dropped while "
-                f"tracing is on: {names}"
-            )
+        for warning in worker_env_warnings(built.config, tracing):
+            click.echo(f"warning: runner {built.config.name}: {warning}")
     # The app is built over the host's own keys, never a runner's.
     shared = config.host_view()
     # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its

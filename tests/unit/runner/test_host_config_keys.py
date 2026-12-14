@@ -27,6 +27,7 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
+from blizzard.runner.harness.harness_shared import env_file_text
 from blizzard.runner.host_config import (
     GRADUATED_WORKSPACE_KEYS,
     RETIRED_KEYS,
@@ -192,7 +193,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
     assert config.settings_values()["claude_code.transcript.context_tail_bytes"] == 512
     assert (config.worker_env_passthrough, config.worker_path_prepend) == (("FOO",), ("/opt/bin",))
     assert config.worker_shell == "/opt/bin/sh"
-    assert config.worker_env(NO_TRACING).worker({}).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
+    assert config.worker_env(NO_TRACING).worker({}, env_file_text()).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
 
     assert _round_tripped(tmp_path) == replace(config, autonomy_source="")
 

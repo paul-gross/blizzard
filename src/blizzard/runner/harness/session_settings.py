@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
-from blizzard.runner.process.child_env import CLAUDE_CODE_SHELL_VARIABLE, AllowlistedEnv, ChildEnv
+from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv, IEnvFileText, worker_profile
 
 # The environment keys that locate any harness's session/config home; a binding names its own beside them.
 _SHARED_HOME_KEYS = ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
@@ -15,14 +15,17 @@ _SHARED_HOME_KEYS = ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
 @domain_model
 @dataclass(frozen=True)
 class SessionEnvironment:
-    """A resolved allowlisted tool profile and worker shell, frozen at launch."""
+    """A resolved allowlisted tool profile, worker shell, and worker-only layer, frozen at launch."""
 
     pairs: tuple[tuple[str, str], ...]
     shell: str
+    #: The worker-only layer, read once at capture, which :meth:`worker` applies and :meth:`tool` does not.
+    overlay: tuple[tuple[str, str], ...] = ()
 
     @classmethod
-    def capture(cls, env: AllowlistedEnv) -> "SessionEnvironment":
-        return cls(tuple(env.variables.items()), env.shell)
+    def capture(cls, env: AllowlistedEnv, env_file_text: IEnvFileText) -> "SessionEnvironment":
+        """The environment ``env`` resolves to now; reads ``[worker] env_file``, so a launch fails on its error."""
+        return cls(tuple(env.variables.items()), env.shell, tuple(env.worker_overlay(env_file_text).items()))
 
     @property
     def variables(self) -> dict[str, str]:
@@ -32,7 +35,7 @@ class SessionEnvironment:
         return ChildEnv(self.pairs)
 
     def worker(self, identity: Mapping[str, str]) -> ChildEnv:
-        return self.tool().adding({CLAUDE_CODE_SHELL_VARIABLE: self.shell, **identity})
+        return worker_profile(self.tool(), dict(self.overlay), self.shell, identity)
 
 
 @domain_model
@@ -80,7 +83,7 @@ class SessionSettings:
                     env.pop(key, None)
             settings = replace(
                 self,
-                environment=SessionEnvironment(tuple(env.items()), self.environment.shell),
+                environment=replace(self.environment, pairs=tuple(env.items())),
                 transcript_root=origin.transcript_root,
             )
         if recorded_root:

@@ -5,6 +5,7 @@ pairs each section kind with its declarations by id, several where the binary's 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import Executor
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from blizzard.runner.harness.bundle import (
     HarnessSource,
 )
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_SECTION
+from blizzard.runner.harness.claude_code.telemetry import RUNNER_OWNED_NAMES
 from blizzard.runner.harness.declaration import (
     HarnessSection,
     IHarnessDeclaration,
@@ -35,6 +37,7 @@ from blizzard.runner.harness.declaration import (
     SharedHarnessInputs,
 )
 from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.harness.harness_shared import IDENTITY_PREFIX, TRACEPARENT_VARIABLE, WINTER_OTEL_PREFIX
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
 from blizzard.runner.harness.health import HarnessHealthResult
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
@@ -47,7 +50,7 @@ from blizzard.runner.harness.internal.bundle_publisher import (
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus
-from blizzard.runner.harness.opencode.section import OPENCODE_SECTION
+from blizzard.runner.harness.opencode.section import OPENCODE_CONFIG_VARIABLES, OPENCODE_SECTION
 from blizzard.runner.harness.registry import (
     HarnessBinding,
     HarnessRegistry,
@@ -58,7 +61,7 @@ from blizzard.runner.harness.registry import (
 )
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
+from blizzard.runner.process.child_env import CLAUDE_CODE_SHELL_VARIABLE, PATH_VARIABLE, AllowlistedEnv, ChildEnv
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.probe import IProcessProbe
 
@@ -380,9 +383,40 @@ def published_harness_snapshot(runtime_root: Path) -> Path | None:
     return published_snapshot(runtime_root)
 
 
+# The names a worker-only value (`[worker] env`, `[worker] env_file`) may not state: every name the runner writes into
+# a worker's environment itself, whose value would silently replace the operator's. Each layer's names are imported
+# from the module that writes them, so a name the runner starts writing is refused without a second edit.
+
+#: The exact names the runner writes: ``PATH`` from ``path_prepend``, the worker shell, OpenCode's config, the trace
+#: carrier, and the names that point a worker's telemetry at the runner's receiver.
+REFUSED_NAMES = frozenset(
+    {PATH_VARIABLE, CLAUDE_CODE_SHELL_VARIABLE, TRACEPARENT_VARIABLE, *OPENCODE_CONFIG_VARIABLES, *RUNNER_OWNED_NAMES}
+)
+#: The families the runner writes: the per-spawn identity, and winter's own exporter.
+REFUSED_PREFIXES = (IDENTITY_PREFIX, WINTER_OTEL_PREFIX)
+#: The names that override the model a resumed session restores.
+MODEL_OVERRIDES = re.compile(r"^ANTHROPIC_(\w+_)?MODEL$")
+
+
+def is_model_override(name: str) -> bool:
+    return MODEL_OVERRIDES.match(name) is not None
+
+
+def worker_env_refusal(name: str) -> str | None:
+    """Why ``name`` may not be stated as a worker-only value, or ``None`` when it may."""
+    if name in REFUSED_NAMES or name.startswith(REFUSED_PREFIXES):
+        return "is written by the runner itself"
+    if is_model_override(name):
+        return "overrides the model a resumed session restores"
+    return None
+
+
 __all__ = [
     "HARNESS_RUNTIME_FILES",
     "HARNESS_SECTION_KINDS",
+    "MODEL_OVERRIDES",
+    "REFUSED_NAMES",
+    "REFUSED_PREFIXES",
     "HarnessSections",
     "HarnessSettings",
     "build_production_harnesses",
@@ -397,12 +431,14 @@ __all__ = [
     "harness_catalog",
     "harness_families",
     "inspect_harness_bundle",
+    "is_model_override",
     "load_published_harness_bundle",
     "publish_harness_bundle",
     "published_harness_snapshot",
     "select_harness_bindings",
     "shared_inputs",
     "version_probe",
+    "worker_env_refusal",
 ]
 
 
