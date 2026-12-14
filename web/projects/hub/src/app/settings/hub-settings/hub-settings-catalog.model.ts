@@ -79,7 +79,7 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
         prose:
           'The longest the hub spends on one round of its own actions. A round that runs over is stopped, with a ' +
           'further 30 seconds allowed for it to wrap up. A change already being saved is always allowed to finish, ' +
-          'so the limit never leaves a change half saved.',
+          'so the limit never leaves a change half saved. A step may set its own limit.',
         kind: seconds(1),
       },
     ],
@@ -120,15 +120,15 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
         title: 'Stuck after',
         prose:
           'How many turns in a row a hub step may run out of time before it is handed to a person as stuck. A turn ' +
-          'interrupted by a restart does not count.',
+          'interrupted by a restart does not count. This applies unless the step sets its own.',
         kind: count(1, 'turns'),
       },
       {
         key: 'node_defaults.park_poll_floor_seconds',
         title: 'Parked check interval',
         prose:
-          'The least time between checks on a change that is waiting for someone to merge it, however often its ' +
-          'step checks otherwise. A longer interval spends less of the forge request budget on parked changes.',
+          'The least time between checks on a change awaiting a merge, however often its step checks, unless the step ' +
+          'sets its own. A longer interval spends less of the forge request budget on parked changes.',
         kind: seconds(1),
       },
       {

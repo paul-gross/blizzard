@@ -324,7 +324,7 @@ describe('ChunkEscalation', () => {
       [
         'hub-action-stuck',
         'hub node `deliver` action `land` was cut off at its 330s deadline in its last 3 turns',
-        "The hub node's action was cut off at its deadline three turns in a row (epoch 3).",
+        "The hub node's action was cut off at its deadline too many turns in a row (epoch 3).",
       ],
       [
         'unroutable-outcome',

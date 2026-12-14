@@ -330,6 +330,23 @@ def test_three_cut_offs_in_a_row_escalate_the_fourth_turn_one_epoch_up(tmp_path:
     assert f"at its 0.6s pass deadline or its {BUILD_BOUND_SECONDS:g}s build bound" in stuck
 
 
+def test_a_node_s_own_timeout_and_threshold_bound_its_turns_and_name_its_escalation(tmp_path: Path) -> None:
+    world = _World(tmp_path)
+    keys = "\n    stuck_after: 1\n    action_timeout_seconds: 1"
+    chunk_id = world.at_step("test.block", f' \n    with: {{seconds: ["2"]}}{keys}')
+
+    for _ in range(2):
+        world.tick()
+
+    assert world.outcomes(chunk_id) == ["cut-off", "escalated"]
+    (overran,) = world.events("hub-action-overran")
+    assert json.loads(overran.detail)["bound_seconds"] == pytest.approx(1.3)
+    with world.hub.engine.connect() as conn:
+        stuck = conn.execute(hub_scoped(select(s.escalations.c.detail))).scalar_one()
+    assert "was cut off on each of its last 1 turns" in stuck
+    assert "at its 1.3s pass deadline" in stuck
+
+
 def test_an_interrupted_turn_neither_counts_toward_the_run_nor_resets_it(tmp_path: Path) -> None:
     world = _World(tmp_path, pass_seconds=_SHORT_BOUND)
     chunk_id = world.at_step("test.block", ' \n    with: {seconds: ["0.8"]}')

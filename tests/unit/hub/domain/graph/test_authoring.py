@@ -190,6 +190,24 @@ def test_reify_defaults_poll_interval_and_timeout_to_none() -> None:
     assert merge.poll_timeout_seconds is None
 
 
+@pytest.mark.parametrize("authored", [True, False])
+def test_reify_carries_a_hub_node_s_override_keys(authored: bool) -> None:
+    keys = {"stuck_after": 5, "park_poll_floor_seconds": 300, "action_timeout_seconds": 90}
+    merge_doc: dict[str, object] = {
+        "executor": "hub",
+        "action": "test.sequence",
+        "with": {"choices": ["pending", "success"]},
+        "judgement": {"choices": {"success": {"description": "ok", "to": "done"}}},
+    }
+    if authored:
+        merge_doc.update(keys)
+    graph = Reification.of(GraphDoc.of({"name": "t", "entry": "merge", "nodes": {"merge": merge_doc}}), _clock()).graph
+    merge = graph.node_by_name("merge")
+    assert merge is not None
+    reified = (merge.stuck_after, merge.park_poll_floor_seconds, merge.action_timeout_seconds)
+    assert reified == ((5, 300, 90) if authored else (None, None, None))
+
+
 def test_reify_preserves_judgement_prompt_and_addendum() -> None:
     doc = _bas_dwf_doc()
     graph = Reification.of(doc, _clock()).graph

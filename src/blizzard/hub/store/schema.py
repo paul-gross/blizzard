@@ -169,6 +169,10 @@ graph_nodes = Table(
     Column("action_args", Text, nullable=True),
     # The ``run`` of a hub node the carry-over could not name an action for, verbatim; null on every other node.
     Column("legacy_run", Text, nullable=True),
+    # A hub node's own override of a hub setting; null accepts the setting.
+    Column("stuck_after", Integer, nullable=True),
+    Column("park_poll_floor_seconds", Integer, nullable=True),
+    Column("action_timeout_seconds", Integer, nullable=True),
     # How many times landing reruns a failed inherited check on one head; null accepts the hub's
     # ``node_defaults.ci_reruns`` setting.
     Column("ci_reruns", Integer, nullable=True),

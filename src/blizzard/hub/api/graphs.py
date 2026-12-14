@@ -91,6 +91,12 @@ def _node_view(node: Node) -> GraphNodeView:
         ],
         action=node.action,
         action_args={name: list(values) for name, values in node.action_args.items()},
+        bounce_cap=node.bounce_cap,
+        poll_interval_seconds=node.poll_interval_seconds,
+        poll_timeout_seconds=node.poll_timeout_seconds,
+        stuck_after=node.stuck_after,
+        park_poll_floor_seconds=node.park_poll_floor_seconds,
+        action_timeout_seconds=node.action_timeout_seconds,
         ci_reruns=node.ci_reruns,
     )
 

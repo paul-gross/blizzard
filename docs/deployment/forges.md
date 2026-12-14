@@ -193,11 +193,12 @@ runs past it fails the attempt as the forge being unavailable, and the call is r
 [`retry_delays_seconds`](#retry_delays_seconds). Increasing it lets a slow forge answer; decreasing it gives up on a
 stalled one sooner. It must be a finite number greater than 0.
 
-Outer bounds still cap it. A hub node's action pass is cancelled at `action_pass_seconds`, whatever its calls' timeouts
-([observability.md](./observability.md#the-operational-event-log)). The commit check stops waiting on the forge after 10
-seconds. A write holds the lock its token takes on the forge for each whole attempt, so a longer timeout keeps the
-token's other writes waiting longer behind a stalled one. An edit reaches the forge's adapters on their next use, with
-no restart.
+Outer bounds still cap it. A hub node's action pass is cancelled at the node's
+[`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds), else `action_pass_seconds`, whatever its calls'
+timeouts ([observability.md](./observability.md#the-operational-event-log)). The commit check stops waiting on the forge
+after 10 seconds. A write holds the lock its token takes on the forge for each whole attempt, so a longer timeout keeps
+the token's other writes waiting longer behind a stalled one. An edit reaches the forge's adapters on their next use,
+with no restart.
 
 ## `retry_delays_seconds`
 
@@ -208,6 +209,6 @@ when it answers `5xx`, cannot be reached, or an attempt runs past the forge's
 [`attempt_timeout_seconds`](#attempt_timeout_seconds); a refusal for its rate is never retried. It holds at most 5
 waits, each a finite number of seconds, 0 or more.
 
-The same outer bounds cap it: the waits count toward `action_pass_seconds` and the commit check's 10 seconds. A write
+The same outer bounds cap it: the waits count toward the action pass's bound and the commit check's 10 seconds. A write
 releases its token's lock during each wait, never holding it through one. An edit reaches the forge's adapters on their
 next use, with no restart.

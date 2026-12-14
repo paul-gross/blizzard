@@ -150,3 +150,8 @@ def test_only_shell_changes_runner_identity() -> None:
     legacy = _doc(node)
     assert not legacy.differs_from(_doc({**node, "mode": "agent"}))
     assert legacy.differs_from(_doc(_shell()))
+
+
+@pytest.mark.parametrize("key", ["stuck_after", "park_poll_floor_seconds", "action_timeout_seconds"])
+def test_a_shell_node_refuses_a_hub_override_key_naming_it(key: str) -> None:
+    assert f"node `verify`: `{key}` is only legal on a hub node" in _errors({**_shell(), key: 5})

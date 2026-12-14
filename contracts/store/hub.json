@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1100_node_ci_reruns",
+  "head_revision": "20261214_1200_hub_node_keys",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4763,6 +4763,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "action_timeout_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "bounce_cap": {
           "deprecated": null,
           "nullable": true,
@@ -4841,6 +4847,12 @@
           "server_default": false,
           "type": "String"
         },
+        "park_poll_floor_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
         "poll_interval_seconds": {
           "deprecated": null,
           "nullable": true,
@@ -4888,6 +4900,12 @@
           "nullable": true,
           "server_default": false,
           "type": "String"
+        },
+        "stuck_after": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "tenant_id": {
           "deprecated": null,

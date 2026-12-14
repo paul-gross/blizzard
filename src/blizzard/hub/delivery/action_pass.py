@@ -33,7 +33,7 @@ _CP_ACTION_AFTER_WRITE_BEFORE_RESUME = crashpoint(
     "the effect writer has returned, possibly refusing or fencing; the action has not resumed",
 )
 
-#: How long past ``action_pass_seconds`` the caller waits before letting a pass go.
+#: How long past a pass's bound the caller waits before letting a pass go.
 ACTION_PASS_GRACE = timedelta(seconds=30)
 
 
@@ -111,16 +111,13 @@ def _settle(future: asyncio.Future[EffectResult], result: EffectResult) -> None:
 class ActionPassDriver:
     """Takes passes on the shared :class:`ActionLoop`, each driven by its caller's own task."""
 
-    def __init__(self, loop: ActionLoop, bound: PassBound | Callable[[], PassBound]) -> None:
+    def __init__(self, loop: ActionLoop, grace: timedelta = ACTION_PASS_GRACE) -> None:
         self._loop = loop
-        self._bound = bound
+        self._grace = grace
 
-    @property
-    def bound(self) -> PassBound:
-        return self._resolve_bound()
-
-    def _resolve_bound(self) -> PassBound:
-        return self._bound() if callable(self._bound) else self._bound
+    def bound_of(self, seconds: float) -> PassBound:
+        """The bound of a pass held to ``seconds``, with this driver's grace past it."""
+        return PassBound(seconds, self._grace)
 
     async def drive(
         self,
@@ -129,6 +126,7 @@ class ActionPassDriver:
         forges: VisitForges,
         write: Callable[[Effect], EffectResult],
         *,
+        bound: PassBound,
         cut_off: Callable[[], None],
     ) -> PassRun:
         """Run ``action``'s pass over ``visit``, writing each effect it records through ``write`` off this loop, and
@@ -137,7 +135,6 @@ class ActionPassDriver:
         caller = asyncio.get_running_loop()
         requests: asyncio.Queue[object] = asyncio.Queue()
         sink = _QueuedEffectSink(requests, caller)
-        bound = self.bound
         deadline = asyncio.timeout(bound.deadline_seconds())
         future = self._loop.submit(self._pass(action, visit, forges, sink, bound))
         writing: asyncio.Future[EffectResult] | None = None

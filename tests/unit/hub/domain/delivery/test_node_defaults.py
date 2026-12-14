@@ -74,17 +74,38 @@ def test_no_node_polls_at_the_setting_then_the_default() -> None:
     assert PollPolicy.of(None, _built_in()).interval == timedelta(seconds=30)
 
 
-def test_stuck_after_is_the_setting_then_the_default() -> None:
+def test_stuck_after_is_the_node_s_then_the_setting_then_the_default() -> None:
+    authored = replace(_deliver(), stuck_after=4)
+    assert _setting(stuck_after=2).stuck_after_of(authored.stuck_after) == 4
+    assert _setting(stuck_after=2).stuck_after_of(_deliver().stuck_after) == 2
+    assert _built_in().stuck_after_of(_deliver().stuck_after) == 3
+
+
+def test_a_visit_is_stuck_once_its_newest_turns_reach_the_threshold() -> None:
     two = [_CUT_OFF, _CUT_OFF]
-    assert is_stuck(two, _setting(stuck_after=2))
-    assert not is_stuck(two, _built_in())
-    assert is_stuck([*two, _CUT_OFF], _built_in())
+    assert is_stuck(two, 2)
+    assert not is_stuck(two, 3)
 
 
-def test_park_poll_floor_is_the_setting_then_the_default() -> None:
+def test_park_poll_floor_is_the_node_s_then_the_setting_then_the_default() -> None:
     parked = HubNodePollFact(node_id="nd", epoch=1, polled_at=_AT, kind="awaiting-merge")
+    authored = replace(_deliver(), park_poll_floor_seconds=600)
+    assert PollPolicy.of(authored, _setting(park_poll_floor_seconds=300)).due_at(parked) == _AT + timedelta(minutes=10)
     assert PollPolicy.of(_deliver(), _setting(park_poll_floor_seconds=300)).due_at(parked) == _AT + timedelta(minutes=5)
     assert PollPolicy.of(_deliver(), _built_in()).due_at(parked) == _AT + timedelta(minutes=2)
+
+
+def test_action_timeout_is_the_node_s_then_the_setting_then_the_default() -> None:
+    setting = NodeDefaultsConfig().node_defaults(action_pass_seconds=45)
+    authored = replace(_deliver(), action_timeout_seconds=90)
+    assert setting.action_timeout_of(authored.action_timeout_seconds) == timedelta(seconds=90)
+    assert setting.action_timeout_of(_deliver().action_timeout_seconds) == timedelta(seconds=45)
+    assert _built_in().action_timeout_of(_deliver().action_timeout_seconds) == timedelta(seconds=300)
+
+
+def test_an_action_pass_bound_past_timedelta_s_range_is_held_at_it() -> None:
+    held = NodeDefaultsConfig().node_defaults(action_pass_seconds=10**20).action_timeout
+    assert held > timedelta(days=999_999_998)
 
 
 def test_the_stuck_escalation_names_the_configured_threshold() -> None:
