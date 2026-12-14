@@ -21,8 +21,8 @@ from blizzard.runner.leases.git_commit_declaration import (
     GitCommitDeclarationUnknownRepo,
     IReadGitCommitDeclarationRepository,
 )
-from blizzard.runner.leases.lease_lock import ILeaseUnit, IWriteLeaseLock
 from blizzard.runner.leases.worker_lease import WorkerLease
+from blizzard.runner.transactions import IRunnerTransactions, LockedRunnerTransaction
 
 __all__ = [
     "RIDES_NO_COMPLETION_NOTE",
@@ -94,10 +94,10 @@ class IWriteGitCommitDeclarationRepository(IReadGitCommitDeclarationRepository, 
         branch: str,
         commit: str,
         declared_at: datetime,
-        unit: ILeaseUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
         """Append a worker's explicit git-commit declaration for ``repo`` in
-        ``environment_id`` on the lease-locked ``unit``'s transaction, durable when the unit commits, so it survives a
+        ``environment_id`` on ``transaction``, which locks the lease, durable when it commits, so it survives a
         ``kill -9`` before the collection reads it. Append-only: a later call for the
         same key is a correction, read back as the replacement, never merged."""
         ...
@@ -113,7 +113,7 @@ _CP_DECLARE_COMMIT_AFTER_RECORD = crashpoint(
 
 class GitCommitDeclarationService:
     """Composition-root-wired: the write store, the host's workspaces, the
-    outbound buffer (whether the lease's outcome is buffered), the lease lock, and the clock. The repo manifest of the
+    outbound buffer (whether the lease's outcome is buffered), the unit opener, and the clock. The repo manifest of the
     provider of the workspace the environment's binding names says which repos the lease authorizes and is the one
     source of each origin later verified."""
 
@@ -124,10 +124,10 @@ class GitCommitDeclarationService:
         workspaces: IWorkspaceProviders,
         *,
         outbound: IReadOutboundRepository,
-        lease_lock: IWriteLeaseLock,
+        transactions: IRunnerTransactions,
     ) -> None:
         self._store = store
-        self._lease_lock = lease_lock
+        self._transactions = transactions
         self._clock = clock
         self._workspaces = workspaces
         self._outbound = outbound
@@ -157,11 +157,12 @@ class GitCommitDeclarationService:
         known_repos = [r.name for r in provider.repos(resolved_env)] if provider is not None else []
         # The settled fact is read under the lease's lock, in the unit that inserts: a capture of the outcome either
         # commits first and refuses this declaration, or commits after it and carries it.
-        with self._lease_lock.locked(lease.lease_id) as unit:
+        with self._transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease.lease_id])
             record = declaration.declared_by(
                 worker,
                 known_repos=known_repos,
-                settled=self._outbound.submission_buffered(lease.lease_id, unit=unit),
+                settled=self._outbound.submission_buffered(lease.lease_id, transaction=transaction),
                 at=self._clock.now(),
             )
             self._store.record_git_commit_declaration(
@@ -174,7 +175,7 @@ class GitCommitDeclarationService:
                 branch=record.branch,
                 commit=record.commit,
                 declared_at=record.declared_at,
-                unit=unit,
+                transaction=transaction,
             )
         _CP_DECLARE_COMMIT_AFTER_RECORD.reached()
         return DeclaredGitCommit(

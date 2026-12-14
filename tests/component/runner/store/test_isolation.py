@@ -65,7 +65,6 @@ from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import IWriteExecutionObservationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
 from blizzard.runner.leases.model import NewLease, NewMint
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository, IWriteRequeueRepository
@@ -109,7 +108,7 @@ from blizzard.runner.usage.repository import (
     IWriteHostLaneMarkRepository,
     IWriteUsageRepository,
 )
-from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
@@ -279,12 +278,6 @@ def _sample() -> UsageSample:
 
 #: Every runner ``IWrite*`` method a runner-scoped row can be written or changed by, driven through runner A's adapters
 #: against the seeded world — on A's own chunks and leases, so an unconfined write would reach B's same-shaped rows.
-
-
-def _lock_lease(w: RunnerWorld) -> None:
-    """One lease-locked unit over the world's runner alone, on one of its own leases."""
-    with w.stores.lease_lock.locked(w.lease_2):
-        pass
 
 
 def _lock_takeover(w: RunnerWorld) -> None:
@@ -460,7 +453,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteAttachmentRepository, "record_attachment"): lambda w: seed_attachment(
         w.stores.attachments,
-        lock=w.stores.lease_lock,
+        transactions=w.stores.transactions,
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,
         node_id=w.node_a,
@@ -502,7 +495,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteGitCommitDeclarationRepository, "record_git_commit_declaration"): lambda w: seed_git_commit_declaration(
         w.stores.git_commit_declarations,
-        lock=w.stores.lease_lock,
+        transactions=w.stores.transactions,
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,
         node_id=w.node_a,
@@ -533,7 +526,6 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWritePauseRepository, "record_local_pause"): lambda w: w.stores.pause.record_local_pause(
         paused=True, at=_at(37), by="operator", report_kind="runner.locally_paused", report_payload="{}"
     ),
-    (IWriteLeaseLock, "locked"): lambda w: _lock_lease(w),
     (IWritePauseRepository, "locked_brakes"): lambda w: _engage_under_lock(w),
     (IWriteChunkHoldUnits, "locked_takeover"): lambda w: _lock_takeover(w),
     (IWriteChunkHoldUnits, "hold_facts"): lambda w: _check_hold_facts_under_lock(w),

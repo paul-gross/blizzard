@@ -23,7 +23,7 @@ from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeCheckRunner,

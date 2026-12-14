@@ -1,10 +1,10 @@
 """The opaque runner unit's lifetime, lock declaration, coverage and statement accounting, through a test
-participant."""
+participant, and the lease coverage of the real admission writes."""
 
 from __future__ import annotations
 
 import threading
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -20,6 +20,8 @@ from blizzard.foundation.store.unit_errors import GraduationError, TransactionMi
 from blizzard.runner.store import schema as s
 from blizzard.runner.store.errors import RunnerStoreError
 from blizzard.runner.store.internal import transactions as tx
+from blizzard.runner.store.internal.attachment_store import AttachmentStore
+from blizzard.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
 from blizzard.runner.store.store_files import runner_store_files
@@ -346,3 +348,78 @@ def test_a_read_unit_holds_one_snapshot_across_a_commit(host: _Host) -> None:
         assert not writer.is_alive()
         assert repository.entries(transaction=read) == ["first"]
     assert repository.entries() == ["first", "second"]
+
+
+_AdmissionWrite = Callable[[_Host, LockedRunnerTransaction], None]
+
+
+def _record_attachment(host: _Host, transaction: LockedRunnerTransaction) -> None:
+    AttachmentStore(host.a).record_attachment(
+        lease_id="lease_a1",
+        chunk_id="ch",
+        node_id="nd",
+        epoch=1,
+        name="n",
+        content="x",
+        attached_at=_NOW,
+        transaction=transaction,
+    )
+
+
+def _record_git_commit_declaration(host: _Host, transaction: LockedRunnerTransaction) -> None:
+    GitCommitDeclarationStore(host.a).record_git_commit_declaration(
+        lease_id="lease_a1",
+        chunk_id="ch",
+        node_id="nd",
+        epoch=1,
+        environment_id="e1",
+        repo="widget",
+        branch="feat/x",
+        commit="c1",
+        declared_at=_NOW,
+        transaction=transaction,
+    )
+
+
+_ADMISSION_WRITES: list[_AdmissionWrite] = [_record_attachment, _record_git_commit_declaration]
+
+
+def _admitted(host: _Host) -> tuple[dict[str, str], int]:
+    declarations = GitCommitDeclarationStore(host.a).git_commit_declarations_for_lease("lease_a1")
+    return AttachmentStore(host.a).attachments_for_lease("lease_a1"), len(declarations)
+
+
+@pytest.mark.parametrize("write", _ADMISSION_WRITES)
+def test_an_admission_write_is_refused_a_unit_that_does_not_lock_its_lease(host: _Host, write: _AdmissionWrite) -> None:
+    with host.units_of(host.a).begin() as unit:
+        other = unit.lock_set(leases=["lease_a2"])
+        with _refused(host.engine):
+            write(host, other)
+    with host.units_of(host.a).begin() as unit, _refused(host.engine):
+        write(host, cast(LockedRunnerTransaction, unit))
+    assert _admitted(host) == ({}, 0)
+
+
+@pytest.mark.parametrize("write", _ADMISSION_WRITES)
+def test_an_admission_write_is_refused_an_exited_or_another_databases_unit(
+    host: _Host, tmp_path: Path, write: _AdmissionWrite
+) -> None:
+    with host.units_of(host.a).begin() as unit:
+        exited = unit.lock_set(leases=["lease_a1"])
+    with _refused(host.engine):
+        write(host, exited)
+    elsewhere = _host(tmp_path / "elsewhere.db")
+    with elsewhere.units_of(elsewhere.a).begin() as unit:
+        foreign = unit.lock_set(leases=["lease_a1"])
+        with _refused(host.engine):
+            write(host, foreign)
+    elsewhere.engine.dispose()
+    assert _admitted(host) == ({}, 0)
+
+
+@pytest.mark.parametrize("write", _ADMISSION_WRITES)
+def test_an_admission_write_commits_with_the_unit_that_locks_its_lease(host: _Host, write: _AdmissionWrite) -> None:
+    with host.units_of(host.a).begin() as unit:
+        write(host, unit.lock_set(leases=["lease_a1"]))
+    attachments, declarations = _admitted(host)
+    assert len(attachments) + declarations == 1

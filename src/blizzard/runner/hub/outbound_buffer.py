@@ -12,8 +12,8 @@ from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.asks import OpenAsk
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
     "COMMAND_FAILED_STDERR_TAIL",
@@ -212,10 +212,10 @@ class IReadOutboundRepository(Protocol):
         while the flush is pending."""
         ...
 
-    def submission_buffered(self, lease_id: str, *, unit: ILeaseUnit | None = None) -> bool:
+    def submission_buffered(self, lease_id: str, *, transaction: RunnerReadTransaction | None = None) -> bool:
         """Whether a ``completion.submitted`` or ``decision.submitted`` fact was ever buffered for ``lease_id``,
         acked or not — the lease's outcome is settled, and nothing declared after it would be submitted. Given a
-        ``unit``, read on its transaction."""
+        ``transaction``, read on it."""
         ...
 
     def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:
@@ -259,10 +259,10 @@ class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
         lease_id: str | None,
         payload: str,
         created_at: datetime,
-        unit: ILeaseUnit | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> int:
-        """Append a hub-bound fact to the store-and-forward buffer; return its seq. Given a ``unit``, it joins that
-        transaction and is durable when the unit commits."""
+        """Append a hub-bound fact to the store-and-forward buffer; return its seq. Given a ``transaction``, it joins it
+        and is durable when that unit commits."""
         ...
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:

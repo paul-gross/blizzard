@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from blizzard.foundation.clock import FixedClock
-from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.model import Lease, NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.operator.attachments import (
     AttachmentEmpty,
@@ -18,6 +18,7 @@ from blizzard.runner.operator.attachments import (
     AttachmentService,
 )
 from tests.support.runner_fakes import FakeArtifactChecker, SqlAlchemyRunnerStore, make_store
+from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _LEASE = Lease(
@@ -34,6 +35,20 @@ _LEASE = Lease(
 
 def _service(tmp_path: Path, checker: FakeArtifactChecker) -> tuple[AttachmentService, SqlAlchemyRunnerStore]:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_mint(
+        new_mint(
+            NewLease(
+                lease_id=_LEASE.lease_id,
+                chunk_id=_LEASE.chunk_id,
+                graph_id=_LEASE.graph_id,
+                node_id=_LEASE.node_id,
+                node_name=_LEASE.node_name,
+                epoch=_LEASE.epoch,
+                retries_max=_LEASE.retries_max,
+                created_at=_NOW,
+            )
+        )
+    )
     return AttachmentService(store, FixedClock(_NOW), store, store, stage_check=checker), store
 
 

@@ -149,13 +149,13 @@ def register_runner_store_graph(registry: Registry) -> RunnerStoreRefs:
     environments.register_runner_store_ports(registry, stores.environments, stores.binding_recovery)
     harness.register_runner_store_ports(registry, stores.selftest_results)
     hub.register_runner_store_ports(registry, stores.identity, stores.outbound, stores.served_projects)
+    runner_wiring.register_runner_store_ports(registry, stores.transactions)
     leases.register_runner_store_ports(
         registry,
         stores.lease_record,
         stores.session,
         stores.liveness,
         stores.resume_intent,
-        stores.lease_lock,
         stores.asks,
         stores.elicitations,
         stores.escalations,

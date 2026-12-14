@@ -13,9 +13,9 @@ from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.hub.client import HubClientError, IArtifactChecker
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
 from blizzard.runner.leases.worker_lease import WorkerLease, WorkerVerb
+from blizzard.runner.transactions import IRunnerTransactions
 
 __all__ = [
     "AttachmentEmpty",
@@ -77,7 +77,7 @@ def check_attachable(worker: WorkerLease, *, name: str, content: str, settled: b
 
 
 class AttachmentService:
-    """Composition-root-wired: the attachment store, the outbound buffer read, the lease lock, the clock, and the
+    """Composition-root-wired: the attachment store, the outbound buffer read, the unit opener, the clock, and the
     hub's stage-time format check."""
 
     def __init__(
@@ -85,12 +85,12 @@ class AttachmentService:
         store: IWriteAttachmentRepository,
         clock: IClock,
         outbound: IReadOutboundRepository,
-        lease_lock: IWriteLeaseLock,
+        transactions: IRunnerTransactions,
         *,
         stage_check: IArtifactChecker,
     ) -> None:
         self._store = store
-        self._lease_lock = lease_lock
+        self._transactions = transactions
         self._outbound = outbound
         self._clock = clock
         self._stage_check = stage_check
@@ -127,12 +127,13 @@ class AttachmentService:
             raise AttachmentFormatRefused(refusal)
         # The settled fact is read under the lease's lock, in the unit that inserts: a capture of the outcome either
         # commits first and refuses this attachment, or commits after it and carries it.
-        with self._lease_lock.locked(lease.lease_id) as unit:
+        with self._transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease.lease_id])
             check_attachable(
                 worker,
                 name=name,
                 content=content,
-                settled=self._outbound.submission_buffered(lease.lease_id, unit=unit),
+                settled=self._outbound.submission_buffered(lease.lease_id, transaction=transaction),
             )
             self._store.record_attachment(
                 lease_id=lease.lease_id,
@@ -142,6 +143,6 @@ class AttachmentService:
                 name=name,
                 content=content,
                 attached_at=self._clock.now(),
-                unit=unit,
+                transaction=transaction,
             )
         _CP_ATTACH_AFTER_RECORD.reached()

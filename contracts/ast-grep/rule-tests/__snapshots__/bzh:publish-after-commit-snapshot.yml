@@ -54,6 +54,17 @@ snapshots:
       start: 5
       end: 31
   ? |
+    from blizzard.runner.events.broker import RunnerEventBroker
+  : labels:
+    - source: from blizzard.runner.events.broker import RunnerEventBroker
+      style: primary
+      start: 0
+      end: 59
+    - source: blizzard.runner.events.broker
+      style: secondary
+      start: 5
+      end: 34
+  ? |
     import blizzard.hub.events.broker
   : labels:
     - source: import blizzard.hub.events.broker
@@ -75,3 +86,14 @@ snapshots:
       style: secondary
       start: 7
       end: 33
+  ? |
+    import blizzard.runner.events
+  : labels:
+    - source: import blizzard.runner.events
+      style: primary
+      start: 0
+      end: 29
+    - source: blizzard.runner.events
+      style: secondary
+      start: 7
+      end: 29

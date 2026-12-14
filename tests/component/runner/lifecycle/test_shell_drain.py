@@ -21,6 +21,7 @@ from blizzard.runner.lifecycle.reap import ReapSweep
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion, CompletionArtifact
+from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import FakeHub
 from tests.support.shell_fixture import mint
 
@@ -42,8 +43,8 @@ def buffer_shell(ctx: LoopContext, lease: Lease) -> None:
         from_node_id=lease.node_id,
         artifacts=[CompletionArtifact(kind=ArtifactKind.ASSET, name="check-report", content=report)],
     )
-    with ctx.stores.lease_lock.locked(lease.lease_id) as unit:
-        OutboundFacts(ctx).completion(lease, completion, at=ctx.clock.now(), unit=unit)
+    with lease_locked(ctx.stores.transactions, lease.lease_id) as transaction:
+        OutboundFacts(ctx).completion(lease, completion, at=ctx.clock.now(), transaction=transaction)
     assert ctx.stores.lease_record.shell_phase(lease.lease_id) == "submitted"
 
 

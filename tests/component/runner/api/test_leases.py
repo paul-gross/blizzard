@@ -21,10 +21,12 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
+from blizzard.runner.store.internal.transactions import RunnerOfflineUnits
 from blizzard.wire.lease import LeaseView
 from tests.support.config_inputs import create_runner_app
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.factory_fields import NewLeaseFields
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -499,18 +501,20 @@ def test_another_runner_s_leases_of_the_same_chunk_are_absent(tmp_path: Path) ->
     _seed_lease(store, lease_id="lease_mine")
     other = SqlAlchemyRunnerStore(store.engine, runner_store_errors(), "runner_other")
     _seed_lease(other, lease_id="lease_theirs", epoch=2)
-    seed_git_commit_declaration(
-        other,
-        lease_id="lease_mine",
-        chunk_id="ch_1",
-        node_id="nd_build",
-        epoch=1,
-        environment_id="e1",
-        repo="toy-api",
-        branch="feat",
-        commit="zzz",
-        declared_at=_NOW,
-    )
+    # A stopped-store unit plants the other runner's row on this runner's lease, which no lease lock of its own would.
+    with RunnerOfflineUnits(other.connections, HostLockStore()).begin() as unit:
+        other.record_git_commit_declaration(
+            lease_id="lease_mine",
+            chunk_id="ch_1",
+            node_id="nd_build",
+            epoch=1,
+            environment_id="e1",
+            repo="toy-api",
+            branch="feat",
+            commit="zzz",
+            declared_at=_NOW,
+            transaction=unit,
+        )
 
     with runner_client(app) as client:
         items = client.get("/api/leases", params={"chunk_id": "ch_1"}).json()["items"]

@@ -35,7 +35,7 @@ from blizzard.runner.loop.steps import Advance, Fill, Reap
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeCheckRunner,

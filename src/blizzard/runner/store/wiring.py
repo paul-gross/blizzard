@@ -46,7 +46,6 @@ from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.invariants import RunnerInvariants
 from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
 from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
-from blizzard.runner.store.internal.lease_lock_store import LeaseLockStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
 from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
@@ -311,7 +310,7 @@ def assemble_runner_stores(
     usage: UsageStore,
     attachments: AttachmentStore,
     git_commit_declarations: GitCommitDeclarationStore,
-    lease_lock: LeaseLockStore,
+    transactions: RunnerBoundTransactions,
     checks: CheckStore,
     elicitations: ElicitationStore,
     invocation_boundaries: InvocationBoundaryStore,
@@ -343,7 +342,7 @@ def assemble_runner_stores(
         usage=usage,
         attachments=attachments,
         git_commit_declarations=git_commit_declarations,
-        lease_lock=lease_lock,
+        transactions=transactions,
         checks=checks,
         elicitations=elicitations,
         invocation_boundaries=invocation_boundaries,
@@ -380,7 +379,7 @@ def runner_store_bundle(connections: RunnerStoreConnections, clock: IClock) -> R
         usage=UsageStore(connections),
         attachments=AttachmentStore(connections),
         git_commit_declarations=GitCommitDeclarationStore(connections),
-        lease_lock=LeaseLockStore(connections),
+        transactions=RunnerBoundTransactions(connections, host_stores(connections, clock).locks),
         checks=CheckStore(connections),
         elicitations=ElicitationStore(connections),
         invocation_boundaries=InvocationBoundaryStore(connections),
@@ -485,7 +484,7 @@ class RunnerStoreRefs:
     usage: Ref[UsageStore]
     attachments: Ref[AttachmentStore]
     git_commit_declarations: Ref[GitCommitDeclarationStore]
-    lease_lock: Ref[LeaseLockStore]
+    transactions: Ref[RunnerBoundTransactions]
     checks: Ref[CheckStore]
     elicitations: Ref[ElicitationStore]
     invocation_boundaries: Ref[InvocationBoundaryStore]
@@ -505,7 +504,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.alias(port(IRunnerBinding), connections)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
-    registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
+    transactions = registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)
     liveness = _register_bound(registry, LeaseLivenessStore)
@@ -527,7 +526,6 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     usage = _register_bound(registry, UsageStore)
     attachments = _register_bound(registry, AttachmentStore)
     git_commit_declarations = _register_bound(registry, GitCommitDeclarationStore)
-    lease_lock = _register_bound(registry, LeaseLockStore)
     checks = _register_bound(registry, CheckStore)
     elicitations = _register_bound(registry, ElicitationStore)
     invocation_boundaries = _register_bound(registry, InvocationBoundaryStore)
@@ -560,7 +558,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
         usage=usage,
         attachments=attachments,
         git_commit_declarations=git_commit_declarations,
-        lease_lock=lease_lock,
+        transactions=transactions,
         checks=checks,
         elicitations=elicitations,
         invocation_boundaries=invocation_boundaries,

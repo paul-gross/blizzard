@@ -334,9 +334,9 @@ from blizzard.runner.usage.repository import (
     IReadUsageRepository,
 )
 from tests.support.chunk_stores import ChunkStores, resolved_chunk_stores
+from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.finding_units import seed_fact
 from tests.support.hub_node_artifacts import record_landing
-from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.runner_fakes import record_usage
 from tests.support.runner_mint import new_mint
@@ -584,7 +584,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_attachment(
         stores.attachments,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -595,7 +595,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_attachment(
         stores.attachments,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -606,7 +606,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_git_commit_declaration(
         stores.git_commit_declarations,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -619,7 +619,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_git_commit_declaration(
         stores.git_commit_declarations,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
