@@ -99,7 +99,10 @@ def test_one_drain_pass_hands_each_tenant_only_its_own_intents_in_intent_order()
     corpus = _Intents([_intent(_A, "ch_a1"), _intent(_B, "ch_b1"), _intent(_A, "ch_a2")])
     drainers = {_A: _TenantDrainer(), _B: _TenantDrainer()}
     sweep = CloseDrainSweep(
-        corpus=corpus, tenant=lambda tenant: cast(CloseIntentDrainer, drainers[tenant]), clock=FixedClock(_NOW)
+        interval=lambda: 60,
+        corpus=corpus,
+        tenant=lambda tenant: cast(CloseIntentDrainer, drainers[tenant]),
+        clock=FixedClock(_NOW),
     )
 
     sweep.sweep()
@@ -112,6 +115,7 @@ def test_one_drain_pass_hands_each_tenant_only_its_own_intents_in_intent_order()
 def test_the_drain_skips_a_tenant_closed_since_its_corpus_read_and_drains_the_rest() -> None:
     drainer = _TenantDrainer()
     sweep = CloseDrainSweep(
+        interval=lambda: 60,
         corpus=_Intents([_intent(_B, "ch_b1"), _intent(_A, "ch_a1")]),
         tenant=lambda tenant: cast(CloseIntentDrainer, drainer if tenant == _A else _refused(tenant)),
         clock=FixedClock(_NOW),
@@ -454,7 +458,9 @@ def _drain_pass(scene: Scene, recorder: Recorder, clock: FixedClock) -> CloseDra
             drained = {intent.chunk_id for intent in due}
             corpus.rows = [row for row in corpus.rows if row.intent.chunk_id not in drained]
 
-    return CloseDrainSweep(corpus=corpus, tenant=lambda tenant: cast(CloseIntentDrainer, Drainer(tenant)), clock=clock)
+    return CloseDrainSweep(
+        interval=lambda: 60, corpus=corpus, tenant=lambda tenant: cast(CloseIntentDrainer, Drainer(tenant)), clock=clock
+    )
 
 
 def _teardown_pass(scene: Scene, recorder: Recorder, clock: FixedClock) -> Callable[[], None]:
@@ -695,7 +701,10 @@ def test_a_one_tenant_drain_pass_drains_that_tenants_due_intents_alone_up_to_the
     drainers = {_A: _TenantDrainer(), _B: _TenantDrainer()}
     corpus = _Intents(rows)
     sweep = CloseDrainSweep(
-        corpus=corpus, tenant=lambda tenant: cast(CloseIntentDrainer, drainers[tenant]), clock=FixedClock(_NOW)
+        interval=lambda: 60,
+        corpus=corpus,
+        tenant=lambda tenant: cast(CloseIntentDrainer, drainers[tenant]),
+        clock=FixedClock(_NOW),
     )
 
     assert sweep.sweep_tenant(_B) is None
@@ -714,6 +723,7 @@ def test_a_one_tenant_drain_pass_leaves_the_hub_wide_rotation_unmoved() -> None:
     def second_hub_wide_pass(*, one_tenant_between: bool) -> dict[TenantId, int]:
         drainers = {tenant: _TenantDrainer() for tenant in tenants}
         sweep = CloseDrainSweep(
+            interval=lambda: 60,
             corpus=_Intents(rows),
             tenant=lambda tenant: cast(CloseIntentDrainer, drainers[tenant]),
             clock=FixedClock(_NOW),
@@ -814,6 +824,7 @@ def test_a_one_tenant_pass_lets_a_closed_tenants_refusal_propagate() -> None:
             clock=FixedClock(_NOW),
         ).sweep_tenant,
         CloseDrainSweep(
+            interval=lambda: 60,
             corpus=_Intents([_intent(_A, "ch_a1")]),
             tenant=lambda tenant: cast(CloseIntentDrainer, _refused(tenant)),
             clock=FixedClock(_NOW),

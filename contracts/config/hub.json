@@ -567,6 +567,16 @@
       "type": "table"
     },
     {
+      "default": 60,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "sweeps.cadence.interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": "timed",
       "deprecated": false,
       "env": null,
@@ -585,6 +595,16 @@
       "replaced_by": null,
       "required": false,
       "type": "table"
+    },
+    {
+      "default": 60,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "sweeps.close_drain.interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": "timed",
@@ -627,6 +647,16 @@
       "type": "table"
     },
     {
+      "default": 60,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "sweeps.event_derivation.interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": "timed",
       "deprecated": false,
       "env": null,
@@ -665,6 +695,16 @@
       "replaced_by": null,
       "required": false,
       "type": "table"
+    },
+    {
+      "default": 30,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "sweeps.tenant_teardown.interval_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": "timed",

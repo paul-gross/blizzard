@@ -274,35 +274,7 @@ def _seeded(directory: Path, body: str) -> Path:
     return page
 
 
-# These live daemon keys have no dedicated account yet. A new key must not be added here.
-UNDOCUMENTED = {
-    ("HUB_REGISTRY", key)
-    for key in [
-        "route_token_mode",
-        "produces_mode",
-        "annotation_interval_seconds",
-        "runner_offline_after_seconds",
-        "close_forge_writes_enabled",
-        "auth.login_throttle.enabled",
-        "auth.login_throttle.capacity",
-        "auth.login_throttle.refill_seconds",
-        "transcripts.chunk_budget_max_bytes",
-        "transcripts.runner_daily_rate_max_bytes",
-        "tracing.sweep_seconds",
-        "tracing.settle_seconds",
-        "tracing.batch_limit",
-        "tracing.max_lag_seconds",
-        "tracing.replay_max_window",
-        "egress.datasets",
-        "egress.sweep_seconds",
-        "egress.settle_seconds",
-        "egress.batch_limit",
-        "egress.max_rows_per_file",
-        "egress.min_free_bytes",
-        "egress.backfill_max_window",
-        "egress.extractor_versions",
-    ]
-}
+UNDOCUMENTED: set[tuple[str, str]] = set()
 
 _RECORD_TYPES = (RepositoryFields, ForgeFields, WorkSourceFields, NodeDoc)
 _NOT_KNOBS = {

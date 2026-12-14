@@ -25,12 +25,44 @@ describe('units and text', () => {
     expect(textOf(spec('action_pass_seconds'), 300, 60)).toBe('5');
     expect(textOf(spec('egress.datasets'), ['a', 'b'], 1)).toBe('a,b');
     expect(textOf(spec('produces_mode'), 'warn', 1)).toBe('warn');
-    expect(draftOf(spec('action_pass_seconds'), 300)).toEqual({ text: '5', unit: 60, reset: false });
+    expect(draftOf(spec('action_pass_seconds'), 300)).toEqual({ text: '5', unit: 60, reset: false, exact: 300 });
   });
 });
 
 describe('parseDraft', () => {
   const draft = (text: string, unit = 1): SettingDraft => ({ text, unit, reset: false });
+
+  it('scales decimal minutes exactly before checking the whole seconds sent on save', () => {
+    const key = 'sweeps.cadence.interval_seconds';
+    const saved = row(key, 60);
+    for (const text of ['150119987579000.2', '1.501199875790002e14']) {
+      const field = fieldOf(saved, draft(text, 60));
+      expect(writeOf([field])).toEqual({ set: { [key]: 9007199254740012 }, unset: [] });
+    }
+    expect(writeOf([fieldOf(saved, draft('150119987579000.201', 60))])).toBeNull();
+    expect(writeOf([fieldOf(saved, draft('1e-999999999', 60))])).toBeNull();
+  });
+
+  it('refuses rounded sweep intervals, including overflow after converting units', () => {
+    const key = 'sweeps.close_drain.interval_seconds';
+    const saved = row(key, 60);
+    for (const edit of [draft('9007199254740993'), draft('150119987579017', 60), draft('1e400')]) {
+      const field = fieldOf(saved, edit);
+      expect(field.parsed).toEqual({ error: expect.stringContaining(`blizzard hub admin settings set ${key}`) });
+      expect(writeOf([field])).toBeNull();
+    }
+    expect(parseDraft(spec(key), draft('9007199254740991'), 60)).toEqual({ value: Number.MAX_SAFE_INTEGER });
+  });
+
+  it('does not present an unsafe stored interval as an exact value or write it back', () => {
+    const key = 'sweeps.cadence.interval_seconds';
+    for (const value of [2 ** 53, Infinity]) {
+      const field = fieldOf(row(key, value, { default: 60, source: 'entry' }));
+      expect(field.draft.text).toBe('');
+      expect(field.parsed).toEqual({ error: expect.stringContaining('Too large') });
+      expect(writeOf([field])).toEqual({ set: {}, unset: [] });
+    }
+  });
 
   it('reads each kind', () => {
     expect(parseDraft(spec('close_forge_writes_enabled'), draft('true'), false)).toEqual({ value: true });
@@ -120,7 +152,8 @@ describe('values the page does not know or touch', () => {
   it('keeps a large byte value exact', () => {
     const big = 1234567890123457;
     expect(textOf(settingSpec('transcripts.record_max_bytes')!, big, 1024)).not.toBe('');
-    expect(draftOf(settingSpec('transcripts.record_max_bytes')!, 1024 * 1024 * 1024 * 1024 * 3)).toEqual({ text: '3072', unit: 1024 ** 3, reset: false });
+    expect(draftOf(settingSpec('transcripts.record_max_bytes')!, 1024 ** 4 * 3))
+      .toEqual({ text: '3072', unit: 1024 ** 3, reset: false, exact: 1024 ** 4 * 3 });
     const f = fieldOf(row('transcripts.record_max_bytes', big), { text: String(big), unit: 1, reset: false });
     expect(f.parsed).toEqual({ value: big });
     expect(f.dirty).toBe(false);
@@ -176,7 +209,7 @@ describe('a unit switch', () => {
       for (const unit of [1024 ** 3, 1024 ** 2, 1024]) {
         expect(parseDraft(bytes, switched(value, unit), value)).toEqual({ value });
         const back = draftOf(bytes, value, unit);
-        expect(parseDraft(bytes, { ...back, exact: value }, value)).toEqual({ value });
+        expect(parseDraft(bytes, back, value)).toEqual({ value });
       }
     }
   });
