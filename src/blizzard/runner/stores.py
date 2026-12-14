@@ -224,8 +224,7 @@ class RunnerStores:
     usage: IWriteUsageRepository
     attachments: IWriteAttachmentRepository
     git_commit_declarations: IWriteGitCommitDeclarationRepository
-    #: The runner-bound opener: a declaration's admission and an outcome's capture each run as one unit of it, under
-    #: the lease's lock.
+    #: The runner-bound opener of the lease-locked units.
     transactions: IRunnerTransactions
     checks: IWriteCheckRepository
     elicitations: IWriteElicitationRepository

@@ -142,12 +142,8 @@ class IReadGitCommitDeclarationRepository(Protocol):
     def git_commit_declarations_for_lease(
         self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
     ) -> dict[tuple[str, str], GitCommitDeclaration]:
-        """The lease's explicit git-commit declarations, newest per ``(environment_id,
-        repo)``, keyed the same way.
-
-        Append-only, latest-wins. Keying on the environment as well as the repo keeps
-        several environments from collapsing one env's branch onto another's. Given a ``transaction``,
-        read on it."""
+        """The lease's git-commit declarations, newest per ``(environment_id, repo)`` and keyed the same way, so one
+        env's branch never collapses onto another's. Given a ``transaction``, read on it."""
         ...
 
     def git_commit_declarations_for_leases(self, lease_ids: Sequence[str]) -> dict[str, list[DeclaredLeaseCommit]]:

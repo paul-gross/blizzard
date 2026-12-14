@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -25,10 +26,11 @@ from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService, GitCommitScope
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.loop.context import LoopConfig
+from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.node_steps.submissions import CompletionArtifact
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
 from blizzard.runner.transactions import LockedRunnerTransaction
+from tests.support.capture_recording import CommittedFacts, assert_buffered_under_the_lease_lock
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -46,6 +48,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.scaffolding import capture_statements
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ORIGIN = "git@github.com:acme/widget.git"
@@ -206,6 +209,19 @@ def test_a_commit_declared_after_the_gate_decision_is_buffered_is_refused_and_wr
         world.declare_commit("c-late")
     assert world.buffered_decision_artifacts() == ["c-early"]
     assert world.store.git_commit_declarations_for_lease(_LEASE)[("e1", "widget")].commit == "c-early"
+
+
+def test_the_judgement_capture_buffers_under_the_lease_lock_and_announces_after_the_commit(tmp_path: Path) -> None:
+    world = _world(tmp_path, gated=True)
+    world.declare_commit("c1")
+    facts = CommittedFacts(world.store)
+    judgement = replace(world.judgement, ctx=replace(cast(LoopContext, world.judgement.ctx), events=facts.publisher))
+
+    with capture_statements(world.store.engine) as statements:
+        judgement._buffer_decision(world.commits, [])  # pyright: ignore[reportPrivateUsage]
+
+    assert_buffered_under_the_lease_lock(statements, _LEASE)
+    assert facts.announced == [(DECISION_KIND, True)]
 
 
 def test_an_attachment_declared_before_capture_rides_it(tmp_path: Path) -> None:

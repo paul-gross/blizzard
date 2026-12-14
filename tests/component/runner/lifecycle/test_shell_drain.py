@@ -2,10 +2,12 @@
 
 from collections.abc import Iterable
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.check_report import Report
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.fact_kinds import EVENT_RECORDED, LEASE_MINTED
 from blizzard.foundation.leases import LeaseClosureReason
@@ -13,16 +15,19 @@ from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
 from blizzard.runner.hub.client import CompletionRefused, HubClientError
 from blizzard.runner.hub.outbound import OutboundFacts
+from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
 from blizzard.runner.leases.model import Lease, NewLease, NewMint
-from blizzard.runner.lifecycle import drain
+from blizzard.runner.lifecycle import drain, shell_run
 from blizzard.runner.lifecycle.advance import AdvanceSweep
 from blizzard.runner.lifecycle.drain import DRAIN_LIMIT, OutboundDrain
 from blizzard.runner.lifecycle.reap import ReapSweep
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion, CompletionArtifact
+from tests.support.capture_recording import CommittedFacts, assert_buffered_under_the_lease_lock
 from tests.support.declaration_seeds import lease_locked
-from tests.support.runner_fakes import FakeHub
+from tests.support.runner_fakes import FakeHub, SqlAlchemyRunnerStore
+from tests.support.scaffolding import capture_statements
 from tests.support.shell_fixture import mint
 
 
@@ -271,3 +276,18 @@ def test_only_live_rejection_retries(superseded: bool, http_refusal: bool) -> No
         assert records.closure_reason(lease.lease_id) == LeaseClosureReason.FAILED
         (retry,) = records.list_active_leases()
         assert retry.epoch > lease.epoch and records.shell_phase(retry.lease_id) == "waiting"
+
+
+def test_the_shell_capture_buffers_under_the_lease_lock_and_announces_after_the_commit(tmp_path: Path) -> None:
+    ctx, lease = mint(FakeHub(), url=f"sqlite:///{tmp_path / 'runner.db'}")
+    OutboundDrain(ctx).run()
+    facts = CommittedFacts(ctx.stores.outbound)
+    store = ctx.stores.outbound
+    assert isinstance(store, SqlAlchemyRunnerStore)
+    report = Report(version=1, outcome="pass", summary="No checks run", results=())
+
+    with capture_statements(store.engine) as statements:
+        shell_run._submit(replace(ctx, events=facts.publisher), lease, "token", report)  # pyright: ignore[reportPrivateUsage]
+
+    assert_buffered_under_the_lease_lock(statements, lease.lease_id)
+    assert facts.announced == [(COMPLETION_KIND, True)]

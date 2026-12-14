@@ -316,6 +316,14 @@ def test_an_operation_that_cannot_open_its_connection_names_itself(tmp_path: Pat
     engine.dispose()
 
 
+def test_a_failing_read_without_a_unit_names_itself(host: _Host) -> None:
+    with (
+        pytest.raises(RunnerStoreError, match="runner store entries failed"),
+        tx.connection_in(host.unbound, None, "entries") as conn,
+    ):
+        conn.execute(sa.text("SELECT * FROM no_such_table"))
+
+
 def test_a_read_unit_is_refused_for_a_write(host: _Host) -> None:
     before = host.rows()
     with host.units.read() as read:

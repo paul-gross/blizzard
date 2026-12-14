@@ -242,7 +242,8 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   event broker. The prose home is `bzh:publish-after-commit` in `blizzard-context:/architecture/repository-access.md`.
   - Scoped to `src/blizzard/hub/store/**` and `src/blizzard/runner/store/**`.
   - Matches a `publish` or `publish_*` call, an import of `blizzard.hub.events`, `blizzard.hub.domain.chunk.event_log`,
-    `blizzard.hub.delivery.flow_changes` or `blizzard.runner.events`, and an import of a name ending `Publisher`, `Broker` or `Brokers`.
+    `blizzard.hub.delivery.flow_changes` or `blizzard.runner.events`, and an import of a name ending `Publisher`,
+    `Broker` or `Brokers`.
   - The observability log (`IReadHubEventLog`) is a store-backed read port and does not match. A publish inside a domain
     unit's `with … begin()` block is outside the store scope and stays judged at review.
   - No exemption stands.
