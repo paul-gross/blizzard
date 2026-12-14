@@ -126,12 +126,13 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosted_runner_service import hosted_runner_service
 from blizzard.runner.hosting.model import HaltedRunner, RunnerProcess
 from blizzard.runner.hosting.ports import (
+    IAdmittedRunners,
     IHostedRunnerSource,
     IHostRunnerHub,
     IReadHostedRunnerRepository,
     IReadRunnerNames,
-    IRunnerAdmissions,
     IRunnerChildren,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import HostRunnerReconcile, HostRunnerRoster, HostRunnerSet, RunnerStartFailures
@@ -1086,20 +1087,24 @@ def running_host_runner_service(
     host_config: HostConfig,
     hosted: IWriteHostedRunnerRepository,
     names: IReadRunnerNames,
-    admissions: IRunnerAdmissions,
+    admitted: IAdmittedRunners,
+    hub_tokens: IWriteAdmittedHubToken,
+    transactions: IRunnerTransactions,
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,
     hub: IHostRunnerHub,
 ) -> HostedRunnerService:
     """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
-    the host's own stores, registered admissions and sealed tokens. A host holding settings in force judges a new
-    runner by its reader; any other by ``host_config``."""
+    the host's own stores, admitted runners' repositories and sealed tokens. A host holding settings in force judges a
+    new runner by its reader; any other by ``host_config``."""
     return hosted_runner_service(
         host_config,
         hosted=hosted,
         names=names,
-        admissions=admissions,
+        admitted=admitted,
+        hub_tokens=hub_tokens,
+        transactions=transactions,
         tokens=tokens.ready_to_seal,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
         hub=hub,

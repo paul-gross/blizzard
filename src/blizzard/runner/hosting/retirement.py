@@ -9,6 +9,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.runner.hosting.model import HUB, HostingFact
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hub.identity import HubRunnerBinding, IRecordRunnerRetired
+from blizzard.runner.transactions import IRunnerTransactions, hosting_lock
 
 
 class RetirementNotices:
@@ -31,16 +32,22 @@ class RetirementNotices:
 
 @dataclass(frozen=True)
 class HubNoticedRetirement:
-    """Records ``runner_id``'s ``retired`` fact under the ``hub`` door and actor, stamped by ``clock``. A runner the
-    store does not host yet is hosted in the same transaction, so its retirement has a row to belong to."""
+    """Records ``runner_id``'s ``retired`` fact under the ``hub`` door and actor, stamped by ``clock``, in a unit under
+    the hosting lock that re-reads the retired state, so it and an operator's retire append one fact between them. A
+    runner the store does not host yet is hosted in the same unit, so its retirement has a row to belong to."""
 
     runner_id: str
     hosted: IWriteHostedRunnerRepository
+    transactions: IRunnerTransactions
     clock: IClock
     notices: RetirementNotices
 
     def record_retired(self) -> bool:
-        if not self.hosted.record_retired(self.runner_id, HostingFact(actor=HUB, door=HUB, at=self.clock.now())):
+        hosting = HostingFact(actor=HUB, door=HUB, at=self.clock.now())
+        with self.transactions.begin() as transaction:
+            locked = transaction.lock_set(keys=[hosting_lock()])
+            recorded = self.hosted.record_retired(self.runner_id, hosting, transaction=locked)
+        if not recorded:
             return False
         self.notices.notice()
         return True
@@ -50,6 +57,10 @@ _record_runner_retired_conforms: type[IRecordRunnerRetired] = HubNoticedRetireme
 
 
 def hub_noticed_retirement(
-    binding: HubRunnerBinding, hosted: IWriteHostedRunnerRepository, clock: IClock, notices: RetirementNotices
+    binding: HubRunnerBinding,
+    hosted: IWriteHostedRunnerRepository,
+    transactions: IRunnerTransactions,
+    clock: IClock,
+    notices: RetirementNotices,
 ) -> HubNoticedRetirement:
-    return HubNoticedRetirement(binding.runner_id, hosted, clock, notices)
+    return HubNoticedRetirement(binding.runner_id, hosted, transactions, clock, notices)

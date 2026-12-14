@@ -105,6 +105,7 @@ from blizzard.runner.host_seeding import (
     SeedRefused,
 )
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.join import RunnerJoin
 from blizzard.runner.hosting.model import (
     CLI,
     JOIN,
@@ -195,7 +196,7 @@ from blizzard.runner.runtime import (
 )
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
-from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
+from blizzard.runner.store.runner_bound import RunnerLeaseRecords
 from blizzard.runner.stores import IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
@@ -612,11 +613,12 @@ def _join_runner(
     # reaches here only by a re-add.
     now = clock.now()
     try:
-        with _store_root(config, clock, {"admissions": RunnerAdmissions, "tokens": HubTokens}) as opened:
+        with _store_root(config, clock, {"join": RunnerJoin, "tokens": HubTokens}) as opened:
             tokens = cast(HubTokens, opened["tokens"])
             sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
-            admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
-            admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed)
+            cast(RunnerJoin, opened["join"]).record(
+                joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed
+            )
     except ConfigError as exc:
         if not joined.added:
             raise click.ClickException(str(exc)) from exc

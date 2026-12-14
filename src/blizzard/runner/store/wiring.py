@@ -55,7 +55,6 @@ from blizzard.runner.store.internal.overload_store import OverloadStore
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.store.internal.projects_answer_store import ServedProjectsStore
 from blizzard.runner.store.internal.requeue_store import RequeueStore
-from blizzard.runner.store.internal.runner_admission_store import RunnerAdmissionStore
 from blizzard.runner.store.internal.runner_transfer_store import RunnerRowRemovalStore, RunnerTransferStore
 from blizzard.runner.store.internal.selftest_result_store import SelfTestResultStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
@@ -70,7 +69,7 @@ from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLed
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
 from blizzard.runner.store.runner_bound import (
-    RunnerAdmissions,
+    AdmittedRunners,
     RunnerBoundConnections,
     RunnerLeaseRecords,
     RunnerSettingsAdapters,
@@ -84,6 +83,7 @@ from blizzard.runner.stores import (
     IRunnerBinding,
     RunnerStores,
 )
+from blizzard.runner.transactions import IRunnerTransactions
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -229,7 +229,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
-    registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IRunnerTransactions), registry.factory(host_transactions, lifetime=Lifetime.PROCESS))
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
@@ -409,16 +409,17 @@ def register_runner_settings_adapters(registry: Registry) -> None:
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
 
 
-def runner_admissions(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> RunnerAdmissions:
-    """The admission of whichever runner a caller names, over runner-bound connections on the host's engine."""
-    return RunnerAdmissions(
-        lambda runner_id: runner_admission_store(RunnerBoundConnections(engine, errors, runner_id), clock)
+def admitted_runners(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> AdmittedRunners:
+    """The repositories of whichever runner a caller admits, over runner-bound connections on the host's engine."""
+    return AdmittedRunners(
+        lambda runner_id: settings_adapters(RunnerBoundConnections(engine, errors, runner_id), clock)
     )
 
 
-def register_runner_admissions(registry: Registry) -> Ref[RunnerAdmissions]:
-    """Declare the admission of each runner the hub mints, over the host's engine and clock, answering its ``Ref``."""
-    return registry.factory(runner_admissions, lifetime=Lifetime.PROCESS)
+def register_admitted_runners(registry: Registry) -> Ref[AdmittedRunners]:
+    """Declare the repositories of each runner the hub mints or joins, over the host's engine and clock, answering
+    its ``Ref``."""
+    return registry.factory(admitted_runners, lifetime=Lifetime.PROCESS)
 
 
 def runner_lease_records(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerLeaseRecords:
@@ -567,20 +568,6 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
         usage_limits=usage_limits,
         execution_observations=execution_observations,
         bundle=bundle,
-    )
-
-
-def runner_admission_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerAdmissionStore:
-    """The admission of the runner ``connections`` is bound to."""
-    identity, settings = settings_adapters(connections, clock)
-    host = host_stores(connections, clock)
-    return RunnerAdmissionStore(
-        connections,
-        identity=identity,
-        settings=settings,
-        hosted=host.hosted_runners,
-        hub_tokens=host.hub_tokens,
-        named_runners=host.runner_audit.named_runners,
     )
 
 

@@ -1,5 +1,5 @@
-"""The service that adds and retires a host's runners, built over the host's stores, its registered admissions and
-sealed tokens, the judge of a new runner's settings and the host's hub calls — for a running host and a stopped one
+"""The service that adds and retires a host's runners, built over the host's stores, its admitted runners' repositories
+and sealed tokens, the judge of a new runner's settings and the host's hub calls — for a running host and a stopped one
 alike."""
 
 from __future__ import annotations
@@ -15,16 +15,18 @@ from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.ports import (
     HostKeyUnusable,
+    IAdmittedRunners,
     IHostRunnerHub,
     IReadRunnerNames,
-    IRunnerAdmissions,
     IRunnerTokenSealer,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.roster import recorded_name
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.settings_reader import RunnerEntriesJudge
+from blizzard.runner.transactions import IRunnerTransactions
 
 
 @dataclass(frozen=True)
@@ -79,18 +81,23 @@ def hosted_runner_service(
     *,
     hosted: IWriteHostedRunnerRepository,
     names: IReadRunnerNames,
-    admissions: IRunnerAdmissions,
+    admitted: IAdmittedRunners,
+    hub_tokens: IWriteAdmittedHubToken,
+    transactions: IRunnerTransactions,
     tokens: Callable[[], HubTokens],
     judged: Callable[[], HostConfig],
     hub: IHostRunnerHub,
     clock: IClock,
 ) -> HostedRunnerService:
     """The service adding and retiring ``host``'s runners under the host's token through ``hub``: each new runner
-    judged against the host ``judged`` reads at the add, admitted through ``admissions``, its token sealed by
-    ``tokens``, whose key each add readies before the hub is asked."""
+    judged against the host ``judged`` reads at the add, admitted through ``admitted`` in a unit ``transactions``
+    opens, its token sealed by ``tokens``, whose key each add readies before the hub is asked."""
     return HostedRunnerService(
         hosted=hosted,
-        admissions=admissions,
+        admitted=admitted,
+        stored_names=names,
+        hub_tokens=hub_tokens,
+        transactions=transactions,
         settings=_NewRunnerSettings(judged),
         names=_HostedRunnerNames(host, names),
         tokens=_SealingTokens(tokens),
@@ -103,7 +110,9 @@ def stopped_host_runner_service(
     host: HostConfig,
     hosted: IWriteHostedRunnerRepository,
     names: IReadRunnerNames,
-    admissions: IRunnerAdmissions,
+    admitted: IAdmittedRunners,
+    hub_tokens: IWriteAdmittedHubToken,
+    transactions: IRunnerTransactions,
     tokens: HubTokens,
     reader: HostSettingsReader,
     hub: IHostRunnerHub,
@@ -114,7 +123,9 @@ def stopped_host_runner_service(
         host,
         hosted=hosted,
         names=names,
-        admissions=admissions,
+        admitted=admitted,
+        hub_tokens=hub_tokens,
+        transactions=transactions,
         tokens=tokens.ready_to_seal,
         judged=reader.current,
         hub=hub,

@@ -4,7 +4,8 @@ of the hub before its fact, a retired runner's retire asking and writing nothing
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import pytest
@@ -22,7 +23,8 @@ from blizzard.runner.hosting.model import (
     HostingFact,
     RunnerAdmission,
 )
-from blizzard.runner.hosting.ports import HostKeyUnusable
+from blizzard.runner.hosting.names import RecordedName
+from blizzard.runner.hosting.ports import AdmittedRunner, HostKeyUnusable
 from blizzard.runner.hosting.service import (
     HostedRunnerService,
     HostRunnerHubRefused,
@@ -31,6 +33,14 @@ from blizzard.runner.hosting.service import (
 )
 from blizzard.runner.hub.client import HostRefusalReason, HostRefused, IssuedIdentity, RetiredHostRunner
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.transactions import (
+    LockedRunnerTransaction,
+    RunnerLockKey,
+    RunnerReadTransaction,
+    RunnerTransaction,
+    hosting_lock,
+    runner_lock,
+)
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
 _SEALED = SealedValue(key_id="k1", nonce=b"n", ciphertext=b"c")
@@ -49,7 +59,7 @@ class _Hosted:
     def active(self) -> tuple[str, ...]:
         return tuple(r for r, facts in self.held.items() if all(f.op is HostedRunnerOp.ADDED for f in facts))
 
-    def retired(self) -> frozenset[str]:
+    def retired(self, *, transaction: RunnerReadTransaction | None = None) -> frozenset[str]:
         return frozenset(self.held) - set(self.active())
 
     def roster(self) -> HostedRoster:
@@ -61,44 +71,86 @@ class _Hosted:
     def all_hosted(self) -> tuple[HostedRunner, ...]:
         return tuple(HostedRunner(runner_id, tuple(facts)) for runner_id, facts in self.held.items() if facts)
 
-    def host(self, runner_ids: Sequence[str], hosting: HostingFact) -> tuple[str, ...]:
-        raise NotImplementedError
+    def host(
+        self,
+        runner_ids: Sequence[str],
+        hosting: HostingFact,
+        *,
+        alongside: Sequence[str],
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[str, ...]:
+        hosted = tuple(runner_id for runner_id in runner_ids if runner_id not in self.held)
+        for runner_id in hosted:
+            self.held[runner_id] = [HostedRunnerFact(runner_id, hosting.at, HostedRunnerOp.ADDED, OPERATOR, "api")]
+        return hosted
 
-    def append_fact(self, runner_id: str, op: HostedRunnerOp, hosting: HostingFact) -> None:
+    def append_fact(
+        self, runner_id: str, op: HostedRunnerOp, hosting: HostingFact, *, transaction: LockedRunnerTransaction
+    ) -> None:
         self.held[runner_id].append(HostedRunnerFact(runner_id, hosting.at, op, hosting.actor, hosting.door))
 
-    def record_retired(self, runner_id: str, hosting: HostingFact) -> bool:
+    def record_retired(self, runner_id: str, hosting: HostingFact, *, transaction: LockedRunnerTransaction) -> bool:
         raise NotImplementedError
 
     def drop(self, runner_id: str) -> bool:
         raise NotImplementedError
 
 
-class _Admission:
-    def __init__(self, admitted: list[tuple[RunnerAdmission, SealedValue]], hosted: _Hosted | None) -> None:
-        self._admitted = admitted
-        self._hosted = hosted
+class _Unit:
+    """A unit of work that records the locks it declares."""
 
-    def admit(self, admission: RunnerAdmission, token: SealedValue) -> None:
-        self._admitted.append((admission, token))
-        if self._hosted is not None:
-            runner_id = f"rn_{len(self._admitted)}"
-            self._hosted.held[runner_id] = [HostedRunnerFact(runner_id, _AT, HostedRunnerOp.ADDED, OPERATOR, "api")]
-            _NAMED[runner_id] = admission.identity.runner_name
+    def __init__(self, declared: list[tuple[RunnerLockKey, ...]]) -> None:
+        self._declared = declared
 
-    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact, token: SealedValue | None = None) -> None:
-        raise NotImplementedError
+    def lock_set(self, *, keys: Sequence[RunnerLockKey] = (), leases: Sequence[str] = ()) -> _Unit:
+        self._declared.append(tuple(keys))
+        return self
+
+    @property
+    def locked(self) -> bool:
+        return True
+
+
+class _Transactions:
+    def __init__(self) -> None:
+        self.declared: list[tuple[RunnerLockKey, ...]] = []
+
+    @contextmanager
+    def begin(self) -> Generator[_Unit, None, None]:
+        yield _Unit(self.declared)
 
 
 class _Admissions:
-    """Admits into ``hosted`` when given, so a later add sees the admitted runner's name taken."""
+    """The admitted runner's repositories and the host's hub tokens, recording each admission and its token; the
+    runner's hosting is ``_Hosted``'s, so a later add sees the admitted runner's name taken."""
 
-    def __init__(self, hosted: _Hosted | None = None) -> None:
+    def __init__(self) -> None:
         self.admitted: list[tuple[RunnerAdmission, SealedValue]] = []
-        self._hosted = hosted
+        self.identities: list[RunnerIdentity] = []
 
-    def admission(self, runner_id: str) -> _Admission:
-        return _Admission(self.admitted, self._hosted)
+    def of(self, runner_id: str) -> AdmittedRunner:
+        return AdmittedRunner(identity=self, settings=self)
+
+    def record_runner_identity(self, identity: RunnerIdentity, *, transaction: RunnerTransaction | None = None) -> None:
+        self.identities.append(identity)
+
+    def create_admitted(self, admission: RunnerAdmission, *, transaction: LockedRunnerTransaction) -> int:
+        self.admitted.append((admission, _SEALED))
+        _NAMED[admission.identity.runner_id] = admission.identity.runner_name
+        return 1
+
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        admission, _ = self.admitted[-1]
+        self.admitted[-1] = (admission, sealed)
+        return True
+
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
+        return ()
+
+    def recorded_names(self) -> dict[str, RecordedName]:
+        return {}
 
 
 class _Settings:
@@ -154,10 +206,15 @@ def _service(
     admissions: _Admissions | None = None,
     settings: _Settings | None = None,
     sealer: _Sealer | None = None,
+    transactions: _Transactions | None = None,
 ) -> HostedRunnerService:
+    admissions = admissions or _Admissions()
     return HostedRunnerService(
         hosted=hosted,
-        admissions=admissions or _Admissions(),
+        admitted=admissions,
+        stored_names=admissions,
+        hub_tokens=admissions,
+        transactions=transactions or _Transactions(),
         settings=settings or _Settings(),
         names=_Names(),
         tokens=sealer or _Sealer(),
@@ -202,7 +259,7 @@ def test_two_adds_of_one_name_at_once_admit_only_one() -> None:
             return super().add_runner(name, projects=projects)
 
     hosted = _Hosted()
-    admissions = _Admissions(hosted)
+    admissions = _Admissions()
     service = _service(hosted, _SlowHub(), admissions)
     refused: list[RunnerSettingsInvalid] = []
 
@@ -228,9 +285,10 @@ def test_two_adds_of_one_name_at_once_admit_only_one() -> None:
 
 
 def test_an_add_mints_at_the_hub_then_admits_the_runner_whole() -> None:
-    hub, admissions = _Hub(), _Admissions()
+    hub, admissions, transactions = _Hub(), _Admissions(), _Transactions()
+    hosted = _Hosted(rn_day=[HostedRunnerOp.ADDED])
 
-    added = _service(_Hosted(rn_day=[HostedRunnerOp.ADDED]), hub, admissions).add(_new(), actor="alice", door=API)
+    added = _service(hosted, hub, admissions, transactions=transactions).add(_new(), actor="alice", door=API)
 
     assert (added.runner_id, added.name) == ("rn_new", "night-1")
     assert hub.calls == ["add night-1"]
@@ -243,6 +301,9 @@ def test_an_add_mints_at_the_hub_then_admits_the_runner_whole() -> None:
     )
     assert admission.entries == {"agents": Entry(1), "name": Entry("night-1")}
     assert token == _SEALED
+    assert [identity.runner_id for identity in admissions.identities] == ["rn_new"]
+    assert "rn_new" in hosted.active()
+    assert transactions.declared == [(hosting_lock(), runner_lock("rn_new"))]
 
 
 @pytest.mark.parametrize("name", ["day-1", "scaffold"])
@@ -291,13 +352,14 @@ def test_the_hubs_refusal_of_the_host_admits_nothing() -> None:
 
 
 def test_a_retire_asks_the_hub_then_records_the_fact() -> None:
-    hosted, hub = _Hosted(rn_day=[HostedRunnerOp.ADDED]), _Hub()
+    hosted, hub, transactions = _Hosted(rn_day=[HostedRunnerOp.ADDED]), _Hub(), _Transactions()
 
-    service = _service(hosted, hub)
+    service = _service(hosted, hub, transactions=transactions)
     retired = service.retire(_held(service, "rn_day"), force=True, actor="alice", door=API)
 
     assert (retired.name, retired.released_chunk_ids, retired.already) == ("day-1", ("ch_1",), False)
     assert hub.calls == ["retire rn_day"]
+    assert transactions.declared == [(hosting_lock(),)]
     assert [(f.op, f.actor, f.door) for f in hosted.facts("rn_day")][-1] == (HostedRunnerOp.RETIRED, "alice", API)
 
 
@@ -310,6 +372,18 @@ def test_a_retired_runners_retire_asks_and_writes_nothing() -> None:
     assert retired.already
     assert hub.calls == []
     assert len(hosted.facts("rn_day")) == 2
+
+
+def test_a_retire_finding_the_runner_retired_once_the_hub_answers_appends_no_second_fact() -> None:
+    hosted = _Hosted(rn_day=[HostedRunnerOp.ADDED])
+    service = _service(hosted, _Hub())
+    held = _held(service, "rn_day")
+    hosted.held["rn_day"].append(HostedRunnerFact("rn_day", _AT, HostedRunnerOp.RETIRED, "hub", "hub"))
+
+    retired = service.retire(held, force=False, actor="alice", door=API)
+
+    assert (retired.already, retired.released_chunk_ids) == (False, ("ch_1",))
+    assert [f.op for f in hosted.facts("rn_day")] == [HostedRunnerOp.ADDED, HostedRunnerOp.RETIRED]
 
 
 def test_a_runner_the_store_does_not_hold_is_not_held() -> None:

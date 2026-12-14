@@ -29,7 +29,6 @@ import sqlalchemy as sa
 import blizzard.runner as runner_pkg
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.logging import get_logger
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.engine import create_engine_from_url
@@ -48,7 +47,6 @@ from blizzard.runner.host_records.ports import IWriteHostRecordRepository
 from blizzard.runner.hosting.model import RunnerAdmission
 from blizzard.runner.hosting.ports import (
     IReadRunnerNames,
-    IWriteAdmittedHosting,
     IWriteAdmittedHubToken,
     IWriteAdmittedIdentity,
     IWriteAdmittedSettings,
@@ -79,9 +77,7 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGit
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverOpenScope
 from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.store import schema
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_admission_store
+from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
 from blizzard.runner.throttle.pause import IWritePauseRepository
 from blizzard.runner.throttle.usage_limits import (
     FloorClear,
@@ -109,6 +105,7 @@ from blizzard.runner.usage.repository import (
     IWriteUsageRepository,
 )
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.hosting_units import admit_runner
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
@@ -697,7 +694,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
 
 _HOST_ONLY = "writes only host-scoped tables, which carry no runner"
 _ADMITTED = (
-    "runs only on an admission's transaction, bound to the admitted runner — "
+    "runs on an admission's unit, bound to the admitted runner — "
     "test_an_admission_writes_none_of_another_runners_rows judges it"
 )
 
@@ -723,10 +720,9 @@ WRITE_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IWriteCarriedHubTokenRepository, "seal_carried_locked"): _HOST_ONLY + " (runner_hub_tokens)",
     (IWriteHostedRunnerRepository, "host"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
     (IWriteHostedRunnerRepository, "append_fact"): _HOST_ONLY + " (hosted_runner_facts)",
-    (IWriteAdmittedHosting, "host_admitted_locked"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
-    (IWriteAdmittedHubToken, "seal_admitted_locked"): _HOST_ONLY + " (runner_hub_tokens)",
-    (IWriteAdmittedIdentity, "record_admitted_locked"): _ADMITTED + " (runner_identity)",
-    (IWriteAdmittedSettings, "create_admitted_locked"): _ADMITTED
+    (IWriteAdmittedHubToken, "seal_if_absent"): _HOST_ONLY + " (runner_hub_tokens)",
+    (IWriteAdmittedIdentity, "record_runner_identity"): _ADMITTED + " (runner_identity)",
+    (IWriteAdmittedSettings, "create_admitted"): _ADMITTED
     + " (runner_settings, runner_setting_entries, runner_setting_changes)",
     (IWriteRemovedHubTokenRepository, "drop_removed_locked"): _HOST_ONLY + " (runner_hub_tokens)",
     (IWriteRemovedHostingRepository, "drop_removed_locked"): _HOST_ONLY + " (hosted_runners, hosted_runner_facts)",
@@ -792,9 +788,8 @@ def test_an_admission_writes_none_of_another_runners_rows(world: RunnerWorld) ->
     a_before, b_before = _rows_of(world.engine, RUNNER_A), _rows_of(world.engine, RUNNER_B)
     at = _at(60)
 
-    runner_admission_store(
-        RunnerStoreConnections(world.engine, RunnerStoreErrorFactory(get_logger("test")), "rn_new"), FixedClock(at)
-    ).admit(
+    admit_runner(
+        world.engine,
         RunnerAdmission(
             identity=RunnerIdentity("rn_new", "night-1", at),
             entries={"name": Entry("night-1")},
@@ -803,6 +798,7 @@ def test_an_admission_writes_none_of_another_runners_rows(world: RunnerWorld) ->
             at=at,
         ),
         SealedValue(key_id="k1", ciphertext=b"c", nonce=b"n"),
+        FixedClock(at),
     )
 
     assert _rows_of(world.engine, RUNNER_A) == a_before

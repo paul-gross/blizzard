@@ -35,10 +35,11 @@ from blizzard.runner.hosting.model import (
     StartupNote,
 )
 from blizzard.runner.hosting.ports import (
+    IAdmittedRunners,
     IHostRunnerHub,
     IReadRunnerNames,
-    IRunnerAdmissions,
     IRunnerStart,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import (
@@ -51,6 +52,7 @@ from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.transactions import IRunnerTransactions
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
 
@@ -219,7 +221,9 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         host_config,
         resolver.get(IWriteHostedRunnerRepository),
         resolver.get(IReadRunnerNames),
-        resolver.get(IRunnerAdmissions),
+        resolver.get(IAdmittedRunners),
+        resolver.get(IWriteAdmittedHubToken),
+        resolver.get(IRunnerTransactions),
         resolver.get(HubTokens),
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),

@@ -94,10 +94,10 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
+    register_admitted_runners,
     register_handed_engine,
     register_host_settings_apply,
     register_host_stores,
-    register_runner_admissions,
     register_runner_stores,
 )
 from blizzard.runner.store.wiring import (
@@ -126,11 +126,11 @@ HOST_OWNER = "host"
 def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     """Register host stores and their concept-owned ports over registered connections, clock and process probe."""
     stores = register_host_stores(registry)
-    admissions = register_runner_admissions(registry)
+    admitted = register_admitted_runners(registry)
     auth.register_host_store_ports(registry, stores.jti_cache)
     harness.register_host_store_ports(registry, stores.workspace_prompt)
     host_records.register_host_store_ports(registry, stores.workspaces, stores.subscriptions)
-    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admissions)
+    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admitted, stores.hub_tokens)
     hub.register_host_store_ports(registry, stores.host_identity, stores.hub_tokens)
     lifecycle.register_host_store_ports(registry, stores.graph_artifacts, stores.daemon_liveness)
     settings.register_host_store_ports(registry, stores.settings, stores.pass_snapshot)

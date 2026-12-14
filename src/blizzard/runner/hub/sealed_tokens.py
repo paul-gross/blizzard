@@ -17,6 +17,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.secrets.sealing import ISecretCipher, SealedSecret, SealedValue, SecretUnreadable
 from blizzard.foundation.secrets.value import SecretValue
+from blizzard.runner.transactions import RunnerTransaction
 
 SEALED_NAME_PREFIX = "runner-hub-token/"
 
@@ -145,9 +146,11 @@ class IReadHubTokenRepository(Protocol):
 
 
 class IWriteHubTokenRepository(IReadHubTokenRepository, Protocol):
-    def seal_if_absent(self, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
-        """Insert the runner's row at :data:`FIRST_REVISION` unless one exists; whether it was inserted. An existing
-        row is never overwritten, whether or not it opens."""
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        """Insert the runner's row at :data:`FIRST_REVISION` unless one exists, in ``transaction`` when given; whether
+        it was inserted. An existing row is never overwritten, whether or not it opens."""
         ...
 
     def replace(self, runner_id: str, seal: Callable[[int], SealedValue], *, at: datetime) -> int:

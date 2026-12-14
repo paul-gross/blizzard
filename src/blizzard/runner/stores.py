@@ -38,7 +38,6 @@ from blizzard.runner.host_records.ports import IReadHostRecordRepository, IWrite
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hosting.ports import (
     IReadHostedRunnerRepository,
-    IWriteAdmittedHosting,
     IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
@@ -90,7 +89,7 @@ from blizzard.runner.throttle.usage_limits import (
     IWriteSubscriptionUsageLimitRepository,
 )
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IHostLocks, IRunnerTransactions
+from blizzard.runner.transactions import IHostLocks, IRunnerTransactions, RunnerReadTransaction
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -328,8 +327,9 @@ class IRunnerAudit(Protocol):
         moment; rolled back and closed on leaving the ``with``."""
         ...
 
-    def named_runners(self) -> tuple[str, ...]:
-        """The ids of the runners the store's identity rows name, oldest first — empty for a store none has joined."""
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
+        """The ids of the runners the store's identity rows name, oldest first — empty for a store none has joined —
+        read in ``transaction`` when given."""
         ...
 
     def recorded_names(self) -> dict[str, RecordedName]:
@@ -353,7 +353,6 @@ class IRunnerAudit(Protocol):
 
 class IWriteHostedRunnerRows(
     IWriteHostedRunnerRepository,
-    IWriteAdmittedHosting,
     IWriteCarriedHosting,
     IWriteRemovedHostingRepository,
     Protocol,

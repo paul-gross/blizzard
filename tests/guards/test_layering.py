@@ -3633,7 +3633,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "transcripts": frozenset({"environments", "harness", "hub", "leases"}),
     "throttle": frozenset({"events", "harness", "hub", "leases", "subscriptions", "usage"}),
     "usage": frozenset({"environments", "events", "harness", "leases", "subscriptions", "transcripts"}),
-    "hosting": frozenset({"hub", "settings"}),
+    "hosting": frozenset({"hub", "settings", "transactions"}),
     "host_records": frozenset(),
     "lifecycle": frozenset(
         {

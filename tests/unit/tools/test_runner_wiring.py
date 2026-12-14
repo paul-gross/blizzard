@@ -25,7 +25,7 @@ from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.settings import wiring as settings
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores, register_host_stores, register_runner_admissions
+from blizzard.runner.store.wiring import build_host_stores, register_admitted_runners, register_host_stores
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
@@ -65,14 +65,14 @@ def test_registered_roles_resolve_to_bundle_instances_without_owning_engine() ->
     for key in (RunnerStoreConnections, IClock, IProcessProbe, Engine, RunnerStoreErrorFactory):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     refs = register_host_stores(registry)
-    admissions = register_runner_admissions(registry)
+    admitted = register_admitted_runners(registry)
     auth.register_host_store_ports(registry, refs.jti_cache)
     harness.register_host_store_ports(registry, refs.workspace_prompt)
     lifecycle.register_host_store_ports(registry, refs.graph_artifacts, refs.daemon_liveness)
     usage.register_host_store_ports(registry, refs.external_usage, refs.host_lane)
     hub.register_host_store_ports(registry, refs.host_identity, refs.hub_tokens)
     transfer.register_host_store_ports(registry, refs.host_ingests)
-    hosting.register_host_store_ports(registry, refs.hosted_runners, refs.runner_audit, admissions)
+    hosting.register_host_store_ports(registry, refs.hosted_runners, refs.runner_audit, admitted, refs.hub_tokens)
     throttle.register_host_store_ports(registry, refs.usage_limits)
     settings.register_host_store_ports(registry, refs.settings, refs.pass_snapshot)
     host_records.register_host_store_ports(registry, refs.workspaces, refs.subscriptions)

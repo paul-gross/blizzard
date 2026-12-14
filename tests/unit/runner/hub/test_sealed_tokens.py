@@ -32,6 +32,7 @@ from blizzard.runner.hub.sealed_tokens import (
     StoredToken,
     StoredTokenState,
 )
+from blizzard.runner.transactions import RunnerTransaction
 
 _AT = datetime(2026, 11, 18, tzinfo=UTC)
 _KEY = base64.b64encode(bytes(range(32))).decode()
@@ -52,7 +53,9 @@ class _Rows:
     def held_runner_ids(self) -> frozenset[str]:
         return frozenset(self.rows)
 
-    def seal_if_absent(self, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
         if runner_id in self.rows:
             return False
         self.rows[runner_id] = SealedHubToken(runner_id, 1, sealed, at)

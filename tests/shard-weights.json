@@ -33748,7 +33748,7 @@
           "seconds": 0.14,
           "weight": 1
         },
-        "tests/component/runner/store/test_hosted_runner_store.py::test_an_admission_writes_the_runner_and_host_halves_together": {
+        "tests/component/runner/store/test_hosted_runner_store.py::test_an_add_writes_the_runner_and_host_halves_together": {
           "seconds": 0.121,
           "weight": 1
         },
