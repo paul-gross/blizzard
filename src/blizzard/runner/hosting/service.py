@@ -28,7 +28,7 @@ from blizzard.runner.hosting.ports import (
 )
 from blizzard.runner.hub.client import HostRefused
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.transactions import IRunnerTransactions, hosting_lock, runner_lock
+from blizzard.runner.transactions import IHostTransactions, hosting_lock, runner_lock
 
 _CP_ADD_AFTER_MINT = crashpoint(
     "hostrunner.add.after-mint.before-rows",
@@ -109,8 +109,8 @@ class AddedRunner:
 @domain_model
 @dataclass(frozen=True)
 class RetiredRunner:
-    """A runner retired: the chunks the hub released from it, and whether it was retired already, so nothing was
-    written."""
+    """A runner retired: the chunks the hub released from it, and whether it was retired before the hub was asked, so
+    neither the hub nor the store was written."""
 
     runner_id: str
     name: str
@@ -126,7 +126,7 @@ class HostedRunnerService:
     admitted: IAdmittedRunners
     stored_names: IReadRunnerNames
     hub_tokens: IWriteAdmittedHubToken
-    transactions: IRunnerTransactions
+    transactions: IHostTransactions
     settings: INewRunnerSettings
     names: IHostedRunnerNames
     tokens: IHostSealingKey

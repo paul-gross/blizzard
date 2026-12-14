@@ -233,7 +233,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions, IRunnerTransactions
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -1089,7 +1089,7 @@ def running_host_runner_service(
     names: IReadRunnerNames,
     admitted: IAdmittedRunners,
     hub_tokens: IWriteAdmittedHubToken,
-    transactions: IRunnerTransactions,
+    transactions: IHostTransactions,
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,

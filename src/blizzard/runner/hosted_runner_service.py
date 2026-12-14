@@ -26,7 +26,7 @@ from blizzard.runner.hosting.roster import recorded_name
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.settings_reader import RunnerEntriesJudge
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,7 @@ def hosted_runner_service(
     names: IReadRunnerNames,
     admitted: IAdmittedRunners,
     hub_tokens: IWriteAdmittedHubToken,
-    transactions: IRunnerTransactions,
+    transactions: IHostTransactions,
     tokens: Callable[[], HubTokens],
     judged: Callable[[], HostConfig],
     hub: IHostRunnerHub,
@@ -112,7 +112,7 @@ def stopped_host_runner_service(
     names: IReadRunnerNames,
     admitted: IAdmittedRunners,
     hub_tokens: IWriteAdmittedHubToken,
-    transactions: IRunnerTransactions,
+    transactions: IHostTransactions,
     tokens: HubTokens,
     reader: HostSettingsReader,
     hub: IHostRunnerHub,

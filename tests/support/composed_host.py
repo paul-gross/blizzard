@@ -52,7 +52,7 @@ from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsApplication
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
 
@@ -223,7 +223,7 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         resolver.get(IReadRunnerNames),
         resolver.get(IAdmittedRunners),
         resolver.get(IWriteAdmittedHubToken),
-        resolver.get(IRunnerTransactions),
+        resolver.get(IHostTransactions),
         resolver.get(HubTokens),
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -65,6 +66,20 @@ class _MintingHub:
 
     def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
         return RetiredHostRunner(runner_id=runner_id, released_chunk_ids=())
+
+
+class _RetiringWhileNoticed(_MintingHub):
+    """A hub whose retire answers only once the hub-noticed retirement has committed."""
+
+    def __init__(self, asked: threading.Event, recorded: threading.Event) -> None:
+        super().__init__("rn_day")
+        self._asked = asked
+        self._recorded = recorded
+
+    def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
+        self._asked.set()
+        assert self._recorded.wait(5)
+        return super().retire_runner(runner_id, force=force)
 
 
 class _Judged:
@@ -333,7 +348,6 @@ def test_an_operator_retire_and_a_hub_noticed_retirement_racing_append_one_retir
     url = _url(tmp_path)
     _admit(url, _added("rn_day", "day-1"))
     store = make_store(url)
-    service = _service(url, "rn_day")
     noticed = HubNoticedRetirement(
         "rn_day",
         HostHostedRunnerStore(store.connections),
@@ -341,21 +355,31 @@ def test_an_operator_retire_and_a_hub_noticed_retirement_racing_append_one_retir
         FixedClock(_AT),
         RetirementNotices(),
     )
+    recorded = threading.Event()
+    asked = threading.Event()
+    service = replace(_service(url, "rn_day"), hub=_RetiringWhileNoticed(asked, recorded))
     held = service.held("rn_day")
     assert held is not None
-    start = threading.Barrier(2)
     failures: list[BaseException] = []
 
-    def run(retire: Callable[[], object]) -> None:
-        start.wait(5)
+    def run(retire: Callable[[], object], done: threading.Event | None) -> None:
         try:
             retire()
         except BaseException as exc:
             failures.append(exc)
+        finally:
+            if done is not None:
+                done.set()
 
+    def notice() -> None:
+        assert asked.wait(5)
+        noticed.record_retired()
+
+    # The hub-noticed retirement commits while the operator's hub call is in flight, so the operator's append
+    # runs second and must find the fact already recorded.
     threads = [
-        threading.Thread(target=run, args=(lambda: service.retire(held, force=False, actor="ada", door=CLI),)),
-        threading.Thread(target=run, args=(noticed.record_retired,)),
+        threading.Thread(target=run, args=(lambda: service.retire(held, force=False, actor="ada", door=CLI), None)),
+        threading.Thread(target=run, args=(notice, recorded)),
     ]
     for thread in threads:
         thread.start()

@@ -10,7 +10,7 @@ from blizzard.runner.host_config import HostConfig, RunnerEntry
 from blizzard.runner.hosting.model import SEED, HostingFact
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames, IWriteHostedRunnerRepository
 from blizzard.runner.hosting.roster import recorded_name
-from blizzard.runner.transactions import IRunnerTransactions, hosting_lock
+from blizzard.runner.transactions import IHostTransactions, hosting_lock
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class HostFileRunners:
 
     config: HostConfig
     hosted: IWriteHostedRunnerRepository
-    transactions: IRunnerTransactions
+    transactions: IHostTransactions
     clock: IClock
 
     def host(self, warn: Callable[[str], None]) -> None:

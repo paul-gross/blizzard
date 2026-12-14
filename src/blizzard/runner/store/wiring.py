@@ -83,7 +83,7 @@ from blizzard.runner.stores import (
     IRunnerBinding,
     RunnerStores,
 )
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -229,7 +229,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
-    registry.alias(port(IRunnerTransactions), registry.factory(host_transactions, lifetime=Lifetime.PROCESS))
+    registry.alias(port(IHostTransactions), registry.factory(host_transactions, lifetime=Lifetime.PROCESS))
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,

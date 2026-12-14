@@ -85,7 +85,7 @@ from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.stores import HostStores
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
-from blizzard.runner.transactions import IRunnerTransactions, hosting_lock
+from blizzard.runner.transactions import IHostTransactions, hosting_lock
 from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -200,7 +200,7 @@ class _World:
     def retire(self, runner_id: str) -> None:
         """What a retire writes: the runner's ``retired`` fact."""
         resolver = self.host.infrastructure.resolver
-        with resolver.get(IRunnerTransactions).begin() as transaction:
+        with resolver.get(IHostTransactions).begin() as transaction:
             host_get(self.host, HostStores).hosted_runners.append_fact(
                 runner_id,
                 HostedRunnerOp.RETIRED,

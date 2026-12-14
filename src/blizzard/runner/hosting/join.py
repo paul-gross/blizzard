@@ -15,7 +15,7 @@ from blizzard.runner.hosting.ports import (
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.transactions import IRunnerTransactions, hosting_lock, runner_lock
+from blizzard.runner.transactions import IHostTransactions, hosting_lock, runner_lock
 
 _log = get_logger("blizzard.runner.hosting")
 
@@ -24,7 +24,7 @@ _log = get_logger("blizzard.runner.hosting")
 class RunnerJoin:
     """Records a runner the hub joined under the host."""
 
-    transactions: IRunnerTransactions
+    transactions: IHostTransactions
     admitted: IAdmittedRunners
     hosted: IWriteHostedRunnerRepository
     stored_names: IReadRunnerNames
