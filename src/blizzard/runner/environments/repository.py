@@ -14,7 +14,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
-from blizzard.runner.environments.recovery import IRecoveryUnit
+from blizzard.runner.transactions import RunnerReadTransaction
 
 __all__ = [
     "BindingCompletion",
@@ -218,9 +218,10 @@ class IReadIdentifiedBindings(Protocol):
         ...
 
     def identified_held_bindings(
-        self, chunk_id: str, *, unit: IRecoveryUnit | None = None
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
     ) -> tuple[IdentifiedBinding, ...]:
-        """The chunk's held rows and identities from one query, ordered by row id."""
+        """The chunk's held rows and identities from one query, ordered by row id. Given a ``transaction``, read on
+        it."""
         ...
 
     def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:

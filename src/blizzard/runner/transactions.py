@@ -52,6 +52,13 @@ def runner_lock(runner_id: str) -> RunnerLockKey:
     return RunnerLockKey(RunnerLock.RUNNER, runner_id)
 
 
+class IRunnerLockOwner(Protocol):
+    """The runner a runner scope's units serve: a decision about it declares ``runner_lock(runner_id)``."""
+
+    @property
+    def runner_id(self) -> str: ...
+
+
 class IHostLocks(Protocol):
     """The host member used by store openers on their own connection."""
 
@@ -85,6 +92,10 @@ class IRunnerTransactions(Protocol):
     def begin(self) -> AbstractContextManager[RunnerTransaction]:
         """One write unit that commits when the block exits cleanly and rolls back otherwise."""
         ...
+
+
+class IRunnerUnits(IRunnerTransactions, IRunnerLockOwner, Protocol):
+    """One runner's opener: its write units, and the runner whose key a decision on them declares."""
 
 
 class IHostTransactions(IRunnerTransactions, Protocol):

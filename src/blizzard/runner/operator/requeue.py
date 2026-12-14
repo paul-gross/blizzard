@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IWriteChunkHoldUnits
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IReadChunkHolds
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
+from blizzard.runner.transactions import IRunnerTransactions, runner_lock
 
 if TYPE_CHECKING:
     from blizzard.runner.leases.escalations import ParkedEscalation
@@ -142,18 +143,29 @@ def requeue_mark(scope: RequeueScope, facts: ChunkHoldFacts, *, at: datetime) ->
 
 
 class RequeueService:
-    """Composition-root-wired: the requeue store, the chunk-hold units and the clock."""
+    """Composition-root-wired: the requeue store, the chunk-hold reads, the runner's units and the key they lock, and
+    the clock."""
 
-    def __init__(self, store: IWriteRequeueRepository, holds: IWriteChunkHoldUnits, clock: IClock) -> None:
+    def __init__(
+        self,
+        store: IWriteRequeueRepository,
+        holds: IReadChunkHolds,
+        transactions: IRunnerTransactions,
+        runner_id: str,
+        clock: IClock,
+    ) -> None:
         self._store = store
         self._holds = holds
+        self._transactions = transactions
+        self._runner_id = runner_id
         self._clock = clock
 
     def requeue(self, scope: RequeueScope) -> None:
         """Clear ``scope.chunk_id``'s local needs_human hold, or raise the ``409``-mapped
         refusal :func:`requeue_mark` names. ``scope`` is already resolved by the caller
         (``bzh:domain-takes-objects``)."""
-        with self._holds.locked_takeover() as unit:
-            mark = requeue_mark(scope, self._holds.hold_facts(scope.chunk_id, unit=unit), at=self._clock.now())
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            mark = requeue_mark(scope, self._holds.hold_facts(scope.chunk_id, transaction=locked), at=self._clock.now())
             if mark is not None:
-                self._store.record_requeue(chunk_id=mark.chunk_id, at=mark.at, unit=unit)
+                self._store.record_requeue(chunk_id=mark.chunk_id, at=mark.at, transaction=locked)

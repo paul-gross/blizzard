@@ -22,6 +22,8 @@ from blizzard.runner.lifecycle.binding_recovery import (
 )
 from blizzard.runner.lifecycle.recovery_decisions import mismatch_held, recovery_candidate, unspawned_release_safe
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from blizzard.runner.transactions import runner_lock
+from tests.support.fake_runner_transactions import FakeRunnerTransactions
 
 
 @pytest.mark.parametrize(
@@ -94,10 +96,6 @@ def test_sweep_records_only_identifiable_mismatched_routes(
         **change,
     )
 
-    @contextmanager
-    def lock():
-        yield object()
-
     journal = SimpleNamespace(
         pending_binding_recoveries=Mock(return_value=[]),
         pending_binding_releases=Mock(return_value=[]),
@@ -105,7 +103,6 @@ def test_sweep_records_only_identifiable_mismatched_routes(
     )
     takeover = SimpleNamespace(
         open_takeover_chunk_ids=Mock(return_value=set()),
-        locked_takeover=lock,
         hold_facts=Mock(
             return_value=ChunkHoldFacts(
                 takeover_open=False,
@@ -119,7 +116,9 @@ def test_sweep_records_only_identifiable_mismatched_routes(
             )
         ),
     )
+    transactions = FakeRunnerTransactions(runner_id="runner")
     stores = SimpleNamespace(
+        transactions=transactions,
         binding_recovery=journal,
         asks=SimpleNamespace(
             parked_lease_ids=Mock(return_value={"old"} if parked else set()), open_asks=Mock(return_value=[])
@@ -153,6 +152,7 @@ def test_sweep_records_only_identifiable_mismatched_routes(
         assert (item.lease_id, item.route_id, item.epoch, item.binding_ids) == ("old", "new-route", 4, (42,))
     else:
         journal.record_binding_recovery.assert_not_called()
+    assert all(keys == [runner_lock("runner")] for keys in transactions.locked_keys)
 
 
 def test_candidate_captures_newer_route_epoch_not_old_lease_epoch() -> None:

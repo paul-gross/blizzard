@@ -7,10 +7,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 from blizzard.foundation.roles import domain_model
-
-
-class IRecoveryUnit(Protocol):
-    """Opaque open takeover transaction, validated by the store."""
+from blizzard.runner.transactions import LockedRunnerTransaction
 
 
 @domain_model
@@ -57,8 +54,11 @@ class IReadBindingRecoveryRepository(Protocol):
 
 class IWriteBindingRecoveryRepository(IReadBindingRecoveryRepository, Protocol):
     def record_binding_release(
-        self, release: BindingRelease, *, recorded_at: datetime, unit: IRecoveryUnit
-    ) -> bool: ...
+        self, release: BindingRelease, *, recorded_at: datetime, transaction: LockedRunnerTransaction
+    ) -> bool:
+        """Record a lease-less release intent on ``transaction``, which locks the runner's key; ``False`` when this
+        attempt's intent already stands."""
+        ...
 
     def complete_binding_release(
         self,
@@ -68,12 +68,16 @@ class IWriteBindingRecoveryRepository(IReadBindingRecoveryRepository, Protocol):
         epoch: int,
         completed_at: datetime,
         attempt_id: str = "",
-        unit: IRecoveryUnit | None = None,
-    ) -> None: ...
-    def record_binding_recovery(
-        self, recovery: BindingRecovery, *, recorded_at: datetime, unit: IRecoveryUnit | None = None
+        transaction: LockedRunnerTransaction | None = None,
     ) -> None:
-        """Record one complete intent atomically; a duplicate key is refused."""
+        """Complete a release intent once: on ``transaction`` for a completion guarded by reads under the runner's
+        lock, else as a conditional write of its own."""
+        ...
+
+    def record_binding_recovery(
+        self, recovery: BindingRecovery, *, recorded_at: datetime, transaction: LockedRunnerTransaction
+    ) -> None:
+        """Record one complete intent on ``transaction``, which locks the runner's key; a duplicate key is refused."""
         ...
 
     def complete_binding_recovery(

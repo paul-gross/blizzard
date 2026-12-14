@@ -39,7 +39,8 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from tests.support.runner_units import bound_runner_id
+from tests.support.takeover_unit import held_reads, record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-b", pid=200, process_start_time="start-200", pgid=200)
@@ -216,6 +217,9 @@ def test_a_forced_takeover_kills_the_worker_and_orphans_nothing(tmp_path: Path) 
         FixedClock(_NOW),
         probe,
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         workspaces=single_workspace(FakeProvider({})),

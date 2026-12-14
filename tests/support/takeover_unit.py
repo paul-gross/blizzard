@@ -1,49 +1,80 @@
-"""Record a takeover, ask or requeue the way a test seeds one: inside a takeover-locked unit opened and committed for
-the call."""
+"""Record a takeover, ask, requeue or binding intent the way a test seeds one: inside a unit over the adapter's own
+connections that locks its bound runner's key, opened and committed for the call."""
 
 from __future__ import annotations
 
-from typing import Any, Protocol, overload
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Any, Protocol, cast
 
-from blizzard.runner.leases.asks import IWriteAskRepository
-from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
+from blizzard.runner.auth.tokens import IWriteTokenRepository
+from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
-from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
+from blizzard.runner.leases.record import IReadLeaseRecordRepository
+from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverHeldReads
+from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
+from tests.support.runner_units import bound_runner_id, locked_unit
 
 
-def record_takeover_in_unit(store: IWriteTakeoverRepository, **fields: Any) -> int | None:
-    """``store.record_takeover(**fields)`` on a fresh takeover-locked unit, committed when the call returns."""
-    with store.locked_takeover() as unit:
-        return store.record_takeover(unit=unit, **fields)
+@contextmanager
+def runner_locked(adapter: object) -> Generator[LockedRunnerTransaction]:
+    """A unit over ``adapter``'s connections locking the key of the runner they are bound to, committed when the
+    block exits cleanly."""
+    with locked_unit(adapter, runner_lock(bound_runner_id(adapter))) as transaction:
+        yield transaction
 
 
-class IHoldingAskRepository(IWriteAskRepository, IWriteChunkHoldUnits, Protocol):
-    """An ask store that also opens takeover-locked units."""
+def record_takeover_in_unit(
+    store: IWriteTakeoverRepository, *, lease_token_hash: str | None = None, **fields: Any
+) -> int | None:
+    """``store.record_takeover(**fields)`` on a fresh runner-locked unit, committed when the call returns — with the
+    reference lease's re-minted ``lease_token_hash``, when given, written first on the same unit through ``store``'s
+    token half, as an open composes it."""
+    with runner_locked(store) as transaction:
+        if lease_token_hash is not None:
+            tokens = cast(IWriteTokenRepository, store)
+            tokens.record_lease_token(
+                fields["lease_id"], lease_token_hash, fields["opened_at"], transaction=transaction
+            )
+        return store.record_takeover(transaction=transaction, **fields)
 
 
-class IHoldingRequeueRepository(IWriteRequeueRepository, IWriteChunkHoldUnits, Protocol):
-    """A requeue store that also opens takeover-locked units."""
+def record_ask_in_unit(asks: IWriteAskRepository, **fields: Any) -> None:
+    """``asks.record_ask(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
+    with runner_locked(asks) as transaction:
+        asks.record_ask(transaction=transaction, **fields)
 
 
-@overload
-def record_ask_in_unit(asks: IHoldingAskRepository, **fields: Any) -> None: ...
-@overload
-def record_ask_in_unit(asks: IWriteAskRepository, *, holds: IWriteChunkHoldUnits, **fields: Any) -> None: ...
-def record_ask_in_unit(asks: Any, *, holds: IWriteChunkHoldUnits | None = None, **fields: Any) -> None:
-    """``asks.record_ask(**fields)`` on a fresh takeover-locked unit, committed when the call returns. ``holds`` opens
-    the unit where ``asks`` is an adapter that opens none."""
-    with (holds or asks).locked_takeover() as unit:
-        asks.record_ask(unit=unit, **fields)
+def record_requeue_in_unit(requeues: IWriteRequeueRepository, **fields: Any) -> None:
+    """``requeues.record_requeue(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
+    with runner_locked(requeues) as transaction:
+        requeues.record_requeue(transaction=transaction, **fields)
 
 
-@overload
-def record_requeue_in_unit(requeues: IHoldingRequeueRepository, **fields: Any) -> None: ...
-@overload
-def record_requeue_in_unit(
-    requeues: IWriteRequeueRepository, *, holds: IWriteChunkHoldUnits, **fields: Any
-) -> None: ...
-def record_requeue_in_unit(requeues: Any, *, holds: IWriteChunkHoldUnits | None = None, **fields: Any) -> None:
-    """``requeues.record_requeue(**fields)`` on a fresh takeover-locked unit, committed when the call returns.
-    ``holds`` opens the unit where ``requeues`` is an adapter that opens none."""
-    with (holds or requeues).locked_takeover() as unit:
-        requeues.record_requeue(unit=unit, **fields)
+def record_binding_recovery_in_unit(
+    store: IWriteBindingRecoveryRepository, recovery: BindingRecovery, **fields: Any
+) -> None:
+    """``store.record_binding_recovery(recovery, **fields)`` on a fresh runner-locked unit."""
+    with runner_locked(store) as transaction:
+        store.record_binding_recovery(recovery, transaction=transaction, **fields)
+
+
+def record_binding_release_in_unit(
+    store: IWriteBindingRecoveryRepository, release: BindingRelease, **fields: Any
+) -> bool:
+    """``store.record_binding_release(release, **fields)`` on a fresh runner-locked unit."""
+    with runner_locked(store) as transaction:
+        return store.record_binding_release(release, transaction=transaction, **fields)
+
+
+class IHeldReadsStore(
+    IReadLeaseRecordRepository, IReadAskRepository, IReadOutboundRepository, IWriteTokenRepository, Protocol
+):
+    """A store answering every read a takeover open makes under the runner's lock, and its token write."""
+
+
+def held_reads(store: IHeldReadsStore) -> TakeoverHeldReads:
+    """The takeover open's locked reads and token write, all answered by ``store``."""
+    return TakeoverHeldReads(leases=store, asks=store, outbound=store, tokens=store)

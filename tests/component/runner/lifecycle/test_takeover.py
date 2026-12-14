@@ -54,6 +54,7 @@ from blizzard.runner.lifecycle.takeover import (
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.child_env import AllowlistedEnv
+from blizzard.runner.transactions import runner_lock
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.liveness_cutoffs import HUNG_AFTER
@@ -70,7 +71,14 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from tests.support.runner_units import bound_runner_id
+from tests.support.takeover_unit import (
+    held_reads,
+    record_ask_in_unit,
+    record_requeue_in_unit,
+    record_takeover_in_unit,
+    runner_locked,
+)
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -93,6 +101,9 @@ def _service(
         clock or FixedClock(_NOW),
         probe or FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         workspaces=workspaces or single_workspace(FakeProvider({}), spawn_root=workspace_root),
@@ -187,7 +198,9 @@ def _worker(store: SqlAlchemyRunnerStore) -> WorkerLease:
 
 
 def _ask(store: SqlAlchemyRunnerStore, worker: WorkerLease) -> str:
-    return AskService(store, store, FixedClock(_NOW)).record_ask(worker, question="?", options=[])
+    return AskService(store, store, store, bound_runner_id(store), FixedClock(_NOW)).record_ask(
+        worker, question="?", options=[]
+    )
 
 
 def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_executor: Executor) -> None:
@@ -200,16 +213,16 @@ def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_exec
         _ask(store, _worker(store))
 
     intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws1", ("other",), store.held_binding_ids("ch_1"))
-    with store.locked_takeover() as unit:
+    with runner_locked(store) as unit:
         future = spawn_executor.submit(ask)
         assert started.wait(5)
-        store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
+        store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)
     with pytest.raises(AskDuringRecovery):
         future.result(timeout=5)
     assert store.open_asks() == []
 
 
-def test_ask_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
+def test_ask_preceding_admission_is_seen_under_the_runner_lock(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
     record_ask_in_unit(
@@ -217,18 +230,18 @@ def test_ask_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> 
     )
     lease = store.active_lease("lease_1")
     assert lease is not None
-    with store.locked_takeover() as unit:
-        assert not recovery_admissible(store.hold_facts("ch_1", unit=unit), lease)
+    with runner_locked(store) as unit:
+        assert not recovery_admissible(store.hold_facts("ch_1", transaction=unit), lease)
 
 
-def test_requeue_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
+def test_requeue_preceding_admission_is_seen_under_the_runner_lock(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
     record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     lease = store.active_lease("lease_1")
     assert lease is not None
-    with store.locked_takeover() as unit:
-        assert not recovery_admissible(store.hold_facts("ch_1", unit=unit), lease)
+    with runner_locked(store) as unit:
+        assert not recovery_admissible(store.hold_facts("ch_1", transaction=unit), lease)
 
 
 def test_ask_authorized_before_lease_closes_is_refused_at_write(tmp_path: Path) -> None:
@@ -279,8 +292,8 @@ def test_takeover_refuses_pending_lease_less_release(tmp_path: Path) -> None:
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
     scope = _open_scope(store)
     intent = BindingRelease("ch_1", "route", 2, "ws1", ("e1",), store.held_binding_ids("ch_1"), "throttled")
-    with store.locked_takeover() as unit:
-        store.record_binding_release(intent, recorded_at=_NOW, unit=unit)
+    with runner_locked(store) as unit:
+        store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     with pytest.raises(ChunkNotTakeable):
         _two_workspace_service(store).open(scope, force=False)
 
@@ -332,7 +345,7 @@ def test_a_takeover_session_may_ask_on_the_still_active_parked_lease(tmp_path: P
     lease = store.active_lease("lease_1")
     assert lease is not None
 
-    question_id = AskService(store, store, FixedClock(_NOW)).record_ask(
+    question_id = AskService(store, store, store, bound_runner_id(store), FixedClock(_NOW)).record_ask(
         WorkerLease(lease=lease, active=True), question="which way?", options=[]
     )
 
@@ -425,6 +438,9 @@ def test_takeover_after_a_node_entry_escalation_resolves_the_prior_session(tmp_p
         FixedClock(_NOW),
         FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         harnesses_for_lease=lambda _lease_id: resolved,
@@ -475,7 +491,7 @@ def test_takeover_refuses_a_second_open_takeover(tmp_path: Path) -> None:
 
 def test_a_second_open_that_passed_admission_waits_for_the_first_and_is_refused(tmp_path: Path) -> None:
     """Both opens resolved their scope before either wrote, so admission alone sees no open takeover; the second, run
-    on another thread against a held takeover unit, must block on the lock and refuse once the first commits."""
+    on another thread against a unit holding the runner's lock, must block on it and refuse once the first commits."""
     store = _store(tmp_path)
     _seed_lease(store)
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
@@ -492,14 +508,15 @@ def test_a_second_open_that_passed_admission_waits_for_the_first_and_is_refused(
         except BaseException as exc:
             outcome.append(exc)
 
-    with store.locked_takeover() as unit:
+    with store.begin() as unit:
+        locked = unit.lock_set(keys=[runner_lock(bound_runner_id(store))])
         thread = threading.Thread(target=open_second)
         thread.start()
         started.wait()
         thread.join(timeout=0.5)
-        assert thread.is_alive(), "the second open ran through a held takeover unit"
+        assert thread.is_alive(), "the second open ran through a unit holding the runner's lock"
         store.record_takeover(
-            unit=unit,
+            transaction=locked,
             takeover_id="tko_first",
             chunk_id="ch_1",
             lease_id="lease_1",
@@ -507,9 +524,9 @@ def test_a_second_open_that_passed_admission_waits_for_the_first_and_is_refused(
             fence_epoch=None,
             opened_at=_NOW,
             session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
-            lease_token_hash="a" * 64,
             entered_at=_NOW,
         )
+        store.record_lease_token("lease_1", "a" * 64, _NOW, transaction=locked)
     thread.join(timeout=10)
 
     assert not thread.is_alive()

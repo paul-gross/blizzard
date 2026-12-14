@@ -7,15 +7,22 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, TakeoverUnitMisuse
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
 from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import (
+    record_ask_in_unit,
+    record_binding_recovery_in_unit,
+    record_requeue_in_unit,
+    record_takeover_in_unit,
+    runner_locked,
+)
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = _NOW + timedelta(minutes=1)
@@ -37,8 +44,8 @@ def _store(tmp_path: Path, name: str = "runner.db") -> SqlAlchemyRunnerStore:
 
 
 def _facts(store: SqlAlchemyRunnerStore) -> ChunkHoldFacts:
-    with store.locked_takeover() as unit:
-        return store.hold_facts("ch_1", unit=unit)
+    with runner_locked(store) as unit:
+        return store.hold_facts("ch_1", transaction=unit)
 
 
 def _mint(store: SqlAlchemyRunnerStore, lease_id: str = "lease_1", chunk_id: str = "ch_1") -> None:
@@ -84,10 +91,12 @@ def test_another_chunks_hold_is_not_reported(tmp_path: Path) -> None:
         fence_epoch=None,
         opened_at=_NOW,
     )
-    store.record_binding_recovery(BindingRecovery("ch_2", "lease_2", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW)
-    with store.locked_takeover() as unit:
+    record_binding_recovery_in_unit(
+        store, BindingRecovery("ch_2", "lease_2", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW
+    )
+    with runner_locked(store) as unit:
         store.record_binding_release(
-            BindingRelease("ch_2", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, unit=unit
+            BindingRelease("ch_2", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, transaction=unit
         )
     _mint(store, "lease_3", "ch_3")
     store.record_closure(lease_id="lease_3", chunk_id="ch_3", node_id="nd_build", reason="escalated", closed_at=_NOW)
@@ -168,7 +177,9 @@ def test_an_unconsumed_requeue_and_an_open_takeover_are_reported(tmp_path: Path)
 
 def test_a_recovery_is_pending_until_its_completion(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    store.record_binding_recovery(BindingRecovery("ch_1", "lease_1", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW)
+    record_binding_recovery_in_unit(
+        store, BindingRecovery("ch_1", "lease_1", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW
+    )
     assert _facts(store).recovery_pending
 
     store.complete_binding_recovery(chunk_id="ch_1", lease_id="lease_1", route_id="route", completed_at=_LATER)
@@ -178,8 +189,8 @@ def test_a_recovery_is_pending_until_its_completion(tmp_path: Path) -> None:
 def test_a_release_intent_is_pending_until_its_completion(tmp_path: Path) -> None:
     store = _store(tmp_path)
     release = BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled")
-    with store.locked_takeover() as unit:
-        store.record_binding_release(release, recorded_at=_NOW, unit=unit)
+    with runner_locked(store) as unit:
+        store.record_binding_release(release, recorded_at=_NOW, transaction=unit)
     assert _facts(store).recovery_pending
 
     store.complete_binding_release(chunk_id="ch_1", route_id="route", epoch=2, completed_at=_LATER)
@@ -189,16 +200,16 @@ def test_a_release_intent_is_pending_until_its_completion(tmp_path: Path) -> Non
 def test_the_read_runs_on_the_units_own_transaction(tmp_path: Path) -> None:
     store = _store(tmp_path)
     release = BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled")
-    with store.locked_takeover() as unit:
-        store.record_binding_release(release, recorded_at=_NOW, unit=unit)
-        assert store.hold_facts("ch_1", unit=unit).recovery_pending  # uncommitted, seen on the same connection
+    with runner_locked(store) as unit:
+        store.record_binding_release(release, recorded_at=_NOW, transaction=unit)
+        assert store.hold_facts("ch_1", transaction=unit).recovery_pending  # uncommitted, seen on the same connection
 
 
 def test_a_foreign_or_ended_unit_is_refused(tmp_path: Path) -> None:
     store, other = _store(tmp_path), _store(tmp_path, "other.db")
-    with other.locked_takeover() as foreign, pytest.raises(TakeoverUnitMisuse, match="not minted"):
-        store.hold_facts("ch_1", unit=foreign)
-    with store.locked_takeover() as ended:
+    with runner_locked(other) as foreign, pytest.raises(TransactionMisuse):
+        store.hold_facts("ch_1", transaction=foreign)
+    with runner_locked(store) as ended:
         pass
-    with pytest.raises(TakeoverUnitMisuse, match="no longer open"):
-        store.hold_facts("ch_1", unit=ended)
+    with pytest.raises(TransactionMisuse):
+        store.hold_facts("ch_1", transaction=ended)

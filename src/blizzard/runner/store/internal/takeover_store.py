@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Iterable
-from contextlib import contextmanager
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -13,7 +12,7 @@ from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
 from blizzard.runner.leases.closure import ESCALATION_REASONS, SHELL_QUARANTINED
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, OpenTakeover, TakeoverOpenScope
@@ -22,17 +21,14 @@ from blizzard.runner.store.internal.base import (
     LIVE_ESCALATION,
     UNCONSUMED_REQUEUE,
     UNRESOLVED_ESCALATION,
-    TakeoverUnit,
     Unclosed,
     insert_outbox_row,
     lease_select,
-    lock_identity_row,
     pending_recovery,
     pending_release,
-    replace_lease_token,
     row_to_lease,
-    takeover_unit_conn,
 )
+from blizzard.runner.store.internal.transactions import connection_in, runner_locked
 from blizzard.runner.store.schema import (
     asks,
     binding_recoveries,
@@ -48,6 +44,7 @@ from blizzard.runner.store.schema import (
     takeovers,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -71,16 +68,8 @@ class TakeoverStore:
         rows = self._store.all(stmt)
         return row_to_lease(rows[0]) if rows else None
 
-    @contextmanager
-    def locked_takeover(self) -> Generator[ITakeoverUnit, None, None]:
-        # The lock is the first statement: as a write it takes SQLite's writer lock, and on Postgres it queues on the
-        # row (``bzh:store-exclusive-write``).
-        with self._store.begin() as conn:
-            lock_identity_row(conn, self._store)
-            yield TakeoverUnit(conn, self._store)
-
-    def hold_facts(self, chunk_id: str, *, unit: ITakeoverUnit) -> ChunkHoldFacts:
-        conn = takeover_unit_conn(self._store, unit)
+    def hold_facts(self, chunk_id: str, *, transaction: LockedRunnerTransaction) -> ChunkHoldFacts:
+        conn = runner_locked(self._store, transaction)
         active = self._active_lease_on(conn, chunk_id)
         escalations = self._store.select(
             lease_closures.join(leases, leases.c.lease_id == lease_closures.c.lease_id), lease_closures.c.lease_id
@@ -144,8 +133,8 @@ class TakeoverStore:
         parked = self._store.select(park_facts).where(park_facts.c.question_id == latest.question_id)
         return conn.execute(parked).first() is None
 
-    def takeover_scope_current(self, scope: TakeoverOpenScope, *, unit: ITakeoverUnit) -> bool:
-        conn = takeover_unit_conn(self._store, unit)
+    def takeover_scope_current(self, scope: TakeoverOpenScope, *, transaction: LockedRunnerTransaction) -> bool:
+        conn = runner_locked(self._store, transaction)
         if self._requeue_pending_on(conn, scope.chunk_id):
             return False
         binding_stmt = (
@@ -172,10 +161,11 @@ class TakeoverStore:
         active = self._active_lease_on(conn, scope.chunk_id)
         return bindings == scope.bindings and active == scope.active_lease
 
-    def open_takeover_for_chunk(self, chunk_id: str, *, unit: ITakeoverUnit | None = None) -> OpenTakeover | None:
-        if unit is None:
-            return self.open_takeovers_for([chunk_id]).get(chunk_id)
-        return self._open_takeovers_on(takeover_unit_conn(self._store, unit), [chunk_id]).get(chunk_id)
+    def open_takeover_for_chunk(
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> OpenTakeover | None:
+        with connection_in(self._store, transaction, "open_takeover_for_chunk") as conn:
+            return self._open_takeovers_on(conn, [chunk_id]).get(chunk_id)
 
     def open_takeovers_for(self, chunk_ids: Iterable[str]) -> dict[str, OpenTakeover]:
         keys = sorted(set(chunk_ids))
@@ -219,7 +209,7 @@ class TakeoverStore:
     def record_takeover(
         self,
         *,
-        unit: ITakeoverUnit,
+        transaction: LockedRunnerTransaction,
         takeover_id: str,
         chunk_id: str,
         lease_id: str | None,
@@ -229,13 +219,11 @@ class TakeoverStore:
         session: SessionReference,
         hold_epoch: int | None = None,
         fence_payload: str | None = None,
-        lease_token_hash: str | None = None,
         entered_at: datetime | None = None,
     ) -> int | None:
-        # The whole decision commits together or not at all with the unit: the takeover, its fence fact, the
-        # re-minted token and — when nothing is left to kill — the entry itself.
+        # The takeover, its fence fact and — when nothing is left to kill — the entry itself commit with the unit.
         seq: int | None = None
-        conn = takeover_unit_conn(self._store, unit)
+        conn = runner_locked(self._store, transaction)
         conn.execute(
             self._store.insert(takeovers).values(
                 takeover_id=takeover_id,
@@ -260,8 +248,6 @@ class TakeoverStore:
                 payload=fence_payload,
                 created_at=opened_at,
             )
-        if lease_token_hash is not None and lease_id is not None:
-            replace_lease_token(self._store, conn, lease_id, token_hash=lease_token_hash, minted_at=opened_at)
         if entered_at is not None:
             conn.execute(self._store.insert(takeover_entries).values(takeover_id=takeover_id, entered_at=entered_at))
         _log.info("takeover opened", takeover_id=takeover_id, chunk_id=chunk_id, lease_id=lease_id, forced=fence_epoch)

@@ -51,12 +51,11 @@ class NewLease:
 @dataclass(frozen=True)
 class NewMint:
     """A lease mint in full — everything that commits with the lease or not at all: its owner
-    (``None`` for an escalation-only mint, which chooses none), the hash of its capability token,
-    and the rendered ``lease.minted`` fact bound for the hub."""
+    (``None`` for an escalation-only mint, which chooses none) and the rendered ``lease.minted`` fact bound for
+    the hub. Its capability token is the token store's, written beside it in the mint's unit."""
 
     lease: NewLease
     harness_id: str | None
-    token_hash: str
     fact_kind: str
     fact_payload: str
     shell: bool = False

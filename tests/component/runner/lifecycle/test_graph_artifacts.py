@@ -17,6 +17,7 @@ from blizzard.runner.leases.model import NewLease, NewMint
 from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.node_steps.envelope import Envelope, GraphArtifact
+from blizzard.runner.transactions import LockedRunnerTransaction
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -28,6 +29,7 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from tests.support.takeover_unit import runner_locked
 
 _NOW = datetime(2026, 8, 17, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -165,9 +167,9 @@ def test_mint_writes_graph_artifacts_before_recording_the_lease(tmp_path: Path, 
     seen_at_lease_write: list[list[PinnedGraphArtifact]] = []
     original_record_mint = store.record_mint
 
-    def _spy(mint: NewMint) -> int:
+    def _spy(mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:
         seen_at_lease_write.append(store.graph_artifacts_for_graph(mint.lease.graph_id))
-        return original_record_mint(mint)
+        return original_record_mint(mint, transaction=transaction)
 
     monkeypatch.setattr(store, "record_mint", _spy)
     Fill(ctx).run()
@@ -177,27 +179,28 @@ def test_mint_writes_graph_artifacts_before_recording_the_lease(tmp_path: Path, 
 
 
 def test_a_fault_inside_the_mint_transaction_leaves_no_lease_owner_token_or_fact(tmp_path: Path):
-    """The lease, its owner, its token hash and its ``lease.minted`` fact commit together: a fault at
-    the last write (a repeated token for the lease is no fault, so the outbox row is forced to fail)
-    rolls the first three back with it."""
+    """The lease, its owner, its ``lease.minted`` fact and the token composed beside them in the mint's unit commit
+    together: a fault at the mint's last write (the outbox row is forced to fail) rolls the rest back with it."""
     store = _store(tmp_path)
     mint = _a_mint()
     bad = NewMint(
         lease=mint.lease,
         harness_id=mint.harness_id,
-        token_hash=mint.token_hash,
         fact_kind=None,  # pyright: ignore[reportArgumentType]  # deliberately ill-typed: NOT NULL column: the outbox insert, last of the four, fails
         fact_payload=mint.fact_payload,
     )
 
-    with pytest.raises(SQLAlchemyError):
-        store.record_mint(bad)
+    with pytest.raises(SQLAlchemyError), runner_locked(store) as transaction:
+        store.record_lease_token(mint.lease.lease_id, "hash-1", _NOW, transaction=transaction)
+        store.record_mint(bad, transaction=transaction)
 
     assert store.lease(mint.lease.lease_id) is None
     assert store.lease_token_hash(mint.lease.lease_id) is None
     assert store.pending_outbound() == []
 
-    seq = store.record_mint(mint)
+    with runner_locked(store) as transaction:
+        seq = store.record_mint(mint, transaction=transaction)
+        store.record_lease_token(mint.lease.lease_id, "hash-1", _NOW, transaction=transaction)
     lease = store.lease(mint.lease.lease_id)
     assert lease is not None
     assert lease.harness_id == "claude-code"
@@ -218,7 +221,6 @@ def _a_mint() -> NewMint:
             created_at=_NOW,
         ),
         harness_id="claude-code",
-        token_hash="hash-1",
         fact_kind="lease.minted",
         fact_payload="{}",
     )

@@ -45,7 +45,7 @@ def test_shell_journal_projects_routes_and_supervisors_in_one_batch() -> None:
     for n in range(8):
         key, route = f"lease_{n}", f"route_{n}"
         lease = NewLease(key, f"ch_{n}", "graph", "node", "Checks", 1, 0, at)
-        seq = store.record_mint(NewMint(lease, None, f"hash-{n}", LEASE_MINTED, "{}", shell=True, shell_route_id=route))
+        seq = store.record_mint(NewMint(lease, None, LEASE_MINTED, "{}", shell=True, shell_route_id=route))
         store.ack_shell_mint(seq, key, disposition="admitted", acked_at=at)
         if n % 2:
             expected[key] = ShellAttempt("admitted", route, None)

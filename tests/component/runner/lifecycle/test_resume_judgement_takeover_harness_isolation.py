@@ -67,7 +67,9 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import bound_runner_id
 from tests.support.spawn_records import record_spawn_in_unit
+from tests.support.takeover_unit import held_reads
 
 _NOW = datetime(2026, 9, 20, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-dispatch-session"
@@ -893,6 +895,9 @@ def _takeover_service(
         FixedClock(_NOW),
         FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         workspaces=single_workspace(FakeProvider({})),
@@ -962,6 +967,9 @@ def test_takeover_owner_failure_on_one_chunk_never_blocks_the_others_open(tmp_pa
         FixedClock(_NOW),
         FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         workspaces=single_workspace(FakeProvider({})),
@@ -1035,6 +1043,9 @@ def test_hosted_services_follow_retained_then_current_set(tmp_path: Path) -> Non
         FixedClock(_NOW),
         FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://localhost",
         harnesses_for_lease=resolve,

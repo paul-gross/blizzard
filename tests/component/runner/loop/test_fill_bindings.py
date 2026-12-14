@@ -72,7 +72,7 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import record_served_answer, runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_binding_recovery_in_unit, record_requeue_in_unit, record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
@@ -263,8 +263,8 @@ def test_fresh_fill_honors_queue_policy_when_snapshot_contains_locally_held_head
 @pytest.mark.parametrize("strict", [False, True])
 def test_fresh_fill_honors_queue_policy_for_pending_recovery_in_snapshot(tmp_path: Path, strict: bool) -> None:
     store = _store(tmp_path)
-    store.record_binding_recovery(
-        BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
+    record_binding_recovery_in_unit(
+        store, BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
     )
     hub = _Hub()
     hub.queue_responses = [[_entry("ch_a", "pr_a"), _entry("ch_b", "pr_b")], []]
@@ -275,8 +275,8 @@ def test_fresh_fill_honors_queue_policy_for_pending_recovery_in_snapshot(tmp_pat
 
 def test_single_pending_recovery_peek_does_not_spin(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    store.record_binding_recovery(
-        BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
+    record_binding_recovery_in_unit(
+        store, BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
     )
     hub = _Hub()
     hub.queue = [_entry("ch_a", "pr_a")]
