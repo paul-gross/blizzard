@@ -90,3 +90,16 @@ def test_park_poll_floor_is_the_setting_then_the_default() -> None:
 def test_the_stuck_escalation_names_the_configured_threshold() -> None:
     escalation = stuck_escalation(_deliver(), stuck_after=7, deadline_seconds=300, build_bound=60)
     assert "was cut off on each of its last 7 turns" in escalation.detail
+
+
+def test_a_node_s_own_ci_reruns_wins_over_the_setting() -> None:
+    authored = replace(_deliver(), ci_reruns=0)
+    assert _setting(ci_reruns=3).ci_reruns_of(authored.ci_reruns) == 0
+
+
+def test_a_node_without_ci_reruns_takes_the_hub_setting() -> None:
+    assert _setting(ci_reruns=3).ci_reruns_of(_deliver().ci_reruns) == 3
+
+
+def test_ci_reruns_falls_back_to_one_where_neither_node_nor_setting_sets_it() -> None:
+    assert _built_in().ci_reruns_of(_deliver().ci_reruns) == 1

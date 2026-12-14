@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261213_1300_forge_call_timing",
+  "head_revision": "20261214_1100_node_ci_reruns",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4782,6 +4782,12 @@
           "type": "String"
         },
         "checks_timeout": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
+        },
+        "ci_reruns": {
           "deprecated": null,
           "nullable": true,
           "server_default": false,

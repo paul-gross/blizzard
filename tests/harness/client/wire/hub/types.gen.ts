@@ -9220,6 +9220,10 @@ export type GraphNodeView = {
      * Choices
      */
     choices: Array<GraphChoiceView>;
+    /**
+     * Ci Reruns
+     */
+    ci_reruns: number | null;
     executor: Executor;
     judged_by: JudgedBy;
     /**

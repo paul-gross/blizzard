@@ -37,6 +37,9 @@ from blizzard.hub.domain.graph.model import (
 # version string, a sentence-ending abbreviation — is not read as one.
 _FILE_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,8}$")
 
+# The largest value an ``INTEGER`` column holds on every backend.
+_MAX_STORED_INTEGER = 2_147_483_647
+
 
 def _is_uninlined_file_reference(content: str) -> bool:
     """An ``artifacts:`` value that still reads as a bare path — one whitespace-free token, no
@@ -244,6 +247,7 @@ class NodeCheck:
         self._check_choice_targets()
         self._check_session_ref()
         self._check_retries()
+        self._check_ci_reruns()
         self._check_retired_keys()
 
     def _check_shell(self) -> None:
@@ -337,6 +341,15 @@ class NodeCheck:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be a positive number of seconds")
         if interval is not None and timeout is not None and timeout < interval:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be >= `poll_interval`")
+
+    def _check_ci_reruns(self) -> None:
+        node = self.node
+        if node.ci_reruns is None:
+            return
+        if node.executor is not Executor.HUB:
+            self.errors.append(f"node `{node.name}`: `ci_reruns` is only legal on a hub node (`executor: hub`)")
+        elif not 0 <= node.ci_reruns <= _MAX_STORED_INTEGER:
+            self.errors.append(f"hub node `{node.name}`: `ci_reruns` must be from 0 to {_MAX_STORED_INTEGER}")
 
     def _can_wait(self) -> bool:
         node = self.node

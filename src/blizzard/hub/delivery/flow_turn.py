@@ -390,7 +390,8 @@ class TurnRunner:
         timeout = PollPolicy.of(node, defaults).timeout
         final_pass = pending_since is not None and self._clock.now() - pending_since >= timeout
         action = self._actions.action(node.action) if node.action is not None else None
-        return self.resolve(at, action, submission, ending, cut_off, final_pass, pending_since)
+        ci_reruns = defaults.ci_reruns_of(node.ci_reruns)
+        return self.resolve(at, action, submission, ending, cut_off, ci_reruns, final_pass, pending_since)
 
     def resolve(
         self,
@@ -399,6 +400,7 @@ class TurnRunner:
         submission: Submission,
         ending: _TurnEnding,
         cut_off: TurnCutOff,
+        ci_reruns: int,
         final_pass: bool = False,
         pending_since: datetime | None = None,
     ) -> _Ready | None:
@@ -450,6 +452,7 @@ class TurnRunner:
                 action=spec.name,
                 action_args=MappingProxyType(dict(node.action_args)),
                 expects_git_commits=graph.declares_git_commit,
+                ci_reruns=ci_reruns,
             ),
             epoch=epoch,
             artifacts=tuple(artifacts),

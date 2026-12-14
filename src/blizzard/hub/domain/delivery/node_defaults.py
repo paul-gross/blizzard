@@ -29,10 +29,16 @@ class HubNodeDefaults:
     stuck_after: int
     #: The least interval a visit parked awaiting merge is polled at, whatever its node's interval.
     park_poll_floor: timedelta
+    #: How many times landing reruns a failed inherited check on one head, where the node sets no ``ci_reruns``.
+    ci_reruns: int
 
     def bounce_cap_of(self, authored: int | None) -> int:
         """A node's bounce cap: its ``authored`` one, else the hub's."""
         return authored if authored is not None else self.bounce_cap
+
+    def ci_reruns_of(self, authored: int | None) -> int:
+        """A node's inherited-failure rerun count: its ``authored`` one, else the hub's."""
+        return authored if authored is not None else self.ci_reruns
 
 
 class LiveNodeDefaults:

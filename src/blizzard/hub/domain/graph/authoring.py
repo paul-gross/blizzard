@@ -175,6 +175,7 @@ class Reification:
             action_args=dict(nd.action_args),
             poll_interval_seconds=nd.poll_interval_seconds,
             poll_timeout_seconds=nd.poll_timeout_seconds,
+            ci_reruns=nd.ci_reruns,
             checks_cwd=nd.checks_cwd,
             checks_timeout=nd.checks_timeout,
         )

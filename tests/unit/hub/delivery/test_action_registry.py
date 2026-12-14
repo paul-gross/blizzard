@@ -155,6 +155,7 @@ def _visit(**overrides: Unpack[_VisitFields]) -> Visit:
             action="garden-deliver",
             action_args=MappingProxyType({"delta": ("delta",), "proposals": ()}),
             expects_git_commits=True,
+            ci_reruns=1,
         ),
         "epoch": 1,
         "artifacts": (commit, marker),
@@ -189,7 +190,12 @@ def test_a_visit_is_frozen_all_the_way_down() -> None:
         (
             {
                 "node": VisitNode(
-                    node_id="nd", name="n", action="pass", action_args={"x": ("y",)}, expects_git_commits=False
+                    node_id="nd",
+                    name="n",
+                    action="pass",
+                    action_args={"x": ("y",)},
+                    expects_git_commits=False,
+                    ci_reruns=1,
                 )
             },
             "visit.node.action_args is a dict",

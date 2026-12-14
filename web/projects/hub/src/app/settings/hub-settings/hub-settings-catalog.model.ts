@@ -1,23 +1,11 @@
 // What each hub setting means to an operator: its title, prose, and control. The hub's settings read carries each
 // key's value and default but not how to edit it, so the control is declared here beside the prose that explains it.
 
-import { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
-import type { SettingGroupSpec, SettingKind, SettingSpec } from './hub-settings-spec.model';
+import { SECOND_UNITS, WARN_ENFORCE, bytes, count, seconds } from './hub-settings-spec.model';
+import type { SettingGroupSpec, SettingSpec } from './hub-settings-spec.model';
 
 export { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
 export type { SettingChoice, SettingGroupSpec, SettingKind, SettingSpec, SettingUnit } from './hub-settings-spec.model';
-
-const seconds = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'seconds', units: SECOND_UNITS });
-const bytes = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'bytes', units: BYTE_UNITS });
-const count = (min: number, base: string): SettingKind => ({ type: 'number', integer: true, min, base });
-
-const WARN_ENFORCE = (subject: string): SettingKind => ({
-  type: 'enum',
-  choices: [
-    { value: 'warn', label: 'Warn', description: `When the ${subject} fails, the hub records it in its log and accepts the work anyway.` },
-    { value: 'enforce', label: 'Enforce', description: `When the ${subject} fails, the hub turns the work away.` },
-  ],
-});
 
 /** Every settable hub key, grouped by what an operator is doing when they reach for it. */
 export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
@@ -142,6 +130,14 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
           'The least time between checks on a change that is waiting for someone to merge it, however often its ' +
           'step checks otherwise. A longer interval spends less of the forge request budget on parked changes.',
         kind: seconds(1),
+      },
+      {
+        key: 'node_defaults.ci_reruns',
+        title: 'Inherited check reruns',
+        prose:
+          'How many times landing reruns a check that fails on the change only because it already fails on the ' +
+          'base branch, before treating it as failed. Zero turns reruns off.',
+        kind: count(0, 'reruns'),
       },
     ],
   },

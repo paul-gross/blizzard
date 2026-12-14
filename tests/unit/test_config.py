@@ -228,9 +228,15 @@ def test_node_defaults_default_and_round_trip_through_to_toml_and_load(tmp_path:
         poll_timeout_seconds=10800,
         stuck_after=3,
         park_poll_floor_seconds=120,
+        ci_reruns=1,
     )
     moved = NodeDefaultsConfig(
-        bounce_cap=8, poll_interval_seconds=45, poll_timeout_seconds=600, stuck_after=4, park_poll_floor_seconds=300
+        bounce_cap=8,
+        poll_interval_seconds=45,
+        poll_timeout_seconds=600,
+        stuck_after=4,
+        park_poll_floor_seconds=300,
+        ci_reruns=0,
     )
     edited = dataclasses.replace(config, node_defaults=moved)
     edited.config_path.write_text(edited.to_toml())
@@ -245,6 +251,13 @@ def test_node_defaults_default_and_round_trip_through_to_toml_and_load(tmp_path:
 def test_node_defaults_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
     (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\n{key} = {value}\n")
     with pytest.raises(HubConfigError, match=re.escape(f"node_defaults.{key}")):
+        load_hub_config(tmp_path)
+
+
+@pytest.mark.parametrize("value", ["-1", '"1"', "true"])
+def test_node_defaults_ci_reruns_must_be_a_non_negative_integer(tmp_path: Path, value: str) -> None:
+    (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\nci_reruns = {value}\n")
+    with pytest.raises(HubConfigError, match=re.escape("node_defaults.ci_reruns")):
         load_hub_config(tmp_path)
 
 

@@ -20,6 +20,13 @@ Default: the hub's [`node_defaults.poll_timeout_seconds`](./hub-settings.md#node
 seconds (3 hours) unless changed. Increasing the timeout permits a longer pending wait; decreasing it times out sooner.
 This applies to hub nodes.
 
+## `ci_reruns`
+
+Default: the hub's [`node_defaults.ci_reruns`](./hub-settings.md#node_defaultsci_reruns), 1 rerun unless changed. How
+many times the node's landing reruns a check that fails on a head commit and also fails on the base branch, before it
+treats that check as failed; the count is per check, per head commit, and `0` turns reruns off. More reruns ride out a
+flaky base branch; fewer report a broken base sooner. This applies to hub nodes only.
+
 ## `retries.max`
 
 Defaults to `runner[].node_defaults.retries_max` (2 retries). Increasing it permits more retries when a runner node

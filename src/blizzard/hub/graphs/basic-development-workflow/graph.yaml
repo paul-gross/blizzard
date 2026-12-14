@@ -188,7 +188,7 @@ nodes:
           to: pre-release
           prompt_addendum: ./prompts/pre-release.from-deliver.md
         inherited-failure:
-          description: Every remaining check failure is inherited from the base branch and survived a one-time re-run; not this chunk's defect, so it routes straight to build to repair the base as its own commit.
+          description: Every remaining check failure is inherited from the base branch and survived every re-run its node allows; not this chunk's defect, so it routes straight to build to repair the base as its own commit.
           to: build
           prompt_addendum: ./prompts/build.from-deliver.md
 

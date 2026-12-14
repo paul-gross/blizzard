@@ -231,6 +231,7 @@ class NodeRow:
             "bounce_cap": node.bounce_cap,
             "poll_interval_seconds": node.poll_interval_seconds,
             "poll_timeout_seconds": node.poll_timeout_seconds,
+            "ci_reruns": node.ci_reruns,
             "action": node.action,
             "action_args": json.dumps({k: list(v) for k, v in node.action_args.items()}) if node.action_args else None,
         }
@@ -261,6 +262,7 @@ class NodeRow:
             bounce_cap=row.bounce_cap,
             poll_interval_seconds=row.poll_interval_seconds,
             poll_timeout_seconds=row.poll_timeout_seconds,
+            ci_reruns=row.ci_reruns,
             action=row.action,
             action_args={k: tuple(v) for k, v in json.loads(row.action_args).items()} if row.action_args else {},
             legacy_run=row.legacy_run,

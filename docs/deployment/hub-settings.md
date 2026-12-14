@@ -82,9 +82,9 @@ already older than the new cap; raising it lengthens existing sessions only up t
 ## Node defaults
 
 The `node_defaults` keys are what a hub node falls back to where its graph authored no value of its own. A node's own
-[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval) or
-[`poll_timeout`](./graph-node-keys.md#poll_timeout) still wins. Each is read on every pass, so an edit reaches chunks on
-graphs minted before it on their next turn.
+[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval),
+[`poll_timeout`](./graph-node-keys.md#poll_timeout) or [`ci_reruns`](./graph-node-keys.md#ci_reruns) still wins. Each is
+read on every pass, so an edit reaches chunks on graphs minted before it on their next turn.
 
 ## `node_defaults.bounce_cap`
 
@@ -111,6 +111,12 @@ threshold in force.
 
 Default: 120 seconds. The least interval a visit parked awaiting a merge is polled at, whatever its node's interval. A
 higher floor spends less of the forge budget on parked changes; a lower one lands them sooner once merged.
+
+## `node_defaults.ci_reruns`
+
+Default: 1 rerun. How many times landing reruns a check that fails on a change's head commit and also fails on its base
+branch, before it treats that check as failed. The count is per check, per head commit. `0` turns reruns off. More
+reruns ride out a flaky base branch; fewer report a broken base sooner.
 
 ## `transcripts.record_max_bytes`
 

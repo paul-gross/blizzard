@@ -147,14 +147,16 @@ class VisitChunk:
 @domain_model
 @dataclass(frozen=True)
 class VisitNode:
-    """The hub node a pass takes: its action, the action's ``with:`` arguments, and whether its graph
-    expects git commits."""
+    """The hub node a pass takes: its action, the action's ``with:`` arguments, whether its graph expects git
+    commits, and how many times landing reruns a failed inherited check on one head — the node's value, else the
+    hub's."""
 
     node_id: str
     name: str
     action: str
     action_args: Mapping[str, tuple[str, ...]]
     expects_git_commits: bool
+    ci_reruns: int
 
 
 @domain_model

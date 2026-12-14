@@ -169,6 +169,9 @@ graph_nodes = Table(
     Column("action_args", Text, nullable=True),
     # The ``run`` of a hub node the carry-over could not name an action for, verbatim; null on every other node.
     Column("legacy_run", Text, nullable=True),
+    # How many times landing reruns a failed inherited check on one head; null accepts the hub's
+    # ``node_defaults.ci_reruns`` setting.
+    Column("ci_reruns", Integer, nullable=True),
 )
 Index("ix_graph_nodes_tenant_graph_id", graph_nodes.c.tenant_id, graph_nodes.c.graph_id)
 

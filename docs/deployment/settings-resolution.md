@@ -43,6 +43,7 @@ names overlap.
 | `egress.settle_seconds`                              | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
 | `egress.sweep_seconds`                               | `HUB_REGISTRY`     | `60`                               | hub          | UNDOCUMENTED                                                                  |
 | `node_defaults.bounce_cap`                           | `HUB_REGISTRY`     | `5`                                | hub          | [Account](./hub-settings.md#node_defaultsbounce_cap)                          |
+| `node_defaults.ci_reruns`                            | `HUB_REGISTRY`     | `1`                                | hub          | [Account](./hub-settings.md#node_defaultsci_reruns)                           |
 | `node_defaults.park_poll_floor_seconds`              | `HUB_REGISTRY`     | `120`                              | hub          | [Account](./hub-settings.md#node_defaultspark_poll_floor_seconds)             |
 | `node_defaults.poll_interval_seconds`                | `HUB_REGISTRY`     | `30`                               | hub          | [Account](./hub-settings.md#node_defaultspoll_interval_seconds)               |
 | `node_defaults.poll_timeout_seconds`                 | `HUB_REGISTRY`     | `10800`                            | hub          | [Account](./hub-settings.md#node_defaultspoll_timeout_seconds)                |
@@ -156,6 +157,7 @@ names overlap.
 | `workspace[].root`                                   | `HOST_REGISTRY`    | `""`                               | workspace    | [Account](./runner-settings.md#workspaceroot)                                 |
 | `workspace[].winter_timeout_seconds`                 | `HOST_REGISTRY`    | `120.0`                            | workspace    | [Account](./runner-settings.md#workspacewinter_timeout_seconds)               |
 | `bounce_cap`                                         | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#bounce_cap)                                    |
+| `ci_reruns`                                          | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#ci_reruns)                                     |
 | `poll_interval`                                      | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_interval)                                 |
 | `poll_timeout`                                       | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_timeout)                                  |
 | `retries.max`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#retriesmax)                                    |

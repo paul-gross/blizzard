@@ -29,6 +29,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
+    DEFAULT_NODE_CI_RERUNS,
     DEFAULT_NODE_PARK_FLOOR_SECONDS,
     DEFAULT_NODE_POLL_INTERVAL_SECONDS,
     DEFAULT_NODE_POLL_TIMEOUT_SECONDS,
@@ -151,6 +152,7 @@ HUB_REGISTRY = ConfigRegistry(
             default=DEFAULT_NODE_PARK_FLOOR_SECONDS,
             lifetime=Lifetime.PASS,
         ),
+        ConfigKey("node_defaults.ci_reruns", INTEGER, default=DEFAULT_NODE_CI_RERUNS, lifetime=Lifetime.PASS),
         *TRACING_KEYS,
         # Runner-only keys the hub never read: declared so an existing file's key resolves, refused at load.
         ConfigKey(
