@@ -235,15 +235,15 @@ like the chunk's own transcript reads.
 The hub keeps its derived state current with seven sweeps. Each makes one pass over every tenant on its own timer. A
 pass that finds a tenant unchanged since it last converged skips that tenant.
 
-| Sweep              | What a pass does                                                                 | Cadence                                    |
-| ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------ |
-| `forge_status`     | Projects chunk status onto forge labels ([work-sources.md](./work-sources.md))   | `annotation_interval_seconds`, default 120 |
-| `event_derivation` | Derives transcript events from new or changed segments                           | 60 seconds                                 |
-| `close_drain`      | Closes the work items of delivered chunks ([work-sources.md](./work-sources.md)) | 60 seconds                                 |
-| `tenant_teardown`  | Drains each tenant deletion underway ([tenants.md](./tenants.md))                | 30 seconds                                 |
-| `trace_export`     | Exports settled fleet traces, when tracing is on ([tracing.md](./tracing.md))    | `[tracing] sweep_seconds`                  |
-| `egress`           | Writes the fact export, when a directory is set ([egress.md](./egress.md))       | `[egress] sweep_seconds`                   |
-| `cadence`          | Mints each due errand's run ([cadences.md](./cadences.md))                       | 60 seconds                                 |
+| Sweep              | What a pass does                                                                 | Cadence                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `forge_status`     | Projects chunk status onto forge labels ([work-sources.md](./work-sources.md))   | `annotation_interval_seconds`, default 120                                                             |
+| `event_derivation` | Derives transcript events from new or changed segments                           | [`sweeps.event_derivation.interval_seconds`](./hub-settings.md#sweepsevent_derivationinterval_seconds) |
+| `close_drain`      | Closes the work items of delivered chunks ([work-sources.md](./work-sources.md)) | [`sweeps.close_drain.interval_seconds`](./hub-settings.md#sweepsclose_draininterval_seconds)           |
+| `tenant_teardown`  | Drains each tenant deletion underway ([tenants.md](./tenants.md))                | [`sweeps.tenant_teardown.interval_seconds`](./hub-settings.md#sweepstenant_teardowninterval_seconds)   |
+| `trace_export`     | Exports settled fleet traces, when tracing is on ([tracing.md](./tracing.md))    | `[tracing] sweep_seconds`                                                                              |
+| `egress`           | Writes the fact export, when a directory is set ([egress.md](./egress.md))       | `[egress] sweep_seconds`                                                                               |
+| `cadence`          | Mints each due errand's run ([cadences.md](./cadences.md))                       | [`sweeps.cadence.interval_seconds`](./hub-settings.md#sweepscadenceinterval_seconds)                   |
 
 Each sweep logs under its own logger, and two names differ from the table: `event_derivation` logs as
 `blizzard.hub.transcript_events` and `close_drain` as `blizzard.hub.work_closure`. The last segment of the logger name

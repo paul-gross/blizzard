@@ -224,7 +224,7 @@ def test_a_due_one_tenant_pass_reads_no_more_as_another_tenant_grows(
 
 def test_a_one_tenant_drain_pass_reads_no_more_as_another_tenants_backlog_grows(world: _World) -> None:
     drainer = cast(CloseIntentDrainer, _Drainer())
-    sweep = CloseDrainSweep(corpus=world.corpus, tenant=lambda _tenant: drainer, clock=world.clock)
+    sweep = CloseDrainSweep(interval=lambda: 60, corpus=world.corpus, tenant=lambda _tenant: drainer, clock=world.clock)
 
     def measured_pass() -> object:
         return sweep.sweep_tenant(world.measured)

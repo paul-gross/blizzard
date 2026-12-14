@@ -168,6 +168,36 @@ sooner.
 Default: 6 seconds to replenish one request per IP address. Shorten the interval to allow more login requests over time
 or lengthen it to slow the sustained rate.
 
+## Background sweeps
+
+Set each interval to a positive whole number of seconds. A timed sweep recalculates its remaining wait when the interval
+changes. A stepped sweep runs only on request. Changing a sweep's `mode` requires a restart.
+
+The board can edit intervals up to 9,007,199,254,740,991 seconds. For larger integers, use
+`blizzard hub admin settings get KEY` and `blizzard hub admin settings set KEY SECONDS` to avoid rounding.
+
+## `sweeps.event_derivation.interval_seconds`
+
+Default: 60 seconds. How often the hub derives events from new or changed transcript segments. Shorter intervals make
+new events available sooner but increase store reads.
+
+## `sweeps.close_drain.interval_seconds`
+
+Default: 60 seconds. How often the hub attempts pending closures. In either mode, a failed close becomes eligible for
+its first retry after one interval. The hub attempts it only when a pass runs. Shorter intervals increase forge traffic.
+Each subsequent failure doubles the delay up to one hour. If the interval is an hour or longer, every retry waits one
+full interval. A forge rate limit still defers the attempt until the reset.
+
+## `sweeps.tenant_teardown.interval_seconds`
+
+Default: 30 seconds. How often the hub runs another batch of work for each tenant being deleted. Shorter intervals
+finish deletion sooner but increase store load.
+
+## `sweeps.cadence.interval_seconds`
+
+Default: 60 seconds. How often the hub checks which scheduled errands are due. Longer intervals reduce store reads but
+can delay the start of a run.
+
 ## `transcripts.chunk_budget_max_bytes`
 
 Default: 67108864 bytes per chunk (64 MiB). Raise it to store more transcript data across the chunk’s sessions. Lower it

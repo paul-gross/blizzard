@@ -23,10 +23,15 @@ export function unitFor(units: readonly SettingUnit[] | undefined, value: unknow
   return (whole ?? units[0]).factor;
 }
 
+function outsideBoardPrecision(spec: SettingSpec, value: unknown): boolean {
+  return spec.kind.type === 'number' && spec.kind.integer && typeof value === 'number' && !Number.isSafeInteger(value);
+}
+
 export function textOf(spec: SettingSpec, value: unknown, unit: number): string {
   const kind = spec.kind;
   if (kind.type === 'set') return Array.isArray(value) ? value.join(',') : '';
   if (kind.type === 'number' && typeof value === 'number') {
+    if (outsideBoardPrecision(spec, value)) return '';
     return String(value / unit);
   }
   return value === undefined ? '' : settingValueText(value);
@@ -36,7 +41,30 @@ export function textOf(spec: SettingSpec, value: unknown, unit: number): string 
 export function draftOf(spec: SettingSpec, value: unknown, unit?: number): SettingDraft {
   if (spec.kind.type !== 'number') return { text: textOf(spec, value, 1), unit: 1, reset: false };
   unit ??= unitFor(spec.kind.units, value);
-  return { text: textOf(spec, value, unit), unit, reset: false };
+  // A unit-only change leaves no edited draft. Rebuild from the saved number, not its rounded display text.
+  const draft = { text: textOf(spec, value, unit), unit, reset: false };
+  return typeof value === 'number' && Number.isFinite(value) && !outsideBoardPrecision(spec, value)
+    ? { ...draft, exact: value }
+    : draft;
+}
+
+/** Scale decimal digits before converting to a JS number: even a safe whole product can be off by one
+ * if the decimal was rounded to a float first. Bound powers of ten before evaluating typed exponents. */
+function wholeUnits(text: string, unit: number, base: string): number | { error: string } {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+  if (!match || (!match[2] && !match[3])) return { error: 'Enter a number.' };
+  const [, sign, whole, fraction = '', exponent = '0'] = match;
+  const digits = whole + fraction;
+  const product = BigInt(digits) * BigInt(unit);
+  if (product === 0n) return 0;
+  const scale = fraction.length - Number(exponent);
+  if (scale < -15) return Infinity;
+  const fractional = { error: `Must be a whole number of ${base}.` };
+  if (scale > digits.length + String(unit).length) return fractional;
+  const divisor = 10n ** BigInt(Math.max(scale, 0));
+  if (product % divisor !== 0n) return fractional;
+  const magnitude = (product / divisor) * 10n ** BigInt(Math.max(-scale, 0));
+  return Number(sign === '-' ? -magnitude : magnitude);
 }
 
 /** The value a draft sends, or why it cannot be sent. */
@@ -54,12 +82,15 @@ export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unkn
       return { value: kind.choices.map((c) => c.value).filter((v) => picked.includes(v)) };
     }
     case 'number': {
-      if (draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit)) return { value: draft.exact };
-      if (text === '' || !Number.isFinite(Number(text))) return { error: 'Enter a number.' };
-      const product = Number(text) * draft.unit;
-      // A typed decimal times its unit carries float noise below 15 digits (1.1 × 60 → 66.00000000000001).
+      const exact = draft.exact !== undefined && draft.text === textOf(spec, draft.exact, draft.unit) ? draft.exact : undefined;
+      const product = exact ?? (kind.integer && text ? wholeUnits(text, draft.unit, kind.base) : Number(text) * draft.unit);
+      if (typeof product !== 'number') return product;
+      if ((kind.integer && Math.abs(product) > Number.MAX_SAFE_INTEGER) || (text === '' && outsideBoardPrecision(spec, current))) {
+        return { error: `Too large for the board. Use blizzard hub admin settings set ${spec.key} with the exact value.` };
+      }
+      if (exact !== undefined) return { value: exact };
+      if (text === '' || !Number.isFinite(product)) return { error: 'Enter a number.' };
       const raw = Number.isInteger(product) ? product : Number(product.toPrecision(15));
-      if (kind.integer && !Number.isInteger(raw)) return { error: `Must be a whole number of ${kind.base}.` };
       if (raw < kind.min) {
         if (kind.min === Number.MIN_VALUE) return { error: 'Must be more than 0.' };
         return { error: kind.min <= 0 ? 'Must be 0 or more.' : `Must be at least ${kind.min} ${kind.base}.` };
@@ -142,9 +173,11 @@ function fieldOf(catalogSpec: SettingSpec, row: HubSettingRow, edited: SettingDr
   const draft = edited ?? draftOf(spec, row.value, unit);
   const overridden = row.source === 'entry';
   const parsed = parseDraft(spec, draft, row.value);
-  // A key the operator has not touched shows the hub's value and is never written.
-  const dirty = edited === undefined ? false : draft.reset ? overridden : 'error' in parsed || !same(parsed.value, row.value);
   const kind = spec.kind;
+  // Switching units on a saved integer outside board precision keeps its blank display and CLI guidance.
+  // Only a replacement or an explicit reset should put that key in the write.
+  const unchangedBlank = draft.text === '' && outsideBoardPrecision(spec, row.value);
+  const dirty = edited !== undefined && (draft.reset ? overridden : !unchangedBlank && ('error' in parsed || !same(parsed.value, row.value)));
   const rawHint =
     kind.type === 'number' && draft.unit !== 1 && 'value' in parsed ? `= ${(parsed.value as number).toLocaleString()} ${kind.base}` : null;
   const matchesDefault = row.default !== undefined && same(row.value, row.default);

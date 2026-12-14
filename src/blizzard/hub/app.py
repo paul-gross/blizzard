@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import os
 import random
+import sys
 import time
 from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -184,20 +185,16 @@ from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.tenancy import TenantClosed, UnknownTenant
 from blizzard.wire.components import HUB_SCHEMA_COMPONENTS
 
-#: The transcript-event derivation sweep's own interval.
-EVENT_DERIVATION_INTERVAL_SECONDS = 60
-
-#: The close-intent drain sweep's own interval.
-CLOSE_DRAIN_INTERVAL_SECONDS = 60
-
-#: The tenant-teardown sweep's own interval — each pass drains every deletion underway by one bounded pass.
-TENANT_TEARDOWN_INTERVAL_SECONDS = 30
-
-#: The cadence sweep's own interval, on real time — each pass judges every errand against the hub's clock.
-CADENCE_INTERVAL_SECONDS = 60
-
 #: How long the hub's shutdown waits for buffered platform spans to leave.
 PLATFORM_TRACING_SHUTDOWN_SECONDS = 3.0
+
+# A failed read cannot tell us the current interval. Retry independently of the boot timer.
+_SWEEP_SETTINGS_RETRY_SECONDS = 1
+
+
+def _timer_seconds(seconds: float) -> float:
+    """Saturate integer settings beyond the float clock's horizon before jitter or timeout arithmetic."""
+    return min(seconds, sys.float_info.max)
 
 
 @collaborator
@@ -242,6 +239,7 @@ class Sweep:
             interval = _sweep_interval(name, config)
             interval_key = {
                 SweepName.FORGE_STATUS: "annotation_interval_seconds",
+                **{sweep: f"sweeps.{sweep}.interval_seconds" for sweep in config.sweep_intervals},
                 SweepName.TRACE_EXPORT: "tracing.sweep_seconds",
                 SweepName.EGRESS: "egress.sweep_seconds",
             }.get(name)
@@ -250,7 +248,7 @@ class Sweep:
                 partial(roster.pass_every_tenant, name, tracer),
                 interval,
                 app.state.shutdown,
-                jitter_seconds=random.uniform(0, interval),
+                jitter_seconds=random.uniform(0, _timer_seconds(interval)),
                 live_interval=(
                     partial(_live_sweep_interval, name, source) if source is not None and interval_key else None
                 ),
@@ -270,7 +268,7 @@ class Sweep:
 
     async def _wait(self, timeout: float) -> None:
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(self.shutdown.wait(), timeout=timeout)
+            await asyncio.wait_for(self.shutdown.wait(), timeout=_timer_seconds(timeout))
 
     async def run(self) -> None:
         """Run a pass immediately, then after ``jitter_seconds`` (default: plain ``interval_seconds``),
@@ -311,7 +309,9 @@ class Sweep:
                 changed = asyncio.create_task(wake.wait())
                 try:
                     done, _ = await asyncio.wait(
-                        (shutdown, changed), timeout=max(self.interval_seconds, 1), return_when=asyncio.FIRST_COMPLETED
+                        (shutdown, changed),
+                        timeout=_SWEEP_SETTINGS_RETRY_SECONDS,
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
                     if changed in done:
                         wake.clear()
@@ -353,7 +353,7 @@ class Sweep:
                         if not isinstance(exc, HubStoreError):
                             log.exception("sweep settings read failed")
                         retry_read = True
-                remaining = delay - (self.timer() - wait_started)
+                remaining = _timer_seconds(delay) - (self.timer() - wait_started)
                 if remaining <= 0:
                     break
                 shutdown = asyncio.create_task(self.shutdown.wait())
@@ -361,7 +361,7 @@ class Sweep:
                 try:
                     done, _ = await asyncio.wait(
                         (shutdown, changed),
-                        timeout=min(remaining, 1) if retry_read else remaining,
+                        timeout=min(remaining, _SWEEP_SETTINGS_RETRY_SECONDS) if retry_read else remaining,
                         return_when=asyncio.FIRST_COMPLETED,
                     )
                     if not done:
@@ -384,18 +384,12 @@ def _sweep_interval(name: SweepName, config: HubConfig) -> int:
     match name:
         case SweepName.FORGE_STATUS:
             return config.annotation_interval_seconds
-        case SweepName.EVENT_DERIVATION:
-            return EVENT_DERIVATION_INTERVAL_SECONDS
-        case SweepName.CLOSE_DRAIN:
-            return CLOSE_DRAIN_INTERVAL_SECONDS
-        case SweepName.TENANT_TEARDOWN:
-            return TENANT_TEARDOWN_INTERVAL_SECONDS
         case SweepName.TRACE_EXPORT:
             return config.tracing.sweep_seconds
         case SweepName.EGRESS:
             return config.egress.sweep_seconds
-        case SweepName.CADENCE:
-            return CADENCE_INTERVAL_SECONDS
+        case SweepName.EVENT_DERIVATION | SweepName.CLOSE_DRAIN | SweepName.TENANT_TEARDOWN | SweepName.CADENCE:
+            return config.sweep_intervals[name]
 
 
 def _refuse_retired_runner(request: Request, exc: Exception) -> JSONResponse:

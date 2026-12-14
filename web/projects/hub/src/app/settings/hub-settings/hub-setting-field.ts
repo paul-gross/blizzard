@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KitErrorLine, KitNumberInput, KitTextInput } from 'fleet/kit';
 import { KitSelect } from 'fleet/kit/select';
 
-import { statusOf, textOf, type SettingDraft, type SettingFieldVm } from './hub-settings-draft.model';
+import { draftOf, statusOf, type SettingDraft, type SettingFieldVm } from './hub-settings-draft.model';
 import { HubSettingSwitch } from './hub-setting-switch';
 
 /** One setting, settings-page style: title, raw key, prose, its control, its default, and its error. */
@@ -66,13 +66,13 @@ export class HubSettingField {
       this.draftChange.emit({ ...f.draft, unit });
       return;
     }
-    this.draftChange.emit({ text: textOf(f.spec, value, unit), unit, reset: f.draft.reset, exact: value });
+    this.draftChange.emit({ ...draftOf(f.spec, value, unit), reset: f.draft.reset });
   }
 
   /** Shows the default and marks the key to be unset on save. */
   protected resetToDefault(): void {
     const f = this.field();
     const unit = f.draft.unit;
-    this.draftChange.emit({ text: textOf(f.spec, f.row.default, unit), unit, reset: true });
+    this.draftChange.emit({ ...draftOf(f.spec, f.row.default, unit), reset: true });
   }
 }

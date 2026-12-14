@@ -39,6 +39,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS,
     DEFAULT_SESSION_IDLE_SECONDS,
     DEFAULT_SESSION_MAX_AGE_SECONDS,
+    DEFAULT_SWEEP_INTERVALS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -209,6 +210,10 @@ HUB_REGISTRY = ConfigRegistry(
                 ConfigKey(f"sweeps.{name}", TABLE),
                 ConfigKey(f"sweeps.{name}.mode", STRING, default=SweepMode.TIMED.value, lifetime=Lifetime.BOOT),
             )
+        ),
+        *(
+            ConfigKey(f"sweeps.{name}.interval_seconds", INTEGER, default=seconds, lifetime=Lifetime.PASS)
+            for name, seconds in DEFAULT_SWEEP_INTERVALS.items()
         ),
     ),
     (
