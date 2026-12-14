@@ -311,7 +311,7 @@ from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores, runner_store_bundle
+from blizzard.runner.store.wiring import build_host_stores, offline_units, runner_store_bundle
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.pause import IReadPauseRepository
 from blizzard.runner.throttle.usage_limits import (
@@ -322,11 +322,12 @@ from blizzard.runner.throttle.usage_limits import (
 )
 from blizzard.runner.tracing.cursor import LeaseCursorKey
 from blizzard.runner.tracing.repository import IReadLeaseTraceCursor, IReadLeaseTraceFacts, LeaseTraceCheckpoint
+from blizzard.runner.transactions import IRunnerReadUnits
 from blizzard.runner.transcripts.archived_repository import IReadArchivedTranscriptRepository
 from blizzard.runner.transcripts.invocation_boundaries import IReadInvocationBoundaryRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 from blizzard.runner.transcripts.repository import IReadTranscriptRepository
-from blizzard.runner.transfer.rows import IReadHostIngestRepository
+from blizzard.runner.transfer.rows import CarriedHostRows, IReadCarriedHostRows, IReadHostIngestRepository
 from blizzard.runner.usage.repository import (
     IReadCredentialRenewalRepository,
     IReadExternalUsageRepository,
@@ -386,6 +387,7 @@ class RunnerWorld:
     stores: RunnerStores
     read: RunnerReadStores
     host: HostStores
+    offline: IRunnerReadUnits
     host_read: HostReadStores
     chunk_1: str
     chunk_2: str
@@ -427,9 +429,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     read method in :data:`RUNNER_CENSUS` reaches real, non-empty behavior — the store
     bundle comes from :func:`~blizzard.runner.store.wiring.runner_store_bundle`, the production
     wiring, never a hand-rolled adapter or ``tests/support/runner_fakes.py``'s flat fake."""
-    stores = runner_store_bundle(
-        RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("test")), runner_id), SystemClock()
-    )
+    connections = RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("test")), runner_id)
+    stores = runner_store_bundle(connections, SystemClock())
     host = build_host_stores(
         engine, errors=RunnerStoreErrorFactory(get_logger("test")), clock=FixedClock(_BASE), runner_id=runner_id
     )
@@ -931,6 +932,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         stores=stores,
         read=read,
         host=host,
+        offline=offline_units(connections, host),
         host_read=HostReadStores.of(host),
         chunk_1=chunk_1,
         chunk_2=chunk_2,
@@ -951,6 +953,11 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         workspace_id=workspace_id,
         usage_slug=usage_slug,
     )
+
+
+def _carried_host_rows(world: RunnerWorld) -> CarriedHostRows:
+    with world.offline.read() as source:
+        return world.host.host_ingests.carried_host_rows(transaction=source)
 
 
 RunnerRecipe = Callable[[RunnerWorld], object]
@@ -1186,6 +1193,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadHostSettings, "revision"): lambda w: w.host_read.settings.revision(),
     (IReadHostSettings, "snapshot_with_provenance"): lambda w: w.host_read.settings.snapshot_with_provenance(),
     (IReadHostSettings, "changes"): lambda w: w.host_read.settings.changes(limit=10, record_kind="host"),
+    (IReadCarriedHostRows, "carried_host_rows"): _carried_host_rows,
     (IReadHostIngestRepository, "latest_host_ingest"): lambda w: w.host_read.host_ingests.latest_host_ingest("rn_x"),
     (IReadHubTokenRepository, "sealed"): lambda w: w.host_read.hub_tokens.sealed("rn_x"),
     (IReadHubTokenRepository, "key_ids"): lambda w: w.host_read.hub_tokens.key_ids(),

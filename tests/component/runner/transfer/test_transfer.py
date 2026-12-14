@@ -437,8 +437,22 @@ def test_a_removal_that_fails_after_the_token_delete_leaves_every_row_in_place(
     _host_both_runners(source)
     before = _everything(source)
 
+    drop_token = HostHubTokenStore.drop
+    deleted_in: RunnerTransaction | None = None
+
+    def observe_drop(self: HostHubTokenStore, runner_id: str, *, transaction: RunnerTransaction) -> bool:
+        nonlocal deleted_in
+        assert runner_id == _MOVING
+        assert drop_token(self, runner_id, transaction=transaction)
+        deleted_in = transaction
+        return True
+
     def fail(self: object, runner_id: str, *, transaction: RunnerTransaction) -> bool:
+        assert runner_id == _MOVING
+        assert deleted_in is transaction
         raise RuntimeError("hosting delete failed")
+
+    monkeypatch.setattr(HostHubTokenStore, "drop", observe_drop)
 
     monkeypatch.setattr(HostHostedRunnerStore, "drop", fail)
 

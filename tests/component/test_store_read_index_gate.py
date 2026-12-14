@@ -28,6 +28,7 @@ from blizzard.hub.domain.observability.tracing.repository import IReadStepCorpus
 from blizzard.hub.domain.observability.transcripts import IReadTranscriptSegments
 from blizzard.hub.store import schema as hub_schema
 from blizzard.runner.store import schema as runner_schema
+from blizzard.runner.transfer.rows import IReadCarriedHostRows
 from tests.support import scaffolding as support
 from tests.support.runner_fakes import runner_migration_prototype
 from tests.support.store_read_census import (
@@ -192,7 +193,8 @@ def test_table_vocabulary_matches_the_migrated_database(store_case: _StoreCase) 
 def test_allow_list_hygiene(store_case: _StoreCase) -> None:
     schema_tables = set(store_case.schema_module.metadata.tables.keys())
     offenders = _offending_scans_by_method(store_case.world.engine, store_case.world, store_case.census, schema_tables)
-    offending_tables = {table for _protocol, _method, table, _row in offenders}
+    # An offline copy cannot justify keeping a live read's table-wide allowance.
+    offending_tables = {table for protocol, method, table, _row in offenders if (protocol, method) != _OFFLINE_COPY}
     offending_method_tables = {(protocol, method, table) for protocol, method, table, _row in offenders}
     walking_method_tables = {
         (protocol, method, table) for protocol, method, table, row in offenders if walks_a_named_index(row.detail)
@@ -223,6 +225,9 @@ def test_allow_list_hygiene(store_case: _StoreCase) -> None:
             )
 
 
+_OFFLINE_COPY = (IReadCarriedHostRows, "carried_host_rows")
+
+
 def test_runner_census_is_exhaustive() -> None:
     reflected = _reflect_read_protocol_methods(runner_pkg)
     declared = set(RUNNER_CENSUS.keys()) | set(RUNNER_EXEMPTIONS.keys())
@@ -245,11 +250,24 @@ def test_every_runner_read_method_runs(runner_world: RunnerWorld) -> None:
 def test_runner_read_methods_never_scan_an_unallowed_table(runner_world: RunnerWorld) -> None:
     tables = set(runner_schema.metadata.tables.keys())
     offenders = _offending_scans_by_method(runner_world.engine, runner_world, RUNNER_CENSUS, tables)
-    uncovered = [
-        (protocol.__name__, method, table, str(row))
-        for protocol, method, table, row in offenders
-        if not _covered(RUNNER_ALLOWED_SCANS, protocol, method, table, row.detail)
-    ]
+    # A stopped-store copy reads each carried host table whole, regardless of size. Check its exact
+    # scan inventory separately so no live method inherits that exception, even on the same tables.
+    carried = sorted(
+        table.name
+        for table in runner_schema.metadata.tables.values()
+        if table.info["scope"] == "host" and table.info["transfer"] != runner_schema.HOST_TRANSFER_NONE
+    )
+    copied: list[str] = []
+    uncovered: list[tuple[str, str, str, str]] = []
+    for protocol, method, table, row in offenders:
+        if (protocol, method) == _OFFLINE_COPY:
+            assert row.detail == f"SCAN {table}" or (
+                row.detail.startswith(f"SCAN {table} USING ") and walks_a_named_index(row.detail)
+            )
+            copied.append(table)
+        elif not _covered(RUNNER_ALLOWED_SCANS, protocol, method, table, row.detail):
+            uncovered.append((protocol.__name__, method, table, str(row)))
+    assert sorted(copied) == carried
     assert not uncovered, (
         "an offending whole-table read is not covered by tests/support/store_scan_allowlist.py's "
         f"RUNNER_ALLOWED_SCANS: {uncovered}"
