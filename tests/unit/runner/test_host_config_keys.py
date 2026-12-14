@@ -26,6 +26,7 @@ from blizzard.runner.config import (
     worker_shell_refusal,
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
+from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
 from blizzard.runner.host_config import (
     GRADUATED_WORKSPACE_KEYS,
     RETIRED_KEYS,
@@ -88,6 +89,11 @@ def test_every_knob_defaults_when_its_key_is_absent(tmp_path: Path) -> None:
         DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     )
     assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (900, 4000)
+    assert config.harness_identity_timeout_seconds == 60.0
+    assert claude_code(config).default_model == "claude-opus-5"
+    assert claude_code(config).transcript_limits == TranscriptLimits(
+        max_file_bytes=64 * 1024 * 1024, max_batch_bytes=8 * 1024 * 1024, context_tail_bytes=1024 * 1024
+    )
     assert config.worker_env_passthrough == () and config.worker_path_prepend == ()
     assert config.worker_shell == "/bin/bash"
     assert (config.runner_prompt, config.runner_prompt_file, config.transcripts_root) == ("", "", "")
@@ -151,6 +157,9 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
             "\n[runner.cost]\nchunk_cap_usd = 5.0\nrunner_ceiling_usd = 50.0\nwindow_hours = 6.0\n"
             "\n[runner.context]\nwarn_tokens = 300000\nsample_interval_seconds = 15\n"
             "\n[runner.judgement]\nverdict_stale_after_seconds = 300\ncheck_output_chars = 8000\n"
+            "\n[runner.harness]\nidentity_timeout_seconds = 12.5\n"
+            '\n[runner.claude_code]\ndefault_model = "claude-sonnet-5"\n'
+            "\n[runner.claude_code.transcript]\nmax_file_bytes = 4096\nmax_batch_bytes = 2048\ncontext_tail_bytes = 512\n"
             '\n[runner.worker]\nenv_passthrough = ["FOO"]\npath_prepend = ["/opt/bin"]\nshell = "/opt/bin/sh"\n'
         ),
     )
@@ -171,6 +180,16 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
     assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (300, 8000)
     assert config.settings_values()["judgement.verdict_stale_after_seconds"] == 300
     assert config.settings_values()["judgement.check_output_chars"] == 8000
+    assert config.harness_identity_timeout_seconds == 12.5
+    assert config.settings_values()["harness.identity_timeout_seconds"] == 12.5
+    assert claude_code(config).default_model == "claude-sonnet-5"
+    assert claude_code(config).transcript_limits == TranscriptLimits(
+        max_file_bytes=4096, max_batch_bytes=2048, context_tail_bytes=512
+    )
+    assert config.settings_values()["claude_code.default_model"] == "claude-sonnet-5"
+    assert config.settings_values()["claude_code.transcript.max_file_bytes"] == 4096
+    assert config.settings_values()["claude_code.transcript.max_batch_bytes"] == 2048
+    assert config.settings_values()["claude_code.transcript.context_tail_bytes"] == 512
     assert (config.worker_env_passthrough, config.worker_path_prepend) == (("FOO",), ("/opt/bin",))
     assert config.worker_shell == "/opt/bin/sh"
     assert config.worker_env(NO_TRACING).worker({}).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
@@ -201,6 +220,16 @@ def test_a_malformed_host_level_value_refuses_the_file(tmp_path: Path, kwargs: d
         ("[runner.judgement]\nverdict_stale_after_seconds = 0\n", "judgement.verdict_stale_after_seconds"),
         ('[runner.judgement]\ncheck_output_chars = "4k"\n', "judgement.check_output_chars"),
         ("[runner.judgement]\ncheck_output_chars = -1\n", "judgement.check_output_chars"),
+        ("[runner.harness]\nidentity_timeout_seconds = 0\n", "harness.identity_timeout_seconds"),
+        ("[runner.harness]\nidentity_timeout_seconds = -5.0\n", "harness.identity_timeout_seconds"),
+        ('[runner.harness]\nidentity_timeout_seconds = "1m"\n', "harness.identity_timeout_seconds"),
+        ("[runner.harness]\nidentity_timeout_seconds = true\n", "harness.identity_timeout_seconds"),
+        ('[runner.claude_code]\ndefault_model = ""\n', "claude_code.default_model"),
+        ("[runner.claude_code]\ndefault_model = 5\n", "claude_code.default_model"),
+        ("[runner.claude_code.transcript]\nmax_file_bytes = 0\n", "claude_code.transcript.max_file_bytes"),
+        ('[runner.claude_code.transcript]\nmax_batch_bytes = "8M"\n', "claude_code.transcript.max_batch_bytes"),
+        ("[runner.claude_code.transcript]\ncontext_tail_bytes = -1\n", "claude_code.transcript.context_tail_bytes"),
+        ("[runner.claude_code.transcript]\nmax_file_bytes = 1.5\n", "claude_code.transcript.max_file_bytes"),
         ('[runner.worker]\npath_prepend = ["relative/bin"]\n', "absolute"),
         ('[runner.worker]\nshell = "bash"\n', "shell must be absolute"),
         ('runner_prompt_file = "nowhere.md"\n[runner.claude_code]\nenabled = "yes"\n', "enabled"),

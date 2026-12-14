@@ -248,6 +248,7 @@ class LoopContextFactory:
             overload_backoff_base_seconds=config.overload_backoff_base_seconds,
             overload_backoff_cap_seconds=config.overload_backoff_cap_seconds,
             overload_attempts=config.overload_attempts,
+            harness_identity_timeout_seconds=config.harness_identity_timeout_seconds,
             runner_dir=str(config.root),
             transcripts_ship=config.transcripts_ship,
             transcript_record_max_bytes=config.transcript_record_max_bytes,
@@ -1004,7 +1005,7 @@ class PeriodicDriver:
         judgement elicitation itself: `judge` launches detached and returns
         immediately rather than blocking a tick on a live model turn. One known exception:
         a fresh OpenCode spawn still blocks the tick synchronously on its own identity
-        handshake, bounded by `DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS` (60s) rather than
+        handshake, bounded by `[harness] identity_timeout_seconds` (default 60s) rather than
         returning immediately — left open by design, since OpenCode self-mints its session
         id with nowhere durable to poll it from until that handshake completes."""
         self._waits.stop()

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.claude_code.normalizer import NORMALIZER_VERSION, NormalizedFile, TranscriptEntry
+from blizzard.runner.harness.claude_code.transcript_limits import DEFAULT_TRANSCRIPT_LIMITS, TranscriptLimits
 from blizzard.runner.harness.json_value import decode_json
 from blizzard.runner.harness.transcript import (
     IHarnessTranscriptSource,
@@ -23,16 +24,7 @@ from blizzard.runner.harness.transcript import (
     TranscriptReadReason,
 )
 
-#: The tail cap on any ONE file a cold read touches. **Not** a bound on peak in-memory
-#: footprint: normalization multiplies raw bytes read by a measured 4-5x.
-MAX_FILE_BYTES = 64 * 1024 * 1024
-
-#: One forward read's total bytes, also spent as a cold read's sidecar fan-out gate —
-#: checked before admitting a sidecar, not debited as it reads.
-MAX_BATCH_BYTES = 8 * 1024 * 1024
-
-#: The first tail window a context read scans, and the factor it widens by when it held no turn.
-CONTEXT_TAIL_BYTES = 1024 * 1024
+#: The factor a context read's tail window widens by when it held no turn.
 _CONTEXT_WIDEN = 8
 
 #: Bounds the locator's resolved-path cache — this source's instance lives for the whole
@@ -89,11 +81,11 @@ class FileRead:
     hit_budget: bool  # more remained beyond what this call read (forward reads only)
 
     @classmethod
-    def cold(cls, path: Path) -> FileRead:
-        """``since=None``: tail-seek bound by :data:`MAX_FILE_BYTES`, read to EOF."""
+    def cold(cls, path: Path, *, max_bytes: int) -> FileRead:
+        """``since=None``: tail-seek bound by ``max_bytes``, read to EOF."""
         size = path.stat().st_size
-        truncated = size > MAX_FILE_BYTES
-        begin = size - MAX_FILE_BYTES if truncated else 0
+        truncated = size > max_bytes
+        begin = size - max_bytes if truncated else 0
         with path.open("rb") as f:
             if truncated:
                 f.seek(begin)
@@ -108,12 +100,13 @@ class FileRead:
         return cls(lines=lines, next_offset=begin + consumed, truncated=truncated, hit_budget=False)
 
     @classmethod
-    def forward(cls, path: Path, *, start_offset: int, budget: int) -> FileRead:
+    def forward(cls, path: Path, *, start_offset: int, budget: int, full_width: int) -> FileRead:
         """A forward read from ``start_offset``, bounded by ``budget`` bytes.
 
         ``budget <= 0`` makes no progress at all, reported via ``hit_budget``. ``budget`` is
         **not** always the per-call ceiling — a sidecar gets whatever share survived the main
-        file — which is why the oversize-record escape below is gated on the full width."""
+        file — which is why the oversize-record escape below is gated on ``full_width``, the
+        per-call ceiling."""
         size = path.stat().st_size
         begin = min(start_offset, size)
         if budget <= 0:
@@ -128,7 +121,7 @@ class FileRead:
         # is force-consumed to guarantee forward progress; a narrower budget proves nothing.
         if last_newline != -1:
             consumed = last_newline + 1
-        elif hit_budget and budget >= MAX_BATCH_BYTES:
+        elif hit_budget and budget >= full_width:
             consumed = len(raw)
         else:
             consumed = 0
@@ -154,8 +147,10 @@ class _SidecarJoin:
         offsets: dict[str, int],
         budget: int,
         cold: bool,
+        limits: TranscriptLimits,
     ) -> None:
         self._errors = errors
+        self._limits = limits
         self._session_id = session_id
         self._directory = directory
         self._cold = cold
@@ -222,14 +217,16 @@ class _SidecarJoin:
         try:
             if self._cold:
                 size = path.stat().st_size
-                read = FileRead.cold(path)
-                self._budget -= min(size, MAX_FILE_BYTES)
+                read = FileRead.cold(path, max_bytes=self._limits.max_file_bytes)
+                self._budget -= min(size, self._limits.max_file_bytes)
             else:
                 start = self.offsets.get(agent_id, 0)
                 # Same past-EOF clamp as the main file, for the same reason.
                 if start > path.stat().st_size:
                     start = 0
-                read = FileRead.forward(path, start_offset=start, budget=self._budget)
+                read = FileRead.forward(
+                    path, start_offset=start, budget=self._budget, full_width=self._limits.max_batch_bytes
+                )
                 self._budget -= read.next_offset - start
         except OSError as exc:
             # Recovered, not aborted: this sidecar is skipped, but the batch still
@@ -244,12 +241,18 @@ class _SidecarJoin:
 class ClaudeCodeTranscriptSource:
     """Locates and normalizes a session's transcript, plus its sidecars.
 
-    ``projects_root`` is a constructor argument (``bzh:dependency-injection``), resolved
-    at the composition root, so this class is hermetic by construction."""
+    ``projects_root`` and the read ``limits`` are constructor arguments (``bzh:dependency-injection``),
+    resolved at the composition root, so this class is hermetic by construction."""
 
-    def __init__(self, projects_root: str, error_factory: TranscriptErrorFactory) -> None:
+    def __init__(
+        self,
+        projects_root: str,
+        error_factory: TranscriptErrorFactory,
+        limits: TranscriptLimits = DEFAULT_TRANSCRIPT_LIMITS,
+    ) -> None:
         self._projects_root = Path(projects_root)
         self._errors = error_factory
+        self._limits = limits
         # Only an UNAMBIGUOUS resolution is cached — a sole match, or the one the
         # spawn-cwd hint selected. An mtime-fallback pick is never cached (a newer file
         # could legitimately appear later), so it is re-globbed on every call.
@@ -259,7 +262,7 @@ class ClaudeCodeTranscriptSource:
         """Reconstitute a source at the invocation's recorded projects root; with none recorded, itself."""
         if not root:
             return self
-        return ClaudeCodeTranscriptSource(root, self._errors)
+        return ClaudeCodeTranscriptSource(root, self._errors, self._limits)
 
     @staticmethod
     def mangle_cwd(cwd: str) -> str:
@@ -283,13 +286,14 @@ class ClaudeCodeTranscriptSource:
             # inflate the remaining budget; treated as any other corrupt hint.
             if position.main > path.stat().st_size:
                 position = replace(position, main=0)
+            batch = self._limits.max_batch_bytes
             if since is None:
-                main_read = FileRead.cold(path)
-                # Spent purely as a gate on sidecar count — see MAX_BATCH_BYTES.
-                remaining_budget = MAX_BATCH_BYTES
+                main_read = FileRead.cold(path, max_bytes=self._limits.max_file_bytes)
+                # Spent purely as a gate on sidecar count — see `TranscriptLimits.max_batch_bytes`.
+                remaining_budget = batch
             else:
-                main_read = FileRead.forward(path, start_offset=position.main, budget=MAX_BATCH_BYTES)
-                remaining_budget = MAX_BATCH_BYTES - (main_read.next_offset - position.main)
+                main_read = FileRead.forward(path, start_offset=position.main, budget=batch, full_width=batch)
+                remaining_budget = batch - (main_read.next_offset - position.main)
         except OSError as exc:
             self._evict(session_id, spawn_cwd)
             self._errors.from_io(exc, f"transcript unreadable: {session_id}", session_id=session_id)
@@ -304,6 +308,7 @@ class ClaudeCodeTranscriptSource:
             offsets=position.sidecars,
             budget=remaining_budget,
             cold=since is None,
+            limits=self._limits,
         )
         normalized = NormalizedFile.join_sidecars(normalized, sidecars.join())
 
@@ -339,7 +344,7 @@ class ClaudeCodeTranscriptSource:
             if start is None and end is None:
                 # start-of-file -> current tail, preserving the pre-range whole-session read
                 # (the envelope-less usage fallback's own historical call shape).
-                return FileRead.cold(path).lines
+                return FileRead.cold(path, max_bytes=self._limits.max_file_bytes).lines
             size = path.stat().st_size
             begin = Position.of(start).main
             if begin > size:
@@ -348,7 +353,9 @@ class ClaudeCodeTranscriptSource:
                 return []
             stop = Position.of(end).main if end is not None else size
             stop = min(max(stop, begin), size)
-            return FileRead.forward(path, start_offset=begin, budget=stop - begin).lines
+            return FileRead.forward(
+                path, start_offset=begin, budget=stop - begin, full_width=self._limits.max_batch_bytes
+            ).lines
         except OSError as exc:
             self._evict(session_id, spawn_cwd)
             # Recovered, not a boundary failure: an empty reply reads as "no signal".
@@ -362,7 +369,7 @@ class ClaudeCodeTranscriptSource:
         try:
             # Newline-aligned like every `turns_since` `next_position` — reusing
             # `FileRead.cold`'s own tail-seek holds back a trailing partial line.
-            main = FileRead.cold(path).next_offset
+            main = FileRead.cold(path, max_bytes=self._limits.max_file_bytes).next_offset
         except OSError as exc:
             self._evict(session_id, spawn_cwd)
             self._errors.from_io_recovered(exc, f"transcript unreadable: {session_id}", session_id=session_id)
@@ -397,10 +404,10 @@ class ClaudeCodeTranscriptSource:
             return None
         try:
             size = path.stat().st_size
-            # Bounded by the module's per-file read cap, not by file size: a newest measurable
+            # Bounded by the per-file read cap, not by file size: a newest measurable
             # turn beyond it reads as unmeasurable, which the seam already models.
-            ceiling = min(size, MAX_FILE_BYTES)
-            window = min(CONTEXT_TAIL_BYTES, ceiling)
+            ceiling = min(size, self._limits.max_file_bytes)
+            window = min(self._limits.context_tail_bytes, ceiling)
             while True:
                 tokens = self._newest_context_tokens(path, size=size, window=window)
                 if tokens is not None or window >= ceiling:

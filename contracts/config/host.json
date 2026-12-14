@@ -456,6 +456,16 @@
       "type": "string"
     },
     {
+      "default": "claude-opus-5",
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.default_model",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": true,
       "deprecated": false,
       "env": null,
@@ -464,6 +474,46 @@
       "replaced_by": null,
       "required": false,
       "type": "boolean"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].claude_code.transcript",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 1048576,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.context_tail_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 8388608,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.max_batch_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 67108864,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].claude_code.transcript.max_file_bytes",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,
@@ -614,6 +664,16 @@
       "replaced_by": null,
       "required": false,
       "type": "string"
+    },
+    {
+      "default": 60.0,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].harness.identity_timeout_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "number"
     },
     {
       "default": null,

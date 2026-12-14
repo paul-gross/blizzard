@@ -1303,11 +1303,13 @@ class FailingIdentityHandle:
         self.process_start_time = process_start_time
         self.pgid = pgid
         self.confirm_durable_calls = 0
+        self.awaited_timeouts: list[float] = []
 
     def confirm_durable(self) -> None:
         self.confirm_durable_calls += 1
 
     def await_identity(self, timeout: float) -> WorkerHandle:
+        self.awaited_timeouts.append(timeout)
         raise WorkerIdentityError("fake: identity never arrived")
 
 

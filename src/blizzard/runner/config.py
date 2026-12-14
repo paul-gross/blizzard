@@ -25,6 +25,7 @@ from blizzard.runner.config_table import ConfigError, Table
 from blizzard.runner.environments.factory import WorkspaceSettings
 from blizzard.runner.environments.provider import WorkspaceRepo
 from blizzard.runner.environments.workspaces import home_workspace_id
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.bundle import HARNESS_CONFIG_DIRNAME
 from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
@@ -924,6 +925,8 @@ class RunnerConfig:
     overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
     overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
     overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
+    #: How long a fresh spawn waits for its session id (``[harness] identity_timeout_seconds``).
+    harness_identity_timeout_seconds: float = declared_identity_timeout_seconds()
     #: The declared extension to the worker spawn-environment allowlist — a
     #: worker's env is that allowlist, never a full ``os.environ`` copy.
     worker_env_passthrough: tuple[str, ...] = ()
@@ -989,6 +992,7 @@ class RunnerConfig:
             "transcripts_root": self.transcripts_root,
             "harness.autonomy": self.autonomy.value,
             "harness.config_dir": str(self.harness_config_dir) if self.harness_config_dir else None,
+            "harness.identity_timeout_seconds": self.harness_identity_timeout_seconds,
             "worker.env_passthrough": list(self.worker_env_passthrough),
             "worker.path_prepend": list(self.worker_path_prepend),
             "worker.shell": self.worker_shell,

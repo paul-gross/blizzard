@@ -20,6 +20,7 @@ from blizzard.runner.environments.free import FreeEnvironments, IWorkspaceFreeEn
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.environments.worktree import IWorktreeGit
 from blizzard.runner.events.publisher import IRunnerEventPublisher
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.capability_snapshot import (
     HarnessCapability,
     HarnessVersionCache,
@@ -160,6 +161,8 @@ class LoopConfig:
     overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
     overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
     overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
+    #: How long a fresh spawn waits for its session id before the launch fails.
+    harness_identity_timeout_seconds: float = declared_identity_timeout_seconds()
     #: This runner's runtime directory (``RunnerConfig.root``), absolute; empty means
     #: unresolved, and readers compose nothing from it rather than guessing.
     runner_dir: str = ""

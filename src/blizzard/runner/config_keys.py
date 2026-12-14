@@ -53,6 +53,7 @@ from blizzard.runner.config import (
     DEFAULT_WINTER_TIMEOUT_SECONDS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
 )
+from blizzard.runner.harness.adapter import IDENTITY_TIMEOUT_KEY
 from blizzard.runner.harness.wiring import HARNESS_RUNTIME_FILES, HARNESS_SECTION_KINDS
 from blizzard.runner.host_layout import (
     DATA_DIRNAME,
@@ -262,6 +263,7 @@ _HOST_KEYS = (
     ConfigKey("runner[].harness", TABLE),
     ConfigKey("runner[].harness.autonomy", STRING, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].harness.config_dir", STRING, lifetime=Lifetime.SESSION),
+    *_prefixed("runner[]", (IDENTITY_TIMEOUT_KEY,)),
     ConfigKey("runner[].worker", TABLE),
     ConfigKey("runner[].worker.env_passthrough", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.path_prepend", STRING_LIST, default=(), lifetime=Lifetime.SESSION),

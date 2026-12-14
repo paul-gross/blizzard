@@ -445,9 +445,33 @@ instead, so `1` never waits. Raise it to ride out a longer outage; lower it to r
 
 Default: `"claude"`. Names the Claude Code executable. A missing or non-executable binary makes the harness unavailable.
 
+### `runner[].claude_code.default_model`
+
+Default: `"claude-opus-5"`. Names the model a Claude Code worker runs on when neither its graph nor its chunk names one.
+It is always passed explicitly, so a worker never falls back to the operator's own Claude Code default. Must be a
+non-empty string.
+
 ### `runner[].claude_code.enabled`
 
 Default: `true`. Set to `false` to exclude Claude Code from new work and the capabilities advertised to the hub.
+
+### `runner[].claude_code.transcript.max_file_bytes`
+
+Default: `67108864` bytes (64 MiB). Caps how much of any one Claude Code transcript file, or subagent file, a read from
+the start takes; a longer file is read from its tail and reported truncated. This bounds bytes read, not memory: parsed
+transcripts take several times their raw size. Must be a positive whole number.
+
+### `runner[].claude_code.transcript.max_batch_bytes`
+
+Default: `8388608` bytes (8 MiB). Caps the bytes one incremental transcript read takes across the session file and its
+subagent files; the rest is picked up by the next read. It also limits how many subagent files a read from the start
+opens. A larger value catches up a busy session in fewer reads at the cost of larger ones. Must be a positive whole
+number.
+
+### `runner[].claude_code.transcript.context_tail_bytes`
+
+Default: `1048576` bytes (1 MiB). Sets the first tail window a context-size reading scans for the newest model turn. A
+window holding no turn is widened, up to `max_file_bytes`. Must be a positive whole number.
 
 ### `runner[].effort.aliases`
 
@@ -463,6 +487,13 @@ Default: `null`. Resolves to `dangerous` unless a legacy permission override app
 
 Default: `null`. Set an absolute directory to load an operator-owned harness configuration bundle. `~` expands to the
 operator's home.
+
+### `runner[].harness.identity_timeout_seconds`
+
+Default: `60` seconds. Set how long a fresh worker launch waits for the harness to report its session id. A launch that
+reports none in time is killed and its attempt fails. Most harnesses report at once; OpenCode reports only after a
+handshake, and this wait holds up the runner's pass while it lasts. Must be a positive number. The selftest always waits
+the default.
 
 ### `runner[].models.aliases`
 

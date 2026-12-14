@@ -19,6 +19,7 @@ from structlog.testing import capture_logs
 from blizzard.runner.harness.claude_code import transcript as source_module
 from blizzard.runner.harness.claude_code.normalizer import NORMALIZER_VERSION
 from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
 from blizzard.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
 from tests.support import transcript_fixtures as fx
 
@@ -148,18 +149,16 @@ def test_mangle_cwd_replaces_slashes_with_dashes() -> None:
 # Cold (`since=None`) tail cap
 
 
-def test_turns_since_cold_read_tail_caps_a_pathological_file_and_flags_truncated(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_turns_since_cold_read_tail_caps_a_pathological_file_and_flags_truncated(tmp_path: Path) -> None:
     lines = [fx.user_env(f"msg-{i}", uuid=f"u{i}") for i in range(2000)]
     line_bytes = max(len(line.encode("utf-8")) for line in lines)
     cap = line_bytes * 3
-    monkeypatch.setattr(source_module, "MAX_FILE_BYTES", cap)
+    limits = TranscriptLimits(max_file_bytes=cap)
     path = _write_main(tmp_path, lines)
     file_size = path.stat().st_size
     assert file_size > cap * 10
 
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
     batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=None)
 
     assert batch.truncated is True
@@ -167,10 +166,8 @@ def test_turns_since_cold_read_tail_caps_a_pathological_file_and_flags_truncated
     assert len(batch.turns) < 10
 
 
-def test_a_tail_capped_sidecar_ors_its_own_truncation_into_the_sidechain_flag(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A sidecar exceeding `MAX_FILE_BYTES` reports its truncation into
+def test_a_tail_capped_sidecar_ors_its_own_truncation_into_the_sidechain_flag(tmp_path: Path) -> None:
+    """A sidecar exceeding `max_file_bytes` reports its truncation into
     `TranscriptBatch.sidechain_truncated`, not the panel-facing `truncated` field —
     nothing the panel renders was cut, only sidechain content it already discards."""
     project_dir = "-home-user-workspace"
@@ -186,8 +183,8 @@ def test_a_tail_capped_sidecar_ors_its_own_truncation_into_the_sidechain_flag(
     (subagents_dir / "agent-agent-abc.jsonl").write_text("\n".join(sidecar_lines) + "\n")
 
     line_bytes = max(len(line.encode("utf-8")) for line in sidecar_lines)
-    monkeypatch.setattr(source_module, "MAX_FILE_BYTES", line_bytes * 3)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_file_bytes=line_bytes * 3)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=None)
 
@@ -310,17 +307,14 @@ def test_a_malformed_position_token_starts_over_rather_than_degrading_to_unreada
     assert [t.text for t in batch.turns] == ["hello"]  # the whole file, from offset 0
 
 
-def test_read_forward_a_record_wider_than_the_budget_makes_forward_progress(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A window consuming a FULL `MAX_BATCH_BYTES` with no newline proves the record
+def test_read_forward_a_record_wider_than_the_budget_makes_forward_progress(tmp_path: Path) -> None:
+    """A window consuming a FULL `max_batch_bytes` with no newline proves the record
     is at least that wide, so it must force progress rather than stall forever — but
     only when `budget` is the real per-call ceiling, not an arbitrary narrow value."""
     path = tmp_path / "wide.jsonl"
     path.write_bytes(b"x" * 100)  # one line, no newline anywhere, wider than the budget below
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", 10)
 
-    result = source_module.FileRead.forward(path, start_offset=0, budget=10)
+    result = source_module.FileRead.forward(path, start_offset=0, budget=10, full_width=10)
 
     assert result.hit_budget is True
     assert result.next_offset == 10  # forced whole-window consumption, not a stall at 0
@@ -332,9 +326,9 @@ def test_read_forward_a_narrow_non_ceiling_budget_never_force_consumes(tmp_path:
     width and must NOT force-consume — zero progress, retried on a fuller budget."""
     path = tmp_path / "sidecar.jsonl"
     path.write_bytes(b"x" * 100)  # one ordinary-width record — not oversized
-    assert source_module.MAX_BATCH_BYTES > 10  # the budget below is a small fraction of the real ceiling
 
-    result = source_module.FileRead.forward(path, start_offset=0, budget=10)
+    # The budget below is a small fraction of the real ceiling.
+    result = source_module.FileRead.forward(path, start_offset=0, budget=10, full_width=1_000)
 
     assert result.hit_budget is True  # more remains — correctly reported
     assert result.next_offset == 0  # but NOT force-consumed
@@ -348,21 +342,19 @@ def test_read_forward_a_live_appended_partial_line_within_the_budget_waits(tmp_p
     path = tmp_path / "partial.jsonl"
     path.write_bytes(b"x" * 5)  # shorter than the budget below, still no newline
 
-    result = source_module.FileRead.forward(path, start_offset=0, budget=100)
+    result = source_module.FileRead.forward(path, start_offset=0, budget=100, full_width=100)
 
     assert result.hit_budget is False
     assert result.next_offset == 0
     assert result.lines == []
 
 
-def test_turns_since_batch_budget_exhaustion_returns_incomplete_with_a_next_position(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_turns_since_batch_budget_exhaustion_returns_incomplete_with_a_next_position(tmp_path: Path) -> None:
     lines = [fx.user_env(f"msg-{i}", uuid=f"u{i}") for i in range(200)]
     _write_main(tmp_path, lines)
     line_bytes = max(len(line.encode("utf-8")) for line in lines)
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", line_bytes * 5)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=line_bytes * 5)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     from blizzard.runner.harness.transcript import TranscriptPosition
 
@@ -424,9 +416,7 @@ def test_a_sidecar_resolved_after_its_spawning_batch_lands_unlinked_not_agent_id
     assert [t.text for t in second_batch.unlinked_sidechains[0].turns] == ["found X"]
 
 
-def test_a_tool_use_tool_result_pair_straddling_a_batch_boundary_still_discovers_the_sidecar(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_tool_use_tool_result_pair_straddling_a_batch_boundary_still_discovers_the_sidecar(tmp_path: Path) -> None:
     """Regression: a `tool_use`/`tool_result` pair split across a forward-read
     boundary must not permanently lose the sidecar it names — a `tool_result` landing
     alone must still surface the sidecar unlinked, not dropped."""
@@ -445,8 +435,8 @@ def test_a_tool_use_tool_result_pair_straddling_a_batch_boundary_still_discovers
     # Force the forward read to stop after exactly the `tool_use` record's own
     # line, splitting it from its `tool_result` at the read boundary.
     first_line_bytes = len(main_lines[0].encode("utf-8")) + 1  # + the newline
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", first_line_bytes)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=first_line_bytes)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     from blizzard.runner.harness.transcript import TranscriptPosition
 
@@ -456,7 +446,7 @@ def test_a_tool_use_tool_result_pair_straddling_a_batch_boundary_still_discovers
     tool_turn = next(t for t in first.turns if t.kind == "tool")
     assert tool_turn.sidechain is None  # the `tool_result` hasn't been read yet
 
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", 1_000_000)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), TranscriptLimits(max_batch_bytes=1_000_000))
     second = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=first.next_position)
 
     # The `tool_result` lands alone in this second call — its spawning turn was
@@ -481,11 +471,9 @@ def test_missing_sidecar_leaves_the_candidate_tool_call_without_a_sidechain(tmp_
     assert tool_turn.sidechain is None
 
 
-def test_cold_read_gates_the_sidecar_fanout_on_a_shared_budget_and_flags_truncated(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A cold read's sidecar fan-out is gated by `MAX_BATCH_BYTES`, not just each
-    sidecar's own `MAX_FILE_BYTES` — without the shared-budget gate, bytes read scale
+def test_cold_read_gates_the_sidecar_fanout_on_a_shared_budget_and_flags_truncated(tmp_path: Path) -> None:
+    """A cold read's sidecar fan-out is gated by `max_batch_bytes`, not just each
+    sidecar's own `max_file_bytes` — without the shared-budget gate, bytes read scale
     with sidecar count, unbounded. Flagged on `sidechain_truncated`, not `truncated`."""
     project_dir = "-home-user-workspace"
     n_sidecars = 6
@@ -506,8 +494,8 @@ def test_cold_read_gates_the_sidecar_fanout_on_a_shared_budget_and_flags_truncat
 
     # Budget enough for fewer than `n_sidecars` sidecars, so the fan-out must stop
     # partway through rather than reading every discovered sidecar.
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", per_sidecar_bytes * (n_sidecars - 2))
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=per_sidecar_bytes * (n_sidecars - 2))
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     with capture_logs() as logs:
         batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=None)
@@ -521,9 +509,7 @@ def test_cold_read_gates_the_sidecar_fanout_on_a_shared_budget_and_flags_truncat
     assert all("agent_id" in entry for entry in warning_logs)
 
 
-def test_cold_read_records_a_budget_skipped_sidecar_so_a_bootstrapped_forward_lane_finds_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cold_read_records_a_budget_skipped_sidecar_so_a_bootstrapped_forward_lane_finds_it(tmp_path: Path) -> None:
     """A cold read mints a `next_position` a future forward lane can bootstrap from.
     A sidecar the shared budget never reaches must still be recorded into it (at
     offset 0), exactly as the forward path does, or it falls out of consideration."""
@@ -540,8 +526,8 @@ def test_cold_read_records_a_budget_skipped_sidecar_so_a_bootstrapped_forward_la
 
     # Zero budget: the sidecar is discovered but the shared fan-out budget never
     # admits it.
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", 0)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=0)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=None)
 
@@ -551,9 +537,7 @@ def test_cold_read_records_a_budget_skipped_sidecar_so_a_bootstrapped_forward_la
     assert position_data["sidecars"].get("agent-skipped") == 0
 
 
-def test_forward_read_carries_a_budget_skipped_sidecar_forward_as_a_candidate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_forward_read_carries_a_budget_skipped_sidecar_forward_as_a_candidate(tmp_path: Path) -> None:
     """A sidecar discovered but not yet reached by a forward read's shared budget is
     still recorded in `next_position` at offset 0 — a later call reopens it rather
     than losing it once its spawning line scrolls out of the read window."""
@@ -570,8 +554,8 @@ def test_forward_read_carries_a_budget_skipped_sidecar_forward_as_a_candidate(
     (subagents_dir / "agent-agent-abc.jsonl").write_text("\n".join(sidecar_lines) + "\n")
 
     main_path = tmp_path / project_dir / "sess-1.jsonl"
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", main_path.stat().st_size)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=main_path.stat().st_size)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     from blizzard.runner.harness.transcript import TranscriptPosition
 
@@ -586,7 +570,7 @@ def test_forward_read_carries_a_budget_skipped_sidecar_forward_as_a_candidate(
     assert first.next_position is not None
     assert '"agent-abc": 0' in first.next_position.token
 
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", 1_000_000)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), TranscriptLimits(max_batch_bytes=1_000_000))
     second = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=first.next_position)
 
     assert second.complete is True
@@ -699,9 +683,7 @@ def test_a_sidecar_position_past_its_files_current_size_starts_that_sidecar_over
     assert json.loads(batch.next_position.token)["sidecars"]["agent-abc"] == sidecar_path.stat().st_size
 
 
-def test_a_fully_caught_up_sidecar_does_not_force_an_incomplete_batch_when_the_budget_is_spent(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_fully_caught_up_sidecar_does_not_force_an_incomplete_batch_when_the_budget_is_spent(tmp_path: Path) -> None:
     """A forward read whose shared budget is spent by the main file must not report
     `complete=False` for a sidecar with nothing unread — its recorded offset already
     equals its file size, so a looping consumer must not make a no-op round trip."""
@@ -729,7 +711,9 @@ def test_a_fully_caught_up_sidecar_does_not_force_an_incomplete_batch_when_the_b
         f.write(appended)
     # The appended bytes consume the whole budget, so the sidecar candidate is
     # reached with `remaining_budget == 0` — but it has no unread bytes.
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", len(appended.encode("utf-8")))
+    source = ClaudeCodeTranscriptSource(
+        str(tmp_path), _error_factory(), TranscriptLimits(max_batch_bytes=len(appended.encode("utf-8")))
+    )
 
     second = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=first.next_position)
 
@@ -737,9 +721,7 @@ def test_a_fully_caught_up_sidecar_does_not_force_an_incomplete_batch_when_the_b
     assert second.complete is True  # nothing unread anywhere — no no-op round trip owed
 
 
-def test_a_sidecar_record_wider_than_the_leftover_budget_survives_to_a_later_call(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_sidecar_record_wider_than_the_leftover_budget_survives_to_a_later_call(tmp_path: Path) -> None:
     """A sidecar reads with whatever budget survives the main file's read, observed
     at `turns_since`, which can be smaller than one record. That narrow window
     must make zero progress and the record must arrive intact later, not be dropped."""
@@ -759,8 +741,8 @@ def test_a_sidecar_record_wider_than_the_leftover_budget_survives_to_a_later_cal
     # Budget = the whole main file plus a leftover smaller than one sidecar record.
     main_size = main_path.stat().st_size
     leftover = len(sidecar_record.encode("utf-8")) // 2
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", main_size + leftover)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    limits = TranscriptLimits(max_batch_bytes=main_size + leftover)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     from blizzard.runner.harness.transcript import TranscriptPosition
 
@@ -771,7 +753,7 @@ def test_a_sidecar_record_wider_than_the_leftover_budget_survives_to_a_later_cal
     assert first.next_position is not None
     assert json.loads(first.next_position.token)["sidecars"]["agent-abc"] == 0  # zero progress, not a drop
 
-    monkeypatch.setattr(source_module, "MAX_BATCH_BYTES", 1_000_000)
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), TranscriptLimits(max_batch_bytes=1_000_000))
     second = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=first.next_position)
 
     assert len(second.unlinked_sidechains) == 1
@@ -800,10 +782,10 @@ def test_a_sidecar_that_fails_to_open_logs_warning_and_the_batch_stays_available
     # patch the cold read to raise for this path instead, portable across root/non-root.
     orig_cold = source_module.FileRead.cold
 
-    def failing_cold(path: Path) -> object:
+    def failing_cold(path: Path, *, max_bytes: int) -> object:
         if path == sidecar_path:
             raise OSError("simulated sidecar read failure")
-        return orig_cold(path)
+        return orig_cold(path, max_bytes=max_bytes)
 
     monkeypatch.setattr(source_module.FileRead, "cold", staticmethod(failing_cold))
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
@@ -947,12 +929,10 @@ def test_context_tokens_ignores_an_inline_sidechain_turn(tmp_path: Path) -> None
     assert source.context_tokens("sess-1", spawn_cwd="/home/user/workspace") == 120_000
 
 
-def test_context_tokens_widens_past_a_tail_window_holding_no_assistant_turn(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_context_tokens_widens_past_a_tail_window_holding_no_assistant_turn(tmp_path: Path) -> None:
     """The read is a bounded tail, so a huge trailing tool result can fill the first window
     entirely. Widening is what keeps the answer correct rather than merely cheap."""
-    monkeypatch.setattr(source_module, "CONTEXT_TAIL_BYTES", 64)
+    limits = TranscriptLimits(context_tail_bytes=64)
     _write_main(
         tmp_path,
         [
@@ -960,7 +940,7 @@ def test_context_tokens_widens_past_a_tail_window_holding_no_assistant_turn(
             fx.tool_result("t1", "x" * 4_000),
         ],
     )
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     assert source.context_tokens("sess-1", spawn_cwd="/home/user/workspace") == 120_000
 
@@ -995,14 +975,12 @@ def test_context_tokens_of_a_missing_transcript_is_unknown_not_zero(tmp_path: Pa
     assert source.context_tokens("no-such-session", spawn_cwd="/home/user/workspace") is None
 
 
-def test_size_bytes_measures_a_transcript_far_larger_than_the_read_cap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(source_module, "MAX_FILE_BYTES", 200)
+def test_size_bytes_measures_a_transcript_far_larger_than_the_read_cap(tmp_path: Path) -> None:
+    limits = TranscriptLimits(max_file_bytes=200)
     project_dir = tmp_path / "-home-user-workspace"
     project_dir.mkdir()
     (project_dir / "sess-big.jsonl").write_text("x" * 1200)
-    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
+    source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
     assert source.size_bytes("sess-big", spawn_cwd="/home/user/workspace") == 1200
 
