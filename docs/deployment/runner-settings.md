@@ -598,6 +598,12 @@ the acquisition that made it. The basic provider makes no `winter` calls. A chan
 
 ## Subscriptions
 
+### `subscription[].assumed_reset_seconds`
+
+Default: `1800` seconds (30 minutes). When a usage limit names no reset, and no usage sample has placed one, the floor
+assumes the reset this long after the limit was met and opens then. Raise it for a plan whose limits run longer, or
+lower it to retry sooner. It takes a whole number from `1` to `31622400`.
+
 ### `subscription[].credentials_path`
 
 Default: `null`. Overrides the provider’s default credentials file for usage sampling and credential renewal.
@@ -610,6 +616,12 @@ Required. Sets the display name operators see for this subscription. Runners ref
 
 Default: `300` seconds between usage samples. Shorter intervals refresh the runner's view of usage sooner but make more
 requests to the provider.
+
+### `subscription[].unconfirmed_grace_seconds`
+
+Default: `3600` seconds (1 hour). How long past a hold's expected reset the floor waits for a usage sample to confirm
+the plan open before it opens on the clock. Raise it for a provider that rolls its counters late, or lower it to resume
+sooner when samples are unreliable. It takes a whole number from `1` to `31622400`.
 
 ### `subscription[].usage_api_base`
 

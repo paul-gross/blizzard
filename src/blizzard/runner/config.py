@@ -44,8 +44,10 @@ from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.throttle.settings import (
     DAY_NAMES,
+    DEFAULT_ASSUMED_RESET_SECONDS,
     DEFAULT_BUDGET_WINDOW_HOURS,
     DEFAULT_PACE_LEAD_PCT,
+    DEFAULT_UNCONFIRMED_GRACE_SECONDS,
     BudgetSettings,
     HoldOrRelease,
     PaceSettings,
@@ -95,6 +97,8 @@ DEFAULT_RUNNER_CEILING_WINDOW_HOURS = 24.0
 # How often the tick re-samples the harness's rate-limit windows — a
 # diagnostic, best-effort read, not a spend control.
 DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS = 300
+# A year: far past any provider's window, and short of the durations a reset cannot be added to.
+_MAX_HOLD_SECONDS = 366 * 24 * 60 * 60
 # Structural-only: `[[subscription]]` required keys — `provider` is
 # unvalidated, since an undeclared sampler binding is simply unsampled, not a load failure.
 _REQUIRED_SUBSCRIPTION_KEYS = ("slug", "name", "provider")
@@ -493,6 +497,14 @@ def _usage_api_base(raw: object, slug: str) -> str | None:
     return raw.rstrip("/")
 
 
+def _hold_seconds(raw: object, key: str, slug: str) -> int:
+    """The floor-hold duration ``key`` of subscription ``slug``: a whole number of seconds from 1 to
+    :data:`_MAX_HOLD_SECONDS`, so no reset it is added to leaves the calendar."""
+    if not isinstance(raw, int) or isinstance(raw, bool) or not 0 < raw <= _MAX_HOLD_SECONDS:
+        raise ConfigError(f"[[subscription]] {slug!r} {key} must be a whole number from 1 to {_MAX_HOLD_SECONDS}")
+    return raw
+
+
 @domain_model
 @dataclass(frozen=True)
 class SubscriptionDeclaration:
@@ -511,6 +523,10 @@ class SubscriptionDeclaration:
     #: An HTTP(S) base for the sampler's usage endpoint — ``None`` means the binding's own
     #: provider URL.
     usage_api_base: str | None = None
+    #: How long past its expected reset a floor hold waits for a confirming sample before it opens on the clock.
+    unconfirmed_grace_seconds: int = DEFAULT_UNCONFIRMED_GRACE_SECONDS
+    #: A usage limit naming no reset, with no sample since placing one, expects its reset this long after it was marked.
+    assumed_reset_seconds: int = DEFAULT_ASSUMED_RESET_SECONDS
 
     @classmethod
     def declared(cls, document: ConfigView) -> tuple[SubscriptionDeclaration, ...]:
@@ -550,6 +566,14 @@ class SubscriptionDeclaration:
                         entry.get("sample_interval_seconds", DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS)
                     ),
                     usage_api_base=usage_api_base,
+                    unconfirmed_grace_seconds=_hold_seconds(
+                        entry.get("unconfirmed_grace_seconds", DEFAULT_UNCONFIRMED_GRACE_SECONDS),
+                        "unconfirmed_grace_seconds",
+                        slug,
+                    ),
+                    assumed_reset_seconds=_hold_seconds(
+                        entry.get("assumed_reset_seconds", DEFAULT_ASSUMED_RESET_SECONDS), "assumed_reset_seconds", slug
+                    ),
                 )
             )
         return tuple(declarations)

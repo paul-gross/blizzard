@@ -5092,6 +5092,17 @@
         "additionalProperties": false,
         "description": "A new subscription record: its immutable ``slug`` and ``provider``, its ``name``, and any further key of its\ntable.",
         "properties": {
+          "assumed_reset_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumed Reset Seconds"
+          },
           "credentials_path": {
             "anyOf": [
               {
@@ -5125,6 +5136,17 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "unconfirmed_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unconfirmed Grace Seconds"
           },
           "usage_api_base": {
             "anyOf": [
@@ -5167,6 +5189,17 @@
         "additionalProperties": false,
         "description": "A sparse edit of a subscription record, its keys named as the ``[[subscription]]`` table names them; its\n``slug`` and ``provider`` are immutable, and its required ``name`` refuses ``null``.",
         "properties": {
+          "assumed_reset_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumed Reset Seconds"
+          },
           "credentials_path": {
             "anyOf": [
               {
@@ -5199,6 +5232,17 @@
               }
             ],
             "title": "Sample Interval Seconds"
+          },
+          "unconfirmed_grace_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unconfirmed Grace Seconds"
           },
           "usage_api_base": {
             "anyOf": [

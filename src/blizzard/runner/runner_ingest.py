@@ -126,6 +126,8 @@ def declared_subscription(subscription: SubscriptionDeclaration) -> DeclaredSubs
         credentials_path=subscription.credentials_path,
         sample_interval_seconds=subscription.sample_interval_seconds,
         usage_api_base=subscription.usage_api_base,
+        unconfirmed_grace_seconds=subscription.unconfirmed_grace_seconds,
+        assumed_reset_seconds=subscription.assumed_reset_seconds,
     )
 
 

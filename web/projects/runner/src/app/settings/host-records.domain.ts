@@ -65,6 +65,8 @@ export const RECORD_FIELDS = {
     field('credentials_path', 'Credentials path', 'text'),
     field('sample_interval_seconds', 'Sample interval (seconds)', 'whole'),
     field('usage_api_base', 'Usage API base', 'text'),
+    field('unconfirmed_grace_seconds', 'Unconfirmed grace (seconds)', 'whole'),
+    field('assumed_reset_seconds', 'Assumed reset (seconds)', 'whole'),
   ],
 } as const satisfies Readonly<Record<HostRecordKind, readonly RecordField[]>>;
 

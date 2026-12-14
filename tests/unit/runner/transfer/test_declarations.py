@@ -34,6 +34,8 @@ _SUBSCRIPTION_VALUES: dict[str, Any] = {
     "credentials_path": "/home/me/.creds.json",
     "sample_interval_seconds": 123,
     "usage_api_base": "https://usage.example.test",
+    "unconfirmed_grace_seconds": 41,
+    "assumed_reset_seconds": 42,
 }
 
 

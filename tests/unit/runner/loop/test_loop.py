@@ -4107,12 +4107,16 @@ def test_pull_sends_every_declared_subscription_including_a_sampler_less_one(tmp
                 name="Anthropic",
                 provider="anthropic",
                 sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
             ),
             ResolvedSubscription(
                 slug="probe",
                 name="Probe",
                 provider="none-such",
                 sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
             ),
         ),
     )

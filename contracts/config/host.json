@@ -1386,6 +1386,16 @@
       "type": "array of tables"
     },
     {
+      "default": 1800,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "subscription[].assumed_reset_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,
@@ -1434,6 +1444,16 @@
       "replaced_by": null,
       "required": true,
       "type": "string"
+    },
+    {
+      "default": 3600,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "subscription[].unconfirmed_grace_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
     },
     {
       "default": null,

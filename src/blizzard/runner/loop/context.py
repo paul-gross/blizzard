@@ -204,6 +204,8 @@ class ResolvedSubscription:
     name: str
     provider: str
     sample_interval_seconds: int
+    unconfirmed_grace_seconds: int
+    assumed_reset_seconds: int
 
 
 @dataclass(frozen=True)

@@ -83,6 +83,8 @@ class DeclaredSubscription:
     credentials_path: str | None
     sample_interval_seconds: int
     usage_api_base: str | None
+    unconfirmed_grace_seconds: int
+    assumed_reset_seconds: int
 
 
 @domain_model

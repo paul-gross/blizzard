@@ -78,7 +78,13 @@ from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
-from blizzard.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
+from blizzard.runner.throttle.settings import (
+    DEFAULT_ASSUMED_RESET_SECONDS,
+    DEFAULT_BUDGET_WINDOW_HOURS,
+    DEFAULT_PACE_LEAD_PCT,
+    DEFAULT_UNCONFIRMED_GRACE_SECONDS,
+    HoldOrRelease,
+)
 from blizzard.runner.tracing.config import RUNNER_TRACING_KEYS
 
 HOST_REGISTRY_NAME = "host"
@@ -208,6 +214,15 @@ _HOST_KEYS = (
         INTEGER,
         default=DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS,
         lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "subscription[].unconfirmed_grace_seconds",
+        INTEGER,
+        default=DEFAULT_UNCONFIRMED_GRACE_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "subscription[].assumed_reset_seconds", INTEGER, default=DEFAULT_ASSUMED_RESET_SECONDS, lifetime=Lifetime.PASS
     ),
     ConfigKey("workspace", ARRAY_OF_TABLES),
     ConfigKey("workspace[].id", STRING, required=True, lifetime=Lifetime.IMMUTABLE),
