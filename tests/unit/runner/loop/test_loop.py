@@ -2953,6 +2953,28 @@ def test_a_real_identity_handshake_failure_kills_the_launch_and_leaves_a_durably
     assert event["detail"] == {"command": "await worker identity", "stderr_tail": "fake: identity never arrived"}
 
 
+@pytest.mark.parametrize(("configured", "awaited"), [(None, 60.0), (7.5, 7.5)])
+def test_a_spawn_waits_the_configured_identity_timeout_for_its_session_id(
+    tmp_path: Path, configured: float | None, awaited: float
+):
+    """The identity handshake is bounded by `[harness] identity_timeout_seconds`, its declared default when unset."""
+    store = _store(tmp_path)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass", identity_failures=1)
+    config = LoopConfig(runner_name="r1", runner_id=FIXTURE_RUNNER_ID)
+    if configured is not None:
+        config = replace(config, harness_identity_timeout_seconds=configured)
+    ctx = make_context(
+        store, hub=FakeHub(), provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe(), config=config
+    )
+
+    with pytest.raises(HarnessSpawnError):
+        Spawner(ctx).spawn(
+            "ch_1", _build_envelope(), [AcquiredEnvironment(environment_id="e1", workdir="/ws/e1")], via="test"
+        )
+
+    assert harness.failing_identity_handles[0].awaited_timeouts == [awaited]
+
+
 def test_reap_closes_a_provisional_generation_left_by_an_identity_failure(tmp_path: Path):
     """REAP's own provisional-generation branch: a lease with a durable pid but no
     identified session is neither `pid is None` (a plain orphan) nor a live, beating worker —

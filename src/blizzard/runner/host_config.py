@@ -79,6 +79,7 @@ from blizzard.runner.config import (
 from blizzard.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
 from blizzard.runner.config_table import ConfigError, Table, decode_host_text
 from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceLaunch, build_workspace_provider
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.declaration import RunnerPathKey
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
 from blizzard.runner.host_layout import (
@@ -1382,6 +1383,14 @@ def _positive_integer(table: ConfigView, key: str, default: int, *, path: str) -
     return value
 
 
+def _positive_number(table: ConfigView, key: str, default: float, *, path: str) -> float:
+    """``key`` of ``table`` as a finite number above zero, or ``default`` when absent."""
+    value = table.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value < math.inf:
+        raise ConfigError(f"{path} must be a positive number, got {value!r}")
+    return float(value)
+
+
 def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> RunnerConfig:
     """The tables only a runner owns, parsed onto a :class:`RunnerConfig` the host's keys are projected over."""
     sections = HarnessSections.parse(raw, root=root, path=path)
@@ -1424,6 +1433,12 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         autonomy=parse_autonomy(harness.get("autonomy"), path),
         autonomy_source=effective_autonomy_source(sections, "autonomy" in harness.view),
         harness_config_dir=parse_harness_config_dir(harness.get("config_dir"), root, path),
+        harness_identity_timeout_seconds=_positive_number(
+            harness.view,
+            "identity_timeout_seconds",
+            declared_identity_timeout_seconds(),
+            path="harness.identity_timeout_seconds",
+        ),
         gates=tuple(str(gate) for gate in gates),
         runner_prompt=str(raw.get("runner_prompt", "")),
         runner_prompt_file=str(raw.get("runner_prompt_file", "")),
@@ -1606,6 +1621,8 @@ def _runner_toml(entry: RunnerEntry) -> str:
     text += f"\n[runner.harness]\nautonomy = {json.dumps(str(own.autonomy))}\n"
     if own.harness_config_dir:
         text += f"config_dir = {json.dumps(str(own.harness_config_dir))}\n"
+    if own.harness_identity_timeout_seconds != declared_identity_timeout_seconds():
+        text += f"identity_timeout_seconds = {own.harness_identity_timeout_seconds}\n"
     text += _under_runner("".join(section.table_toml() for section in own.harness_sections))
     text += (
         "\n[runner.worker]\n"

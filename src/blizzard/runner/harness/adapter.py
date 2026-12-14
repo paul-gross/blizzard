@@ -14,6 +14,7 @@ from typing import Protocol
 
 from packaging.specifiers import SpecifierSet
 
+from blizzard.foundation.config_keys import NUMBER, ConfigKey, Lifetime
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.usage_kind import UsageKind
 from blizzard.runner.environments.provider import AcquiredEnvironment
@@ -24,8 +25,18 @@ from blizzard.runner.harness.transcript import IHarnessTranscriptSource
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.node_steps.envelope import Envelope
 
-#: Sole-declared default bound on :meth:`PendingWorkerHandle.await_identity`; spawn and selftest both import it.
-DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS = 60.0
+#: How long a fresh spawn waits on :meth:`PendingWorkerHandle.await_identity` for its session id
+#: (``[harness] identity_timeout_seconds``). Declared beside the seam it bounds so the selftest, which reads no runner
+#: settings, waits the declared default rather than a copy of it.
+IDENTITY_TIMEOUT_KEY = ConfigKey("harness.identity_timeout_seconds", NUMBER, default=60.0, lifetime=Lifetime.PASS)
+
+
+def declared_identity_timeout_seconds() -> float:
+    """The default :data:`IDENTITY_TIMEOUT_KEY` declares."""
+    default = IDENTITY_TIMEOUT_KEY.default
+    if not isinstance(default, int | float):
+        raise TypeError(f"{IDENTITY_TIMEOUT_KEY.path} declares a non-numeric default: {default!r}")
+    return float(default)
 
 
 class HarnessSpawnError(RuntimeError):

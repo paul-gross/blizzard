@@ -20,7 +20,6 @@ from blizzard.runner.environments.provider import AcquiredEnvironment, target_na
 from blizzard.runner.environments.repository import EnvBinding, IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.adapter import (
-    DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS,
     HarnessSpawnError,
     HarnessVersionChangedError,
     IHarnessWorkerLifecycle,
@@ -191,6 +190,8 @@ class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
     def default_retries_max(self) -> int: ...
     @property
     def default_checks_timeout_seconds(self) -> int: ...
+    @property
+    def harness_identity_timeout_seconds(self) -> float: ...
     @property
     def local_api_url(self) -> str: ...
     @property
@@ -570,7 +571,7 @@ class Spawner:
         # Still blocks the tick pass on one lease — unlike `judge()`'s already-identified,
         # pollable-later wait, there is no durable record shape yet for this one; bound kept short instead.
         try:
-            handle = pending.await_identity(DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS)
+            handle = pending.await_identity(self.ctx.config.harness_identity_timeout_seconds)
         except WorkerIdentityError as exc:
             # A real, durably-provisional process — kill it and mark it unidentified;
             # the lease stays OPEN until REAP's sweep closes it via `Attempt.fail` (a retry).

@@ -34,7 +34,11 @@ from blizzard.runner.harness.binding_selection import IVersionProbe
 from blizzard.runner.harness.claude_code import telemetry
 from blizzard.runner.harness.claude_code.bundle import ClaudeCodeBundleDelivery
 from blizzard.runner.harness.claude_code.execution_stream import observe_stream, read_stream_snapshot
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, CLAUDE_CONFIG_DIR_VARIABLE
+from blizzard.runner.harness.claude_code.section import (
+    CLAUDE_CODE_HARNESS_ID,
+    CLAUDE_CONFIG_DIR_VARIABLE,
+    ClaudeCodeSection,
+)
 from blizzard.runner.harness.claude_code.settings_compose import PERMISSION_MODES
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
 from blizzard.runner.harness.internal.stdout_target import stdout_target
@@ -52,10 +56,6 @@ from blizzard.runner.process.child_processes import Stream
 from blizzard.runner.process.probe import IProcessProbe
 
 _log = get_logger("blizzard.runner.harness")
-
-# The model a worker runs on when nothing expressed a preference, pinned so a spawn never
-# inherits the operator's ambient default.
-DEFAULT_WORKER_MODEL = "claude-opus-5"
 
 # Built-in tier mappings, so a zero-config runner resolves the standard tiers; overridden
 # entry-by-entry by the runner's own table. Unordered roles, not a scale.
@@ -180,7 +180,7 @@ class ClaudeCodeAdapter:
         bundle: ClaudeCodeBundleDelivery | None = None,
         autonomy: Autonomy = Autonomy.Dangerous,
         permission_mode: str | None = None,
-        model: str = DEFAULT_WORKER_MODEL,
+        model: str = ClaudeCodeSection.default_model,
         worker_env: AllowlistedEnv,
         model_aliases: Sequence[tuple[str, str]] = (),
         effort_aliases: Sequence[tuple[str, str]] = (),
