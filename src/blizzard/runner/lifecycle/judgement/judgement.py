@@ -29,7 +29,6 @@ from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
 from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.dormant import DormantContext, DormantSession
@@ -53,6 +52,7 @@ from blizzard.runner.node_steps.envelope import Envelope, ProducesSpec
 from blizzard.runner.node_steps.submissions import CheckVerdict, Completion, CompletionArtifact, GateSubmission
 from blizzard.runner.throttle.gate import StartKind
 from blizzard.runner.throttle.overload import classify_judge_overload, record_judge_overload, reset_if_streak_open
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerTransaction
 
 _log = get_logger("blizzard.runner.loop")
 
@@ -690,16 +690,18 @@ class Judgement:
         produces = ProducesReconciler(self.envelope)
         assessment = harness.parse_assessment(output)
 
-        def completion(unit: ILeaseUnit, pointers: list[CompletionArtifact]) -> tuple[str, int]:
-            attachments = self.ctx.stores.attachments.attachments_for_lease(lease.lease_id, unit=unit)
+        def completion(transaction: LockedRunnerTransaction, pointers: list[CompletionArtifact]) -> tuple[str, int]:
+            attachments = self.ctx.stores.attachments.attachments_for_lease(lease.lease_id, transaction=transaction)
             artifacts = pointers + produces.collect_assets(pointers, assessment, attachments)
-            return COMPLETION_KIND, self._completion_facts(selected.name, checks, artifacts, unit, assessment)
+            return COMPLETION_KIND, self._completion_facts(selected.name, checks, artifacts, transaction, assessment)
 
         self._capture(DeclaredCommits(self.ctx, lease, self.bindings), completion)
         self._buffered(selected.name)
 
     def _capture(
-        self, commits: DeclaredCommits, enqueue: Callable[[ILeaseUnit, list[CompletionArtifact]], tuple[str, int]]
+        self,
+        commits: DeclaredCommits,
+        enqueue: Callable[[LockedRunnerTransaction, list[CompletionArtifact]], tuple[str, int]],
     ) -> None:
         """Harvest the lease's declarations and buffer the outcome as one lease-locked unit, so nothing admitted
         in between is left out and nothing is admitted after. The network confirmation of a commit pointer runs
@@ -708,9 +710,10 @@ class Judgement:
         lease = self.lease
         commits.verify()
         while True:
-            with self.ctx.stores.lease_lock.locked(lease.lease_id) as unit:
-                if commits.current_under(unit):
-                    submitted = enqueue(unit, commits.pointers())
+            with self.ctx.stores.transactions.begin() as unit:
+                transaction = unit.lock_set(leases=[lease.lease_id])
+                if commits.current_under(transaction):
+                    submitted = enqueue(transaction, commits.pointers())
                     break
             commits.verify()
         # Announced once the unit has committed, as every other fact is.
@@ -723,7 +726,7 @@ class Judgement:
         the checks it ran, and its fence; ADVANCE skips this lease until the flush closes it."""
         lease = self.lease
 
-        def decision(unit: ILeaseUnit, pointers: list[CompletionArtifact]) -> tuple[str, int]:
+        def decision(transaction: LockedRunnerTransaction, pointers: list[CompletionArtifact]) -> tuple[str, int]:
             submission = GateSubmission(
                 from_node_id=lease.node_id,
                 epoch=lease.epoch,
@@ -733,7 +736,7 @@ class Judgement:
                 lease_id=lease.lease_id,
             )
             return DECISION_KIND, OutboundFacts(self.ctx).decision(
-                lease, submission, at=self.ctx.clock.now(), unit=unit
+                lease, submission, at=self.ctx.clock.now(), transaction=transaction
             )
 
         self._capture(commits, decision)
@@ -750,7 +753,7 @@ class Judgement:
         choice: str,
         checks: list[ExecutedCheck],
         artifacts: list[CompletionArtifact],
-        unit: ILeaseUnit | None,
+        transaction: RunnerTransaction | None,
         assessment: str | None = None,
     ) -> int:
         lease = self.lease
@@ -766,7 +769,7 @@ class Judgement:
             reason=normalize_transition_reason(assessment),
             reason_truncated=assessment is not None and len(assessment.strip()) > TRANSITION_REASON_MAX_LENGTH,
         )
-        return OutboundFacts(self.ctx).completion(lease, submission, at=self.ctx.clock.now(), unit=unit)
+        return OutboundFacts(self.ctx).completion(lease, submission, at=self.ctx.clock.now(), transaction=transaction)
 
     def _buffered(self, choice: str) -> None:
         lease = self.lease

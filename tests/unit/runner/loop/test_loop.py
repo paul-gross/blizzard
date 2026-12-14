@@ -76,7 +76,7 @@ from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import lease_closures, lease_spawns
 from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.child_launch import CHILDREN, version_probe
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,

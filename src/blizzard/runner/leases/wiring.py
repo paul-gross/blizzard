@@ -13,7 +13,6 @@ from blizzard.runner.leases.execution_observation import (
     IWriteExecutionObservationRepository,
 )
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import (
     IReadLeaseLivenessRepository,
     IWriteLeaseLivenessRepository,
@@ -48,7 +47,6 @@ def register_runner_store_ports(
     session: Ref[IWriteLeaseSessionRepository],
     liveness: Ref[IWriteLeaseLivenessRepository],
     resume_intent: Ref[IWriteLeaseResumeIntentRepository],
-    lease_lock: Ref[IWriteLeaseLock],
     asks: Ref[IWriteAskRepository],
     elicitations: Ref[IWriteElicitationRepository],
     escalations: Ref[IWriteEscalationRepository],
@@ -68,7 +66,6 @@ def register_runner_store_ports(
     registry.alias(port(IWriteLeaseLivenessRepository), liveness)
     registry.alias(port(IReadLeaseResumeIntentRepository), resume_intent)
     registry.alias(port(IWriteLeaseResumeIntentRepository), resume_intent)
-    registry.alias(port(IWriteLeaseLock), lease_lock)
     registry.alias(port(IWriteChunkHoldUnits), chunk_holds)
     registry.alias(port(IReadAskRepository), asks)
     registry.alias(port(IWriteAskRepository), asks)

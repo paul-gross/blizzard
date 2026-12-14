@@ -13,10 +13,11 @@ from blizzard.runner.hub.outbound_buffer import (
     IWriteOutboundRepository,
     OutboundFactEntry,
 )
-from blizzard.runner.leases.lease_lock import ILeaseUnit
-from blizzard.runner.store.internal.base import insert_outbox_row, unit_conn
+from blizzard.runner.store.internal.base import insert_outbox_row
+from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_attempt_events
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 # See IWriteOutboundRepository.prune_outbound's own docstring for the retention contract.
 _OUTBOUND_RETENTION_WINDOW = timedelta(days=7)
@@ -38,16 +39,12 @@ class OutboundStore:
         )
         return {str(r.lease_id) for r in self._store.all(stmt)}
 
-    def submission_buffered(self, lease_id: str, *, unit: ILeaseUnit | None = None) -> bool:
+    def submission_buffered(self, lease_id: str, *, transaction: RunnerReadTransaction | None = None) -> bool:
         stmt = self._store.select(outbound_buffer, outbound_buffer.c.seq).where(
             and_(outbound_buffer.c.lease_id == lease_id, outbound_buffer.c.kind.in_(SUBMISSION_KINDS))
         )
-        rows = (
-            self._store.all(stmt.limit(1))
-            if unit is None
-            else unit_conn(self._store, unit, lease_id).execute(stmt.limit(1)).all()
-        )
-        return bool(rows)
+        with connection_in(self._store, transaction, "submission_buffered") as conn:
+            return conn.execute(stmt.limit(1)).first() is not None
 
     def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:
         st = self._store
@@ -128,7 +125,7 @@ class OutboundStore:
         lease_id: str | None,
         payload: str,
         created_at: datetime,
-        unit: ILeaseUnit | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> int:
         values = {
             "kind": kind,
@@ -146,9 +143,7 @@ class OutboundStore:
                     conn.execute(self._store.insert(events).values(lease_id=lease_id, kind="submitted", at=created_at))
             return insert_outbox_row(self._store, conn, outbound_buffer, **values)
 
-        if unit is not None:
-            return enqueue(unit_conn(self._store, unit, lease_id))
-        with self._store.begin() as conn:
+        with connection_in(self._store, transaction, "enqueue_outbound", write=True) as conn:
             return enqueue(conn)
 
     def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None:

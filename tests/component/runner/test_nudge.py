@@ -34,7 +34,7 @@ from blizzard.runner.node_steps.envelope import ProducesSpec
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
-from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.runner_fakes import (
     CountingAttachmentStore,
     FakeArtifactChecker,

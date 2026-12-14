@@ -227,6 +227,15 @@ class RunnerStoreConnections:
             raise self._errors.from_driver(exc, operation="read transaction") from exc
 
     @contextmanager
+    def reading(self, operation: str) -> Generator[Connection, None, None]:
+        """A read connection whose driver errors, from the connect or a query, are raised as store errors."""
+        try:
+            with self._engine.connect() as conn:
+                yield conn
+        except SQLAlchemyError as exc:
+            raise self._errors.from_driver(exc, operation=operation) from exc
+
+    @contextmanager
     def begin(self, operation: str = "begin") -> Generator[Connection, None, None]:
         """A connection inside one write transaction that holds the SQLite writer lock from its ``BEGIN``; committed
         on a clean exit, rolled back on raise. Only opening the unit is mapped to a store error; the body's and the

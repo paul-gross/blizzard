@@ -20,8 +20,8 @@ from tests.support.runner_fakes import (
 )
 
 
-def mint(hub: FakeHub, *, retries: int = 1) -> tuple[LoopContext, Lease]:
-    store = make_store("sqlite://")
+def mint(hub: FakeHub, *, retries: int = 1, url: str = "sqlite://") -> tuple[LoopContext, Lease]:
+    store = make_store(url)
     ctx = make_context(
         store,
         hub=hub,

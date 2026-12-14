@@ -19,8 +19,8 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.store.batching import id_batches
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.leases.chunk_hold import ITakeoverUnit, TakeoverUnitMisuse
-from blizzard.runner.leases.lease_lock import ILeaseUnit, LeaseUnitMisuse
 from blizzard.runner.leases.model import Lease, WorkRefStamp
 from blizzard.runner.store.schema import (
     OUTBOX_LANE_OUTBOUND,
@@ -55,30 +55,6 @@ NO_NORMALIZER_VERSION = ""
 
 
 @dataclass(frozen=True)
-class LeaseUnit:
-    """The concrete lease-locked unit — the statements it joins run on :attr:`conn`, the transaction the lease's row was
-    locked on, for :attr:`lease_id`, minted by :attr:`store`.
-    :class:`~blizzard.runner.leases.lease_lock.ILeaseUnit` is what the domain holds it as."""
-
-    conn: Connection
-    lease_id: str
-    store: RunnerStoreConnections
-
-
-def unit_conn(store: RunnerStoreConnections, unit: ILeaseUnit, lease_id: str | None) -> Connection:
-    """The one door every unit-joined statement passes through: the unit's transaction, but only for a unit that
-    ``store`` minted, whose block is still open, and that locked ``lease_id``. Anything else raises
-    :class:`LeaseUnitMisuse` before a statement runs."""
-    if not isinstance(unit, LeaseUnit) or unit.store is not store:
-        raise LeaseUnitMisuse("the lease unit was not minted by this runner store")
-    if not unit.conn.in_transaction():
-        raise LeaseUnitMisuse(f"the lease unit for {unit.lease_id!r} is no longer open")
-    if lease_id is None or unit.lease_id != lease_id:
-        raise LeaseUnitMisuse(f"the lease unit locks {unit.lease_id!r}, not {lease_id!r}")
-    return unit.conn
-
-
-@dataclass(frozen=True)
 class TakeoverUnit:
     """The concrete takeover-locked unit — the statements it joins run on :attr:`conn`, the transaction the runner's
     identity row was locked on, minted by :attr:`store`.
@@ -99,13 +75,12 @@ def takeover_unit_conn(store: RunnerStoreConnections, unit: ITakeoverUnit) -> Co
     return unit.conn
 
 
-def recovery_unit_conn(store: RunnerStoreConnections, unit: object, lease_id: str | None = None) -> Connection:
-    """Join a lease or takeover transaction, refusing a foreign, expired or mismatched unit."""
-    if isinstance(unit, LeaseUnit):
-        return unit_conn(store, unit, lease_id or unit.lease_id)
+def recovery_unit_conn(store: RunnerStoreConnections, unit: object) -> Connection:
+    """Join a takeover transaction. A foreign object or a runner unit of work raises :class:`TransactionMisuse`; another
+    store's or an ended takeover unit raises :class:`TakeoverUnitMisuse`."""
     if isinstance(unit, TakeoverUnit):
         return takeover_unit_conn(store, unit)
-    raise LeaseUnitMisuse("the recovery unit was not minted by this runner store")
+    raise TransactionMisuse("the recovery unit is not a takeover unit")
 
 
 def lock_identity_row(conn: Connection, store: RunnerStoreConnections) -> None:

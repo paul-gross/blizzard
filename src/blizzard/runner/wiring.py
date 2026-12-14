@@ -62,6 +62,7 @@ from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers, IWriteHostSettings
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.transfer.ingest import ITokenFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
@@ -267,6 +268,11 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_workspaces, lifetime=Lifetime.PROCESS)
     reports = registry.factory(host_report_source, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostReportSource), reports)
+
+
+def register_runner_store_ports(registry: Registry, transactions: Ref[IRunnerTransactions]) -> None:
+    """Alias each runner's unit-of-work opener onto the adapter the process root hands."""
+    registry.alias(port(IRunnerTransactions), transactions)
 
 
 def register_config_context(registry: Registry) -> None:

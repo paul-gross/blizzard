@@ -23,8 +23,8 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
 from blizzard.runner.node_steps.submissions import CompletionArtifact
 from tests.support.chunk_units import chunk_unit
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.github_double import GitHubDouble
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
 from tests.support.pin_hub_delivery_world import mint_and_claim, writable
 from tests.support.runner_fakes import (
     FakeHarness,

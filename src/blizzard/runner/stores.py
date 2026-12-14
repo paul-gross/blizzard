@@ -58,7 +58,6 @@ from blizzard.runner.leases.execution_observation import (
     IWriteExecutionObservationRepository,
 )
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
     IReadAttachmentRepository,
@@ -91,7 +90,7 @@ from blizzard.runner.throttle.usage_limits import (
     IWriteSubscriptionUsageLimitRepository,
 )
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IHostLocks
+from blizzard.runner.transactions import IHostLocks, IRunnerTransactions
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -187,7 +186,6 @@ class IWriteRunnerStore(
     IWriteUsageRepository,
     IWriteAttachmentRepository,
     IWriteGitCommitDeclarationRepository,
-    IWriteLeaseLock,
     IWriteCheckRepository,
     IWriteElicitationRepository,
     IWriteInvocationBoundaryRepository,
@@ -226,8 +224,8 @@ class RunnerStores:
     usage: IWriteUsageRepository
     attachments: IWriteAttachmentRepository
     git_commit_declarations: IWriteGitCommitDeclarationRepository
-    #: The lease-row lock a declaration's admission and an outcome's capture each run as one unit under.
-    lease_lock: IWriteLeaseLock
+    #: The runner-bound opener of the lease-locked units.
+    transactions: IRunnerTransactions
     checks: IWriteCheckRepository
     elicitations: IWriteElicitationRepository
     invocation_boundaries: IWriteInvocationBoundaryRepository

@@ -12,7 +12,7 @@ import tempfile
 import threading
 import weakref
 from collections.abc import Callable, Generator, Iterable, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -98,7 +98,6 @@ from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, 
 from blizzard.runner.hub.served_projects import ServedProject
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome, ICheckRunner
@@ -143,7 +142,6 @@ from blizzard.runner.store.internal.host_workspace_prompt_store import Workspace
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
 from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
-from blizzard.runner.store.internal.lease_lock_store import LeaseLockStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
 from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
@@ -157,6 +155,7 @@ from blizzard.runner.store.internal.selftest_result_store import SelfTestResultS
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.internal.takeover_store import TakeoverStore
 from blizzard.runner.store.internal.token_store import TokenStore
+from blizzard.runner.store.internal.transactions import RunnerBoundTransactions
 from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
@@ -177,6 +176,7 @@ from blizzard.runner.subscriptions.subscription_sampler import (
 )
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import UsageLimitMark
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
 from blizzard.runner.transcripts.repository import IReadTranscriptRepository
 from blizzard.runner.usage.recorder import UsageRecorder
@@ -222,7 +222,6 @@ class SqlAlchemyRunnerStore(
     DaemonLivenessStore,
     AttachmentStore,
     GitCommitDeclarationStore,
-    LeaseLockStore,
     CheckStore,
     GraphArtifactStore,
     ElicitationStore,
@@ -271,7 +270,6 @@ class SqlAlchemyRunnerStore(
         DaemonLivenessStore.__init__(self, store)
         AttachmentStore.__init__(self, store)
         GitCommitDeclarationStore.__init__(self, store)
-        LeaseLockStore.__init__(self, store)
         CheckStore.__init__(self, store)
         GraphArtifactStore.__init__(self, store)
         ElicitationStore.__init__(self, store)
@@ -286,6 +284,10 @@ class SqlAlchemyRunnerStore(
     def engine(self) -> Engine:
         """The engine every concept store here writes through."""
         return self._engine
+
+    def begin(self) -> AbstractContextManager[RunnerTransaction]:
+        """One write unit of this store's runner opener."""
+        return RunnerBoundTransactions(self.connections, HostLockStore()).begin()
 
 
 def runner_store_errors() -> RunnerStoreErrorFactory:
@@ -451,7 +453,7 @@ def make_stores(store: SqlAlchemyRunnerStore) -> RunnerStores:
         usage=store,
         attachments=store,
         git_commit_declarations=store,
-        lease_lock=store,
+        transactions=store,
         checks=store,
         elicitations=store,
         invocation_boundaries=store,
@@ -510,9 +512,11 @@ class CountingAttachmentStore:
         self.attachments_for_lease_calls: list[str] = []
         self.attachment_names_for_lease_calls: list[str] = []
 
-    def attachments_for_lease(self, lease_id: str, *, unit: ILeaseUnit | None = None) -> dict[str, str]:
+    def attachments_for_lease(
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
         self.attachments_for_lease_calls.append(lease_id)
-        return self._inner.attachments_for_lease(lease_id, unit=unit)
+        return self._inner.attachments_for_lease(lease_id, transaction=transaction)
 
     def attachment_names_for_lease(self, lease_id: str) -> set[str]:
         self.attachment_names_for_lease_calls.append(lease_id)

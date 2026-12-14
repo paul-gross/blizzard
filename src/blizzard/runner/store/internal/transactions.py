@@ -196,7 +196,7 @@ def connection_in(
         if not isinstance(transaction, _Transaction):
             raise TransactionMisuse("transaction was not created by the runner store")
         return nullcontext(connection_for(store, transaction))
-    return store.begin(operation) if write else store.connect(operation)
+    return store.begin(operation) if write else store.reading(operation)
 
 
 _transactions_conform: type[IRunnerTransactions] = RunnerTransactions

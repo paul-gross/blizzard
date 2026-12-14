@@ -11,14 +11,17 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
-from blizzard.runner.leases.lease_lock import LeaseUnitMisuse
+from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.binding_recovery_store import BindingRecoveryStore
 from blizzard.runner.store.internal.environment_store import EnvironmentStore
 from blizzard.runner.store.schema import metadata
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import make_store
+from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 12, 6, tzinfo=UTC)
 
@@ -88,15 +91,29 @@ def test_intent_joins_takeover_transaction_and_rolls_back(tmp_path: Path) -> Non
     with store.locked_takeover() as unit:
         store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
     assert store.pending_binding_recoveries() == [intent]
-    with pytest.raises(LeaseUnitMisuse):
-        store.record_binding_recovery(intent, recorded_at=_NOW, unit=object())
 
 
-def test_intent_rejects_other_lease_unit(tmp_path: Path) -> None:
+def test_intent_rejects_a_foreign_unit_and_a_lease_locked_transaction(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_mint(
+        new_mint(
+            NewLease(
+                lease_id="lease",
+                chunk_id="chunk",
+                graph_id="gr",
+                node_id="nd",
+                node_name="build",
+                epoch=3,
+                retries_max=1,
+                created_at=_NOW,
+            )
+        )
+    )
     intent = BindingRecovery("chunk", "lease", "route", 3, "ws", ("e1",), ())
-    with store.locked("other") as unit, pytest.raises(LeaseUnitMisuse):
-        store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
+    with pytest.raises(TransactionMisuse):
+        store.record_binding_recovery(intent, recorded_at=_NOW, unit=object())
+    with lease_locked(store, "lease") as transaction, pytest.raises(TransactionMisuse):
+        store.record_binding_recovery(intent, recorded_at=_NOW, unit=transaction)
     assert store.pending_binding_recoveries() == []
 
 

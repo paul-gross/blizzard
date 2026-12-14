@@ -179,7 +179,6 @@ from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
     IWriteAttachmentRepository,
@@ -233,6 +232,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -1540,7 +1540,7 @@ def runner_requeue(requeue: IWriteRequeueRepository, holds: IWriteChunkHoldUnits
 def runner_attachments(
     attachments: IWriteAttachmentRepository,
     outbound: IWriteOutboundRepository,
-    lease_lock: IWriteLeaseLock,
+    transactions: IRunnerTransactions,
     clock: IClock,
     proxy: HubProxyClient,
     verdict: IdentityVerdictHolder,
@@ -1549,7 +1549,7 @@ def runner_attachments(
         attachments,
         clock,
         outbound,
-        lease_lock,
+        transactions,
         stage_check=VerifiedHubClient(HttpHubClient(proxy.client), verdict),
     )
 
@@ -1557,7 +1557,7 @@ def runner_attachments(
 def runner_git_commit_declarations(
     declarations: IWriteGitCommitDeclarationRepository,
     outbound: IWriteOutboundRepository,
-    lease_lock: IWriteLeaseLock,
+    transactions: IRunnerTransactions,
     clock: IClock,
     workspaces: HostWorkspaces,
 ) -> GitCommitDeclarationService:
@@ -1567,7 +1567,7 @@ def runner_git_commit_declarations(
         clock,
         workspaces,
         outbound=outbound,
-        lease_lock=lease_lock,
+        transactions=transactions,
     )
 
 
