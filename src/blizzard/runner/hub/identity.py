@@ -21,6 +21,7 @@ from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.hub.client import ITokenIdentityReader, TokenIdentity, TokenRefusal
+from blizzard.runner.transactions import RunnerTransaction
 
 
 @domain_model
@@ -87,6 +88,12 @@ class IRecordRunnerRetired(Protocol):
 
 class IRunnerIdentityStore(IWriteRunnerIdentityRepository, Protocol):
     """The runner bundle's one identity store: the row's read-write access."""
+
+    def record_projects_answered(self, at: datetime, *, transaction: RunnerTransaction | None = None) -> None:
+        """Mark the identity row's served-projects answer as stored at ``at``. Given a ``transaction``, it joins it and
+        is durable when that unit commits — the registration step composes it with
+        :meth:`~blizzard.runner.hub.served_projects.IWriteServedProjectsRepository.record_served_projects`."""
+        ...
 
 
 class ICurrentRunnerIdentity(Protocol):

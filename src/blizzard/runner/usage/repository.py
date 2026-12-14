@@ -21,6 +21,7 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageWindow,
     SampleMiss,
 )
+from blizzard.runner.transactions import RunnerTransaction
 
 __all__ = [
     "ChargeRange",
@@ -37,6 +38,7 @@ __all__ = [
     "IWriteCredentialRenewalRepository",
     "IWriteExternalUsageAttemptRepository",
     "IWriteExternalUsageRepository",
+    "IWriteExternalUsageSampleRepository",
     "IWriteHostLaneAppendRepository",
     "IWriteHostLaneMarkRepository",
     "IWriteHostLaneRepository",
@@ -502,8 +504,31 @@ class IWriteExternalUsageAttemptRepository(Protocol):
         ...
 
 
+class IWriteExternalUsageSampleRepository(Protocol):
+    """The host's own write of a sampling attempt's row, which a registered host's sampling pass composes with its
+    lane's report."""
+
+    def record_attempt_sample(
+        self,
+        *,
+        slug: str,
+        sampled_at: datetime,
+        payload: str | None,
+        miss_reason: str | None = None,
+        transaction: RunnerTransaction | None = None,
+    ) -> None:
+        """Append one declared subscription's sampling attempt row, buffering no report. The arguments are
+        :meth:`~IWriteExternalUsageAttemptRepository.record_external_usage_attempt`'s; given a ``transaction``, it
+        joins it and is durable when that unit commits."""
+        ...
+
+
 class IWriteExternalUsageRepository(
-    IReadExternalUsageRepository, IWriteCredentialRenewalRepository, IWriteExternalUsageAttemptRepository, Protocol
+    IReadExternalUsageRepository,
+    IWriteCredentialRenewalRepository,
+    IWriteExternalUsageAttemptRepository,
+    IWriteExternalUsageSampleRepository,
+    Protocol,
 ):
     """Read-write external-usage samples and credential renewals — held only by the sampling step, the renewal pass
     and retention."""
@@ -555,20 +580,12 @@ class IWriteHostLaneMarkRepository(IReadHostLaneRepository, Protocol):
 class IWriteHostLaneAppendRepository(Protocol):
     """The sampling pass's append to the host's lane."""
 
-    def record_host_external_usage_attempt(
-        self,
-        *,
-        slug: str,
-        sampled_at: datetime,
-        payload: str | None,
-        report_kind: str,
-        report_payload: str,
-        miss_reason: str | None = None,
+    def enqueue_host_report(
+        self, *, kind: str, payload: str, created_at: datetime, transaction: RunnerTransaction | None = None
     ) -> int:
-        """Append one declared subscription's sampling attempt and buffer its report on the host's own outbound
-        lane — atomically, returning the buffered seq. The arguments are
-        :meth:`~IWriteExternalUsageRepository.record_external_usage_attempt`'s; the report carries the same kind
-        and payload."""
+        """Buffer one report on the host's own outbound lane, returning its seq. Given a ``transaction``, it joins it
+        and is durable when that unit commits — the sampling pass composes it with
+        :meth:`~IWriteExternalUsageSampleRepository.record_attempt_sample`."""
         ...
 
 

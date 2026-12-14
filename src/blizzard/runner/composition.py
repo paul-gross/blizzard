@@ -620,6 +620,7 @@ def _build_host_graph(
                     runner_attempts=resolver.get(IRunnerAttemptRecords),
                     runner_events=resolver.get(IRunnerEventPublishers),
                     registration=resolver.get(HostRegistrationHolder),
+                    transactions=resolver.get(IHostTransactions),
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
                 credential_renewal=credential_renewal_pass(

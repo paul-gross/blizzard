@@ -70,7 +70,7 @@ from tests.support.runner_fakes import (
     registered_identity,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.runner_units import runner_settings_unit
+from tests.support.runner_units import record_served_answer, runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
@@ -961,7 +961,8 @@ def test_two_bindings_resolving_to_one_project_claim_nothing_and_status_names_bo
     hub.queue = [_entry("ch_a", "pr_a")]
 
     ctx = _ctx(store, hub, bindings)
-    store.record_served_projects(
+    record_served_answer(
+        store,
         [
             ServedProject("pr_a", project_id="pr_a", slug="alpha"),
             ServedProject("alpha", project_id="pr_a", slug="alpha"),

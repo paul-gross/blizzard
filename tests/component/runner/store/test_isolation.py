@@ -101,6 +101,7 @@ from blizzard.runner.usage.repository import (
     IWriteCredentialRenewalRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
+    IWriteExternalUsageSampleRepository,
     IWriteHostLaneAppendRepository,
     IWriteHostLaneMarkRepository,
     IWriteUsageRepository,
@@ -731,8 +732,8 @@ WRITE_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IWriteWorkspacePromptRepository, "set_workspace_prompt"): _HOST_ONLY + " (workspace_prompt)",
     (IWriteWorkspacePromptRepository, "clear_workspace_prompt"): _HOST_ONLY + " (workspace_prompt)",
     (IWriteExternalUsageRepository, "prune_external_usage_samples"): _HOST_ONLY + " (external_usage_samples)",
-    (IWriteHostLaneAppendRepository, "record_host_external_usage_attempt"): _HOST_ONLY
-    + " (external_usage_samples, host_outbound_buffer)",
+    (IWriteExternalUsageSampleRepository, "record_attempt_sample"): _HOST_ONLY + " (external_usage_samples)",
+    (IWriteHostLaneAppendRepository, "enqueue_host_report"): _HOST_ONLY + " (host_outbound_buffer)",
     (IWriteHostIdentityRepository, "record_host_identity"): _HOST_ONLY + " (host_identity)",
     (IWriteHostSettings, "seed"): _HOST_ONLY + " (host_settings, host_setting_entries, host_setting_changes)",
     (IWriteHostSettings, "write"): _HOST_ONLY + " (host_settings, host_setting_entries, host_setting_changes)",

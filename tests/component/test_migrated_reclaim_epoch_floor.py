@@ -46,6 +46,7 @@ from tests.support.runner_fakes import (
     serving,
     single_workspace,
 )
+from tests.support.runner_units import record_served_answer
 from tests.support.scaffolding import RunnerFleetClient, build_hub, default_project, ingest, report_lease
 
 _POINTER = {"source": "default", "ref": "112"}
@@ -142,8 +143,8 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
     )
     # The hub serves the runner its tenant's default project; the runner holds that answer as a registration records it.
     store.record_runner_identity(RunnerIdentity(store.connections.runner_id or "", "runner", REGISTERED_AT))
-    store.record_served_projects(
-        [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
+    record_served_answer(
+        store, [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
     )
     ctx = LoopContext(
         shell_runs=ShellRuns(CHECKS),

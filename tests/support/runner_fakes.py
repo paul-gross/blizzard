@@ -187,6 +187,7 @@ from tests.support import engine_lifecycle
 from tests.support.child_launch import CHECKS
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_process import StandaloneRunner, build_runner_process
+from tests.support.runner_units import record_served_answer
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -2031,7 +2032,8 @@ def make_context(
         _identity.hold(seeded)
         if resolved_config.bindings and store.served_projects_answer() is None:
             # The hub's answer to the declaration, as the registration records it: each entry names itself.
-            store.record_served_projects(
+            record_served_answer(
+                store,
                 [ServedProject(entry=b.project, project_id=b.project) for b in resolved_config.bindings],
                 at=REGISTERED_AT,
             )

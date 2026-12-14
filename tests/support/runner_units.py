@@ -4,10 +4,14 @@ connections."""
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager
+from datetime import datetime
+from typing import Protocol
 
 from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.hub.identity import IRunnerIdentityStore
+from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.transactions import RunnerBoundTransactions
@@ -66,3 +70,15 @@ def record_kind_of(records: object) -> RecordKind:
 def host_records_unit(records: object) -> AbstractContextManager[LockedRunnerTransaction]:
     """A unit locking the key of the kind ``records`` writes."""
     return locked_unit(records, host_records_lock(record_kind_of(records)))
+
+
+class AnswerStore(IWriteServedProjectsRepository, IRunnerIdentityStore, Protocol):
+    """A store holding both writes of a served-projects answer."""
+
+
+def record_served_answer(store: AnswerStore, projects: Sequence[ServedProject], *, at: datetime) -> None:
+    """Record the hub's served-projects answer as the registration step does: the answer's rows and the identity row's
+    marker in one unit over ``store``'s connections."""
+    with transactions_over(store).begin() as unit:
+        store.record_served_projects(projects, at=at, transaction=unit)
+        store.record_projects_answered(at, transaction=unit)
