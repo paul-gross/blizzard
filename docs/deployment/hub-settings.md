@@ -127,8 +127,8 @@ wait, not to a wait already underway. Wakes can shorten the wait, subject to the
 ## `runner_usage_stale_after_seconds`
 
 Default: 900 seconds (15 minutes). How old a runner's or a host's subscription usage reading, or a lapsed-credential
-miss, may grow before the hub calls it stale. A runner without a declared subscription roster drops a stale
-subscription from its usage, and a stale lapsed-credential miss no longer marks it lapsed. The runner must read usage
-more often than the hub calls it stale: keep this above the runner's
+miss, may grow before the hub calls it stale. A runner without a declared subscription roster drops a stale subscription
+from its usage, and a stale lapsed-credential miss no longer marks it lapsed. The runner must read usage more often than
+the hub calls it stale: keep this above the runner's
 [`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds), or usage reads
 stale between samples. A change applies to the next request.
