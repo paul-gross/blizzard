@@ -132,7 +132,9 @@ class IWriteRunnerSettings(IReadRunnerSettings, Protocol):
         actor: str,
         apply_id: str | None = None,
         transaction: LockedRunnerTransaction,
-    ) -> tuple[FieldChange, ...]: ...
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the bound runner's key; refused for a runner with no identity."""
+        ...
 
 
 class IReadHostSettings(Protocol):
@@ -174,7 +176,9 @@ class IWriteHostSettings(IReadHostSettings, Protocol):
         actor: str,
         apply_id: str | None = None,
         transaction: LockedRunnerTransaction,
-    ) -> tuple[FieldChange, ...]: ...
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the host settings key."""
+        ...
 
 
 class IReadHostPassSnapshot(Protocol):

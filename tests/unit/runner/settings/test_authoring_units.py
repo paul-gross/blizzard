@@ -1,5 +1,5 @@
-"""Each settings edit and seed runs on its own unit locking exactly the record's key, and a host edit wakes the
-drivers only once its unit has closed."""
+"""A runner settings edit, a runner settings seed and a host settings edit each run on their own unit locking exactly
+the record's key, and the host edit wakes the drivers only once its unit has closed."""
 
 from __future__ import annotations
 

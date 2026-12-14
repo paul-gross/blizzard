@@ -1,5 +1,5 @@
 """Every standalone settings and record write, adapter and port alike, takes the caller's unit as a required
-``transaction`` keyword: none of them can open a unit of its own."""
+``transaction`` keyword with no default."""
 
 from __future__ import annotations
 

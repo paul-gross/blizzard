@@ -115,7 +115,7 @@ class RunnerSettingsStore:
         )
 
     def _lock_identity(self, conn: Connection) -> None:
-        """Serialize the bound runner's writers and its identity's removal, even before a settings row exists."""
+        """Hold the bound runner's identity row for the apply against removal, even before a settings row exists."""
         locked = conn.execute(
             self._store.update(runner_identity).values(runner_id=runner_identity.c.runner_id)
         ).rowcount
