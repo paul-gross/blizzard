@@ -156,6 +156,8 @@ graph_nodes = Table(
     # Null uses the env workdir / default check timeout (#114).
     Column("checks_cwd", String, nullable=True),
     Column("checks_timeout", Integer, nullable=True),
+    # The wall-clock bound on one attempt; null accepts the runner's ``node_defaults`` setting.
+    Column("time_limit_seconds", Integer, nullable=True),
     Column("mode", String, nullable=True),
     # The kick-back cap — null accepts the hub's ``node_defaults.bounce_cap`` setting.
     Column("bounce_cap", Integer, nullable=True),

@@ -364,6 +364,7 @@ _KNOBS: dict[str, set[str]] = {
         "ci_reruns",
         "retries_max",
         "checks_timeout",
+        "time_limit_seconds",
     },
 }
 _ACCOUNT_PAGES = {

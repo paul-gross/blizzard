@@ -87,6 +87,7 @@ def test_all_forbidden_fields_are_reported_even_when_empty() -> None:
         "run": [],
         "poll_timeout": None,
         "poll_interval": None,
+        "time_limit_seconds": 30,
     }
     node = _shell()
     node.update(fields)

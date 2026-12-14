@@ -208,6 +208,25 @@ def test_reify_carries_a_hub_node_s_override_keys(authored: bool) -> None:
     assert reified == ((5, 300, 90) if authored else (None, None, None))
 
 
+def _build_node(**extra: object) -> GraphDoc:
+    return GraphDoc.of({"name": "t", "entry": "build", "nodes": {"build": {"prompt": "go", **extra}}})
+
+
+def test_reify_carries_an_authored_time_limit() -> None:
+    build = Reification.of(_build_node(time_limit_seconds=1800), _clock()).graph.node_by_name("build")
+    assert build is not None
+    assert build.time_limit_seconds == 1800
+
+
+def test_an_omitted_time_limit_reifies_as_none_and_leaves_identity_unchanged() -> None:
+    omitted = _build_node()
+    build = Reification.of(omitted, _clock()).graph.node_by_name("build")
+    assert build is not None
+    assert build.time_limit_seconds is None
+    assert not omitted.differs_from(_build_node(time_limit_seconds=None))
+    assert omitted.differs_from(_build_node(time_limit_seconds=1800))
+
+
 def test_reify_preserves_judgement_prompt_and_addendum() -> None:
     doc = _bas_dwf_doc()
     graph = Reification.of(doc, _clock()).graph

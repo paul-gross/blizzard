@@ -169,6 +169,7 @@ names overlap.
 | `action_timeout_seconds`                             | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#action_timeout_seconds)                        |
 | `retries.max`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#retriesmax)                                    |
 | `checks_timeout`                                     | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#checks_timeout)                                |
+| `time_limit_seconds`                                 | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#time_limit_seconds)                            |
 | `park_timeout_hours`                                 | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#park_timeout_hours)                               |
 | `no_ci_grace_seconds`                                | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#no_ci_grace_seconds)                              |
 | `rate_reserve_watching_pct`                          | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_watching_pct)                              |

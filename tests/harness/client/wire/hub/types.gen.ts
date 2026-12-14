@@ -9287,6 +9287,10 @@ export type GraphNodeView = {
      * Stuck After
      */
     stuck_after: number | null;
+    /**
+     * Time Limit Seconds
+     */
+    time_limit_seconds: number | null;
 };
 
 /**
@@ -12118,6 +12122,10 @@ export type NodeConfig = {
      * Session Source
      */
     session_source: string | null;
+    /**
+     * Time Limit Seconds
+     */
+    time_limit_seconds: number | null;
 };
 
 /**

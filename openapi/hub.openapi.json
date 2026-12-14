@@ -15620,6 +15620,17 @@
               }
             ],
             "title": "Stuck After"
+          },
+          "time_limit_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds"
           }
         },
         "required": [
@@ -15637,6 +15648,7 @@
           "check_specs",
           "checks_cwd",
           "checks_timeout",
+          "time_limit_seconds",
           "produces",
           "judgement_prompt",
           "choices",
@@ -20018,6 +20030,17 @@
               }
             ],
             "title": "Session Source"
+          },
+          "time_limit_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds"
           }
         },
         "required": [
@@ -20037,6 +20060,7 @@
           "checks",
           "checks_cwd",
           "checks_timeout",
+          "time_limit_seconds",
           "produces",
           "retries_max",
           "choices"
