@@ -15,12 +15,14 @@ from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.store.internal.base import (
     NO_NORMALIZER_VERSION,
-    enqueue_transcript_final,
+    insert_outbox_row,
     insert_outbox_rows,
     lease_select,
 )
+from blizzard.runner.store.internal.transactions import connection_in, lease_write_in
 from blizzard.runner.store.schema import leases, transcript_outbound_buffer, transcript_segments
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transcripts.ledger import (
     BufferedTranscriptDelta,
     IWriteTranscriptLedgerRepository,
@@ -30,6 +32,24 @@ from blizzard.runner.transcripts.ledger import (
 )
 
 _log = get_logger("blizzard.runner.store")
+
+
+def _enqueue_final(store: RunnerStoreConnections, conn: Connection, segment: Any, *, at: datetime) -> None:
+    """Enqueue a marker noting ``segment`` is finalized — a minimal row; the wire-shaped
+    ``TranscriptSegmentRecord`` itself is rendered at the drain boundary from the ledger row
+    (``bzh:dependency-inversion``). Ships unconditionally."""
+    payload = json.dumps({"segment_id": str(segment.segment_id)})
+    insert_outbox_row(
+        store,
+        conn,
+        transcript_outbound_buffer,
+        segment_id=str(segment.segment_id),
+        chunk_id=str(segment.chunk_id),
+        final=True,
+        payload=payload,
+        payload_bytes=len(payload.encode()),
+        created_at=at,
+    )
 
 
 class TranscriptLedgerStore:
@@ -65,14 +85,18 @@ class TranscriptLedgerStore:
         )
         return [self._row_to_transcript_segment(r) for r in self._store.all(stmt)]
 
-    def open_transcript_segments_for_lease(self, lease_id: str) -> list[TranscriptSegmentState]:
+    def open_transcript_segments_for_lease(
+        self, lease_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> list[TranscriptSegmentState]:
         stmt = (
             self._store.select(transcript_segments)
             .where(transcript_segments.c.lease_id == lease_id)
             .where(transcript_segments.c.finalized_at.is_(None))
             .order_by(transcript_segments.c.segment_id)
         )
-        return [self._row_to_transcript_segment(r) for r in self._store.all(stmt)]
+        with connection_in(self._store, transaction, "open_transcript_segments_for_lease") as conn:
+            rows = conn.execute(stmt).all()
+        return [self._row_to_transcript_segment(r) for r in rows]
 
     def transcript_segments_for_chunk(self, chunk_id: str) -> list[TranscriptSegmentState]:
         stmt = (
@@ -301,9 +325,14 @@ class TranscriptLedgerStore:
         session: SessionReference,
         supersedes: str | None = None,
         spawn_cwd: str | None = None,
+        continues_session: bool = False,
+        model: str | None = None,
+        effort: str | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> str:
         segment_id = Id.mint_at(IdPrefix.SEGMENT, stamped_at).value
-        with self._store.begin() as conn:
+        with lease_write_in(self._store, transaction, lease_id, "open_transcript_segment") as conn:
+            cursor = self._continue_session(conn, chunk_id, session, at=stamped_at) if continues_session else None
             conn.execute(
                 self._store.insert(transcript_segments).values(
                     segment_id=segment_id,
@@ -314,11 +343,13 @@ class TranscriptLedgerStore:
                     lease_id=lease_id,
                     session_id=session.session_id,
                     harness_id=session.harness_id,
-                    cursor=None,
+                    cursor=cursor,
                     shipped_bytes=0,
                     shipped_turns=0,
                     normalizer_version=NO_NORMALIZER_VERSION,
                     harness_version=None,
+                    model=model,
+                    effort=effort,
                     spawn_cwd=spawn_cwd,
                     truncated_reason=None,
                     shipping_stopped_reason=None,
@@ -336,8 +367,36 @@ class TranscriptLedgerStore:
         )
         return segment_id
 
-    def finalize_transcript_segment(self, segment_id: str, *, finalized_at: datetime) -> bool:
-        with self._store.begin() as conn:
+    def _continue_session(
+        self, conn: Connection, chunk_id: str, session: SessionReference, *, at: datetime
+    ) -> str | None:
+        """The cursor a resumed session's newest segment reached, finalizing that segment when still open. The
+        cross-lease case finds its predecessor already finalized, so this reads regardless of finalization."""
+        prior = conn.execute(
+            self._store.select(transcript_segments)
+            .where(transcript_segments.c.chunk_id == chunk_id)
+            .where(transcript_segments.c.session_id == session.session_id)
+            .where(transcript_segments.c.harness_id == session.harness_id)
+            # `segment_id` tie-breaks `stamped_at` (`bzh:sql-portable`) — a same-instant
+            # pair would otherwise pick nondeterministically across backends.
+            .order_by(transcript_segments.c.stamped_at.desc(), transcript_segments.c.segment_id.desc())
+            .limit(1)
+        ).one_or_none()
+        if prior is None:
+            return None
+        if prior.finalized_at is None:
+            conn.execute(
+                self._store.update(transcript_segments)
+                .where(transcript_segments.c.segment_id == prior.segment_id)
+                .values(finalized_at=at)
+            )
+            _enqueue_final(self._store, conn, prior, at=at)
+        return str(prior.cursor) if prior.cursor is not None else None
+
+    def finalize_transcript_segment(
+        self, segment_id: str, *, finalized_at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        with connection_in(self._store, transaction, "finalize_transcript_segment", write=True) as conn:
             # The open-only guard and the marker share this transaction, so a second call
             # can neither re-finalize nor enqueue a second final row.
             segment = conn.execute(
@@ -352,7 +411,7 @@ class TranscriptLedgerStore:
                 .where(transcript_segments.c.segment_id == segment_id)
                 .values(finalized_at=finalized_at)
             )
-            enqueue_transcript_final(self._store, conn, segment, at=finalized_at)
+            _enqueue_final(self._store, conn, segment, at=finalized_at)
         _log.info("transcript segment finalized", segment_id=segment_id)
         return True
 

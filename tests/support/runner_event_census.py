@@ -156,13 +156,15 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "/api/leases renders as the row's headline label — a real leases-rail transition, "
         "distinct from open_asks()'s own unaffected derivation.",
     ),
-    "record_park_resume": Published(
+    "record_park_resume": Silent(
+        "Attempt.abandon and Attempt.preempt (runner/lifecycle/attempt.py) retire a stranded park with no "
+        "answer — the ask was not answered, and that lease's own lease-changed(released/preempted) frame "
+        "already prompts a re-read."
+    ),
+    "record_answer_resume": Published(
         RunnerEventType.ASK_CHANGED,
-        "DormantSession.on_answer (runner/lifecycle/dormant.py) — cause='answered', the answer that "
-        "actually resumed the session. The same method is also called from Attempt.abandon "
-        "(runner/lifecycle/attempt.py) to retire a stranded park with no answer — silent there, since "
-        "the ask was not answered and that lease's own lease-changed(released) frame already "
-        "prompts a re-read.",
+        "DormantSession.on_answer (runner/lifecycle/dormant.py) — cause='answered', after the wake's unit "
+        "commits: the answer that actually resumed the session, with its answer.delivered receipt.",
     ),
     # --- operator pause (local + hub-mirrored) --------------------------------
     "record_pause_park": Published(

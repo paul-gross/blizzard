@@ -435,23 +435,3 @@ def carry_outbox_rows(
                 .where(outbox_counters.c.lane == row.lane)
                 .values(last_seq=row.last_seq)
             )
-
-
-def enqueue_transcript_final(store: RunnerStoreConnections, conn: Connection, segment: Any, *, at: datetime) -> None:
-    """Enqueue a marker noting ``segment`` is finalized — a minimal row; the
-    wire-shaped ``TranscriptSegmentRecord`` itself is rendered at the drain boundary from
-    the ledger row (``bzh:dependency-inversion``). Ships unconditionally. Shared by the
-    leases adapter (a spawn/closure boundary implicitly finalizes) and the transcripts
-    adapter (an explicit finalize)."""
-    payload = json.dumps({"segment_id": str(segment.segment_id)})
-    insert_outbox_row(
-        store,
-        conn,
-        transcript_outbound_buffer,
-        segment_id=str(segment.segment_id),
-        chunk_id=str(segment.chunk_id),
-        final=True,
-        payload=payload,
-        payload_bytes=len(payload.encode()),
-        created_at=at,
-    )

@@ -31,6 +31,7 @@ from tests.support.runner_fakes import (
     strip_transcript_segments,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 
 _NOW = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-raw-session"
@@ -119,7 +120,8 @@ def _seed_open_segment(ctx: LoopContext, *, chunk_id: str, lease_id: str, env_id
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         lease_id,
         pid=1,
         process_start_time="1",
@@ -177,15 +179,16 @@ def test_backfill_imports_both_owners_of_the_same_raw_session_id() -> None:
                 )
             )
         )
-        ctx.stores.liveness.record_spawn(
+        record_spawn_in_unit(
+            ctx.stores,
             lease_id,
             pid=1,
             process_start_time="1",
             session=SessionReference(harness_id, _SHARED_SESSION_ID),
             spawned_at=_NOW,
         )
-        ctx.stores.lease_record.record_closure(
-            lease_id=lease_id, chunk_id=chunk_id, node_id="nd_build", reason="transitioned", closed_at=_NOW
+        record_closure_in_unit(
+            ctx.stores, lease_id=lease_id, chunk_id=chunk_id, node_id="nd_build", reason="transitioned", closed_at=_NOW
         )
     strip_transcript_segments(ctx.stores.transcript_ledger)  # the pre-lane shape: no segment survives
 

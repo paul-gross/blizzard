@@ -40,6 +40,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_spawn_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -64,7 +65,8 @@ def _open_segment(ctx: LoopContext) -> str:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -215,7 +217,8 @@ def test_an_unresolved_child_sidechain_is_visible_and_picked_up_on_a_later_windo
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=1,
         process_start_time="1",

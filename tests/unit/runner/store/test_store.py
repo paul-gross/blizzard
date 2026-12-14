@@ -37,6 +37,7 @@ from tests.support.runner_store import (
     _session_id,  # pyright: ignore[reportPrivateUsage]
     _store,  # pyright: ignore[reportPrivateUsage]
 )
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_takeover_in_unit
 
 
@@ -56,7 +57,9 @@ def test_minted_lease_is_active_until_closed(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
     assert [lease_.lease_id for lease_ in store.list_active_leases()] == ["lease_1"]
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     assert store.list_active_leases() == []
     assert store.active_lease_for_chunk("ch_1") is None
 
@@ -66,7 +69,9 @@ def test_lease_for_open_takeover_resolves_a_closed_reference_lease(tmp_path: Pat
     names a lease, and this read resolves it regardless of the lease's own closure."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
+    )
     assert store.active_lease("lease_1") is None
 
     record_takeover_in_unit(
@@ -90,14 +95,18 @@ def test_lease_for_open_takeover_resolves_a_closed_reference_lease(tmp_path: Pat
 def test_lease_for_open_takeover_is_none_with_no_open_takeover(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
+    )
     assert store.lease_for_open_takeover("lease_1") is None
 
 
 def test_lease_for_open_takeover_is_none_once_the_takeover_ends(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
+    )
     record_takeover_in_unit(
         store,
         takeover_id="tko_1",
@@ -114,7 +123,7 @@ def test_lease_for_open_takeover_is_none_once_the_takeover_ends(tmp_path: Path):
 
 
 def _close(store: SqlAlchemyRunnerStore, lease: str, reason: str, at: datetime, chunk: str = "ch_1") -> None:
-    store.record_closure(lease_id=lease, chunk_id=chunk, node_id="nd_build", reason=reason, closed_at=at)
+    record_closure_in_unit(store, lease_id=lease, chunk_id=chunk, node_id="nd_build", reason=reason, closed_at=at)
 
 
 @pytest.mark.parametrize(
@@ -161,7 +170,8 @@ def test_latest_session_release_barrier(
 def test_spawn_facts_populate_pid_and_session(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=999,
         process_start_time="12345",
@@ -202,16 +212,20 @@ def test_attempt_count_restarts_after_a_completed_step_and_only_then(tmp_path: P
     visit does not, and leases of the new visit spend its budget from zero."""
     store = _store(tmp_path)
     _mint(store, lease="lease_1", epoch=1)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW
+    )
     _mint(store, lease="lease_2", epoch=2)
     assert store.attempt_count("ch_1", "nd_build") == 2  # a failure is not a boundary
-    store.record_closure(
-        lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason=boundary_reason, closed_at=_NOW
+    record_closure_in_unit(
+        store, lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason=boundary_reason, closed_at=_NOW
     )
     assert store.attempt_count("ch_1", "nd_build") == 0
     _mint(store, lease="lease_3", epoch=3)
     assert store.attempt_count("ch_1", "nd_build") == 1
-    store.record_closure(lease_id="lease_3", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_3", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW
+    )
     _mint(store, lease="lease_4", epoch=4)
     assert store.attempt_count("ch_1", "nd_build") == 2  # the new visit still spends its budget
 
@@ -219,7 +233,9 @@ def test_attempt_count_restarts_after_a_completed_step_and_only_then(tmp_path: P
 def test_attempt_count_excludes_a_released_closure(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store, lease="lease_1", epoch=1)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW
+    )
     assert store.attempt_count("ch_1", "nd_build") == 0
     _mint(store, lease="lease_2", epoch=2)
     assert store.attempt_count("ch_1", "nd_build") == 1
@@ -231,17 +247,21 @@ def test_attempt_count_excludes_a_never_spawned_escalation_but_counts_a_spawned_
     already-spawned escalation, which still counts."""
     store = _store(tmp_path)
     _mint(store, lease="lease_1", epoch=1)  # a real, spawned attempt
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="t1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "s1"),
         spawned_at=_NOW,
     )
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="failed", closed_at=_NOW
+    )
 
     _mint(store, lease="lease_escalation", epoch=2, retries_max=0)  # the never-spawned escalation mint
-    store.record_closure(
+    record_closure_in_unit(
+        store,
         lease_id="lease_escalation",
         chunk_id="ch_1",
         node_id="nd_build",
@@ -251,14 +271,17 @@ def test_attempt_count_excludes_a_never_spawned_escalation_but_counts_a_spawned_
     assert store.attempt_count("ch_1", "nd_build") == 1  # only the spawned attempt counts
 
     _mint(store, lease="lease_2", epoch=3)  # a later real attempt, once the owner is restored
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_2",
         pid=2,
         process_start_time="t2",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "s2"),
         spawned_at=_NOW,
     )
-    store.record_closure(lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
+    )
     assert store.attempt_count("ch_1", "nd_build") == 2  # a spawned-then-escalated attempt still counts
 
 
@@ -268,8 +291,8 @@ def test_attempt_count_still_counts_a_never_spawned_escalation_with_a_real_budge
     must still cost the node a retry."""
     store = _store(tmp_path)
     _mint(store, lease="lease_orphan", epoch=1, retries_max=2)  # never spawned, then reaped and escalated
-    store.record_closure(
-        lease_id="lease_orphan", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
+    record_closure_in_unit(
+        store, lease_id="lease_orphan", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW
     )
     assert store.attempt_count("ch_1", "nd_build") == 1  # the never-run attempt still spent its retry
 
@@ -348,7 +371,8 @@ def test_lease_generation_counts_spawn_facts(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
     assert store.lease_generation("lease_1") == 0  # minted, not yet spawned
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -356,7 +380,8 @@ def test_lease_generation_counts_spawn_facts(tmp_path: Path):
         spawned_at=_NOW,
     )
     assert store.lease_generation("lease_1") == 1
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -369,7 +394,8 @@ def test_lease_generation_counts_spawn_facts(tmp_path: Path):
 def test_latest_spawn_harness_version_reads_none_for_a_generation_that_recorded_none(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -382,7 +408,8 @@ def test_latest_spawn_harness_version_reads_none_for_a_generation_that_recorded_
 def test_latest_spawn_harness_version_reads_the_newest_generations_own_recorded_version(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -394,7 +421,8 @@ def test_latest_spawn_harness_version_reads_the_newest_generations_own_recorded_
 
     # A later generation's own recorded version — never the earlier generation's, and
     # never re-resolved.
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -617,7 +645,9 @@ def test_lease_ids_for_chunk_spans_active_and_closed(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store, lease="lease_1", epoch=1)
     _mint(store, lease="lease_2", epoch=2)
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="reaped", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="reaped", closed_at=_NOW
+    )
     assert sorted(store.lease_ids_for_chunk("ch_1")) == ["lease_1", "lease_2"]
 
 
@@ -810,7 +840,8 @@ def test_record_spawn_stamps_a_segment_keyed_by_chunk_node_epoch_generation(tmp_
     rotation to a new session_id opens generation 2 and leaves the prior one open."""
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -831,7 +862,8 @@ def test_record_spawn_stamps_a_segment_keyed_by_chunk_node_epoch_generation(tmp_
 
     # A rotation mints a genuinely different session_id — the prior segment stays open,
     # unmerged, until this lease's eventual closure finalizes it.
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -851,7 +883,8 @@ def test_transcript_segments_for_chunk_returns_every_segment_open_or_finalized(t
     this store never held a lease for reads back ``[]`` (ownership exclusion)."""
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -860,7 +893,8 @@ def test_transcript_segments_for_chunk_returns_every_segment_open_or_finalized(t
     )
     gen1 = store.open_transcript_segments()[0]
     # A same-session resume finalizes gen1 and opens gen2, so the chunk holds one of each.
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -886,7 +920,8 @@ def test_record_spawn_carries_the_cursor_forward_and_closes_the_prior_segment_on
     instead finalizes the outgoing segment and carries its cursor into the new one."""
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -906,7 +941,8 @@ def test_record_spawn_carries_the_cursor_forward_and_closes_the_prior_segment_on
         created_at=_NOW,
     )
 
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -945,7 +981,8 @@ def test_record_spawn_carries_the_cursor_forward_on_a_cross_lease_resume(tmp_pat
     lease_2 mints, so carry-forward must find it ALREADY finalized."""
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -965,13 +1002,14 @@ def test_record_spawn_carries_the_cursor_forward_on_a_cross_lease_resume(tmp_pat
         created_at=_NOW,
     )
     closed_at = _NOW + timedelta(seconds=30)
-    store.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=closed_at
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=closed_at
     )
 
     # A different node-step, a different lease — but the SAME session, resumed via the pool.
     _mint(store, chunk="ch_1", node="nd_review", node_name="review", epoch=2, lease="lease_2")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -1020,7 +1058,8 @@ def test_record_spawn_breaks_a_stamped_at_tie_by_segment_id(
     _pin_next_segment_id_suffixes(monkeypatch, suffixes)
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1039,11 +1078,14 @@ def test_record_spawn_breaks_a_stamped_at_tie_by_segment_id(
         payloads=["{}"],
         created_at=_NOW,
     )
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
 
     _mint(store, chunk="ch_1", node="nd_build", epoch=2, lease="lease_2")
     # SAME instant as lease_1's own spawn (not advanced) — manufactures the tie.
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -1062,11 +1104,14 @@ def test_record_spawn_breaks_a_stamped_at_tie_by_segment_id(
         payloads=["{}"],
         created_at=_NOW,
     )
-    store.record_closure(lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     assert seg1.stamped_at == seg2.stamped_at  # the tie the fix must break
 
     _mint(store, chunk="ch_1", node="nd_build", epoch=3, lease="lease_3")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_3",
         pid=3,
         process_start_time="3",
@@ -1085,14 +1130,16 @@ def test_record_spawn_stamps_one_segment_per_lease_at_its_own_epoch(tmp_path: Pa
     store = _store(tmp_path)
     _mint(store, chunk="ch_1", node="nd_build", epoch=1, lease="lease_1")
     _mint(store, chunk="ch_1", node="nd_build", epoch=2, lease="lease_2")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -1112,7 +1159,8 @@ def test_transcript_segment_delta_stop_shipping_and_record_truncated(tmp_path: P
     the production finalize path, ``record_closure``, regardless of either reason."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1176,7 +1224,9 @@ def test_transcript_segment_delta_stop_shipping_and_record_truncated(tmp_path: P
     assert stopped.truncated_reason == "record_unshippable"  # untouched by the stop-shipping latch
     assert len(store.open_transcript_segments()) == 1  # stopping shipping does not finalize
 
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     assert store.open_transcript_segments() == []
     finalized = store.transcript_segment(segment_id)
     assert finalized is not None
@@ -1188,7 +1238,8 @@ def test_marking_truncated_survives_a_row_whose_severity_column_was_never_backfi
     backfill, so a row carrying a reason and a NULL severity is reachable and must not raise."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1216,7 +1267,8 @@ def test_transcript_outbound_buffer_is_fifo_ackable_and_its_own_sequence(tmp_pat
     — a fact-lane enqueue does not perturb the transcript lane's own numbering."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1280,7 +1332,8 @@ def test_ack_transcript_outbound_never_reissues_a_pruned_rows_seq(tmp_path: Path
     seq would read as a replay of one already applied."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1322,14 +1375,17 @@ def test_ack_transcript_outbound_keeps_a_final_marker_row_acked_not_deleted(tmp_
     receipt a finalized segment's marker landed exactly once."""
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     marker = store.pending_transcript_outbound()
     assert len(marker) == 1
     assert marker[0].final is True
@@ -1356,14 +1412,16 @@ def test_record_closure_finalizes_every_open_segment_and_marks_it_atomically(tmp
     session_ids (a rotation, not a resume) so both genuinely stay open until closure."""
     store = _store(tmp_path)
     _mint(store, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -1373,7 +1431,9 @@ def test_record_closure_finalizes_every_open_segment_and_marks_it_atomically(tmp
     segment_ids = {s.segment_id for s in store.open_transcript_segments()}
     assert len(segment_ids) == 2  # two generations (two different sessions), both still open
 
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
 
     assert store.open_transcript_segments() == []
     for segment_id in segment_ids:
@@ -1392,7 +1452,9 @@ def test_record_closure_is_a_no_op_for_a_lease_with_no_segments(tmp_path: Path):
     """A closure for a lease that never spawned enqueues no transcript marker."""
     store = _store(tmp_path)
     _mint(store, lease="lease_1")
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     assert store.pending_transcript_outbound() == []
 
 
@@ -1402,7 +1464,8 @@ def test_record_closure_ships_a_final_marker_even_when_no_pump_ever_ran(tmp_path
     on the ledger row, the one place ``_final_record`` reads it from."""
     store = _store(tmp_path)
     _mint(store, lease="lease_1")
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1411,7 +1474,9 @@ def test_record_closure_ships_a_final_marker_even_when_no_pump_ever_ran(tmp_path
     )
     segment_id = store.open_transcript_segments()[0].segment_id
 
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
 
     marker = store.pending_transcript_outbound()
     assert len(marker) == 1
@@ -1439,14 +1504,17 @@ def test_ack_of_an_acked_outbound_fact_keeps_its_first_acked_at(tmp_path: Path):
 def test_ack_of_an_acked_final_marker_keeps_its_first_acked_at(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     [marker] = store.pending_transcript_outbound()
     store.ack_transcript_outbound(marker.seq, acked_at=_NOW)
 
@@ -1465,7 +1533,8 @@ def test_ack_of_an_acked_final_marker_keeps_its_first_acked_at(tmp_path: Path):
 def test_a_finalized_segment_takes_no_content_and_no_stop(tmp_path: Path):
     store = _store(tmp_path)
     _mint(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1473,7 +1542,9 @@ def test_a_finalized_segment_takes_no_content_and_no_stop(tmp_path: Path):
         spawned_at=_NOW,
     )
     [segment] = store.open_transcript_segments()
-    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
+    record_closure_in_unit(
+        store, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
 
     seqs = store.record_transcript_deltas(
         segment_id=segment.segment_id,

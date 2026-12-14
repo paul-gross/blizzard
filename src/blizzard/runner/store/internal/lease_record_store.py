@@ -1,8 +1,7 @@
 """SQLAlchemy adapter for the lease-record repository seam (package-private).
 
-Mint, closure, and lookups by lease or chunk identity. :meth:`LeaseRecordStore.record_closure`
-also finalizes the lease's open transcript segments in the SAME transaction — a
-cross-concept write keeps inside this one ``store/internal/`` package."""
+Mint, closure, and lookups by lease or chunk identity. A closure's transcript segments are the domain's to finalize
+in the closure's unit; this adapter writes none."""
 
 from __future__ import annotations
 
@@ -30,13 +29,13 @@ from blizzard.runner.leases.record import ClosureFact, IWriteLeaseRecordReposito
 from blizzard.runner.store.internal.base import (
     Unclosed,
     encode_work_refs,
-    enqueue_transcript_final,
     insert_fact_row,
     insert_outbox_row,
     lease_select,
     replace_lease_token,
     row_to_lease,
 )
+from blizzard.runner.store.internal.transactions import lease_write_in
 from blizzard.runner.store.schema import (
     binding_releases,
     lease_closures,
@@ -45,9 +44,9 @@ from blizzard.runner.store.schema import (
     outbound_buffer,
     shell_attempt_events,
     takeovers,
-    transcript_segments,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -466,11 +465,12 @@ class LeaseRecordStore:
         closed_at: datetime,
         facts: Sequence[ClosureFact] = (),
         escalation_cause: str | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> list[int]:
         # The closure and every fact it carries land in ONE transaction, so a `kill -9` can
         # neither surface a fact for a closure that never happened nor drop one.
         seqs: list[int] = []
-        with self._store.begin() as conn:
+        with lease_write_in(self._store, transaction, lease_id, "record_closure") as conn:
             conn.execute(
                 self._store.insert(lease_closures).values(
                     lease_id=lease_id,
@@ -494,26 +494,11 @@ class LeaseRecordStore:
                         created_at=closed_at,
                     )
                 )
-            # Segments are final by step close — finalized atomically here, on
-            # the transcript lane's OWN buffer, never `outbound_buffer` above.
-            open_segments = conn.execute(
-                self._store.select(transcript_segments)
-                .where(transcript_segments.c.lease_id == lease_id)
-                .where(transcript_segments.c.finalized_at.is_(None))
-            ).all()
-            for segment in open_segments:
-                conn.execute(
-                    self._store.update(transcript_segments)
-                    .where(transcript_segments.c.segment_id == segment.segment_id)
-                    .values(finalized_at=closed_at)
-                )
-                enqueue_transcript_final(self._store, conn, segment, at=closed_at)
         _log.info(
             "lease closed",
             lease_id=lease_id,
             chunk_id=chunk_id,
             reason=reason,
-            transcript_segments_finalized=len(open_segments),
         )
         return seqs
 

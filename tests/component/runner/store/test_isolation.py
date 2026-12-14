@@ -29,6 +29,7 @@ import sqlalchemy as sa
 import blizzard.runner as runner_pkg
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.config_keys import ConfigView
+from blizzard.foundation.fact_kinds import ANSWER_DELIVERED
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.engine import create_engine_from_url
@@ -64,7 +65,7 @@ from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import IWriteExecutionObservationRepository
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
-from blizzard.runner.leases.model import NewLease, NewMint
+from blizzard.runner.leases.model import NewLease, NewMint, ParkResume
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository, IWriteRequeueRepository
 from blizzard.runner.leases.overload import IWriteOverloadRepository
 from blizzard.runner.leases.record import ClosureFact, IWriteLeaseRecordRepository
@@ -248,6 +249,18 @@ def _admit_shell(w: RunnerWorld) -> None:
         NewMint(lease, None, "hash-shell", "lease.minted", "{}", shell=True, shell_route_id="route_shell")
     )
     w.stores.outbound.ack_shell_mint(seq, lease.lease_id, disposition="admitted", acked_at=_at(1))
+
+
+def _answer_resume(w: RunnerWorld) -> int:
+    with w.stores.transactions.begin() as unit:
+        transaction = unit.lock_set(leases=[w.lease_3])
+        return w.stores.asks.record_answer_resume(
+            ParkResume("qn_parked1", ANSWER_DELIVERED, "{}"),
+            lease_id=w.lease_3,
+            chunk_id=w.chunk_2,
+            resumed_at=_at(23),
+            transaction=transaction,
+        )
 
 
 def _segment(w: RunnerWorld) -> str:
@@ -447,6 +460,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteAskRepository, "record_park_resume"): lambda w: w.stores.asks.record_park_resume(
         lease_id=w.lease_3, question_id="qn_parked1", resumed_at=_at(23)
     ),
+    (IWriteAskRepository, "record_answer_resume"): lambda w: _answer_resume(w),
     (IWriteElicitationRepository, "record_elicitation_launch"): lambda w: (
         w.stores.elicitations.record_elicitation_launch(w.lease_2, 2, output_path="/tmp/elicit-w", at=_at(24))
     ),

@@ -16,6 +16,7 @@ from blizzard.runner.leases.model import NewLease
 from tests.support.pin_store import NOW
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, migrated_store_at, runner_store_errors
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_spawn_in_unit
 
 
 @contextmanager
@@ -46,10 +47,14 @@ def open_segment(store: SqlAlchemyRunnerStore, lease_id: str = "lease_1", chunk_
             )
         )
     )
-    store.record_spawn(
-        lease_id, pid=1, process_start_time="1", session=SessionReference(CLAUDE_CODE_HARNESS_ID, "s"), spawned_at=NOW
+    return record_spawn_in_unit(
+        store,
+        lease_id,
+        pid=1,
+        process_start_time="1",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "s"),
+        spawned_at=NOW,
     )
-    return store.open_transcript_segments_for_lease(lease_id)[0].segment_id
 
 
 def record_window(

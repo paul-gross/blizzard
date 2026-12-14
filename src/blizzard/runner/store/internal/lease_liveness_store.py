@@ -1,17 +1,15 @@
 """SQLAlchemy adapter for the lease-liveness repository seam (package-private).
 
-Heartbeat and spawn facts. :meth:`LeaseLivenessStore.record_spawn`
-also opens/carries-forward the lease's transcript segment, and resumes an answered park, in the
-SAME transaction — cross-concept writes kept inside this one ``store/internal/`` package."""
+Heartbeat and spawn facts. A spawn's transcript segment and park resume are the domain's to compose with the spawn
+write in one unit; this adapter writes neither."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Connection, FromClause, and_, func, join, or_
+from sqlalchemy import ColumnElement, Connection, FromClause, and_, func, or_
 
-from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
@@ -23,19 +21,15 @@ from blizzard.runner.leases.liveness import (
     LeaseLivenessFacts,
     SpawnSettings,
 )
-from blizzard.runner.leases.model import ParkResume
-from blizzard.runner.store.internal.base import NO_NORMALIZER_VERSION, enqueue_transcript_final, insert_outbox_row
+from blizzard.runner.store.internal.transactions import lease_write_in
 from blizzard.runner.store.schema import (
     execution_observations,
     heartbeats,
-    lease_context,
     lease_spawns,
     leases,
-    outbound_buffer,
-    park_resumes,
-    transcript_segments,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -76,78 +70,6 @@ def _open_provisional_spawn_id(
             raise ValueError(f"lease {lease_id} has no open provisional spawn generation to identify")
         return None
     return int(row.id)
-
-
-def _open_transcript_segment(
-    store: RunnerStoreConnections,
-    conn: Connection,
-    *,
-    lease_id: str,
-    session: SessionReference,
-    generation: int,
-    at: datetime,
-    spawn_cwd: str | None,
-) -> None:
-    """Open this generation's transcript segment, carrying a resumed session's cursor
-    forward and finalizing its predecessor — shared by :meth:`~LeaseLivenessStore.record_spawn`
-    and :meth:`~LeaseLivenessStore.record_identified_spawn`. Every start path is a segment
-    boundary, stamped here so a future write can't miss it."""
-    context_row = conn.execute(
-        store.select(
-            join(leases, lease_context, leases.c.lease_id == lease_context.c.lease_id),
-            leases.c.chunk_id,
-            leases.c.epoch,
-            lease_context.c.node_id,
-            lease_context.c.resolved_model,
-            lease_context.c.resolved_effort,
-        ).where(leases.c.lease_id == lease_id)
-    ).one()
-    # Carries a resumed session's cursor forward — the cross-lease case finds its
-    # predecessor already finalized, so this reads regardless of finalization.
-    prior_segment = conn.execute(
-        store.select(transcript_segments)
-        .where(transcript_segments.c.chunk_id == context_row.chunk_id)
-        .where(transcript_segments.c.session_id == session.session_id)
-        .where(transcript_segments.c.harness_id == session.harness_id)
-        # `segment_id` tie-breaks `stamped_at` (`bzh:sql-portable`) — a same-instant
-        # pair would otherwise pick nondeterministically across backends.
-        .order_by(transcript_segments.c.stamped_at.desc(), transcript_segments.c.segment_id.desc())
-        .limit(1)
-    ).one_or_none()
-    carried_cursor: str | None = None
-    if prior_segment is not None:
-        carried_cursor = str(prior_segment.cursor) if prior_segment.cursor is not None else None
-        if prior_segment.finalized_at is None:
-            conn.execute(
-                store.update(transcript_segments)
-                .where(transcript_segments.c.segment_id == prior_segment.segment_id)
-                .values(finalized_at=at)
-            )
-            enqueue_transcript_final(store, conn, prior_segment, at=at)
-    conn.execute(
-        store.insert(transcript_segments).values(
-            segment_id=Id.mint_at(IdPrefix.SEGMENT, at).value,
-            chunk_id=str(context_row.chunk_id),
-            node_id=str(context_row.node_id),
-            epoch=int(context_row.epoch),
-            generation=generation,
-            lease_id=lease_id,
-            session_id=session.session_id,
-            harness_id=session.harness_id,
-            cursor=carried_cursor,
-            shipped_bytes=0,
-            shipped_turns=0,
-            normalizer_version=NO_NORMALIZER_VERSION,
-            harness_version=None,
-            model=context_row.resolved_model,
-            effort=context_row.resolved_effort,
-            spawn_cwd=spawn_cwd,
-            truncated_reason=None,
-            shipping_stopped_reason=None,
-            finalized_at=None,
-            stamped_at=at,
-        )
-    )
 
 
 _LATER_EVIDENCE = execution_observations.alias("later_evidence")
@@ -411,14 +333,12 @@ class LeaseLivenessStore:
         session: SessionReference,
         harness_version: str | None = None,
         pgid: int | None = None,
-        spawn_cwd: str | None = None,
-        park_resume: ParkResume | None = None,
         host_settings_revision: int | None = None,
         runner_settings_revision: int | None = None,
         transcripts_root: str | None = None,
-    ) -> int | None:
-        seq: int | None = None
-        with self._store.begin() as conn:
+        transaction: RunnerTransaction | None = None,
+    ) -> int:
+        with lease_write_in(self._store, transaction, lease_id, "record_spawn") as conn:
             conn.execute(
                 self._store.update(leases)
                 .where(leases.c.lease_id == lease_id)
@@ -451,38 +371,6 @@ class LeaseLivenessStore:
                 )
             )
             generation = _lease_generation(self._store, conn, lease_id)
-            _open_transcript_segment(
-                self._store,
-                conn,
-                lease_id=lease_id,
-                session=session,
-                generation=generation,
-                at=spawned_at,
-                spawn_cwd=spawn_cwd,
-            )
-            if park_resume is not None:
-                # The answered park closes with the pid that consumes the answer: a crash
-                # before this commit leaves the park open for a single re-wake, never resumed
-                # with no worker; after it, the park reads resumed and the pid owned.
-                conn.execute(
-                    self._store.insert(park_resumes).values(
-                        lease_id=lease_id, question_id=park_resume.question_id, resumed_at=spawned_at
-                    )
-                )
-                # The receipt joins the same transaction: the answer is delivered exactly when its resume is durable.
-                chunk_id = conn.execute(
-                    self._store.select(leases, leases.c.chunk_id).where(leases.c.lease_id == lease_id)
-                ).scalar_one()
-                seq = insert_outbox_row(
-                    self._store,
-                    conn,
-                    outbound_buffer,
-                    kind=park_resume.fact_kind,
-                    chunk_id=chunk_id,
-                    lease_id=lease_id,
-                    payload=park_resume.fact_payload,
-                    created_at=spawned_at,
-                )
         _log.info(
             "worker spawned",
             lease_id=lease_id,
@@ -490,7 +378,7 @@ class LeaseLivenessStore:
             session_id=session.session_id,
             harness_id=session.harness_id,
         )
-        return seq
+        return generation
 
     def record_provisional_spawn(
         self,
@@ -533,9 +421,9 @@ class LeaseLivenessStore:
         session: SessionReference,
         identified_at: datetime,
         harness_version: str | None = None,
-        spawn_cwd: str | None = None,
-    ) -> None:
-        with self._store.begin() as conn:
+        transaction: RunnerTransaction | None = None,
+    ) -> int:
+        with lease_write_in(self._store, transaction, lease_id, "record_identified_spawn") as conn:
             provisional_id = _open_provisional_spawn_id(self._store, conn, lease_id)
             conn.execute(
                 self._store.update(lease_spawns)
@@ -548,21 +436,13 @@ class LeaseLivenessStore:
                 .values(session_id=session.session_id, harness_id=session.harness_id)
             )
             generation = _lease_generation(self._store, conn, lease_id)
-            _open_transcript_segment(
-                self._store,
-                conn,
-                lease_id=lease_id,
-                session=session,
-                generation=generation,
-                at=identified_at,
-                spawn_cwd=spawn_cwd,
-            )
         _log.info(
             "worker identified",
             lease_id=lease_id,
             session_id=session.session_id,
             harness_id=session.harness_id,
         )
+        return generation
 
     def record_identity_failed(self, lease_id: str, *, at: datetime) -> None:
         with self._store.begin() as conn:

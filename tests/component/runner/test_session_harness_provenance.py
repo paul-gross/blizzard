@@ -14,6 +14,7 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import make_store, record_usage
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_identified_spawn_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 9, 11, 12, 0, tzinfo=UTC)
@@ -41,7 +42,8 @@ def test_equal_raw_session_ids_are_isolated_across_runner_session_repositories(t
                 )
             )
         )
-        store.record_spawn(
+        record_spawn_in_unit(
+            store,
             lease_id,
             pid=ordinal,
             process_start_time=str(ordinal),
@@ -142,7 +144,8 @@ def test_transcript_segment_freezes_the_leases_own_resolved_model_and_effort(tmp
         )
     )
 
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_a",
         pid=1,
         process_start_time="1",
@@ -174,7 +177,8 @@ def test_transcript_segment_leaves_model_and_effort_unset_when_unresolved(tmp_pa
         )
     )
 
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_a",
         pid=1,
         process_start_time="1",
@@ -208,7 +212,8 @@ def test_identified_spawn_freezes_the_spawn_cwd_onto_its_segment(tmp_path: Path)
         "lease_a", pid=1, process_start_time="1", pgid=None, spawned_at=_NOW, harness_id=CLAUDE_CODE_HARNESS_ID
     )
 
-    store.record_identified_spawn(
+    record_identified_spawn_in_unit(
+        store,
         "lease_a",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         identified_at=_NOW,
@@ -245,12 +250,14 @@ def test_spawn_settings_are_generation_scoped_and_survive_identification(tmp_pat
         runner_settings_revision=4,
         transcripts_root="/old",
     )
-    store.record_identified_spawn(
+    record_identified_spawn_in_unit(
+        store,
         "lease_a",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         identified_at=_NOW,
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_a",
         pid=2,
         process_start_time="2",

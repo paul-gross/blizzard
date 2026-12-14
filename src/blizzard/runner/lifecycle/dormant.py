@@ -849,24 +849,51 @@ class DormantSession:
         stamped = at if at is not None else self.ctx.clock.now()
         assert lease.session is not None
         try:
-            receipt_seq = self.ctx.stores.liveness.record_spawn(
-                lease.lease_id,
-                pid=resumed.pid,
-                # The launcher's own recorded start time — never re-probed a second
-                # time here, which would race a pid-reuse window opening after it.
-                process_start_time=resumed.process_start_time,
-                # The launcher's own recorded group — carried through, never inferred
-                # as `pgid=pid` at this call site.
-                pgid=resumed.pgid,
-                session=lease.session,  # unchanged — same concrete session under the same lease
-                spawned_at=stamped,
-                harness_version=version,
-                spawn_cwd=spawn_cwd,
-                park_resume=park_resume,
-                host_settings_revision=self.ctx.config.host_settings_revision,
-                runner_settings_revision=self.ctx.config.runner_settings_revision,
-                transcripts_root=settings.transcript_root or None,
-            )
+            receipt_seq: int | None = None
+            # The woken pid, its generation's transcript segment and any answered park's resume and receipt
+            # commit as one: a crash before it leaves the park open for a single re-wake, never resumed with
+            # no worker; after it, the park reads resumed and the pid owned.
+            with self.ctx.stores.transactions.begin() as unit:
+                transaction = unit.lock_set(leases=[lease.lease_id])
+                spawned = self.ctx.stores.liveness.record_spawn(
+                    lease.lease_id,
+                    pid=resumed.pid,
+                    # The launcher's own recorded start time — never re-probed a second
+                    # time here, which would race a pid-reuse window opening after it.
+                    process_start_time=resumed.process_start_time,
+                    # The launcher's own recorded group — carried through, never inferred
+                    # as `pgid=pid` at this call site.
+                    pgid=resumed.pgid,
+                    session=lease.session,  # unchanged — same concrete session under the same lease
+                    spawned_at=stamped,
+                    harness_version=version,
+                    host_settings_revision=self.ctx.config.host_settings_revision,
+                    runner_settings_revision=self.ctx.config.runner_settings_revision,
+                    transcripts_root=settings.transcript_root or None,
+                    transaction=transaction,
+                )
+                self.ctx.stores.transcript_ledger.open_transcript_segment(
+                    chunk_id=lease.chunk_id,
+                    node_id=lease.node_id,
+                    epoch=lease.epoch,
+                    generation=spawned,
+                    lease_id=lease.lease_id,
+                    stamped_at=stamped,
+                    session=lease.session,
+                    spawn_cwd=spawn_cwd,
+                    continues_session=True,
+                    model=lease.resolved_model,
+                    effort=lease.resolved_effort,
+                    transaction=transaction,
+                )
+                if park_resume is not None:
+                    receipt_seq = self.ctx.stores.asks.record_answer_resume(
+                        park_resume,
+                        lease_id=lease.lease_id,
+                        chunk_id=lease.chunk_id,
+                        resumed_at=stamped,
+                        transaction=transaction,
+                    )
         except BaseException:
             # A plain raise here never disarms the trampoline on its own — kill it
             # explicitly instead (`Spawner.spawn`'s own guard, mirrored here).
