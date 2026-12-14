@@ -59,7 +59,7 @@ from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store.internal.invariants import FlowLineStanding
 
 _AT = datetime(2026, 10, 27, 12, 0, 0, tzinfo=UTC)
-_POLICY = PollPolicy.of(None, NodeDefaultsConfig().node_defaults())
+_POLICY = PollPolicy.of(None, NodeDefaultsConfig().node_defaults(action_pass_seconds=300))
 _DELIVER = "nd_deliver"
 _MAIN = Flow("flw_main", "repo_a", "main", _AT)
 _OTHER = Flow("flw_other", "repo_b", "master", _AT)

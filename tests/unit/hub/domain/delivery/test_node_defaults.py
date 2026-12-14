@@ -10,6 +10,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.hub.config import NodeDefaultsConfig
+from blizzard.hub.config_defaults import DEFAULT_ACTION_PASS_SECONDS
 from blizzard.hub.delivery.flow_turn import stuck_escalation
 from blizzard.hub.domain.chunk.model import HubNodePollFact
 from blizzard.hub.domain.delivery.flows import PollPolicy, is_stuck
@@ -22,11 +23,11 @@ _CUT_OFF = FlowOutcome.CUT_OFF.value
 
 
 def _setting(**values: int) -> HubNodeDefaults:
-    return NodeDefaultsConfig.of(ConfigView.unchecked(values)).node_defaults()
+    return NodeDefaultsConfig.of(ConfigView.unchecked(values)).node_defaults(action_pass_seconds=300)
 
 
 def _built_in() -> HubNodeDefaults:
-    return NodeDefaultsConfig.of(ConfigView.blank()).node_defaults()
+    return NodeDefaultsConfig.of(ConfigView.blank()).node_defaults(action_pass_seconds=DEFAULT_ACTION_PASS_SECONDS)
 
 
 def _deliver() -> Node:

@@ -343,7 +343,9 @@ def test_every_packaged_land_node_waits_three_hours(graph_name: str) -> None:
     deliver = Reification.of(PACKAGED.named(graph_name).doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None
     assert deliver.poll_timeout_seconds == 10800
-    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).timeout == timedelta(
+        hours=3
+    )
 
 
 def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
@@ -363,7 +365,9 @@ def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
     deliver = Reification.of(doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None and deliver.poll_timeout_seconds is None
 
-    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).timeout == timedelta(
+        hours=3
+    )
 
 
 def test_reconciliation_compares_against_a_readable_newest_mint() -> None:
