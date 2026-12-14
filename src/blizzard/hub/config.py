@@ -45,6 +45,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
+    DEFAULT_NODE_CI_RERUNS,
     DEFAULT_NODE_PARK_FLOOR_SECONDS,
     DEFAULT_NODE_POLL_INTERVAL_SECONDS,
     DEFAULT_NODE_POLL_TIMEOUT_SECONDS,
@@ -485,6 +486,7 @@ class NodeDefaultsConfig:
     poll_timeout_seconds: int = DEFAULT_NODE_POLL_TIMEOUT_SECONDS
     stuck_after: int = DEFAULT_NODE_STUCK_TURNS
     park_poll_floor_seconds: int = DEFAULT_NODE_PARK_FLOOR_SECONDS
+    ci_reruns: int = DEFAULT_NODE_CI_RERUNS
 
     @classmethod
     def of(cls, raw: ConfigView) -> NodeDefaultsConfig:
@@ -494,6 +496,7 @@ class NodeDefaultsConfig:
             poll_timeout_seconds=cls._seconds(raw, "poll_timeout_seconds", DEFAULT_NODE_POLL_TIMEOUT_SECONDS),
             stuck_after=cls._positive(raw, "stuck_after", DEFAULT_NODE_STUCK_TURNS),
             park_poll_floor_seconds=cls._seconds(raw, "park_poll_floor_seconds", DEFAULT_NODE_PARK_FLOOR_SECONDS),
+            ci_reruns=cls._count(raw, "ci_reruns", DEFAULT_NODE_CI_RERUNS),
         )
 
     def node_defaults(self) -> HubNodeDefaults:
@@ -504,6 +507,7 @@ class NodeDefaultsConfig:
             poll_timeout=timedelta(seconds=self.poll_timeout_seconds),
             stuck_after=self.stuck_after,
             park_poll_floor=timedelta(seconds=self.park_poll_floor_seconds),
+            ci_reruns=self.ci_reruns,
         )
 
     @staticmethod
@@ -511,6 +515,13 @@ class NodeDefaultsConfig:
         value = raw.get(key, default)
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ConfigError(f"node_defaults.{key} must be a positive integer, got {value!r}")
+        return value
+
+    @staticmethod
+    def _count(raw: ConfigView, key: str, default: int) -> int:
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ConfigError(f"node_defaults.{key} must be a non-negative integer, got {value!r}")
         return value
 
     @staticmethod
@@ -827,18 +838,21 @@ class HubConfig:
         node = self.node_defaults
         return [
             "\n# What a hub node falls back to where its graph authored no value of its own; a\n"
-            "# node's own bounce_cap, poll_interval_seconds or poll_timeout_seconds still wins.\n"
+            "# node's own bounce_cap, poll_interval_seconds, poll_timeout_seconds or ci_reruns\n"
+            "# still wins.\n"
             "# bounce_cap: kick-backs before the chunk escalates. poll_interval_seconds and\n"
             "# poll_timeout_seconds: how often a pending hub command node is polled, and for how\n"
             "# long before its final pass. stuck_after: cut-off turns in a row that escalate a\n"
             "# visit. park_poll_floor_seconds: the least interval a visit parked awaiting merge\n"
-            "# is polled at.\n",
+            "# is polled at. ci_reruns: how many times landing reruns a failed check inherited\n"
+            "# from the base on one head; 0 turns reruns off.\n",
             "[node_defaults]\n",
             f"bounce_cap = {node.bounce_cap}\n",
             f"poll_interval_seconds = {node.poll_interval_seconds}\n",
             f"poll_timeout_seconds = {node.poll_timeout_seconds}\n",
             f"stuck_after = {node.stuck_after}\n",
             f"park_poll_floor_seconds = {node.park_poll_floor_seconds}\n",
+            f"ci_reruns = {node.ci_reruns}\n",
         ]
 
     def to_toml(self) -> str:

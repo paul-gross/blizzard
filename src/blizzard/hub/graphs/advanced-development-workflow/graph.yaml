@@ -322,7 +322,7 @@ nodes:
           to: resolve
           prompt_addendum: ./prompts/resolve.from-deliver.md
         inherited-failure:
-          description: Every remaining check failure is inherited from the base branch and survived a one-time re-run; not this chunk's defect, so it routes straight to build to repair the base as its own commit, bypassing resolve entirely.
+          description: Every remaining check failure is inherited from the base branch and survived every re-run its node allows; not this chunk's defect, so it routes straight to build to repair the base as its own commit, bypassing resolve entirely.
           to: build
           prompt_addendum: ./prompts/build.from-deliver.md
 

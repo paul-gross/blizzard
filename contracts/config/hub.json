@@ -427,6 +427,16 @@
       "type": "integer"
     },
     {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "node_defaults.ci_reruns",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": 120,
       "deprecated": false,
       "env": null,

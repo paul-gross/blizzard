@@ -355,7 +355,14 @@ _KNOBS: dict[str, set[str]] = {
         "retry_delays_seconds",
     },
     "WorkSourceFields": {"held_for_seconds", "timeout_seconds"},
-    "NodeDoc": {"bounce_cap", "poll_interval_seconds", "poll_timeout_seconds", "retries_max", "checks_timeout"},
+    "NodeDoc": {
+        "bounce_cap",
+        "poll_interval_seconds",
+        "poll_timeout_seconds",
+        "ci_reruns",
+        "retries_max",
+        "checks_timeout",
+    },
 }
 _ACCOUNT_PAGES = {
     "HUB_REGISTRY": "hub-settings.md",

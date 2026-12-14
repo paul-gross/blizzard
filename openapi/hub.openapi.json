@@ -15445,6 +15445,17 @@
             "title": "Choices",
             "type": "array"
           },
+          "ci_reruns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci Reruns"
+          },
           "executor": {
             "$ref": "#/components/schemas/Executor",
             "x-blizzard-open": true
@@ -15564,7 +15575,8 @@
           "judgement_prompt",
           "choices",
           "action",
-          "action_args"
+          "action_args",
+          "ci_reruns"
         ],
         "title": "GraphNodeView",
         "type": "object"

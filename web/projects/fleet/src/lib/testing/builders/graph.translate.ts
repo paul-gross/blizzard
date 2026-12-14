@@ -12,6 +12,7 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     judged_by: 'worker',
     action: null,
     action_args: {},
+    ci_reruns: null,
     checks: [],
     checks_cwd: null,
     checks_timeout: null,

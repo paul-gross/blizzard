@@ -444,3 +444,29 @@ def test_a_prompt_addendum_on_a_same_graph_edge_is_accepted() -> None:
     doc = _min_build_deliver()
     _build_pass(doc)["prompt_addendum"] = "mind the gap"
     assert Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result.errors == []
+
+
+# --- A hub node's inherited-failure rerun count ------------------------------
+
+
+@pytest.mark.parametrize("value", [0, 1, 2_147_483_647])
+def test_ci_reruns_in_range_on_a_hub_node_mints(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["ci_reruns"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("value", [-1, 2_147_483_648])
+def test_ci_reruns_out_of_range_is_refused_naming_the_node(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["ci_reruns"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["hub node `deliver`: `ci_reruns` must be from 0 to 2147483647"]
+
+
+def test_ci_reruns_on_a_runner_node_is_refused_naming_the_node() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["ci_reruns"] = 2
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["node `build`: `ci_reruns` is only legal on a hub node (`executor: hub`)"]

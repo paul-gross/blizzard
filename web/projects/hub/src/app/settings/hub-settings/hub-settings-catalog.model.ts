@@ -143,6 +143,14 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
           'step checks otherwise. A longer interval spends less of the forge request budget on parked changes.',
         kind: seconds(1),
       },
+      {
+        key: 'node_defaults.ci_reruns',
+        title: 'Inherited check reruns',
+        prose:
+          'How many times landing reruns a check that fails on the change only because it already fails on the ' +
+          'base branch, before treating it as failed. Zero turns reruns off.',
+        kind: count(0, 'reruns'),
+      },
     ],
   },
   {
