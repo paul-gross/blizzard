@@ -6,14 +6,26 @@ named by its URL."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.environments.repository import EnvBinding
+from blizzard.runner.hosting.ports import IReadRunnerNames
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
-from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
+from blizzard.runner.transactions import IRunnerOfflineUnits
+from blizzard.runner.transfer.rows import (
+    HostIngest,
+    IReadCarriedHostRows,
+    IRunnerRowRemoval,
+    IRunnerTransfer,
+    IWriteCarriedHosting,
+    IWriteCarriedHubTokenRepository,
+    IWriteHostIngestRepository,
+    RunnerArrival,
+)
 
 __all__ = [
     "HeldBinding",
@@ -21,6 +33,9 @@ __all__ = [
     "IRunnerBoundReadsFactory",
     "IRunnerBoundStores",
     "IRunnerBoundStoresFactory",
+    "IRunnerCopyFiles",
+    "IRunnerStoreFile",
+    "IRunnerStoreFiles",
     "RunnerStoreView",
 ]
 
@@ -80,8 +95,7 @@ class IRunnerBoundStores(IRunnerBoundReads, Protocol):
         arrival: RunnerArrival | None = None,
     ) -> None:
         """Copy the runner's rows from the store at ``source_url`` into the one at ``destination_url``, in one
-        destination transaction, with what ``arrival`` records of it there; the source is only read
-        (:meth:`IRunnerTransfer.copy_runner`)."""
+        destination transaction, with what ``arrival`` records of it there; the source is only read."""
         ...
 
     def remove_runner_rows(self, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
@@ -104,4 +118,32 @@ class IRunnerBoundStoresFactory(Protocol):
 
     def for_runner(self, runner_id: str) -> IRunnerBoundStores:
         """The stores bound to ``runner_id``."""
+        ...
+
+
+class IRunnerStoreFile(Protocol):
+    units: IRunnerOfflineUnits
+    removal: IRunnerRowRemoval
+    host_ingest: IWriteHostIngestRepository
+    carried: IReadCarriedHostRows
+    hosted: IWriteCarriedHosting
+    hub_tokens: IWriteCarriedHubTokenRepository
+    names: IReadRunnerNames
+
+
+class IRunnerCopyFiles(Protocol):
+    source: IRunnerStoreFile
+    destination: IRunnerStoreFile
+    transfer: IRunnerTransfer  # bound to this exact pair of engines
+
+
+class IRunnerStoreFiles(IRunnerBoundReads, Protocol):
+    def open(self, url: str, runner_id: str) -> AbstractContextManager[IRunnerStoreFile]:
+        """Open one bound store for removal; dispose its engine on exit."""
+        ...
+
+    def open_copy(
+        self, source_url: str, destination_url: str, runner_id: str
+    ) -> AbstractContextManager[IRunnerCopyFiles]:
+        """Open each engine once, bind its repositories and units, and dispose both on exit."""
         ...

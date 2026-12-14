@@ -18,19 +18,20 @@ from blizzard.foundation.store.utc import UtcDateTime
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.row_transfer import (
     WORKSPACE_COLUMN,
-    TransferHandle,
-    handle_of,
     in_reference_order,
     remapped,
     source_rows,
     surrogate_key,
 )
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import host_ingests
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transfer.rows import (
+    CarriedHostRows,
     HostIngest,
-    IRunnerTransferHandle,
     IWriteHostIngestRepository,
+    RowCopy,
     WorkspacePromptConflict,
 )
 
@@ -69,29 +70,35 @@ class HostIngestStore:
             ingested_at=row.ingested_at,
         )
 
-    def merge_host_rows_locked(self, handle: IRunnerTransferHandle, *, workspaces: Mapping[str, str]) -> None:
-        copy = handle_of(handle)
+    def carried_host_rows(self, *, transaction: RunnerReadTransaction) -> CarriedHostRows:
+        with connection_in(self._store, transaction, "carried_host_rows") as source:
+            return CarriedHostRows({t.name: source_rows(t, select(t), source) for t in _CARRIED})
+
+    def merge_host_rows(
+        self, copy: RowCopy, rows: CarriedHostRows, *, workspaces: Mapping[str, str], transaction: RunnerTransaction
+    ) -> None:
+        destination = connection_for(self._store, transaction)
         carried = 0
         for table in _CARRIED:
             treatment = table.info["transfer"]
-            rows = source_rows(table, select(table), copy.source)
+            batch_rows = rows.tables[table.name]
             if treatment == schema.HOST_TRANSFER_WORKSPACE:
-                rows = [
+                batch_rows = [
                     {**row, WORKSPACE_COLUMN: workspaces[old]}
-                    for row in rows
+                    for row in batch_rows
                     if (old := row[WORKSPACE_COLUMN]) in workspaces
                 ]
-            for batch in id_batches(rows):
+            for batch in id_batches(batch_rows):
                 if treatment == schema.HOST_TRANSFER_MERGE:
-                    carried += _merge_by_key(copy.destination, table, batch)
+                    carried += _merge_by_key(destination, table, batch)
                 elif treatment == schema.HOST_TRANSFER_APPEND:
-                    carried += _append(copy, table, batch)
+                    carried += _append(destination, copy, table, batch)
                 elif treatment == schema.HOST_TRANSFER_WORKSPACE:
-                    carried += _carry_workspace_rows(copy.destination, table, batch)
+                    carried += _carry_workspace_rows(destination, table, batch)
         _log.info("host rows merged", runner_id=copy.runner_id, rows=carried)
 
-    def record_host_ingest_locked(self, handle: IRunnerTransferHandle, ingest: HostIngest) -> None:
-        destination = handle_of(handle).destination
+    def record_host_ingest(self, ingest: HostIngest, *, transaction: RunnerTransaction) -> None:
+        destination = connection_for(self._store, transaction)
         destination.execute(
             host_ingests.insert().values(
                 runner_id=ingest.runner_id,
@@ -140,7 +147,7 @@ def _merge_by_key(destination: Connection, table: Table, batch: Sequence[Mapping
     return inserted
 
 
-def _append(copy: TransferHandle, table: Table, batch: Sequence[Mapping[str, Any]]) -> int:
+def _append(destination: Connection, copy: RowCopy, table: Table, batch: Sequence[Mapping[str, Any]]) -> int:
     """Append each row of ``batch`` under a key the destination issues, its references rewritten, unless the
     destination holds a row identical to it apart from that key — the lowest such key standing for it, a row appended
     earlier in the batch included; record which destination row stands for each, and how many were appended."""
@@ -150,14 +157,14 @@ def _append(copy: TransferHandle, table: Table, batch: Sequence[Mapping[str, Any
     issued = copy.issued.setdefault(table.name, {})
     values = [{n: v for n, v in remapped(table, row, copy).items() if n != key.name} for row in batch]
     held: dict[tuple[Any, ...], int] = {}
-    for row in _held(copy.destination, table, names, values, key):
+    for row in _held(destination, table, names, values, key):
         identity = _identity(names, row)
         held[identity] = min(held.get(identity, row[key.name]), row[key.name])
     appended = 0
     for row, carried in zip(batch, values, strict=True):
         identity = _identity(names, carried)
         if identity not in held:
-            inserted = copy.destination.execute(table.insert().values(**carried)).inserted_primary_key
+            inserted = destination.execute(table.insert().values(**carried)).inserted_primary_key
             assert inserted is not None
             held[identity] = int(inserted[0])
             appended += 1

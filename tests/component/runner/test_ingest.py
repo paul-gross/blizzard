@@ -37,9 +37,9 @@ from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import OUTBOX_LANE_OUTBOUND
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.store_files import RunnerBoundStoreFiles
 from blizzard.runner.store.wiring import build_host_stores, runner_store_bundle
 from blizzard.runner.transfer.ingest import RunnerIngest
+from blizzard.runner.transfer.moving import RunnerMove
 from blizzard.runner.transfer.refusals import IngestRefused
 from tests.support.baseline_floor_trees import make_tree
 from tests.support.config_inputs import STRICT, init_host, load_host_config
@@ -171,16 +171,16 @@ def test_ingest_moves_a_colliding_runner_under_a_new_workspace_id_and_reads_the_
     assert rows(here, "route_tokens")[0]["chunk_id"] == rows(source, "route_tokens")[0]["chunk_id"]
     assert rows(here, "graph_artifacts") == rows(source, "graph_artifacts")
     untouched = _source_store_bytes(hosts)
-    removing = RunnerBoundStoreFiles.remove_runner_rows
+    removing = RunnerMove.remove_runner_rows
     seen: list[str] = []
 
-    def remove(self: RunnerBoundStoreFiles, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
+    def remove(self: RunnerMove, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
         if url.endswith("there/data/host.db"):
             assert _source_store_bytes(hosts) == untouched, "the source was written before its removal"
             seen.append(self.runner_id)
         removing(self, url, keep_counters=keep_counters, drop_host=drop_host)
 
-    monkeypatch.setattr(RunnerBoundStoreFiles, "remove_runner_rows", remove)
+    monkeypatch.setattr(RunnerMove, "remove_runner_rows", remove)
 
     refused = _ingest(fake_init_hub, hosts)
     assert refused.exit_code != 0 and "--workspace-id" in refused.output

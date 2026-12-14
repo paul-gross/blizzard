@@ -8,10 +8,12 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.runner.store import schema
+from blizzard.foundation.clock import SystemClock
+from blizzard.runner.store import schema, wiring
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
-from blizzard.runner.store.internal.row_transfer import TransferHandle
-from tests.support.runner_fakes import make_store
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transfer.rows import RowCopy
+from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.scaffolding import capture_statements
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
@@ -34,11 +36,16 @@ def _seed_host_rows(engine: sa.Engine, size: int) -> None:
             )
 
 
-def _merge(source: sa.Engine, destination: sa.Engine) -> TransferHandle:
-    with source.connect() as read, destination.begin() as write:
-        handle = TransferHandle(runner_id=_RUNNER, source=read, destination=write)
-        HostIngestStore(make_store("sqlite://").connections).merge_host_rows_locked(handle, workspaces={})
-    return handle
+def _merge(source: sa.Engine, destination: sa.Engine) -> RowCopy:
+    src = RunnerStoreConnections(source, runner_store_errors(), _RUNNER)
+    dst = RunnerStoreConnections(destination, runner_store_errors(), _RUNNER)
+    read_units = wiring.offline_units(src, wiring.host_stores(src, SystemClock()))
+    write_units = wiring.offline_units(dst, wiring.host_stores(dst, SystemClock()))
+    copy = RowCopy(_RUNNER, {})
+    with read_units.read() as read, write_units.begin() as write:
+        rows = HostIngestStore(src).carried_host_rows(transaction=read)
+        HostIngestStore(dst).merge_host_rows(copy, rows, workspaces={}, transaction=write)
+    return copy
 
 
 def _destination_reads(tmp_path: Path, size: int) -> int:

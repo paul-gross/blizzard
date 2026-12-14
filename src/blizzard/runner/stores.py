@@ -94,12 +94,11 @@ from blizzard.runner.transcripts.invocation_boundaries import (
 )
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository
 from blizzard.runner.transfer.rows import (
+    IReadCarriedHostRows,
     IReadHostIngestRepository,
     IWriteCarriedHosting,
     IWriteCarriedHubTokenRepository,
     IWriteHostIngestRepository,
-    IWriteRemovedHostingRepository,
-    IWriteRemovedHubTokenRepository,
 )
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
@@ -342,10 +341,12 @@ class IRunnerAudit(Protocol):
         ...
 
 
+class IWriteHostIngestRows(IWriteHostIngestRepository, IReadCarriedHostRows, Protocol): ...
+
+
 class IWriteHostedRunnerRows(
     IWriteHostedRunnerRepository,
     IWriteCarriedHosting,
-    IWriteRemovedHostingRepository,
     Protocol,
 ):
     """The hosted runners, with the host half an admission, a copy and a removal each write on their own
@@ -353,10 +354,9 @@ class IWriteHostedRunnerRows(
 
 
 class IWriteHubTokenRows(
+    IWriteCarriedHubTokenRepository,
     IWriteHubTokenRepository,
     IWriteAdmittedHubToken,
-    IWriteCarriedHubTokenRepository,
-    IWriteRemovedHubTokenRepository,
     Protocol,
 ):
     """The sealed hub tokens, with the row an admission, a copy and a removal each write on their own transaction."""
@@ -376,7 +376,7 @@ class HostStores:
     host_lane: IWriteHostLaneRepository
     host_identity: IWriteHostIdentityRepository
     #: The host half of a runner transfer into this store, and the ingests it recorded.
-    host_ingests: IWriteHostIngestRepository
+    host_ingests: IWriteHostIngestRows
     #: Each runner's hub token, sealed under the host's key; every statement names its runner.
     hub_tokens: IWriteHubTokenRows
     #: The runners this host holds and the facts each one's state derives from; every statement names its runner.

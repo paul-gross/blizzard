@@ -1,4 +1,4 @@
-"""Package-private machinery a runner transfer's runner and host halves share: the copy's handle, the order the
+"""Package-private machinery a runner transfer's runner and host halves share: the order the
 reference declarations put tables in, and the renumbering of integer surrogate keys. It names no table.
 
 A column holding another table's surrogate key declares it (``info={"refers_to": "<table>.<column>"}``), the only map of
@@ -9,44 +9,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any
 
 from sqlalchemy import Column, Connection, Select, Table
 
-from blizzard.runner.transfer.rows import DanglingReference, IRunnerRemovalHandle, IRunnerTransferHandle
+from blizzard.runner.transfer.rows import DanglingReference, RowCopy
 
 #: The column a row names its workspace by, renamed when a copy moves a workspace to a new id.
 WORKSPACE_COLUMN = "workspace_id"
-
-
-@dataclass(frozen=True)
-class TransferHandle:
-    """The concrete handle — the source read and the destination write transaction of one copy, and the surrogate keys
-    the destination issued so far (``table -> source key -> destination key``)."""
-
-    runner_id: str
-    source: Connection
-    destination: Connection
-    issued: dict[str, dict[int, int]] = field(default_factory=lambda: dict[str, dict[int, int]]())
-
-
-@dataclass(frozen=True)
-class RemovalHandle:
-    """The concrete handle — the one source transaction of a removal."""
-
-    runner_id: str
-    conn: Connection
-
-
-def removal_of(handle: IRunnerRemovalHandle) -> RemovalHandle:
-    """Recover the removal from a domain-held handle; only the runner removal builds one."""
-    return cast(RemovalHandle, handle)
-
-
-def handle_of(handle: IRunnerTransferHandle) -> TransferHandle:
-    """Recover the copy from a domain-held handle; only the runner transfer builds one."""
-    return cast(TransferHandle, handle)
 
 
 def references(table: Table) -> dict[str, str]:
@@ -88,7 +58,7 @@ def source_rows(table: Table, select: Select[Any], conn: Connection) -> list[dic
     return [dict(row) for row in conn.execute(select.order_by(*order)).mappings()]
 
 
-def remapped(table: Table, row: Mapping[str, Any], handle: TransferHandle) -> dict[str, Any]:
+def remapped(table: Table, row: Mapping[str, Any], copy: RowCopy) -> dict[str, Any]:
     """``row`` with each declared reference rewritten to the key the destination issued for it. A nullable reference
     naming a row the source no longer holds is cleared; a required one raises :class:`DanglingReference`."""
     values = dict(row)
@@ -99,13 +69,13 @@ def remapped(table: Table, row: Mapping[str, Any], handle: TransferHandle) -> di
         if table.c[name].info.get("reference_list"):
             mapped: list[int] = []
             for key in json.loads(old):
-                new = handle.issued.get(target, {}).get(key)
+                new = copy.issued.get(target, {}).get(key)
                 if new is None:
                     raise DanglingReference(f"{table.name}.{name}", key)
                 mapped.append(new)
             values[name] = json.dumps(mapped)
             continue
-        new = handle.issued.get(target, {}).get(old)
+        new = copy.issued.get(target, {}).get(old)
         if new is None and not table.c[name].nullable:
             raise DanglingReference(f"{table.name}.{name}", old)
         values[name] = new

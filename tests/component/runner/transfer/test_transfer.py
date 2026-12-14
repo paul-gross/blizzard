@@ -17,15 +17,20 @@ import sqlalchemy as sa
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.foundation.store.utc import UtcDateTime
 from blizzard.runner.hosting.model import API, HostingFact
+from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_row_removal_store, runner_transfer_store
+from blizzard.runner.store.store_files import runner_store_files
+from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.transfer.rows import HostIngest, RunnerArrival, WorkspacePromptConflict
 from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
@@ -115,21 +120,8 @@ def _contents(engine: sa.Engine, table: str, **where: object) -> list[dict[str, 
     return sorted((_content(table, r) for r in _rows(engine, table, **where)), key=repr)
 
 
-def _transfer(source: sa.Engine, destination: sa.Engine):
-    return runner_transfer_store(
-        RunnerStoreConnections(source, _errors(), _MOVING),
-        RunnerStoreConnections(destination, _errors(), _MOVING),
-        _Clock(),
-    )
-
-
-def _removal(engine: sa.Engine):
-    return runner_row_removal_store(RunnerStoreConnections(engine, _errors(), _MOVING), SystemClock())
-
-
-class _Clock:
-    def now(self):
-        return T0
+def _move():
+    return runner_store_files(SystemClock()).for_runner(_MOVING)
 
 
 @pytest.fixture
@@ -159,7 +151,10 @@ def test_a_copy_carries_every_row_and_reference_of_the_runner_and_leaves_the_sou
     hosts = _everything(here)
     untouched = _everything(source)
 
-    _transfer(source, here).copy_runner()
+    _move().copy_runner(
+        str(source.url),
+        str(here.url),
+    )
 
     for name in _RUNNER_TABLES:
         assert _contents(here, name, runner_id=_MOVING) == _contents(source, name, runner_id=_MOVING), name
@@ -212,7 +207,10 @@ def test_a_copy_carries_each_fact_seq_and_the_fact_counter_verbatim(stores: tupl
             conn.execute(sa.update(shapes.tables[name]).values(seq=seq))
         conn.execute(sa.update(shapes.tables["fact_counters"]).values(last_seq=12))
 
-    _transfer(source, here).copy_runner()
+    _move().copy_runner(
+        str(source.url),
+        str(here.url),
+    )
 
     assert [_rows(here, name, runner_id=_MOVING)[0]["seq"] for name in tables] == list(range(7, 13))
     assert [r["last_seq"] for r in _rows(here, "fact_counters", runner_id=_MOVING)] == [12]
@@ -227,7 +225,10 @@ def test_a_copy_keeps_each_counter_at_the_larger_of_the_two_stores(stores: tuple
         shape = reflect(source).tables["outbox_counters"]
         conn.execute(sa.update(shape).values(last_seq=5))
 
-    _transfer(source, here).copy_runner()
+    _move().copy_runner(
+        str(source.url),
+        str(here.url),
+    )
 
     counters = {r["lane"]: r["last_seq"] for r in _rows(here, "outbox_counters", runner_id=_MOVING)}
     assert counters == {schema.OUTBOX_LANE_OUTBOUND: 9, schema.OUTBOX_LANE_TRANSCRIPT: 5}
@@ -260,7 +261,10 @@ def test_a_copy_appends_a_different_history_renumbered_and_merges_graph_artifact
         )
     held_claims = _rows(here, "credential_renewal_claims")
 
-    _transfer(source, here).copy_runner()
+    _move().copy_runner(
+        str(source.url),
+        str(here.url),
+    )
 
     claims = _rows(here, "credential_renewal_claims")
     assert claims[: len(held_claims)] == held_claims
@@ -278,7 +282,7 @@ def test_a_copy_appends_a_different_history_renumbered_and_merges_graph_artifact
 def test_a_copy_moves_the_runners_workspace_and_its_prompt_to_a_new_id(stores: tuple[sa.Engine, sa.Engine]) -> None:
     here, source = stores
 
-    _transfer(source, here).copy_runner(workspace_ids={_WORKSPACE: "ws-new"})
+    _move().copy_runner(str(source.url), str(here.url), workspace_ids={_WORKSPACE: "ws-new"})
 
     assert {r["workspace_id"] for r in _rows(here, "env_bindings", runner_id=_MOVING)} == {"ws-new"}
     assert {r["workspace_id"] for r in _rows(here, "env_bindings", runner_id=_HERE)} == {_WORKSPACE}
@@ -295,7 +299,10 @@ def test_a_different_prompt_for_one_workspace_refuses_the_copy_naming_both_and_c
     before = _everything(here)
 
     with pytest.raises(WorkspacePromptConflict, match=r"prompt-1.*theirs"):
-        _transfer(source, here).copy_runner()
+        _move().copy_runner(
+            str(source.url),
+            str(here.url),
+        )
 
     assert _everything(here) == before
 
@@ -306,7 +313,9 @@ def test_a_copy_records_the_ingest_and_the_hosting_it_was_given(stores: tuple[sa
 
     hosting = HostingFact(actor="alice", door=API, at=T0 + timedelta(minutes=1))
 
-    _transfer(source, here).copy_runner(arrival=RunnerArrival(ingest=ingest, hosting=hosting, hub_token=None))
+    _move().copy_runner(
+        str(source.url), str(here.url), arrival=RunnerArrival(ingest=ingest, hosting=hosting, hub_token=None)
+    )
 
     read = HostIngestStore(RunnerStoreConnections(here, _errors()))
     assert read.latest_host_ingest(_MOVING) == ingest
@@ -321,12 +330,15 @@ def test_a_removal_deletes_the_runners_rows_and_nothing_else(
     stores: tuple[sa.Engine, sa.Engine], keep_counters: bool
 ) -> None:
     here, source = stores
-    _transfer(source, here).copy_runner()
+    _move().copy_runner(
+        str(source.url),
+        str(here.url),
+    )
     held = {name: _rows(here, name, runner_id=_HERE) for name in _RUNNER_TABLES}
     hosts = {name: _rows(here, name) for name in _HOST_TABLES}
     counters = _rows(here, "outbox_counters", runner_id=_MOVING)
 
-    _removal(here).remove_runner_rows(keep_counters=keep_counters)
+    _move().remove_runner_rows(str(here.url), keep_counters=keep_counters)
 
     for name in _RUNNER_TABLES - {"outbox_counters"}:
         assert _rows(here, name, runner_id=_MOVING) == [], name  # the fact counter goes with its facts
@@ -347,7 +359,9 @@ def test_a_copy_carries_the_prompt_of_a_workspace_the_runner_is_bound_to_though_
         conn.execute(sa.delete(shapes.tables["binding_release_intents"]))
         conn.execute(sa.delete(shapes.tables["env_bindings"]))
 
-    _transfer(source, here).copy_runner(workspace_ids={_WORKSPACE: "ws-new"}, bound_workspaces=[_WORKSPACE])
+    _move().copy_runner(
+        str(source.url), str(here.url), workspace_ids={_WORKSPACE: "ws-new"}, bound_workspaces=[_WORKSPACE]
+    )
 
     prompts = {r["workspace_id"]: r["prompt"] for r in _rows(here, "workspace_prompt")}
     assert prompts == {_WORKSPACE: "prompt-1", "ws-new": "prompt-1"}
@@ -365,7 +379,7 @@ def test_a_copy_of_a_runner_with_no_binding_and_no_row_naming_a_workspace_carrie
         conn.execute(sa.delete(shapes.tables["env_bindings"]))
     before = _rows(here, "workspace_prompt")
 
-    _transfer(source, here).copy_runner(workspace_ids={_WORKSPACE: "ws-new"})
+    _move().copy_runner(str(source.url), str(here.url), workspace_ids={_WORKSPACE: "ws-new"})
 
     assert _rows(here, "workspace_prompt") == before
 
@@ -377,7 +391,7 @@ def test_a_removal_deletes_from_the_runner_tables_a_store_has_and_skips_those_it
     with source.begin() as conn:
         conn.execute(sa.text("DROP TABLE external_usage_samples"))
 
-    _removal(source).remove_runner_rows(keep_counters=False)
+    _move().remove_runner_rows(str(source.url), keep_counters=False)
 
     for name in _RUNNER_TABLES - {"external_usage_samples"}:
         assert _rows(source, name, runner_id=_MOVING) == [], name
@@ -408,7 +422,7 @@ def test_a_removal_with_the_host_drop_deletes_the_runners_hosting_and_token_besi
     other = _hosting_rows(source, _HERE)
     assert all(_hosting_rows(source, _MOVING).values())
 
-    _removal(source).remove_runner_rows(keep_counters=False, drop_host=True)
+    _move().remove_runner_rows(str(source.url), keep_counters=False, drop_host=True)
 
     assert _hosting_rows(source, _MOVING) == {name: [] for name in _HOSTING_TABLES}
     assert _hosting_rows(source, _HERE) == other
@@ -423,12 +437,68 @@ def test_a_removal_that_fails_after_the_token_delete_leaves_every_row_in_place(
     _host_both_runners(source)
     before = _everything(source)
 
-    def fail(self: object, handle: object) -> bool:
+    def fail(self: object, runner_id: str, *, transaction: RunnerTransaction) -> bool:
         raise RuntimeError("hosting delete failed")
 
-    monkeypatch.setattr(HostHostedRunnerStore, "drop_removed_locked", fail)
+    monkeypatch.setattr(HostHostedRunnerStore, "drop", fail)
 
     with pytest.raises(RuntimeError, match="hosting delete failed"):
-        _removal(source).remove_runner_rows(keep_counters=False, drop_host=True)
+        _move().remove_runner_rows(str(source.url), keep_counters=False, drop_host=True)
 
     assert _everything(source) == before
+
+
+def test_copy_rolls_back_after_sealing_the_token(
+    stores: tuple[sa.Engine, sa.Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here, source = stores
+    before = _everything(here)
+    seal = HostHubTokenStore.seal_if_absent
+
+    def fail(self: HostHubTokenStore, *args: Any, **kwargs: Any) -> bool:
+        assert seal(self, *args, **kwargs)
+        raise RuntimeError("after seal")
+
+    monkeypatch.setattr(HostHubTokenStore, "seal_if_absent", fail)
+    arrival = RunnerArrival(
+        HostIngest(_MOVING, "/hosts/there", None, T0),
+        HostingFact(actor="alice", door=API, at=T0),
+        SealedValue("key", b"ciphertext", b"nonce"),
+    )
+    with pytest.raises(RuntimeError, match="after seal"):
+        _move().copy_runner(str(source.url), str(here.url), arrival=arrival)
+    assert _everything(here) == before
+
+
+def test_copy_participants_share_only_the_source_engine_token(stores: tuple[sa.Engine, sa.Engine]) -> None:
+    here, source = stores
+    files = runner_store_files(SystemClock()).reads_for(_MOVING)
+    url = str(source.url)
+    with (
+        files.open_copy(url, str(here.url), _MOVING) as pair,
+        files.open(url, _MOVING) as other,
+        pair.source.units.read() as read,
+        other.units.read() as foreign,
+        pair.destination.units.begin() as write,
+    ):
+        with pytest.raises(TransactionMisuse):
+            pair.source.carried.carried_host_rows(transaction=foreign)
+        with pytest.raises(TransactionMisuse):
+            pair.transfer.copy_runner_tables(workspace_ids={}, bound_workspaces=(), source=foreign, transaction=write)
+        pair.transfer.copy_runner_tables(workspace_ids={}, bound_workspaces=(), source=read, transaction=write)
+        assert pair.source.carried.carried_host_rows(transaction=read).tables
+
+
+def test_removal_at_the_store_floor_needs_no_store_lock(tmp_path: Path) -> None:
+    config = init_host(tmp_path / "floor")
+    migration_runner(config).downgrade("20261029_1000_takeover_entries")
+    engine = create_engine_from_url(config.db_url)
+    try:
+        shapes = reflect(engine)
+        seed_tables(engine, shapes, ["runner_identity"], values={"runner_id": _MOVING})
+        assert _rows(engine, "runner_identity", runner_id=_MOVING)
+        _move().remove_runner_rows(config.db_url, keep_counters=False, drop_host=True)
+        assert not _rows(engine, "runner_identity", runner_id=_MOVING)
+        assert not sa.inspect(engine).has_table("store_locks") or not _rows(engine, "store_locks")
+    finally:
+        engine.dispose()

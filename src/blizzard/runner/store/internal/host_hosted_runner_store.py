@@ -2,7 +2,7 @@
 
 Host-scoped: ``hosted_runners`` and ``hosted_runner_facts`` say which runners are the host's, so every statement here
 names its runner explicitly and none names a runner-scoped table. Every write joins the caller's unit, which covers
-``hosting_lock()``; an ingest's copy hosts its runner through ``host_carried_locked``, on the copy's transaction."""
+``hosting_lock()``; an ingest's copy hosts its runner through ``host``, on the copy's transaction."""
 
 from __future__ import annotations
 
@@ -22,12 +22,11 @@ from blizzard.runner.hosting.model import (
     HostingFact,
 )
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
-from blizzard.runner.store.internal.row_transfer import handle_of, removal_of
 from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, hosting_lock
-from blizzard.runner.transfer.rows import IRunnerRemovalHandle, IRunnerTransferHandle, IWriteCarriedHosting
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction, hosting_lock
+from blizzard.runner.transfer.rows import IWriteCarriedHosting
 
 _log = get_logger("blizzard.runner.store")
 
@@ -99,14 +98,6 @@ class HostHostedRunnerStore:
             _log.info("runners hosted", runner_ids=list(hosted), door=hosting.door, actor=hosting.actor)
         return hosted
 
-    def host_carried_locked(
-        self, handle: IRunnerTransferHandle, hosting: HostingFact, *, alongside: Sequence[str]
-    ) -> bool:
-        copy = handle_of(handle)
-        hosted = _host_beside(copy.destination, copy.runner_id, hosting, alongside)
-        _log.info("carried runner hosted", runner_id=copy.runner_id, hosted=hosted)
-        return hosted
-
     def record_retired(self, runner_id: str, hosting: HostingFact, *, transaction: LockedRunnerTransaction) -> bool:
         conn = connection_for(self._store, transaction, key=hosting_lock())
         if _retired(conn, runner_id):
@@ -122,16 +113,15 @@ class HostHostedRunnerStore:
         _append_fact(connection_for(self._store, transaction, key=hosting_lock()), runner_id, op, hosting)
         _log.info("hosted runner fact recorded", runner_id=runner_id, op=str(op), door=hosting.door)
 
-    def drop_removed_locked(self, handle: IRunnerRemovalHandle) -> bool:
-        removal = removal_of(handle)
-        conn = removal.conn
+    def drop(self, runner_id: str, *, transaction: RunnerTransaction) -> bool:
+        conn = connection_for(self._store, transaction, key=hosting_lock())
         dropped = False
         if hosted_runners.name in inspect(conn).get_table_names():
-            conn.execute(hosted_runner_facts.delete().where(hosted_runner_facts.c.runner_id == removal.runner_id))
+            conn.execute(hosted_runner_facts.delete().where(hosted_runner_facts.c.runner_id == runner_id))
             dropped = bool(
-                conn.execute(hosted_runners.delete().where(hosted_runners.c.runner_id == removal.runner_id)).rowcount
+                conn.execute(hosted_runners.delete().where(hosted_runners.c.runner_id == runner_id)).rowcount
             )
-        _log.info("removed hosted runner dropped", runner_id=removal.runner_id, dropped=dropped)
+        _log.info("removed hosted runner dropped", runner_id=runner_id, dropped=dropped)
         return dropped
 
 
@@ -159,14 +149,6 @@ def _retires(runner_id: Any) -> Any:
 
 def _retired(conn: Connection, runner_id: str) -> bool:
     return bool(conn.execute(select(_retires(runner_id))).scalar_one())
-
-
-def _host_beside(conn: Connection, runner_id: str, hosting: HostingFact, alongside: Sequence[str]) -> bool:
-    """Host ``runner_id`` on ``conn``'s open transaction; a store hosting no runner yet first hosts every runner
-    ``alongside`` under the seed's door and actor. Whether ``runner_id`` was hosted."""
-    if alongside and not _hosts_any(conn):
-        _host_all(conn, alongside, HostingFact(actor=SEED, door=SEED, at=hosting.at))
-    return bool(_host_all(conn, [runner_id], hosting))
 
 
 def _hosts_any(conn: Connection) -> bool:

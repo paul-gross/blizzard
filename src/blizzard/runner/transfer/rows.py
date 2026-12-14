@@ -10,25 +10,27 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.runner.hosting.model import HostingFact
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
+    "CarriedHostRows",
     "DanglingReference",
     "HostIngest",
+    "IReadCarriedHostRows",
     "IReadHostIngestRepository",
-    "IRunnerRemovalHandle",
     "IRunnerRowRemoval",
     "IRunnerTransfer",
-    "IRunnerTransferHandle",
     "IWriteCarriedHosting",
     "IWriteCarriedHubTokenRepository",
     "IWriteHostIngestRepository",
     "IWriteRemovedHostingRepository",
     "IWriteRemovedHubTokenRepository",
+    "RowCopy",
     "RunnerArrival",
     "WorkspacePromptConflict",
 ]
@@ -79,23 +81,50 @@ class DanglingReference(RuntimeError):
         self.value = value
 
 
-class IRunnerTransferHandle(Protocol):
-    """One open copy — a read of the source and a write transaction on the destination. The domain-facing view
-    declares no connection access; each store's own ``*_locked`` method recovers what it runs on."""
+@domain_model
+@dataclass(frozen=True)
+class RowCopy:
+    """One copy's surrogate keys: table -> source key -> destination key. Filled by the bulk copy and by
+    merge_host_rows's appended rows, read by remapped(); copy state, never a transaction."""
 
-    @property
-    def runner_id(self) -> str:
-        """The runner the copy moves."""
+    runner_id: str
+    issued: dict[str, dict[int, int]]
+
+
+class IRunnerTransfer(Protocol):
+    def copy_runner_tables(
+        self,
+        *,
+        workspace_ids: Mapping[str, str],
+        bound_workspaces: Sequence[str],
+        source: RunnerReadTransaction,
+        transaction: RunnerTransaction,
+    ) -> tuple[RowCopy, dict[str, str]]:
+        """Copy the bound runner's rows of every runner-scoped table by reflection, in reference order, and carry its
+        outbox rows; return the issued keys and the workspace map, seeded from bound_workspaces so a bound
+        workspace with no runner rows still carries its host rows. Resolves source against its source store and
+        transaction against its destination store."""
         ...
 
 
-class IRunnerRemovalHandle(Protocol):
-    """One open removal — the source's write transaction. Like the copy's handle it declares no connection access."""
-
-    @property
-    def runner_id(self) -> str:
-        """The runner the removal deletes."""
+class IRunnerRowRemoval(Protocol):
+    def remove_runner_rows(self, *, keep_counters: bool, transaction: RunnerTransaction) -> None:
+        """Delete the bound runner's rows from every runner-scoped table the store holds."""
         ...
+
+
+class IReadCarriedHostRows(Protocol):
+    def carried_host_rows(self, *, transaction: RunnerReadTransaction) -> CarriedHostRows:
+        """Every host-scoped row the copy carries, in reference order, grouped by table."""
+        ...
+
+
+@domain_model
+@dataclass(frozen=True)
+class CarriedHostRows:
+    """Opaque to the domain: built by carried_host_rows, consumed by merge_host_rows, as RowCopy is."""
+
+    tables: Mapping[str, list[dict[str, Any]]]
 
 
 class IReadHostIngestRepository(Protocol):
@@ -109,80 +138,32 @@ class IReadHostIngestRepository(Protocol):
 class IWriteHostIngestRepository(IReadHostIngestRepository, Protocol):
     """The host half of a copy: its host-row merge and its ingest record, each on the copy's own transaction."""
 
-    def merge_host_rows_locked(self, handle: IRunnerTransferHandle, *, workspaces: Mapping[str, str]) -> None:
-        """Apply each host-scoped table's declared treatment to the source's host rows on ``handle``'s transaction.
-        ``workspaces`` maps each workspace id the moving runner's rows name to the id it takes in the destination.
-        Raises :class:`WorkspacePromptConflict` when both stores override one workspace's prompt differently."""
-        ...
-
-    def record_host_ingest_locked(self, handle: IRunnerTransferHandle, ingest: HostIngest) -> None:
-        """Append ``ingest`` on ``handle``'s transaction."""
-        ...
-
-
-class IWriteCarriedHosting(Protocol):
-    """The destination's hosting of the moving runner a copy records, on the copy's own transaction."""
-
-    def host_carried_locked(
-        self, handle: IRunnerTransferHandle, hosting: HostingFact, *, alongside: Sequence[str]
-    ) -> bool:
-        """Host the moving runner on ``handle``'s transaction, its ``added`` fact as ``hosting`` states it, unless the
-        destination already holds it; whether it was hosted. A destination hosting no runner yet first hosts every
-        runner ``alongside`` (the ones its identity rows already name) under the seed's door and actor, so no identity
-        row is left unhosted."""
-        ...
-
-
-class IWriteCarriedHubTokenRepository(Protocol):
-    """The destination's sealed hub token a copy carries, on the copy's own transaction."""
-
-    def seal_carried_locked(self, handle: IRunnerTransferHandle, sealed: SealedValue, *, at: datetime) -> bool:
-        """Insert ``sealed`` as the moving runner's first row on ``handle``'s transaction unless the destination
-        holds one; whether it was inserted."""
-        ...
-
-
-class IWriteRemovedHubTokenRepository(Protocol):
-    """The source's sealed hub token of the leaving runner, deleted on the removal's own transaction."""
-
-    def drop_removed_locked(self, handle: IRunnerRemovalHandle) -> bool:
-        """Delete the leaving runner's hub token row on ``handle``'s transaction; whether one was deleted. A store
-        without the table has none."""
-        ...
+    def merge_host_rows(
+        self, copy: RowCopy, rows: CarriedHostRows, *, workspaces: Mapping[str, str], transaction: RunnerTransaction
+    ) -> None: ...
+    def record_host_ingest(self, ingest: HostIngest, *, transaction: RunnerTransaction) -> None: ...
 
 
 class IWriteRemovedHostingRepository(Protocol):
-    """The source's hosting of the leaving runner, deleted on the removal's own transaction."""
-
-    def drop_removed_locked(self, handle: IRunnerRemovalHandle) -> bool:
-        """Delete the leaving runner's hosted facts and hosted row on ``handle``'s transaction; whether a hosted row
-        was deleted. A store without the table hosts none."""
-        ...
+    def drop(self, runner_id: str, *, transaction: RunnerTransaction) -> bool: ...
 
 
-class IRunnerTransfer(Protocol):
-    """Copy one runner from a source store into a destination store."""
+class IWriteRemovedHubTokenRepository(Protocol):
+    def drop(self, runner_id: str, *, transaction: RunnerTransaction | None = None) -> bool: ...
 
-    def copy_runner(
+
+class IWriteCarriedHosting(IWriteRemovedHostingRepository, Protocol):
+    def host(
         self,
+        runner_ids: Sequence[str],
+        hosting: HostingFact,
         *,
-        workspace_ids: Mapping[str, str] | None = None,
-        bound_workspaces: Sequence[str] = (),
-        arrival: RunnerArrival | None = None,
-    ) -> None:
-        """Copy the runner's rows (outbox ``seq``s kept, each lane's counter the larger), the source's host rows and
-        what ``arrival`` records, in one destination transaction. ``workspace_ids`` renames the workspace ids the rows
-        name; one left out keeps its name. The host merge carries the ``bound_workspaces`` of the runner's
-        ``[[runner]]`` and those its rows name, so a bound workspace no row names still brings its host rows."""
-        ...
+        alongside: Sequence[str],
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[str, ...]: ...
 
 
-class IRunnerRowRemoval(Protocol):
-    """Delete one runner's rows from one store."""
-
-    def remove_runner_rows(self, *, keep_counters: bool, drop_host: bool = False) -> None:
-        """Delete every runner-scoped row of the runner, its identity included, in one transaction; other host rows
-        stay. ``keep_counters`` leaves its outbox counters, so a runner that runs here again never issues a ``seq`` at
-        or below one its hub already holds. ``drop_host`` deletes, in that same transaction, the runner's sealed hub
-        token and its hosting, since it has left the host."""
-        ...
+class IWriteCarriedHubTokenRepository(IWriteRemovedHubTokenRepository, Protocol):
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool: ...

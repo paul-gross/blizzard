@@ -3,39 +3,33 @@ removed from one.
 
 Both stores' connections are bound to the moving runner and build every statement, so the runner statement guard judges
 a transfer like any adapter's writes. The tables are the schema's runner-scoped ones in reference order; the outboxes go
-through :mod:`.base`'s carry seam, and the host rows, the moving runner's hosting and the carried hub token through
-the host members composition hands in."""
+through :mod:`.base`'s carry seam. The caller coordinates host rows in the same destination unit."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import CursorResult, Table, inspect
+from sqlalchemy import Connection, CursorResult, Table, inspect
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.base import CARRIED_OUTBOX_TABLES, carry_outbox_rows
 from blizzard.runner.store.internal.row_transfer import (
     WORKSPACE_COLUMN,
-    RemovalHandle,
-    TransferHandle,
     in_reference_order,
     references,
     remapped,
     source_rows,
     surrogate_key,
 )
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RUNNER_SCOPING, RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transfer.rows import (
     IRunnerRowRemoval,
     IRunnerTransfer,
-    IWriteCarriedHosting,
-    IWriteCarriedHubTokenRepository,
-    IWriteHostIngestRepository,
-    IWriteRemovedHostingRepository,
-    IWriteRemovedHubTokenRepository,
-    RunnerArrival,
+    RowCopy,
 )
 
 _log = get_logger("blizzard.runner.store")
@@ -50,73 +44,54 @@ _REFERRED = frozenset(target for t in _RUNNER_TABLES for target in references(t)
 
 
 class RunnerTransferStore:
-    """Copies the bound runner from ``source`` into ``destination``; ``host``, ``hosted`` and ``hub_tokens`` are the
-    destination's host members."""
+    # Declared bulk-transfer exception: one adapter spans all runner tables and carries the outbox.
 
-    def __init__(
-        self,
-        source: RunnerStoreConnections,
-        destination: RunnerStoreConnections,
-        host: IWriteHostIngestRepository,
-        hosted: IWriteCarriedHosting,
-        hub_tokens: IWriteCarriedHubTokenRepository,
-        named_runners: Callable[[], tuple[str, ...]],
-    ) -> None:
+    def __init__(self, source: RunnerStoreConnections, destination: RunnerStoreConnections) -> None:
         if source.bound_runner_id() != destination.bound_runner_id():
             raise ValueError("a transfer's two stores must be bound to the one runner it moves")
         self._source = source
         self._destination = destination
-        self._host = host
-        self._hosted = hosted
-        self._hub_tokens = hub_tokens
-        self._named_runners = named_runners
 
-    def copy_runner(
+    def copy_runner_tables(
         self,
         *,
-        workspace_ids: Mapping[str, str] | None = None,
-        bound_workspaces: Sequence[str] = (),
-        arrival: RunnerArrival | None = None,
-    ) -> None:
-        renames = dict(workspace_ids or {})
+        workspace_ids: Mapping[str, str],
+        bound_workspaces: Sequence[str],
+        source: RunnerReadTransaction,
+        transaction: RunnerTransaction,
+    ) -> tuple[RowCopy, dict[str, str]]:
         runner_id = self._source.bound_runner_id()
         counts: dict[str, int] = {}
-        # Read before the copy's transaction opens: the runners the destination already names, which a destination
-        # hosting none takes up beside the moving one. The ingest holds the host directory, so none moves meanwhile.
-        alongside = self._named_runners() if arrival is not None else ()
-        with self._source.connect() as source, source.begin(), self._destination.begin() as destination:
-            handle = TransferHandle(runner_id=runner_id, source=source, destination=destination)
-            workspaces = {name: renames.get(name, name) for name in bound_workspaces}
+        destination = connection_for(self._destination, transaction)
+        copy = RowCopy(runner_id, {})
+        with connection_in(self._source, source, "copy_runner_tables") as read:
+            workspaces = {name: workspace_ids.get(name, name) for name in bound_workspaces}
             for table in _RUNNER_TABLES:
                 if table in CARRIED_OUTBOX_TABLES:
                     continue
-                rows = source_rows(table, self._source.select(table), source)
+                rows = source_rows(table, self._source.select(table), read)
                 for row in rows:
                     old = row.get(WORKSPACE_COLUMN)
                     if old is not None and not table.c[WORKSPACE_COLUMN].info.get("route_workspace"):
-                        new = renames.get(str(old), str(old))
+                        new = workspace_ids.get(str(old), str(old))
                         workspaces[str(old)] = new
                         row[WORKSPACE_COLUMN] = new
-                self._insert(handle, table, rows)
+                self._insert(destination, copy, table, rows)
                 counts[table.name] = len(rows)
-            carry_outbox_rows(self._source, source, self._destination, destination)
-            self._host.merge_host_rows_locked(handle, workspaces=workspaces)
-            if arrival is not None:
-                self._host.record_host_ingest_locked(handle, arrival.ingest)
-                self._hosted.host_carried_locked(handle, arrival.hosting, alongside=alongside)
-                if arrival.hub_token is not None:
-                    self._hub_tokens.seal_carried_locked(handle, arrival.hub_token, at=arrival.ingest.ingested_at)
+            carry_outbox_rows(self._source, read, self._destination, destination)
         _log.info("runner rows copied", runner_id=runner_id, rows=sum(counts.values()), tables=len(counts))
 
-    def _insert(self, handle: TransferHandle, table: Table, rows: list[dict[str, Any]]) -> None:
+        return copy, workspaces
+
+    def _insert(self, destination: Connection, copy: RowCopy, table: Table, rows: list[dict[str, Any]]) -> None:
         """Insert ``rows`` into ``table`` on the destination, every surrogate key issued by the destination in source
-        key order: row by row, each issued key recorded in the handle, where another table refers to the table; in one
+        key order: row by row, each issued key recorded in the copy, where another table refers to the table; in one
         statement otherwise."""
         key = surrogate_key(table)
         values = [
             {
                 name: value
-                for name, value in remapped(table, row, handle).items()
+                for name, value in remapped(table, row, copy).items()
                 if name != RUNNER_COLUMN and (key is None or name != key.name)
             }
             for row in rows
@@ -124,11 +99,11 @@ class RunnerTransferStore:
         if not values:
             return
         if key is None or table.name not in _REFERRED:
-            handle.destination.execute(self._destination.insert(table), values)
+            destination.execute(self._destination.insert(table), values)
             return
-        issued = handle.issued.setdefault(table.name, {})
+        issued = copy.issued.setdefault(table.name, {})
         for row, value in zip(rows, values, strict=True):
-            result = handle.destination.execute(self._destination.insert(table).values(**value))
+            result = destination.execute(self._destination.insert(table).values(**value))
             issued[row[key.name]] = _issued_key(result)
 
 
@@ -140,33 +115,20 @@ def _issued_key(result: CursorResult[Any]) -> int:
 
 
 class RunnerRowRemovalStore:
-    """Deletes the bound runner's rows from one store, from the runner-scoped tables that store has: a store behind the
-    schema's head lacks the tables a later revision added. With ``drop_host`` the runner's hub token and hosting go on
-    the same transaction, through the host members composition hands in."""
+    # Declared bulk-transfer exception: removal spans every runner table the source revision holds.
 
-    def __init__(
-        self,
-        store: RunnerStoreConnections,
-        hosted: IWriteRemovedHostingRepository,
-        hub_tokens: IWriteRemovedHubTokenRepository,
-    ) -> None:
+    def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
-        self._hosted = hosted
-        self._hub_tokens = hub_tokens
 
-    def remove_runner_rows(self, *, keep_counters: bool, drop_host: bool = False) -> None:
+    def remove_runner_rows(self, *, keep_counters: bool, transaction: RunnerTransaction) -> None:
         runner_id = self._store.bound_runner_id()
         kept: set[Table] = {schema.outbox_counters} if keep_counters else set()
         deleted = 0
-        with self._store.begin() as conn:
-            held = set(inspect(conn).get_table_names())
-            for table in _RUNNER_TABLES:
-                if table not in kept and table.name in held:
-                    deleted += conn.execute(self._store.delete(table)).rowcount
-            if drop_host:
-                handle = RemovalHandle(runner_id=runner_id, conn=conn)
-                self._hub_tokens.drop_removed_locked(handle)
-                self._hosted.drop_removed_locked(handle)
+        conn = connection_for(self._store, transaction)
+        held = set(inspect(conn).get_table_names())
+        for table in _RUNNER_TABLES:
+            if table not in kept and table.name in held:
+                deleted += conn.execute(self._store.delete(table)).rowcount
         _log.info("runner rows removed", runner_id=runner_id, rows=deleted, counters_kept=keep_counters)
 
 

@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.store.internal.row_transfer import TransferHandle, in_reference_order, remapped
-from blizzard.runner.transfer.rows import DanglingReference
+from blizzard.runner.store.internal.row_transfer import in_reference_order, remapped
+from blizzard.runner.transfer.rows import DanglingReference, RowCopy
 
 
 def _table(metadata: sa.MetaData, name: str, **refers: str) -> sa.Table:
@@ -18,8 +18,8 @@ def _table(metadata: sa.MetaData, name: str, **refers: str) -> sa.Table:
     return sa.Table(name, metadata, *columns)
 
 
-def _handle(**issued: dict[int, int]) -> TransferHandle:
-    return TransferHandle(runner_id="rn_1", source=None, destination=None, issued=issued)  # pyright: ignore[reportArgumentType]  # remapped reads only the issued keys; no connection is touched
+def _handle(**issued: dict[int, int]) -> RowCopy:
+    return RowCopy(runner_id="rn_1", issued=issued)
 
 
 def test_a_referred_to_table_comes_before_every_table_naming_it_whatever_their_names() -> None:
