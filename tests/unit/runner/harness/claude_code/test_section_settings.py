@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from concurrent.futures import Executor
 from dataclasses import replace
@@ -59,6 +60,11 @@ def test_a_launch_naming_no_model_passes_the_configured_default(
         return _Spawned()
 
     monkeypatch.setattr(subprocess, "Popen", _popen)
+
+    def _which(binary: str, path: object = None) -> str:
+        return f"/usr/bin/{binary}"
+
+    monkeypatch.setattr(shutil, "which", _which)
     config = init_host(tmp_path / "runtime").runner_config()
     adapter = _binding(
         tmp_path, spawn_executor, replace(claude_code(config), binary="claude", default_model="claude-configured-1")
