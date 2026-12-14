@@ -416,6 +416,29 @@ list allows every day.
 Default: `null`. List spans in host local time to restrict starts within allowed days. Without spans the whole day
 qualifies. An overnight span such as `19:00-08:00` belongs to its starting day.
 
+## Provider-overload backoff
+
+A lease whose harness invocation reports the provider overloaded waits and resumes the same session, as
+[recovery](./recovery.md#provider-overload-backoff) describes. A change reaches the next overload recorded, not a wait
+already in progress.
+
+### `runner[].overload.backoff_base_seconds`
+
+Default: `60` seconds, set as a positive whole number. The wait after the first overload in a row; each further one
+doubles it, up to [the cap](#runneroverloadbackoff_cap_seconds). Raise it to retry a struggling provider less often;
+lower it to resume sooner.
+
+### `runner[].overload.backoff_cap_seconds`
+
+Default: `900` seconds, set as a positive whole number at least [the base wait](#runneroverloadbackoff_base_seconds).
+The longest one wait grows. Raise it to let a long run of overloads keep spacing out; lower it to bound how long a lease
+sits idle.
+
+### `runner[].overload.attempts`
+
+Default: `5`, set as a positive whole number. The overload in a row that stops backing off and takes the ordinary path
+instead, so `1` never waits. Raise it to ride out a longer outage; lower it to reach the ordinary judgement sooner.
+
 ## Harnesses and worker environments
 
 ### `runner[].claude_code.binary`

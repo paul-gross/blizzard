@@ -69,6 +69,11 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.hub.token_file import ENV_FILE_MODE, ENV_FILENAME
 from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
@@ -302,6 +307,20 @@ _HOST_KEYS = (
     ConfigKey(
         "runner[].judgement.check_output_chars", INTEGER, default=DEFAULT_CHECK_OUTPUT_CHARS, lifetime=Lifetime.PASS
     ),
+    ConfigKey("runner[].overload", TABLE),
+    ConfigKey(
+        "runner[].overload.backoff_base_seconds",
+        INTEGER,
+        default=DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey(
+        "runner[].overload.backoff_cap_seconds",
+        INTEGER,
+        default=DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+        lifetime=Lifetime.PASS,
+    ),
+    ConfigKey("runner[].overload.attempts", INTEGER, default=DEFAULT_OVERLOAD_ATTEMPTS, lifetime=Lifetime.PASS),
     *_prefixed("runner[]", (key for kind in HARNESS_SECTION_KINDS for key in kind.keys)),
     *(
         ConfigKey(name, kind, deprecated=True, replaced_by=home, lifetime=lifetime)

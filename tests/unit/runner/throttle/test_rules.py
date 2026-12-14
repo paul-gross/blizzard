@@ -10,7 +10,7 @@ import pytest
 
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
 from blizzard.foundation.spend import SpendFigure
-from blizzard.runner.leases.overload import BACKOFF_LIMIT, OverloadExit, OverloadStreak
+from blizzard.runner.leases.overload import OverloadExit, OverloadStreak
 from blizzard.runner.throttle.pause import (
     BRAKE_TRANSITIONS,
     BrakeState,
@@ -122,7 +122,14 @@ def test_spend_ceiling_reason_renders_the_figure() -> None:
     )
 
 
-def _next(streak: OverloadStreak, *, identity: str = "3") -> OverloadExit:
+def _next(
+    streak: OverloadStreak,
+    *,
+    identity: str = "3",
+    base_seconds: int = 60,
+    cap_seconds: int = 900,
+    attempts: int = 5,
+) -> OverloadExit:
     return streak.next_fact(
         lease_id="lease-1",
         chunk_id="chunk-1",
@@ -131,6 +138,9 @@ def _next(streak: OverloadStreak, *, identity: str = "3") -> OverloadExit:
         invocation_kind="worker",
         invocation_identity=identity,
         at=_AT,
+        base_seconds=base_seconds,
+        cap_seconds=cap_seconds,
+        attempts=attempts,
     )
 
 
@@ -142,11 +152,23 @@ def test_ordinal_below_limit_backs_off_60s() -> None:
     assert _next(OverloadStreak(3)).resume_after == _AT + timedelta(seconds=480)
 
 
-def test_fifth_consecutive_overload_falls_through() -> None:
-    fact = _next(OverloadStreak(BACKOFF_LIMIT - 1))
-    assert fact.streak_ordinal == BACKOFF_LIMIT
+def test_the_default_attempts_fall_through_on_the_fifth_consecutive_overload() -> None:
+    fact = _next(OverloadStreak(4))
+    assert fact.streak_ordinal == 5
     assert not fact.backing_off
     assert fact.resume_after is None
+
+
+def test_the_configured_values_set_each_wait_and_the_falling_through_attempt() -> None:
+    def wait(count: int) -> datetime | None:
+        return _next(OverloadStreak(count), base_seconds=10, cap_seconds=25, attempts=4).resume_after
+
+    assert [wait(count) for count in range(4)] == [
+        _AT + timedelta(seconds=10),
+        _AT + timedelta(seconds=20),
+        _AT + timedelta(seconds=25),
+        None,
+    ]
 
 
 def test_rerecorded_identity_keeps_its_ordinal() -> None:
@@ -180,6 +202,9 @@ def test_judge_fact_open_only_while_launch_matches() -> None:
         invocation_kind="judge",
         invocation_identity=launched.isoformat(),
         at=_AT,
+        base_seconds=60,
+        cap_seconds=900,
+        attempts=5,
     )
     assert fact.still_open(generation=3, elicitation_launched_at=launched)
     assert not fact.still_open(generation=3, elicitation_launched_at=launched + timedelta(seconds=1))
@@ -194,5 +219,5 @@ def test_due_at_resume_after() -> None:
 
 
 def test_fallen_through_fact_never_due() -> None:
-    fact = _next(OverloadStreak(BACKOFF_LIMIT - 1))
+    fact = _next(OverloadStreak(4))
     assert not fact.due(_AT + timedelta(days=365))

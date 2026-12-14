@@ -84,6 +84,9 @@ names overlap.
 | `runner[].opencode.models.aliases`               | `HOST_REGISTRY`    | `null`                             | harness      | [Account](./runner-settings.md#runneropencodemodelsaliases)                |
 | `runner[].opencode.models.supported`             | `HOST_REGISTRY`    | `null`                             | harness      | [Account](./runner-settings.md#runneropencodemodelssupported)              |
 | `runner[].opencode.worker_config_path`           | `HOST_REGISTRY`    | `null`                             | harness      | [Account](./runner-settings.md#runneropencodeworker_config_path)           |
+| `runner[].overload.attempts`                     | `HOST_REGISTRY`    | `5`                                | runner       | [Account](./runner-settings.md#runneroverloadattempts)                     |
+| `runner[].overload.backoff_base_seconds`         | `HOST_REGISTRY`    | `60`                               | runner       | [Account](./runner-settings.md#runneroverloadbackoff_base_seconds)         |
+| `runner[].overload.backoff_cap_seconds`          | `HOST_REGISTRY`    | `900`                              | runner       | [Account](./runner-settings.md#runneroverloadbackoff_cap_seconds)          |
 | `runner[].projects[].project`                    | `HOST_REGISTRY`    | `required`                         | runner       | [Account](./runner-settings.md#runnerprojectsproject)                      |
 | `runner[].projects[].workspace`                  | `HOST_REGISTRY`    | `required`                         | runner       | [Account](./runner-settings.md#runnerprojectsworkspace)                    |
 | `runner[].queue.strict`                          | `HOST_REGISTRY`    | `false`                            | runner       | [Account](./runner-settings.md#runnerqueuestrict)                          |
@@ -159,10 +162,11 @@ names overlap.
 
 ## Pairs
 
-| First                                                                               | Second                                                                                  | Rule                                                                                           |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes) | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes) | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
-| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)              | In force, the share held from sweeping is at least the share held from watching.               |
+| First                                                                                               | Second                                                                                            | Rule                                                                                           |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes)                 | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes)           | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
+| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)                          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)                        | In force, the share held from sweeping is at least the share held from watching.               |
+| [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds) | The cap is at least the base.                                                                  |
 
 ## Left in code
 

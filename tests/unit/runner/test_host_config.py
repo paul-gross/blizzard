@@ -923,3 +923,42 @@ def test_a_hung_cutoff_is_admitted_only_under_the_heartbeat_window(tmp_path: Pat
         "workers.hung_after_seconds" in error and "heartbeat retention window" in error
         for error in refused.value.errors
     )
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("", (60, 900, 5)),
+        ("[runner.overload]\nbackoff_base_seconds = 7\nbackoff_cap_seconds = 7\nattempts = 1", (7, 7, 1)),
+    ],
+)
+def test_the_overload_backoff_round_trips_and_projects(
+    tmp_path: Path, body: str, expected: tuple[int, int, int]
+) -> None:
+    host = load_host_config(_write(tmp_path / "host", _runner('id = "rn_ONE"\n' + body)))
+    text = host.to_toml()
+    assert ("[runner.overload]" in text) is bool(body)
+    values = _built(load_host_config(_write(tmp_path / "copy", text)), _TOKEN).config.settings_values()
+    keys = ("overload.backoff_base_seconds", "overload.backoff_cap_seconds", "overload.attempts")
+    assert tuple(values[key] for key in keys) == expected
+
+
+@pytest.mark.parametrize("key", ["backoff_base_seconds", "backoff_cap_seconds", "attempts"])
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"9"', "9.5", "2147483648"])
+def test_an_overload_setting_outside_the_positive_integers_halts_the_runner(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    body = f'id = "rn_ONE"\n[runner.overload]\n{key} = {value}'
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "host", _runner(body))), _TOKEN)
+    assert isinstance(halted, HaltedRunner)
+    assert any(f"overload.{key} must be an integer from 1 to" in error for error in halted.errors)
+
+
+@pytest.mark.parametrize("body", ["backoff_cap_seconds = 59", "backoff_base_seconds = 901"])
+def test_an_overload_cap_below_the_base_halts_the_runner_naming_both_keys(tmp_path: Path, body: str) -> None:
+    text = _runner('id = "rn_ONE"\n[runner.overload]\n' + body)
+    (halted,) = projected_holding(load_host_config(_write(tmp_path / "host", text)), _TOKEN)
+    assert isinstance(halted, HaltedRunner)
+    assert any(
+        "overload.backoff_cap_seconds" in error and "overload.backoff_base_seconds" in error for error in halted.errors
+    )

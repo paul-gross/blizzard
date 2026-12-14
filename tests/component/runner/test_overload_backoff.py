@@ -19,8 +19,9 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.overload import ProviderOverload
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.overload import BACKOFF_LIMIT, backoff_delay
+from blizzard.runner.leases.overload import DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
 from blizzard.runner.lifecycle.dormant import DormantSession
+from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.steps import Advance
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -37,6 +38,7 @@ from tests.support.runner_mint import new_mint
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
+_FIRST_WAIT = timedelta(seconds=DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS)
 
 
 def _store(tmp_path: Path):
@@ -69,7 +71,13 @@ def _seed_exited_lease(store: SqlAlchemyRunnerStore):
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
 
 
-def _ctx(store: SqlAlchemyRunnerStore, harness: FakeHarness, *, clock: FixedClock | None = None):
+def _ctx(
+    store: SqlAlchemyRunnerStore,
+    harness: FakeHarness,
+    *,
+    clock: FixedClock | None = None,
+    config: LoopConfig | None = None,
+):
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     return hub, make_context(
@@ -79,6 +87,7 @@ def _ctx(store: SqlAlchemyRunnerStore, harness: FakeHarness, *, clock: FixedCloc
         harness=harness,
         probe=FakeProbe(),
         clock=clock if clock is not None else FixedClock(_NOW),
+        config=config,
     )
 
 
@@ -100,7 +109,7 @@ def test_a_single_overload_backs_off_the_worker_generation_without_judging(tmp_p
     assert store.overload_streak("lease_1", 1) == 1
     facts = store.open_overload_facts()
     assert len(facts) == 1
-    assert facts[0].resume_after == _NOW + backoff_delay(1)
+    assert facts[0].resume_after == _NOW + _FIRST_WAIT
     assert store.attempt_count("ch_1", "nd_build") == 1  # no retry consumed
     lease = store.active_lease("lease_1")
     assert lease is not None and lease.epoch == 1 and lease.session_id == "sess-a"  # unmoved
@@ -120,7 +129,7 @@ def test_backing_off_is_a_no_op_until_resume_after_elapses(tmp_path: Path):
     assert harness.resumed == []
     assert store.overload_streak("lease_1", 1) == 1
 
-    clock.advance(backoff_delay(1) - timedelta(seconds=1))
+    clock.advance(_FIRST_WAIT - timedelta(seconds=1))
     Advance(ctx).run()  # one second short — still a no-op
 
     assert harness.resumed == []
@@ -135,7 +144,7 @@ def test_a_backed_off_worker_wakes_the_same_lease_epoch_and_session_after_the_de
     _hub, ctx = _ctx(store, harness, clock=clock)
 
     Advance(ctx).run()  # records, backs off
-    clock.advance(backoff_delay(1))
+    clock.advance(_FIRST_WAIT)
     harness.overload = None  # the harness recovered — the resumed generation must not re-overload
     Advance(ctx).run()  # resume_after has passed — wakes in place
 
@@ -161,7 +170,7 @@ def test_a_backed_off_worker_does_not_wake_while_the_local_brake_holds_even_past
         report_kind=RUNNER_LOCALLY_PAUSED,
         report_payload=json.dumps({"runner_id": "r1", "by": "operator"}),
     )
-    clock.advance(backoff_delay(1))
+    clock.advance(_FIRST_WAIT)
     harness.overload = None
 
     Advance(ctx).run()
@@ -174,32 +183,40 @@ def test_a_backed_off_worker_does_not_wake_while_the_local_brake_holds_even_past
 # --- Consecutive overloads escalate, then fall through -----
 
 
-def test_consecutive_overloads_double_the_backoff_delay_until_the_limit(tmp_path: Path):
-    """Reconstructs the whole streak: ordinals 1-4 each back off for double the last delay,
-    and the 5th (:data:`BACKOFF_LIMIT`) falls through to an ordinary judged completion."""
+def test_consecutive_overloads_wait_out_the_configured_backoff_until_the_attempts_run_out(tmp_path: Path):
+    """Reconstructs a whole streak over non-default settings: each wait doubles from the base and
+    holds at the cap, and the configured attempt falls through to an ordinary judged completion."""
     store = _store(tmp_path)
     _seed_exited_lease(store)
     overload = ProviderOverload(detail="Overloaded: 529")
     harness = FakeHarness(handle=_HANDLE, verdict="pass", overload=overload)
     clock = FixedClock(_NOW)
-    _hub, ctx = _ctx(store, harness, clock=clock)
+    config = LoopConfig(
+        runner_name="r",
+        runner_id="",
+        overload_backoff_base_seconds=10,
+        overload_backoff_cap_seconds=25,
+        overload_attempts=4,
+    )
+    _hub, ctx = _ctx(store, harness, clock=clock, config=config)
+    waits = [timedelta(seconds=seconds) for seconds in (10, 20, 25)]
 
-    for streak_ordinal in range(1, BACKOFF_LIMIT):
+    for streak_ordinal, wait in enumerate(waits, start=1):
         Advance(ctx).run()  # this generation's exit, classified overloaded — backs off
         assert store.overload_streak("lease_1", 1) == streak_ordinal
         facts = store.open_overload_facts()
         assert len(facts) == 1
         assert facts[0].streak_ordinal == streak_ordinal
-        assert facts[0].resume_after == clock.now() + backoff_delay(streak_ordinal)
-        clock.advance(backoff_delay(streak_ordinal))
+        assert facts[0].resume_after == clock.now() + wait
+        clock.advance(wait)
         Advance(ctx).run()  # resume_after has passed — wakes the same lease in place
 
-    assert len(harness.resumed) == BACKOFF_LIMIT - 1
+    assert len(harness.resumed) == len(waits)
     assert store.attempt_count("ch_1", "nd_build") == 1  # still no retry consumed across the whole streak
 
-    Advance(ctx).run()  # the 5th consecutive exit — streak limit reached, falls through and launches
+    Advance(ctx).run()  # the 4th consecutive exit — attempts reached, falls through and launches
 
-    assert store.overload_streak("lease_1", 1) == BACKOFF_LIMIT
+    assert store.overload_streak("lease_1", 1) == 4
     assert store.open_overload_facts() == []  # the fall-through fact carries no resume_after
     assert len(harness.judged) == 1  # judged as usual — the streak limit's own fall-through
 
@@ -222,7 +239,7 @@ def test_a_clean_exit_resets_an_open_streak_so_a_fresh_overload_starts_at_one(tm
     _hub, ctx = _ctx(store, harness, clock=clock)
 
     Advance(ctx).run()  # overloaded once — backs off
-    clock.advance(backoff_delay(1))
+    clock.advance(_FIRST_WAIT)
     harness.overload = None  # recovered
     Advance(ctx).run()  # wakes in place
 
@@ -274,7 +291,7 @@ def test_a_judge_elicitation_overload_backs_off_then_relaunches_a_fresh_elicitat
     Advance(ctx).run()  # still backing off — re-polled, nothing changes
     assert harness.judged == harness.judged[:1]
 
-    clock.advance(backoff_delay(1))
+    clock.advance(_FIRST_WAIT)
     harness.overload = None  # the harness recovered — the fresh elicitation must not re-overload
     Advance(ctx).run()  # resume_after has passed — relaunches a fresh elicitation
 

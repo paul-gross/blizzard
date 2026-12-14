@@ -45,6 +45,11 @@ from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
 from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.leases.worker_stdout import IWorkerStdoutFiles
 from blizzard.runner.lifecycle.drain import DrainCursor
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
@@ -151,6 +156,10 @@ class LoopConfig:
     context_sample_interval_seconds: int = 60
     #: How long a judgement elicitation may go, from its first launch, before it is relaunched or given up.
     judgement_verdict_stale_after_seconds: int = 900
+    #: A provider overload's first wait, the ceiling its doubling stops at, and the streak that falls through.
+    overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
+    overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
+    overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
     #: This runner's runtime directory (``RunnerConfig.root``), absolute; empty means
     #: unresolved, and readers compose nothing from it rather than guessing.
     runner_dir: str = ""
