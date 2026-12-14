@@ -1,7 +1,7 @@
-"""Provider-overload backoff policy and closure — pure domain.
+"""Provider-overload closure — pure domain.
 
-``backoff_delay`` is a pure formula and :meth:`OverloadExit.still_open` closes a fact against a
-lease's own current generation or elicitation launch instant — both pinned by value.
+:meth:`OverloadExit.still_open` closes a fact against a lease's own current generation or
+elicitation launch instant, pinned by value.
 ``backing_off_facts``, the bulk read that applies the predicate, runs against minimal in-memory
 fakes, no I/O."""
 
@@ -29,7 +29,6 @@ from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.overload import (
     OverloadExit,
     backing_off_facts,
-    backoff_delay,
 )
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.throttle.overload import (
@@ -40,15 +39,6 @@ from blizzard.runner.throttle.overload import (
 from tests.support.runner_fakes import FakeHarness, make_store
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-
-
-@pytest.mark.parametrize(
-    ("streak_ordinal", "expected_seconds"),
-    [(1, 10), (2, 20), (3, 40), (4, 50), (10, 50)],
-)
-def test_backoff_delay_doubles_from_the_base_and_holds_at_the_cap(streak_ordinal: int, expected_seconds: int) -> None:
-    delay = backoff_delay(streak_ordinal, base_seconds=10, cap_seconds=50)
-    assert delay == timedelta(seconds=expected_seconds)
 
 
 @dataclass

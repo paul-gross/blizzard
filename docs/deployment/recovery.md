@@ -127,11 +127,11 @@ A worker generation or judge elicitation can exit because the harness's own prov
 Code's `server_error`/529 assistant reply, an OpenCode 529 or `overloaded` error event) rather than because the turn
 actually finished. The runner classifies that exit the same way it classifies a usage limit — a translated fact, never
 inferred from cost or token figures — and, short of
-[`runner[].overload.attempts`](./runner-settings.md#runneroverloadattempts) consecutive overloads on the one lease (five
-by default), backs the lease off instead of judging it: no verdict is elicited, no retry is consumed, and the epoch is
-unchanged. The agent slot and every bound environment stay held exactly as a dormant, ask-parked lease's do, and the
-same session resumes in place — only `pid`/`process_start_time` rewritten — once a durable `resume_after` passes. The
-wait after the first overload in a streak is
+[`runner[].overload.attempts`](./runner-settings.md#runneroverloadattempts) consecutive overloads on one step (five by
+default), backs off instead of judging it: no verdict is elicited and no retry is consumed. The runner keeps its claim
+on the chunk, so the agent slot and every bound environment stay held as they do while a session waits on an answer, and
+the same session resumes in place — only `pid`/`process_start_time` rewritten — once a durable `resume_after` passes.
+The wait after the first overload in a streak is
 [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) (60s by default),
 doubling each further consecutive one up to
 [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds) (15 minutes by
@@ -144,8 +144,8 @@ exactly like an ask- or pause-parked one: REAP and RESUME leave it alone, and AD
 `resume_after`) picks the wait back up wherever the outage left it, waking it late rather than early or not at all. A
 judge elicitation's own overload is closed the same way a worker generation's is — by the next invocation's own identity
 moving on, generation for a worker, launch instant for a judge — never a separate closing write. The overload that
-reaches the configured attempts falls through to today's ordinary path: a worker generation is judged as usual, a
-verdict-less judge elicitation fails the attempt as usual, spending a retry only there.
+reaches `attempts` falls through to the ordinary path: a worker generation is judged as usual, and a judge elicitation
+that left no verdict fails as usual, spending a retry only there.
 
 ## Recovering a forge-auth escalation
 

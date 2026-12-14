@@ -418,7 +418,7 @@ qualifies. An overnight span such as `19:00-08:00` belongs to its starting day.
 
 ## Provider-overload backoff
 
-A lease whose harness invocation reports the provider overloaded waits and resumes the same session, as
+When a worker or judge reports its provider overloaded, the runner waits and resumes the same session, as
 [recovery](./recovery.md#provider-overload-backoff) describes. A change reaches the next overload recorded, not a wait
 already in progress.
 
@@ -431,7 +431,7 @@ lower it to resume sooner.
 ### `runner[].overload.backoff_cap_seconds`
 
 Default: `900` seconds, set as a positive whole number at least [the base wait](#runneroverloadbackoff_base_seconds).
-The longest one wait grows. Raise it to let a long run of overloads keep spacing out; lower it to bound how long a lease
+The longest one wait grows. Raise it to let a long run of overloads keep spacing out; lower it to bound how long a chunk
 sits idle.
 
 ### `runner[].overload.attempts`

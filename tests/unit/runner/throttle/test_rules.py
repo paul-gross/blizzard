@@ -10,7 +10,13 @@ import pytest
 
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
 from blizzard.foundation.spend import SpendFigure
-from blizzard.runner.leases.overload import OverloadExit, OverloadStreak
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+    OverloadExit,
+    OverloadStreak,
+)
 from blizzard.runner.throttle.pause import (
     BRAKE_TRANSITIONS,
     BrakeState,
@@ -126,9 +132,9 @@ def _next(
     streak: OverloadStreak,
     *,
     identity: str = "3",
-    base_seconds: int = 60,
-    cap_seconds: int = 900,
-    attempts: int = 5,
+    base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+    attempts: int = DEFAULT_OVERLOAD_ATTEMPTS,
 ) -> OverloadExit:
     return streak.next_fact(
         lease_id="lease-1",
@@ -144,19 +150,15 @@ def _next(
     )
 
 
-def test_ordinal_below_limit_backs_off_60s() -> None:
-    fact = _next(OverloadStreak(0))
-    assert fact.streak_ordinal == 1
-    assert fact.backing_off
-    assert fact.resume_after == _AT + timedelta(seconds=60)
-    assert _next(OverloadStreak(3)).resume_after == _AT + timedelta(seconds=480)
+def test_the_default_settings_wait_60_120_240_480_and_fall_through_on_the_fifth_overload() -> None:
+    facts = [_next(OverloadStreak(count)) for count in range(5)]
 
-
-def test_the_default_attempts_fall_through_on_the_fifth_consecutive_overload() -> None:
-    fact = _next(OverloadStreak(4))
-    assert fact.streak_ordinal == 5
-    assert not fact.backing_off
-    assert fact.resume_after is None
+    assert [fact.streak_ordinal for fact in facts] == [1, 2, 3, 4, 5]
+    assert [fact.backing_off for fact in facts] == [True, True, True, True, False]
+    assert [fact.resume_after for fact in facts] == [
+        *(_AT + timedelta(seconds=seconds) for seconds in (60, 120, 240, 480)),
+        None,
+    ]
 
 
 def test_the_configured_values_set_each_wait_and_the_falling_through_attempt() -> None:
@@ -202,9 +204,9 @@ def test_judge_fact_open_only_while_launch_matches() -> None:
         invocation_kind="judge",
         invocation_identity=launched.isoformat(),
         at=_AT,
-        base_seconds=60,
-        cap_seconds=900,
-        attempts=5,
+        base_seconds=DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+        cap_seconds=DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+        attempts=DEFAULT_OVERLOAD_ATTEMPTS,
     )
     assert fact.still_open(generation=3, elicitation_launched_at=launched)
     assert not fact.still_open(generation=3, elicitation_launched_at=launched + timedelta(seconds=1))
