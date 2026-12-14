@@ -23,6 +23,8 @@ DEFAULT_ACTION_PASS_SECONDS = 300
 DEFAULT_DELIVERY_INTERVAL_SECONDS = 2.0
 #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
 DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS = 300
+#: How old a runner's or a host's subscription usage reading may grow before it reads stale, in seconds.
+DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS = 900
 #: How long a hub sign-in session stays valid with no activity, in seconds — a generous working-day window.
 DEFAULT_SESSION_IDLE_SECONDS = 86400
 #: The cap on a hub sign-in session's lifetime regardless of activity, in seconds — thirty days.

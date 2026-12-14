@@ -254,6 +254,17 @@ def test_node_default_durations_must_fit_timedelta(tmp_path: Path) -> None:
         load_hub_config(tmp_path)
 
 
+def test_runner_usage_stale_after_seconds_defaults_to_900_and_round_trips_through_to_toml_and_load(
+    tmp_path: Path,
+) -> None:
+    config = _hub_config(tmp_path)
+    assert config.runner_usage_stale_after_seconds == 900
+    edited = dataclasses.replace(config, runner_usage_stale_after_seconds=3600)
+    edited.config_path.write_text(edited.to_toml())
+
+    assert load_hub_config(edited.root).runner_usage_stale_after_seconds == 3600
+
+
 def test_annotation_interval_seconds_absent_from_toml_defaults_to_120(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
@@ -1138,7 +1149,15 @@ auth_path = "/a/auth.json"
 """
 
 
-@pytest.mark.parametrize("key", ["action_pass_seconds", "annotation_interval_seconds", "runner_offline_after_seconds"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "action_pass_seconds",
+        "annotation_interval_seconds",
+        "runner_offline_after_seconds",
+        "runner_usage_stale_after_seconds",
+    ],
+)
 @pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
 def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
     from blizzard.hub.config import ConfigError
@@ -1148,12 +1167,13 @@ def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, 
         load_hub_config(tmp_path)
 
 
-def test_runner_offline_cutoff_must_fit_timedelta(tmp_path: Path) -> None:
+@pytest.mark.parametrize("key", ["runner_offline_after_seconds", "runner_usage_stale_after_seconds"])
+def test_runner_thresholds_must_fit_timedelta(tmp_path: Path, key: str) -> None:
     from blizzard.hub.config import ConfigError
 
     config = tmp_path / "blizzard-hub.toml"
-    config.write_text("runner_offline_after_seconds = 86399999999999\n")
-    assert load_hub_config(tmp_path).runner_offline_after_seconds == 86399999999999
-    config.write_text("runner_offline_after_seconds = 86400000000000\n")
-    with pytest.raises(ConfigError, match="runner_offline_after_seconds"):
+    config.write_text(f"{key} = 86399999999999\n")
+    assert getattr(load_hub_config(tmp_path), key) == 86399999999999
+    config.write_text(f"{key} = 86400000000000\n")
+    with pytest.raises(ConfigError, match=key):
         load_hub_config(tmp_path)

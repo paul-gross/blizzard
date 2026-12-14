@@ -148,7 +148,7 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
   {
     id: 'fleet-presence',
     title: 'Fleet presence',
-    intro: 'How the hub decides whether runners and hosts are connected.',
+    intro: 'How the hub decides whether runners and hosts are connected and their usage readings current.',
     settings: [
       {
         key: 'runner_offline_after_seconds',
@@ -157,6 +157,12 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
           'How long the hub waits after last hearing from a runner or host before showing it as offline. When it ' +
           'is next heard from after that, it counts as reconnecting. Set this longer than the gaps between check-ins ' +
           'your runners and hosts actually have, or they will appear to drop off and reconnect.',
+        kind: seconds(1),
+      },
+      {
+        key: 'runner_usage_stale_after_seconds',
+        title: 'Usage staleness threshold',
+        prose: 'How old a runner or host usage reading can be before it counts as stale. Keep it longer than the runner sample interval.',
         kind: seconds(1),
       },
     ],

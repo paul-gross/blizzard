@@ -51,6 +51,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_NODE_STUCK_TURNS,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS,
     DEFAULT_SESSION_IDLE_SECONDS,
     DEFAULT_SESSION_MAX_AGE_SECONDS,
     ENV_DB_URL,
@@ -627,9 +628,6 @@ def _egress_integer(raw: ConfigView, key: str, default: int, *, minimum: int) ->
     return value
 
 
-#: The most seconds a duration setting may hold: the longest span a ``timedelta`` carries.
-
-
 def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     value = raw.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -637,9 +635,8 @@ def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     return value
 
 
-def _offline_after_seconds(raw: ConfigView) -> int:
-    key = "runner_offline_after_seconds"
-    value = _positive_seconds(raw, key, DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS)
+def _threshold_seconds(raw: ConfigView, key: str, default: int) -> int:
+    value = _positive_seconds(raw, key, default)
     if value > _MAX_TIMEDELTA_SECONDS:
         raise ConfigError(f"{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
     return value
@@ -709,6 +706,8 @@ class HubConfig:
     delivery_tick_seconds: float = DEFAULT_DELIVERY_INTERVAL_SECONDS
     #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
     runner_offline_after_seconds: int = DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+    #: How old a runner's or a host's subscription usage reading may grow before it reads stale, in seconds.
+    runner_usage_stale_after_seconds: int = DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
     #: Instance-level forge-write posture for closing — false declines every
     #: configured source's closer (never the built-in hub source's, which writes no forge)
     #: so a non-canonical hub can't close real items; true (the default) is unconditional, so a
@@ -870,6 +869,9 @@ class HubConfig:
             "# hub last heard from it within this long, and offline past it. A contact after\n"
             "# the cutoff is a reconnect.\n",
             f"runner_offline_after_seconds = {self.runner_offline_after_seconds}\n",
+            "\n# Usage staleness threshold, in seconds: a runner's or a host's subscription usage\n"
+            "# reading older than this reads stale. Keep it above the runner's sample interval.\n",
+            f"runner_usage_stale_after_seconds = {self.runner_usage_stale_after_seconds}\n",
             "\n# Forge-write posture for closing delivered work items. true (the\n"
             "# default) closes through every configured work source; set false on a\n"
             "# non-canonical hub — dev, staging, or a restored snapshot — so it never writes to\n"
@@ -1052,7 +1054,12 @@ class HubConfig:
             ),
             action_pass_seconds=_positive_seconds(raw, "action_pass_seconds", DEFAULT_ACTION_PASS_SECONDS),
             delivery_tick_seconds=float(delivery_tick),
-            runner_offline_after_seconds=_offline_after_seconds(raw),
+            runner_offline_after_seconds=_threshold_seconds(
+                raw, "runner_offline_after_seconds", DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+            ),
+            runner_usage_stale_after_seconds=_threshold_seconds(
+                raw, "runner_usage_stale_after_seconds", DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
+            ),
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
             transcripts=TranscriptCapsConfig.of(raw.table("transcripts")),

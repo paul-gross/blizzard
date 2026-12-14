@@ -527,6 +527,16 @@
       "type": "integer"
     },
     {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner_usage_stale_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,

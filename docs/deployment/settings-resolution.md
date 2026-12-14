@@ -50,6 +50,7 @@ names overlap.
 | `produces_mode`                                      | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                                  |
 | `route_token_mode`                                   | `HUB_REGISTRY`     | `"warn"`                           | hub          | UNDOCUMENTED                                                                  |
 | `runner_offline_after_seconds`                       | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
+| `runner_usage_stale_after_seconds`                   | `HUB_REGISTRY`     | `900`                              | hub          | [Account](./hub-settings.md#runner_usage_stale_after_seconds)                 |
 | `tracing.batch_limit`                                | `HUB_REGISTRY`     | `200`                              | hub          | UNDOCUMENTED                                                                  |
 | `tracing.max_lag_seconds`                            | `HUB_REGISTRY`     | `86400`                            | hub          | UNDOCUMENTED                                                                  |
 | `tracing.replay_max_window`                          | `HUB_REGISTRY`     | `604800`                           | hub          | UNDOCUMENTED                                                                  |
@@ -170,11 +171,12 @@ names overlap.
 
 ## Pairs
 
-| First                                                                                               | Second                                                                                            | Rule                                                                                           |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes)                 | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes)           | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
-| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)                          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)                        | In force, the share held from sweeping is at least the share held from watching.               |
-| [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds) | The cap is at least the base.                                                                  |
+| First                                                                                               | Second                                                                                               | Rule                                                                                           |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes)                 | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes)              | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
+| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)                          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)                           | In force, the share held from sweeping is at least the share held from watching.               |
+| [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds)    | The cap is at least the base.                                                                  |
+| [Hub `runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds)        | [`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds) | The runner samples usage more often than the hub calls a reading stale.                        |
 
 ## Left in code
 

@@ -191,7 +191,7 @@ def test_a_hosts_members_follow_its_roster_by_slug_naming_its_live_spenders() ->
         _runner("rn_3", subscription=None, host_id="hs_1"),
     ]
 
-    members = host_members(host, usage, under, now=_AT)
+    members = host_members(host, usage, under, now=_AT, stale_after=timedelta(minutes=15))
 
     assert [(m.view.slug, m.provider, m.runners, m.host_id, m.host_name, m.runner_id) for m in members] == [
         ("max", "anthropic", ("rn_1",), "hs_1", "box", None),
@@ -210,7 +210,7 @@ def test_a_host_less_runners_members_name_it_as_the_spender_of_its_registered_sl
         ),
     )
 
-    members = runner_members(runner, now=_AT)
+    members = runner_members(runner, now=_AT, stale_after=timedelta(minutes=15))
 
     assert [(m.view.slug, m.provider, m.runners, m.runner_id, m.host_id) for m in members] == [
         ("max", "anthropic", ("rn_solo",), "rn_solo", None),
@@ -225,6 +225,6 @@ def test_tenant_members_are_the_hosts_in_order_then_only_host_less_runners() -> 
     hosted = _runner("rn_hosted", subscription="max", host_id="hs_late", declared_subscriptions=roster)
     usage = {h.host_id: HostUsage(samples=(), misses=()) for h in hosts}
 
-    members = tenant_members(hosts, usage, {}, [hosted, solo], now=_AT)
+    members = tenant_members(hosts, usage, {}, [hosted, solo], now=_AT, stale_after=timedelta(minutes=15))
 
     assert [(m.host_id, m.runner_id) for m in members] == [("hs_late", None), ("hs_early", None), (None, "rn_solo")]

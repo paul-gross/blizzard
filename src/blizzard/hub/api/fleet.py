@@ -1701,6 +1701,7 @@ def get_runner(
     clock: runners_api.Clock,
     projects: runners_api.Projects,
     hosts: runners_api.Hosts,
+    usage_stale: runners_api.UsageStale,
 ) -> object:
     """The calling runner's own declarative state — its pull read; 403 when retired or when the path
     names another runner, 409 before its first registration."""
@@ -1715,6 +1716,7 @@ def get_runner(
     view = runners_api.runner_view(
         service.own_liveness(registration),
         now=clock.now(),
+        stale_after=usage_stale.threshold(),
         projects=runners_api.served_projects(projects, registration.served),
         hosts=runners_api.hosts_of(hosts, [registration]),
     )
