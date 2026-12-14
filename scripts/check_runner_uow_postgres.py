@@ -2,9 +2,9 @@
 
 Each case runs on its own runner store migrated to head, one connection per thread, so no case leans on rows another
 left behind. Every unit opens through the production openers and every write goes through a production store method; the
-driver only observes backends and holds a unit open. A two-writer exclusion case holds the first unit until Postgres
-names it as what blocks the second; a first-insert case holds every writer at its first savepoint, after each has missed
-the row and before any inserts it."""
+driver only observes backends, holds a unit open, and holds a lock row against one. A two-writer exclusion case holds
+the first unit until Postgres names it as what blocks the second; a first-insert case holds every writer at its first
+savepoint, after each has missed the row and before any inserts it."""
 
 from __future__ import annotations
 
@@ -176,21 +176,21 @@ class _Threads:
                 self.succeed(name)
                 raise RuntimeError(f"{name} never reached its hold point")
 
-    def wait_blocked(self, store: _Store, waiting: str, holder: str) -> None:
-        """Return once Postgres names ``holder``'s backend as blocking ``waiting``'s."""
+    def wait_blocked(self, store: _Store, waiting: str, holder: int) -> None:
+        """Return once Postgres names backend ``holder`` as blocking ``waiting``'s."""
         deadline = time.monotonic() + _TIMEOUT
         with store.engine.connect() as conn:
             while time.monotonic() < deadline:
                 pid = store.locks.pids.get(waiting)
                 if pid is not None:
                     blockers = conn.execute(sa.text("SELECT pg_blocking_pids(:pid)"), {"pid": pid}).scalar_one()
-                    if store.locks.pids[holder] in blockers:
+                    if holder in blockers:
                         return
                 if not self._threads[waiting].is_alive():
                     self.succeed(waiting)
-                    raise RuntimeError(f"{waiting} did not wait for {holder}")
+                    raise RuntimeError(f"{waiting} did not wait for backend {holder}")
                 time.sleep(0.02)
-        raise RuntimeError(f"{waiting} never blocked on {holder}")
+        raise RuntimeError(f"{waiting} never blocked on backend {holder}")
 
 
 def _held_pair(
@@ -202,7 +202,7 @@ def _held_pair(
         threads.start("first", first)
         threads.wait_held("first")
         threads.start("second", second)
-        threads.wait_blocked(store, "second", "first")
+        threads.wait_blocked(store, "second", store.locks.pids["first"])
         gate.released.set()
         threads.succeed("first")
         return threads.outcome("second")
@@ -404,42 +404,22 @@ def _case_different_keys(store: _Store) -> None:
         threads.succeed("first")
 
 
-@contextmanager
-def _lock_row_updates(engine: Engine, gate: _Gate) -> Generator[dict[str, list[tuple[str, str]]]]:
-    """Note the lock rows each thread updates, in order, holding ``first`` at ``gate`` before its second one."""
-    taken: dict[str, list[tuple[str, str]]] = {}
-
-    def before(conn: Any, cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
-        if not statement.startswith("UPDATE store_locks"):
-            return
-        name = threading.current_thread().name
-        order = taken.setdefault(name, [])
-        if name == "first" and len(order) == 1:
-            gate.hold()
-        order.append((parameters["namespace_1"], parameters["key_1"]))
-
-    event.listen(engine, "before_cursor_execute", before)
-    try:
-        yield taken
-    finally:
-        event.remove(engine, "before_cursor_execute", before)
-
-
 def _case_overlapping_sets(store: _Store) -> None:
-    units, gate = store.host_units(), _Gate()
-    declared = [host_settings_lock(), runner_lock(_A), runner_lock(_B)]
+    units, held = store.host_units(), runner_lock(_A)
+    declared = [host_settings_lock(), held, runner_lock(_B)]
     reverse = [runner_lock(_B), host_settings_lock()]
     store.take(units, keys=declared)
-    # The first stops holding only its first lock, so a second taking its own set in any other order would hold a
-    # lock the first still needs, and the two would deadlock.
-    with _lock_row_updates(store.engine, gate) as taken:
-        _raise_if(_held_pair(store, gate, _writing(units, keys=declared), _writing(units, keys=reverse)))
-    expected = {
-        "first": [("host_settings", ""), ("runner", _A), ("runner", _B)],
-        "second": [("host_settings", ""), ("runner", _B)],
-    }
-    if taken != expected:
-        raise RuntimeError(f"lock sets were not taken in declared order: {taken}")
+    # Holding one runner's lock row stalls the first between its locks, holding the host settings key alone of the two
+    # the sets share. A second taking its own set out of order would then hold a row the first still needs.
+    with _Threads() as threads, store.engine.connect() as blocker:
+        row = (s.store_locks.c.namespace == held.namespace.value) & (s.store_locks.c.key == held.key)
+        blocker.execute(s.store_locks.update().where(row).values(key=held.key))
+        threads.start("first", _writing(units, keys=declared))
+        threads.wait_blocked(store, "first", _pid(blocker))
+        threads.start("second", _writing(units, keys=reverse))
+        threads.wait_blocked(store, "second", store.locks.pids["first"])
+        blocker.rollback()
+        threads.succeed()
 
 
 class _PassingCheck:
