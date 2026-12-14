@@ -385,19 +385,29 @@ Locally the same tier is `mise run store-baseline`; set `BLIZZARD_STORE_BASELINE
 Postgres legs, and give `gh` a token (`GH_TOKEN`, plus `GH_REPO` outside a GitHub checkout) to download the floor's
 wheel.
 
-## The Postgres concurrency proof
+## The Postgres concurrency proofs
 
-[`.github/workflows/postgres-uow-concurrency.yml`](../.github/workflows/postgres-uow-concurrency.yml) runs
-`scripts/check_hub_uow_postgres.py` (`blizzard:postgres-uow-concurrency`) against a `postgres:16` service, daily and on
-demand (`workflow_dispatch`). SQLite's single writer lock serializes every writer, so only Postgres can show whether the
-hub's locks hold: the script races pairs of writers on a scratch database, then on a second database migrated to head,
-with foreign keys enforced, runs a scoped write against a tenant's close in both orders, two closes of the last two open
-tenants, the drain of a tenant with a row in every table it owns, keyed locks of different keys, and egress cursor
-serialization for a pass followed by a reset and for queued resets, including stale pass rejection. A failing case exits
-non-zero and fails the run. It is never called by another workflow and never runs on a pull request or a `master` push.
+[`.github/workflows/postgres-uow-concurrency.yml`](../.github/workflows/postgres-uow-concurrency.yml) runs two proofs
+against one `postgres:16` service, daily and on demand (`workflow_dispatch`). SQLite's single writer lock serializes
+every writer, so only Postgres can show whether the locks hold. A failing case exits non-zero and fails the run, and the
+runner proof runs even when the hub proof fails. The workflow is never called by another workflow and never runs on a
+pull request or a `master` push.
+
+`scripts/check_hub_uow_postgres.py` (`blizzard:postgres-uow-concurrency`) races pairs of hub writers on a scratch
+database, then on a second database migrated to head, with foreign keys enforced, runs a scoped write against a tenant's
+close in both orders, two closes of the last two open tenants, the drain of a tenant with a row in every table it owns,
+keyed locks of different keys, and egress cursor serialization for a pass followed by a reset and for queued resets,
+including stale pass rejection.
+
+`scripts/check_runner_uow_postgres.py` (`blizzard:postgres-runner-uow-concurrency`) gives each case its own runner store
+migrated to head and races, one connection per thread: the lease, hosting and key locks, overlapping lock sets named in
+different orders, the runner settings compare-and-set and its rollback, the first host settings write and host record
+create, attachment declaration against the judgement capture in both orders, the graph artifact, lease token and
+workspace prompt first writes, and the first allocation of the outbox and fact counters.
 
 Locally, set `BLIZZARD_UOW_POSTGRES_URL` to a Postgres server whose user may create and drop databases and run
-`uv run --extra postgres python scripts/check_hub_uow_postgres.py`.
+`uv run --extra postgres python scripts/check_hub_uow_postgres.py` or
+`uv run --extra postgres python scripts/check_runner_uow_postgres.py`.
 
 ## Migration fixtures on SQLite and PostgreSQL
 
