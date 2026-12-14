@@ -3,6 +3,7 @@
 
 import { SECOND_UNITS, WARN_ENFORCE, bytes, count, seconds } from './hub-settings-spec.model';
 import type { SettingGroupSpec, SettingSpec } from './hub-settings-spec.model';
+import { SWEEP_SETTING_GROUP } from './hub-settings-sweep-group.model';
 
 export { BYTE_UNITS, SECOND_UNITS } from './hub-settings-spec.model';
 export type { SettingChoice, SettingGroupSpec, SettingKind, SettingSpec, SettingUnit } from './hub-settings-spec.model';
@@ -36,6 +37,7 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
       },
     ],
   },
+  SWEEP_SETTING_GROUP,
   {
     id: 'forge',
     title: 'Forge integration',

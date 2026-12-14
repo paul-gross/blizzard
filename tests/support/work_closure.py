@@ -14,6 +14,10 @@ NOW = datetime(2026, 8, 1, tzinfo=UTC)
 FAKE_TENANT = TenantId("ten_close_drain")
 
 
-def sweep_over(corpus: IReadCloseIntentCorpus, drainer: CloseIntentDrainer, clock: IClock) -> CloseDrainSweep:
+def sweep_over(
+    corpus: IReadCloseIntentCorpus, drainer: CloseIntentDrainer, clock: IClock, *, interval_seconds: int = 60
+) -> CloseDrainSweep:
     """The hub's drain pass over ``corpus``, handing every tenant's due intents to ``drainer``."""
-    return CloseDrainSweep(corpus=corpus, tenant=lambda _tenant: drainer, clock=clock)
+    return CloseDrainSweep(
+        interval=lambda: interval_seconds, corpus=corpus, tenant=lambda _tenant: drainer, clock=clock
+    )

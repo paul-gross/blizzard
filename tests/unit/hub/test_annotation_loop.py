@@ -24,7 +24,10 @@ from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.sweeps.locks import SweepLocks
 from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 from blizzard.hub.domain.sweeps.roster import ISweepsEveryTenant, SweepRoster
+from blizzard.hub.settings.service import HubSettingsAuthoring
+from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.store.errors import HubStoreErrorFactory
+from tests.support.config_inputs import load_hub_config
 
 
 class _CountingReconciler:
@@ -59,7 +62,7 @@ async def test_settings_read_failure_retries_without_running_a_pass(tmp_path: Pa
         loop.call_soon_threadsafe(shutdown.set)
 
     with capture_logs() as logs:
-        await asyncio.wait_for(Sweep(SweepName.CLOSE_DRAIN, reconcile, 0, shutdown, pass_config=config).run(), 2)
+        await asyncio.wait_for(Sweep(SweepName.CLOSE_DRAIN, reconcile, 86400, shutdown, pass_config=config).run(), 3)
     assert reads == 2
     assert calls == 1
     assert any(entry["event"] == "sweep settings read failed" for entry in logs)
@@ -326,6 +329,7 @@ class _FakeProcess:
         self.close_drain = close_drain or _CountingReconciler()
         self.event_derivation = event_derivation or _CountingReconciler()
         self.tenant_teardown_sweep = _CountingReconciler()
+        self.cadence = _CountingReconciler()
         self.annotation = annotation
         self.action_loop = ActionLoop()
         # The process ``lifespan`` resolves the action loop from and closes the tenant scopes of.
@@ -345,6 +349,7 @@ class _FakeProcess:
     @property
     def sweeps(self) -> SweepRoster:
         built: dict[SweepName, ISweepsEveryTenant] = {
+            SweepName.CADENCE: self.cadence,
             SweepName.EVENT_DERIVATION: self.event_derivation,
             SweepName.CLOSE_DRAIN: self.close_drain,
             SweepName.TENANT_TEARDOWN: self.tenant_teardown_sweep,
@@ -366,6 +371,74 @@ class _FakeApp(FastAPI):
         self.state.shutdown = asyncio.Event()
         self.state.platform_tracing = DisabledPlatformTracing()
         self.state.flow_driver = None
+
+
+@pytest.mark.parametrize(
+    ("name", "initial"),
+    [
+        (SweepName.EVENT_DERIVATION, 300),
+        (SweepName.CLOSE_DRAIN, 300),
+        (SweepName.TENANT_TEARDOWN, 300),
+        (SweepName.CADENCE, 300),
+        (SweepName.CADENCE, 10**400),
+    ],
+)
+@pytest.mark.usefixtures("no_early_second_pass")
+async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name: SweepName, initial: int) -> None:
+    def configured(seconds: int) -> HubConfig:
+        (tmp_path / "blizzard-hub.toml").write_text(f"[sweeps.{name}]\ninterval_seconds = {seconds}\n")
+        return load_hub_config(tmp_path)
+
+    listeners: list[Callable[[frozenset[str]], None]] = []
+
+    def subscribe(listener: Callable[[frozenset[str]], None]) -> Callable[[], None]:
+        listeners.append(listener)
+        return listeners.clear
+
+    services = _FakeProcess(work_sources=_FakeWorkSources())
+    current = configured(initial)
+    app = _FakeApp(services, current)
+    resolve = services.process.resolver.get
+    read = asyncio.Event()
+
+    def resolved() -> HubConfig:
+        read.set()
+        return current
+
+    def get(key: object) -> object:
+        if key == (HubSettingsAuthoring | None):
+            return SimpleNamespace(subscribe=subscribe)
+        if key is HubConfigSource:
+            return SimpleNamespace(resolved=resolved)
+        return resolve(key)
+
+    services.process.resolver.get = get
+    sweep = next(s for s in Sweep.all(app) if s.config_name == name)
+    assert sweep.interval_seconds == initial
+    counter = {
+        SweepName.CLOSE_DRAIN: services.close_drain,
+        SweepName.EVENT_DERIVATION: services.event_derivation,
+        SweepName.TENANT_TEARDOWN: services.tenant_teardown_sweep,
+        SweepName.CADENCE: services.cadence,
+    }[name]
+    task = asyncio.create_task(sweep.run())
+    try:
+        async with asyncio.timeout(3):
+            while counter.calls < 1:
+                await asyncio.sleep(0.01)
+            # Recompute the live wait from the integer itself, not the initial float jitter.
+            read.clear()
+            current = configured(initial + 1)
+            listeners[0](frozenset({f"sweeps.{name}.interval_seconds"}))
+            await read.wait()
+            assert counter.calls == 1
+            current = configured(1)
+            listeners[0](frozenset({f"sweeps.{name}.interval_seconds"}))
+            while counter.calls < 2:
+                await asyncio.sleep(0.01)
+    finally:
+        sweep.shutdown.set()
+        await asyncio.wait_for(task, 1)
 
 
 @pytest.fixture
@@ -555,7 +628,7 @@ async def test_the_sweep_set_has_no_sweep_for_a_stepped_one(tmp_path: Path) -> N
 
     names = [sweep.config_name for sweep in Sweep.all(_FakeApp(services, config))]
 
-    assert names == [SweepName.EVENT_DERIVATION, SweepName.TENANT_TEARDOWN]
+    assert names == [SweepName.EVENT_DERIVATION, SweepName.TENANT_TEARDOWN, SweepName.CADENCE]
 
 
 @pytest.mark.usefixtures("no_early_second_pass")

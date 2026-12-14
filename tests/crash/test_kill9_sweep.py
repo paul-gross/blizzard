@@ -29,7 +29,8 @@ from blizzard.foundation.node_steps import Executor
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.app import CLOSE_DRAIN_INTERVAL_SECONDS
+from blizzard.hub.config_defaults import DEFAULT_SWEEP_INTERVALS
+from blizzard.hub.domain.sweeps.names import SweepName
 from blizzard.hub.domain.tenancy.teardown import DRAIN_BATCH_ROWS
 from blizzard.hub.store import schema as hub_schema
 from blizzard.hub.store.scoped import is_tenant_owned
@@ -4122,9 +4123,9 @@ def test_kill9_at_close_crash_point(crash_env: CrashEnv, tmp_path: Path, point: 
         # Unlike every other family here, this crash point fires inside a periodically
         # jittered sweep (`Sweep.all`), not a synchronous request: its first pass runs
         # before the intent exists, so reaching the point can wait up to a full
-        # `CLOSE_DRAIN_INTERVAL_SECONDS` for the jittered second pass. The default
+        # the close-drain interval for the jittered second pass. The default
         # `wait_death` timeout equals that interval exactly, racing its own upper bound.
-        code = wait_death(hub_proc, timeout=CLOSE_DRAIN_INTERVAL_SECONDS + 60.0)
+        code = wait_death(hub_proc, timeout=DEFAULT_SWEEP_INTERVALS[SweepName.CLOSE_DRAIN] + 60.0)
         assert code == -9, f"armed hub at {point} exited {code}, not SIGKILL (-9); point never reached?"
         _assert_invariants(runner_dir, hub_dir, when=f"immediately after kill at {point}", after_recovery=False)
 

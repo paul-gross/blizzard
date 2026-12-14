@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.flags import FlagRegistry
@@ -13,9 +16,96 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.hub.app import Sweep
 from blizzard.hub.composition import build_hub_settings
 from blizzard.hub.config_keys import HUB_REGISTRY
+from blizzard.hub.domain.chunk.model import WorkItemCloseOutcome
 from blizzard.hub.domain.sweeps.names import SweepName
+from blizzard.hub.domain.work_items.closure import CloseDrainSweep
+from blizzard.hub.process_root import HubProcess
 from blizzard.hub.settings.footing import HubSettingsFooting
-from tests.support.scaffolding import build_hub, hub_level_connections
+from blizzard.hub.settings.pass_config import bind_pass_config
+from blizzard.hub.settings.source import HubConfigSource
+from tests.support.scaffolding import build_hub, default_tenant, hub_level_connections
+from tests.support.tenant_sweeps import landed_hub_ref
+
+
+def test_close_retry_base_changes_only_at_the_next_entry(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, with_settings=True)
+    assert hub.settings is not None
+    tenant = default_tenant(hub.engine)
+    delivery = landed_hub_ref(hub, tenant, "ch_retry").delivery
+    [intent] = delivery.pending_close_intents()
+    delivery.record_work_item_closure(
+        intent.chunk_id, pointer=intent.ref, outcome=WorkItemCloseOutcome.FAILED, reason="busy", at=hub.clock.now()
+    )
+    [failed] = delivery.pending_close_intents()
+    process: HubProcess = hub.wired_app.state.hub_process
+    source = process.resolver.get(HubConfigSource)
+    drain = process.resolver.get(CloseDrainSweep)
+    assert source.resolved().sweep_intervals == {
+        SweepName.EVENT_DERIVATION: 60,
+        SweepName.CLOSE_DRAIN: 60,
+        SweepName.TENANT_TEARDOWN: 30,
+        SweepName.CADENCE: 60,
+    }
+    hub.clock.advance(timedelta(seconds=17))
+    with bind_pass_config(source.resolved()):
+        hub.settings.authoring.apply(
+            Change("edit", sets={"sweeps.close_drain.interval_seconds": 17}), if_match=0, door="api", actor="test"
+        )
+        drain.sweep()
+        assert delivery.pending_close_intents() == [failed]
+    with bind_pass_config(source.resolved()):
+        assert drain.sweep_tenant(tenant) is None
+        assert delivery.pending_close_intents() == []
+
+
+def test_settings_preserve_intervals_beyond_the_float_clock_range(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, with_settings=True)
+    assert hub.settings is not None
+    hub.settings.authoring.apply(
+        Change("edit", sets={"sweeps.cadence.interval_seconds": 10**400}), if_match=0, door="api", actor="test"
+    )
+    process: HubProcess = hub.wired_app.state.hub_process
+    assert process.resolver.get(HubConfigSource).resolved().sweep_intervals[SweepName.CADENCE] == 10**400
+
+
+@pytest.mark.parametrize(
+    "name", [SweepName.EVENT_DERIVATION, SweepName.CLOSE_DRAIN, SweepName.TENANT_TEARDOWN, SweepName.CADENCE]
+)
+async def test_committed_interval_reschedules_the_current_and_following_wait(tmp_path: Path, name: SweepName) -> None:
+    hub = build_hub(tmp_path, with_settings=True)
+    assert hub.settings is not None
+    key = f"sweeps.{name}.interval_seconds"
+    hub.settings.authoring.apply(Change("edit", sets={key: 300}), if_match=0, door="api", actor="test")
+    timed = next(s for s in Sweep.all(hub.wired_app) if s.config_name == name)
+    loop = asyncio.get_running_loop()
+    passes: asyncio.Queue[float] = asyncio.Queue()
+    waiting = asyncio.Event()
+    ticks = 0
+
+    def timer() -> float:
+        nonlocal ticks
+        ticks += 1
+        if ticks == 3:  # pass start, pass end, then the start of the first wait
+            waiting.set()
+        return time.monotonic()
+
+    def record() -> None:
+        loop.call_soon_threadsafe(passes.put_nowait, time.monotonic())
+
+    # Pin the first wait so random jitter cannot cause an early second pass.
+    sweep = replace(timed, reconciler=record, jitter_seconds=300, timer=timer)
+    task = asyncio.create_task(sweep.run())
+    try:
+        first = await asyncio.wait_for(passes.get(), 3)
+        await asyncio.wait_for(waiting.wait(), 3)
+        hub.settings.authoring.apply(Change("edit", sets={key: 1}), if_match=1, door="api", actor="test")
+        second = await asyncio.wait_for(passes.get(), 3)
+        third = await asyncio.wait_for(passes.get(), 3)
+        assert 0.8 <= second - first < 3
+        assert 0.8 <= third - second < 3
+    finally:
+        sweep.shutdown.set()
+        await asyncio.wait_for(task, 2)
 
 
 async def test_committed_shorter_interval_wakes_an_existing_wait(tmp_path: Path) -> None:

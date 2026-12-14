@@ -25,6 +25,10 @@ names overlap.
 | Knob                                                 | Where it lives     | Default                            | Level        | Account                                                                       |
 | ---------------------------------------------------- | ------------------ | ---------------------------------- | ------------ | ----------------------------------------------------------------------------- |
 | `action_pass_seconds`                                | `HUB_REGISTRY`     | `300`                              | hub          | [Account](./hub-settings.md#action_pass_seconds)                              |
+| `sweeps.event_derivation.interval_seconds`           | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#sweepsevent_derivationinterval_seconds)           |
+| `sweeps.close_drain.interval_seconds`                | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#sweepsclose_draininterval_seconds)                |
+| `sweeps.tenant_teardown.interval_seconds`            | `HUB_REGISTRY`     | `30`                               | hub          | [Account](./hub-settings.md#sweepstenant_teardowninterval_seconds)            |
+| `sweeps.cadence.interval_seconds`                    | `HUB_REGISTRY`     | `60`                               | hub          | [Account](./hub-settings.md#sweepscadenceinterval_seconds)                    |
 | `annotation_interval_seconds`                        | `HUB_REGISTRY`     | `120`                              | hub          | UNDOCUMENTED                                                                  |
 | `auth.login_throttle.capacity`                       | `HUB_REGISTRY`     | `10`                               | hub          | UNDOCUMENTED                                                                  |
 | `auth.login_throttle.enabled`                        | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                                  |

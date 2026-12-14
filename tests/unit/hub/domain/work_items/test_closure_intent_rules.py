@@ -71,7 +71,7 @@ def test_an_intent_is_held_until_its_newest_deferrals_resume_at(
 
     def due(now: datetime) -> bool:
         return close_intent_is_due(
-            now, attempt_count=attempt_count, last_attempt_at=last_attempt_at, resume_at=resume_at
+            now, interval_seconds=60, attempt_count=attempt_count, last_attempt_at=last_attempt_at, resume_at=resume_at
         )
 
     assert not due(resume_at - timedelta(microseconds=1))
@@ -81,7 +81,13 @@ def test_an_intent_is_held_until_its_newest_deferrals_resume_at(
 def test_a_passed_resume_at_leaves_the_backoff_to_decide() -> None:
     last = _NOW - timedelta(seconds=30)
 
-    assert not close_intent_is_due(_NOW, attempt_count=1, last_attempt_at=last, resume_at=_NOW - timedelta(hours=1))
+    assert not close_intent_is_due(
+        _NOW, interval_seconds=60, attempt_count=1, last_attempt_at=last, resume_at=_NOW - timedelta(hours=1)
+    )
     assert close_intent_is_due(
-        _NOW + timedelta(seconds=30), attempt_count=1, last_attempt_at=last, resume_at=_NOW - timedelta(hours=1)
+        _NOW + timedelta(seconds=30),
+        interval_seconds=60,
+        attempt_count=1,
+        last_attempt_at=last,
+        resume_at=_NOW - timedelta(hours=1),
     )
