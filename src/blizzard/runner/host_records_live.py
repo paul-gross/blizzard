@@ -40,6 +40,7 @@ from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.transactions import IHostTransactions
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
 from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageAttemptLane,
@@ -411,19 +412,27 @@ def host_records_reconcile(
 
 
 def workspace_record_service(
-    reader: HostSettingsReader, records: IWriteHostWorkspaceRecords, clock: IClock
+    reader: HostSettingsReader,
+    records: IWriteHostWorkspaceRecords,
+    clock: IClock,
+    transactions: IHostTransactions,
 ) -> WorkspaceRecordService:
     """The workspace kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
     stored entries and records."""
-    return WorkspaceRecordService(HostRecordService(RecordKind.WORKSPACE, records, HostRecordValidation(reader), clock))
+    return WorkspaceRecordService(
+        HostRecordService(RecordKind.WORKSPACE, records, HostRecordValidation(reader), clock, transactions)
+    )
 
 
 def subscription_record_service(
-    reader: HostSettingsReader, records: IWriteHostSubscriptionRecords, clock: IClock
+    reader: HostSettingsReader,
+    records: IWriteHostSubscriptionRecords,
+    clock: IClock,
+    transactions: IHostTransactions,
 ) -> SubscriptionRecordService:
     """The subscription kind's service over its records, judging a write as the workspace kind's does."""
     return SubscriptionRecordService(
-        HostRecordService(RecordKind.SUBSCRIPTION, records, HostRecordValidation(reader), clock)
+        HostRecordService(RecordKind.SUBSCRIPTION, records, HostRecordValidation(reader), clock, transactions)
     )
 
 

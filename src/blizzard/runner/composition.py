@@ -979,12 +979,12 @@ def runner_settings_reader(
 
 
 def runner_settings_seed(
-    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings, transactions: IRunnerTransactions
 ) -> ISeedRunnerSettings | None:
     """The seed of a runner's settings record over its reader's entry; ``None`` unless that entry is authored."""
     if reader is None or reader.entry.authored is None:
         return None
-    return reader.seeder(settings)
+    return reader.seeder(settings, transactions)
 
 
 def runner_process(
@@ -1598,12 +1598,13 @@ def runner_trace_status(
 
 
 def runner_settings_authoring(
-    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings, transactions: IRunnerTransactions
 ) -> RunnerSettingsAuthoring | None:
     """The runner's settings writes, over its settings reader; none without one."""
     if reader is None:
         return None
-    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY)
+    assert reader.entry.id is not None
+    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY, transactions, reader.entry.id)
 
 
 def runner_reconcile(

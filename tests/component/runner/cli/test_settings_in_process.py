@@ -29,6 +29,7 @@ from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import bound_runner_id, runner_settings_unit, transactions_over
 
 
 def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -44,7 +45,8 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
-    store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
+    with runner_settings_unit(store) as tx:
+        store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate, transaction=tx)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
@@ -53,7 +55,9 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
         host.config_for_runner(host.runners[0], host.runners[0].own, ""),
         services={
             RunnerSettingsReader | None: reader,
-            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+            ),
             RunnerStepper | None: stepper,
         },
     )

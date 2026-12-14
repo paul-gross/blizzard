@@ -15,6 +15,7 @@ from blizzard.runner.store.schema import leases as leases_table
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import (
     IHostLocks,
+    IHostTransactions,
     IRunnerOfflineUnits,
     IRunnerReadUnits,
     IRunnerTransactions,
@@ -200,5 +201,6 @@ def connection_in(
 
 
 _transactions_conform: type[IRunnerTransactions] = RunnerTransactions
+_host_transactions_conform: type[IHostTransactions] = RunnerTransactions
 _read_units_conform: type[IRunnerReadUnits] = RunnerTransactions
 _offline_units_conform: type[IRunnerOfflineUnits] = RunnerOfflineUnits

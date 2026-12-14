@@ -269,10 +269,16 @@ def host_settings_apply_store(
     workspaces: HostWorkspaceStore,
     subscriptions: HostSubscriptionStore,
     runners: IHeldSettingsRecords,
+    locks: HostLockStore,
 ) -> HostSettingsApplyStore:
     """The host settings document's unit of work over the host's records and each served runner's record."""
     return HostSettingsApplyStore(
-        connections, settings=settings, workspaces=workspaces, subscriptions=subscriptions, runners=runners.records
+        connections,
+        settings=settings,
+        workspaces=workspaces,
+        subscriptions=subscriptions,
+        runners=runners.records,
+        locks=locks,
     )
 
 

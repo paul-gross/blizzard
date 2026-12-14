@@ -39,6 +39,7 @@ from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
 
 
@@ -66,24 +67,28 @@ def test_legacy_seed_is_durable_and_canonical_edits_override_it(
     alias = legacy.split(" = ")[0]
     assert settings.snapshot().entries[alias] == Entry(value)
     reader = RunnerSettingsReader(host, host.runners[0], settings)
-    settings.write(
-        Change("edit", sets={canonical: edited}),
-        if_match=settings.snapshot().revision,
-        validate=reader.validate,
-        door="api",
-        actor="test",
-    )
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", sets={canonical: edited}),
+            if_match=settings.snapshot().revision,
+            validate=reader.validate,
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
     resolved = reader.snapshot()[1]
     section = resolved.harness_sections.of(CLAUDE_CODE_HARNESS_ID)
     assert isinstance(section, ClaudeCodeSection)
     assert section.binary == edited if canonical == "claude_code.binary" else section.permission_mode is None
-    settings.write(
-        Change("edit", unsets=frozenset({canonical})),
-        if_match=settings.snapshot().revision,
-        validate=reader.validate,
-        door="api",
-        actor="test",
-    )
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", unsets=frozenset({canonical})),
+            if_match=settings.snapshot().revision,
+            validate=reader.validate,
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner=legacy.replace(value, "changed") + "\n")
     reloaded = load_host_config(tmp_path)
     ready, halted = seed_runners(reloaded, clock=SystemClock())
@@ -117,23 +122,27 @@ def test_live_settings_rebuild_and_failed_prompt_retry(tmp_path: Path, monkeypat
             settings = runner_get(runner, RunnerStores).settings
             reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
             assert reader is not None
-            settings.write(
-                Change("edit", sets={"agents": 2}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets={"agents": 2}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             second = stepper._context()  # pyright: ignore[reportPrivateUsage]
             assert second.config.agents == 2
             missing = tmp_path / "prompt.txt"
-            settings.write(
-                Change("edit", sets={"runner_prompt_file": str(missing)}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets={"runner_prompt_file": str(missing)}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
             failed = settings.snapshot().revision
             assert stepper._context() is second  # pyright: ignore[reportPrivateUsage]
             assert stepper.failed_revision == failed
@@ -168,13 +177,15 @@ def test_snapshot_resolution_failure_reports_revision_and_recovers(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"agents": 2}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 2}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         revision = settings.snapshot().revision
         unresolvable = UnresolvableSettings(monkeypatch)
         unresolvable.hold()
@@ -213,13 +224,15 @@ def test_recovery_read_failure_keeps_context_and_set_atomic(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"claude_code.binary": "/different/claude"}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"claude_code.binary": "/different/claude"}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         store = (
             runner_get(runner, RunnerStores).lease_record
             if method == "list_active_leases"
@@ -392,13 +405,15 @@ def test_changed_harness_key_shares_one_lease_read_with_reattachment(
         settings = runner_get(runner, RunnerStores).settings
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        settings.write(
-            Change("edit", sets={"opencode.binary": str(binary)}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"opencode.binary": str(binary)}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         reads = 0
         list_active = LeaseRecordStore.list_active_leases
 
@@ -617,13 +632,15 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
     assert reader is not None
 
     def write(values: dict[str, object]) -> None:
-        settings.write(
-            Change("edit", sets=values),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets=values),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
 
     unbuilt = fixed_status_settings()()
 
@@ -683,13 +700,15 @@ def test_stored_launch_settings_reach_replacement_harness_without_mutating_old_s
         old = before.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID).launch_settings()
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        runner_get(runner, RunnerStores).settings.write(
-            Change("edit", sets={"claude_code.binary": "/new/claude", "worker.shell": "/bin/sh"}),
-            if_match=runner_get(runner, RunnerStores).settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(runner_get(runner, RunnerStores).settings) as tx:
+            runner_get(runner, RunnerStores).settings.write(
+                Change("edit", sets={"claude_code.binary": "/new/claude", "worker.shell": "/bin/sh"}),
+                if_match=runner_get(runner, RunnerStores).settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         after = stepper._context()  # pyright: ignore[reportPrivateUsage]
         current = after.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID).launch_settings()
         assert current.binary == "/new/claude"
@@ -744,13 +763,15 @@ def test_registration_not_a_read_seeds_and_a_later_start_preserves_unset_after_f
     edited = load_host_config(tmp_path)
     ready, halted = seed_runners(edited, clock=SystemClock())
     assert not halted and ready[0].config.agents == 3
-    settings.write(
-        Change("edit", unsets=frozenset({"agents"})),
-        if_match=snapshot.revision,
-        validate=lambda _: {},
-        door="cli",
-        actor="test",
-    )
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", unsets=frozenset({"agents"})),
+            if_match=snapshot.revision,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=tx,
+        )
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner='agents = "invalid"\n')
     edited = load_host_config(tmp_path)
     ready, halted = seed_runners(edited, clock=SystemClock())
@@ -829,13 +850,15 @@ def test_stored_worker_profiles_may_diverge_without_changing_host_tools(
     for entry, path in zip(host.runners, ("/stored-one", "/stored-two"), strict=True):
         assert entry.id is not None
         settings = RunnerSettingsStore(make_store(url, entry.id).connections, SystemClock())
-        settings.write(
-            Change("edit", sets={"worker.path_prepend": [path]}),
-            if_match=settings.snapshot().revision,
-            validate=lambda _: {},
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"worker.path_prepend": [path]}),
+                if_match=settings.snapshot().revision,
+                validate=lambda _: {},
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
     reloaded = load_host_config(tmp_path)
     ready, halted = seed_runners(reloaded, clock=SystemClock())
     assert not halted

@@ -56,6 +56,7 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
 from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.host_files import host_config_of
@@ -234,15 +235,16 @@ def test_a_runner_reads_no_settings_when_its_compose_options_read_none_or_it_pro
 
 def test_a_runner_seeds_its_settings_only_from_an_authored_entry(tmp_path: Path) -> None:
     store = cast("IWriteRunnerSettings", _UNREAD)
+    transactions = cast("IRunnerTransactions", _UNREAD)
     seed = object()
     entry = _entry(_config(tmp_path))
 
-    def seeder(_store: IWriteRunnerSettings) -> object:
+    def seeder(_store: IWriteRunnerSettings, _transactions: IRunnerTransactions) -> object:
         return seed
 
     def reader(authored: object) -> RunnerSettingsReader:
         return cast("RunnerSettingsReader", SimpleNamespace(entry=replace(entry, authored=authored), seeder=seeder))
 
-    assert runner_settings_seed(None, store) is None
-    assert runner_settings_seed(reader(None), store) is None
-    assert runner_settings_seed(reader(_UNREAD), store) is seed
+    assert runner_settings_seed(None, store, transactions) is None
+    assert runner_settings_seed(reader(None), store, transactions) is None
+    assert runner_settings_seed(reader(_UNREAD), store, transactions) is seed

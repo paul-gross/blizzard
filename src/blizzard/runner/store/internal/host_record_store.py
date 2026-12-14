@@ -20,7 +20,9 @@ from blizzard.runner.settings.ports import IApplyHandle, IApplyHostRecords
 from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.host_record_rows import SUBSCRIPTION_ROWS, WORKSPACE_ROWS, HostRecordRows
 from blizzard.runner.store.internal.host_settings_record import HostSettingsRecord
+from blizzard.runner.store.internal.transactions import connection_for
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, host_records_lock
 
 _log = get_logger("blizzard.runner.store")
 
@@ -44,9 +46,9 @@ class _HostRecordStore:
             every = self._of.every(conn)
         return tuple(record for record in every if retired or not record.retired)
 
-    def apply(self, write: RecordWrite, by: RecordActor) -> None:
-        with self._store.begin() as conn:
-            self._apply(conn, write, by)
+    def apply(self, write: RecordWrite, by: RecordActor, *, transaction: LockedRunnerTransaction) -> None:
+        conn = connection_for(self._store, transaction, key=host_records_lock(self._of.kind))
+        self._apply(conn, write, by)
 
     def lock_locked(self, handle: IApplyHandle) -> None:
         """Lock every record of the kind on the apply's transaction."""

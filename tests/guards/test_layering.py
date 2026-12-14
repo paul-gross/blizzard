@@ -3618,7 +3618,7 @@ def test_the_layer_walker_holds_the_actions_package_in_its_row(tmp_path: Path, r
 _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "config_table": frozenset(),
     "transactions": frozenset(),
-    "settings": frozenset({"host_records"}),
+    "settings": frozenset({"host_records", "transactions"}),
     "node_steps": frozenset(),
     "process": frozenset(),
     "route_paths": frozenset(),
@@ -3634,7 +3634,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "throttle": frozenset({"events", "harness", "hub", "leases", "subscriptions", "usage"}),
     "usage": frozenset({"environments", "events", "harness", "leases", "subscriptions", "transcripts"}),
     "hosting": frozenset({"hub", "settings", "transactions"}),
-    "host_records": frozenset(),
+    "host_records": frozenset({"transactions"}),
     "lifecycle": frozenset(
         {
             "auth",
