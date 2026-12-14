@@ -20,6 +20,25 @@ Default: the hub's [`node_defaults.poll_timeout_seconds`](./hub-settings.md#node
 seconds (3 hours) unless changed. Increasing the timeout permits a longer pending wait; decreasing it times out sooner.
 This applies to hub nodes.
 
+## `stuck_after`
+
+Default: the hub's [`node_defaults.stuck_after`](./hub-settings.md#node_defaultsstuck_after), 3 turns unless changed.
+The unit is turns cut off in a row. A larger value lets more turns be cut off before the chunk goes to a person; a
+smaller value sends it sooner. This applies to hub nodes only.
+
+## `park_poll_floor_seconds`
+
+Default: the hub's [`node_defaults.park_poll_floor_seconds`](./hub-settings.md#node_defaultspark_poll_floor_seconds),
+120 seconds unless changed. It is the shortest time, in seconds, between polls of a chunk parked awaiting a merge. A
+larger value polls a parked chunk less often; a smaller value checks it more often. This applies to hub nodes only.
+
+## `action_timeout_seconds`
+
+Default: the hub's [`action_pass_seconds`](./hub-settings.md#action_pass_seconds), 300 seconds unless changed. It is how
+long, in seconds, one turn of the node's action may run before its pass is cancelled; a pass still running a short grace
+later is cut off. A larger value lets a slow action finish; a smaller value cancels it sooner. This applies to hub nodes
+only.
+
 ## `ci_reruns`
 
 Default: the hub's [`node_defaults.ci_reruns`](./hub-settings.md#node_defaultsci_reruns), 1 rerun unless changed. How

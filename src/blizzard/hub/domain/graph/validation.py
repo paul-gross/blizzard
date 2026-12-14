@@ -247,6 +247,7 @@ class NodeCheck:
         self._check_choice_targets()
         self._check_session_ref()
         self._check_retries()
+        self._check_hub_overrides()
         self._check_ci_reruns()
         self._check_retired_keys()
 
@@ -341,6 +342,20 @@ class NodeCheck:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be a positive number of seconds")
         if interval is not None and timeout is not None and timeout < interval:
             self.errors.append(f"node `{node.name}`: `poll_timeout` must be >= `poll_interval`")
+
+    def _check_hub_overrides(self) -> None:
+        node = self.node
+        for key, value in (
+            ("stuck_after", node.stuck_after),
+            ("park_poll_floor_seconds", node.park_poll_floor_seconds),
+            ("action_timeout_seconds", node.action_timeout_seconds),
+        ):
+            if value is None:
+                continue
+            if node.executor is not Executor.HUB:
+                self.errors.append(f"node `{node.name}`: `{key}` is only legal on a hub node (`executor: hub`)")
+            elif not 0 < value <= _MAX_STORED_INTEGER:
+                self.errors.append(f"hub node `{node.name}`: `{key}` must be from 1 to {_MAX_STORED_INTEGER}")
 
     def _check_ci_reruns(self) -> None:
         node = self.node

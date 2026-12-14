@@ -446,6 +446,48 @@ def test_a_prompt_addendum_on_a_same_graph_edge_is_accepted() -> None:
     assert Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result.errors == []
 
 
+# --- A hub node's overrides of hub settings ---------------------------------
+
+_HUB_OVERRIDE_KEYS = ["stuck_after", "park_poll_floor_seconds", "action_timeout_seconds"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", [1, 2_147_483_647])
+def test_a_hub_override_key_in_range_on_a_hub_node_mints(key: str, value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", [0, -1, 2_147_483_648])
+def test_a_hub_override_key_out_of_range_is_refused_naming_the_node_and_key(key: str, value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == [f"hub node `deliver`: `{key}` must be from 1 to 2147483647"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+def test_a_hub_override_key_on_an_agent_node_is_refused_naming_the_node_and_key(key: str) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"][key] = 5
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == [f"node `build`: `{key}` is only legal on a hub node (`executor: hub`)"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", ["90s", 1.5, True])
+def test_a_hub_override_key_that_is_no_whole_number_is_a_parse_error_naming_the_node_and_key(
+    key: str, value: object
+) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    with pytest.raises(GraphParseError, match=f"node 'deliver': `{key}` must be a whole number"):
+        GraphDoc.of(doc)
+
+
 # --- A hub node's inherited-failure rerun count ------------------------------
 
 

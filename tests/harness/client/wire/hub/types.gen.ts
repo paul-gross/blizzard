@@ -9201,6 +9201,14 @@ export type GraphNodeView = {
         [key: string]: Array<string>;
     };
     /**
+     * Action Timeout Seconds
+     */
+    action_timeout_seconds: number | null;
+    /**
+     * Bounce Cap
+     */
+    bounce_cap: number | null;
+    /**
      * Check Specs
      */
     check_specs: Array<GraphCheckView>;
@@ -9243,6 +9251,18 @@ export type GraphNodeView = {
      */
     node_id: string;
     /**
+     * Park Poll Floor Seconds
+     */
+    park_poll_floor_seconds: number | null;
+    /**
+     * Poll Interval Seconds
+     */
+    poll_interval_seconds: number | null;
+    /**
+     * Poll Timeout Seconds
+     */
+    poll_timeout_seconds: number | null;
+    /**
      * Produces
      */
     produces: Array<ProducesEntry>;
@@ -9263,6 +9283,10 @@ export type GraphNodeView = {
      * Session Source
      */
     session_source: string | null;
+    /**
+     * Stuck After
+     */
+    stuck_after: number | null;
 };
 
 /**

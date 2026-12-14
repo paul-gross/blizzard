@@ -79,9 +79,10 @@ file is where to read it; the serving line on stdout names the same port. The da
 stops.
 
 `action_pass_seconds` (default 300) in `blizzard-hub.toml` bounds one pass of a hub node's action, and the environment
-does not override it. A pass that overruns it is cancelled at its next wait, answers `pending` where its action can wait
-and its failure choice where it cannot, and records `hub-action-overran` ([observability.md](./observability.md)); the
-hub lets go of a pass still stuck thirty seconds later, ending its turn so the branch it holds moves on.
+does not override it. A node's own [`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds) wins over it.
+A pass that overruns its bound is cancelled at its next wait, answers `pending` where its action can wait and its
+failure choice where it cannot, and records `hub-action-overran` ([observability.md](./observability.md)); the hub lets
+go of a pass still stuck thirty seconds later, ending its turn so the branch it holds moves on.
 
 ## Runtime directories
 

@@ -15399,6 +15399,28 @@
             "title": "Action Args",
             "type": "object"
           },
+          "action_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Timeout Seconds"
+          },
+          "bounce_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounce Cap"
+          },
           "check_specs": {
             "default": [],
             "items": {
@@ -15499,6 +15521,39 @@
             "title": "Node Id",
             "type": "string"
           },
+          "park_poll_floor_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Park Poll Floor Seconds"
+          },
+          "poll_interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Interval Seconds"
+          },
+          "poll_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Timeout Seconds"
+          },
           "produces": {
             "default": [],
             "items": {
@@ -15554,6 +15609,17 @@
               }
             ],
             "title": "Session Source"
+          },
+          "stuck_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck After"
           }
         },
         "required": [
@@ -15576,6 +15642,12 @@
           "choices",
           "action",
           "action_args",
+          "bounce_cap",
+          "poll_interval_seconds",
+          "poll_timeout_seconds",
+          "stuck_after",
+          "park_poll_floor_seconds",
+          "action_timeout_seconds",
           "ci_reruns"
         ],
         "title": "GraphNodeView",

@@ -205,7 +205,12 @@ class Parser:
 
     def number(self, key: str) -> int | None:
         value = self.body.get(key)
-        return int(str(value)) if value is not None else None
+        if value is None:
+            return None
+        try:
+            return int(str(value))
+        except ValueError as exc:
+            raise GraphParseError(f"{self.where}: `{key}` must be a whole number, got {value!r}") from exc
 
     def items(self, key: str) -> list[object]:
         value = self.body.get(key)
@@ -398,6 +403,10 @@ class NodeDoc(NodeShape):
     # The pending-poll cadence (#66), in seconds — ``None`` accepts the executor default.
     poll_interval_seconds: int | None = None
     poll_timeout_seconds: int | None = None
+    # A hub node's own override of a hub setting; ``None`` accepts the setting.
+    stuck_after: int | None = None
+    park_poll_floor_seconds: int | None = None
+    action_timeout_seconds: int | None = None
     # How many times landing reruns a failed inherited check on one head — ``None`` accepts the hub's
     # ``node_defaults.ci_reruns`` setting.
     ci_reruns: int | None = None
@@ -483,6 +492,9 @@ class NodeDoc(NodeShape):
         bounce_cap = body.number("bounce_cap")
         poll_interval_seconds = body.number("poll_interval")
         poll_timeout_seconds = body.number("poll_timeout")
+        stuck_after = body.number("stuck_after")
+        park_poll_floor_seconds = body.number("park_poll_floor_seconds")
+        action_timeout_seconds = body.number("action_timeout_seconds")
         ci_reruns = body.number("ci_reruns")
         checks_cwd = body.text("checks_cwd")
         checks_timeout = body.number("checks_timeout")
@@ -516,6 +528,9 @@ class NodeDoc(NodeShape):
             malformed_action_args=malformed_action_args,
             poll_interval_seconds=poll_interval_seconds,
             poll_timeout_seconds=poll_timeout_seconds,
+            stuck_after=stuck_after,
+            park_poll_floor_seconds=park_poll_floor_seconds,
+            action_timeout_seconds=action_timeout_seconds,
             ci_reruns=ci_reruns,
             session_source=session.source,
             session_malformed=session.malformed,
@@ -769,6 +784,10 @@ class Node(NodeShape):
     # The pending-poll cadence (#66), in seconds — see ``NodeDoc.poll_interval_seconds``.
     poll_interval_seconds: int | None = None
     poll_timeout_seconds: int | None = None
+    # A hub node's own override of a hub setting; ``None`` accepts the setting.
+    stuck_after: int | None = None
+    park_poll_floor_seconds: int | None = None
+    action_timeout_seconds: int | None = None
     # See ``NodeDoc.ci_reruns``.
     ci_reruns: int | None = None
     # A validated graph never carries a malformed session, so no malformed flag here.

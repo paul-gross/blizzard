@@ -12,7 +12,7 @@ from blizzard.foundation.flags import Flags, resolve_flags, warn_held_keys, warn
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
+from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults, LiveNodeDefaults
 from blizzard.hub.domain.observability.egress.boot import LiveEgressConfig
 from blizzard.hub.domain.observability.forge_status import LiveAnnotationInterval
 from blizzard.hub.domain.observability.tracing.repository import LiveTracingConfig
@@ -90,7 +90,12 @@ def live_usage_stale_after(source: HubConfigSource) -> LiveUsageStaleAfter:
 
 def live_node_defaults(source: HubConfigSource) -> LiveNodeDefaults:
     """The hub's node defaults read live through ``source``."""
-    return LiveNodeDefaults(lambda: source.current().node_defaults.node_defaults())
+
+    def read() -> HubNodeDefaults:
+        config = source.current()
+        return config.node_defaults.node_defaults(action_pass_seconds=config.action_pass_seconds)
+
+    return LiveNodeDefaults(read)
 
 
 def board_public_url(boot: HubConfig) -> BoardPublicUrl:

@@ -308,7 +308,7 @@
     "#/components/schemas/GraphFlagsPatchRequest": "6c07756fedde22202800b42e5cb97a82ef4d83093aa35b953abced85083b0647",
     "#/components/schemas/GraphLifecycle": "f8c0a742027aaa5b1bc25547b30f5e8c2384db4a004bb44df34ac8ce1adb9420",
     "#/components/schemas/GraphMintRequest": "598ac9df5e18eddbcff254eab671eadbff9a7ee897ff4a1ab9b5ff1a2d48a378",
-    "#/components/schemas/GraphNodeView": "dc4d2a862d11ddedd27a91d0abd771f38a1978397879207c97fb80d66dd125ba",
+    "#/components/schemas/GraphNodeView": "c60863970e8d92cff596078257f97299d9d12026bc26cb2f1cdf5ba2c2c8b644",
     "#/components/schemas/GraphNotFoundProblem": "2b24b53012d478ea9380873982e43be1005b2207b1ae670fc26757202650bfff",
     "#/components/schemas/GraphPolicyRequest": "6082b08e17f9614b1ffd1113e41b199f06ac23866e089054a4ec9e6a9757763b",
     "#/components/schemas/GraphProgressNodeView": "b59b1f19e2b4fe063079d01138f49aeb34bd45b8b673a079a776ceb98e3aa5f6",

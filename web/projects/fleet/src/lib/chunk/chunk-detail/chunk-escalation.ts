@@ -52,7 +52,7 @@ const CAUSE_SENTENCES = openLookup<string, string>(
     'bounce-cap': 'The chunk reached its bounce cap',
     'migration-target-unresolvable': "The chunk's migration target could not be resolved",
     'hub-action-missing': 'The hub node the chunk stands at names no action the hub can take',
-    'hub-action-stuck': "The hub node's action was cut off at its deadline three turns in a row",
+    'hub-action-stuck': "The hub node's action was cut off at its deadline too many turns in a row",
     'unroutable-outcome': "The hub node's answer has no edge to route the chunk on",
     'forge-auth': "The repository's forge refused the hub's credential",
     'forge-config': "The repository's forge could not find the repository with the hub's credential",

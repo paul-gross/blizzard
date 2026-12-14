@@ -190,6 +190,24 @@ def test_reify_defaults_poll_interval_and_timeout_to_none() -> None:
     assert merge.poll_timeout_seconds is None
 
 
+@pytest.mark.parametrize("authored", [True, False])
+def test_reify_carries_a_hub_node_s_override_keys(authored: bool) -> None:
+    keys = {"stuck_after": 5, "park_poll_floor_seconds": 300, "action_timeout_seconds": 90}
+    merge_doc: dict[str, object] = {
+        "executor": "hub",
+        "action": "test.sequence",
+        "with": {"choices": ["pending", "success"]},
+        "judgement": {"choices": {"success": {"description": "ok", "to": "done"}}},
+    }
+    if authored:
+        merge_doc.update(keys)
+    graph = Reification.of(GraphDoc.of({"name": "t", "entry": "merge", "nodes": {"merge": merge_doc}}), _clock()).graph
+    merge = graph.node_by_name("merge")
+    assert merge is not None
+    reified = (merge.stuck_after, merge.park_poll_floor_seconds, merge.action_timeout_seconds)
+    assert reified == ((5, 300, 90) if authored else (None, None, None))
+
+
 def test_reify_preserves_judgement_prompt_and_addendum() -> None:
     doc = _bas_dwf_doc()
     graph = Reification.of(doc, _clock()).graph
@@ -325,7 +343,9 @@ def test_every_packaged_land_node_waits_three_hours(graph_name: str) -> None:
     deliver = Reification.of(PACKAGED.named(graph_name).doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None
     assert deliver.poll_timeout_seconds == 10800
-    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).timeout == timedelta(
+        hours=3
+    )
 
 
 def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
@@ -345,7 +365,9 @@ def test_a_hub_node_naming_no_poll_timeout_waits_three_hours() -> None:
     deliver = Reification.of(doc, _clock()).graph.node_by_name("deliver")
     assert deliver is not None and deliver.poll_timeout_seconds is None
 
-    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults()).timeout == timedelta(hours=3)
+    assert PollPolicy.of(deliver, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).timeout == timedelta(
+        hours=3
+    )
 
 
 def test_reconciliation_compares_against_a_readable_newest_mint() -> None:

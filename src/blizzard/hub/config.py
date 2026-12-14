@@ -499,14 +499,15 @@ class NodeDefaultsConfig:
             ci_reruns=cls._count(raw, "ci_reruns", DEFAULT_NODE_CI_RERUNS),
         )
 
-    def node_defaults(self) -> HubNodeDefaults:
-        """The fallbacks a node's unauthored values resolve to."""
+    def node_defaults(self, *, action_pass_seconds: float) -> HubNodeDefaults:
+        """The fallbacks a node's unauthored values resolve to; a bound past ``timedelta``'s range is held at it."""
         return HubNodeDefaults(
             bounce_cap=self.bounce_cap,
             poll_interval=timedelta(seconds=self.poll_interval_seconds),
             poll_timeout=timedelta(seconds=self.poll_timeout_seconds),
             stuck_after=self.stuck_after,
             park_poll_floor=timedelta(seconds=self.park_poll_floor_seconds),
+            action_timeout=timedelta(seconds=min(action_pass_seconds, _MAX_TIMEDELTA_SECONDS)),
             ci_reruns=self.ci_reruns,
         )
 
@@ -838,8 +839,8 @@ class HubConfig:
         node = self.node_defaults
         return [
             "\n# What a hub node falls back to where its graph authored no value of its own; a\n"
-            "# node's own bounce_cap, poll_interval_seconds, poll_timeout_seconds or ci_reruns\n"
-            "# still wins.\n"
+            "# node's own bounce_cap, poll_interval, poll_timeout, stuck_after,\n"
+            "# park_poll_floor_seconds or ci_reruns still wins.\n"
             "# bounce_cap: kick-backs before the chunk escalates. poll_interval_seconds and\n"
             "# poll_timeout_seconds: how often a pending hub command node is polled, and for how\n"
             "# long before its final pass. stuck_after: cut-off turns in a row that escalate a\n"
@@ -877,7 +878,8 @@ class HubConfig:
             f"annotation_interval_seconds = {self.annotation_interval_seconds}\n",
             "\n# A hub action pass's bound, in seconds. A pass that overruns it is cancelled\n"
             "# at its next wait and answers pending (or failure, for an action that cannot\n"
-            "# wait); the hub lets go of one stuck past it thirty seconds later.\n",
+            "# wait); the hub lets go of one stuck past it thirty seconds later. A node's own\n"
+            "# action_timeout_seconds wins.\n",
             f"action_pass_seconds = {self.action_pass_seconds}\n",
             "\n# Runner offline cutoff, in seconds: a runner, or a host, reads online while the\n"
             "# hub last heard from it within this long, and offline past it. A contact after\n"

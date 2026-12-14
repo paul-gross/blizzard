@@ -11,9 +11,8 @@
 | Captured landing term | The term captured on the visit's first turn holds until the visit ends.                                                                                 |
 | Worker environment    | `worker.env`, then `worker.env_file`, then passthrough names and the base allowlist; see [worker spawn](./worker-spawn.md).                             |
 
-The default is the one the key or field declares; a dependent effective default is explained in its account. The planned
-`action_timeout_seconds` is **not available in this version**. Once implemented, it will fall back to
-`action_pass_seconds`.
+The default is the one the key or field declares; a dependent effective default is explained in its account. A hub
+node's `action_timeout_seconds` falls back to the hub setting `action_pass_seconds`.
 
 ## Every tuning knob
 
@@ -25,7 +24,7 @@ names overlap.
 
 | Knob                                                 | Where it lives     | Default                            | Level        | Account                                                                       |
 | ---------------------------------------------------- | ------------------ | ---------------------------------- | ------------ | ----------------------------------------------------------------------------- |
-| `action_pass_seconds`                                | `HUB_REGISTRY`     | `300`                              | hub          | UNDOCUMENTED                                                                  |
+| `action_pass_seconds`                                | `HUB_REGISTRY`     | `300`                              | hub          | [Account](./hub-settings.md#action_pass_seconds)                              |
 | `annotation_interval_seconds`                        | `HUB_REGISTRY`     | `120`                              | hub          | UNDOCUMENTED                                                                  |
 | `auth.login_throttle.capacity`                       | `HUB_REGISTRY`     | `10`                               | hub          | UNDOCUMENTED                                                                  |
 | `auth.login_throttle.enabled`                        | `HUB_REGISTRY`     | `true`                             | hub          | UNDOCUMENTED                                                                  |
@@ -165,6 +164,9 @@ names overlap.
 | `ci_reruns`                                          | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#ci_reruns)                                     |
 | `poll_interval`                                      | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_interval)                                 |
 | `poll_timeout`                                       | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#poll_timeout)                                  |
+| `stuck_after`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#stuck_after)                                   |
+| `park_poll_floor_seconds`                            | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#park_poll_floor_seconds)                       |
+| `action_timeout_seconds`                             | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#action_timeout_seconds)                        |
 | `retries.max`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#retriesmax)                                    |
 | `checks_timeout`                                     | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#checks_timeout)                                |
 | `park_timeout_hours`                                 | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#park_timeout_hours)                               |

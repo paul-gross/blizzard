@@ -15,7 +15,7 @@ from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.delivery.action_pass import ACTION_PASS_GRACE, ActionPassDriver, PassBound
+from blizzard.hub.delivery.action_pass import ActionPassDriver
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.flow_driver import StepWake
 from blizzard.hub.delivery.flow_turn import ITurnPublisher, TurnRunner
@@ -109,10 +109,9 @@ def action_loop() -> Iterator[ActionLoop]:
         loop.stop()
 
 
-def action_pass_driver(loop: ActionLoop, config: HubConfigSource) -> ActionPassDriver:
-    """Takes every tenant's action passes on the one loop, each bound by the live config's pass seconds past the
-    default grace."""
-    return ActionPassDriver(loop, lambda: PassBound(config.current().action_pass_seconds, ACTION_PASS_GRACE))
+def action_pass_driver(loop: ActionLoop) -> ActionPassDriver:
+    """Takes every tenant's action passes on the one loop, each let go the default grace past its bound."""
+    return ActionPassDriver(loop)
 
 
 def action_catalogue(actions: HubActions) -> HubActionCatalogue:

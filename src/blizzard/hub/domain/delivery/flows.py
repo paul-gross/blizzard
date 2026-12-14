@@ -382,10 +382,9 @@ def stamp_terms(
     )
 
 
-def is_stuck(outcomes: Sequence[str], defaults: HubNodeDefaults) -> bool:
-    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its ``defaults.stuck_after``
-    newest turns not ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
-    after = defaults.stuck_after
+def is_stuck(outcomes: Sequence[str], after: int) -> bool:
+    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its ``after`` newest turns not
+    ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
     counted = [outcome for outcome in outcomes if outcome != TURN_INTERRUPTED][:after]
     return len(counted) == after and all(outcome == TURN_CUT_OFF for outcome in counted)
 
@@ -460,10 +459,11 @@ class PollPolicy:
         """The node's own overrides, else the hub's ``defaults`` — all of them for no node."""
         interval = node.poll_interval_seconds if node is not None else None
         timeout = node.poll_timeout_seconds if node is not None else None
+        park_floor = node.park_poll_floor_seconds if node is not None else None
         return cls(
             interval=timedelta(seconds=interval) if interval is not None else defaults.poll_interval,
             timeout=timedelta(seconds=timeout) if timeout is not None else defaults.poll_timeout,
-            park_floor=defaults.park_poll_floor,
+            park_floor=defaults.park_poll_floor_of(park_floor),
         )
 
     def due_at(self, row: HubNodePollFact) -> datetime:

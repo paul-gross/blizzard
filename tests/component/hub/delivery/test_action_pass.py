@@ -9,6 +9,7 @@ import json
 import threading
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict, Unpack
@@ -19,7 +20,6 @@ from sqlalchemy import insert, select
 
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.delivery.action_pass import ActionPassDriver, PassBound
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.actions.base import IHubAction
 from blizzard.hub.domain.actions.effects import ActionEscalation, IEffectSink, Marker, Pass
@@ -29,6 +29,7 @@ from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsReposit
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults, LiveNodeDefaults
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
 from blizzard.hub.domain.garden.run_context import RunContext
 from blizzard.hub.domain.graph.actions import ActionSpec
@@ -412,14 +413,21 @@ def test_cut_off_reports_the_bound_captured_before_an_in_flight_edit(tmp_path: P
             entered.set()
             return await super().take(visit, forges, effects)
 
-    hub = _hub(tmp_path, BlockAndEdit(_spec("test.edited", "done", "pending"), release))
+    hub = _hub(
+        tmp_path,
+        BlockAndEdit(_spec("test.edited", "done", "pending"), release),
+        action_pass_seconds=0.1,
+        action_pass_grace=timedelta(seconds=0.1),
+    )
     chunk_id = _at_deliver(hub, _graph("test.edited", ("done",)))
+    read = LiveNodeDefaults.current
 
-    def bound(_driver: ActionPassDriver) -> PassBound:
-        return PassBound(50 if entered.is_set() else 0.1, timedelta(seconds=0.1))
+    def current(defaults: LiveNodeDefaults) -> HubNodeDefaults:
+        live = read(defaults)
+        return replace(live, action_timeout=timedelta(seconds=50)) if entered.is_set() else live
 
     try:
-        with patch.object(ActionPassDriver, "bound", property(bound)):
+        with patch.object(LiveNodeDefaults, "current", current):
             assert _visit(hub, chunk_id) == "cut-off"
     finally:
         release.set()
