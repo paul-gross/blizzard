@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shlex
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -25,6 +25,7 @@ from sqlalchemy import Engine
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
+import blizzard.runner.host_records_live as host_records_live
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
@@ -87,7 +88,9 @@ from blizzard.runner.subscriptions.internal.openai_credential_renewer import Ope
 from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.pause import PauseService
+from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
@@ -275,6 +278,41 @@ def test_loop_wiring_threads_a_declarations_credentials_path_and_cadence_into_it
         assert sampled.sample_interval_seconds == 123
         assert isinstance(sampled.sampler, AnthropicSubscriptionSampler)
         assert sampled.sampler.credentials_path == scratch
+
+
+def test_loop_wiring_threads_a_declarations_floor_durations_to_the_gate_and_the_resample(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    triggered: list[Mapping[str, FloorTiming]] = []
+
+    def recording_triggers(usage_limits: Any, attempts: Any, timings: Mapping[str, FloorTiming]) -> Any:
+        triggered.append(timings)
+        return FloorResampleTriggers(usage_limits, attempts, timings)
+
+    monkeypatch.setattr(host_records_live, "FloorResampleTriggers", recording_triggers)
+    config = RunnerConfig(
+        runner_id=FIXTURE_RUNNER_ID,
+        root=tmp_path,
+        db_url=HostLayout(tmp_path).default_db_url,
+        workspaces=one_workspace(root=str(tmp_path / "workspace")),
+        subscriptions=(
+            SubscriptionDeclaration(
+                slug="anthropic",
+                name="Anthropic",
+                provider=PROVIDER_ANTHROPIC,
+                unconfirmed_grace_seconds=91,
+                assumed_reset_seconds=47,
+            ),
+        ),
+    )
+
+    with loop_graph(config) as graph:
+        (read_by_gate,) = loop_context_of(graph, config, FakeHub()).subscriptions
+        assert (read_by_gate.unconfirmed_grace_seconds, read_by_gate.assumed_reset_seconds) == (91, 47)
+        assert graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is not None
+        assert triggered[-1] == {
+            "anthropic": FloorTiming(unconfirmed_grace=timedelta(seconds=91), assumed_reset=timedelta(seconds=47))
+        }
 
 
 def test_a_runner_naming_no_subscription_builds_no_sampler_and_registers_an_empty_roster(tmp_path: Path) -> None:

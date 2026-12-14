@@ -498,10 +498,10 @@ def _usage_api_base(raw: object, slug: str) -> str | None:
 
 
 def _hold_seconds(raw: object, key: str, slug: str) -> int:
-    """The floor-hold duration ``key`` of subscription ``slug``: a whole number of seconds from 0 to
+    """The floor-hold duration ``key`` of subscription ``slug``: a whole number of seconds from 1 to
     :data:`_MAX_HOLD_SECONDS`, so no reset it is added to leaves the calendar."""
-    if not isinstance(raw, int) or isinstance(raw, bool) or not 0 <= raw <= _MAX_HOLD_SECONDS:
-        raise ConfigError(f"[[subscription]] {slug!r} {key} must be a whole number from 0 to {_MAX_HOLD_SECONDS}")
+    if not isinstance(raw, int) or isinstance(raw, bool) or not 0 < raw <= _MAX_HOLD_SECONDS:
+        raise ConfigError(f"[[subscription]] {slug!r} {key} must be a whole number from 1 to {_MAX_HOLD_SECONDS}")
     return raw
 
 

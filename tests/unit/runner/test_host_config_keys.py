@@ -419,18 +419,18 @@ _PLAN = '[[subscription]]\nslug = "anthropic"\nname = "Anthropic"\nprovider = "a
 
 
 def test_declared_floor_durations_round_trip_and_default_when_absent(tmp_path: Path) -> None:
-    top = _PLAN + "unconfirmed_grace_seconds = 90\nassumed_reset_seconds = 0\n"
+    top = _PLAN + "unconfirmed_grace_seconds = 90\nassumed_reset_seconds = 45\n"
     config = _config(tmp_path, top=top, runner='subscription = "anthropic"\n')
 
     (chosen,) = config.resolved_subscriptions()
-    assert (chosen.unconfirmed_grace_seconds, chosen.assumed_reset_seconds) == (90, 0)
+    assert (chosen.unconfirmed_grace_seconds, chosen.assumed_reset_seconds) == (90, 45)
     assert _round_tripped(tmp_path) == replace(config, autonomy_source="")
     (absent,) = _config(tmp_path, top=_PLAN, runner='subscription = "anthropic"\n').resolved_subscriptions()
     assert (absent.unconfirmed_grace_seconds, absent.assumed_reset_seconds) == (3600, 1800)
 
 
 @pytest.mark.parametrize("key", ["unconfirmed_grace_seconds", "assumed_reset_seconds"])
-@pytest.mark.parametrize("value", ["-1", "1.5", "true", '"60"', "100000000000000"])
+@pytest.mark.parametrize("value", ["0", "-1", "1.5", "true", '"60"', "100000000000000"])
 def test_a_floor_duration_outside_its_range_is_refused(tmp_path: Path, key: str, value: str) -> None:
     write_minimal_host(tmp_path, top=f"{_PLAN}{key} = {value}\n", runner='subscription = "anthropic"\n')
     with pytest.raises(HostConfigError) as raised:

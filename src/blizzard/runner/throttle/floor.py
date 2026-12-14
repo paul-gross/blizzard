@@ -43,8 +43,7 @@ class IFloorTimed(Protocol):
 class FloorTiming:
     """The durations one floor runs on. The defaults are a floor's that names no subscription."""
 
-    #: How long past its expected reset a hold waits for a sample that is evidence either way before it clears on the
-    #: clock.
+    #: How long past its expected reset a hold waits for an evidencing sample before it clears on the clock.
     unconfirmed_grace: timedelta = timedelta(seconds=DEFAULT_UNCONFIRMED_GRACE_SECONDS)
     #: A mark naming no reset, with no sample since it placing one, expects its reset this long after it was marked.
     assumed_reset: timedelta = timedelta(seconds=DEFAULT_ASSUMED_RESET_SECONDS)

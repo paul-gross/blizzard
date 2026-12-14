@@ -602,7 +602,7 @@ the acquisition that made it. The basic provider makes no `winter` calls. A chan
 
 Default: `1800` seconds (30 minutes). When a usage limit names no reset, and no usage sample has placed one, the floor
 assumes the reset this long after the limit was met and opens then. Raise it for a plan whose limits run longer, or
-lower it to retry sooner. It takes a whole number from `0` to `31622400`.
+lower it to retry sooner. It takes a whole number from `1` to `31622400`.
 
 ### `subscription[].credentials_path`
 
@@ -621,7 +621,7 @@ requests to the provider.
 
 Default: `3600` seconds (1 hour). How long past a hold's expected reset the floor waits for a usage sample to confirm
 the plan open before it opens on the clock. Raise it for a provider that rolls its counters late, or lower it to resume
-sooner when samples are unreliable. It takes a whole number from `0` to `31622400`.
+sooner when samples are unreliable. It takes a whole number from `1` to `31622400`.
 
 ### `subscription[].usage_api_base`
 
