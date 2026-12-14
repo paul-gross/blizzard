@@ -109,7 +109,7 @@ def test_a_migrated_outbound_seq_is_never_reissued_after_a_prune(tmp_path: Path)
         for seq in seqs:
             store.ack_outbound(seq, acked_at=old)  # every issued seq acked — none pending, no floor to respect
 
-        pruned = store.prune_outbound(now=NOW)
+        pruned = store.prune_outbound(now=NOW, retention=timedelta(days=7))
         assert pruned == len(seqs)  # every acked row, including the table's own highest seq, is gone
         assert _counter(engine, OUTBOX_LANE_OUTBOUND) == max(seqs)
 

@@ -62,7 +62,7 @@ def test_retention_prunes_superseded_claims_with_their_outcomes_but_never_a_slug
     _renew(store, "codex", _NOW - timedelta(days=2), RenewalOutcome(RenewalResult.RENEWED))
     _renew(store, "stale", old, RenewalOutcome(RenewalResult.FAILED, RenewalFailureReason.TIMED_OUT))
 
-    pruned = store.prune_credential_renewals(now=_NOW)
+    pruned = store.prune_credential_renewals(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 1  # only codex's superseded claim; stale's newest stays regardless of age
     assert store.last_credential_renewal_claim_at("codex") == _NOW - timedelta(days=2)
@@ -78,7 +78,7 @@ def test_retention_never_prunes_a_same_instant_tied_newest_pair(tmp_path: Path) 
     _renew(store, "codex", old, None)
     _renew(store, "codex", old, None)
 
-    assert store.prune_credential_renewals(now=_NOW) == 0
+    assert store.prune_credential_renewals(now=_NOW, retention=timedelta(days=1)) == 0
 
 
 def test_the_newest_claimed_at_wins_over_a_later_inserted_older_claim(tmp_path: Path) -> None:
@@ -116,7 +116,7 @@ def test_retention_keeps_a_superseded_claim_still_inside_the_window(tmp_path: Pa
     _renew(store, "codex", cutoff, RenewalOutcome(RenewalResult.RENEWED))
     _renew(store, "codex", _NOW, RenewalOutcome(RenewalResult.RENEWED))
 
-    assert store.prune_credential_renewals(now=_NOW) == 1
+    assert store.prune_credential_renewals(now=_NOW, retention=timedelta(days=1)) == 1
     with store.engine.connect() as conn:
         claimed = conn.exec_driver_sql("SELECT claimed_at FROM credential_renewal_claims ORDER BY id").scalars().all()
         outcomes = conn.exec_driver_sql("SELECT count(*) FROM credential_renewal_outcomes").scalar_one()
@@ -131,10 +131,20 @@ def test_retention_judges_each_slug_against_its_own_newest_claim(tmp_path: Path)
     _renew(store, "claude", old - timedelta(hours=1), RenewalOutcome(RenewalResult.RENEWED))
     _renew(store, "claude", _NOW, RenewalOutcome(RenewalResult.RENEWED))
 
-    assert store.prune_credential_renewals(now=_NOW) == 1
+    assert store.prune_credential_renewals(now=_NOW, retention=timedelta(days=1)) == 1
     assert store.last_credential_renewal_claim_at("codex") == old
     with store.engine.connect() as conn:
         assert (
             conn.exec_driver_sql("SELECT count(*) FROM credential_renewal_claims WHERE slug = 'claude'").scalar_one()
             == 1
         )
+
+
+def test_retention_honors_a_configured_window_and_still_keeps_a_slugs_newest(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _renew(store, "codex", _NOW - timedelta(days=3), RenewalOutcome(RenewalResult.RENEWED))
+    _renew(store, "codex", _NOW - timedelta(days=2, hours=23), RenewalOutcome(RenewalResult.RENEWED))
+
+    assert store.prune_credential_renewals(now=_NOW, retention=timedelta(days=4)) == 0
+    assert store.prune_credential_renewals(now=_NOW, retention=timedelta(days=2)) == 1
+    assert store.last_credential_renewal_claim_at("codex") == _NOW - timedelta(days=2, hours=23)

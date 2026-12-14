@@ -378,7 +378,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteLeaseLivenessRepository, "record_heartbeat"): lambda w: w.stores.liveness.record_heartbeat(
         lease_id=w.lease_2, beat_at=_at(3)
     ),
-    (IWriteLeaseLivenessRepository, "prune_heartbeats"): lambda w: w.stores.liveness.prune_heartbeats(now=_at(10**7)),
+    (IWriteLeaseLivenessRepository, "prune_heartbeats"): lambda w: w.stores.liveness.prune_heartbeats(
+        now=_at(10**7), retention=timedelta(days=1)
+    ),
     (IWriteLeaseLivenessRepository, "record_spawn"): lambda w: w.stores.liveness.record_spawn(
         w.lease_3, pid=301, process_start_time="st-301", spawned_at=_at(4), session=_SESSION
     ),
@@ -436,7 +438,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteOutboundRepository, "ack_outbound_batch"): lambda w: w.stores.outbound.ack_outbound_batch(
         [entry.seq for entry in w.read.outbound.pending_outbound()], acked_at=_at(18)
     ),
-    (IWriteOutboundRepository, "prune_outbound"): lambda w: w.stores.outbound.prune_outbound(now=_at(10**7)),
+    (IWriteOutboundRepository, "prune_outbound"): lambda w: w.stores.outbound.prune_outbound(
+        now=_at(10**7), retention=timedelta(days=7)
+    ),
     (IWriteServedProjectsRepository, "record_served_projects"): lambda w: (
         w.stores.served_projects.record_served_projects(
             (ServedProject("other", "prj_2", "other", "Other"),), at=_at(19)
@@ -688,7 +692,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         )
     ),
     (IWriteExecutionObservationRepository, "prune_execution_observations"): lambda w: (
-        w.stores.execution_observations.prune_execution_observations(now=_at(10**7))
+        w.stores.execution_observations.prune_execution_observations(now=_at(10**7), retention=timedelta(days=1))
     ),
     (IWriteExternalUsageAttemptRepository, "record_external_usage_attempt"): lambda w: (
         w.host.external_usage.record_external_usage_attempt(

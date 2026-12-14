@@ -6,7 +6,7 @@ write in one unit; this adapter writes neither."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import ColumnElement, Connection, FromClause, and_, func, or_
 
@@ -15,7 +15,6 @@ from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.observation import ExecutionLiveness
 from blizzard.runner.leases.liveness import (
-    HEARTBEAT_RETENTION_WINDOW,
     ExecutionEvidence,
     IWriteLeaseLivenessRepository,
     LeaseLivenessFacts,
@@ -305,8 +304,8 @@ class LeaseLivenessStore:
             conn.execute(self._store.insert(heartbeats).values(lease_id=lease_id, beat_at=beat_at))
         _log.debug("heartbeat recorded", lease_id=lease_id)
 
-    def prune_heartbeats(self, *, now: datetime) -> int:
-        cutoff = now - HEARTBEAT_RETENTION_WINDOW
+    def prune_heartbeats(self, *, now: datetime, retention: timedelta) -> int:
+        cutoff = now - retention
         newest_beat = heartbeats.alias("newest_beat")
         latest_beat = (
             self._store.select(newest_beat, func.max(newest_beat.c.beat_at))

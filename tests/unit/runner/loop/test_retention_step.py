@@ -317,3 +317,56 @@ def test_a_pass_with_a_failed_lane_still_starts_the_floor(tmp_path: Path) -> Non
 
     assert ctx.retention_passes is not None
     assert not ctx.retention_passes.due(_NOW)
+
+
+def test_each_store_lane_prunes_past_the_window_its_config_names(tmp_path: Path) -> None:
+    """Each window reaches its own lane from ``ctx.config``: no two share a value, so a crossed wire shows."""
+    seen: dict[str, timedelta] = {}
+
+    class _Window:
+        def __init__(self, inner: object, lane: str, method: str) -> None:
+            self._inner, self._lane, self._method = inner, lane, method
+
+        def __getattr__(self, name: str) -> object:
+            if name == self._method:
+
+                def _record(*, now: datetime, retention: timedelta) -> int:
+                    seen[self._lane] = retention
+                    return 0
+
+                return _record
+            return getattr(self._inner, name)
+
+    config = LoopConfig(
+        runner_name="r1",
+        runner_id=FIXTURE_RUNNER_ID,
+        bindings=serving(),
+        agents=1,
+        outbound_retention_days=2,
+        heartbeat_retention_days=3,
+        execution_observation_retention_days=4,
+        usage_sample_retention_days=5,
+        credential_renewal_retention_days=6,
+    )
+    ctx = _ctx(_store(tmp_path), config=config)
+    stores = dataclasses.replace(
+        ctx.stores,
+        outbound=_Window(ctx.stores.outbound, "outbound", "prune_outbound"),
+        liveness=_Window(ctx.stores.liveness, "heartbeat", "prune_heartbeats"),
+        execution_observations=_Window(
+            ctx.stores.execution_observations, "observation", "prune_execution_observations"
+        ),
+    )
+    usage = _Window(ctx.host_stores.external_usage, "usage", "prune_external_usage_samples")
+    renewals = _Window(usage, "renewal", "prune_credential_renewals")
+    host_stores = dataclasses.replace(ctx.host_stores, external_usage=renewals)
+
+    Retention(dataclasses.replace(ctx, stores=stores, host_stores=host_stores)).run()
+
+    assert seen == {
+        "outbound": timedelta(days=2),
+        "heartbeat": timedelta(days=3),
+        "observation": timedelta(days=4),
+        "usage": timedelta(days=5),
+        "renewal": timedelta(days=6),
+    }

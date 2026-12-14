@@ -407,6 +407,66 @@
     },
     {
       "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "retention",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.credential_renewal_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.execution_observation_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.heartbeat_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 7,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.outbound_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "retention.usage_sample_days",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
       "deprecated": true,
       "env": null,
       "lifetime": "pass",

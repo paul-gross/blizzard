@@ -15,11 +15,12 @@ The host's record holds its top-level live keys: `tick_seconds`, `auth.session_s
 `shutdown_drain_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`,
 `worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`,
 `tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`,
-`tracing.harness_telemetry`, `workers.hung_after_seconds`, `workers.no_progress_after_seconds`, `tools.path_prepend` and
-`tools.env_passthrough`. A table value such as `tracing.worker_program_services` is one whole entry. Each key's lifetime
-is in the settings view: a `pass` key reaches the next runner tick, host pass, trace sweep or sign-in, and a `session`
-key — the `tools.*` keys and the three worker tracing keys — reaches the next worker spawn, tool child or worker export,
-never one already running.
+`tracing.harness_telemetry`, `workers.hung_after_seconds`, `workers.no_progress_after_seconds`,
+`retention.outbound_days`, `retention.heartbeat_days`, `retention.execution_observation_days`,
+`retention.usage_sample_days`, `retention.credential_renewal_days`, `tools.path_prepend` and `tools.env_passthrough`. A
+table value such as `tracing.worker_program_services` is one whole entry. Each key's lifetime is in the settings view: a
+`pass` key reaches the next runner tick, host pass, trace sweep or sign-in, and a `session` key — the `tools.*` keys and
+the three worker tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
 
 The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
 `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
@@ -195,7 +196,8 @@ Default: `3600` seconds. A running worker that has shown no activity for longer 
 stops it and retries its step, the runner panel reads it as stale, and a restart after a crash does not resume it. Raise
 it when healthy tool calls run longer than this with no evidence the runner can see; lower it to recover a hung worker
 sooner. The runner looks for evidence only about once a minute, so a value near or below `60` can stop a worker its
-harness reports running. Set a positive whole number under `86400`, one day.
+harness reports running. Set a positive whole number of seconds under
+[`retention.heartbeat_days`](#retentionheartbeat_days); a value at or above it is refused, naming both keys.
 
 ### `workers.no_progress_after_seconds`
 
@@ -266,6 +268,39 @@ records; lowering it shrinks more content before shipping. Keep it at or below t
 
 Default: `14` days. Increase retention to keep local worker stdout and stderr longer or reduce it to reclaim disk space
 sooner.
+
+## Local retention
+
+The runner prunes each of these local stores about once an hour. Each window only sets how old a row must be before it
+can go; each store's own keep rules hold at any width. Set each as a positive whole number of days. A narrower window
+reclaims runner store space sooner; a wider one keeps more local history to inspect.
+
+### `retention.outbound_days`
+
+Default: `7` days. How long a result the hub has acknowledged stays in the runner's outbound buffer. A row at or above
+the oldest result still waiting to send, and an acknowledged submission whose lease has not closed, stay regardless of
+age.
+
+### `retention.heartbeat_days`
+
+Default: `1` day. How long a superseded worker heartbeat stays; each lease's newest heartbeat stays regardless of age.
+Must exceed [`workers.hung_after_seconds`](#workershung_after_seconds): a value at or below it is refused, naming both
+keys, since the hung check reads heartbeats inside that cutoff.
+
+### `retention.execution_observation_days`
+
+Default: `1` day. How long a worker execution observation stays; each lease's newest observation and newest warning stay
+regardless of age.
+
+### `retention.usage_sample_days`
+
+Default: `1` day. How long a subscription's external usage sample stays; each subscription's newest sample stays
+regardless of age.
+
+### `retention.credential_renewal_days`
+
+Default: `1` day. How long a credential renewal claim and its outcome stay; each subscription's newest claim stays
+regardless of age.
 
 ## Runner bindings and work selection
 

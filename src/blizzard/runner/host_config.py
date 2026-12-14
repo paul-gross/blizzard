@@ -61,6 +61,7 @@ from blizzard.runner.config import (
     HostWorkspace,
     ProjectBinding,
     Queue,
+    Retention,
     RunnerConfig,
     Spend,
     SubscriptionDeclaration,
@@ -73,6 +74,7 @@ from blizzard.runner.config import (
     parse_autonomy,
     parse_harness_config_dir,
     parsed_worker_shell,
+    refuse_heartbeat_retention_within_hung_cutoff,
     resolve_session_secret,
     workspace_repos,
 )
@@ -155,6 +157,7 @@ _LEGACY_KEYS: Mapping[str, _LegacyKey] = {
     "transcripts": _LegacyKey(_Placement.HOST),
     "worker_stdout": _LegacyKey(_Placement.HOST),
     "workers": _LegacyKey(_Placement.HOST),
+    "retention": _LegacyKey(_Placement.HOST),
     "host_token": _LegacyKey(_Placement.HOST),
     "hub_tokens": _LegacyKey(
         _Placement.HOST, retired="a runner's hub token sealed in the host store, set with `blizzard runner token set`"
@@ -319,6 +322,7 @@ class HostConfig:
     transcripts: Transcripts = field(default_factory=lambda: Transcripts.of(None))
     worker_stdout: WorkerStdout = field(default_factory=lambda: WorkerStdout.of(None))
     workers: Workers = field(default_factory=lambda: Workers.of(None))
+    retention: Retention = field(default_factory=lambda: Retention.of(None))
     #: Authored scratch root, or None for the host-local default.
     worker_scratch_root: str | None = None
     #: The authored ``[tools]`` table, kept so a rewritten file carries it.
@@ -354,6 +358,11 @@ class HostConfig:
             "auth.session_seconds": self.auth.session_seconds,
             "workers.hung_after_seconds": self.workers.hung_after_seconds,
             "workers.no_progress_after_seconds": self.workers.no_progress_after_seconds,
+            "retention.outbound_days": self.retention.outbound_days,
+            "retention.heartbeat_days": self.retention.heartbeat_days,
+            "retention.execution_observation_days": self.retention.execution_observation_days,
+            "retention.usage_sample_days": self.retention.usage_sample_days,
+            "retention.credential_renewal_days": self.retention.credential_renewal_days,
             "tracing.sweep_seconds": tracing.sweep_seconds,
             "tracing.settle_seconds": tracing.settle_seconds,
             "tracing.batch_limit": tracing.batch_limit,
@@ -608,6 +617,11 @@ class HostConfig:
             worker_stdout_retention_days=self.worker_stdout.retention_days,
             hung_after_seconds=self.workers.hung_after_seconds,
             no_progress_after_seconds=self.workers.no_progress_after_seconds,
+            outbound_retention_days=self.retention.outbound_days,
+            heartbeat_retention_days=self.retention.heartbeat_days,
+            execution_observation_retention_days=self.retention.execution_observation_days,
+            usage_sample_retention_days=self.retention.usage_sample_days,
+            credential_renewal_retention_days=self.retention.credential_renewal_days,
             worker_scratch_root=self.resolved_worker_scratch_root,
             tracing=self.tracing,
             flags=self.flags,
@@ -849,6 +863,9 @@ class HostConfig:
         if self.workers.table.body:
             lines.append("\n[workers]\n")
             lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.workers.table.body.items())
+        if self.retention.table.body:
+            lines.append("\n[retention]\n")
+            lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.retention.table.body.items())
         if self.worker_scratch_root is not None:
             lines.append(f"\n[worker_scratch]\nroot = {_toml_scalar(self.worker_scratch_root)}\n")
         if self.tools.body:
@@ -980,7 +997,13 @@ def parse(
     auth = Auth.of(document.table("auth"))
     errors.attempt("[auth]", lambda: auth.session_seconds, 0)
     workers = Workers.of(document.table("workers"))
-    errors.attempt("[workers]", lambda: (workers.hung_after_seconds, workers.no_progress_after_seconds), None)
+    hung_cutoff = errors.attempt(
+        "[workers]", lambda: (workers.hung_after_seconds, workers.no_progress_after_seconds), None
+    )
+    retention = Retention.of(document.table("retention"))
+    windows = errors.attempt("[retention]", retention.windows, None)
+    if hung_cutoff is not None and windows is not None:
+        errors.attempt("[retention]", lambda: refuse_heartbeat_retention_within_hung_cutoff(retention, workers), None)
     scratch_table = document.get("worker_scratch")
     if scratch_table is not None and not isinstance(scratch_table, dict):
         errors.add("[worker_scratch] must be a table")
@@ -1075,6 +1098,7 @@ def parse(
         transcripts=transcripts,
         worker_stdout=worker_stdout,
         workers=workers,
+        retention=retention,
         worker_scratch_root=scratch_root,
         tools=tools,
         tool_path_prepend=tool_path_prepend,

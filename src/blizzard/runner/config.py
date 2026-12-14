@@ -33,13 +33,19 @@ from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings, is_
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
-from blizzard.runner.leases.liveness import HEARTBEAT_RETENTION_WINDOW
 from blizzard.runner.leases.overload import (
     DEFAULT_OVERLOAD_ATTEMPTS,
     DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
     DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
 )
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
 from blizzard.runner.public_origins import PublicOrigins
@@ -628,10 +634,8 @@ class Workers:
 
     @property
     def hung_after_seconds(self) -> int:
-        """Bounded below the heartbeat retention window."""
-        return self._seconds(
-            "hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS, under=int(HEARTBEAT_RETENTION_WINDOW.total_seconds())
-        )
+        """Bounded below ``retention.heartbeat_days`` by the host parse, which reads both tables."""
+        return self._seconds("hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS)
 
     @property
     def hung_after(self) -> timedelta:
@@ -641,18 +645,76 @@ class Workers:
     def no_progress_after_seconds(self) -> int:
         return self._seconds("no_progress_after_seconds", DEFAULT_NO_PROGRESS_AFTER_SECONDS)
 
-    def _seconds(self, key: str, default: int, *, under: int | None = None) -> int:
+    def _seconds(self, key: str, default: int) -> int:
         """A positive TOML integer: ``int()`` would read ``true`` as a one-second cutoff."""
         seconds = self.table.get(key)
         if seconds is None:
             return default
         if type(seconds) is not int or seconds <= 0:
             raise ConfigError(f"workers.{key} must be a positive whole number of seconds, got {seconds!r}")
-        if under is not None and seconds >= under:
-            raise ConfigError(
-                f"workers.{key} must be under the {under}-second heartbeat retention window, got {seconds}"
-            )
         return seconds
+
+
+@domain_model
+@dataclass(frozen=True)
+class Retention:
+    """The ``[retention]`` table — how long the periodic sweep keeps each store's prunable rows. Each window only
+    widens or narrows the age cutoff; every store's own keep rules hold regardless."""
+
+    table: Table
+
+    @classmethod
+    def of(cls, view: ConfigView | None) -> Retention:
+        return cls(Table.of(view))
+
+    @property
+    def outbound_days(self) -> int:
+        return self._days("outbound_days", DEFAULT_OUTBOUND_RETENTION_DAYS)
+
+    @property
+    def heartbeat_days(self) -> int:
+        return self._days("heartbeat_days", DEFAULT_HEARTBEAT_RETENTION_DAYS)
+
+    @property
+    def execution_observation_days(self) -> int:
+        return self._days("execution_observation_days", DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS)
+
+    @property
+    def usage_sample_days(self) -> int:
+        return self._days("usage_sample_days", DEFAULT_USAGE_SAMPLE_RETENTION_DAYS)
+
+    @property
+    def credential_renewal_days(self) -> int:
+        return self._days("credential_renewal_days", DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS)
+
+    def windows(self) -> tuple[int, int, int, int, int]:
+        """Every window, read once so a load reports any refused one."""
+        return (
+            self.outbound_days,
+            self.heartbeat_days,
+            self.execution_observation_days,
+            self.usage_sample_days,
+            self.credential_renewal_days,
+        )
+
+    def _days(self, key: str, default: int) -> int:
+        """A positive TOML integer: a zero window would prune a row the instant it is written."""
+        days = self.table.get(key)
+        if days is None:
+            return default
+        if type(days) is not int or days <= 0:
+            raise ConfigError(f"retention.{key} must be a positive whole number of days, got {days!r}")
+        return days
+
+
+def refuse_heartbeat_retention_within_hung_cutoff(retention: Retention, workers: Workers) -> None:
+    """Refuse a heartbeat window that does not outlast the hung cutoff: reap would read a pruned silence as hung."""
+    heartbeat_seconds = retention.heartbeat_days * 86400
+    if heartbeat_seconds <= workers.hung_after_seconds:
+        raise ConfigError(
+            f"retention.heartbeat_days ({retention.heartbeat_days} days) must exceed workers.hung_after_seconds "
+            f"({workers.hung_after_seconds} seconds)"
+        )
 
 
 @domain_model
@@ -958,6 +1020,12 @@ class RunnerConfig:
     #: the periodic sweep prunes them (``[worker_stdout] retention_days``) —
     #: independent of lease release, which leaves them in place.
     worker_stdout_retention_days: int = DEFAULT_WORKER_STDOUT_RETENTION_DAYS
+    #: The ``[retention]`` windows, in days, the periodic sweep prunes each store lane past.
+    outbound_retention_days: int = DEFAULT_OUTBOUND_RETENTION_DAYS
+    heartbeat_retention_days: int = DEFAULT_HEARTBEAT_RETENTION_DAYS
+    execution_observation_retention_days: int = DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS
+    usage_sample_retention_days: int = DEFAULT_USAGE_SAMPLE_RETENTION_DAYS
+    credential_renewal_retention_days: int = DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS
     shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
     #: The ``[workers]`` cutoffs a tick judges a lease's silence and stall with.
     hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS

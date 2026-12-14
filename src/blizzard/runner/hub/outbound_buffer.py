@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
 from blizzard.foundation.escalation_causes import EscalationCause
@@ -278,8 +278,8 @@ class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
         its first ``acked_at``."""
         ...
 
-    def prune_outbound(self, *, now: datetime) -> int:
-        """Delete acked rows older than the store's own retention window, but
+    def prune_outbound(self, *, now: datetime, retention: timedelta) -> int:
+        """Delete acked rows older than ``retention`` (`retention.outbound_days`), but
         only below the lowest still-pending seq — an acked row interleaved above a pending
         one always survives, so the retained buffer stays gapless from the pending floor
         upward. An acked submission row also survives while its lease has no closure. Returns the number of rows

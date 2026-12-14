@@ -126,6 +126,11 @@ names overlap.
 | `subscription[].unconfirmed_grace_seconds`           | `HOST_REGISTRY`    | `3600`                             | subscription | [Account](./runner-settings.md#subscriptionunconfirmed_grace_seconds)         |
 | `subscription[].usage_api_base`                      | `HOST_REGISTRY`    | `null`                             | subscription | [Account](./runner-settings.md#subscriptionusage_api_base)                    |
 | `hub_timeout_seconds`                                | `HOST_REGISTRY`    | `30.0`                             | host         | [Account](./runner-settings.md#hub_timeout_seconds)                           |
+| `retention.credential_renewal_days`                  | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentioncredential_renewal_days)              |
+| `retention.execution_observation_days`               | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentionexecution_observation_days)           |
+| `retention.heartbeat_days`                           | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentionheartbeat_days)                       |
+| `retention.outbound_days`                            | `HOST_REGISTRY`    | `7`                                | host         | [Account](./runner-settings.md#retentionoutbound_days)                        |
+| `retention.usage_sample_days`                        | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentionusage_sample_days)                    |
 | `shutdown_drain_seconds`                             | `HOST_REGISTRY`    | `60.0`                             | host         | [Account](./runner-settings.md#shutdown_drain_seconds)                        |
 | `tick_seconds`                                       | `HOST_REGISTRY`    | `30.0`                             | host         | [Account](./runner-settings.md#tick_seconds)                                  |
 | `tools.env_passthrough`                              | `HOST_REGISTRY`    | `[]`                               | host         | [Account](./runner-settings.md#toolsenv_passthrough)                          |

@@ -240,7 +240,7 @@ def test_prune_outbound_deletes_old_acked_rows_below_the_pending_floor(tmp_path:
     store.ack_outbound(below_floor, acked_at=old)
     store.ack_outbound(above_floor, acked_at=old)  # acked, old, but ABOVE the pending floor
 
-    pruned = store.prune_outbound(now=_NOW)
+    pruned = store.prune_outbound(now=_NOW, retention=timedelta(days=7))
 
     assert pruned == 1
     assert _outbound_row_seqs(tmp_path) == {pending, above_floor}
@@ -258,7 +258,7 @@ def test_prune_outbound_keeps_acked_rows_still_inside_the_retention_window(tmp_p
     )
     store.ack_outbound(acked, acked_at=recent)
 
-    pruned = store.prune_outbound(now=_NOW)
+    pruned = store.prune_outbound(now=_NOW, retention=timedelta(days=7))
 
     assert pruned == 0
     assert _outbound_row_seqs(tmp_path) == {acked, pending}
@@ -274,7 +274,7 @@ def test_prune_heartbeats_removes_a_superseded_beat_but_never_the_newest(tmp_pat
     store.record_heartbeat(lease_id="lease_1", beat_at=newest)
     before = store.latest_heartbeat("lease_1")
 
-    pruned = store.prune_heartbeats(now=_NOW)
+    pruned = store.prune_heartbeats(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 1
     assert store.latest_heartbeat("lease_1") == before == newest
@@ -309,7 +309,7 @@ def test_prune_execution_observations_keeps_each_leases_newest_row_and_newest_wa
         )
     before = store.execution_observation_states(["lease_1"])
 
-    pruned = store.prune_execution_observations(now=_NOW)
+    pruned = store.prune_execution_observations(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 2
     assert store.execution_observation_states(["lease_1"]) == before
@@ -337,7 +337,7 @@ def test_prune_heartbeats_never_prunes_a_same_instant_tied_newest_pair(tmp_path:
     store.record_heartbeat(lease_id="lease_1", beat_at=tied)
     store.record_heartbeat(lease_id="lease_1", beat_at=tied)
 
-    pruned = store.prune_heartbeats(now=_NOW)
+    pruned = store.prune_heartbeats(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 0
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'runner.db'}")
@@ -366,7 +366,7 @@ def test_prune_external_usage_samples_removes_a_superseded_attempt_but_never_the
     _record_external_usage_attempt(store, slug="anthropic", sampled_at=newest)
     before = store.last_external_usage_attempt_at("anthropic")
 
-    pruned = store.prune_external_usage_samples(now=_NOW)
+    pruned = store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 1
     assert store.last_external_usage_attempt_at("anthropic") == before == newest
@@ -390,7 +390,7 @@ def test_prune_external_usage_samples_never_prunes_a_same_instant_tied_newest_pa
     _record_external_usage_attempt(store, slug="anthropic", sampled_at=tied)
     _record_external_usage_attempt(store, slug="anthropic", sampled_at=tied)
 
-    pruned = store.prune_external_usage_samples(now=_NOW)
+    pruned = store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=1))
 
     assert pruned == 0
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'runner.db'}")
@@ -401,3 +401,69 @@ def test_prune_external_usage_samples_never_prunes_a_same_instant_tied_newest_pa
             .where(external_usage_samples.c.slug == "anthropic")
         ).scalar_one()
     assert remaining == 2
+
+
+def test_prune_outbound_honors_a_configured_window_and_still_keeps_the_pending_floor(tmp_path: Path):
+    """A narrower window prunes an acked row the default would keep, a wider one keeps a row the default would
+    prune, and the pending floor holds at either width."""
+    store = _store(tmp_path)
+    three_days = _NOW - timedelta(days=3)
+    acked = store.enqueue_outbound(
+        kind="lease.minted", chunk_id="ch_1", lease_id="l", payload="{}", created_at=three_days
+    )
+    pending = store.enqueue_outbound(
+        kind="lease.minted", chunk_id="ch_1", lease_id="l", payload="{}", created_at=three_days
+    )
+    above_floor = store.enqueue_outbound(
+        kind="lease.minted", chunk_id="ch_1", lease_id="l", payload="{}", created_at=three_days
+    )
+    store.ack_outbound(acked, acked_at=three_days)
+    store.ack_outbound(above_floor, acked_at=three_days)
+
+    assert store.prune_outbound(now=_NOW, retention=timedelta(days=4)) == 0
+    assert store.prune_outbound(now=_NOW, retention=timedelta(days=2)) == 1
+    assert _outbound_row_seqs(tmp_path) == {pending, above_floor}
+
+
+def test_prune_heartbeats_honors_a_configured_window_and_still_keeps_the_newest(tmp_path: Path):
+    store = _store(tmp_path)
+    superseded = _NOW - timedelta(days=3)
+    newest = _NOW - timedelta(days=2, hours=23)
+    store.record_heartbeat(lease_id="lease_1", beat_at=superseded)
+    store.record_heartbeat(lease_id="lease_1", beat_at=newest)
+
+    assert store.prune_heartbeats(now=_NOW, retention=timedelta(days=4)) == 0
+    assert store.prune_heartbeats(now=_NOW, retention=timedelta(days=2)) == 1
+    assert store.latest_heartbeat("lease_1") == newest
+
+
+def test_prune_execution_observations_honors_a_configured_window_and_still_keeps_the_anchors(tmp_path: Path):
+    store = _store(tmp_path)
+    old = _NOW - timedelta(days=3)
+    for minute, warned in ((0, True), (1, True), (2, False), (3, False)):
+        at = old + timedelta(minutes=minute)
+        store.record_execution_observation(
+            lease_id="lease_1",
+            chunk_id="ch_1",
+            generation=1,
+            observation=ExecutionObservation.unknown("seeded"),
+            observed_at=at,
+            warned_anchor_at=at if warned else None,
+        )
+    before = store.execution_observation_states(["lease_1"])
+
+    assert store.prune_execution_observations(now=_NOW, retention=timedelta(days=4)) == 0
+    assert store.prune_execution_observations(now=_NOW, retention=timedelta(days=2)) == 2
+    assert store.execution_observation_states(["lease_1"]) == before
+
+
+def test_prune_external_usage_samples_honors_a_configured_window_and_still_keeps_the_newest(tmp_path: Path):
+    store = _store(tmp_path)
+    superseded = _NOW - timedelta(days=3)
+    newest = superseded + timedelta(minutes=1)
+    _record_external_usage_attempt(store, slug="anthropic", sampled_at=superseded)
+    _record_external_usage_attempt(store, slug="anthropic", sampled_at=newest)
+
+    assert store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=4)) == 0
+    assert store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=2)) == 1
+    assert store.last_external_usage_attempt_at("anthropic") == newest
