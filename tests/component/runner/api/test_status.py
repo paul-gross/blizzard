@@ -54,6 +54,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import record_served_answer
 from tests.support.scaffolding import assert_all_timestamps_utc
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
@@ -199,7 +200,8 @@ def test_summary_names_each_project_two_bindings_resolve_to(tmp_path: Path) -> N
     store.record_runner_identity(
         RunnerIdentity(runner_id=store.connections.runner_id or "", runner_name="r", registered_at=_NOW)
     )
-    store.record_served_projects(
+    record_served_answer(
+        store,
         [
             ServedProject("pr_a", project_id="pr_a", slug="alpha"),
             ServedProject("alpha", project_id="pr_a", slug="alpha"),

@@ -24,9 +24,11 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ISubscriptionSampler,
     sample_due,
 )
+from blizzard.runner.transactions import IHostTransactions
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
     IWriteExternalUsageAttemptRepository,
+    IWriteExternalUsageSampleRepository,
     IWriteHostLaneAppendRepository,
     external_usage_attempt,
 )
@@ -151,11 +153,15 @@ class ExternalUsageAttemptLane:
         host_lane: IWriteHostLaneAppendRepository,
         runners: Callable[[], Sequence[IAttemptLaneRunner]],
         *,
+        samples: IWriteExternalUsageSampleRepository,
+        transactions: IHostTransactions,
         attempts: IRunnerAttemptRecords,
         events: IRunnerEventPublishers,
         registration: IHostLaneStanding,
     ) -> None:
         self._host_lane = host_lane
+        self._samples = samples
+        self._transactions = transactions
         self._runners = runners
         self._attempts = attempts
         self._events = events
@@ -172,14 +178,14 @@ class ExternalUsageAttemptLane:
         miss_reason: str | None,
     ) -> None:
         if self._registration.current().registered():
-            self._host_lane.record_host_external_usage_attempt(
-                slug=slug,
-                sampled_at=sampled_at,
-                payload=payload,
-                report_kind=report_kind,
-                report_payload=report_payload,
-                miss_reason=miss_reason,
-            )
+            # The attempt row and its host-lane report commit together, as the runner lane's do.
+            with self._transactions.begin() as unit:
+                self._samples.record_attempt_sample(
+                    slug=slug, sampled_at=sampled_at, payload=payload, miss_reason=miss_reason, transaction=unit
+                )
+                self._host_lane.enqueue_host_report(
+                    kind=report_kind, payload=report_payload, created_at=sampled_at, transaction=unit
+                )
             return
         reporter, records = next(
             (

@@ -39,6 +39,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from tests.support.runner_units import record_served_answer
 from tests.support.served_projects_answer import (
     _AT,  # pyright: ignore[reportPrivateUsage]
     _BLIZZARD,  # pyright: ignore[reportPrivateUsage]
@@ -63,21 +64,21 @@ def _store(tmp_path: Path):
 def test_no_answer_is_told_apart_from_an_answer_serving_nothing(tmp_path: Path) -> None:
     store = _store(tmp_path)
     assert store.served_projects_answer() is None
-    store.record_served_projects((), at=_AT)
+    record_served_answer(store, (), at=_AT)
     assert store.served_projects_answer() == ServedProjectsAnswer(projects=(), answered_at=_AT)
 
 
 def test_an_answer_is_kept_in_declared_order_and_replaced_whole(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    store.record_served_projects((_CONTEXT, _UNRESOLVED, _BLIZZARD), at=_AT)
+    record_served_answer(store, (_CONTEXT, _UNRESOLVED, _BLIZZARD), at=_AT)
     assert store.served_projects_answer() == ServedProjectsAnswer((_CONTEXT, _UNRESOLVED, _BLIZZARD), _AT)
-    store.record_served_projects((_BLIZZARD,), at=_LATER)
+    record_served_answer(store, (_BLIZZARD,), at=_LATER)
     assert store.served_projects_answer() == ServedProjectsAnswer((_BLIZZARD,), _LATER)
 
 
 def test_re_recording_the_same_runners_identity_keeps_the_answer(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    store.record_served_projects((), at=_AT)
+    record_served_answer(store, (), at=_AT)
     store.record_runner_identity(
         RunnerIdentity(runner_id=FIXTURE_RUNNER_ID, runner_name="renamed", registered_at=_LATER)
     )

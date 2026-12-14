@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import Connection
 
 from blizzard.foundation.logging import get_logger
@@ -11,7 +13,7 @@ from blizzard.runner.hub.identity import (
     IWriteRunnerIdentityRepository,
     RunnerIdentity,
 )
-from blizzard.runner.store.internal.transactions import connection_for
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import runner_identity
 from blizzard.runner.store.scoped import RunnerAlreadyBound, RunnerStoreConnections, RunnerUnbound
 from blizzard.runner.transactions import RunnerTransaction, runner_lock
@@ -62,6 +64,10 @@ class RunnerIdentityStore:
             runner_name=identity.runner_name,
             tenant_id=identity.tenant_id,
         )
+
+    def record_projects_answered(self, at: datetime, *, transaction: RunnerTransaction | None = None) -> None:
+        with connection_in(self._store, transaction, "record_projects_answered", write=True) as conn:
+            conn.execute(self._store.update(runner_identity).values(projects_answered_at=at))
 
     def _bound(self, identity: RunnerIdentity) -> None:
         bound = self._store.runner_id

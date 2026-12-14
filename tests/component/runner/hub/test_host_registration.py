@@ -151,12 +151,8 @@ def _world(tmp_path: Path, *runners: _Runner) -> _World:
 
 def _buffer(world: _World, count: int) -> None:
     for index in range(count):
-        world.stores.host_lane.record_host_external_usage_attempt(
-            slug=f"s{index}",
-            sampled_at=_AT,
-            payload=None,
-            report_kind="external_subscription_usage.missed",
-            report_payload=json.dumps({"slug": f"s{index}"}),
+        world.stores.host_lane.enqueue_host_report(
+            kind="external_subscription_usage.missed", payload=json.dumps({"slug": f"s{index}"}), created_at=_AT
         )
 
 

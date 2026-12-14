@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
+from blizzard.runner.transactions import RunnerTransaction
 
 
 @domain_model
@@ -97,8 +98,13 @@ class IReadServedProjectsRepository(Protocol):
 class IWriteServedProjectsRepository(IReadServedProjectsRepository, Protocol):
     """Read-write access to the stored answer — held only by the registration step."""
 
-    def record_served_projects(self, projects: Sequence[ServedProject], *, at: datetime) -> None:
-        """Replace the stored answer with ``projects``, whole, in one transaction."""
+    def record_served_projects(
+        self, projects: Sequence[ServedProject], *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> None:
+        """Replace the stored answer's rows with ``projects``, whole, in one transaction — ``transaction`` when given,
+        durable when that unit commits. The identity row's marker is not this write's:
+        :meth:`~blizzard.runner.hub.identity.IRunnerIdentityStore.record_projects_answered` records it in the same
+        unit."""
         ...
 
 

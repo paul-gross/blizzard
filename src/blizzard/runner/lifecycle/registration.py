@@ -29,7 +29,7 @@ from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
-    IWriteRunnerIdentityRepository,
+    IRunnerIdentityStore,
     RunnerIdentity,
     RunnerIdentityHolder,
     answered_tenant,
@@ -42,6 +42,7 @@ from blizzard.runner.process.check_supervisor import ICheckSupervision
 from blizzard.runner.throttle.gate import GateConfig, GateContext, GateStores, GateSubscription, ThrottleGate
 from blizzard.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
 from blizzard.runner.throttle.report import declining_report
+from blizzard.runner.transactions import IRunnerTransactions
 
 _log = get_logger("blizzard.runner.loop")
 
@@ -79,11 +80,13 @@ class DeclaredSubscription(GateSubscription, Protocol):
 
 class RegistrationStores(GateStores, Protocol):
     @property
-    def identity(self) -> IWriteRunnerIdentityRepository: ...
+    def identity(self) -> IRunnerIdentityStore: ...
     @property
     def served_projects(self) -> IWriteServedProjectsRepository: ...
     @property
     def pause(self) -> IWritePauseRepository: ...
+    @property
+    def transactions(self) -> IRunnerTransactions: ...
 
 
 class ISeedRunnerSettings(Protocol):
@@ -225,7 +228,10 @@ class Registration:
         ctx.stores.identity.record_runner_identity(identity)
         ctx.identity.hold(identity)
         if reply.projects is not None:
-            ctx.stores.served_projects.record_served_projects(reply.projects, at=now)
+            # The answer's rows and the identity row's marker commit together, or neither does.
+            with ctx.stores.transactions.begin() as unit:
+                ctx.stores.served_projects.record_served_projects(reply.projects, at=now, transaction=unit)
+                ctx.stores.identity.record_projects_answered(now, transaction=unit)
         if stored is None or (stored.runner_name, stored.tenant_name) != (identity.runner_name, identity.tenant_name):
             _log.info(
                 "runner identity recorded",

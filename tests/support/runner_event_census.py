@@ -190,6 +190,10 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "records the hub's answer to the projects a registration the PULL already made declared; no kind "
         "in the vocabulary represents it — status reads it on its next poll, as it reads the identity row."
     ),
+    "record_projects_answered": Silent(
+        "marks the identity row in the unit that records the served-projects answer; no kind in the vocabulary "
+        "represents it — status reads it on its next poll, as it reads the answer's rows."
+    ),
     "record_runner_identity": Silent(
         "records the id and name of a registration the PULL already made; no kind in the vocabulary "
         "represents it — the panel reads it on its next poll, as it reads the mirrored hub pause."
@@ -315,9 +319,13 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "declaration, so one subscription's attempt never announces, or advances the cadence of, another's. D7's "
         "elapsed-time-derived reason covers the sampler's own cadence, not this occasional fact-log row.",
     ),
-    "record_host_external_usage_attempt": Silent(
-        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host — the attempt and its report ride the "
-        "host's own lane, which no runner's board or SSE stream carries."
+    "record_attempt_sample": Silent(
+        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host, in one unit with "
+        "enqueue_host_report — the attempt row is the host's own, which no runner's board or SSE stream carries."
+    ),
+    "enqueue_host_report": Silent(
+        "ExternalUsageAttemptLane.record (runner/usage/external_usage_sample.py) on a registered host — the attempt's "
+        "report rides the host's own lane, which no runner's board or SSE stream carries."
     ),
     "record_host_high_water": Silent(
         "HostLaneDrain (runner/lifecycle/host_lane_drain.py), once per answered push — the host's own lane, which "

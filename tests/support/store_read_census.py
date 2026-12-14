@@ -844,6 +844,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         )
 
     stores.served_projects.record_served_projects((ServedProject("default", "prj_1", "default", "Default"),), at=_t(82))
+    stores.identity.record_projects_answered(_t(82))
     stores.resume_intent.record_resume_intent(lease_id=lease_8, marked_at=_t(83))
     workspace_id = "ws_1"
     host.workspace_prompt.set_workspace_prompt(workspace_id, prompt="hello", at=_t(84))
@@ -902,9 +903,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             actor="test",
             transaction=transaction,
         )
-    host.host_lane.record_host_external_usage_attempt(
-        slug="census-host", sampled_at=_t(96), payload=None, report_kind="census.kind", report_payload="{}"
-    )
+    host.external_usage.record_attempt_sample(slug="census-host", sampled_at=_t(96), payload=None)
+    host.host_lane.enqueue_host_report(kind="census.kind", payload="{}", created_at=_t(96))
     host.host_lane.record_host_high_water(seq=0, at=_t(97))
     for generation, at in ((1, _t(98)), (2, _t(99))):
         mark = _usage_limit_mark(lease_2, generation, at)

@@ -19,6 +19,7 @@ from blizzard.foundation.instants import as_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.store.internal.base import insert_outbox_row
+from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import (
     credential_renewal_claims,
     credential_renewal_outcomes,
@@ -28,6 +29,7 @@ from blizzard.runner.store.schema import (
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
+from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.usage.repository import (
     CredentialRenewalSummary,
     ExternalUsageAttemptSummary,
@@ -217,6 +219,23 @@ class ExternalUsageStore:
                     # Highest id first, so a slug's first row is its same-instant tie's winner.
                     newest.setdefault(str(row.slug), row)
         return newest
+
+    def record_attempt_sample(
+        self,
+        *,
+        slug: str,
+        sampled_at: datetime,
+        payload: str | None,
+        miss_reason: str | None = None,
+        transaction: RunnerTransaction | None = None,
+    ) -> None:
+        with connection_in(self._store, transaction, "record_attempt_sample", write=True) as conn:
+            conn.execute(
+                external_usage_samples.insert().values(
+                    slug=slug, sampled_at=sampled_at, payload=payload, miss_reason=miss_reason
+                )
+            )
+        _log.info("external subscription usage attempt recorded", slug=slug, sampled=payload is not None)
 
     def record_external_usage_attempt(
         self,
