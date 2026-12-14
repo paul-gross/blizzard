@@ -38,11 +38,11 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import RunnerStores
 from tests.support.config_inputs import create_runner_app, export_runner_app
 from tests.support.host_files import one_workspace
+from tests.support.hosting_units import host_in_unit
 from tests.support.runner_client import live_api_routes, runner_service
 from tests.support.runner_fakes import (
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
     make_stores,
     registered_identity,
@@ -257,7 +257,7 @@ def test_a_host_list_over_two_runners_one_draining_answers_with_the_other(tmp_pa
 def test_a_host_without_a_reconcile_lists_no_runner_its_store_hosts_as_starting(tmp_path: Path) -> None:
     app, _a, _b = _two_runner_app(tmp_path)
     host_store = make_store(f"sqlite:///{tmp_path / 'host.db'}", None)
-    make_host_stores(host_store).hosted_runners.host(["rn_a", "rn_c"], HostingFact(actor=SEED, door=SEED, at=_NOW))
+    host_in_unit(host_store.connections, ["rn_a", "rn_c"], HostingFact(actor=SEED, door=SEED, at=_NOW))
 
     items = TestClient(app).get("/api/host/runners").json()["items"]
 

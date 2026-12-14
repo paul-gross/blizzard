@@ -19,6 +19,7 @@ from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import S
 from blizzard.runner.subscriptions.internal.subscription_bindings import SubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.child_launch import CHILDREN, tool_env
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
@@ -75,7 +76,7 @@ class _Audit:
     def read_transaction(self) -> AbstractContextManager[Any]:
         raise NotImplementedError
 
-    def named_runners(self) -> tuple[str, ...]:
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
         raise NotImplementedError
 
     def recorded_names(self) -> dict[str, RecordedName]:

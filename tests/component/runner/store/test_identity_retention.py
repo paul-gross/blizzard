@@ -13,6 +13,7 @@ from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from tests.support.hosting_units import host_transactions
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.runner_init_fakes import FakeTokenIdentityReader
 
@@ -24,12 +25,13 @@ def test_the_retirement_watch_records_the_retired_fact_and_keeps_the_identity(tm
     identity = RunnerIdentityStore(store.connections)
     runner_id = store.connections.bound_runner_id()
     identity.record_runner_identity(RunnerIdentity(runner_id, "own", _NOW))
-    hosted = HostHostedRunnerStore(RunnerStoreConnections(store.engine, runner_store_errors()))
+    host = RunnerStoreConnections(store.engine, runner_store_errors())
+    hosted = HostHostedRunnerStore(host)
     notices = RetirementNotices()
     watch = RetiredRunnerWatch(
         runner_id=runner_id,
         rows=identity,
-        retirement=HubNoticedRetirement(runner_id, hosted, FixedClock(_NOW), notices),
+        retirement=HubNoticedRetirement(runner_id, hosted, host_transactions(host), FixedClock(_NOW), notices),
         token_identity=FakeTokenIdentityReader(TokenRefusal(RunnerTokenRefusalReason.RETIRED, runner_id=runner_id)),
     )
 

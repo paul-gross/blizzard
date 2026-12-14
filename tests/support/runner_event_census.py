@@ -341,14 +341,6 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "a runner transfer's copy, offline, with no daemon running — the host's own ingest record, which no runner's "
         "board or SSE stream carries."
     ),
-    "host_admitted_locked": Silent(
-        "a runner's admission (runner/store/internal/runner_admission_store.py) — which runners the host holds, which "
-        "no runner's board or SSE stream carries."
-    ),
-    "seal_admitted_locked": Silent(
-        "a runner's admission (runner/store/internal/runner_admission_store.py) — a runner's sealed hub token, which "
-        "no runner's board or SSE stream carries."
-    ),
     "host_carried_locked": Silent(
         "a runner transfer's copy, offline, with no daemon running — which runners the host holds, which no runner's "
         "board or SSE stream carries."
@@ -362,7 +354,8 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "runner's board or SSE stream carries."
     ),
     "seal_if_absent": Silent(
-        "the host's token import at start — a runner's sealed hub token, which no runner's board or SSE stream carries."
+        "the host's token import at start, and a runner's add or join — a runner's sealed hub token, which no runner's "
+        "board or SSE stream carries."
     ),
     "replace": Silent(
         "a runner's token replacement by its operator — a runner's sealed hub token, which no runner's board or SSE "
@@ -373,7 +366,8 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "and its hosting, which no runner's board or SSE stream carries."
     ),
     "host": Silent(
-        "the host's seed at start — which runners the host holds, which no runner's board or SSE stream carries."
+        "the host's seed at start, and a runner's add or join (runner/hosting/service.py, runner/hosting/join.py) — "
+        "which runners the host holds, which no runner's board or SSE stream carries."
     ),
     "append_fact": Silent(
         "a runner's retirement on a stopped host — which runners the host holds, which no runner's board or SSE "

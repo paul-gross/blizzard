@@ -1,8 +1,9 @@
-"""The hosted-runner repository and admission seams, and the seams a host starts a runner through."""
+"""The hosted-runner repository and admitted-runner seams, and the seams a host starts a runner through."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
@@ -24,6 +25,7 @@ from blizzard.runner.hosting.model import (
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hub.client import IHostRunnerAdder, IHostRunnerRetirer
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 
 class StartableRunner(Protocol):
@@ -48,8 +50,8 @@ class IReadHostedRunnerRepository(Protocol):
         """The runners no fact retires, in the order they were first hosted."""
         ...
 
-    def retired(self) -> frozenset[str]:
-        """The runners a ``retired`` fact names."""
+    def retired(self, *, transaction: RunnerReadTransaction | None = None) -> frozenset[str]:
+        """The runners a ``retired`` fact names, read in ``transaction`` when given."""
         ...
 
     def facts(self, runner_id: str) -> tuple[HostedRunnerFact, ...]:
@@ -65,8 +67,9 @@ class IReadHostedRunnerRepository(Protocol):
 class IReadRunnerNames(Protocol):
     """Which runners the store's identity rows name, and what it records of each one's name."""
 
-    def named_runners(self) -> tuple[str, ...]:
-        """The ids of the runners the store's identity rows name, oldest first."""
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
+        """The ids of the runners the store's identity rows name, oldest first, read in ``transaction`` when
+        given."""
         ...
 
     def recorded_names(self) -> dict[str, RecordedName]:
@@ -75,84 +78,74 @@ class IReadRunnerNames(Protocol):
 
 
 class IWriteHostedRunnerRepository(IReadHostedRunnerRepository, Protocol):
-    def host(self, runner_ids: Sequence[str], hosting: HostingFact) -> tuple[str, ...]:
+    def host(
+        self,
+        runner_ids: Sequence[str],
+        hosting: HostingFact,
+        *,
+        alongside: Sequence[str],
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[str, ...]:
         """Give each of ``runner_ids`` the store does not already hold, added or retired, a hosted row and an
-        ``added`` fact, all in one transaction; the ones it hosted, in order."""
+        ``added`` fact; the ones it hosted, in order. A store hosting no runner yet first hosts every runner
+        ``alongside`` (the ones its identity rows already name) under the seed's door and actor. ``transaction``
+        covers :func:`~blizzard.runner.transactions.hosting_lock`."""
         ...
 
-    def append_fact(self, runner_id: str, op: HostedRunnerOp, hosting: HostingFact) -> None:
-        """Append one fact about a runner the store holds."""
+    def append_fact(
+        self, runner_id: str, op: HostedRunnerOp, hosting: HostingFact, *, transaction: LockedRunnerTransaction
+    ) -> None:
+        """Append one fact about a runner the store holds, in ``transaction``, which covers
+        :func:`~blizzard.runner.transactions.hosting_lock`."""
         ...
 
-    def record_retired(self, runner_id: str, hosting: HostingFact) -> bool:
-        """In one transaction, host ``runner_id`` unless the store holds it and append its ``retired`` fact, unless
-        one is held; whether it was recorded."""
-        ...
-
-
-class IAdmissionHandle(Protocol):
-    """One open admission — the write transaction its runner and host halves share. The domain-facing view declares
-    no connection access; each store's own ``*_locked`` method recovers what it runs on."""
-
-    @property
-    def runner_id(self) -> str:
-        """The runner admitted."""
+    def record_retired(self, runner_id: str, hosting: HostingFact, *, transaction: LockedRunnerTransaction) -> bool:
+        """Host ``runner_id`` unless the store holds it and append its ``retired`` fact, unless one is held — read in
+        ``transaction``, which covers :func:`~blizzard.runner.transactions.hosting_lock`; whether it was recorded."""
         ...
 
 
 class IWriteAdmittedIdentity(Protocol):
-    """The runner half of an admission: the admitted runner's identity row, on the admission's own transaction."""
+    """The admitted runner's identity row."""
 
-    def record_admitted_locked(self, handle: IAdmissionHandle, identity: RunnerIdentity) -> None:
-        """Write ``identity`` as the admitted runner's row, updated in place when one is held."""
+    def record_runner_identity(self, identity: RunnerIdentity, *, transaction: RunnerTransaction | None = None) -> None:
+        """Write ``identity`` as the bound runner's row, updated in place when one is held — in ``transaction`` when
+        given, which covers the runner's :func:`~blizzard.runner.transactions.runner_lock`."""
         ...
 
 
 class IWriteAdmittedSettings(Protocol):
-    """The admitted runner's first settings revision, on the admission's own transaction."""
+    """The admitted runner's first settings revision."""
 
-    def create_admitted_locked(self, handle: IAdmissionHandle, admission: RunnerAdmission) -> int:
-        """Write ``admission``'s entries as the next revision with the ``create`` change naming them; the revision."""
-        ...
-
-
-class IWriteAdmittedHosting(Protocol):
-    """The host half of an admission: the admitted runner's hosting, on the admission's own transaction."""
-
-    def host_admitted_locked(self, handle: IAdmissionHandle, hosting: HostingFact, *, alongside: Sequence[str]) -> bool:
-        """Host the admitted runner unless the store already holds it; whether it was hosted. A store hosting no
-        runner yet first hosts every runner ``alongside`` (the ones its identity rows already name), under the seed's
-        door and actor."""
+    def create_admitted(self, admission: RunnerAdmission, *, transaction: LockedRunnerTransaction) -> int:
+        """Write ``admission``'s entries as the next revision with the ``create`` change naming them, in
+        ``transaction``, which covers the runner's :func:`~blizzard.runner.transactions.runner_lock`; the revision."""
         ...
 
 
 class IWriteAdmittedHubToken(Protocol):
-    """The admitted runner's sealed hub token, on the admission's own transaction."""
+    """A runner's first sealed hub token."""
 
-    def seal_admitted_locked(self, handle: IAdmissionHandle, sealed: SealedValue, *, at: datetime) -> bool:
-        """Insert ``sealed`` as the admitted runner's first row unless one is held; whether it was inserted."""
+    def seal_if_absent(
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        """Insert ``sealed`` as the runner's first row unless one is held, in ``transaction`` when given; whether it
+        was inserted."""
         ...
 
 
-class IRunnerAdmission(Protocol):
-    """One runner's identity row and its hosting written in one transaction, so no crash leaves the row unhosted.
-    Bound to that one runner."""
+@dataclass(frozen=True)
+class AdmittedRunner:
+    """The identity and settings repositories bound to one admitted runner."""
 
-    def admit(self, admission: RunnerAdmission, token: SealedValue) -> None:
-        """Write an added runner's identity row, first settings revision, hosted row, ``added`` fact and sealed
-        token (inserted only where none is held)."""
-        ...
-
-    def record_joined(self, identity: RunnerIdentity, hosting: HostingFact, token: SealedValue | None = None) -> None:
-        """Write a joined runner's identity row and, unless the store already holds it, its hosted row and ``added``
-        fact, with ``token`` as its sealed hub token's first row unless it holds one, in one transaction."""
-        ...
+    identity: IWriteAdmittedIdentity
+    settings: IWriteAdmittedSettings
 
 
-class IRunnerAdmissions(Protocol):
-    """An admission bound to each runner the hub mints."""
+class IAdmittedRunners(Protocol):
+    """The repositories of whichever runner the hub mints or joins, bound to it."""
 
-    def admission(self, runner_id: str) -> IRunnerAdmission: ...
+    def of(self, runner_id: str) -> AdmittedRunner: ...
 
 
 class INewRunnerSettings(Protocol):

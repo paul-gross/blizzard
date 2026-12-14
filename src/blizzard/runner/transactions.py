@@ -88,7 +88,7 @@ class IRunnerTransactions(Protocol):
 
 
 class IHostTransactions(IRunnerTransactions, Protocol):
-    """The host's opener, which host-scope code takes; a runner's own code takes :class:`IRunnerTransactions`."""
+    """Opens write units over the host's database on its host-scoped connections, for writes that span runners."""
 
 
 class IRunnerReadUnits(Protocol):

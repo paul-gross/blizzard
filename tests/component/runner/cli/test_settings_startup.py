@@ -29,16 +29,15 @@ from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRu
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_admission_store
 from blizzard.runner.stores import RunnerStores
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hosting_units import admit_runner, append_hosted_fact, host_in_unit
 from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import stepper_of
-from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at, runner_store_errors
+from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
@@ -906,10 +905,10 @@ def test_a_retired_runners_file_entry_is_warned_about_and_not_started(
     host = load_host_config(tmp_path)
     make_store(url, TEST_RUNNER_ID)
     seal_runner_token(tmp_path, url, TEST_RUNNER_ID, "test-token")
-    hosted = _hosted(url)
-    hosted.host([TEST_RUNNER_ID], HostingFact(actor=SEED, door=SEED, at=datetime.now(UTC)))
-    hosted.append_fact(
-        TEST_RUNNER_ID, HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=datetime.now(UTC))
+    connections = make_store(url).connections
+    host_in_unit(connections, [TEST_RUNNER_ID], HostingFact(actor=SEED, door=SEED, at=datetime.now(UTC)))
+    append_hosted_fact(
+        connections, TEST_RUNNER_ID, HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=datetime.now(UTC))
     )
 
     ready, halted = seed_runners(host, clock=SystemClock())
@@ -933,9 +932,8 @@ def test_a_hosted_runner_the_file_never_names_is_seeded_from_its_stored_entries(
     with host_hub_tokens(tmp_path, url) as tokens:
         tokens.seal_if_absent("rn_store_only", SecretValue("store-only-token"))
     now = datetime.now(UTC)
-    runner_admission_store(
-        RunnerStoreConnections(store.engine, runner_store_errors(), "rn_store_only"), SystemClock()
-    ).admit(
+    admit_runner(
+        store.engine,
         RunnerAdmission(
             identity=RunnerIdentity("rn_store_only", "night-1", now),
             entries={"name": Entry("night-1"), "projects": Entry([]), "agents": Entry(2)},
@@ -944,6 +942,7 @@ def test_a_hosted_runner_the_file_never_names_is_seeded_from_its_stored_entries(
             at=now,
         ),
         SealedValue(key_id="unused", ciphertext=b"unused", nonce=b"unused"),
+        SystemClock(),
     )
 
     ready, halted = seed_runners(host, clock=SystemClock())

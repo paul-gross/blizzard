@@ -12,7 +12,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, FieldChange
 from blizzard.runner.hosting.model import RunnerAdmission
-from blizzard.runner.hosting.ports import IAdmissionHandle, IWriteAdmittedSettings
+from blizzard.runner.hosting.ports import IWriteAdmittedSettings
 from blizzard.runner.settings.ports import (
     IApplyHandle,
     IApplySettingsRecord,
@@ -21,7 +21,6 @@ from blizzard.runner.settings.ports import (
     SettingsSnapshot,
 )
 from blizzard.runner.settings.writes import SettingsWrites
-from blizzard.runner.store.internal.admission_handle import admission_of
 from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.settings_diff import change_diff
 from blizzard.runner.store.internal.settings_record import RunnerSettingsRecord
@@ -70,8 +69,8 @@ class RunnerSettingsStore:
         stmt = self._store.select(joined, runner_setting_entries.c.key, *runner_setting_changes.c)
         return {row.key: _change(row) for row in conn.execute(stmt)}
 
-    def create_admitted_locked(self, handle: IAdmissionHandle, admission: RunnerAdmission) -> int:
-        conn = admission_of(handle).conn
+    def create_admitted(self, admission: RunnerAdmission, *, transaction: LockedRunnerTransaction) -> int:
+        conn = connection_for(self._store, transaction, key=runner_lock(self._store.bound_runner_id()))
         revision = self._record.bump_revision(conn)
         self._record.write_entries(conn, admission.entries, revision=revision)
         self._record.append_change(
