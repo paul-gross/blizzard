@@ -17,9 +17,6 @@ from blizzard.runner.process.child_processes import IChildProcesses, ShellComman
 
 _log = get_logger("blizzard.runner.checks")
 
-# The captured tail's ceiling — the last N characters of the check's combined output; evidence, not the full log.
-_TAIL_MAX_CHARS = 4000
-
 
 @domain_model
 @dataclass(frozen=True)
@@ -32,21 +29,21 @@ class CheckOutput:
     def of(cls, stdout: str, stderr: str, *, note: str = "") -> CheckOutput:
         return cls(stdout + stderr + note)
 
-    @property
-    def tail(self) -> str:  # ast-grep-ignore: bzh:property-delegates
-        """The last :data:`_TAIL_MAX_CHARS` characters, prefixed with an elision marker when
-        truncated so a reader sees the output was clipped."""
-        if len(self.text) <= _TAIL_MAX_CHARS:
+    def tail(self, max_chars: int) -> str:
+        """The last ``max_chars`` characters — evidence, not the full log — prefixed with an elision
+        marker when truncated so a reader sees the output was clipped."""
+        if len(self.text) <= max_chars:
             return self.text
-        return "…(output truncated)…\n" + self.text[-_TAIL_MAX_CHARS:]
+        return "…(output truncated)…\n" + self.text[-max_chars:]
 
 
 class SubprocessCheckRunner:
     """Run a node's ``checks:`` command in a leased worktree, via the shell."""
 
-    def __init__(self, *, children: IChildProcesses, env: ChildEnv) -> None:
+    def __init__(self, *, children: IChildProcesses, env: ChildEnv, tail_chars: int) -> None:
         self._children = children
         self._env = env
+        self._tail_chars = tail_chars
 
     def run(self, command: str, cwd: str, timeout: int) -> CheckOutcome:
         # A check is an authored shell string (`mise run lint`), not an argv.
@@ -55,11 +52,13 @@ class SubprocessCheckRunner:
             # A timeout is a red check, never a raise — a hung check cannot wedge the tick.
             captured = CheckOutput.of(result.stdout, result.stderr, note=f"\n[timed out after {timeout}s]")
             _log.warning("check timed out", command=command, cwd=cwd, timeout=timeout)
-            return CheckOutcome(passed=False, output_tail=captured.tail)
+            return CheckOutcome(passed=False, output_tail=captured.tail(self._tail_chars))
         passed = result.exit_code == 0
         if not passed:
             _log.info("check failed", command=command, cwd=cwd, returncode=result.exit_code)
-        return CheckOutcome(passed=passed, output_tail=CheckOutput.of(result.stdout, result.stderr).tail)
+        return CheckOutcome(
+            passed=passed, output_tail=CheckOutput.of(result.stdout, result.stderr).tail(self._tail_chars)
+        )
 
 
 _check_runner_conforms: type[ICheckRunner] = SubprocessCheckRunner

@@ -242,6 +242,7 @@ class LoopContextFactory:
             runner_ceiling_window_hours=config.runner_ceiling_window_hours,
             context_warn_tokens=config.context_warn_tokens,
             context_sample_interval_seconds=config.context_sample_interval_seconds,
+            judgement_verdict_stale_after_seconds=config.judgement_verdict_stale_after_seconds,
             runner_dir=str(config.root),
             transcripts_ship=config.transcripts_ship,
             transcript_record_max_bytes=config.transcript_record_max_bytes,
@@ -275,7 +276,9 @@ class LoopContextFactory:
                 SubprocessEnvGit(children=self.children, env=tool_env, timeout=WORKTREE_GIT_TIMEOUT)
             ),
             # The check-runner seam — see `src/blizzard/runner/lifecycle/judgement/check_runner.py`.
-            check_runner=SubprocessCheckRunner(children=self.children, env=tool_env),
+            check_runner=SubprocessCheckRunner(
+                children=self.children, env=tool_env, tail_chars=config.judgement_check_output_chars
+            ),
             config=loop_config,
             worker_files=_worker_files,
             elicitation_files=_elicitation_files,

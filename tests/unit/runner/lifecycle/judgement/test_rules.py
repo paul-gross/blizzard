@@ -14,7 +14,7 @@ import pytest
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.asks import OpenAsk
-from blizzard.runner.leases.elicitation import ELICITATION_STALENESS_THRESHOLD, PendingElicitation
+from blizzard.runner.leases.elicitation import PendingElicitation
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.judgement.checks import CheckPlan, ExecutedCheck
 from blizzard.runner.lifecycle.judgement.collect import CollectOutcome, ElicitationExit
@@ -30,8 +30,9 @@ from blizzard.runner.node_steps.envelope import Choice
 from tests.support.runner_fakes import make_envelope
 
 _LAUNCHED = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
+_BOUND = timedelta(minutes=7)
 _FRESH = _LAUNCHED + timedelta(minutes=1)
-_STALE = _LAUNCHED + ELICITATION_STALENESS_THRESHOLD + timedelta(seconds=1)
+_STALE = _LAUNCHED + _BOUND + timedelta(seconds=1)
 _CHOICES = [
     Choice(name="pass", description="meets criteria", requires_checks=True),
     Choice(name="fail", description="does not"),
@@ -122,49 +123,49 @@ def test_a_lease_with_a_session_is_judgeable_against_it() -> None:
 
 
 def test_a_live_elicitation_under_the_bound_waits() -> None:
-    assert ElicitationExit(_record(), _FRESH, alive=True).decide() is CollectOutcome.WAIT
+    assert ElicitationExit(_record(), _FRESH, alive=True, stale_after=_BOUND).decide() is CollectOutcome.WAIT
 
 
 def test_a_live_elicitation_past_the_bound_fails() -> None:
-    assert ElicitationExit(_record(), _STALE, alive=True).decide() is CollectOutcome.FAIL_STALE
+    assert ElicitationExit(_record(), _STALE, alive=True, stale_after=_BOUND).decide() is CollectOutcome.FAIL_STALE
 
 
 def test_an_exited_elicitation_is_classified_first() -> None:
-    assert ElicitationExit(_record(), _STALE, alive=False).decide() is CollectOutcome.CLASSIFY
+    assert ElicitationExit(_record(), _STALE, alive=False, stale_after=_BOUND).decide() is CollectOutcome.CLASSIFY
 
 
 def test_collect_usage_limit_beats_overload() -> None:
-    exited = ElicitationExit(_record(), _FRESH, alive=False)
+    exited = ElicitationExit(_record(), _FRESH, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=True, overload_backing_off=True, output_present=True) is CollectOutcome.PARK
 
 
 def test_usage_limit_beats_staleness() -> None:
-    exited = ElicitationExit(_record(), _STALE, alive=False)
+    exited = ElicitationExit(_record(), _STALE, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=True) is CollectOutcome.PARK
 
 
 def test_overload_beats_staleness() -> None:
-    exited = ElicitationExit(_record(), _STALE, alive=False)
+    exited = ElicitationExit(_record(), _STALE, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=False, overload_backing_off=True) is CollectOutcome.BACK_OFF
 
 
 def test_stale_exited_fails() -> None:
-    exited = ElicitationExit(_record(), _STALE, alive=False)
+    exited = ElicitationExit(_record(), _STALE, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=False, output_present=True, usable=True) is CollectOutcome.FAIL_STALE
 
 
 def test_lost_output_relaunches_under_bound() -> None:
-    exited = ElicitationExit(_record(), _FRESH, alive=False)
+    exited = ElicitationExit(_record(), _FRESH, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=False, output_present=False) is CollectOutcome.RELAUNCH
 
 
 def test_present_output_asks_for_the_harness_verdict() -> None:
-    exited = ElicitationExit(_record(), _FRESH, alive=False)
+    exited = ElicitationExit(_record(), _FRESH, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=False, output_present=True) is CollectOutcome.READ_HARNESS
 
 
 def test_unusable_output_relaunches_and_usable_output_is_judged() -> None:
-    exited = ElicitationExit(_record(), _FRESH, alive=False)
+    exited = ElicitationExit(_record(), _FRESH, alive=False, stale_after=_BOUND)
     assert exited.decide(usage_limited=False, output_present=True, usable=False) is CollectOutcome.RELAUNCH
     assert exited.decide(usage_limited=False, output_present=True, usable=True) is CollectOutcome.JUDGE
 
@@ -173,9 +174,9 @@ def test_lost_relaunch_spends_no_retry_until_bound() -> None:
     """However many times it was relaunched, a lost elicitation relaunches until the bound
     from its first launch passes — then it fails."""
     for count in (0, 1, 7):
-        under = ElicitationExit(_record(count), _FRESH, alive=False)
+        under = ElicitationExit(_record(count), _FRESH, alive=False, stale_after=_BOUND)
         assert under.decide(usage_limited=False, output_present=False) is CollectOutcome.RELAUNCH
-        past = ElicitationExit(_record(count), _STALE, alive=False)
+        past = ElicitationExit(_record(count), _STALE, alive=False, stale_after=_BOUND)
         assert past.decide(usage_limited=False, output_present=False) is CollectOutcome.FAIL_STALE
 
 

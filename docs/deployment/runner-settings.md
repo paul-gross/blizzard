@@ -325,6 +325,20 @@ disables sampling for warnings.
 Default: `60` seconds. When context warnings are enabled, shorter intervals check the transcript more often and can
 detect a crossing sooner.
 
+### `runner[].judgement.verdict_stale_after_seconds`
+
+Default: `900` seconds. Set how long a verdict request may go, counted from its first launch, before the runner stops
+waiting on it. Short of this bound, a request that exits with no usable reply is relaunched without spending a retry;
+past it, the request is given up and the attempt fails, and a request still running is killed first. A relaunch never
+restarts the count. A shorter bound frees a lease held by a hung judge sooner; a longer one gives a slow judge more
+time. Must be a positive whole number.
+
+### `runner[].judgement.check_output_chars`
+
+Default: `4000` characters. Set how many trailing characters of a check's combined output the judge sees as evidence.
+Longer output is clipped from the front behind a truncation marker. A larger value shows the judge more of a failing log
+at the cost of a larger judge prompt. Must be a positive whole number.
+
 ## Spending limits and throttles
 
 ### `runner[].cost.chunk_cap_usd`

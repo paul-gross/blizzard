@@ -95,6 +95,10 @@ DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS = 300
 _REQUIRED_SUBSCRIPTION_KEYS = ("slug", "name", "provider")
 # Well under the minutes a context takes to move; each read is a bounded tail read.
 DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS = 60
+#: How long a judgement elicitation may go, from its first launch, before it is relaunched or given up.
+DEFAULT_VERDICT_STALE_AFTER_SECONDS = 900
+#: How many trailing characters of a check's combined output the judge sees as evidence.
+DEFAULT_CHECK_OUTPUT_CHARS = 4000
 DEFAULT_AUTH_HUB_ROLE = "mirror"
 #: How long a runner-page sign-in lasts: hours, not days — renewal is a silent bounce through the hub, so a short
 #: session costs nothing but an invisible round trip.
@@ -881,6 +885,12 @@ class RunnerConfig:
     context_warn_tokens: int | None = None
     #: How often a running lease's context is re-read — unused while the lane is off.
     context_sample_interval_seconds: int = DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS
+    #: How long a lost or hung judgement elicitation may go, from its first launch, before it is relaunched or given
+    #: up (``[judgement] verdict_stale_after_seconds``).
+    judgement_verdict_stale_after_seconds: int = DEFAULT_VERDICT_STALE_AFTER_SECONDS
+    #: How many trailing characters of a check's combined output its evidence keeps
+    #: (``[judgement] check_output_chars``).
+    judgement_check_output_chars: int = DEFAULT_CHECK_OUTPUT_CHARS
     #: The declared extension to the worker spawn-environment allowlist — a
     #: worker's env is that allowlist, never a full ``os.environ`` copy.
     worker_env_passthrough: tuple[str, ...] = ()
@@ -976,6 +986,8 @@ class RunnerConfig:
             "throttle.on_usage_limit": throttle.on_usage_limit.value if throttle else HoldOrRelease.HOLD.value,
             "context.warn_tokens": self.context_warn_tokens,
             "context.sample_interval_seconds": self.context_sample_interval_seconds,
+            "judgement.verdict_stale_after_seconds": self.judgement_verdict_stale_after_seconds,
+            "judgement.check_output_chars": self.judgement_check_output_chars,
             **{key: value for section in self.harness_sections for key, value in section.settings_values().items()},
         }
 
