@@ -213,10 +213,7 @@ class LoopContextFactory:
         # The tool profile the runner's own `git` and check commands launch under: no lease identity.
         tool_env = config.tool_env(self.trace_settings)
         loop_config = LoopConfig(
-            default_retries_max=config.node_defaults.retries_max,
-            default_checks_timeout_seconds=config.node_defaults.checks_timeout_seconds,
-            default_time_limit_seconds=config.node_defaults.time_limit_seconds,
-            default_nudges=config.node_defaults.nudges,
+            node_defaults=config.node_defaults,
             runner_name=config.name,
             runner_id=self.runner_id,
             public_url=config.public_url,  # this runner's own federation identity

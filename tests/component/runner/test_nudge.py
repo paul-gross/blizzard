@@ -30,6 +30,7 @@ from blizzard.runner.harness.transcript import IHarnessTranscriptSource, Transcr
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import Advance, Pull
 from blizzard.runner.node_steps.envelope import ProducesSpec
@@ -668,7 +669,7 @@ def _never_attaching(
         worktree_git=FakeWorktreeGit(),
         clock=FixedClock(_NOW),
     )
-    ctx = replace(ctx, config=replace(ctx.config, default_nudges=default_nudges))
+    ctx = replace(ctx, config=replace(ctx.config, node_defaults=RunnerNodeDefaults(nudges=default_nudges)))
     return hub, harness, ctx
 
 

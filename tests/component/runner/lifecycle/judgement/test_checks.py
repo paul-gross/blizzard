@@ -18,6 +18,7 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.hub.client import QueueEntry
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
@@ -343,10 +344,7 @@ def test_only_the_next_lease_takes_changed_node_defaults(tmp_path: Path) -> None
             config=replace(
                 ctx.config,
                 agents=2,
-                default_retries_max=retries,
-                default_checks_timeout_seconds=timeout,
-                default_time_limit_seconds=limit,
-                default_nudges=nudges,
+                node_defaults=RunnerNodeDefaults(retries, timeout, limit, nudges),
             ),
         )
         envelope = make_envelope(

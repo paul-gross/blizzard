@@ -61,6 +61,7 @@ from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.claim import InterruptedClaims
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
 from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
 from blizzard.runner.lifecycle.session import HarnessSelection, HarnessSelector, SessionResolver, SkippedHarness
 from blizzard.runner.lifecycle.spawn import Spawner
@@ -277,13 +278,7 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
     hub.claim_outcome = claimed_outcome("ch_1", env)
     config = LoopConfig(runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1)
     if settings:
-        config = replace(
-            config,
-            default_retries_max=settings[0],
-            default_checks_timeout_seconds=settings[1],
-            default_time_limit_seconds=settings[2],
-            default_nudges=settings[3],
-        )
+        config = replace(config, node_defaults=RunnerNodeDefaults(*settings))
     ctx = make_context(
         store,
         hub=hub,
