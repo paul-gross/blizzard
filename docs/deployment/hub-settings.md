@@ -154,6 +154,9 @@ comments. Turning it back on does not retry skipped closures.
 Default: 300 seconds since last contact. Raise it to tolerate longer gaps before the hub marks a runner or host offline.
 Lower it to report lost contact sooner.
 
+Set the runner host's [`tick_seconds`](./runner-settings.md#tick_seconds) shorter than this cutoff so the runner checks
+in more often than the hub calls it offline. Neither daemon checks its value against the other's setting.
+
 ## `auth.login_throttle.enabled`
 
 Default: `true` (boolean). The hub limits login requests by client IP address. Set it to `false` to disable that limit.

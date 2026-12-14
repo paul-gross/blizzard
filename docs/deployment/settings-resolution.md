@@ -191,6 +191,7 @@ default. Declarers identify the registry or model, including where names overlap
 | [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds)         | The cap is at least the base.                                                                  |
 | [Node `time_limit_seconds`](./graph-node-keys.md#time_limit_seconds)                                | [`runner[].node_defaults.time_limit_seconds`](./runner-settings.md#runnernode_defaultstime_limit_seconds) | The node key wins; the runner setting applies only where the node omits it.                    |
 | [Hub `runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds)        | [`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds)      | The runner samples usage more often than the hub calls a reading stale.                        |
+| [Hub `runner_offline_after_seconds`](./hub-settings.md#runner_offline_after_seconds)                | [Host `tick_seconds`](./runner-settings.md#tick_seconds)                                                  | The runner checks in more often than the hub calls it offline; neither daemon checks the pair. |
 
 ## Left in code
 
