@@ -59,8 +59,9 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import bound_runner_id
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import held_reads, record_ask_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -541,6 +542,9 @@ def test_takeover_open_and_close_publish_takeover_changed(tmp_path: Path) -> Non
         FixedClock(_NOW),
         FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://x",
         workspaces=single_workspace(FakeProvider({})),
@@ -578,6 +582,9 @@ def test_takeover_force_open_over_a_live_worker_publishes_the_fence_bump_as_fact
         FixedClock(_NOW),
         probe,
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://x",
         workspaces=single_workspace(FakeProvider({})),

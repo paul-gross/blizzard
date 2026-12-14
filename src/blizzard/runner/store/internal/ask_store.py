@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, Row
+from sqlalchemy import Connection, Row, Select
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.harness.identity import SessionReference
@@ -19,16 +19,14 @@ from blizzard.runner.leases.asks import (
     newest_unforwarded,
     open_asks_of,
 )
-from blizzard.runner.leases.chunk_hold import ITakeoverUnit
 from blizzard.runner.leases.model import ParkResume
 from blizzard.runner.store.internal.base import (
     Unclosed,
     Unsuperseded,
     insert_outbox_row,
     pause_parked_lease_ids,
-    takeover_unit_conn,
 )
-from blizzard.runner.store.internal.transactions import connection_for
+from blizzard.runner.store.internal.transactions import connection_for, connection_in, runner_locked
 from blizzard.runner.store.schema import (
     asks,
     lease_closures,
@@ -37,7 +35,7 @@ from blizzard.runner.store.schema import (
     park_resumes,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 # `bzh:open-facts-declare-closure`: a hub-terminal chunk retires its lease (`lease_closures`) without a resume,
 # so a park on a closed lease stands no longer.
@@ -65,18 +63,21 @@ class AskStore:
         )
         return newest_unforwarded(newest, forwarded={str(r.question_id) for r in self._store.all(parked)})
 
-    def parked_lease_ids(self) -> set[str]:
-        pause_parked = {str(r.lease_id) for r in self._store.all(pause_parked_lease_ids(self._store))}
-        return self.ask_parked_lease_ids() | pause_parked
+    def parked_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
+        with connection_in(self._store, transaction, "parked_lease_ids") as conn:
+            pause_parked = {str(r.lease_id) for r in conn.execute(pause_parked_lease_ids(self._store))}
+            return {str(r.lease_id) for r in conn.execute(self._ask_parked())} | pause_parked
 
     def ask_parked_lease_ids(self) -> set[str]:
+        return {str(r.lease_id) for r in self._store.all(self._ask_parked())}
+
+    def _ask_parked(self) -> Select[Any]:
         st = self._store
-        stmt = (
+        return (
             st.select(park_facts, park_facts.c.lease_id)
             .where(park_facts.c.question_id.not_in(st.select(park_resumes, park_resumes.c.question_id)))
             .where(_ASK_PARK_LEASE_UNCLOSED.clause(st))
         )
-        return {str(r.lease_id) for r in self._store.all(stmt)}
 
     def open_park(self, lease_id: str) -> QuestionPark | None:
         st = self._store
@@ -153,9 +154,9 @@ class AskStore:
         options: list[str],
         asked_at: datetime,
         session: SessionReference | None = None,
-        unit: ITakeoverUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
-        conn = takeover_unit_conn(self._store, unit)
+        conn = runner_locked(self._store, transaction)
         conn.execute(
             self._store.insert(asks).values(
                 lease_id=lease_id,

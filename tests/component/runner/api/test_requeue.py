@@ -26,7 +26,8 @@ from tests.support.registry_overrides import owned_ref
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.runner_units import bound_runner_id
+from tests.support.takeover_unit import record_takeover_in_unit, runner_locked
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)  # strictly after the seeded lease's _NOW
@@ -35,7 +36,7 @@ _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)  # strictly after the seede
 def _app_with_requeue(tmp_path: Path, *, clock: FixedClock | None = None):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = RequeueService(store, store, clock or FixedClock(_LATER))
+    service = RequeueService(store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
 
     def overrides(registry: RecordingRegistry) -> OverrideSet:
         replaced = OverrideSet(registry)
@@ -188,11 +189,11 @@ def test_requeue_after_an_ended_takeover_returns_202(tmp_path: Path) -> None:
 def test_requeue_while_the_chunks_binding_is_released_is_409_naming_it(tmp_path: Path) -> None:
     app, store = _app_with_requeue(tmp_path)
     _seed_escalated_chunk(store)
-    with store.locked_takeover() as unit:
+    with runner_locked(store) as unit:
         store.record_binding_release(
             BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "incomplete-binding"),
             recorded_at=_NOW,
-            unit=unit,
+            transaction=unit,
         )
 
     with runner_client(app) as client:

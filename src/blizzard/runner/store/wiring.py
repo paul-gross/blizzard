@@ -81,7 +81,7 @@ from blizzard.runner.stores import (
     IRunnerBinding,
     RunnerStores,
 )
-from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits
+from blizzard.runner.transactions import IHostTransactions, IRunnerLockOwner, IRunnerReadUnits
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -488,6 +488,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     registry.alias(port(IRunnerBinding), connections)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
     transactions = registry.factory(bound_transactions, lifetime=Lifetime.RUNNER)
+    registry.alias(port(IRunnerLockOwner), transactions)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)
     liveness = _register_bound(registry, LeaseLivenessStore)

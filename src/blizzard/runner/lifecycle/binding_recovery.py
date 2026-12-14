@@ -48,6 +48,7 @@ from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.throttle.release import ReleaseReason, ReleaseRefusals, between_steps_release_accepted
+from blizzard.runner.transactions import runner_lock
 
 _ATTEMPT_ID_PREFIX = "br"
 _CP_INTENT = crashpoint("binding-recovery.after-intent", "recovery intent durable; route still held")
@@ -257,15 +258,18 @@ class BindingRecoverySweep:
             kind=kind,
             attempt_id=Id.mint(_ATTEMPT_ID_PREFIX, ctx.clock).value,
         )
-        with ctx.stores.takeover.locked_takeover() as unit:
-            facts = ctx.stores.takeover.hold_facts(chunk_id, unit=unit)
+        with ctx.stores.transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(ctx.stores.transactions.runner_id)])
+            facts = ctx.stores.takeover.hold_facts(chunk_id, transaction=locked)
             allowed = incomplete_release_allowed if kind == "incomplete-binding" else throttled_release_allowed
             if not allowed(facts):
                 return True
-            current = ctx.stores.environments.identified_held_bindings(chunk_id, unit=unit)
+            current = ctx.stores.environments.identified_held_bindings(chunk_id, transaction=locked)
             if tuple(row.binding_id for row in current) != item.binding_ids:
                 return True
-            if not ctx.stores.binding_recovery.record_binding_release(item, recorded_at=ctx.clock.now(), unit=unit):
+            if not ctx.stores.binding_recovery.record_binding_release(
+                item, recorded_at=ctx.clock.now(), transaction=locked
+            ):
                 return True
         _CP_RELEASE_INTENT.reached()
         self._replay_release(item, runner_id)
@@ -379,10 +383,13 @@ class BindingRecoverySweep:
             except HubClientError:
                 return
             if mismatch_handoff:
-                with ctx.stores.takeover.locked_takeover() as unit:
-                    if not release_completion_allowed(ctx.stores.takeover.hold_facts(item.chunk_id, unit=unit)) or not {
+                with ctx.stores.transactions.begin() as unit:
+                    locked = unit.lock_set(keys=[runner_lock(ctx.stores.transactions.runner_id)])
+                    if not release_completion_allowed(
+                        ctx.stores.takeover.hold_facts(item.chunk_id, transaction=locked)
+                    ) or not {
                         row.binding_id
-                        for row in ctx.stores.environments.identified_held_bindings(item.chunk_id, unit=unit)
+                        for row in ctx.stores.environments.identified_held_bindings(item.chunk_id, transaction=locked)
                     }.issubset(item.binding_ids):
                         return
                     ctx.stores.binding_recovery.complete_binding_release(
@@ -391,7 +398,7 @@ class BindingRecoverySweep:
                         epoch=item.epoch,
                         attempt_id=item.attempt_id,
                         completed_at=ctx.clock.now(),
-                        unit=unit,
+                        transaction=locked,
                     )
                 ctx.chunk_views.invalidate(item.chunk_id)
                 return
@@ -438,13 +445,14 @@ class BindingRecoverySweep:
 
     def _admit(self, item: BindingRecovery, observed: Lease) -> bool:
         ctx = self.ctx
-        with ctx.stores.takeover.locked_takeover() as unit:
-            if not recovery_admissible(ctx.stores.takeover.hold_facts(item.chunk_id, unit=unit), observed):
+        with ctx.stores.transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(ctx.stores.transactions.runner_id)])
+            if not recovery_admissible(ctx.stores.takeover.hold_facts(item.chunk_id, transaction=locked), observed):
                 return False
-            identified = ctx.stores.environments.identified_held_bindings(item.chunk_id, unit=unit)
+            identified = ctx.stores.environments.identified_held_bindings(item.chunk_id, transaction=locked)
             if tuple(row.binding_id for row in identified) != item.binding_ids or not self._dormant(observed):
                 return False
-            ctx.stores.binding_recovery.record_binding_recovery(item, recorded_at=ctx.clock.now(), unit=unit)
+            ctx.stores.binding_recovery.record_binding_recovery(item, recorded_at=ctx.clock.now(), transaction=locked)
         return True
 
     def _dormant(self, lease: Lease) -> bool:

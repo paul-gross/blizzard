@@ -10,7 +10,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.model import ClosedLease, Lease, NewMint, ShellAttempt
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 
 @domain_model
@@ -103,8 +103,9 @@ class IReadLeaseRecordRepository(Protocol):
         superseded rather than spent, so it does not carry the node toward exhaustion."""
         ...
 
-    def latest_epoch(self, chunk_id: str) -> int:
-        """The highest lease epoch minted for this chunk, or 0 — the fence source."""
+    def latest_epoch(self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None) -> int:
+        """The highest lease epoch minted for this chunk, or 0 — the fence source. Given a ``transaction``, read on
+        it."""
         ...
 
     def latest_epochs(self, chunk_ids: Iterable[str]) -> dict[str, int]:
@@ -157,10 +158,11 @@ class IWriteLeaseRecordRepository(IReadChunkLeaseRepository, Protocol):
         self, lease_id: str, *, supervisor_pid: int, boot_id: str, start_ticks: int, incarnation: str, at: datetime
     ) -> None: ...
 
-    def record_mint(self, mint: NewMint) -> int:
+    def record_mint(self, mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:
         """Persist a lease mint whole, in one transaction: the lease and its context, the mint owner
-        (when one was chosen), the token hash, and the ``lease.minted`` outbound row. Returns that row's
-        ``seq``. Either every write lands or none does."""
+        (when one was chosen), and the ``lease.minted`` outbound row. Returns that row's ``seq``. Either every write
+        lands or none does. Given a ``transaction``, which must lock the runner's key, the mint joins it and the
+        caller composes the lease's token write on the same unit."""
         ...
 
     def record_closure(

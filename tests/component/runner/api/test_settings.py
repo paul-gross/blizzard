@@ -379,9 +379,9 @@ def test_settings_human_roles_and_worker_credential(
                 retries_max=2,
                 created_at=now,
             ),
-            token_hash=TokenHash("worker-token").hex,
         )
     )
+    base.record_lease_token("lease_1", TokenHash("worker-token").hex, now)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)

@@ -289,6 +289,7 @@ from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, ServedProject
 from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.leases.chunk_hold import IReadChunkHolds
 from blizzard.runner.leases.elicitation import IReadElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.execution_observation import IReadExecutionObservationRepository
@@ -360,7 +361,12 @@ from tests.support.scaffolding import (
     stamp,
 )
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
-from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import (
+    record_ask_in_unit,
+    record_requeue_in_unit,
+    record_takeover_in_unit,
+    runner_locked,
+)
 from tests.support.trace_hub import FnWorkRefLabels
 
 _BASE = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
@@ -650,7 +656,6 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     stores.checks.record_nudge_fired(lease_id=lease_2, epoch=2, at=_t(12))
     record_ask_in_unit(
         stores.asks,
-        holds=stores.takeover,
         lease_id=lease_2,
         chunk_id=chunk_1,
         question_id="qn_open1",
@@ -702,7 +707,6 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     stores.environments.record_binding(chunk_id=chunk_2, environment_id="env-2", workdir="/ws/env-2", bound_at=_t(21))
     record_ask_in_unit(
         stores.asks,
-        holds=stores.takeover,
         lease_id=lease_3,
         chunk_id=chunk_2,
         question_id="qn_parked1",
@@ -788,7 +792,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     record_closure_in_unit(
         stores, lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
     )
-    record_requeue_in_unit(stores.requeue, holds=stores.takeover, chunk_id=chunk_5, at=_t(52))
+    record_requeue_in_unit(stores.requeue, chunk_id=chunk_5, at=_t(52))
 
     # --- chunk 6: an in-flight elicitation ----------------------------------------------
     lease_7 = "lease_6a"
@@ -916,16 +920,16 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
 
     read = RunnerReadStores.of(stores)
     binding_ids = stores.environments.held_binding_ids(chunk_1)
-    with stores.takeover.locked_takeover() as unit:
+    with runner_locked(stores.takeover) as unit:
         stores.binding_recovery.record_binding_recovery(
             BindingRecovery(chunk_1, lease_1, "route-1", 1, "ws_1", ("env-1",), binding_ids),
             recorded_at=_t(6),
-            unit=unit,
+            transaction=unit,
         )
         stores.binding_recovery.record_binding_release(
             BindingRelease(chunk_1, "route-1", 1, "ws_1", ("env-1",), binding_ids, "throttled"),
             recorded_at=_t(6),
-            unit=unit,
+            transaction=unit,
         )
     return RunnerWorld(
         engine=engine,
@@ -964,6 +968,12 @@ RunnerRecipe = Callable[[RunnerWorld], object]
 
 
 #: Every reflected runner ``(Protocol, method)``, mapped to a recipe run against :func:`build_runner_world`'s world.
+def _hold_facts_under_lock(w: RunnerWorld) -> object:
+    """A chunk's hold facts, read as every decision reads them: on a unit locking the world's runner."""
+    with runner_locked(w.stores.takeover) as transaction:
+        return w.stores.takeover.hold_facts(w.chunk_1, transaction=transaction)
+
+
 RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadRunnerSettings, "snapshot"): lambda w: w.read.settings.snapshot(),
     (IReadRunnerSettings, "snapshot_with_provenance"): lambda w: w.read.settings.snapshot_with_provenance(),
@@ -1133,6 +1143,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     ),
     (IReadPauseRepository, "pause_parked_lease_ids"): lambda w: w.read.pause.pause_parked_lease_ids(),
     (IReadPauseRepository, "open_pause_parks"): lambda w: w.read.pause.open_pause_parks(),
+    (IReadChunkHolds, "hold_facts"): lambda w: _hold_facts_under_lock(w),
     (IReadTakeoverRepository, "lease_for_open_takeover"): lambda w: w.read.takeover.lease_for_open_takeover(w.lease_5),
     (IReadTakeoverRepository, "open_takeover_for_chunk"): lambda w: w.read.takeover.open_takeover_for_chunk(w.chunk_4),
     (IReadTakeoverRepository, "takeover_recorded"): lambda w: w.read.takeover.takeover_recorded(w.chunk_4, "tko_1"),

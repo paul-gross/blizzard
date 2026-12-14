@@ -1,8 +1,8 @@
 """When a chunk this runner holds may be released without a lease, or put into binding recovery.
 
-Each rule is judged over :class:`~blizzard.runner.leases.chunk_hold.ChunkHoldFacts` read inside the takeover-locked
-unit that records the outcome. A shell quarantine refuses every start here: nothing proves the quarantined shell has
-stopped using the environment."""
+Each rule is judged over :class:`~blizzard.runner.leases.chunk_hold.ChunkHoldFacts` read inside the unit, locking the
+runner's key, that records the outcome. A shell quarantine refuses every start here: nothing proves the quarantined
+shell has stopped using the environment."""
 
 from __future__ import annotations
 

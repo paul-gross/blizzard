@@ -18,10 +18,17 @@ from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, ITakeoverUnit, IWriteChunkHoldUnits
+from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IReadChunkHolds
 from blizzard.runner.leases.model import ParkResume
 from blizzard.runner.leases.worker_lease import WorkerLease, WorkerVerb
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import (
+    IRunnerLockOwner,
+    IRunnerTransactions,
+    LockedRunnerTransaction,
+    RunnerReadTransaction,
+    RunnerTransaction,
+    runner_lock,
+)
 
 __all__ = [
     "ASK_TRANSITIONS",
@@ -173,9 +180,10 @@ class IReadAskRepository(Protocol):
         returned anew."""
         ...
 
-    def parked_lease_ids(self) -> set[str]:
+    def parked_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         """Leases dormant on a question **or an operator pause**, with no live worker
-        ([ask-answer.md]). The pause half: ``src/blizzard/runner/throttle/pause.py``."""
+        ([ask-answer.md]). The pause half: ``src/blizzard/runner/throttle/pause.py``. Given a ``transaction``, read
+        on it."""
         ...
 
     def ask_parked_lease_ids(self) -> set[str]:
@@ -211,9 +219,9 @@ class IWriteAskRepository(IReadAskRepository, Protocol):
         options: list[str],
         asked_at: datetime,
         session: SessionReference | None = None,
-        unit: ITakeoverUnit,
+        transaction: LockedRunnerTransaction,
     ) -> None:
-        """Persist the worker's local open-ask fact on ``unit``'s transaction. It judges nothing:
+        """Persist the worker's local open-ask fact on ``transaction``, which locks the runner's key. It judges nothing:
         :func:`check_askable` owns whether the ask is recorded."""
         ...
 
@@ -241,18 +249,23 @@ class IWriteAskRepository(IReadAskRepository, Protocol):
 
 
 class AskService:
-    """Composition-root-wired: the ask store, the chunk-hold units, the clock, and the optional event publisher."""
+    """Composition-root-wired: the ask store, the chunk-hold reads, the runner's units and the key they lock, the
+    clock, and the optional event publisher."""
 
     def __init__(
         self,
         store: IWriteAskRepository,
-        holds: IWriteChunkHoldUnits,
+        holds: IReadChunkHolds,
+        transactions: IRunnerTransactions,
+        runner_id: str,
         clock: IClock,
         *,
         events: IRunnerEventPublisher | None = None,
     ) -> None:
         self._store = store
         self._holds = holds
+        self._transactions = transactions
+        self._runner_id = runner_id
         self._clock = clock
         self._events = events
 
@@ -261,8 +274,9 @@ class AskService:
         refuses it with. ``worker`` is already resolved by the caller (``bzh:domain-takes-objects``)."""
         lease = worker.lease
         question_id = Id.mint(IdPrefix.QUESTION, self._clock).value
-        with self._holds.locked_takeover() as unit:
-            check_askable(worker, self._holds.hold_facts(lease.chunk_id, unit=unit))
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            check_askable(worker, self._holds.hold_facts(lease.chunk_id, transaction=locked))
             self._store.record_ask(
                 lease_id=lease.lease_id,
                 chunk_id=lease.chunk_id,
@@ -271,7 +285,7 @@ class AskService:
                 options=options,
                 session=lease.session,
                 asked_at=self._clock.now(),
-                unit=unit,
+                transaction=locked,
             )
         if self._events is not None:
             self._events.publish_ask_changed(lease.lease_id, lease.chunk_id, question_id, cause="asked")
@@ -279,7 +293,13 @@ class AskService:
 
 
 def ask_service(
-    store: IWriteAskRepository, holds: IWriteChunkHoldUnits, clock: IClock, events: IRunnerEventPublisher | None
+    store: IWriteAskRepository,
+    holds: IReadChunkHolds,
+    transactions: IRunnerTransactions,
+    runner: IRunnerLockOwner,
+    clock: IClock,
+    events: IRunnerEventPublisher | None,
 ) -> AskService:
-    """An :class:`AskService` with its publisher passed, which its constructor defaults."""
-    return AskService(store, holds, clock, events=events)
+    """An :class:`AskService` locking the key of the runner its scope serves, with its publisher passed, which its
+    constructor defaults."""
+    return AskService(store, holds, transactions, runner.runner_id, clock, events=events)

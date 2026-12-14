@@ -237,7 +237,7 @@ class _RecordingOutbound:
     def submission_buffered(self, lease_id: str, *, transaction: RunnerReadTransaction | None = None) -> bool:
         return False
 
-    def pending_submission_lease_ids(self) -> set[str]:
+    def pending_submission_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         raise NotImplementedError
 
     def pending_shell_chunks(self, *, after: int, limit: int) -> dict[int, str]:

@@ -60,7 +60,6 @@ from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
 from blizzard.runner.leases.asks import IWriteAskRepository
-from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import IWriteExecutionObservationRepository
@@ -111,7 +110,13 @@ from tests.support.hosting_units import admit_runner
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
 from tests.support.runner_units import runner_settings_unit
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
-from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import (
+    record_ask_in_unit,
+    record_binding_recovery_in_unit,
+    record_requeue_in_unit,
+    record_takeover_in_unit,
+    runner_locked,
+)
 
 RUNNER_A = "rn_a"
 RUNNER_B = "rn_b"
@@ -237,7 +242,6 @@ def _new_mint(w: RunnerWorld) -> None:
                 session_name="pool-a",
             ),
             harness_id=CLAUDE_CODE_HARNESS_ID,
-            token_hash="hash-mint",
             fact_kind="lease.minted",
             fact_payload="{}",
         )
@@ -247,7 +251,7 @@ def _new_mint(w: RunnerWorld) -> None:
 def _admit_shell(w: RunnerWorld) -> None:
     lease = NewLease("lease_shell", "chunk_shell", GRAPH_ID, w.node_a, "check", 1, 1, _at(0))
     seq = w.stores.lease_record.record_mint(
-        NewMint(lease, None, "hash-shell", "lease.minted", "{}", shell=True, shell_route_id="route_shell")
+        NewMint(lease, None, "lease.minted", "{}", shell=True, shell_route_id="route_shell")
     )
     w.stores.outbound.ack_shell_mint(seq, lease.lease_id, disposition="admitted", acked_at=_at(1))
 
@@ -292,17 +296,6 @@ def _sample() -> UsageSample:
 #: against the seeded world — on A's own chunks and leases, so an unconfined write would reach B's same-shaped rows.
 
 
-def _lock_takeover(w: RunnerWorld) -> None:
-    """One takeover-locked unit over the world's runner alone."""
-    with w.stores.takeover.locked_takeover() as unit:
-        w.stores.takeover.open_takeover_for_chunk(w.chunk_4, unit=unit)
-
-
-def _check_hold_facts_under_lock(w: RunnerWorld) -> None:
-    with w.stores.takeover.locked_takeover() as unit:
-        w.stores.takeover.hold_facts(w.chunk_1, unit=unit)
-
-
 def _check_takeover_scope_under_lock(w: RunnerWorld) -> None:
     scope = TakeoverOpenScope(
         chunk_id=w.chunk_1,
@@ -313,16 +306,16 @@ def _check_takeover_scope_under_lock(w: RunnerWorld) -> None:
         latest_epoch=0,
         binding_ids=(),
     )
-    with w.stores.takeover.locked_takeover() as unit:
-        w.stores.takeover.takeover_scope_current(scope, unit=unit)
+    with runner_locked(w.stores.takeover) as unit:
+        w.stores.takeover.takeover_scope_current(scope, transaction=unit)
 
 
 def _record_binding_release(w: RunnerWorld) -> None:
-    with w.stores.takeover.locked_takeover() as unit:
+    with runner_locked(w.stores.takeover) as unit:
         w.stores.binding_recovery.record_binding_release(
             BindingRelease(w.chunk_1, "route-release", 2, "workspace", ("env",), (1,), "throttled", "write"),
             recorded_at=_at(1),
-            unit=unit,
+            transaction=unit,
         )
 
 
@@ -451,7 +444,6 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteAskRepository, "record_ask"): lambda w: record_ask_in_unit(
         w.stores.asks,
-        holds=w.stores.takeover,
         lease_id=w.lease_3,
         chunk_id=w.chunk_2,
         question_id="qn_w",
@@ -491,7 +483,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         attached_at=_at(26),
     ),
     (IWriteRequeueRepository, "record_requeue"): lambda w: record_requeue_in_unit(
-        w.stores.requeue, holds=w.stores.takeover, chunk_id=w.chunk_3, at=_at(27)
+        w.stores.requeue, chunk_id=w.chunk_3, at=_at(27)
     ),
     (IWriteOverloadRepository, "record_overload"): lambda w: w.stores.overload.record_overload(
         lease_id=w.lease_2,
@@ -555,8 +547,6 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         paused=True, at=_at(37), by="operator", report_kind="runner.locally_paused", report_payload="{}"
     ),
     (IWritePauseRepository, "locked_brakes"): lambda w: _engage_under_lock(w),
-    (IWriteChunkHoldUnits, "locked_takeover"): lambda w: _lock_takeover(w),
-    (IWriteChunkHoldUnits, "hold_facts"): lambda w: _check_hold_facts_under_lock(w),
     (IWriteTakeoverRepository, "takeover_scope_current"): lambda w: _check_takeover_scope_under_lock(w),
     (IWritePauseRepository, "local_brake_locked"): lambda w: _engage_under_lock(w),
     (IWritePauseRepository, "record_local_pause_locked"): lambda w: _engage_under_lock(w),
@@ -699,11 +689,10 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
             slug=w.usage_slug, sampled_at=_at(51), payload="{}", report_kind="usage.sampled", report_payload="{}"
         )
     ),
-    (IWriteBindingRecoveryRepository, "record_binding_recovery"): lambda w: (
-        w.stores.binding_recovery.record_binding_recovery(
-            BindingRecovery(w.chunk_1, w.lease_2, "route", 2, "workspace", ("env",), (1,), "write"),
-            recorded_at=_at(1),
-        )
+    (IWriteBindingRecoveryRepository, "record_binding_recovery"): lambda w: record_binding_recovery_in_unit(
+        w.stores.binding_recovery,
+        BindingRecovery(w.chunk_1, w.lease_2, "route", 2, "workspace", ("env",), (1,), "write"),
+        recorded_at=_at(1),
     ),
     (IWriteBindingRecoveryRepository, "complete_binding_recovery"): lambda w: (
         w.stores.binding_recovery.complete_binding_recovery(

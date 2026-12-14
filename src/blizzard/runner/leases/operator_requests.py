@@ -8,7 +8,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
-from blizzard.runner.leases.chunk_hold import ITakeoverUnit
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 __all__ = [
@@ -33,11 +32,12 @@ class IReadRequeueRepository(Protocol):
 class IWriteRequeueRepository(IReadRequeueRepository, Protocol):
     """Read-write requeue store — held only by the domain."""
 
-    def record_requeue(self, *, chunk_id: str, at: datetime, unit: ITakeoverUnit) -> None:
+    def record_requeue(self, *, chunk_id: str, at: datetime, transaction: LockedRunnerTransaction) -> None:
         """Append the clearing fact for a chunk's local needs_human hold.
 
-        Written on ``unit``'s transaction, durable once it commits (``bzh:crash-exemptions-runner``), and read back
-        by :meth:`pending_requeue_chunk_ids`. It judges nothing: ``blizzard.runner.operator.requeue`` does."""
+        Written on ``transaction``, which locks the runner's key, durable once it commits
+        (``bzh:crash-exemptions-runner``), and read back by :meth:`pending_requeue_chunk_ids`. It judges nothing:
+        ``blizzard.runner.operator.requeue`` does."""
         ...
 
 

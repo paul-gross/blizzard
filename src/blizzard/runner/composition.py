@@ -71,6 +71,7 @@ from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.auth.session import SessionLength
+from blizzard.runner.auth.tokens import IWriteTokenRepository
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
@@ -166,7 +167,7 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     RunnerIdentityTransport,
 )
-from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
@@ -177,7 +178,7 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import IReadAskRepository
-from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
+from blizzard.runner.leases.chunk_hold import IReadChunkHolds
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
@@ -195,7 +196,12 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
 )
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
+from blizzard.runner.lifecycle.takeover import (
+    IReadTakeoverRepository,
+    IWriteTakeoverRepository,
+    TakeoverHeldReads,
+    TakeoverService,
+)
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.operator.attachments import AttachmentService
@@ -226,7 +232,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits, IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions, IRunnerLockOwner, IRunnerReadUnits, IRunnerTransactions
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -1526,6 +1532,12 @@ def runner_takeover(
     clock: IClock,
     process: LinuxProcessProbe,
     takeover: IWriteTakeoverRepository,
+    lease_record: IReadChunkLeaseRepository,
+    asks: IReadAskRepository,
+    outbound: IReadOutboundRepository,
+    tokens: IWriteTokenRepository,
+    transactions: IRunnerTransactions,
+    runner: IRunnerLockOwner,
     elicitations: IWriteElicitationRepository,
     built: BuiltRunner,
     harness_sets: HarnessSets,
@@ -1536,6 +1548,9 @@ def runner_takeover(
         clock,
         process,
         takeover=takeover,
+        held=TakeoverHeldReads(leases=lease_record, asks=asks, outbound=outbound, tokens=tokens),
+        transactions=transactions,
+        runner_id=runner.runner_id,
         elicitations=elicitations,
         local_api_url=built.config.local_api_url,
         harnesses_for_lease=functools.partial(harnesses_for_lease, harness_sets),
@@ -1544,8 +1559,14 @@ def runner_takeover(
     )
 
 
-def runner_requeue(requeue: IWriteRequeueRepository, holds: IWriteChunkHoldUnits, clock: IClock) -> RequeueService:
-    return RequeueService(requeue, holds, clock)
+def runner_requeue(
+    requeue: IWriteRequeueRepository,
+    holds: IReadChunkHolds,
+    transactions: IRunnerTransactions,
+    runner: IRunnerLockOwner,
+    clock: IClock,
+) -> RequeueService:
+    return RequeueService(requeue, holds, transactions, runner.runner_id, clock)
 
 
 def runner_attachments(

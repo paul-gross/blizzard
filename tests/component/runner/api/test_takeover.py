@@ -41,7 +41,8 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_requeue_in_unit
+from tests.support.runner_units import bound_runner_id
+from tests.support.takeover_unit import held_reads, record_requeue_in_unit
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 
@@ -67,6 +68,9 @@ def _app_with_takeover(
         clock or FixedClock(_NOW),
         probe or FakeProbe(),
         takeover=store,
+        held=held_reads(store),
+        transactions=store,
+        runner_id=bound_runner_id(store),
         elicitations=store,
         local_api_url="http://127.0.0.1:8431",
         workspaces=single_workspace(FakeProvider({})),

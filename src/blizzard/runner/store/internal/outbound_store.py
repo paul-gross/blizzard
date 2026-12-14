@@ -26,7 +26,7 @@ class OutboundStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def pending_submission_lease_ids(self) -> set[str]:
+    def pending_submission_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         stmt = self._store.select(outbound_buffer, outbound_buffer.c.lease_id).where(
             and_(
                 outbound_buffer.c.acked_at.is_(None),
@@ -34,7 +34,8 @@ class OutboundStore:
                 outbound_buffer.c.lease_id.is_not(None),
             )
         )
-        return {str(r.lease_id) for r in self._store.all(stmt)}
+        with connection_in(self._store, transaction, "pending_submission_lease_ids") as conn:
+            return {str(r.lease_id) for r in conn.execute(stmt)}
 
     def submission_buffered(self, lease_id: str, *, transaction: RunnerReadTransaction | None = None) -> bool:
         stmt = self._store.select(outbound_buffer, outbound_buffer.c.seq).where(

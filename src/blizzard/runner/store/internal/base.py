@@ -19,8 +19,6 @@ from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.store.batching import id_batches
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.leases.chunk_hold import ITakeoverUnit, TakeoverUnitMisuse
 from blizzard.runner.leases.model import Lease, WorkRefStamp
 from blizzard.runner.store.schema import (
     OUTBOX_LANE_OUTBOUND,
@@ -52,35 +50,6 @@ from blizzard.runner.store.scoped import RUNNER_COLUMN, RunnerStoreConnections
 #: A fresh segment's placeholder, before its first pump read — restated rather than
 #: imported (the store never depends on the harness seam). Shared by the leases and transcripts adapters.
 NO_NORMALIZER_VERSION = ""
-
-
-@dataclass(frozen=True)
-class TakeoverUnit:
-    """The concrete takeover-locked unit — the statements it joins run on :attr:`conn`, the transaction the runner's
-    identity row was locked on, minted by :attr:`store`.
-    :class:`~blizzard.runner.leases.chunk_hold.ITakeoverUnit` is what the domain holds it as."""
-
-    conn: Connection
-    store: RunnerStoreConnections
-
-
-def takeover_unit_conn(store: RunnerStoreConnections, unit: ITakeoverUnit) -> Connection:
-    """The door every takeover-unit-joined statement passes through: the unit's transaction, but only for a unit that
-    ``store`` minted and whose block is still open. Anything else raises :class:`TakeoverUnitMisuse` before a
-    statement runs."""
-    if not isinstance(unit, TakeoverUnit) or unit.store is not store:
-        raise TakeoverUnitMisuse("the takeover unit was not minted by this runner store")
-    if not unit.conn.in_transaction():
-        raise TakeoverUnitMisuse("the takeover unit is no longer open")
-    return unit.conn
-
-
-def recovery_unit_conn(store: RunnerStoreConnections, unit: object) -> Connection:
-    """Join a takeover transaction. A foreign object or a runner unit of work raises :class:`TransactionMisuse`; another
-    store's or an ended takeover unit raises :class:`TakeoverUnitMisuse`."""
-    if isinstance(unit, TakeoverUnit):
-        return takeover_unit_conn(store, unit)
-    raise TransactionMisuse("the recovery unit is not a takeover unit")
 
 
 def lock_identity_row(conn: Connection, store: RunnerStoreConnections) -> None:

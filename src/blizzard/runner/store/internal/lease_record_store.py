@@ -6,6 +6,7 @@ in the closure's unit; this adapter writes none."""
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime
 
 from sqlalchemy import Connection, and_, func
@@ -32,10 +33,9 @@ from blizzard.runner.store.internal.base import (
     insert_fact_row,
     insert_outbox_row,
     lease_select,
-    replace_lease_token,
     row_to_lease,
 )
-from blizzard.runner.store.internal.transactions import lease_write_in
+from blizzard.runner.store.internal.transactions import connection_in, lease_write_in, runner_locked
 from blizzard.runner.store.schema import (
     binding_releases,
     lease_closures,
@@ -46,7 +46,7 @@ from blizzard.runner.store.schema import (
     takeovers,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -298,16 +298,19 @@ class LeaseRecordStore:
         with self._store.connect() as conn:
             return int(conn.execute(stmt).scalar_one())
 
-    def latest_epoch(self, chunk_id: str) -> int:
-        return self.latest_epochs([chunk_id]).get(chunk_id, 0)
+    def latest_epoch(self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None) -> int:
+        return self._latest_epochs([chunk_id], transaction).get(chunk_id, 0)
 
     def latest_epochs(self, chunk_ids: Iterable[str]) -> dict[str, int]:
+        return self._latest_epochs(chunk_ids, None)
+
+    def _latest_epochs(self, chunk_ids: Iterable[str], transaction: RunnerReadTransaction | None) -> dict[str, int]:
         keys = sorted(set(chunk_ids))
         if not keys:
             return {}
         st = self._store
         result: dict[str, int] = {}
-        with st.connect() as conn:
+        with connection_in(st, transaction, "latest_epochs") as conn:
             for batch in id_batches(keys):
                 # A forced takeover's fence bump mints no local lease, so it is folded
                 # in here alongside the lease-minted epochs.
@@ -390,11 +393,11 @@ class LeaseRecordStore:
                 )
             )
 
-    def record_mint(self, mint: NewMint) -> int:
-        # The lease, its mint owner, its token hash and its `lease.minted` fact commit together or
-        # not at all: no `kill -9` can leave a lease missing the owner or token a retry relies on.
+    def record_mint(self, mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:
+        # The lease, its mint owner and its `lease.minted` fact commit together or not at all: no `kill -9` can
+        # leave a lease missing the owner a retry relies on.
         lease = mint.lease
-        with self._store.begin() as conn:
+        with self._mint_connection(transaction) as conn:
             self._insert_lease(conn, lease)
             if mint.shell:
                 conn.execute(
@@ -408,9 +411,6 @@ class LeaseRecordStore:
                     .where(leases.c.lease_id == lease.lease_id)
                     .values(harness_id=mint.harness_id)
                 )
-            replace_lease_token(
-                self._store, conn, lease.lease_id, token_hash=mint.token_hash, minted_at=lease.created_at
-            )
             seq = insert_outbox_row(
                 self._store,
                 conn,
@@ -425,6 +425,11 @@ class LeaseRecordStore:
             "lease minted", lease_id=lease.lease_id, chunk_id=lease.chunk_id, node=lease.node_name, epoch=lease.epoch
         )
         return seq
+
+    def _mint_connection(self, transaction: LockedRunnerTransaction | None) -> AbstractContextManager[Connection]:
+        if transaction is None:
+            return self._store.begin("record_mint")
+        return nullcontext(runner_locked(self._store, transaction))
 
     def _insert_lease(self, conn: Connection, lease: NewLease) -> None:
         insert_fact_row(

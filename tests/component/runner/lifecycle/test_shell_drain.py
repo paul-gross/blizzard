@@ -115,7 +115,7 @@ def add_paused_shell(ctx: LoopContext, hub: FakeHub, key: str) -> None:
     at = ctx.clock.now()
     lease = NewLease(key, key, "graph", "node", "Checks", 1, 0, at)
     seq = ctx.stores.lease_record.record_mint(
-        NewMint(lease, None, f"hash-{key}", LEASE_MINTED, "{}", shell=True, shell_route_id="route")
+        NewMint(lease, None, LEASE_MINTED, "{}", shell=True, shell_route_id="route")
     )
     ctx.stores.outbound.ack_shell_mint(seq, key, disposition="admitted", acked_at=at)
     active = ctx.stores.lease_record.active_lease(key)

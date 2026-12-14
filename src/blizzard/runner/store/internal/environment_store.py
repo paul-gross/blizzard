@@ -11,7 +11,6 @@ from sqlalchemy import Row, Subquery, bindparam, func, or_
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
-from blizzard.runner.environments.recovery import IRecoveryUnit
 from blizzard.runner.environments.repository import (
     BindingCompletion,
     EnvBinding,
@@ -20,9 +19,11 @@ from blizzard.runner.environments.repository import (
     IWriteEnvironmentRepository,
     OpenLeaseHold,
 )
-from blizzard.runner.store.internal.base import HELD_BINDING, Unclosed, insert_fact_row, recovery_unit_conn
+from blizzard.runner.store.internal.base import HELD_BINDING, Unclosed, insert_fact_row
+from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import binding_releases, binding_targets, env_bindings, lease_closures, leases
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerReadTransaction
 
 _log = get_logger("blizzard.runner.store")
 
@@ -42,14 +43,15 @@ class EnvironmentStore:
         return tuple(int(row.id) for row in self._store.all(stmt))
 
     def identified_held_bindings(
-        self, chunk_id: str, *, unit: IRecoveryUnit | None = None
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
     ) -> tuple[IdentifiedBinding, ...]:
         stmt = (
             self._store.select(env_bindings)
             .where(env_bindings.c.chunk_id == chunk_id, HELD_BINDING.clause(self._store))
             .order_by(env_bindings.c.id)
         )
-        rows = self._store.all(stmt) if unit is None else recovery_unit_conn(self._store, unit).execute(stmt).all()
+        with connection_in(self._store, transaction, "identified_held_bindings") as conn:
+            rows = conn.execute(stmt).all()
         return tuple(IdentifiedBinding(int(row.id), self._row_to_binding(row)) for row in rows)
 
     def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:

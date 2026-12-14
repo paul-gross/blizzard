@@ -137,7 +137,7 @@ def _attempt(root: Path, hub: _Hub, provider: _Provider, *, retries: int = 0) ->
         )
     store.set_route_token("ch", token="route-secret", at=now)
     mint = NewLease("lease_abc123", "ch", "graph", "node", "Checks", 1, retries, now)
-    seq = store.record_mint(NewMint(mint, None, "digest", LEASE_MINTED, "{}", shell=True, shell_route_id="route"))
+    seq = store.record_mint(NewMint(mint, None, LEASE_MINTED, "{}", shell=True, shell_route_id="route"))
     lease = store.active_lease(mint.lease_id)
     assert lease is not None
     _advance(ctx, lease)

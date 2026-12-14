@@ -87,7 +87,7 @@ from blizzard.runner.throttle.usage_limits import (
     IWriteSubscriptionUsageLimitRepository,
 )
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IHostLocks, IRunnerTransactions, RunnerReadTransaction
+from blizzard.runner.transactions import IHostLocks, IRunnerUnits, RunnerReadTransaction
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -220,8 +220,8 @@ class RunnerStores:
     usage: IWriteUsageRepository
     attachments: IWriteAttachmentRepository
     git_commit_declarations: IWriteGitCommitDeclarationRepository
-    #: The runner-bound opener of the lease-locked units.
-    transactions: IRunnerTransactions
+    #: The runner-bound opener of the lease- and runner-locked units, naming the runner it is bound to.
+    transactions: IRunnerUnits
     checks: IWriteCheckRepository
     elicitations: IWriteElicitationRepository
     invocation_boundaries: IWriteInvocationBoundaryRepository

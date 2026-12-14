@@ -1,34 +1,24 @@
-"""The chunk-hold seam — one write transaction, locked on the runner's identity row, in which a decision about a
-chunk this runner holds reads its facts and records its outcome without interleaving.
+"""The chunk-hold seam — the facts a decision about a chunk this runner holds reads inside a unit locking the runner's
+key, so it records its outcome without interleaving.
 
 The store reports :class:`ChunkHoldFacts`; the domain owns every combination of them."""
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.transactions import LockedRunnerTransaction
 
-__all__ = ["ChunkHoldFacts", "ITakeoverUnit", "IWriteChunkHoldUnits", "TakeoverUnitMisuse"]
-
-
-class TakeoverUnitMisuse(RuntimeError):
-    """A takeover unit was handed to a statement it was not minted for — another runner store's unit, or a unit whose
-    block has ended. A programming error: no caller catches it, and the statement writes nothing."""
-
-
-class ITakeoverUnit(Protocol):
-    """The opaque token of an open takeover-locked unit. A repository method that takes one runs on the unit's
-    transaction; the domain only passes it through, and the adapter alone knows what it carries."""
+__all__ = ["ChunkHoldFacts", "IReadChunkHolds"]
 
 
 @domain_model
 @dataclass(frozen=True)
 class ChunkHoldFacts:
-    """What one chunk's hold looks like inside a takeover-locked unit."""
+    """What one chunk's hold looks like inside a unit locking the runner's key."""
 
     takeover_open: bool
     #: A binding recovery or release intent with no completion.
@@ -46,14 +36,10 @@ class ChunkHoldFacts:
     shell_quarantined: bool
 
 
-class IWriteChunkHoldUnits(Protocol):
-    """Opens a takeover-locked unit and reads a chunk's hold inside it — held only by the domain."""
+class IReadChunkHolds(Protocol):
+    """Reads a chunk's hold inside a unit locking the runner's key."""
 
-    def locked_takeover(self) -> AbstractContextManager[ITakeoverUnit]:
-        """One write transaction whose first statement locks the bound runner's identity row: every takeover-locked unit
-        of this runner serializes on it. Commits when the block leaves cleanly; rolls back when it raises."""
-        ...
-
-    def hold_facts(self, chunk_id: str, *, unit: ITakeoverUnit) -> ChunkHoldFacts:
-        """``chunk_id``'s :class:`ChunkHoldFacts`, every field read on ``unit``'s transaction."""
+    def hold_facts(self, chunk_id: str, *, transaction: LockedRunnerTransaction) -> ChunkHoldFacts:
+        """``chunk_id``'s :class:`ChunkHoldFacts`, every field read on ``transaction``, which must lock the bound
+        runner's key."""
         ...
