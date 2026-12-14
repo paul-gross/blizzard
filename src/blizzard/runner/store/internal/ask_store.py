@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Row
+from sqlalchemy import Connection, Row
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.harness.identity import SessionReference
@@ -20,19 +20,24 @@ from blizzard.runner.leases.asks import (
     open_asks_of,
 )
 from blizzard.runner.leases.chunk_hold import ITakeoverUnit
+from blizzard.runner.leases.model import ParkResume
 from blizzard.runner.store.internal.base import (
     Unclosed,
     Unsuperseded,
+    insert_outbox_row,
     pause_parked_lease_ids,
     takeover_unit_conn,
 )
+from blizzard.runner.store.internal.transactions import connection_for
 from blizzard.runner.store.schema import (
     asks,
     lease_closures,
+    outbound_buffer,
     park_facts,
     park_resumes,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import RunnerTransaction
 
 # `bzh:open-facts-declare-closure`: a hub-terminal chunk retires its lease (`lease_closures`) without a resume,
 # so a park on a closed lease stands no longer.
@@ -176,12 +181,38 @@ class AskStore:
 
     def record_park_resume(self, *, lease_id: str, question_id: str, resumed_at: datetime) -> None:
         with self._store.begin() as conn:
-            conn.execute(
-                self._store.insert(park_resumes).values(
-                    lease_id=lease_id, question_id=question_id, resumed_at=resumed_at
-                )
-            )
+            self._insert_park_resume(conn, lease_id=lease_id, question_id=question_id, resumed_at=resumed_at)
         _log.info("park resumed with answer", lease_id=lease_id, question_id=question_id)
+
+    def record_answer_resume(
+        self,
+        park_resume: ParkResume,
+        *,
+        lease_id: str,
+        chunk_id: str,
+        resumed_at: datetime,
+        transaction: RunnerTransaction,
+    ) -> int:
+        conn = connection_for(self._store, transaction, lease=lease_id)
+        self._insert_park_resume(conn, lease_id=lease_id, question_id=park_resume.question_id, resumed_at=resumed_at)
+        # The receipt joins the resume's unit: the answer is delivered exactly when its resume is durable.
+        seq = insert_outbox_row(
+            self._store,
+            conn,
+            outbound_buffer,
+            kind=park_resume.fact_kind,
+            chunk_id=chunk_id,
+            lease_id=lease_id,
+            payload=park_resume.fact_payload,
+            created_at=resumed_at,
+        )
+        _log.info("park resumed with answer", lease_id=lease_id, question_id=park_resume.question_id)
+        return seq
+
+    def _insert_park_resume(self, conn: Connection, *, lease_id: str, question_id: str, resumed_at: datetime) -> None:
+        conn.execute(
+            self._store.insert(park_resumes).values(lease_id=lease_id, question_id=question_id, resumed_at=resumed_at)
+        )
 
     @staticmethod
     def _row_to_ask(r: Row[Any]) -> OpenAsk:

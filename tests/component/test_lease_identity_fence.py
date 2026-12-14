@@ -52,6 +52,7 @@ from tests.support.runner_fakes import (
     serving,
     single_workspace,
 )
+from tests.support.runner_units import record_served_answer
 from tests.support.scaffolding import HubHarness, RunnerFleetClient, build_hub, default_project, hub_scoped, ingest
 
 _HANDLE = WorkerHandle(session_id="sess-1", pid=200, process_start_time="start-200", pgid=200)
@@ -142,8 +143,8 @@ class _RealRunner:
         self.store.record_runner_identity(
             RunnerIdentity(self.store.connections.runner_id or "", "runner", REGISTERED_AT)
         )
-        self.store.record_served_projects(
-            [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
+        record_served_answer(
+            self.store, [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
         )
         self.ctx = LoopContext(
             shell_runs=ShellRuns(CHECKS),

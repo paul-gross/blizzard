@@ -18,6 +18,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import runner_settings_unit
 
 
 @pytest.mark.parametrize("prefix,harness", [("", "claude_code"), ("opencode.", "opencode")])
@@ -43,13 +44,15 @@ def test_live_model_policy_reaches_resolution_and_keeps_old_set(
     settings = runner_get(runner, RunnerStores).settings
 
     def write(values: dict[str, object]) -> None:
-        settings.write(
-            Change("edit", sets=values),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets=values),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
 
     if policy == "supported":
         key, old, new = prefix + "models.supported", ["vendor/old"], ["vendor/new"]

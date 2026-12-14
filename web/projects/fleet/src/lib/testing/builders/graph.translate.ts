@@ -12,6 +12,13 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     judged_by: 'worker',
     action: null,
     action_args: {},
+    bounce_cap: null,
+    poll_interval_seconds: null,
+    poll_timeout_seconds: null,
+    stuck_after: null,
+    park_poll_floor_seconds: null,
+    action_timeout_seconds: null,
+    ci_reruns: null,
     checks: [],
     checks_cwd: null,
     checks_timeout: null,
@@ -22,6 +29,7 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     retries_exhausted: null,
     retries_max: null,
     session_source: null,
+    time_limit_seconds: null,
     ...overrides,
   };
 }

@@ -357,6 +357,19 @@ def test_get_graph_round_trips_checks_gating(tmp_path: Path) -> None:
     assert by_name["fail"]["requires_checks"] is False
 
 
+def test_get_graph_round_trips_an_authored_time_limit(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    limited = _mint(hub, _GRAPH_CHECKS_GATING.replace("    checks_timeout: 300\n", "    time_limit_seconds: 1800\n"))
+    unlimited = _mint(hub, _GRAPH_CHECKS_GATING.replace("name: delta", "name: epsilon"))
+
+    def build_limit(graph_id: str) -> object:
+        resp = hub.client.get(f"/api/graphs/{graph_id}")
+        assert resp.status_code == 200, resp.text
+        return next(n for n in resp.json()["nodes"] if n["name"] == "build")["time_limit_seconds"]
+
+    assert (build_limit(limited), build_limit(unlimited)) == (1800, None)
+
+
 def test_mint_rejects_a_duplicate_key_with_the_decode_error(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
 

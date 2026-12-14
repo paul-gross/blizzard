@@ -10,6 +10,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -24,19 +25,37 @@ from blizzard.runner.config_table import ConfigError, Table
 from blizzard.runner.environments.factory import WorkspaceSettings
 from blizzard.runner.environments.provider import WorkspaceRepo
 from blizzard.runner.environments.workspaces import home_workspace_id
+from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.bundle import HARNESS_CONFIG_DIRNAME
-from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings
+from blizzard.runner.harness.harness_shared import WINTER_OTEL_PREFIX
+from blizzard.runner.harness.wiring import HarnessSections, HarnessSettings, is_model_override, worker_env_refusal
 from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspacePromptSample
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.lifecycle.retention import (
+    DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS,
+    DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS,
+    DEFAULT_HEARTBEAT_RETENTION_DAYS,
+    DEFAULT_OUTBOUND_RETENTION_DAYS,
+    DEFAULT_USAGE_SAMPLE_RETENTION_DAYS,
+)
+from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.throttle.settings import (
     DAY_NAMES,
+    DEFAULT_ASSUMED_RESET_SECONDS,
     DEFAULT_BUDGET_WINDOW_HOURS,
     DEFAULT_PACE_LEAD_PCT,
+    DEFAULT_UNCONFIRMED_GRACE_SECONDS,
     BudgetSettings,
     HoldOrRelease,
     PaceSettings,
@@ -47,9 +66,6 @@ from blizzard.runner.throttle.settings import (
     UtilizationSettings,
 )
 from blizzard.runner.tracing.config import RunnerTracingConfig
-
-#: Winter's own exporter variables; only the runner sets them, and only under `worker_programs`.
-_WINTER_OTEL_PREFIX = "WINTER_OTEL_"
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8431
@@ -86,18 +102,30 @@ DEFAULT_RUNNER_CEILING_WINDOW_HOURS = 24.0
 # How often the tick re-samples the harness's rate-limit windows — a
 # diagnostic, best-effort read, not a spend control.
 DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS = 300
+# A year: far past any provider's window, and short of the durations a reset cannot be added to.
+_MAX_HOLD_SECONDS = 366 * 24 * 60 * 60
 # Structural-only: `[[subscription]]` required keys — `provider` is
 # unvalidated, since an undeclared sampler binding is simply unsampled, not a load failure.
 _REQUIRED_SUBSCRIPTION_KEYS = ("slug", "name", "provider")
 # Well under the minutes a context takes to move; each read is a bounded tail read.
 DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS = 60
+#: How long a judgement elicitation may go, from its first launch, before it is relaunched or given up.
+DEFAULT_VERDICT_STALE_AFTER_SECONDS = 900
+#: How many trailing characters of a check's combined output the judge sees as evidence.
+DEFAULT_CHECK_OUTPUT_CHARS = 4000
 DEFAULT_AUTH_HUB_ROLE = "mirror"
+#: How long a runner-page sign-in lasts: hours, not days — renewal is a silent bounce through the hub, so a short
+#: session costs nothing but an invisible round trip.
+DEFAULT_AUTH_SESSION_SECONDS = 28800
 # How long a worker's captured stdout/stderr survive after release before the periodic
 # sweep prunes them — long enough to investigate a stalled or rate-limited
 # invocation days after the fact.
 DEFAULT_WORKER_STDOUT_RETENTION_DAYS = 14
 #: Seconds a timed host waits from the end of one tick to the start of the next.
 DEFAULT_TICK_SECONDS = 30.0
+#: The timeout on each of a runner loop's calls to the hub.
+DEFAULT_HUB_TIMEOUT_SECONDS = 30.0
+DEFAULT_WINTER_TIMEOUT_SECONDS = 120.0
 # Both switches are off until an operator turns them on.
 DEFAULT_QUEUE_STRICT = False
 DEFAULT_TRANSCRIPTS_SHIP = False
@@ -474,6 +502,14 @@ def _usage_api_base(raw: object, slug: str) -> str | None:
     return raw.rstrip("/")
 
 
+def _hold_seconds(raw: object, key: str, slug: str) -> int:
+    """The floor-hold duration ``key`` of subscription ``slug``: a whole number of seconds from 1 to
+    :data:`_MAX_HOLD_SECONDS`, so no reset it is added to leaves the calendar."""
+    if not isinstance(raw, int) or isinstance(raw, bool) or not 0 < raw <= _MAX_HOLD_SECONDS:
+        raise ConfigError(f"[[subscription]] {slug!r} {key} must be a whole number from 1 to {_MAX_HOLD_SECONDS}")
+    return raw
+
+
 @domain_model
 @dataclass(frozen=True)
 class SubscriptionDeclaration:
@@ -492,6 +528,10 @@ class SubscriptionDeclaration:
     #: An HTTP(S) base for the sampler's usage endpoint — ``None`` means the binding's own
     #: provider URL.
     usage_api_base: str | None = None
+    #: How long past its expected reset a floor hold waits for a confirming sample before it opens on the clock.
+    unconfirmed_grace_seconds: int = DEFAULT_UNCONFIRMED_GRACE_SECONDS
+    #: A usage limit naming no reset, with no sample since placing one, expects its reset this long after it was marked.
+    assumed_reset_seconds: int = DEFAULT_ASSUMED_RESET_SECONDS
 
     @classmethod
     def declared(cls, document: ConfigView) -> tuple[SubscriptionDeclaration, ...]:
@@ -531,6 +571,14 @@ class SubscriptionDeclaration:
                         entry.get("sample_interval_seconds", DEFAULT_EXTERNAL_USAGE_SAMPLE_INTERVAL_SECONDS)
                     ),
                     usage_api_base=usage_api_base,
+                    unconfirmed_grace_seconds=_hold_seconds(
+                        entry.get("unconfirmed_grace_seconds", DEFAULT_UNCONFIRMED_GRACE_SECONDS),
+                        "unconfirmed_grace_seconds",
+                        slug,
+                    ),
+                    assumed_reset_seconds=_hold_seconds(
+                        entry.get("assumed_reset_seconds", DEFAULT_ASSUMED_RESET_SECONDS), "assumed_reset_seconds", slug
+                    ),
                 )
             )
         return tuple(declarations)
@@ -575,6 +623,102 @@ class WorkerStdout:
 
 @domain_model
 @dataclass(frozen=True)
+class Workers:
+    """The ``[workers]`` table — when a silent worker counts as hung, and when a live one is flagged."""
+
+    table: Table
+
+    @classmethod
+    def of(cls, view: ConfigView | None) -> Workers:
+        return cls(Table.of(view))
+
+    @property
+    def hung_after_seconds(self) -> int:
+        """Bounded below ``retention.heartbeat_days`` by the host parse, which reads both tables."""
+        return self._seconds("hung_after_seconds", DEFAULT_HUNG_AFTER_SECONDS)
+
+    @property
+    def hung_after(self) -> timedelta:
+        return timedelta(seconds=self.hung_after_seconds)
+
+    @property
+    def no_progress_after_seconds(self) -> int:
+        return self._seconds("no_progress_after_seconds", DEFAULT_NO_PROGRESS_AFTER_SECONDS)
+
+    def _seconds(self, key: str, default: int) -> int:
+        """A positive TOML integer: ``int()`` would read ``true`` as a one-second cutoff."""
+        seconds = self.table.get(key)
+        if seconds is None:
+            return default
+        if type(seconds) is not int or seconds <= 0:
+            raise ConfigError(f"workers.{key} must be a positive whole number of seconds, got {seconds!r}")
+        return seconds
+
+
+@domain_model
+@dataclass(frozen=True)
+class Retention:
+    """The ``[retention]`` table — how long the periodic sweep keeps each store's prunable rows. Each window only
+    widens or narrows the age cutoff; every store's own keep rules hold regardless."""
+
+    table: Table
+
+    @classmethod
+    def of(cls, view: ConfigView | None) -> Retention:
+        return cls(Table.of(view))
+
+    @property
+    def outbound_days(self) -> int:
+        return self._days("outbound_days", DEFAULT_OUTBOUND_RETENTION_DAYS)
+
+    @property
+    def heartbeat_days(self) -> int:
+        return self._days("heartbeat_days", DEFAULT_HEARTBEAT_RETENTION_DAYS)
+
+    @property
+    def execution_observation_days(self) -> int:
+        return self._days("execution_observation_days", DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS)
+
+    @property
+    def usage_sample_days(self) -> int:
+        return self._days("usage_sample_days", DEFAULT_USAGE_SAMPLE_RETENTION_DAYS)
+
+    @property
+    def credential_renewal_days(self) -> int:
+        return self._days("credential_renewal_days", DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS)
+
+    def windows(self) -> tuple[int, int, int, int, int]:
+        """Every window, read once so a load reports any refused one."""
+        return (
+            self.outbound_days,
+            self.heartbeat_days,
+            self.execution_observation_days,
+            self.usage_sample_days,
+            self.credential_renewal_days,
+        )
+
+    def _days(self, key: str, default: int) -> int:
+        """A positive TOML integer: a zero window would prune a row the instant it is written."""
+        days = self.table.get(key)
+        if days is None:
+            return default
+        if type(days) is not int or days <= 0:
+            raise ConfigError(f"retention.{key} must be a positive whole number of days, got {days!r}")
+        return days
+
+
+def refuse_heartbeat_retention_within_hung_cutoff(retention: Retention, workers: Workers) -> None:
+    """Refuse a heartbeat window that does not outlast the hung cutoff: reap would read a pruned silence as hung."""
+    heartbeat_seconds = retention.heartbeat_days * 86400
+    if heartbeat_seconds <= workers.hung_after_seconds:
+        raise ConfigError(
+            f"retention.heartbeat_days ({retention.heartbeat_days} days) must exceed workers.hung_after_seconds "
+            f"({workers.hung_after_seconds} seconds)"
+        )
+
+
+@domain_model
+@dataclass(frozen=True)
 class Transcripts:
     """The ``[transcripts]`` table — the dedicated outbound lane's own switch,
     distinct from the top-level ``transcripts_root`` (the harness source's read location)."""
@@ -614,6 +758,12 @@ class Transcripts:
         return value
 
 
+def _positive_session_seconds(seconds: int) -> int:
+    if seconds <= 0:
+        raise ValueError(f"auth.session_seconds must be a positive integer, got {seconds}")
+    return seconds
+
+
 @domain_model
 @dataclass(frozen=True)
 class Auth:
@@ -637,6 +787,11 @@ class Auth:
     def users(self) -> tuple[tuple[str, str], ...]:
         return self.table.pairs("users")
 
+    @property
+    def session_seconds(self) -> int:
+        """Seconds a runner-page sign-in lasts; a positive whole number."""
+        return _positive_session_seconds(self.table.count("session_seconds", DEFAULT_AUTH_SESSION_SECONDS))
+
 
 @domain_model
 @dataclass(frozen=True)
@@ -655,6 +810,9 @@ class HostWorkspace:
     prompt_file: str = ""
     #: A packaged workspace-prompt sample, by name; exclusive with the two above.
     prompt_package: str = ""
+    #: Each git call's timeout; ``None`` keeps the provider's own.
+    git_timeout_seconds: float | None = None
+    winter_timeout_seconds: float = DEFAULT_WINTER_TIMEOUT_SECONDS
 
     def settings(self, host_root: Path) -> WorkspaceSettings:
         """The provider's inputs, with relative roots resolved against ``host_root``."""
@@ -668,6 +826,8 @@ class HostWorkspace:
             max_environments=self.max_environments,
             base_branch=self.base_branch,
             env_pool=self.envs,
+            git_timeout_seconds=self.git_timeout_seconds,
+            winter_timeout_seconds=self.winter_timeout_seconds,
         )
 
     def resolved_prompt(self, host_root: Path) -> str:
@@ -815,9 +975,25 @@ class RunnerConfig:
     context_warn_tokens: int | None = None
     #: How often a running lease's context is re-read — unused while the lane is off.
     context_sample_interval_seconds: int = DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS
+    #: How long a lost or hung judgement elicitation may go, from its first launch, before it is relaunched or given
+    #: up (``[judgement] verdict_stale_after_seconds``).
+    judgement_verdict_stale_after_seconds: int = DEFAULT_VERDICT_STALE_AFTER_SECONDS
+    #: How many trailing characters of a check's combined output its evidence keeps
+    #: (``[judgement] check_output_chars``).
+    judgement_check_output_chars: int = DEFAULT_CHECK_OUTPUT_CHARS
+    #: The provider-overload backoff: the first wait, its ceiling, and the streak that falls through.
+    overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
+    overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
+    overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
+    #: How long a fresh spawn waits for its session id (``[harness] identity_timeout_seconds``).
+    harness_identity_timeout_seconds: float = declared_identity_timeout_seconds()
     #: The declared extension to the worker spawn-environment allowlist — a
     #: worker's env is that allowlist, never a full ``os.environ`` copy.
     worker_env_passthrough: tuple[str, ...] = ()
+    #: The worker-only values (``[worker] env``), which no tool child takes; none states a refused name.
+    worker_env_values: tuple[tuple[str, str], ...] = ()
+    #: The absolute file of worker-only ``KEY=VALUE`` lines (``[worker] env_file``), read at each worker launch.
+    worker_env_file: str | None = None
     #: Absolute directories (``~`` expanded at load) led onto every worker's ``PATH`` ahead of the daemon's own.
     worker_path_prepend: tuple[str, ...] = ()
     node_defaults: RunnerNodeDefaults = field(default_factory=RunnerNodeDefaults)
@@ -835,6 +1011,8 @@ class RunnerConfig:
     #: Per-username role overrides, keyed on the JWT's `username` claim only,
     #: never `email`, which is mutable and may be null.
     auth_users: tuple[tuple[str, str], ...] = ()
+    #: Seconds a runner-page sign-in lasts (`[auth] session_seconds`).
+    auth_session_seconds: int = DEFAULT_AUTH_SESSION_SECONDS
     #: The reverse-proxy trust set — addresses or CIDRs whose
     #: `X-Forwarded-Proto` is honored; empty ignores the header from every peer.
     trusted_proxies: tuple[str, ...] = ()
@@ -842,6 +1020,16 @@ class RunnerConfig:
     #: the periodic sweep prunes them (``[worker_stdout] retention_days``) —
     #: independent of lease release, which leaves them in place.
     worker_stdout_retention_days: int = DEFAULT_WORKER_STDOUT_RETENTION_DAYS
+    #: The ``[retention]`` windows, in days, the periodic sweep prunes each store lane past.
+    outbound_retention_days: int = DEFAULT_OUTBOUND_RETENTION_DAYS
+    heartbeat_retention_days: int = DEFAULT_HEARTBEAT_RETENTION_DAYS
+    execution_observation_retention_days: int = DEFAULT_EXECUTION_OBSERVATION_RETENTION_DAYS
+    usage_sample_retention_days: int = DEFAULT_USAGE_SAMPLE_RETENTION_DAYS
+    credential_renewal_retention_days: int = DEFAULT_CREDENTIAL_RENEWAL_RETENTION_DAYS
+    shutdown_drain_seconds: float = DEFAULT_SHUTDOWN_DRAIN_SECONDS
+    #: The ``[workers]`` cutoffs a tick judges a lease's silence and stall with.
+    hung_after_seconds: int = DEFAULT_HUNG_AFTER_SECONDS
+    no_progress_after_seconds: int = DEFAULT_NO_PROGRESS_AFTER_SECONDS
     #: Lease-trace sweep knobs; every field at its default when ``[tracing]`` is absent.
     tracing: RunnerTracingConfig = field(default_factory=RunnerTracingConfig)
     #: The host's ``[flags]`` overrides — flag name to on or off; matched to the registry at composition.
@@ -874,11 +1062,15 @@ class RunnerConfig:
             "transcripts_root": self.transcripts_root,
             "harness.autonomy": self.autonomy.value,
             "harness.config_dir": str(self.harness_config_dir) if self.harness_config_dir else None,
+            "harness.identity_timeout_seconds": self.harness_identity_timeout_seconds,
             "worker.env_passthrough": list(self.worker_env_passthrough),
+            "worker.env": dict(self.worker_env_values),
+            "worker.env_file": self.worker_env_file,
             "worker.path_prepend": list(self.worker_path_prepend),
             "worker.shell": self.worker_shell,
             "node_defaults.retries_max": self.node_defaults.retries_max,
             "node_defaults.checks_timeout_seconds": self.node_defaults.checks_timeout_seconds,
+            "node_defaults.time_limit_seconds": self.node_defaults.time_limit_seconds,
             "queue.strict": self.queue_strict,
             "cost.chunk_cap_usd": self.chunk_cap_usd,
             "cost.runner_ceiling_usd": self.runner_ceiling_usd,
@@ -904,6 +1096,11 @@ class RunnerConfig:
             "throttle.on_usage_limit": throttle.on_usage_limit.value if throttle else HoldOrRelease.HOLD.value,
             "context.warn_tokens": self.context_warn_tokens,
             "context.sample_interval_seconds": self.context_sample_interval_seconds,
+            "judgement.verdict_stale_after_seconds": self.judgement_verdict_stale_after_seconds,
+            "judgement.check_output_chars": self.judgement_check_output_chars,
+            "overload.backoff_base_seconds": self.overload_backoff_base_seconds,
+            "overload.backoff_cap_seconds": self.overload_backoff_cap_seconds,
+            "overload.attempts": self.overload_attempts,
             **{key: value for section in self.harness_sections for key, value in section.settings_values().items()},
         }
 
@@ -916,10 +1113,19 @@ class RunnerConfig:
         # `worker_programs`, so a passed-through value would skip the receiver's lease check and redaction.
         dropped = {
             *self.dropped_otel_passthrough(tracing),
-            *(n for n in self.worker_env_passthrough if n.startswith(_WINTER_OTEL_PREFIX)),
+            *self.dropped_model_override_passthrough(),
+            *(n for n in self.worker_env_passthrough if n.startswith(WINTER_OTEL_PREFIX)),
         }
         passthrough = tuple(name for name in self.worker_env_passthrough if name not in dropped)
-        return AllowlistedEnv.of(passthrough, path_prepend=self.worker_path_prepend, shell=self.worker_shell)
+        return AllowlistedEnv.of(
+            passthrough,
+            path_prepend=self.worker_path_prepend,
+            shell=self.worker_shell,
+            values=dict(self.worker_env_values),
+            env_file=self.worker_env_file,
+            refusal=worker_env_refusal,
+            withhold_otel=tracing.enabled(),
+        )
 
     def tool_env(self, tracing: TracingSettings) -> ChildEnv:
         """The tool profile every runner-launched tool child (``git``, ``winter``, checks, probes) is built from —
@@ -932,7 +1138,12 @@ class RunnerConfig:
         credentials."""
         if not tracing.enabled():
             return ()
-        return tuple(name for name in self.worker_env_passthrough if name.startswith(("OTEL_", _WINTER_OTEL_PREFIX)))
+        return tuple(name for name in self.worker_env_passthrough if name.startswith(("OTEL_", WINTER_OTEL_PREFIX)))
+
+    def dropped_model_override_passthrough(self) -> tuple[str, ...]:
+        """The ``ANTHROPIC_MODEL``-family names in ``[worker] env_passthrough``, withheld from every child: they
+        override the model a resumed session restores. Dropped rather than refused, so an existing host file loads."""
+        return tuple(name for name in self.worker_env_passthrough if is_model_override(name))
 
     @property
     def missing_worker_path_prepend_entries(self) -> tuple[str, ...]:  # ast-grep-ignore: bzh:property-delegates

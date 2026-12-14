@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261213_1000_check_timeout",
+  "head_revision": "20261214_1000_lease_time_limit",
   "store": "runner",
   "tables": {
     "asks": {
@@ -2227,6 +2227,12 @@
           "nullable": true,
           "server_default": false,
           "type": "String"
+        },
+        "time_limit_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "work_refs": {
           "deprecated": null,

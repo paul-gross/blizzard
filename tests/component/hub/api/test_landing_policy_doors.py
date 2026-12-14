@@ -1,5 +1,6 @@
 """A repository's landing policy and a project's landing order through the hub's doors: the repository routes take and
-answer ``landing_policy`` and ``park_timeout_hours`` — an unknown policy refused, ``null`` clearing the timeout alone —
+answer ``landing_policy``, ``park_timeout_hours`` and ``no_ci_grace_seconds`` — an unknown policy refused, ``null``
+clearing the timeout or the grace alone —
 the policy route lists each policy with what it requires and the forge detail what it offers; a project's ``landing-order``
 writes rank its links, a repeated one writing no fact, and refuse a repository it does not link; and the
 configuration document carries both, an exported document applying back without a write."""
@@ -48,6 +49,7 @@ class _RepositoryBody(TypedDict, total=False):
     base_branch: str
     credential: str
     landing_policy: str
+    no_ci_grace_seconds: int
 
 
 _FORGE = "https://forge.example"
@@ -120,16 +122,31 @@ def test_an_unknown_policy_is_refused_on_create_and_on_a_patch(hub: HubHarness) 
     assert hub.default_adapter(IReadRepositoryRecordRepository).resolve("acme-park") is None
 
 
-def test_a_null_patch_clears_the_timeout_and_null_on_any_other_field_is_refused(hub: HubHarness) -> None:
+def test_a_null_patch_clears_the_timeout_or_the_grace_and_null_on_any_other_field_is_refused(hub: HubHarness) -> None:
     before = _ok(hub.client.get("/api/repositories/acme-app"))
 
     cleared = _ok(hub.client.patch("/api/repositories/acme-app", json={"park_timeout_hours": None}))
+    graced = _ok(hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": 30}))
+    ungraced = _ok(hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": None}))
     owner = hub.client.patch("/api/repositories/acme-app", json={"owner": None})
     policy = hub.client.patch("/api/repositories/acme-app", json={"landing_policy": None})
+    allow = hub.client.patch("/api/repositories/acme-app", json={"allow_no_ci": None})
 
     assert (cleared["park_timeout_hours"], cleared["revision"]) == (None, before["revision"])
+    assert (graced["no_ci_grace_seconds"], graced["revision"]) == (30, before["revision"] + 1)
+    assert (ungraced["no_ci_grace_seconds"], ungraced["revision"]) == (None, before["revision"] + 2)
     assert _refusal(owner)[0] == "owner"
     assert _refusal(policy)[0] == "landing_policy"
+    assert _refusal(allow)[0] == "allow_no_ci"
+
+
+def test_a_no_ci_grace_out_of_bounds_is_refused_on_create_and_on_a_patch(hub: HubHarness) -> None:
+    created = hub.client.post("/api/repositories", json=_repository("acme-graced", no_ci_grace_seconds=0))
+    patched = hub.client.patch("/api/repositories/acme-app", json={"no_ci_grace_seconds": 0})
+
+    assert _refusal(created)[0] == "no_ci_grace_seconds"
+    assert _refusal(patched)[0] == "no_ci_grace_seconds"
+    assert hub.default_adapter(IReadRepositoryRecordRepository).resolve("acme-graced") is None
 
 
 def test_a_timeout_on_a_repository_that_does_not_park_is_refused(hub: HubHarness) -> None:

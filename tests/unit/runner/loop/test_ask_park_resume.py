@@ -1,7 +1,7 @@
 """Ask-and-exit park/resume in the reconciliation loop (unit tier) — MVP criterion 7.
 
 Pins: an exited worker holding an unforwarded ask parks (no verdict, no retry consumed);
-a parked lease's reap clock stops; the answer resumes the dormant session under the same
+a parked lease's stall clock stops; the answer resumes the dormant session under the same
 lease; the park is not repeated once forwarded.
 """
 
@@ -19,11 +19,11 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.steps import Advance, Pull, Reap
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -133,7 +133,7 @@ def test_exited_worker_with_open_ask_parks_without_a_verdict(tmp_path: Path):
 
     Advance(ctx).run()
 
-    # Parked: the reap clock is stopped.
+    # Parked: the stall clock is stopped.
     assert store.parked_lease_ids() == {"lease_1"}
     # The question was forwarded up the outbound buffer (store-and-forward).
     buffered = [f for f in store.pending_outbound() if f.kind == QUESTION_ASKED]
@@ -227,7 +227,7 @@ def test_parked_lease_is_not_reaped_though_pid_reads_alive_and_stale(tmp_path: P
 
     # The recorded pid reads ALIVE and the heartbeat is far past the staleness threshold —
     # without the park guard REAP would reap it as stalled. The park stops the clock.
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(hours=1)
+    later = _NOW + HUNG_AFTER + timedelta(hours=1)
     probe = FakeProbe(alive={(_HANDLE_PID, _HANDLE_START)})
     ctx = _ctx(store, probe=probe, clock=FixedClock(later))
 
@@ -331,7 +331,7 @@ def test_answer_resumes_the_dormant_session_under_the_same_lease(
 
 
 def test_worker_resumed_after_a_park_past_the_threshold_survives_the_next_reap(tmp_path: Path):
-    """A worker answered past ``HEARTBEAT_STALENESS_THRESHOLD`` must
+    """A worker answered past ``HUNG_AFTER`` must
     survive the very next REAP tick after resuming."""
     store = _store(tmp_path)
     _seed_exited_lease(store)
@@ -348,7 +348,7 @@ def test_worker_resumed_after_a_park_past_the_threshold_survives_the_next_reap(t
     )
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
 
-    answered_at = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(hours=1)
+    answered_at = _NOW + HUNG_AFTER + timedelta(hours=1)
     hub = FakeHub()
     hub.questions["qn_1"] = _answered_question()
     harness = FakeHarness(handle=_HANDLE, verdict="pass")

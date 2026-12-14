@@ -18,7 +18,8 @@ export interface WorkSourceService {
 /**
  * The work-source service over the existing create and edit mutations. A save resolves only once the mutation's
  * invalidations settle (`bzh:frontend-mutation-settles-on-refresh`). A refusal is answered, never thrown: a field
- * refusal on its field, and anything else — a revision conflict included — on the form line. Nothing is retried, and
+ * refusal on its field, and anything else — a revision conflict included — on the form line. A draft that does not
+ * translate — a hold or timeout out of bounds — is answered as its field error and sends nothing. Nothing is retried, and
  * no newer cached revision is substituted for the baseline's.
  */
 export function injectWorkSourceService(): WorkSourceService {
@@ -27,20 +28,20 @@ export function injectWorkSourceService(): WorkSourceService {
   return {
     pending: computed(() => createMutation.isPending() || editMutation.isPending()),
     async create(draft) {
+      const translated = toCreateRequest(draft);
+      if (!translated.ok) return { ok: false, fields: translated.fields, form: null };
       try {
-        await createMutation.mutateAsync(toCreateRequest(draft));
+        await createMutation.mutateAsync(translated.request);
         return { ok: true };
       } catch (error) {
         return readRefusal(error, WORK_SOURCE_REFUSALS, 'Create failed.');
       }
     },
     async edit(before, after) {
+      const translated = toEditRequest(before.draft, after);
+      if (!translated.ok) return { ok: false, fields: translated.fields, form: null };
       try {
-        await editMutation.mutateAsync({
-          workSourceId: before.id,
-          revision: before.revision,
-          body: toEditRequest(before.draft, after),
-        });
+        await editMutation.mutateAsync({ workSourceId: before.id, revision: before.revision, body: translated.request });
         return { ok: true };
       } catch (error) {
         return readRefusal(error, WORK_SOURCE_REFUSALS);

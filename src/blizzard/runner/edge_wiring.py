@@ -29,6 +29,7 @@ from blizzard.runner.composition import (
     app_hub_auth_mode,
     app_hub_origin,
     app_jwks_cache,
+    app_session_length,
     app_session_secret,
     app_trusted_proxies,
     borrowed_runner_registry,
@@ -108,8 +109,8 @@ from blizzard.runner.loop_wiring import (
     runner_status_service,
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.settings.ports import IHeldSettingsRecords
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import IHeldSettingsRecords
 
 #: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
 HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"
@@ -140,13 +141,14 @@ def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered
 
 def register_app_edges(registry: Registry) -> None:
     """The app-level services every graph an app serves from derives from its config, clock, hub client and sign-in
-    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret, federation settings and
-    controlled clock."""
+    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret and length, federation settings
+    and controlled clock."""
     registry.factory(app_hub_auth_mode, lifetime=Lifetime.PROCESS)
     registry.factory(app_jwks_cache, lifetime=Lifetime.PROCESS)
     registry.factory(app_trusted_proxies, lifetime=Lifetime.PROCESS)
     registry.factory(app_hub_origin, lifetime=Lifetime.PROCESS)
     registry.factory(app_session_secret, lifetime=Lifetime.PROCESS)
+    registry.factory(app_session_length, lifetime=Lifetime.PROCESS)
     registry.factory(federation_settings, lifetime=Lifetime.PROCESS)
     registry.factory(app_controlled_clock, lifetime=Lifetime.PROCESS)
 

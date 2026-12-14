@@ -16,10 +16,10 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.roles import collaborator
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.harness.adapter import (
-    DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS,
     IHarnessSelfTestSeam,
     WorkerHandle,
     WorkerPreamble,
+    declared_identity_timeout_seconds,
 )
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationReplyReader
 from blizzard.runner.node_steps.envelope import Choice, Envelope, EnvelopeNode
@@ -133,7 +133,7 @@ class Spawn:
                 session_settings=scratch.adapter.launch_settings(),
             )
             pending.confirm_durable()  # no durable record here to threaten — disarm now
-            handle = pending.await_identity(DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS)
+            handle = pending.await_identity(declared_identity_timeout_seconds())
         except Exception as exc:  # the adapter is untrusted external-CLI surface
             return cls(SelfTestCheck(SPAWN_SESSION_ID, False, f"spawn raised: {exc}"), None)
         refusal = spawn_identity_verdict(

@@ -313,6 +313,7 @@ lease_context = Table(
     Column("node_name", String, nullable=False),
     Column("retries_max", Integer, nullable=False),
     Column("checks_timeout_seconds", Integer, nullable=True),  # NULL for leases without a frozen bound
+    Column("time_limit_seconds", Integer, nullable=True),  # NULL for leases with no wall-clock limit
     # The model/effort the session ACTUALLY ran under, never a freshly resolved
     # preference. NULL means *unknown*, never a value.
     Column("session_name", String, nullable=True),
@@ -1397,7 +1398,7 @@ host_subscriptions = Table(
     Column("slug", String, primary_key=True),  # immutable
     Column("provider", String, nullable=False),  # immutable
     Column("revision", Integer, nullable=False),  # 1 at the create or seed; +1 per committed write
-    Column("settings", Text, nullable=False),  # JSON: name, credentials_path, usage_api_base, sample_interval_seconds
+    Column("settings", Text, nullable=False),  # JSON: every [[subscription]] key but slug and provider
     Column("created_at", UtcDateTime, nullable=False),
     info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
 )

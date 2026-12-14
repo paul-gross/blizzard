@@ -82,8 +82,10 @@ already older than the new cap; raising it lengthens existing sessions only up t
 ## Node defaults
 
 The `node_defaults` keys are what a hub node falls back to where its graph authored no value of its own. A node's own
-[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval) or
-[`poll_timeout`](./graph-node-keys.md#poll_timeout) still wins. Each is read on every pass, so an edit reaches chunks on
+[`bounce_cap`](./graph-node-keys.md#bounce_cap), [`poll_interval`](./graph-node-keys.md#poll_interval),
+[`poll_timeout`](./graph-node-keys.md#poll_timeout), [`stuck_after`](./graph-node-keys.md#stuck_after),
+[`park_poll_floor_seconds`](./graph-node-keys.md#park_poll_floor_seconds) or
+[`ci_reruns`](./graph-node-keys.md#ci_reruns) still wins. Each is read on every pass, so an edit reaches chunks on
 graphs minted before it on their next turn.
 
 ## `node_defaults.bounce_cap`
@@ -104,13 +106,27 @@ longer timeout permits a longer wait for checks or a merge.
 ## `node_defaults.stuck_after`
 
 Default: 3 turns. How many turns in a row cut off at the pass deadline or build bound escalate a visit
-`hub-action-stuck` on its next. An interrupted turn neither counts nor resets the run. The escalation names the
-threshold in force.
+`hub-action-stuck` on its next. An interrupted turn neither counts nor resets the run. A node's own
+[`stuck_after`](./graph-node-keys.md#stuck_after) wins, and the escalation names the threshold in force.
 
 ## `node_defaults.park_poll_floor_seconds`
 
-Default: 120 seconds. The least interval a visit parked awaiting a merge is polled at, whatever its node's interval. A
+Default: 120 seconds. The least interval a visit parked awaiting a merge is polled at, even where its node's poll
+interval is shorter. A node's own [`park_poll_floor_seconds`](./graph-node-keys.md#park_poll_floor_seconds) wins. A
 higher floor spends less of the forge budget on parked changes; a lower one lands them sooner once merged.
+
+## `node_defaults.ci_reruns`
+
+Default: 1 rerun. How many times landing reruns a check that fails on a change's head commit and also fails on its base
+branch, before it treats that check as failed. The count is per check, per head commit. `0` turns reruns off. More
+reruns ride out a flaky base branch; fewer report a broken base sooner.
+
+## `action_pass_seconds`
+
+Default: 300 seconds. How long one turn of a hub node's action may run before its pass is cancelled; a pass still
+running a short grace later is cut off. A node's own
+[`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds) wins. A larger value lets a slow action finish;
+a smaller one cancels it sooner.
 
 ## `route_token_mode`
 
@@ -122,11 +138,6 @@ Default: `"warn"` (mode). `warn` logs a failed claim token or runner identity ch
 Default: `"warn"` (mode). `warn` logs missing explicit artifacts for a node’s `produces:` list and allows the assessment
 fallback. `enforce` rejects the completion if the submitted artifacts do not cover every required output. Any Git commit
 artifact covers a `git_commit` output, regardless of name.
-
-## `action_pass_seconds`
-
-Default: 300 seconds per hub action pass. Raise it to give slow actions more time. Lower it to cancel overrunning passes
-sooner at their next wait.
 
 ## `annotation_interval_seconds`
 
@@ -242,3 +253,12 @@ windows.
 Default: 2.0 seconds. This positive number sets the delivery driver’s idle interval. A shorter interval checks for work
 sooner at greater resource cost; a longer one reduces idle work but can delay delivery. A change applies at the next
 wait, not to a wait already underway. Wakes can shorten the wait, subject to the one-second wake floor.
+
+## `runner_usage_stale_after_seconds`
+
+Default: 900 seconds (15 minutes). How old a runner's or a host's subscription usage reading, or a lapsed-credential
+miss, may grow before the hub calls it stale. A runner without a declared subscription roster drops a stale subscription
+from its usage, and a stale lapsed-credential miss no longer marks it lapsed. The runner must read usage more often than
+the hub calls it stale: keep this above the runner's
+[`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds), or usage reads
+stale between samples. A change applies to the next request.

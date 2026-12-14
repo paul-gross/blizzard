@@ -11,10 +11,12 @@ import {
   type CheckPolicy,
   draftParks,
   KNOWN_LANDING_POLICIES,
+  NO_CI_GRACE_MESSAGE,
   type KnownLandingPolicy,
   type LandingPolicy,
   type LandingPolicyHonour,
   PARK_TIMEOUT_MESSAGE,
+  readNoCiGraceSeconds,
   readParkTimeoutHours,
   type Repository,
   type RepositoryCheck,
@@ -50,6 +52,7 @@ export function fromRepositorySummary(wire: RepositorySummary): Repository {
     landingPolicy: fromLandingPolicyName(wire.landing_policy),
     allowNoCi: wire.allow_no_ci,
     parkTimeoutHours: wire.park_timeout_hours,
+    noCiGraceSeconds: wire.no_ci_grace_seconds,
     retired: wire.retired,
     revision: wire.revision,
     createdBy: wire.created_by,
@@ -67,7 +70,7 @@ export function fromPolicyHonour(wire: hubApi.PolicyHonour): LandingPolicyHonour
   return { policy: fromLandingPolicyName(wire.policy), honoured: wire.honoured, missing: wire.missing };
 }
 
-/** A repository as the draft its edit starts from. A timeout the hub leaves unset opens as the default choice. */
+/** A repository as the draft its edit starts from. A timeout or grace the hub leaves unset opens as the default choice. */
 export function toDraft(repository: Repository): RepositoryDraft {
   return {
     slug: repository.slug,
@@ -81,6 +84,8 @@ export function toDraft(repository: Repository): RepositoryDraft {
     allowNoCi: repository.allowNoCi,
     parkTimeoutDefault: repository.parkTimeoutHours === null,
     parkTimeoutHours: repository.parkTimeoutHours === null ? '' : String(repository.parkTimeoutHours),
+    noCiGraceDefault: repository.noCiGraceSeconds === null,
+    noCiGraceSeconds: repository.noCiGraceSeconds === null ? '' : String(repository.noCiGraceSeconds),
   };
 }
 
@@ -103,6 +108,15 @@ function parkTimeout(draft: RepositoryDraft): number | null | undefined {
   return readParkTimeoutHours(draft.parkTimeoutHours) ?? undefined;
 }
 
+const GRACE_REFUSED = { ok: false, fields: { noCiGraceSeconds: NO_CI_GRACE_MESSAGE } } as const;
+
+/** The no-CI grace a draft states: `null` for the explicit default, the seconds, or `undefined` when the text is not a
+ * whole number of seconds in bounds. */
+function noCiGrace(draft: RepositoryDraft): number | null | undefined {
+  if (draft.noCiGraceDefault) return null;
+  return readNoCiGraceSeconds(draft.noCiGraceSeconds) ?? undefined;
+}
+
 /** A policy key as the wire's name; an unknown key goes as the hub sent it. */
 function policyName(key: string): hubApi.LandingPolicyName {
   return key as hubApi.LandingPolicyName;
@@ -110,10 +124,13 @@ function policyName(key: string): hubApi.LandingPolicyName {
 
 /** The create request for `draft`. A blank name and a blank landing policy are omitted; Allow no CI is always sent.
  * The park timeout goes only for `park`: `null` for the default choice, or the stated hours — text that is not whole
- * hours from 1 answers a field error and no request. */
+ * hours from 1 answers a field error and no request. The no-CI grace goes only when stated, as whole seconds in bounds;
+ * the default choice sends nothing. */
 export function toCreateRequest(draft: RepositoryDraft): RepositoryRequest<RepositoryCreateRequest> {
   const timeout = draftParks(draft) ? parkTimeout(draft) : null;
   if (timeout === undefined) return HOURS_REFUSED;
+  const grace = noCiGrace(draft);
+  if (grace === undefined) return GRACE_REFUSED;
   const name = draft.name.trim();
   const policy = draft.landingPolicy;
   return {
@@ -129,6 +146,7 @@ export function toCreateRequest(draft: RepositoryDraft): RepositoryRequest<Repos
       allow_no_ci: draft.allowNoCi,
       ...(policy === '' ? {} : { landing_policy: policyName(policy) }),
       ...(draftParks(draft) ? { park_timeout_hours: timeout } : {}),
+      ...(grace === null ? {} : { no_ci_grace_seconds: grace }),
     },
   };
 }
@@ -143,7 +161,8 @@ const TEXT_FIELDS = [
 
 /** The edit body for `after` against the draft it started from: only the fields that changed, text trimmed. The park
  * timeout is judged and sent only while `after` parks — `null` for a newly chosen default, the hours when they
- * changed by value — and stated hours that are not whole hours from 1 answer a field error and no request. */
+ * changed by value — and stated hours that are not whole hours from 1 answer a field error and no request. The no-CI
+ * grace is sent the same way under every policy, as `null` or whole seconds in bounds. */
 export function toEditRequest(before: RepositoryDraft, after: RepositoryDraft): RepositoryRequest<RepositoryPatchRequest> {
   const body: RepositoryPatchRequest = {};
   for (const [key, wire] of TEXT_FIELDS) {
@@ -162,6 +181,10 @@ export function toEditRequest(before: RepositoryDraft, after: RepositoryDraft): 
     const previous = before.parkTimeoutDefault ? null : readParkTimeoutHours(before.parkTimeoutHours);
     if (timeout !== previous) body.park_timeout_hours = timeout;
   }
+  const grace = noCiGrace(after);
+  if (grace === undefined) return GRACE_REFUSED;
+  const previousGrace = before.noCiGraceDefault ? null : readNoCiGraceSeconds(before.noCiGraceSeconds);
+  if (grace !== previousGrace) body.no_ci_grace_seconds = grace;
   return { ok: true, request: body };
 }
 
@@ -176,6 +199,7 @@ const REFUSAL_FIELDS: Readonly<Record<string, keyof RepositoryDraft>> = {
   landing_policy: 'landingPolicy',
   allow_no_ci: 'allowNoCi',
   park_timeout_hours: 'parkTimeoutHours',
+  no_ci_grace_seconds: 'noCiGraceSeconds',
 };
 
 /** How the hub's repository refusals reach the draft: a field path to its field, a taken slug to the slug and a taken

@@ -14,6 +14,9 @@ invalid:
   - |
     def retire(self, chunk_id):
         self._broker.publish_chunk_changed(chunk_id)
+  # A runner store adapter importing the runner's event broker.
+  - |
+    from blizzard.runner.events.broker import RunnerEventBroker
   # A broker import.
   - |
     from blizzard.hub.events.broker import EventBroker
@@ -23,6 +26,9 @@ invalid:
   # A publisher-port import.
   - |
     from blizzard.hub.domain.chunk.event_log import IChunkChangePublisher
+  # A plain module import of the runner's events package.
+  - |
+    import blizzard.runner.events
   # An aliased module import.
   - |
     import blizzard.hub.events.broker as b

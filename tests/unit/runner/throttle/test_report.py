@@ -43,7 +43,16 @@ def _ctx(*, subscription: str | None = _SLUG) -> tuple[Any, FakeHub, LoopContext
     store = make_store("sqlite://")
     hub = FakeHub()
     subscriptions = (
-        (ResolvedSubscription(slug=_SLUG, name="Team", provider=PROVIDER_ANTHROPIC, sample_interval_seconds=300),)
+        (
+            ResolvedSubscription(
+                slug=_SLUG,
+                name="Team",
+                provider=PROVIDER_ANTHROPIC,
+                sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
+        )
         if subscription is not None
         else ()
     )

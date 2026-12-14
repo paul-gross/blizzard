@@ -11,7 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.toml_emit import toml_document
 from blizzard.runner.api.settings import SettingsProblem
@@ -21,13 +20,10 @@ from blizzard.runner.config_table import decode_host_text
 from blizzard.runner.host_config import RunnerEntry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import HostStores, RunnerStores
+from blizzard.runner.transactions import IHostTransactions
 from tests.support.composed_host import config_of, host_get, host_runners, open_host, runner_get, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
@@ -87,37 +83,23 @@ def _workspace(tmp_path: Path, workspace_id: str) -> dict[str, object]:
     return {"id": workspace_id, "root": str(root)}
 
 
-def test_apply_uses_the_live_host_store_instances(
-    hosted: tuple[HostProcess, HostedApp, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_apply_uses_the_live_host_store_instances(hosted: tuple[HostProcess, HostedApp, Path]) -> None:
     host, app, _ = hosted
     application = settings_application(host)
     assert application is not None
-    unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._store is host.infrastructure.resolver.get(RunnerStoreConnections)  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._settings is host_get(host, HostStores).settings  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._records[RecordKind.WORKSPACE] is host_get(host, HostStores).workspaces  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._records[RecordKind.SUBSCRIPTION] is host_get(host, HostStores).subscriptions  # pyright: ignore[reportPrivateUsage]  # composition identity
-
-    locked: list[str] = []
-    for name, store in (
-        ("settings", cast(HostSettingsStore, host_get(host, HostStores).settings)),
-        ("workspaces", cast(HostWorkspaceStore, host_get(host, HostStores).workspaces)),
-        ("subscriptions", cast(HostSubscriptionStore, host_get(host, HostStores).subscriptions)),
-    ):
-        original = store.lock_locked
-
-        def lock(handle: Any, *, name: str = name, original: Any = original) -> None:
-            locked.append(name)
-            original(handle)
-
-        monkeypatch.setattr(store, "lock_locked", lock)
+    records = application._records  # pyright: ignore[reportPrivateUsage]  # composition identity
+    stores = host_get(host, HostStores)
+    assert records.host is stores.settings
+    assert records.workspaces is stores.workspaces
+    assert records.subscriptions is stores.subscriptions
+    transactions = host.infrastructure.resolver.get(IHostTransactions)
+    assert application._transactions is transactions  # pyright: ignore[reportPrivateUsage]  # composition identity
+    assert application._reads is transactions  # pyright: ignore[reportPrivateUsage]  # composition identity
 
     with TestClient(app.app) as client:
         response = client.post(_APPLY, json={"tracing": {"batch_limit": 40}})
         assert response.status_code == 200, response.text
         assert client.get(_EXPORT).json()["tracing"]["batch_limit"] == 40
-    assert locked == ["settings", "workspaces", "subscriptions"]
 
 
 def test_apply_uses_the_held_runner_settings_store(
@@ -126,19 +108,19 @@ def test_apply_uses_the_held_runner_settings_store(
     host, app, _ = hosted
     application = settings_application(host)
     assert application is not None
-    unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
+    runners = application._records.runners  # pyright: ignore[reportPrivateUsage]  # composition identity
     store = cast(RunnerSettingsStore, runner_get(host_runners(host)[0], RunnerStores).settings)
-    assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # identity on repeated reads
+    assert runners.records()[TEST_RUNNER_ID] is store
+    assert runners.records()[TEST_RUNNER_ID] is store  # identity on repeated reads
 
     writes: list[bool] = []
-    original = store.write_locked
+    original = store.write
 
     def write(*args: Any, **kwargs: Any) -> Any:
         writes.append(True)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(store, "write_locked", write)
+    monkeypatch.setattr(store, "write", write)
     with TestClient(app.app) as client:
         response = client.post(_APPLY, json={"runner": [{"id": TEST_RUNNER_ID, "agents": 3}]})
         assert response.status_code == 200, response.text

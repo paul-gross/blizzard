@@ -22,6 +22,7 @@ from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
 from tests.support.host_seed import seed_host
 from tests.support.runner_fakes import make_host_stores, make_store
+from tests.support.runner_units import transactions_over
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 _CLOCK = FixedClock(_AT)
@@ -95,7 +96,10 @@ def test_the_reader_resolves_workspaces_from_records_and_its_version_moves_with_
     seed_host(config, {}, clock=_CLOCK)
     reader = HostSettingsReader(config, stores.settings, stores.pass_snapshot)
     service = workspace_record_service(
-        HostSettingsReader(config, stores.settings, stores.pass_snapshot), stores.workspaces, _CLOCK
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
+        stores.workspaces,
+        _CLOCK,
+        transactions_over(stores.workspaces),
     ).service
     before = reader.snapshot_record()
 
@@ -113,7 +117,10 @@ def test_a_record_write_is_judged_by_the_host_files_parse(tmp_path: Path) -> Non
     config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"')
     seed_host(config, {}, clock=_CLOCK)
     service = workspace_record_service(
-        HostSettingsReader(config, stores.settings, stores.pass_snapshot), stores.workspaces, _CLOCK
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
+        stores.workspaces,
+        _CLOCK,
+        transactions_over(stores.workspaces),
     ).service
 
     with pytest.raises(SettingsInvalid) as provider:

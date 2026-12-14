@@ -9,10 +9,12 @@ import os
 from pathlib import Path
 
 from blizzard.foundation.clock import SystemMonotonicClock
+from blizzard.runner.config import DEFAULT_WINTER_TIMEOUT_SECONDS
 from blizzard.runner.environments.checks import ICheckInspection
 from blizzard.runner.environments.factory import WorkspaceLaunch, check_inspection
 from blizzard.runner.environments.internal.basic_provider import CLONE_TIMEOUT
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
+from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.process.check_supervisor import CheckSupervisor
 from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
@@ -41,6 +43,11 @@ def version_probe() -> VersionProbe:
 def env_git(timeout: float = CLONE_TIMEOUT) -> SubprocessEnvGit:
     """The workspace bindings' git over the real driver and :func:`tool_env`, at the basic binding's bound."""
     return SubprocessEnvGit(children=CHILDREN, env=tool_env(), timeout=timeout)
+
+
+def winter_cli() -> SubprocessWinterCli:
+    """The winter binding's CLI over the real driver and :func:`tool_env`, at an unset key's bound."""
+    return SubprocessWinterCli(children=CHILDREN, env=tool_env(), timeout=DEFAULT_WINTER_TIMEOUT_SECONDS)
 
 
 def wait_for_exit(pid: int) -> None:

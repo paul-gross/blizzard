@@ -27,6 +27,7 @@ from blizzard.hub.domain.config.credential_bindings import (
     GitHubAppInstallationBinding,
 )
 from blizzard.hub.domain.config.credentials import CredentialDraft
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
 from blizzard.hub.domain.config.repositories import RepositoryDraft, RepositoryId
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import WorkSourceFields, WorkSourceId
@@ -119,7 +120,7 @@ class _World:
             tokens=InstallationTokens(clock=self.clock, transport=self.github.transport),
         )
         self.bindings: dict[str, ForgeBinding] = {}
-        self.budgets = ForgeBudgets(clock=self.clock, dialects=rate_dialect)
+        self.budgets = ForgeBudgets(clock=self.clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
         self.write_locks = WriteLocks()
         self.registry = ForgeRegistry(
             records=self.tenant_scope.get(RepositoryRecordStore),

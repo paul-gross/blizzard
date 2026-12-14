@@ -11,6 +11,7 @@ import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.delivery.actions.landing.rewrite import Commit, TreeEntry, prepare, proves
+from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import ForgeRejected, MergeMethod, UpdateMethod, UpdateOutcome
 from blizzard.hub.forge.rates import rate_dialect
@@ -61,6 +62,8 @@ def test_adapter_settings_and_rebase_evidence(tmp_path: Path) -> None:
             write_lock=asyncio.Lock,
             dialect=rate_dialect("github"),
             learn=lambda _reading: None,
+            attempt_timeout_seconds=DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+            retry_delays_seconds=DEFAULT_RETRY_DELAYS_SECONDS,
         )
         forge = GitHubLanding(binding, clock=FixedClock(datetime(2026, 10, 4, tzinfo=UTC)))
 

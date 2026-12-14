@@ -86,6 +86,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.runner_settings_store import runner_settings_store
+from tests.support.runner_units import host_settings_unit, runner_settings_unit
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -147,13 +148,15 @@ def test_standalone_tick_uses_the_stored_runner_settings_revision(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"agents": 2}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 2}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         revision = settings.snapshot().revision
     finally:
         graph.close()
@@ -247,13 +250,15 @@ def test_standalone_tick_spawn_records_stored_settings_revision(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         revision = settings.snapshot().revision
         runner_id = runner.runner_id
     finally:
@@ -301,33 +306,39 @@ def test_spawn_after_failed_settings_rebuild_records_last_applied_revision(
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
         settings = runner_get(runner, RunnerStores).settings
-        settings.write(
-            Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         applied = settings.snapshot().revision
         host_settings = host_get(graph, HostStores).settings
-        host_settings.write(
-            Change("edit", sets={"worker_stdout.retention_days": 9}),
-            if_match=host_settings.revision(),
-            validate=graph.infrastructure.resolver.get(HostSettingsReader).validate,
-            door="api",
-            actor="test",
-        )
+        with host_settings_unit(host_settings) as tx:
+            host_settings.write(
+                Change("edit", sets={"worker_stdout.retention_days": 9}),
+                if_match=host_settings.revision(),
+                validate=graph.infrastructure.resolver.get(HostSettingsReader).validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         host_revision = host_settings.revision()
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert first.config.runner_settings_revision == applied
         assert first.config.host_settings_revision == host_revision
-        settings.write(
-            Change("edit", sets={"agents": 2}),
-            if_match=applied,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"agents": 2}),
+                if_match=applied,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         failed = settings.snapshot().revision
         assert failed > applied
         UnresolvableSettings(monkeypatch).hold()

@@ -334,12 +334,13 @@ from blizzard.runner.usage.repository import (
     IReadUsageRepository,
 )
 from tests.support.chunk_stores import ChunkStores, resolved_chunk_stores
+from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.finding_units import seed_fact
 from tests.support.hub_node_artifacts import record_landing
-from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.runner_fakes import record_usage
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import host_settings_unit, runner_settings_unit
 from tests.support.scaffolding import (
     HubHarness,
     added_runner,
@@ -357,6 +358,7 @@ from tests.support.scaffolding import (
     seed_work_item,
     stamp,
 )
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 from tests.support.trace_hub import FnWorkRefLabels
 
@@ -456,7 +458,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_1,
         pid=100,
         process_start_time="st-100",
@@ -500,8 +503,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         warned_anchor_at=_t(3),
     )
     stores.session.record_session_end(lease_id=lease_1, ended_at=_t(4))
-    stores.lease_record.record_closure(
-        lease_id=lease_1, chunk_id=chunk_1, node_id=node_a, reason="transitioned", closed_at=_t(5)
+    record_closure_in_unit(
+        stores, lease_id=lease_1, chunk_id=chunk_1, node_id=node_a, reason="transitioned", closed_at=_t(5)
     )
 
     stores.environments.record_binding(
@@ -531,8 +534,9 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         )
     )
     # Same session id as lease_1: a resume, which finalizes lease_1's still-open segment
-    # and opens a fresh one for lease_2 (``LeaseLivenessStore.record_spawn``).
-    stores.liveness.record_spawn(
+    # and opens a fresh one for lease_2 (the spawn's segment opening).
+    record_spawn_in_unit(
+        stores,
         lease_2,
         pid=200,
         process_start_time="st-200",
@@ -584,7 +588,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_attachment(
         stores.attachments,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -595,7 +599,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_attachment(
         stores.attachments,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -606,7 +610,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_git_commit_declaration(
         stores.git_commit_declarations,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -619,7 +623,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     )
     seed_git_commit_declaration(
         stores.git_commit_declarations,
-        lock=stores.lease_lock,
+        transactions=stores.transactions,
         lease_id=lease_2,
         chunk_id=chunk_1,
         node_id=node_a,
@@ -686,7 +690,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_3,
         pid=300,
         process_start_time="st-300",
@@ -723,8 +728,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.lease_record.record_closure(
-        lease_id=lease_4, chunk_id=chunk_3, node_id=node_c, reason="escalated", closed_at=_t(31)
+    record_closure_in_unit(
+        stores, lease_id=lease_4, chunk_id=chunk_3, node_id=node_c, reason="escalated", closed_at=_t(31)
     )
 
     # --- chunk 4: an open takeover ------------------------------------------------------
@@ -744,7 +749,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_5,
         pid=400,
         process_start_time="st-400",
@@ -778,8 +784,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.lease_record.record_closure(
-        lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
+    record_closure_in_unit(
+        stores, lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
     )
     record_requeue_in_unit(stores.requeue, holds=stores.takeover, chunk_id=chunk_5, at=_t(52))
 
@@ -827,11 +833,18 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         paused=False, at=_t(82), by="operator", report_kind="runner.locally_resumed", report_payload="{}"
     )
     stores.identity.record_runner_identity(RunnerIdentity(runner_id, "runner-local", _t(82)))
-    stores.settings.write(
-        Change("edit", sets={"agents": 2}), if_match=0, validate=lambda _: {}, door="cli", actor="test"
-    )
+    with runner_settings_unit(stores.settings) as transaction:
+        stores.settings.write(
+            Change("edit", sets={"agents": 2}),
+            if_match=0,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
 
     stores.served_projects.record_served_projects((ServedProject("default", "prj_1", "default", "Default"),), at=_t(82))
+    stores.identity.record_projects_answered(_t(82))
     stores.resume_intent.record_resume_intent(lease_id=lease_8, marked_at=_t(83))
     workspace_id = "ws_1"
     host.workspace_prompt.set_workspace_prompt(workspace_id, prompt="hello", at=_t(84))
@@ -881,12 +894,17 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     host.host_identity.record_host_identity(
         HostIdentity(host_id="hs_census", tenant_id="tn_census", registered_at=_t(95))
     )
-    host.settings.write(
-        Change("edit", sets={"tick_seconds": 5}), if_match=0, validate=lambda _: {}, door="cli", actor="test"
-    )
-    host.host_lane.record_host_external_usage_attempt(
-        slug="census-host", sampled_at=_t(96), payload=None, report_kind="census.kind", report_payload="{}"
-    )
+    with host_settings_unit(host.settings) as transaction:
+        host.settings.write(
+            Change("edit", sets={"tick_seconds": 5}),
+            if_match=0,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=transaction,
+        )
+    host.external_usage.record_attempt_sample(slug="census-host", sampled_at=_t(96), payload=None)
+    host.host_lane.enqueue_host_report(kind="census.kind", payload="{}", created_at=_t(96))
     host.host_lane.record_host_high_water(seq=0, at=_t(97))
     for generation, at in ((1, _t(98)), (2, _t(99))):
         mark = _usage_limit_mark(lease_2, generation, at)

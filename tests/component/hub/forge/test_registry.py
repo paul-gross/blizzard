@@ -24,7 +24,15 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credentials import CredentialUnavailable, IReadCredentialRepository
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, ConfiguredForge, ForgeEdit, IReadForgeRepository
+from blizzard.hub.domain.config.forges import (
+    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+    DEFAULT_RATE_RESERVE,
+    DEFAULT_RETRY_DELAYS_SECONDS,
+    FORGE_KIND_CAPABILITIES,
+    ConfiguredForge,
+    ForgeEdit,
+    IReadForgeRepository,
+)
 from blizzard.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
@@ -33,8 +41,15 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryId,
 )
 from blizzard.hub.domain.config.secrets import SecretName
+from blizzard.hub.domain.kernel.unset import UNSET
 from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority, IForgeRateDialect
+from blizzard.hub.forge.budget import (
+    BudgetKey,
+    ForgeBudgetLow,
+    ForgeBudgets,
+    ForgePriority,
+    IForgeRateDialect,
+)
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.landing import ForgeCapabilityMissing, ForgeRateLimited, MergeMethod
 from blizzard.hub.forge.rates import rate_dialect
@@ -114,6 +129,7 @@ class _World:
         db_url = f"sqlite:///{tmp_path / 'hub.db'}"
         migrated_hub_at(db_url)
         engine = create_engine_from_url(db_url)
+        self.engine = engine
         keys = hub_key_provider({}, data_dir=tmp_path / "data")
         clock = FixedClock(_NOW)
         self.tenant_scope = (
@@ -130,7 +146,7 @@ class _World:
         self.bindings: list[ForgeBinding] = []
         self.hold_next = False
         self.next_headers: dict[str, str] = {}
-        self.budgets = ForgeBudgets(clock=clock, dialects=rate_dialect)
+        self.budgets = ForgeBudgets(clock=clock, dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE)
         self.key = BudgetKey(self.forge_id, "secret/gh")
         self.registry = ForgeRegistry(
             records=self.tenant_scope.get(RepositoryRecordStore),
@@ -222,6 +238,57 @@ def test_a_forge_edit_rebuilds_the_adapter_on_its_new_address(world: _World, loo
 
     assert len(world.transports) == 2
     assert str(world.transports[1].requests[0].url).startswith("http://forge2.fixture/")
+
+
+def test_a_repository_gets_its_forges_call_timing_and_one_on_another_forge_keeps_the_defaults(
+    tmp_path: Path,
+) -> None:
+    world = _World(tmp_path, FORGE_KIND_CAPABILITIES)
+    world.authoring.edit_forge(
+        world.forge(), ForgeEdit(attempt_timeout_seconds=12.0, retry_delays_seconds=(2.0, 5.0)), OP
+    )
+    world.authoring.create_secret(SecretName.parse("gh2"), "tok2", OP)
+    other_forge = seed_forge(world.engine, "http://forge2.fixture")
+    credential = seed_token_credential(world.engine, world.authoring, other_forge, "gh2")
+    other = world.authoring.create_repository(
+        "gadget", None, _DRAFT.on(other_forge, credential_id=credential.credential_id), OP
+    ).repository_id
+
+    world.registry.changes(world.repository, priority=ForgePriority.LANDING)
+    world.registry.changes(other, priority=ForgePriority.LANDING)
+
+    configured, defaulted = world.bindings
+    assert (configured.attempt_timeout_seconds, configured.retry_delays_seconds) == (12.0, (2.0, 5.0))
+    assert (defaulted.attempt_timeout_seconds, defaulted.retry_delays_seconds) == (
+        DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        DEFAULT_RETRY_DELAYS_SECONDS,
+    )
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [ForgeEdit(attempt_timeout_seconds=12.0), ForgeEdit(retry_delays_seconds=())],
+    ids=["attempt-timeout", "retry-delays"],
+)
+def test_a_forge_call_timing_edit_rebuilds_the_adapter_on_its_next_use(
+    world: _World, loop: ActionLoop, edit: ForgeEdit
+) -> None:
+    loop.submit(world.registry.changes(world.repository, priority=ForgePriority.LANDING).change(7)).result(5)
+    world.authoring.edit_forge(world.forge(), edit, OP)
+    loop.submit(world.registry.changes(world.repository, priority=ForgePriority.LANDING).change(7)).result(5)
+
+    first, rebuilt = world.bindings
+    assert len(world.transports) == 2
+    assert (first.attempt_timeout_seconds, first.retry_delays_seconds) == (
+        DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        DEFAULT_RETRY_DELAYS_SECONDS,
+    )
+    assert rebuilt.attempt_timeout_seconds == (
+        DEFAULT_ATTEMPT_TIMEOUT_SECONDS if edit.attempt_timeout_seconds is UNSET else edit.attempt_timeout_seconds
+    )
+    assert rebuilt.retry_delays_seconds == (
+        DEFAULT_RETRY_DELAYS_SECONDS if edit.retry_delays_seconds is UNSET else edit.retry_delays_seconds
+    )
 
 
 def test_an_unchanged_record_hands_out_the_same_adapter(world: _World, loop: ActionLoop) -> None:

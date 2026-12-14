@@ -12,13 +12,15 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
-from blizzard.runner.settings.apply import HostSettingsPlan
-from blizzard.runner.settings.ports import ApplyBy, PreparedApply, SettingsSnapshot
+from blizzard.runner.settings.ports import SettingsSnapshot
+from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
+from blizzard.runner.store.internal.transactions import RunnerTransactions
+from blizzard.runner.transactions import host_records_lock, host_settings_lock
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import host_records_unit
 from tests.support.scaffolding import count_queries
 from tests.support.straddle import read_straddling
 
@@ -35,34 +37,37 @@ class _Host:
         self.workspaces = HostWorkspaceStore(store.connections, clock)
         self.subscriptions = HostSubscriptionStore(store.connections, clock)
         self.snapshot = HostPassSnapshotStore(store.connections, clock)
-        self._apply = HostSettingsApplyStore(
-            store.connections,
-            settings=self.settings,
-            workspaces=self.workspaces,
-            subscriptions=self.subscriptions,
-            runners=lambda: {},
-        )
+        self._transactions = RunnerTransactions(store.connections, HostLockStore())
 
     def create(self, kind: RecordKind, key: str, **settings: object) -> RecordWrite:
         write = HostRecord.created(kind, key, settings)
-        (self.workspaces if kind is RecordKind.WORKSPACE else self.subscriptions).apply(write, _BY)
+        records = self.workspaces if kind is RecordKind.WORKSPACE else self.subscriptions
+        with host_records_unit(records) as transaction:
+            records.apply(write, _BY, transaction=transaction)
         return write
 
     def apply(self, entries: dict[str, object], *records: RecordWrite) -> None:
-        """One document apply's transaction: ``entries`` and ``records`` committed together."""
-        plan = HostSettingsPlan(
-            host=Change("edit", sets=entries),
-            host_if_match=self.settings.revision(),
-            records=records,
-            runners=(),
-            outcomes=(),
-        )
-        self._apply.apply(
-            (),
-            lambda _state: PreparedApply(plan, validate_host=lambda _entries: {}, validate_runner={}),
-            by=ApplyBy(actor="ada", apply_id="apply_1", at=_AT),
-            dry_run=False,
-        )
+        """One document apply's unit: ``entries`` and ``records`` committed together."""
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(
+                keys=[
+                    host_settings_lock(),
+                    host_records_lock(RecordKind.WORKSPACE),
+                    host_records_lock(RecordKind.SUBSCRIPTION),
+                ]
+            )
+            self.settings.write(
+                Change("edit", sets=entries),
+                if_match=self.settings.revision(),
+                validate=lambda _entries: {},
+                door="apply",
+                actor="ada",
+                apply_id="apply_1",
+                transaction=locked,
+            )
+            for write in records:
+                store = self.workspaces if write.record.kind is RecordKind.WORKSPACE else self.subscriptions
+                store.apply(write, _BY, transaction=locked)
 
     def read_apart(self) -> tuple[SettingsSnapshot, HostRecordsSnapshot]:
         """The same state as the record adapters read it."""
@@ -128,7 +133,8 @@ def test_it_reads_each_record_as_the_record_adapters_do(tmp_path: Path) -> None:
     for store, write in ((host.workspaces, gone), (host.subscriptions, dropped)):
         retire = write.record.retire()
         assert retire is not None
-        store.apply(retire, _BY)
+        with host_records_unit(store) as transaction:
+            store.apply(retire, _BY, transaction=transaction)
     host.apply({"tick_seconds": 5})
 
     settings, records = host.snapshot.snapshot()

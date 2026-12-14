@@ -240,7 +240,7 @@ def test_poll_interval_and_timeout_are_valid_when_well_formed() -> None:
 
 def test_poll_policy_takes_the_hub_defaults_when_unauthored() -> None:
     _, merge_node = _reified_merge_node()
-    defaults = NodeDefaultsConfig().node_defaults()
+    defaults = NodeDefaultsConfig().node_defaults(action_pass_seconds=300)
     assert PollPolicy.of(merge_node, defaults).interval == defaults.poll_interval
     assert PollPolicy.of(merge_node, defaults).timeout == defaults.poll_timeout
 
@@ -256,8 +256,12 @@ def test_poll_policy_honors_the_authored_override() -> None:
     graph = Reification.of(doc, FixedClock(datetime(2026, 7, 17, tzinfo=UTC))).graph
     merge_node = graph.node_by_name("merge")
     assert merge_node is not None
-    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults()).interval == timedelta(seconds=15)
-    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults()).timeout == timedelta(seconds=90)
+    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).interval == timedelta(
+        seconds=15
+    )
+    assert PollPolicy.of(merge_node, NodeDefaultsConfig().node_defaults(action_pass_seconds=300)).timeout == timedelta(
+        seconds=90
+    )
 
 
 def _facts_at_hub_node(

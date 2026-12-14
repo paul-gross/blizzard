@@ -13,6 +13,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
 from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ForgeDiagnostic
 from blizzard.hub.forge.budget import ForgeBudgets
 from blizzard.hub.forge.rates import rate_dialect
@@ -50,7 +51,9 @@ def _refusing(status: int, refused: Callable[[httpx2.Request], bool]) -> Callabl
 
 
 def _source(answer: Callable[[httpx2.Request], httpx2.Response]) -> GitHubWorkSource:
-    gate = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect).sweeping(_FORGE, "gh", "github")
+    gate = ForgeBudgets(
+        clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE
+    ).sweeping(_FORGE, "gh", "github")
     client = httpx2.Client(transport=httpx2.MockTransport(answer))
     return GitHubWorkSource(
         client,

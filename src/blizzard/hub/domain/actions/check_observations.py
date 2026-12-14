@@ -16,7 +16,8 @@ from blizzard.hub.domain.artifact.model import StoredArtifact
 PREFIX = "empty-checks/"
 #: Names an empty observation a later read of its repository's checks has overtaken.
 SUPERSEDED_PREFIX = "empty-checks-superseded/"
-GRACE = timedelta(minutes=10)
+#: The no-CI grace a repository that sets none waits.
+DEFAULT_NO_CI_GRACE_SECONDS = 600
 
 
 class Eligibility(Enum):
@@ -44,6 +45,7 @@ def eligibility(
     repository: str,
     sha: str,
     now: datetime,
+    grace: timedelta,
 ) -> EligibilityDecision:
     """Decide eligibility and the empty-check grace from the current read and captured terms."""
     if green:
@@ -55,7 +57,7 @@ def eligibility(
     first = observation(markers, epoch, repository, sha)
     if first is None:
         return EligibilityDecision(Eligibility.RECORD)
-    if as_utc(now) - as_utc(first) >= GRACE:
+    if as_utc(now) - as_utc(first) >= grace:
         return EligibilityDecision(Eligibility.ESCALATE, first)
     return EligibilityDecision(Eligibility.WAIT)
 
@@ -98,11 +100,15 @@ def observation(markers: tuple[StoredArtifact, ...], epoch: int, repository: str
     )
 
 
-def missing_checks(repo: str, policy: str, sha: str, at: datetime, *, timed_out: bool = False) -> ActionEscalation:
+def missing_checks(
+    repo: str, policy: str, sha: str, at: datetime, *, grace: timedelta | None = None
+) -> ActionEscalation:
+    """The missing-checks escalation: after ``grace`` ran out, or, with no ``grace``, after the visit's deadline
+    expired."""
     evidence = f"No checks were observed at {iso_utc(at)} on SHA {sha}; " + (
         "the overall deadline expired before any check appeared"
-        if timed_out
-        else "checks are still absent after the ten-minute grace period"
+        if grace is None
+        else f"checks are still absent after the {int(grace.total_seconds())}-second grace period (no_ci_grace_seconds)"
     )
     return ActionEscalation(
         EscalationCause.MISSING_CHECKS,
@@ -120,7 +126,5 @@ def timeout_observation(markers: tuple[StoredArtifact, ...], node_id: str, epoch
     for row in reversed(visit):
         if row.name.startswith(PREFIX) and f"{SUPERSEDED_PREFIX}{row.name.removeprefix(PREFIX)}" not in names:
             data = json.loads(row.data)
-            return missing_checks(
-                data["repo"], data["policy"], data["sha"], datetime.fromisoformat(data["at"]), timed_out=True
-            )
+            return missing_checks(data["repo"], data["policy"], data["sha"], datetime.fromisoformat(data["at"]))
     return None

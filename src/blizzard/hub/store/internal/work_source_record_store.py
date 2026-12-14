@@ -78,6 +78,8 @@ def _columns(record: ConfiguredWorkSource) -> dict[str, object]:
         "forge_id": f.forge_id,
         "annotate": f.annotate,
         "credential_id": f.credential_id,
+        "held_for_seconds": f.held_for_seconds,
+        "timeout_seconds": f.timeout_seconds,
     }
 
 
@@ -303,6 +305,8 @@ def _of(row: Row[Any], *, retired: bool) -> ConfiguredWorkSource:
             forge_id=ForgeId(row.forge_id),
             annotate=row.annotate,
             credential_id=CredentialId(row.credential_id),
+            held_for_seconds=row.held_for_seconds,
+            timeout_seconds=row.timeout_seconds,
         ),
         revision=row.revision,
         created_at=row.created_at,

@@ -16,11 +16,11 @@ from blizzard.foundation.logging import get_logger
 from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordFactOp, RecordWrite
 from blizzard.runner.host_records.ports import IWriteHostRecordRepository
-from blizzard.runner.settings.ports import IApplyHandle, IApplyHostRecords
-from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.host_record_rows import SUBSCRIPTION_ROWS, WORKSPACE_ROWS, HostRecordRows
 from blizzard.runner.store.internal.host_settings_record import HostSettingsRecord
+from blizzard.runner.store.internal.transactions import connection_for, read_in
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
 
 _log = get_logger("blizzard.runner.store")
 
@@ -39,24 +39,16 @@ class _HostRecordStore:
             row = conn.execute(self._of.select().where(self._of.key_column(self._of.rows) == key)).first()
         return self._of.record(row) if row is not None else None
 
-    def records(self, *, retired: bool = False) -> tuple[HostRecord, ...]:
-        with self._store.read_transaction() as conn:
+    def records(
+        self, *, retired: bool = False, transaction: RunnerReadTransaction | None = None
+    ) -> tuple[HostRecord, ...]:
+        with read_in(self._store, transaction, "records") as conn:
             every = self._of.every(conn)
         return tuple(record for record in every if retired or not record.retired)
 
-    def apply(self, write: RecordWrite, by: RecordActor) -> None:
-        with self._store.begin() as conn:
-            self._apply(conn, write, by)
-
-    def lock_locked(self, handle: IApplyHandle) -> None:
-        """Lock every record of the kind on the apply's transaction."""
-        apply_of(handle).conn.execute(self._of.rows.update().values(revision=self._of.rows.c.revision))
-
-    def records_locked(self, handle: IApplyHandle) -> tuple[HostRecord, ...]:
-        return self._of.every(apply_of(handle).conn)
-
-    def apply_locked(self, handle: IApplyHandle, write: RecordWrite, by: RecordActor) -> None:
-        self._apply(apply_of(handle).conn, write, by)
+    def apply(self, write: RecordWrite, by: RecordActor, *, transaction: LockedRunnerTransaction) -> None:
+        conn = connection_for(self._store, transaction, key=host_records_lock(self._of.kind))
+        self._apply(conn, write, by)
 
     def _apply(self, conn: Connection, write: RecordWrite, by: RecordActor) -> None:
         """Write ``write`` on ``conn``: the row, its fact and its change row."""
@@ -121,5 +113,3 @@ class HostSubscriptionStore(_HostRecordStore):
 
 _workspace_store_conforms: type[IWriteHostRecordRepository] = HostWorkspaceStore
 _subscription_store_conforms: type[IWriteHostRecordRepository] = HostSubscriptionStore
-_workspace_apply_member_conforms: type[IApplyHostRecords] = HostWorkspaceStore
-_subscription_apply_member_conforms: type[IApplyHostRecords] = HostSubscriptionStore

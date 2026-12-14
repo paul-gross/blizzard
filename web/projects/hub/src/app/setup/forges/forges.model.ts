@@ -5,7 +5,10 @@ import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model'
 import { factText, recordLink } from '../config-links.model';
 import type { ConfigBadgeVm, ConfigRowVm } from '../config-record-list';
 import type { ConfigRecordVm } from '../config-record-panel';
-import { type Forge, type ForgeBudget, type ForgeChoice, type ForgeDraft, type ForgeRecord, liveForges } from './forge.domain';
+import {
+  DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS, type Forge, type ForgeBudget, type ForgeChoice, type ForgeDraft, type ForgeRecord, liveForges,
+  retryDelaysText,
+} from './forge.domain';
 
 /** How the forge form draws its fields — presentation only; the rules and the translator own the rest. */
 export const FORGE_FIELD_VIEWS: readonly ConfigFieldView<ForgeDraft>[] = [
@@ -14,7 +17,32 @@ export const FORGE_FIELD_VIEWS: readonly ConfigFieldView<ForgeDraft>[] = [
   { key: 'kind', label: 'Kind', kind: 'text', createOnly: true },
   { key: 'apiBase', label: 'API base', kind: 'text' },
   { key: 'webBase', label: 'Web base', kind: 'text' },
+  {
+    key: 'watchingReservePct',
+    label: 'Watching reserve (%)',
+    kind: 'number',
+    orDefault: { key: 'watchingReserveDefault', label: 'Default' },
+  },
+  {
+    key: 'sweepingReservePct',
+    label: 'Sweeping reserve (%)',
+    kind: 'number',
+    orDefault: { key: 'sweepingReserveDefault', label: 'Default' },
+  },
+  { key: 'attemptTimeout', label: `Attempt timeout, seconds (blank: ${DEFAULT_ATTEMPT_TIMEOUT_SECONDS})`, kind: 'text' },
+  { key: 'retryDelays', label: `Retry delays, seconds (blank: ${DEFAULT_RETRY_DELAYS_SECONDS.join(', ')}; none: no retry)`, kind: 'text' },
 ];
+
+/** The attempt timeout a forge uses, the default named as such. */
+export function attemptTimeoutFact(seconds: number | null): string {
+  return seconds === null ? `${DEFAULT_ATTEMPT_TIMEOUT_SECONDS} s (default)` : `${seconds} s`;
+}
+
+/** The retry delays a forge uses, the default named as such. */
+export function retryDelaysFact(delays: readonly number[] | null): string {
+  if (delays === null) return `${retryDelaysText(DEFAULT_RETRY_DELAYS_SECONDS)} s (default)`;
+  return delays.length === 0 ? 'none' : `${retryDelaysText(delays)} s`;
+}
 
 export function forgeBadges(forge: Forge): readonly ConfigBadgeVm[] {
   return forge.retired ? [{ label: 'retired', tone: lifecycleTone(true) }] : [];
@@ -39,6 +67,10 @@ export function budgetFacts(budgets: readonly ForgeBudget[]): readonly { label: 
   }));
 }
 
+function reserveText(pct: number | null): string {
+  return pct === null ? 'default' : `${pct}%`;
+}
+
 export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | null {
   if (!forge) return null;
   return {
@@ -47,6 +79,10 @@ export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | 
       { label: 'Name', value: forge.name }, { label: 'Kind', value: forge.kind },
       { label: 'API base', value: forge.apiBase }, { label: 'Web base', value: factText(forge.webBase) },
       { label: 'Web origin', value: forge.webOrigin },
+      { label: 'Watching reserve', value: reserveText(forge.watchingReservePct) },
+      { label: 'Sweeping reserve', value: reserveText(forge.sweepingReservePct) },
+      { label: 'Attempt timeout', value: attemptTimeoutFact(forge.attemptTimeoutSeconds) },
+      { label: 'Retry delays', value: retryDelaysFact(forge.retryDelaysSeconds) },
       { label: 'Created by', value: forge.createdByName ?? forge.createdBy },
       { label: 'Capabilities', value: forge.offered.length === 0 ? 'none' : forge.offered.join(', ') },
       ...budgetFacts(forge.budgets),

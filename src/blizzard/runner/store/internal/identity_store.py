@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import Connection
 
 from blizzard.foundation.logging import get_logger
-from blizzard.runner.hosting.ports import IAdmissionHandle, IWriteAdmittedIdentity
+from blizzard.runner.hosting.ports import IWriteAdmittedIdentity
 from blizzard.runner.hub.identity import (
     IRunnerIdentityStore,
     IWriteRunnerIdentityRepository,
     RunnerIdentity,
 )
-from blizzard.runner.store.internal.admission_handle import admission_of
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import runner_identity
 from blizzard.runner.store.scoped import RunnerAlreadyBound, RunnerStoreConnections, RunnerUnbound
+from blizzard.runner.transactions import RunnerTransaction, runner_lock
 
 _log = get_logger("blizzard.runner.store")
 
@@ -48,10 +51,13 @@ class RunnerIdentityStore:
             tenant_name=r.tenant_name,
         )
 
-    def record_runner_identity(self, identity: RunnerIdentity) -> None:
+    def record_runner_identity(self, identity: RunnerIdentity, *, transaction: RunnerTransaction | None = None) -> None:
         self._bound(identity)
-        with self._store.begin() as conn:
-            self._write(conn, identity)
+        if transaction is not None:
+            self._write(connection_for(self._store, transaction, key=runner_lock(identity.runner_id)), identity)
+        else:
+            with self._store.begin() as conn:
+                self._write(conn, identity)
         _log.debug(
             "runner identity recorded",
             runner_id=identity.runner_id,
@@ -59,9 +65,9 @@ class RunnerIdentityStore:
             tenant_id=identity.tenant_id,
         )
 
-    def record_admitted_locked(self, handle: IAdmissionHandle, identity: RunnerIdentity) -> None:
-        self._bound(identity)
-        self._write(admission_of(handle).conn, identity)
+    def record_projects_answered(self, at: datetime, *, transaction: RunnerTransaction | None = None) -> None:
+        with connection_in(self._store, transaction, "record_projects_answered", write=True) as conn:
+            conn.execute(self._store.update(runner_identity).values(projects_answered_at=at))
 
     def _bound(self, identity: RunnerIdentity) -> None:
         bound = self._store.runner_id

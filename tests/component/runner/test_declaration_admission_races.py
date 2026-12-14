@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -20,16 +21,17 @@ from blizzard.runner.environments.workspaces import WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
 from blizzard.runner.leases.git_commit_declaration import GitCommitDeclarationTooLate
-from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.model import Lease, NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService, GitCommitScope
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.loop.context import LoopConfig
+from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.node_steps.submissions import CompletionArtifact
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from blizzard.runner.transactions import LockedRunnerTransaction
+from tests.support.capture_recording import CommittedFacts, assert_buffered_under_the_lease_lock
+from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeArtifactChecker,
@@ -46,6 +48,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.scaffolding import capture_statements
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ORIGIN = "git@github.com:acme/widget.git"
@@ -76,8 +79,8 @@ class _World:
     def buffer(self) -> None:
         """Capture the outcome the way a judgement does — a completion carrying the pointers and the attachments."""
 
-        def enqueue(unit: ILeaseUnit, pointers: list[CompletionArtifact]) -> tuple[str, int]:
-            attachments = self.store.attachments_for_lease(_LEASE, unit=unit)
+        def enqueue(transaction: LockedRunnerTransaction, pointers: list[CompletionArtifact]) -> tuple[str, int]:
+            attachments = self.store.attachments_for_lease(_LEASE, transaction=transaction)
             body = {"pointers": [p.commit_hash for p in pointers], "attachments": attachments}
             seq = self.store.enqueue_outbound(
                 kind=COMPLETION_KIND,
@@ -85,7 +88,7 @@ class _World:
                 lease_id=_LEASE,
                 payload=json.dumps(body),
                 created_at=_NOW,
-                unit=unit,
+                transaction=transaction,
             )
             return COMPLETION_KIND, seq
 
@@ -152,7 +155,7 @@ def _world(tmp_path: Path, commits_cls: type[DeclaredCommits] = DeclaredCommits,
         judgement=Judgement(ctx, lease, envelope, bindings),
         lease=lease,
         attach=AttachmentService(store, clock, store, store, stage_check=FakeArtifactChecker()),
-        declare=GitCommitDeclarationService(store, clock, workspaces, outbound=store, lease_lock=store),
+        declare=GitCommitDeclarationService(store, clock, workspaces, outbound=store, transactions=store),
         commits=commits_cls(ctx, lease, bindings),
     )
 
@@ -206,6 +209,19 @@ def test_a_commit_declared_after_the_gate_decision_is_buffered_is_refused_and_wr
         world.declare_commit("c-late")
     assert world.buffered_decision_artifacts() == ["c-early"]
     assert world.store.git_commit_declarations_for_lease(_LEASE)[("e1", "widget")].commit == "c-early"
+
+
+def test_the_judgement_capture_buffers_under_the_lease_lock_and_announces_after_the_commit(tmp_path: Path) -> None:
+    world = _world(tmp_path, gated=True)
+    world.declare_commit("c1")
+    facts = CommittedFacts(world.store)
+    judgement = replace(world.judgement, ctx=replace(cast(LoopContext, world.judgement.ctx), events=facts.publisher))
+
+    with capture_statements(world.store.engine) as statements:
+        judgement._buffer_decision(world.commits, [])  # pyright: ignore[reportPrivateUsage]
+
+    assert_buffered_under_the_lease_lock(statements, _LEASE)
+    assert facts.announced == [(DECISION_KIND, True)]
 
 
 def test_an_attachment_declared_before_capture_rides_it(tmp_path: Path) -> None:
@@ -282,14 +298,20 @@ def test_an_admission_on_another_thread_waits_for_the_open_capture_unit_and_is_r
         except BaseException as exc:
             outcome.append(exc)
 
-    with world.store.locked(_LEASE) as unit:
+    with world.store.begin() as unit:
+        transaction = unit.lock_set(leases=[_LEASE])
         thread = threading.Thread(target=admit)
         thread.start()
         started.wait()
         thread.join(timeout=0.5)
         assert thread.is_alive(), "the admission ran through a held capture unit"
         world.store.enqueue_outbound(
-            kind=COMPLETION_KIND, chunk_id="ch_1", lease_id=_LEASE, payload="{}", created_at=_NOW, unit=unit
+            kind=COMPLETION_KIND,
+            chunk_id="ch_1",
+            lease_id=_LEASE,
+            payload="{}",
+            created_at=_NOW,
+            transaction=transaction,
         )
     thread.join(timeout=10)
     assert not thread.is_alive()
@@ -303,7 +325,7 @@ def test_prune_keeps_an_acked_submission_of_an_unclosed_lease_and_drops_it_once_
     world.store.ack_outbound_batch([f.seq for f in world.store.pending_outbound()], acked_at=_NOW)
     later = _NOW + timedelta(days=30)
     # Only the acked `lease.minted` goes; the acked submission stays while its lease is unclosed.
-    assert world.store.prune_outbound(now=later) == 1
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=7)) == 1
     assert world.store.submission_buffered(_LEASE)
     world.store.record_closure(
         lease_id=_LEASE,
@@ -312,5 +334,16 @@ def test_prune_keeps_an_acked_submission_of_an_unclosed_lease_and_drops_it_once_
         reason=LeaseClosureReason.TRANSITIONED.value,
         closed_at=_NOW,
     )
-    assert world.store.prune_outbound(now=later) == 1
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=7)) == 1
     assert not world.store.submission_buffered(_LEASE)
+
+
+def test_a_configured_outbound_window_still_keeps_an_acked_submission_of_an_unclosed_lease(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    world.buffer()
+    world.store.ack_outbound_batch([f.seq for f in world.store.pending_outbound()], acked_at=_NOW)
+    later = _NOW + timedelta(days=3)
+
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=4)) == 0
+    assert world.store.prune_outbound(now=later, retention=timedelta(days=2)) == 1
+    assert world.store.submission_buffered(_LEASE)

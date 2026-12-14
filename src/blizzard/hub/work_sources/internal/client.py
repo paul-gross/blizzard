@@ -13,17 +13,19 @@ from http.cookiejar import CookieJar, DefaultCookiePolicy
 import httpx2
 
 from blizzard.foundation.platform_tracing.handle import IInstrumentClient
-
-_TIMEOUT_SECONDS = 30.0
+from blizzard.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS
 
 
 class WorkSourceClient(httpx2.Client):
-    """A tenant's one work-source client; its own type, so it keys apart from every other ``httpx2.Client``."""
+    """A tenant's one work-source client; its own type, so it keys apart from every other ``httpx2.Client``. Its
+    timeout is the sources' default; each source's adapter sends its own on every request."""
 
     def __init__(self, *, transport: httpx2.BaseTransport | None = None) -> None:
         # Sources act with different credentials, so no cookie one answer sets may ride another's request.
         refuse_every_cookie = DefaultCookiePolicy(allowed_domains=[])
-        super().__init__(timeout=_TIMEOUT_SECONDS, cookies=CookieJar(refuse_every_cookie), transport=transport)
+        super().__init__(
+            timeout=DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS, cookies=CookieJar(refuse_every_cookie), transport=transport
+        )
 
 
 def open_work_source_client(instrument: IInstrumentClient) -> Iterator[WorkSourceClient]:

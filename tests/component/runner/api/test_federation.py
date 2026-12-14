@@ -24,8 +24,8 @@ import blizzard.foundation.assets as assets
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.host_registration_state import HostRegistrationState
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.auth.session import CookieNames
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner.auth.session import CookieNames, SessionCookie
+from blizzard.runner.config import DEFAULT_AUTH_SESSION_SECONDS, RunnerConfig
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (
@@ -50,6 +50,7 @@ from tests.support.status_settings import fixed_status_settings
 _KID = "hub-kid-1"
 _RUNNER_ID = "runner-a"
 _NAMES = CookieNames(_RUNNER_ID)
+_SESSION_SECRET = b"federation-test-secret"
 _TAILNET = "https://tailnet.example:8431"
 _LOOPBACK = "http://127.0.0.1:8431"
 
@@ -130,6 +131,8 @@ def _build_app(
     registered: bool = True,
     host_registration: HostRegistrationHolder | None = None,
     host_identity: HostIdentityHolder | None = None,
+    session_seconds: int = DEFAULT_AUTH_SESSION_SECONDS,
+    session_secret: bytes = b"",
 ) -> TestClient:
     name = runner_name or runner_id
     identity = registered_identity(runner_id, name) if registered else RunnerIdentityHolder()
@@ -142,6 +145,8 @@ def _build_app(
         hub_url="http://hub.example",
         public_urls=tuple(url for url in (canonical_url, *extra_public_urls) if url),
         trusted_proxies=trusted_proxies,
+        session_secret=session_secret,
+        auth_session_seconds=session_seconds,
     )
     store = SqlAlchemyRunnerStore(engine, runner_store_errors())
     runner_status = RunnerStatusService(
@@ -470,6 +475,18 @@ def test_callback_ignores_forwarded_proto_with_no_trusted_proxies_configured(tmp
     resp = _bounce_callback(client, private_key, headers={"x-forwarded-proto": "https"})
     assert resp.status_code == 303
     assert "Secure" not in resp.headers["set-cookie"]
+
+
+@pytest.mark.parametrize("seconds", [DEFAULT_AUTH_SESSION_SECONDS, 600])
+def test_callback_lasts_the_session_its_configured_session_seconds(tmp_path: Path, seconds: int) -> None:
+    private_key, jwk = _keypair()
+    client = _build_app(tmp_path, oauth_enabled=True, jwk=jwk, session_seconds=seconds, session_secret=_SESSION_SECRET)
+    resp = _bounce_callback(client, private_key, headers={})
+    assert resp.status_code == 303
+    assert f"Max-Age={seconds}" in resp.headers["set-cookie"]
+    session = SessionCookie(_SESSION_SECRET).read(resp.cookies[_NAMES.session], now=datetime.now(UTC))
+    assert session is not None
+    assert session.expires_at - session.issued_at == timedelta(seconds=seconds)
 
 
 # The bounce cookies' SameSite/Secure policy, asserted on the Set-Cookie headers.

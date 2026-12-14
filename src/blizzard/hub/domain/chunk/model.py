@@ -1573,7 +1573,7 @@ class ChunkFacts:
             return ChunkStatus.NEEDS_HUMAN
         if self._is_waiting_on_human():
             # An open question or an open decision (gate); the
-            # reap clock is stopped and the answer/resolution flips it back.
+            # stall clock is stopped and the answer/resolution flips it back.
             return ChunkStatus.WAITING_ON_HUMAN
         if paused:
             # Below the human-gated states (a chunk both parked on a question and paused

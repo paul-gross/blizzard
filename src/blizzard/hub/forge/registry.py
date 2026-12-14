@@ -87,6 +87,8 @@ class ForgeBinding:
     write_lock: Callable[[], asyncio.Lock]
     dialect: IForgeRateDialect
     learn: Callable[[BudgetReading], None]
+    attempt_timeout_seconds: float
+    retry_delays_seconds: tuple[float, ...]
 
 
 class WriteLocks:
@@ -246,6 +248,8 @@ class ForgeRegistry:
                 write_lock=partial(self._locks.lock, forge.forge_id, authorization.authority),
                 dialect=self._dialects(forge.kind),
                 learn=partial(self._budgets.learn, key),
+                attempt_timeout_seconds=forge.fields.effective_attempt_timeout_seconds(),
+                retry_delays_seconds=forge.fields.effective_retry_delays_seconds(),
             )
         )
         return _Built(adapter, authorization, key)

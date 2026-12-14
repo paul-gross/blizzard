@@ -101,13 +101,6 @@ because = "0.5 ships the option deprecated in its help text (v0.5.0:src/blizzard
 
 [[allowance]]
 line = "0.5"
-surface = "cli"
-where = "hub source edit --clear"
-reason = "option removed"
-because = "0.5's `--clear` on `hub source edit` has the single choice `secret` (v0.5.0:src/blizzard/hub/cli/source.py:147-152), which unsets the secret field 0.5.0 deprecates for removal in 0.6; no runner, board or script invokes the CLI with it, so a person or script still passing it is told the option is unknown, and a work source can no longer be left without a credential."
-
-[[allowance]]
-line = "0.5"
 surface = "http-api"
 where = "ConfigDocumentV2"
 reason = "component schema deleted"
@@ -3279,3 +3272,33 @@ surface = "wire"
 where = "GET /api/fleet/chunks/{chunk_id}/artifacts 404 application/problem+json"
 reason = "response property type changed"
 because = "The declared 404 gains TenantNotFoundProblem beside ChunkNotFoundProblem; an unknown tenant, once answered as untyped JSON with a string detail, now answers that problem with the same status and detail. 0.5's only consumer is the runner's HubProxy read (v0.5.0:src/blizzard/runner/api/artifacts.py:106), which relays any refusal by status, problem type and detail without validating the problem schema (v0.5.0:src/blizzard/runner/api/hub_proxy.py:86-117)."
+
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "ForgeEntry.rate_reserve_watching_pct"
+reason = "property added to a forbid schema a response reaches"
+because = "The one 0.5 reader of an exported forge entry is `blizzard hub config export` (v0.5.0:src/blizzard/hub/cli/config.py:config_export), which validates the answer against its forbid model (v0.5.0:src/blizzard/wire/config.py:ForgeEntry); no 0.5 runner or board reads the export. The human narrowed CLI support to the hub's own minor, so the 0.5 CLI is not promised against this hub."
+
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "ForgeEntry.rate_reserve_sweeping_pct"
+reason = "property added to a forbid schema a response reaches"
+because = "The one 0.5 reader of an exported forge entry is `blizzard hub config export` (v0.5.0:src/blizzard/hub/cli/config.py:config_export), which validates the answer against its forbid model (v0.5.0:src/blizzard/wire/config.py:ForgeEntry); no 0.5 runner or board reads the export. The human narrowed CLI support to the hub's own minor, so the 0.5 CLI is not promised against this hub."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "WorkSourceEntryV3.held_for_seconds"
+reason = "property added to a forbid schema a response reaches"
+because = "Both exports write the field only when a source sets it, so a hub whose sources set neither exports exactly as 0.5 reads. 0.5's only reader of the export response is the CLI's config export, which decodes it against its own forbid-extra WorkSourceEntryV3 (v0.5.0:src/blizzard/hub/cli/config.py:198-204, v0.5.0:src/blizzard/wire/config.py:179-183), so once an operator sets the field on a source a 0.5 CLI's export of that tenant fails to decode; the human narrowed CLI support to the hub's own minor, and the board ships no reader of the export."
+
+[[allowance]]
+line = "0.5"
+surface = "http-api"
+where = "WorkSourceEntryV3.timeout_seconds"
+reason = "property added to a forbid schema a response reaches"
+because = "Both exports write the field only when a source sets it, so a hub whose sources set neither exports exactly as 0.5 reads. 0.5's only reader of the export response is the CLI's config export, which decodes it against its own forbid-extra WorkSourceEntryV3 (v0.5.0:src/blizzard/hub/cli/config.py:198-204, v0.5.0:src/blizzard/wire/config.py:179-183), so once an operator sets the field on a source a 0.5 CLI's export of that tenant fails to decode; the human narrowed CLI support to the hub's own minor, and the board ships no reader of the export."

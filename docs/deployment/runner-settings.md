@@ -11,13 +11,16 @@ file-owned and require a restart. Runner identity is immutable.
 
 ## The host's settings
 
-The host's record holds its top-level live keys: `tick_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`,
-`transcripts.chunk_max_bytes`, `worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`,
-`tracing.batch_limit`, `tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`,
-`tracing.worker_program_services`, `tracing.harness_telemetry`, `tools.path_prepend` and `tools.env_passthrough`. A
+The host's record holds its top-level live keys: `tick_seconds`, `auth.session_seconds`, `hub_timeout_seconds`,
+`shutdown_drain_seconds`, `transcripts.ship`, `transcripts.record_max_bytes`, `transcripts.chunk_max_bytes`,
+`worker_stdout.retention_days`, `tracing.sweep_seconds`, `tracing.settle_seconds`, `tracing.batch_limit`,
+`tracing.max_lag_seconds`, `tracing.replay_max_window`, `tracing.worker_programs`, `tracing.worker_program_services`,
+`tracing.harness_telemetry`, `workers.hung_after_seconds`, `workers.no_progress_after_seconds`,
+`retention.outbound_days`, `retention.heartbeat_days`, `retention.execution_observation_days`,
+`retention.usage_sample_days`, `retention.credential_renewal_days`, `tools.path_prepend` and `tools.env_passthrough`. A
 table value such as `tracing.worker_program_services` is one whole entry. Each key's lifetime is in the settings view: a
-`pass` key reaches the next runner tick, host pass or trace sweep, and a `session` key — the `tools.*` keys and the
-three worker tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
+`pass` key reaches the next runner tick, host pass, trace sweep or sign-in, and a `session` key — the `tools.*` keys and
+the three worker tracing keys — reaches the next worker spawn, tool child or worker export, never one already running.
 
 The host seeds its record at start, before any runner is built, in one write. Beyond the file's authored keys, without a
 `[tools]` table, the seed captures the profile every runner declares alike as the `tools.*` entries, when that profile
@@ -154,6 +157,21 @@ retirement-aware resolution or a way to restore a retired runner by archive inge
 
 Default: `30.0` seconds between ticks. Shorten the wait to pick up work sooner or lengthen it to poll less often.
 
+### `hub_timeout_seconds`
+
+Default: `30.0` seconds each call a runner's loop makes to the hub may wait, set as a positive number. Raise it for a
+slow link or a slow hub; lower it to give up on an unreachable hub sooner and get on with the tick. It applies from the
+next pass, and to the operator verbs that run a pass of their own.
+
+### `shutdown_drain_seconds`
+
+Default: `60.0` seconds, set as a positive number. A graceful shutdown interrupts each in-flight worker and waits up to
+this long, one budget across a runner's workers, before killing those still running; a host with several runners drains
+them one after another. A pause gives its interrupted worker the same time. Raise it to give workers longer to report
+their spend; lower it to stop sooner. It is read when a shutdown starts, and by each pass for a parked worker. A service
+manager bounds the whole stop: the shipped systemd unit's `TimeoutStopSec=120` leaves room for the default, so raise it
+along with this key (see [Graceful restart](./recovery.md#graceful-restart)).
+
 ### `tools.env_passthrough`
 
 Default: `[]` extra environment variable names. Add names to pass their values to host tools such as workspace
@@ -163,6 +181,30 @@ provisioning and credential renewal.
 
 Default: `[]` directories. Put a directory earlier in this list to prefer its executables over those on the host's
 inherited `PATH`.
+
+### `auth.session_seconds`
+
+Default: `28800` seconds (8 hours). Sets how long a sign-in to the runner's pages lasts: both the session's expiry and
+its cookie's lifetime. Shorten it to make people sign in again sooner or lengthen it to bounce through the hub less
+often. A change applies to the next sign-in; a session already minted keeps its expiry.
+
+## Worker liveness
+
+### `workers.hung_after_seconds`
+
+Default: `3600` seconds. A running worker that has shown no activity for longer than this counts as hung: the runner
+stops it and retries its step, the runner panel reads it as stale, and a restart after a crash does not resume it. Raise
+it when healthy tool calls run longer than this with no evidence the runner can see; lower it to recover a hung worker
+sooner. The runner looks for evidence only about once a minute, so a value near or below `60` can stop a worker its
+harness reports running. Set a positive whole number of seconds under
+[`retention.heartbeat_days`](#retentionheartbeat_days); a value at or above it is refused, naming both keys.
+
+### `workers.no_progress_after_seconds`
+
+Default: `900` seconds, set as a positive whole number. A worker that is observably alive but has made no substantive
+progress for longer than this raises one `worker-no-progress` warning in the operational event log. Lower it to hear
+about a stall sooner; raise it to stay quiet through long, healthy work. It raises a warning only and never stops the
+worker.
 
 ## Trace export
 
@@ -227,6 +269,39 @@ records; lowering it shrinks more content before shipping. Keep it at or below t
 Default: `14` days. Increase retention to keep local worker stdout and stderr longer or reduce it to reclaim disk space
 sooner.
 
+## Local retention
+
+The runner prunes each of these local stores about once an hour. Each window only sets how old a row must be before it
+can go; each store's own keep rules hold at any width. Set each as a positive whole number of days. A narrower window
+reclaims runner store space sooner; a wider one keeps more local history to inspect.
+
+### `retention.outbound_days`
+
+Default: `7` days. How long a result the hub has acknowledged stays in the runner's outbound buffer. A row at or above
+the oldest result still waiting to send, and an acknowledged submission whose lease has not closed, stay regardless of
+age.
+
+### `retention.heartbeat_days`
+
+Default: `1` day. How long a superseded worker heartbeat stays; each lease's newest heartbeat stays regardless of age.
+Must exceed [`workers.hung_after_seconds`](#workershung_after_seconds): a value at or below it is refused, naming both
+keys, since the hung check reads heartbeats inside that cutoff.
+
+### `retention.execution_observation_days`
+
+Default: `1` day. How long a worker execution observation stays; each lease's newest observation and newest warning stay
+regardless of age.
+
+### `retention.usage_sample_days`
+
+Default: `1` day. How long a subscription's external usage sample stays; each subscription's newest sample stays
+regardless of age.
+
+### `retention.credential_renewal_days`
+
+Default: `1` day. How long a credential renewal claim and its outcome stay; each subscription's newest claim stays
+regardless of age.
+
 ## Runner bindings and work selection
 
 ### `runner[].name`
@@ -284,6 +359,20 @@ disables sampling for warnings.
 
 Default: `60` seconds. When context warnings are enabled, shorter intervals check the transcript more often and can
 detect a crossing sooner.
+
+### `runner[].judgement.verdict_stale_after_seconds`
+
+Default: `900` seconds. Set how long a verdict request may go, counted from its first launch, before the runner stops
+waiting on it. Short of this bound, a request that exits with no usable reply is relaunched without spending a retry;
+past it, the request is given up and the attempt fails, and a request still running is killed first. A relaunch never
+restarts the count. A shorter bound frees a lease held by a hung judge sooner; a longer one gives a slow judge more
+time. Must be a positive whole number.
+
+### `runner[].judgement.check_output_chars`
+
+Default: `4000` characters. Set how many trailing characters of a check's combined output the judge sees as evidence.
+Longer output is clipped from the front behind a truncation marker. A larger value shows the judge more of a failing log
+at the cost of a larger judge prompt. Must be a positive whole number.
 
 ## Spending limits and throttles
 
@@ -362,15 +451,62 @@ list allows every day.
 Default: `null`. List spans in host local time to restrict starts within allowed days. Without spans the whole day
 qualifies. An overnight span such as `19:00-08:00` belongs to its starting day.
 
+## Provider-overload backoff
+
+When a worker or judge reports its provider overloaded, the runner waits and resumes the same session, as
+[recovery](./recovery.md#provider-overload-backoff) describes. A change reaches the next overload recorded, not a wait
+already in progress.
+
+### `runner[].overload.backoff_base_seconds`
+
+Default: `60` seconds, set as a positive whole number. The wait after the first overload in a row; each further one
+doubles it, up to [the cap](#runneroverloadbackoff_cap_seconds). Raise it to retry a struggling provider less often;
+lower it to resume sooner.
+
+### `runner[].overload.backoff_cap_seconds`
+
+Default: `900` seconds, set as a positive whole number at least [the base wait](#runneroverloadbackoff_base_seconds).
+The longest one wait grows. Raise it to let a long run of overloads keep spacing out; lower it to bound how long a chunk
+sits idle.
+
+### `runner[].overload.attempts`
+
+Default: `5`, set as a positive whole number. The overload in a row that stops backing off and takes the ordinary path
+instead, so `1` never waits. Raise it to ride out a longer outage; lower it to reach the ordinary judgement sooner.
+
 ## Harnesses and worker environments
 
 ### `runner[].claude_code.binary`
 
 Default: `"claude"`. Names the Claude Code executable. A missing or non-executable binary makes the harness unavailable.
 
+### `runner[].claude_code.default_model`
+
+Default: `"claude-opus-5"`. Names the model a Claude Code worker runs on when neither its graph nor its chunk names one.
+It is always passed explicitly, so a worker never falls back to the operator's own Claude Code default. Must be a
+non-empty string.
+
 ### `runner[].claude_code.enabled`
 
 Default: `true`. Set to `false` to exclude Claude Code from new work and the capabilities advertised to the hub.
+
+### `runner[].claude_code.transcript.max_file_bytes`
+
+Default: `67108864` bytes (64 MiB). Caps how much of any one Claude Code transcript file, or subagent file, a read from
+the start takes; a longer file is read from its tail and reported truncated. This bounds bytes read, not memory: parsed
+transcripts take several times their raw size. Must be a positive whole number.
+
+### `runner[].claude_code.transcript.max_batch_bytes`
+
+Default: `8388608` bytes (8 MiB). Caps the bytes one incremental transcript read takes across the session file and its
+subagent files; the rest is picked up by the next read. It also limits how many subagent files a read from the start
+opens. A larger value catches up a busy session in fewer reads at the cost of larger ones. Must be a positive whole
+number.
+
+### `runner[].claude_code.transcript.context_tail_bytes`
+
+Default: `1048576` bytes (1 MiB). Sets the first tail window a context-size reading scans for the newest model turn. A
+window holding no turn is widened, up to `max_file_bytes`. Must be a positive whole number.
 
 ### `runner[].effort.aliases`
 
@@ -386,6 +522,13 @@ Default: `null`. Resolves to `dangerous` unless a legacy permission override app
 
 Default: `null`. Set an absolute directory to load an operator-owned harness configuration bundle. `~` expands to the
 operator's home.
+
+### `runner[].harness.identity_timeout_seconds`
+
+Default: `60` seconds. Set how long a fresh worker launch waits for the harness to report its session id. A launch that
+reports none in time is killed and its attempt fails. Most harnesses report at once; OpenCode reports only after a
+handshake, and this wait holds up the runner's pass while it lasts. Must be a positive number. The selftest always waits
+the default.
 
 ### `runner[].models.aliases`
 
@@ -434,7 +577,25 @@ heartbeat plugin. Set a path to select another file. OpenCode 2 ignores this set
 ### `runner[].worker.env_passthrough`
 
 Default: `[]`. Adds named daemon environment variables to the base allowlist for workers, judges, resumed sessions,
-runner tools, and checks. Named shell checks apply additional credential and identity filters.
+runner tools, and checks. Named shell checks apply additional credential and identity filters. An `ANTHROPIC_MODEL`
+family name is dropped from every child, and the runner's start warns once.
+
+### `runner[].worker.env`
+
+Default: unset. A table of names to string values set in every worker, judge, and resumed session's environment, and in
+no runner tool or check. A value here wins a name [`worker.env_file`](#runnerworkerenv_file) also states. A name the
+runner writes itself is refused: `PATH`, `CLAUDE_CODE_SHELL`, `TRACEPARENT`, the `OPENCODE_CONFIG` family, the telemetry
+names that point a worker at the runner, and every `BLIZZARD_*` and `WINTER_OTEL_*` name. So is the `ANTHROPIC_MODEL`
+family, which would override the model a resumed session restores. While runner tracing is on, an `OTEL_*` name is
+dropped at each launch with a warning. A change reaches the next launch; a running session keeps its own.
+[Worker spawn](./worker-spawn.md#the-worker-environment) shows an example.
+
+### `runner[].worker.env_file`
+
+Default: unset. The absolute path of a file of `KEY=VALUE` lines added to the same worker environments as
+[`worker.env`](#runnerworkerenv), which wins a name both state. Blank lines and `#` comments are skipped, and a value is
+taken as written, with no expansion. The file is read at each worker launch. An unreadable file fails the launch, naming
+the path; a line that is not `KEY=VALUE`, or names a name `worker.env` refuses, fails it naming the path and line.
 
 ### `runner[].worker.path_prepend`
 
@@ -456,6 +617,13 @@ first budgeted failure without retrying. The runner fixes the budget when it min
 Default: `600` seconds per check. Set an integer from `1` to `2147483` for agent nodes that omit `checks_timeout`. A
 check that exceeds the limit fails. The runner fixes the limit when it mints the lease. Edits affect new leases.
 
+### `runner[].node_defaults.time_limit_seconds`
+
+Default: unset, so there is no time limit. Set an integer from `1` to `2147483647` seconds for agent nodes that omit
+[`time_limit_seconds`](./graph-node-keys.md#time_limit_seconds). A worker still running that long after the runner took
+the node on is stopped and spends a retry; the last retry escalates. The runner fixes the limit when it takes the node
+on, and each retry starts a new one. Edits do not change a limit already fixed.
+
 ## Workspaces
 
 ### `workspace[].base_branch`
@@ -466,6 +634,14 @@ repositories without a target-specific base branch.
 ### `workspace[].envs`
 
 Default: `["e1"]`. Lists the named environments Winter can allocate to work in this workspace.
+
+### `workspace[].git_timeout_seconds`
+
+Default: unset, which bounds each `git` call at `300.0` seconds in a basic workspace and `60.0` in a winter one, and
+each `git` read that inspects an environment for its checks at `60.0` in both. Set a positive number of seconds, at most
+`2147483`, to bound all of them alike. Raise it for a large repository or a slow remote; lower it to fail a hung call
+sooner. A call that outlives it fails the acquisition or check that made it. The git steps that run before a claim stay
+at `60.0` seconds. A change reaches the workspace's next calls.
 
 ### `workspace[].max_environments`
 
@@ -505,7 +681,19 @@ Required. Sets the Git URL the basic provider clones and checks against the exis
 Default: `""`. Sets the workspace directory. When empty, Winter runs from the host root and the basic provider uses the
 `workspace` directory under the host root.
 
+### `workspace[].winter_timeout_seconds`
+
+Default: `120.0` seconds each `winter` call may run, set as a positive number, at most `2147483`. Raise it where
+creating or provisioning an environment takes longer; lower it to fail a hung call sooner. A call that outlives it fails
+the acquisition that made it. The basic provider makes no `winter` calls. A change reaches the workspace's next calls.
+
 ## Subscriptions
+
+### `subscription[].assumed_reset_seconds`
+
+Default: `1800` seconds (30 minutes). When a usage limit names no reset, and no usage sample has placed one, the floor
+assumes the reset this long after the limit was met and opens then. Raise it for a plan whose limits run longer, or
+lower it to retry sooner. It takes a whole number from `1` to `31622400`.
 
 ### `subscription[].credentials_path`
 
@@ -518,7 +706,15 @@ Required. Sets the display name operators see for this subscription. Runners ref
 ### `subscription[].sample_interval_seconds`
 
 Default: `300` seconds between usage samples. Shorter intervals refresh the runner's view of usage sooner but make more
-requests to the provider.
+requests to the provider. The runner must read usage more often than the hub calls a reading stale: keep this below the
+hub's [`runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds), or a subscription's
+usage reads stale between samples.
+
+### `subscription[].unconfirmed_grace_seconds`
+
+Default: `3600` seconds (1 hour). How long past a hold's expected reset the floor waits for a usage sample to confirm
+the plan open before it opens on the clock. Raise it for a provider that rolls its counters late, or lower it to resume
+sooner when samples are unreliable. It takes a whole number from `1` to `31622400`.
 
 ### `subscription[].usage_api_base`
 

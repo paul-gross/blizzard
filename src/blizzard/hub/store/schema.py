@@ -156,6 +156,8 @@ graph_nodes = Table(
     # Null uses the env workdir / default check timeout (#114).
     Column("checks_cwd", String, nullable=True),
     Column("checks_timeout", Integer, nullable=True),
+    # The wall-clock bound on one attempt; null accepts the runner's ``node_defaults`` setting.
+    Column("time_limit_seconds", Integer, nullable=True),
     Column("mode", String, nullable=True),
     # The kick-back cap — null accepts the hub's ``node_defaults.bounce_cap`` setting.
     Column("bounce_cap", Integer, nullable=True),
@@ -169,6 +171,13 @@ graph_nodes = Table(
     Column("action_args", Text, nullable=True),
     # The ``run`` of a hub node the carry-over could not name an action for, verbatim; null on every other node.
     Column("legacy_run", Text, nullable=True),
+    # A hub node's own override of a hub setting; null accepts the setting.
+    Column("stuck_after", Integer, nullable=True),
+    Column("park_poll_floor_seconds", Integer, nullable=True),
+    Column("action_timeout_seconds", Integer, nullable=True),
+    # How many times landing reruns a failed inherited check on one head; null accepts the hub's
+    # ``node_defaults.ci_reruns`` setting.
+    Column("ci_reruns", Integer, nullable=True),
 )
 Index("ix_graph_nodes_tenant_graph_id", graph_nodes.c.tenant_id, graph_nodes.c.graph_id)
 
@@ -389,6 +398,11 @@ forges = Table(
     Column("created_at", UtcDateTime, nullable=False),
     Column("created_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_forges_tenant_id"), nullable=False),
+    # Percent of the forge's rate limit held back from watching and sweeping callers; null reads the default.
+    Column("rate_reserve_watching_pct", Integer, nullable=True),
+    Column("rate_reserve_sweeping_pct", Integer, nullable=True),
+    Column("attempt_timeout_seconds", Float(), nullable=True),
+    Column("retry_delays_seconds", Text, nullable=True),  # a JSON array of seconds; NULL when unset
     PrimaryKeyConstraint("forge_id", name="pk_forges"),
     UniqueConstraint("tenant_id", "slug", name="uq_forges_tenant_slug"),
     UniqueConstraint("tenant_id", "api_base", name="uq_forges_tenant_api_base"),
@@ -523,6 +537,9 @@ work_sources = Table(
     Column("forge_id", String, ForeignKey("forges.forge_id", name="fk_work_sources_forges"), nullable=False),
     # The credential the record acts with.
     Column("credential_id", String, nullable=False),
+    # How long a read item is held, and how long one request may take, in seconds; null is the default.
+    Column("held_for_seconds", Integer, nullable=True),
+    Column("timeout_seconds", Float(), nullable=True),
     PrimaryKeyConstraint("work_source_id", name="pk_work_sources"),
     UniqueConstraint("tenant_id", "slug", name="uq_work_sources_tenant_slug"),
     UniqueConstraint("tenant_id", "provider", "forge_id", "locator", name="uq_work_sources_tenant_provider_locator"),
@@ -602,6 +619,8 @@ repositories = Table(
     Column("landing_policy", String, nullable=False, server_default="merge-on-checks"),
     Column("history", String, nullable=False, server_default="any"),
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
+    # How long a commit with no checks waits before escalating; null is the default.
+    Column("no_ci_grace_seconds", Integer, nullable=True),
     # How long a parked change may wait; null is the default.
     Column("park_timeout_hours", Integer, nullable=True),
     # The credential the record acts with.
@@ -1925,6 +1944,7 @@ flow_submission_terms = Table(
     Column("repository_id", String, nullable=False),
     Column("landing_policy", String, nullable=False),
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
+    Column("no_ci_grace_seconds", Integer, nullable=True),
     Column("park_timeout_hours", Integer, nullable=True),
     Column("landing_position", Float(), nullable=True),  # null is unranked
     PrimaryKeyConstraint("submission_id", "repository_id", name="pk_flow_submission_terms"),
@@ -2192,7 +2212,7 @@ questions = Table(
     Column("epoch", Integer, nullable=False),  # the parked lease's fencing epoch
     Column("question", Text, nullable=False),
     Column("options", Text, nullable=False),  # JSON list[str] of offered choices (may be empty)
-    Column("asked_at", UtcDateTime, nullable=False),  # reap clock stops for the chunk from here
+    Column("asked_at", UtcDateTime, nullable=False),  # stall clock stops for the chunk from here
     # The asking chunk's project, taken from its row in the write's own transaction.
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_questions_projects"), nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_questions_tenant_id"), nullable=False),

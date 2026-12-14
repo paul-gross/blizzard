@@ -5,14 +5,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import Lease, ParkResume
+from blizzard.runner.leases.model import Lease
+from blizzard.runner.transactions import RunnerTransaction
 
 __all__ = [
     "ExecutionEvidence",
@@ -138,8 +139,8 @@ class IWriteLeaseLivenessRepository(IReadLeaseLivenessRepository, Protocol):
         """Append a heartbeat for a lease — a worker tool call fired its hook."""
         ...
 
-    def prune_heartbeats(self, *, now: datetime) -> int:
-        """Compact heartbeats older than the store's own retention window,
+    def prune_heartbeats(self, *, now: datetime, retention: timedelta) -> int:
+        """Compact heartbeats older than ``retention`` (`retention.heartbeat_days`),
         keeping each lease's newest beat regardless of age — ``max(beat_at)`` per lease is
         unchanged, so :meth:`~IReadLeaseLivenessRepository.latest_heartbeat` answers
         identically before and after. Returns the number of rows pruned."""
@@ -155,21 +156,18 @@ class IWriteLeaseLivenessRepository(IReadLeaseLivenessRepository, Protocol):
         session: SessionReference,
         harness_version: str | None = None,
         pgid: int | None = None,
-        spawn_cwd: str | None = None,
-        park_resume: ParkResume | None = None,
         host_settings_revision: int | None = None,
         runner_settings_revision: int | None = None,
         transcripts_root: str | None = None,
-    ) -> int | None:
+        transaction: RunnerTransaction | None = None,
+    ) -> int:
         """Fill a lease's spawn-return facts in one shot: pid, process start time, process
         group, session id — for identity known at spawn time (a fresh mint instead splits
         this across :meth:`record_provisional_spawn`/:meth:`record_identified_spawn`).
         ``pgid`` defaults to ``None`` when the launch's owned group is unknown. ``spawned_at``
-        appends the lease's spawn generation, distinguishing this fact from a stale one.
-        ``spawn_cwd`` is the worker's working directory, frozen onto the opened transcript segment.
-        ``park_resume`` resumes the lease's park on its question, stamped ``spawned_at``, and buffers its
-        ``answer.delivered`` receipt, in the same transaction — the woken pid, the answered park and the receipt
-        are one fact. Answers the receipt's outbox ``seq``, or ``None`` without a park resume."""
+        appends the lease's spawn generation, distinguishing this fact from a stale one, and answers that
+        generation. Given a ``transaction``, which locks the lease, written on it — where the caller opens the
+        generation's transcript segment and resumes an answered park beside it."""
         ...
 
     def record_provisional_spawn(
@@ -199,12 +197,12 @@ class IWriteLeaseLivenessRepository(IReadLeaseLivenessRepository, Protocol):
         session: SessionReference,
         identified_at: datetime,
         harness_version: str | None = None,
-        spawn_cwd: str | None = None,
-    ) -> None:
+        transaction: RunnerTransaction | None = None,
+    ) -> int:
         """Phase two: fill the open provisional generation's authoritative session
         id — the newest ``lease_spawns`` row for this lease with no ``session_id`` yet —
-        and the lease's own ``session_id``/``harness_id``. Also opens/carries-forward the
-        lease's transcript segment, mirroring :meth:`record_spawn`'s own segment handling, ``spawn_cwd`` included."""
+        and the lease's own ``session_id``/``harness_id``, answering that generation. Given a ``transaction``, which
+        locks the lease, written on it — where the caller opens the generation's transcript segment beside it."""
         ...
 
     def record_identity_failed(self, lease_id: str, *, at: datetime) -> None:

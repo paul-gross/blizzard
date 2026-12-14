@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
@@ -26,7 +26,6 @@ from blizzard.runner.harness.registry import (
 )
 from blizzard.runner.leases.activity import (
     EXECUTION_OBSERVATION_INTERVAL,
-    NO_PROGRESS_THRESHOLD,
     progress_anchor,
     warns_no_progress,
 )
@@ -61,9 +60,16 @@ class ExecutionObservationStores(Protocol):
     def execution_observations(self) -> IWriteExecutionObservationRepository: ...
 
 
+class ExecutionObservationConfig(Protocol):
+    @property
+    def no_progress_after_seconds(self) -> int: ...
+
+
 class ExecutionObservationContext(Protocol):
     @property
     def stores(self) -> ExecutionObservationStores: ...
+    @property
+    def config(self) -> ExecutionObservationConfig: ...
     def execution_observation_harnesses(
         self, lease_id: str, generation: int
     ) -> IHarnessExecutionObservationRegistry: ...
@@ -171,6 +177,7 @@ class ExecutionObservationSweep:
             anchor=anchor,
             warned=state.warned if state is not None else None,
             now=now,
+            threshold=timedelta(seconds=ctx.config.no_progress_after_seconds),
         )
         seq = ctx.stores.execution_observations.record_execution_observation(
             lease_id=lease.lease_id,
@@ -196,16 +203,17 @@ class ExecutionObservationSweep:
             return False
         return as_utc(spawned_at) <= as_utc(evidence_at) <= now
 
-    @staticmethod
     def _event(
-        lease: Lease, generation: int, observation: ExecutionObservation, anchor: datetime, now: datetime
+        self, lease: Lease, generation: int, observation: ExecutionObservation, anchor: datetime, now: datetime
     ) -> dict[str, object]:
         """The ``event.recorded`` payload one stall surfaces, in the shape the hub ingests."""
         evidence_at = observation.evidence_at
         evidence_age = int((now - as_utc(evidence_at)).total_seconds()) if evidence_at is not None else None
         progress_age = int((now - as_utc(anchor)).total_seconds())
         progress_known = observation.progress_at is not None
-        threshold_minutes = int(NO_PROGRESS_THRESHOLD.total_seconds() // 60)
+        cutoff = self.ctx.config.no_progress_after_seconds
+        minutes, seconds = divmod(cutoff, 60)
+        cutoff_label = f"{cutoff}s" if seconds else f"{minutes} min"
         return {
             "severity": EVENT_LOG_SEVERITY[_NO_PROGRESS],
             "kind": _NO_PROGRESS,
@@ -214,7 +222,7 @@ class ExecutionObservationSweep:
             "node_name": lease.node_name,
             "message": (
                 f"worker alive ({observation.activity.value}) but no progress for {progress_age // 60} min, "
-                f"past the {threshold_minutes} min line; last evidence {evidence_age}s ago"
+                f"past the {cutoff_label} line; last evidence {evidence_age}s ago"
                 + ("" if progress_known else "; harness progress unknown")
             ),
             "detail": {

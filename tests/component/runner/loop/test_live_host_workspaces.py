@@ -54,6 +54,7 @@ from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.loop_roots import workspaces_of
 from tests.support.runner_fakes import FakeProvider, migrated_store_at
+from tests.support.runner_units import bound_runner_id, transactions_over
 from tests.support.seeded_host import seeded_host
 
 _HOME = TEST_WORKSPACE_ID
@@ -65,6 +66,7 @@ class _Providers:
     """Every provider the host builds, in build order, each over a one-environment pool under its root."""
 
     built: list[tuple[str, FakeProvider]] = field(default_factory=list[tuple[str, FakeProvider]])
+    settings: list[WorkspaceSettings] = field(default_factory=list[WorkspaceSettings])
 
     def build(
         self, settings: WorkspaceSettings, *, launch: WorkspaceLaunch, held_ids: HeldIds = None
@@ -72,6 +74,7 @@ class _Providers:
         del launch, held_ids
         provider = FakeProvider({"e1": f"{settings.workspace_root}/e1"}, spawn_root=settings.workspace_root)
         self.built.append((settings.workspace_root, provider))
+        self.settings.append(settings)
         return provider
 
 
@@ -85,8 +88,10 @@ class _Host:
         reader = self.process.infrastructure.resolver.get(HostSettingsReader)
         stores = host_get(self.process, HostStores)
         return host_record_services(
-            workspace_record_service(reader, stores.workspaces, SystemClock()),
-            subscription_record_service(reader, stores.subscriptions, SystemClock()),
+            workspace_record_service(reader, stores.workspaces, SystemClock(), transactions_over(stores.workspaces)),
+            subscription_record_service(
+                reader, stores.subscriptions, SystemClock(), transactions_over(stores.subscriptions)
+            ),
         )[kind]
 
     @property
@@ -310,7 +315,13 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
         runner = host_runners(host.process)[0]
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        authoring = RunnerSettingsAuthoring(reader, runner_get(runner, RunnerStores).settings, HOST_REGISTRY)
+        authoring = RunnerSettingsAuthoring(
+            reader,
+            runner_get(runner, RunnerStores).settings,
+            HOST_REGISTRY,
+            transactions_over(runner_get(runner, RunnerStores).settings),
+            bound_runner_id(runner_get(runner, RunnerStores).settings),
+        )
         both = [{"project": "p", "workspace": _HOME}, {"project": "q", "workspace": "ws-b"}]
         authoring.edit(
             {"projects": both},
@@ -448,3 +459,17 @@ def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
         host.tick()
         assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == ()
         assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is None
+
+
+@pytest.mark.parametrize("key", ["git_timeout_seconds", "winter_timeout_seconds"])
+def test_a_written_timeout_rebuilds_only_its_workspaces_provider(host: _Host, tmp_path: Path, key: str) -> None:
+    host.records(RecordKind.WORKSPACE).create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
+    host.tick()
+    home, other = host.workspaces.provider(_HOME), host.workspaces.provider("ws-b")
+
+    _edit(host.records(RecordKind.WORKSPACE), _HOME, **{key: 45.0})
+    host.tick()
+
+    assert host.workspaces.provider(_HOME) is not home
+    assert host.workspaces.provider("ws-b") is other
+    assert getattr(host.providers.settings[-1], key) == 45.0

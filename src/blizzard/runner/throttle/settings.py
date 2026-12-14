@@ -12,8 +12,10 @@ from blizzard.foundation.roles import domain_model
 
 __all__ = [
     "DAY_NAMES",
+    "DEFAULT_ASSUMED_RESET_SECONDS",
     "DEFAULT_BUDGET_WINDOW_HOURS",
     "DEFAULT_PACE_LEAD_PCT",
+    "DEFAULT_UNCONFIRMED_GRACE_SECONDS",
     "MINUTES_PER_DAY",
     "BudgetSettings",
     "HoldOrRelease",
@@ -33,6 +35,12 @@ DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 #: The trailing hours a budget is summed over when no ``window_hours`` is set.
 DEFAULT_BUDGET_WINDOW_HOURS = 24.0
+
+#: How long past its expected reset a floor hold waits for a confirming sample when its subscription sets none.
+DEFAULT_UNCONFIRMED_GRACE_SECONDS = 3600
+
+#: How long after its mark a usage limit naming no reset expects one when its subscription sets none.
+DEFAULT_ASSUMED_RESET_SECONDS = 1800
 
 MINUTES_PER_DAY = 24 * 60
 

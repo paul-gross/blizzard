@@ -12,7 +12,7 @@ import pytest
 
 from blizzard.auth_core import Role
 from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgets
+from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -251,3 +251,79 @@ def test_a_null_forge_is_422_on_forge_and_changes_nothing(hub: HubHarness) -> No
         assert refused.status_code == 422, refused.text
         assert [(d["loc"], d["msg"]) for d in refused.json()["errors"]] == [(["body", "forge"], "must not be null")]
         assert hub.client.get(url).json() == held
+
+
+def test_create_patch_and_clear_the_rate_reserve(hub: HubHarness) -> None:
+    def reserve(body: dict[str, Any]) -> tuple[int | None, int | None]:
+        return body["rate_reserve_watching_pct"], body["rate_reserve_sweeping_pct"]
+
+    body = {"slug": "ghe", "kind": "github", "api_base": "https://ghe.example"}
+    refused = hub.client.post("/api/forges", json={**body, "rate_reserve_watching_pct": 50})
+    assert (refused.status_code, refused.json()["errors"][0]["type"]) == (422, "rate_reserve_inverted")
+    out_of_range = hub.client.post("/api/forges", json={**body, "rate_reserve_sweeping_pct": 101})
+    assert out_of_range.json()["errors"][0]["loc"] == ["body", "rate_reserve_sweeping_pct"]
+    created = hub.client.post(
+        "/api/forges", json={**body, "rate_reserve_watching_pct": 30, "rate_reserve_sweeping_pct": 60}
+    )
+    assert (created.status_code, reserve(created.json())) == (201, (30, 60))
+
+    broken = hub.client.patch("/api/forges/ghe", json={"rate_reserve_watching_pct": 70})
+    assert broken.status_code == 422, broken.text
+    message = broken.json()["errors"][0]["msg"]
+    assert "rate_reserve_watching_pct" in message and "rate_reserve_sweeping_pct" in message
+    kept = hub.client.get("/api/forges/ghe").json()
+    assert (kept["revision"], reserve(kept)) == (1, (30, 60))
+
+    one = hub.client.patch("/api/forges/ghe", json={"rate_reserve_watching_pct": None})
+    assert (one.json()["revision"], reserve(one.json())) == (2, (None, 60))
+    both = hub.client.patch("/api/forges/ghe", json={"rate_reserve_sweeping_pct": None})
+    assert (both.json()["revision"], reserve(both.json())) == (3, (None, None))
+    changes = hub.client.get("/api/config/changes", params={"record_kind": "forge"}).json()["changes"]
+    assert [diff["field"] for diff in changes[0]["diff"]] == ["rate_reserve_sweeping_pct"]
+
+
+def test_a_reserve_edit_moves_the_tenants_next_admit_with_no_restart(hub: HubHarness) -> None:
+    forge_id = _create(hub)["forge_id"]
+    budgets = hub.default_adapter(ForgeBudgets)
+    key = BudgetKey(forge_id, "secret/gh-token")
+    budgets.learn(key, BudgetReading("core", 100, 30, hub.clock.now() + timedelta(minutes=5)))
+    with pytest.raises(ForgeBudgetLow):
+        budgets.admit(key, ForgePriority.SWEEPING)
+
+    assert hub.client.patch("/api/forges/ghe", json={"rate_reserve_sweeping_pct": 20}).status_code == 200
+
+    budgets.admit(key, ForgePriority.SWEEPING)
+
+
+def test_call_timing_is_taken_on_create_set_and_cleared_on_patch_and_read_back(hub: HubHarness) -> None:
+    created = hub.client.post(
+        "/api/forges",
+        json={
+            "slug": "ghe",
+            "kind": "github",
+            "api_base": "https://ghe.example/api/v3",
+            "attempt_timeout_seconds": 12.5,
+            "retry_delays_seconds": [2, 5],
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert (created.json()["attempt_timeout_seconds"], created.json()["retry_delays_seconds"]) == (12.5, [2.0, 5.0])
+    assert hub.client.get("/api/forges/ghe").json()["retry_delays_seconds"] == [2.0, 5.0]
+
+    emptied = hub.client.patch("/api/forges/ghe", json={"retry_delays_seconds": []}).json()
+    assert (emptied["revision"], emptied["retry_delays_seconds"]) == (2, [])
+
+    cleared = hub.client.patch("/api/forges/ghe", json={"attempt_timeout_seconds": None, "retry_delays_seconds": None})
+    assert cleared.status_code == 200, cleared.text
+    read = hub.client.get("/api/forges/ghe").json()
+    assert (read["revision"], read["attempt_timeout_seconds"], read["retry_delays_seconds"]) == (3, None, None)
+
+
+def test_a_forge_created_without_call_timing_reads_null_and_a_bad_value_is_refused(hub: HubHarness) -> None:
+    created = _create(hub)
+    assert (created["attempt_timeout_seconds"], created["retry_delays_seconds"]) == (None, None)
+
+    refused = hub.client.patch("/api/forges/ghe", json={"attempt_timeout_seconds": 0})
+
+    assert refused.status_code == 422, refused.text
+    assert hub.client.get("/api/forges/ghe").json()["revision"] == 1

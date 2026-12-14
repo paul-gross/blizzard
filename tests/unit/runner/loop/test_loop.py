@@ -56,7 +56,6 @@ from blizzard.runner.hub.client import (
     RouteClaimOutcome,
     SubscriptionDeclaration,
 )
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.claim import InterruptedClaims
@@ -77,7 +76,8 @@ from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import lease_closures, lease_spawns
 from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.child_launch import CHILDREN, version_probe
-from tests.support.lease_unit_seeds import seed_git_commit_declaration
+from tests.support.declaration_seeds import seed_git_commit_declaration
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -245,20 +245,20 @@ def test_fill_claims_acquires_binds_and_spawns(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
-    ("node_retries", "node_timeout", "settings", "expected"),
+    ("node_values", "settings", "expected"),
     [
-        (None, None, None, (2, 600)),
-        (None, None, (5, 45), (5, 45)),
-        (0, 12, (5, 45), (0, 12)),
+        ((None, None, None), None, (2, 600, None)),
+        ((None, None, None), (5, 45, 90), (5, 45, 90)),
+        ((0, 12, 30), (5, 45, 90), (0, 12, 30)),
     ],
 )
 def test_fill_freezes_node_values_then_runner_settings_then_builtins(
     tmp_path: Path,
-    node_retries: int | None,
-    node_timeout: int | None,
-    settings: tuple[int, int] | None,
-    expected: tuple[int, int],
+    node_values: tuple[int | None, int | None, int | None],
+    settings: tuple[int, int, int] | None,
+    expected: tuple[int, int, int | None],
 ) -> None:
+    node_retries, node_timeout, node_limit = node_values
     store = _store(tmp_path)
     hub = FakeHub()
     env = make_envelope(
@@ -269,12 +269,18 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
         retries_max=node_retries,
         checks=["lint"],
         checks_timeout=node_timeout,
+        time_limit_seconds=node_limit,
     )
     hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
     hub.claim_outcome = claimed_outcome("ch_1", env)
     config = LoopConfig(runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1)
     if settings:
-        config = replace(config, default_retries_max=settings[0], default_checks_timeout_seconds=settings[1])
+        config = replace(
+            config,
+            default_retries_max=settings[0],
+            default_checks_timeout_seconds=settings[1],
+            default_time_limit_seconds=settings[2],
+        )
     ctx = make_context(
         store,
         hub=hub,
@@ -288,7 +294,7 @@ def test_fill_freezes_node_values_then_runner_settings_then_builtins(
 
     lease = store.active_lease_for_chunk("ch_1")
     assert lease is not None
-    assert (lease.retries_max, lease.checks_timeout_seconds) == expected
+    assert (lease.retries_max, lease.checks_timeout_seconds, lease.time_limit_seconds) == expected
 
 
 def test_existing_session_spawn_dispatches_to_exact_owner_and_preserves_it(tmp_path: Path):
@@ -2953,6 +2959,28 @@ def test_a_real_identity_handshake_failure_kills_the_launch_and_leaves_a_durably
     assert event["detail"] == {"command": "await worker identity", "stderr_tail": "fake: identity never arrived"}
 
 
+@pytest.mark.parametrize(("configured", "awaited"), [(None, 60.0), (7.5, 7.5)])
+def test_a_spawn_waits_the_configured_identity_timeout_for_its_session_id(
+    tmp_path: Path, configured: float | None, awaited: float
+):
+    """The identity handshake is bounded by `[harness] identity_timeout_seconds`, its declared default when unset."""
+    store = _store(tmp_path)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass", identity_failures=1)
+    config = LoopConfig(runner_name="r1", runner_id=FIXTURE_RUNNER_ID)
+    if configured is not None:
+        config = replace(config, harness_identity_timeout_seconds=configured)
+    ctx = make_context(
+        store, hub=FakeHub(), provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe(), config=config
+    )
+
+    with pytest.raises(HarnessSpawnError):
+        Spawner(ctx).spawn(
+            "ch_1", _build_envelope(), [AcquiredEnvironment(environment_id="e1", workdir="/ws/e1")], via="test"
+        )
+
+    assert harness.failing_identity_handles[0].awaited_timeouts == [awaited]
+
+
 def test_reap_closes_a_provisional_generation_left_by_an_identity_failure(tmp_path: Path):
     """REAP's own provisional-generation branch: a lease with a durable pid but no
     identified session is neither `pid is None` (a plain orphan) nor a live, beating worker —
@@ -2996,7 +3024,7 @@ def test_reap_stalled_but_alive_worker(tmp_path: Path):
     store = _store(tmp_path)
     _seed_running_lease(store)  # created_at = _NOW, pid 100 alive
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)
     hub = FakeHub()
     hub.envelopes["ch_1"] = _build_envelope()
     harness = FakeHarness(
@@ -3043,7 +3071,7 @@ def test_reap_leaves_exited_worker_for_advance(tmp_path: Path):
     """An exited (dead-pid) worker is ADVANCE's exit-is-done, not REAP's."""
     store = _store(tmp_path)
     _seed_running_lease(store)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)  # heartbeat is stale
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)  # heartbeat is stale
     hub = FakeHub()
     probe = FakeProbe(alive=set())  # pid 100 has exited
     ctx = make_context(
@@ -4107,12 +4135,16 @@ def test_pull_sends_every_declared_subscription_including_a_sampler_less_one(tmp
                 name="Anthropic",
                 provider="anthropic",
                 sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
             ),
             ResolvedSubscription(
                 slug="probe",
                 name="Probe",
                 provider="none-such",
                 sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
             ),
         ),
     )

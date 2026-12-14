@@ -9,7 +9,7 @@ from typing import Unpack
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE, ShutdownDrain
+from blizzard.runner.lifecycle.shutdown_drain import ShutdownDrain
 from tests.support.factory_fields import LeaseFields
 from tests.support.runner_fakes import FakeProbe
 
@@ -43,7 +43,9 @@ def test_drain_of_no_marked_leases_signals_and_sleeps_nothing() -> None:
     probe = FakeProbe()
     sleeps: list[float] = []
 
-    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleeps.append, orphan=_ignore).run([])
+    ShutdownDrain(
+        process=probe, clock=FixedClock(_NOW), sleep=sleeps.append, orphan=_ignore, deadline_seconds=60.0
+    ).run([])
 
     assert probe.interrupted_groups == []
     assert sleeps == []
@@ -59,7 +61,9 @@ def test_drain_interrupts_the_marked_groups_pgid_and_stops_once_it_exits() -> No
         sleeps.append(seconds)
         probe.groups_alive.discard(100)  # the worker exits on the SIGINT this drain just sent
 
-    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore).run([_lease_record()])
+    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore, deadline_seconds=60.0).run(
+        [_lease_record()]
+    )
 
     assert probe.interrupted_groups == [100]
     assert probe.killed_groups == []
@@ -89,7 +93,9 @@ def test_drain_skips_a_lease_with_no_recorded_pgid() -> None:
     def sleep(seconds: float) -> None:
         raise AssertionError("nothing to wait for — must not sleep")
 
-    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore).run([_lease_record(pgid=None)])
+    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore, deadline_seconds=60.0).run(
+        [_lease_record(pgid=None)]
+    )
 
     assert probe.interrupted_groups == []
     assert probe.killed_groups == []
@@ -104,7 +110,9 @@ def test_drain_never_signals_a_lease_whose_recorded_leader_is_already_dead() -> 
     def sleep(seconds: float) -> None:
         raise AssertionError("nothing was signalled — must not sleep")
 
-    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore).run([_lease_record()])
+    ShutdownDrain(process=probe, clock=FixedClock(_NOW), sleep=sleep, orphan=_ignore, deadline_seconds=60.0).run(
+        [_lease_record()]
+    )
 
     assert probe.interrupted_groups == []
     assert probe.killed_groups == []
@@ -140,7 +148,3 @@ def test_drain_shares_one_deadline_across_every_marked_worker() -> None:
     assert set(probe.interrupted_groups) == {100, 200}
     assert probe.killed_groups == [200]  # only the survivor
     assert orphaned == ["lease_2"]  # and only the survivor's session is orphaned
-
-
-def test_shutdown_drain_deadline_default_is_sixty_seconds() -> None:
-    assert SHUTDOWN_DRAIN_DEADLINE == 60.0

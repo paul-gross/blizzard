@@ -135,6 +135,7 @@ def _node_config(envelope: Envelope) -> NodeConfig:
         checks=node.check_names(),
         checks_cwd=node.checks_cwd,
         checks_timeout=node.checks_timeout,
+        time_limit_seconds=node.time_limit_seconds,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],
         retries_max=node.retries_max,
         choices=[

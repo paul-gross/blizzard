@@ -318,10 +318,26 @@ _NODE_NAMES = {
     "poll_timeout_seconds": "poll_timeout",
 }
 _KNOBS: dict[str, set[str]] = {
-    "RepositoryFields": {"park_timeout_hours"},
-    "ForgeFields": set(),
-    "WorkSourceFields": set(),
-    "NodeDoc": {"bounce_cap", "poll_interval_seconds", "poll_timeout_seconds", "retries_max", "checks_timeout"},
+    "RepositoryFields": {"park_timeout_hours", "no_ci_grace_seconds"},
+    "ForgeFields": {
+        "rate_reserve_watching_pct",
+        "rate_reserve_sweeping_pct",
+        "attempt_timeout_seconds",
+        "retry_delays_seconds",
+    },
+    "WorkSourceFields": {"held_for_seconds", "timeout_seconds"},
+    "NodeDoc": {
+        "bounce_cap",
+        "poll_interval_seconds",
+        "poll_timeout_seconds",
+        "stuck_after",
+        "park_poll_floor_seconds",
+        "action_timeout_seconds",
+        "ci_reruns",
+        "retries_max",
+        "checks_timeout",
+        "time_limit_seconds",
+    },
 }
 _ACCOUNT_PAGES = {
     "HUB_REGISTRY": "hub-settings.md",

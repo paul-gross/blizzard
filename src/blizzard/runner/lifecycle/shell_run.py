@@ -14,7 +14,6 @@ from blizzard.runner.hub.check_plan import PlanRequest
 from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.model import Lease, ShellAttempt
 from blizzard.runner.lifecycle import shell_crash
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
@@ -24,13 +23,14 @@ from blizzard.runner.lifecycle.shell_worker import ShellWorker
 from blizzard.runner.lifecycle.spawn import Spawner, SpawnStores
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.submissions import Completion, CompletionArtifact
+from blizzard.runner.transactions import IRunnerTransactions
 
 __all__ = ["advance_shell", "cancel_shell", "drain_shell"]
 
 
 class ShellStores(SpawnStores, Protocol):
     @property
-    def lease_lock(self) -> IWriteLeaseLock: ...
+    def transactions(self) -> IRunnerTransactions: ...
 
 
 class ShellContext(AttemptContext, Protocol):
@@ -189,7 +189,8 @@ def _submit(ctx: ShellContext, lease: Lease, token: str, report: Report) -> None
         artifacts=[CompletionArtifact(name="check-report", kind=ArtifactKind.ASSET, content=report.model_dump_json())],
     )
     facts = OutboundFacts(ctx)
-    with ctx.stores.lease_lock.locked(lease.lease_id) as unit:
-        seq = facts.completion(lease, completion, at=ctx.clock.now(), unit=unit)
+    with ctx.stores.transactions.begin() as unit:
+        transaction = unit.lock_set(leases=[lease.lease_id])
+        seq = facts.completion(lease, completion, at=ctx.clock.now(), transaction=transaction)
     shell_crash.BUFFERED.reached()
     facts.published(seq, COMPLETION_KIND, lease.chunk_id, lease.lease_id)

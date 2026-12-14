@@ -222,7 +222,7 @@ def test_captured_terms_and_paged_turns_include_zero_flow_submissions(tmp_path: 
     submission = _submit(hub, chunk)
     garden = _submit(hub, chunk, node_id="nd_garden", resources=[])
     assert submission is not None and garden is not None
-    terms = [LandingTerms("repo_a", "park", 2, 1.5)]
+    terms = [LandingTerms("repo_a", "park", 2, 1.5, no_ci_grace_seconds=30)]
     first = _take_turn(hub, submission, terms=terms, at=_AT)
     event = TurnEvent(kind="turn-interrupted", chunk_id=chunk, node_name="deliver", message="interrupted", detail={})
     assert (
@@ -241,6 +241,7 @@ def test_captured_terms_and_paged_turns_include_zero_flow_submissions(tmp_path: 
             "park_timeout_hours": 2,
             "landing_position": 1.5,
             "allow_no_ci": False,
+            "no_ci_grace_seconds": 30,
         }
     ]
     assert items[1]["flow_ids"] == items[1]["terms"] == []

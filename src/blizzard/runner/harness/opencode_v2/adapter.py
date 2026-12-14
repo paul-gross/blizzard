@@ -50,7 +50,7 @@ from blizzard.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RAN
 from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
 from blizzard.runner.harness.overload import ProviderOverload
 from blizzard.runner.harness.process_launch import IProcessLauncher, LaunchedProcess
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from blizzard.runner.harness.session_settings import SessionSettings
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
@@ -147,7 +147,7 @@ class OpenCodeTwoAdapter:
             binary=self._binary,
             default_model=self._model,
             autonomy=self._autonomy,
-            environment=SessionEnvironment.capture(self._worker_env),
+            environment=harness_shared.captured_environment(self._worker_env),
             runner_id=self._runner_id,
             harness_id=OPENCODE_HARNESS_ID,
             home_environment_keys=OPENCODE_CONFIG_VARIABLES,

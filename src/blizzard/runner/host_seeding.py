@@ -28,6 +28,7 @@ from blizzard.runner.hub.sealed_tokens import (
 )
 from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.transactions import IRunnerTransactions, host_settings_lock
 
 
 class SeedRefused(Exception):
@@ -62,6 +63,7 @@ class HostSettingsSeeder:
     settings: IWriteHostSettings
     reader: HostSettingsReader
     seed_records: Callable[[], None]
+    transactions: IRunnerTransactions
 
     def seed(self) -> HostConfig:
         """The host configuration the seeded record and records resolve to. Raises :class:`SeedRefused` as
@@ -69,7 +71,13 @@ class HostSettingsSeeder:
         keys = tuple(self.reader.keys)
         source = host_seed_source(self.config, self.settings.snapshot().entries, keys)
         try:
-            self.settings.seed(ConfigView.unchecked(source), keys, validate=self.reader.validate)
+            with self.transactions.begin() as unit:
+                self.settings.seed(
+                    ConfigView.unchecked(source),
+                    keys,
+                    validate=self.reader.validate,
+                    transaction=unit.lock_set(keys=[host_settings_lock()]),
+                )
             self.seed_records()
             _, effective = self.reader.snapshot()
         except (SettingsInvalid, ValueError) as exc:
@@ -97,6 +105,7 @@ class HostedRunnerSeeder:
     host_settings: HostSettingsReader
     tokens: Callable[[], HubTokens]
     settings_stores: RunnerSettingsStoreFactory
+    transactions: IRunnerTransactions
 
     def seed(
         self,
@@ -114,7 +123,9 @@ class HostedRunnerSeeder:
             assert entry.id is not None
             stored = _stored_token(entry, tokens, warn)
             identity, settings = self.settings_stores.stores(entry.id)
-            projections.append(_seed_runner(self.config, entry, stored, identity, settings, self.host_settings))
+            projections.append(
+                _seed_runner(self.config, entry, stored, identity, settings, self.host_settings, self.transactions)
+            )
         return projections
 
 
@@ -165,6 +176,7 @@ def _seed_runner(
     identity: IRunnerIdentityStore,
     settings: IWriteRunnerSettings,
     host_settings: HostSettingsReader,
+    transactions: IRunnerTransactions,
 ) -> BuiltRunner | HaltedRunner:
     """One runner's settings seeded, then the runner projected over its stored token."""
     assert entry.id is not None
@@ -175,7 +187,7 @@ def _seed_runner(
             # that happens; do not persist settings without the identity that owns them.
             resolved = reader.preview_seed()
         else:
-            reader.seeder(settings).run()
+            reader.seeder(settings, transactions).run()
             _, resolved = reader.snapshot()
     except (SettingsInvalid, ValueError) as exc:
         return HaltedRunner(entry.name, entry.id, (str(exc),))

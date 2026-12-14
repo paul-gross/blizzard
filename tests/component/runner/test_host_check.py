@@ -24,6 +24,7 @@ from tests.support.host_files import load_runner_config
 from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import make_store
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, InitRunner, init_runner
+from tests.support.runner_units import host_settings_unit, runner_settings_unit
 
 _HUB = "http://hub.test:8421"
 
@@ -83,13 +84,15 @@ def test_check_previews_seed_and_honors_stored_values_without_writing(
     checked = _check(fake_init_hub, root)
     assert checked.exit_code == 0, checked.output
     assert settings.snapshot() == snapshot
-    settings.write(
-        Change("edit", unsets=frozenset({"agents"})),
-        if_match=snapshot.revision,
-        validate=lambda _: {},
-        door="cli",
-        actor="test",
-    )
+    with runner_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", unsets=frozenset({"agents"})),
+            if_match=snapshot.revision,
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=tx,
+        )
     snapshot = settings.snapshot()
     history = settings.changes(limit=100)
     checked = _check(fake_init_hub, root)
@@ -318,12 +321,14 @@ def test_disagreeing_runner_tool_profiles_are_refused_only_while_the_store_holds
     assert refused.exit_code != 0 and disagreement in " ".join(refused.output.split()), refused.output
 
     store = HostSettingsStore(make_store(layout.default_db_url).connections, SystemClock())
-    store.write(
-        Change("edit", sets={"tools.path_prepend": [str(elsewhere)]}),
-        if_match=store.revision(),
-        validate=lambda _: {},
-        door="cli",
-        actor="test",
-    )
+    with host_settings_unit(store) as tx:
+        store.write(
+            Change("edit", sets={"tools.path_prepend": [str(elsewhere)]}),
+            if_match=store.revision(),
+            validate=lambda _: {},
+            door="cli",
+            actor="test",
+            transaction=tx,
+        )
     checked = _check(fake_init_hub, root)
     assert disagreement not in " ".join(checked.output.split()), checked.output

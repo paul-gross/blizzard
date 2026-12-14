@@ -2795,6 +2795,10 @@ export type HostSettingsOutcome = {
  */
 export type HostSubscriptionCreateRequest = {
     /**
+     * Assumed Reset Seconds
+     */
+    assumed_reset_seconds?: number | null;
+    /**
      * Credentials Path
      */
     credentials_path?: string | null;
@@ -2814,6 +2818,10 @@ export type HostSubscriptionCreateRequest = {
      * Slug
      */
     slug: string;
+    /**
+     * Unconfirmed Grace Seconds
+     */
+    unconfirmed_grace_seconds?: number | null;
     /**
      * Usage Api Base
      */
@@ -2838,6 +2846,10 @@ export type HostSubscriptionListResponse = {
  */
 export type HostSubscriptionPatchRequest = {
     /**
+     * Assumed Reset Seconds
+     */
+    assumed_reset_seconds?: number | null;
+    /**
      * Credentials Path
      */
     credentials_path?: string | null;
@@ -2849,6 +2861,10 @@ export type HostSubscriptionPatchRequest = {
      * Sample Interval Seconds
      */
     sample_interval_seconds?: number | null;
+    /**
+     * Unconfirmed Grace Seconds
+     */
+    unconfirmed_grace_seconds?: number | null;
     /**
      * Usage Api Base
      */
@@ -2935,6 +2951,10 @@ export type HostWorkspaceCreateRequest = {
      */
     envs?: Array<string> | null;
     /**
+     * Git Timeout Seconds
+     */
+    git_timeout_seconds?: number | null;
+    /**
      * Id
      */
     id: string;
@@ -2966,6 +2986,10 @@ export type HostWorkspaceCreateRequest = {
      * Root
      */
     root?: string | null;
+    /**
+     * Winter Timeout Seconds
+     */
+    winter_timeout_seconds?: number | null;
 };
 
 /**
@@ -3007,6 +3031,10 @@ export type HostWorkspacePatchRequest = {
      */
     envs?: Array<string> | null;
     /**
+     * Git Timeout Seconds
+     */
+    git_timeout_seconds?: number | null;
+    /**
      * Max Environments
      */
     max_environments?: number | null;
@@ -3034,6 +3062,10 @@ export type HostWorkspacePatchRequest = {
      * Root
      */
     root?: string | null;
+    /**
+     * Winter Timeout Seconds
+     */
+    winter_timeout_seconds?: number | null;
 };
 
 /**

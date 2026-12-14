@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from blizzard.runner.throttle.floor import FloorHold, floor_answer
+from blizzard.runner.throttle.floor import FloorHold, FloorTiming, floor_answer
 from blizzard.runner.throttle.usage_limits import IReadSubscriptionUsageLimitRepository, UsageLimitMark
 from blizzard.runner.usage.external_usage_sample import IEarlySampleTriggers
 from blizzard.runner.usage.repository import IReadExternalUsageRepository
@@ -36,6 +36,8 @@ class FloorResampleTriggers:
 
     usage_limits: IReadSubscriptionUsageLimitRepository
     external_usage: IReadExternalUsageRepository
+    #: Each sampled slug's floor durations; a slug absent from it runs on the defaults.
+    timings: Mapping[str, FloorTiming]
 
     def due_early(self, last_attempt_at_by_slug: Mapping[str, datetime | None], *, now: datetime) -> frozenset[str]:
         slugs = list(last_attempt_at_by_slug)
@@ -70,6 +72,7 @@ class FloorResampleTriggers:
                 clear=clears.get(slug),
                 clear_sample=clear_samples.get(slug),
                 now=now,
+                timing=self.timings.get(slug, FloorTiming()),
             )
             if early_sample_due(mark, floor.hold, last_attempt_at=last_attempt_at_by_slug[slug], now=now):
                 due.add(slug)

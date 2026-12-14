@@ -43,7 +43,8 @@ def test_v3_apply_dry_run_export_round_trip_and_noop(tmp_path: Path) -> None:
     assert "warnings" not in applied.json()
     exported = hub.client.get("/api/config/export?version=3").json()
     assert exported["version"] == 3, exported
-    assert exported["forges"] == [{**FORGE, "name": "enterprise", "web_base": None}]
+    unset = {"rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None}
+    assert exported["forges"] == [{**FORGE, "name": "enterprise", "web_base": None, **unset}]
     assert exported["repositories"][0]["forge"] == "enterprise"
     assert exported["work_sources"][0]["forge"] == "enterprise"
     assert "forge_api_url" not in exported["repositories"][0]
@@ -52,6 +53,65 @@ def test_v3_apply_dry_run_export_round_trip_and_noop(tmp_path: Path) -> None:
     assert again.status_code == 200, again.text
     assert all(o["op"] == "unchanged" for o in again.json()["outcomes"])
     assert hub.client.get("/api/config/export").json() == exported
+
+
+def test_v3_forge_call_timing_round_trips_and_clears_back_to_the_default(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, repositories=(), link=False)
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]}).status_code == 200
+    unset = hub.client.get("/api/config/export/full").json()["forges"][0]
+    assert (unset["attempt_timeout_seconds"], unset["retry_delays_seconds"]) == (None, None)
+    reapplied = hub.client.post("/api/config/apply", json={"version": 3, "forges": [unset]})
+    assert all(o["op"] == "unchanged" for o in reapplied.json()["outcomes"])
+    timed = {**FORGE, "attempt_timeout_seconds": 12.0, "retry_delays_seconds": [2.0, 5.0]}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [timed]}).status_code == 200
+    assert "attempt_timeout_seconds" not in hub.client.get("/api/config/export").json()["forges"][0]
+    exported = hub.client.get("/api/config/export/full").json()
+    assert (exported["forges"][0]["attempt_timeout_seconds"], exported["forges"][0]["retry_delays_seconds"]) == (
+        12.0,
+        [2.0, 5.0],
+    )
+    again = hub.client.post("/api/config/apply", json=exported)
+    assert all(o["op"] == "unchanged" for o in again.json()["outcomes"])
+
+    sparse = hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]})
+    assert all(o["op"] == "unchanged" for o in sparse.json()["outcomes"])
+
+    no_retry = {**FORGE, "retry_delays_seconds": list[float]()}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [no_retry]}).status_code == 200
+    assert hub.client.get("/api/forges/enterprise").json()["retry_delays_seconds"] == []
+
+    cleared = {**FORGE, "attempt_timeout_seconds": None, "retry_delays_seconds": None}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [cleared]}).status_code == 200
+    forge = hub.client.get("/api/forges/enterprise").json()
+    assert (forge["attempt_timeout_seconds"], forge["retry_delays_seconds"]) == (None, None)
+
+
+@pytest.mark.parametrize("delays", [[2.0, 5.0], []])
+def test_v3_applying_a_full_export_creates_a_forge_with_its_call_timing(tmp_path: Path, delays: list[float]) -> None:
+    (tmp_path / "source").mkdir()
+    (tmp_path / "restored").mkdir()
+    source = build_hub(tmp_path / "source", repositories=(), link=False)
+    timed = {**FORGE, "attempt_timeout_seconds": 12.0, "retry_delays_seconds": delays}
+    assert source.client.post("/api/config/apply", json={"version": 3, "forges": [timed]}).status_code == 200
+    exported = source.client.get("/api/config/export/full").json()
+
+    restored = build_hub(tmp_path / "restored", repositories=(), link=False)
+    applied = restored.client.post("/api/config/apply", json={"version": 3, "forges": exported["forges"]})
+
+    assert applied.status_code == 200, applied.text
+    read = restored.client.get("/api/forges/enterprise").json()
+    assert (read["attempt_timeout_seconds"], read["retry_delays_seconds"]) == (12.0, delays)
+
+
+def test_v3_an_out_of_range_forge_call_timing_is_refused(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, repositories=(), link=False)
+
+    refused = hub.client.post(
+        "/api/config/apply", json={"version": 3, "forges": [{**FORGE, "retry_delays_seconds": [-1.0]}]}
+    )
+
+    assert refused.status_code == 422, refused.text
+    assert hub.default_adapter(IReadForgeRepository).list_all(include_retired=True) == []
 
 
 def test_v3_refusals_are_located_and_atomic(tmp_path: Path) -> None:
@@ -199,3 +259,32 @@ def test_repository_create_defaults_strict_and_rejects_null(tmp_path: Path) -> N
     created = hub.client.post("/api/repositories", json=REPO)
     assert created.status_code == 201, created.text
     assert created.json()["allow_no_ci"] is False
+
+
+def test_v3_round_trips_the_rate_reserve_and_refuses_a_broken_pair(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, repositories=(), link=False)
+    reserved = {**FORGE, "rate_reserve_watching_pct": 30, "rate_reserve_sweeping_pct": 60}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [reserved]}).status_code == 200
+    exported = hub.client.get("/api/config/export").json()
+    assert exported["forges"] == [{**reserved, "name": "enterprise", "web_base": None}]
+    again = hub.client.post("/api/config/apply", json=exported)
+    assert all(o["op"] == "unchanged" for o in again.json()["outcomes"])
+
+    refused = hub.client.post(
+        "/api/config/apply", json={"version": 3, "forges": [{**FORGE, "rate_reserve_watching_pct": 70}]}
+    )
+
+    assert refused.status_code == 422, refused.text
+    (error,) = refused.json()["errors"]
+    assert error["loc"] == ["body", "forges", 0, "rate_reserve_sweeping_pct"]
+    assert error["type"] == "rate_reserve_inverted"
+    assert "rate_reserve_watching_pct" in error["msg"] and "rate_reserve_sweeping_pct" in error["msg"]
+    assert hub.client.get("/api/config/export").json() == exported
+
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [FORGE]}).status_code == 200
+    assert hub.client.get("/api/config/export").json() == exported
+
+    cleared = {**FORGE, "rate_reserve_watching_pct": None, "rate_reserve_sweeping_pct": None}
+    assert hub.client.post("/api/config/apply", json={"version": 3, "forges": [cleared]}).status_code == 200
+    (forge,) = hub.client.get("/api/config/export").json()["forges"]
+    assert (forge["rate_reserve_watching_pct"], forge["rate_reserve_sweeping_pct"]) == (None, None)

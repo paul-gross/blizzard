@@ -35,12 +35,10 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap
@@ -49,6 +47,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.store import schema as runner_schema
 from blizzard.runner.throttle.gate import StartKind
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -200,7 +199,9 @@ def test_restart_into_a_standing_pause_keeps_the_claim(tmp_path: Path):
     probe = FakeProbe()  # the worker died with the daemon — a real restart's shape
     # Startup crash-recovery marks the killed-mid-work lease (the ungraceful path, #13).
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=_NOW + timedelta(seconds=1))
+        ResumeIntents(make_stores(store)).mark_crashed(
+            liveness=store, process=probe, now=_NOW + timedelta(seconds=1), stale_after=HUNG_AFTER
+        )
         == 1
     )
 
@@ -246,7 +247,9 @@ def test_a_chunk_detached_and_then_paused_is_still_abandoned(tmp_path: Path):
     _seed_running_lease(store)
     probe = FakeProbe()
     assert (
-        ResumeIntents(make_stores(store)).mark_crashed(liveness=store, process=probe, now=_NOW + timedelta(seconds=1))
+        ResumeIntents(make_stores(store)).mark_crashed(
+            liveness=store, process=probe, now=_NOW + timedelta(seconds=1), stale_after=HUNG_AFTER
+        )
         == 1
     )
 
@@ -342,7 +345,7 @@ def test_pull_parks_a_standing_pause_only_once_across_many_ticks(tmp_path: Path)
 
 
 def test_reap_never_reaps_a_pause_parked_lease_however_long_it_stands(tmp_path: Path):
-    """A chunk may sit paused for hours and cost nothing: the reap clock is stopped, and
+    """A chunk may sit paused for hours and REAP leaves it be: the stall clock is stopped, and
     ADVANCE's pause-park routing keeps the dead pid from being read as a done declaration
     (D-055)."""
     store = _store(tmp_path)
@@ -360,7 +363,7 @@ def test_reap_never_reaps_a_pause_parked_lease_however_long_it_stands(tmp_path: 
 
     # Tick well past the staleness threshold, then keep going: the lease's last heartbeat
     # recedes further with every tick, which is exactly what REAP's stall signal keys on.
-    clock.advance(HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=1))
+    clock.advance(HUNG_AFTER + timedelta(minutes=1))
     tick(ctx)
     for _ in range(2):
         clock.advance(timedelta(hours=1))
@@ -748,9 +751,8 @@ def test_a_worker_that_exits_on_its_interrupt_has_its_generation_recorded_after_
 
 
 def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budget_passes(tmp_path: Path):
-    """AC4/AC6: before ``parked_at + SHUTDOWN_DRAIN_DEADLINE`` the survivor is neither
-    killed nor woken, even with the pause lifted; the first tick at or past it SIGKILLs
-    it; and the session wakes only once nothing of the lease's is alive. No tick sleeps."""
+    """Before ``parked_at`` plus the configured drain the survivor is neither killed nor woken, pause lifted or not;
+    the first tick at it SIGKILLs, and the session wakes only once nothing of the lease's is alive."""
     store = _store(tmp_path)
     _seed_running_lease(store)
     probe = FakeProbe(alive={(100, "start-100")}, groups_alive={100})  # ignores SIGINT: stays alive
@@ -760,13 +762,14 @@ def test_a_worker_that_ignores_its_interrupt_is_killed_only_once_the_drain_budge
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = _make_ctx(store, hub, harness, probe, clock=clock)
+    ctx = replace(ctx, config=replace(ctx.config, shutdown_drain_seconds=5.0))
 
     tick(ctx)
     assert probe.interrupted_groups == [100] and probe.killed_groups == []
     assert store.open_pause_parks()["lease_1"].parked_at == _NOW
 
     hub.chunks["ch_1"] = _running_chunk()  # the operator resumes it right away
-    clock.advance(timedelta(seconds=SHUTDOWN_DRAIN_DEADLINE - 1))
+    clock.advance(timedelta(seconds=4))
     tick(ctx)
 
     assert probe.killed_groups == [] and probe.killed == []  # within the budget: left alone

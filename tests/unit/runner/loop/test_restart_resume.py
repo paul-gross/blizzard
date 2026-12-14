@@ -19,11 +19,12 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease, ParkResume
+from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
 from blizzard.runner.loop.steps import Resume
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from blizzard.runner.transactions import RunnerTransaction
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -240,12 +241,11 @@ def test_a_record_spawn_write_that_raises_kills_the_still_unconfirmed_resume(
         session: SessionReference,
         harness_version: str | None = None,
         pgid: int | None = None,
-        spawn_cwd: str | None = None,
-        park_resume: ParkResume | None = None,
         host_settings_revision: int | None = None,
         runner_settings_revision: int | None = None,
         transcripts_root: str | None = None,
-    ) -> int | None:
+        transaction: RunnerTransaction | None = None,
+    ) -> int:
         raise RuntimeError("durable write failed")
 
     monkeypatch.setattr(store, "record_spawn", _raise)

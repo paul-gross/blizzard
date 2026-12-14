@@ -10,7 +10,7 @@ from blizzard.foundation.roles import domain_model
 
 
 class IRecoveryUnit(Protocol):
-    """Opaque open lease or takeover transaction, validated by the store."""
+    """Opaque open takeover transaction, validated by the store."""
 
 
 @domain_model

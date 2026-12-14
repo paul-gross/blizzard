@@ -92,6 +92,7 @@ def _visit(*repos: str, landed: tuple[str, ...] = ()) -> Visit:
             action="land-clean",
             action_args=MappingProxyType({}),
             expects_git_commits=True,
+            ci_reruns=1,
         ),
         epoch=1,
         artifacts=(*commits, *markers),

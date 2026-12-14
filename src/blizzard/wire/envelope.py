@@ -105,6 +105,8 @@ class NodeConfig(WireModel):
     # timeout.
     checks_cwd: str | None = None
     checks_timeout: int | None = None
+    # The wall-clock bound on one attempt, in seconds; null defers to the runner's default.
+    time_limit_seconds: int | None = None
     produces: list[ProducesEntry] = []
     retries_max: int | None = None
     choices: list[EnvelopeChoice] = []

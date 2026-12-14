@@ -35,12 +35,13 @@ from tests.support.loop_roots import stepper_of
 from tests.support.opencode_adapter import preamble as opencode_preamble
 from tests.support.opencode_binary import worker_binary
 from tests.support.runner_fakes import make_envelope, make_store
+from tests.support.runner_units import runner_settings_unit
 
 CAPTURE_WORKER = """#!/usr/bin/python3
 import json, os, pathlib, sys, time
 root = pathlib.Path.cwd()
 staged = root / "capture.json.tmp"
-staged.write_text(json.dumps({"binary": sys.argv[0], "argv": sys.argv[1:], "probe": os.environ.get("SESSION_EDIT_PROBE"), "path": os.environ.get("PATH"), "shell": os.environ.get("CLAUDE_CODE_SHELL")}))
+staged.write_text(json.dumps({"binary": sys.argv[0], "argv": sys.argv[1:], "probe": os.environ.get("SESSION_EDIT_PROBE"), "path": os.environ.get("PATH"), "shell": os.environ.get("CLAUDE_CODE_SHELL"), "table": os.environ.get("WORKER_TABLE_PROBE"), "file": os.environ.get("WORKER_FILE_PROBE")}))
 staged.replace(root / "capture.json")
 while not (root / "release").exists():
     time.sleep(0.01)
@@ -95,13 +96,15 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
         settings = runner_get(runner, RunnerStores).settings
 
         def edit(values: dict[str, object]) -> None:
-            settings.write(
-                Change("edit", sets=values),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
+            with runner_settings_unit(settings) as tx:
+                settings.write(
+                    Change("edit", sets=values),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                    transaction=tx,
+                )
 
         edit({"models.aliases": {"tier": "old-model"}, "harness.autonomy": "dangerous"})
         before = stepper._context()  # pyright: ignore[reportPrivateUsage]
@@ -132,6 +135,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
             return json.loads((workdir / "capture.json").read_text())
 
         first = launch(old.registry, "first")
+        env_file = tmp_path / "worker.env"
+        env_file.write_text("WORKER_FILE_PROBE=file\n")
         edit(
             {
                 "models.aliases": {"tier": "new-model"},
@@ -139,6 +144,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
                 "worker.env_passthrough": ["SESSION_EDIT_PROBE"],
                 "worker.path_prepend": [str(tmp_path)],
                 "worker.shell": "/bin/sh",
+                "worker.env": {"WORKER_TABLE_PROBE": "table"},
+                "worker.env_file": str(env_file),
                 "claude_code.binary": str(new_bin),
             }
         )
@@ -154,6 +161,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
         assert first["probe"] is None and second["probe"] == "passed"
         assert second["path"].split(":")[0] == str(tmp_path)
         assert first["shell"] != second["shell"] == "/bin/sh"
+        assert (first["table"], first["file"]) == (None, None)
+        assert (second["table"], second["file"]) == ("table", "file")
         assert json.loads((dirs[0] / "capture.json").read_text()) == first
     finally:
         for workdir in dirs:
@@ -192,13 +201,15 @@ def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytes
     settings = runner_get(runner, RunnerStores).settings
 
     def launch(binary: str, config: Path, workdir: Path) -> dict[str, Any]:
-        settings.write(
-            Change("edit", sets={"opencode.binary": str(binary), "opencode.worker_config_path": str(config)}),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"opencode.binary": str(binary), "opencode.worker_config_path": str(config)}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         context = stepper._context()  # pyright: ignore[reportPrivateUsage]
         adapter = context.harnesses.lifecycle(OPENCODE_HARNESS_ID)
         envelope = make_envelope("chunk", "build", node_id="nd_build", choices=[("pass", "ok")])
@@ -250,13 +261,15 @@ def test_prompt_and_transcript_root_edits_reach_session_consumers(
     settings = runner_get(runner, RunnerStores).settings
 
     def edit(values: dict[str, object]) -> None:
-        settings.write(
-            Change("edit", sets=values),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets=values),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
 
     def preamble(prompt: str) -> str:
         return Preamble.of(
@@ -330,13 +343,15 @@ def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, mo
     settings = runner_get(runner, RunnerStores).settings
 
     def edit(values: dict[str, object]) -> None:
-        settings.write(
-            Change("edit", sets=values),
-            if_match=settings.snapshot().revision,
-            validate=reader.validate,
-            door="api",
-            actor="test",
-        )
+        with runner_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets=values),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
 
     def launch(registry: IHarnessRegistry, workdir: Path) -> dict[str, Any]:
         adapter = registry.lifecycle(OPENCODE_HARNESS_ID)

@@ -25,6 +25,7 @@ class CapturedLandingTermsView(WireModel):
     repository_id: str
     landing_policy: Annotated[LandingPolicy | Unrecognized, OPEN]
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
     park_timeout_hours: int | None
     landing_position: float | None
 

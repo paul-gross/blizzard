@@ -25,7 +25,6 @@ from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.leases.asks import OpenAsk, QuestionPark
 from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.model import Lease, ParkResume
 from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
 from blizzard.runner.leases.overload import OverloadExit
@@ -50,9 +49,10 @@ from blizzard.runner.lifecycle.spawn import SpawnConfig, Spawner, SuppressionCau
 from blizzard.runner.lifecycle.usage_limit import UsageLimitContext, UsageLimitHarnesses, UsageLimitStores
 from blizzard.runner.process.owned_process import kill_owned_process, owned_process_alive
 from blizzard.runner.throttle.gate import StartKind
-from blizzard.runner.throttle.overload import OverloadContext, OverloadStores
+from blizzard.runner.throttle.overload import OverloadConfig, OverloadContext, OverloadStores
 from blizzard.runner.throttle.pause import PausePark, RunnerBrakes
 from blizzard.runner.throttle.release import Release, ReleaseContext, ReleaseReason, releases_usage_limited
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.transcripts.invocation_boundaries import worker_boundary_open
 from blizzard.runner.transcripts.transcript_pump import PUMP_LEASE_MAX_SECONDS, TranscriptPump
 from blizzard.runner.usage.recorder import UsageRecorder
@@ -130,16 +130,20 @@ _ANSWER_WAKE_POINTS = WakePoints(
 
 class DormantStores(UsageLimitStores, GitCommitsStores, OverloadStores, Protocol):
     @property
-    def lease_lock(self) -> IWriteLeaseLock: ...
+    def transactions(self) -> IRunnerTransactions: ...
     @property
     def attachments(self) -> IReadAttachmentRepository: ...
     @property
     def checks(self) -> IWriteCheckRepository: ...
 
 
-class DormantConfig(SpawnConfig, Protocol):
+class DormantConfig(SpawnConfig, OverloadConfig, Protocol):
     @property
     def gates(self) -> tuple[str, ...]: ...
+    @property
+    def shutdown_drain_seconds(self) -> float: ...
+    @property
+    def judgement_verdict_stale_after_seconds(self) -> int: ...
 
 
 class DormantHarnesses(UsageLimitHarnesses, IHarnessProviderOverloadRegistry, Protocol):
@@ -211,7 +215,7 @@ class DormantSession:
         )
 
     def park_on_ask(self, ask: OpenAsk) -> None:
-        """Park the chunk on a question: forward it to the hub and stop the reap clock; env
+        """Park the chunk on a question: forward it to the hub and stop the stall clock; env
         bindings stay held so the session is warm for the resume. Only the usage record needs
         a harness, so an unresolvable one skips that record and nothing else."""
         lease = self.lease
@@ -267,7 +271,7 @@ class DormantSession:
         """Poll a parked lease's question — ``park`` is the sweep's read of its open park — and on an
         answer, resume the dormant session.
 
-        Crash-safe and re-runnable: an unanswered question polls as a no-op and the reap clock
+        Crash-safe and re-runnable: an unanswered question polls as a no-op and the stall clock
         stays stopped. Once answered the agent is reconstituted under the same session and step."""
         lease = self.lease
         if Spawner(self.ctx).suppressed(
@@ -283,7 +287,7 @@ class DormantSession:
         except HubClientError:
             return  # hub unreachable — the park is durable; retry next tick
         if not answer_ready(question):
-            return  # still waiting — reap clock stays stopped
+            return  # still waiting — stall clock stays stopped
         bindings = self.ctx.stores.environments.bindings_for_chunk(lease.chunk_id)
         if not bindings:
             _log.warning("answered park with no bound env — cannot resume", chunk_id=lease.chunk_id)
@@ -344,7 +348,7 @@ class DormantSession:
         """Finish a pause park's teardown, then poll its chunk; once the operator resumes it, restart
         its session. The teardown runs ahead of every read and move below,
         since a kill is not a spawn and the interrupted envelope is owed its recording regardless.
-        The pause cost the chunk a process, not an attempt; an **ask-parked** lease
+        The pause itself spends no retry, though a time limit runs on through it; an **ask-parked** lease
         returns early even once unpaused, so a lift never conjures an absent answer.
         ``elicitation``, ``bindings``, ``ask_parked`` and ``brakes`` are the tick's hoisted reads
         (``bzh:bulk-reconstitution``) of this lease's in-flight elicitation, if any, its chunk's
@@ -439,7 +443,9 @@ class DormantSession:
         relaunch. ``elicitation`` and ``bindings`` are the tick's hoisted reads of this lease's
         in-flight elicitation, if any, and its chunk's bindings."""
         lease = self.lease
-        past_deadline = pause_park_drain_expired(park, now=self.ctx.clock.now())
+        past_deadline = pause_park_drain_expired(
+            park, now=self.ctx.clock.now(), drain_seconds=self.ctx.config.shutdown_drain_seconds
+        )
         if not self._owned_group_settled(
             pid=lease.pid, process_start_time=lease.process_start_time, pgid=lease.pgid, past_deadline=past_deadline
         ):
@@ -843,24 +849,51 @@ class DormantSession:
         stamped = at if at is not None else self.ctx.clock.now()
         assert lease.session is not None
         try:
-            receipt_seq = self.ctx.stores.liveness.record_spawn(
-                lease.lease_id,
-                pid=resumed.pid,
-                # The launcher's own recorded start time — never re-probed a second
-                # time here, which would race a pid-reuse window opening after it.
-                process_start_time=resumed.process_start_time,
-                # The launcher's own recorded group — carried through, never inferred
-                # as `pgid=pid` at this call site.
-                pgid=resumed.pgid,
-                session=lease.session,  # unchanged — same concrete session under the same lease
-                spawned_at=stamped,
-                harness_version=version,
-                spawn_cwd=spawn_cwd,
-                park_resume=park_resume,
-                host_settings_revision=self.ctx.config.host_settings_revision,
-                runner_settings_revision=self.ctx.config.runner_settings_revision,
-                transcripts_root=settings.transcript_root or None,
-            )
+            receipt_seq: int | None = None
+            # The woken pid, its generation's transcript segment and any answered park's resume and receipt
+            # commit as one: a crash before it leaves the park open for a single re-wake, never resumed with
+            # no worker; after it, the park reads resumed and the pid owned.
+            with self.ctx.stores.transactions.begin() as unit:
+                transaction = unit.lock_set(leases=[lease.lease_id])
+                spawned = self.ctx.stores.liveness.record_spawn(
+                    lease.lease_id,
+                    pid=resumed.pid,
+                    # The launcher's own recorded start time — never re-probed a second
+                    # time here, which would race a pid-reuse window opening after it.
+                    process_start_time=resumed.process_start_time,
+                    # The launcher's own recorded group — carried through, never inferred
+                    # as `pgid=pid` at this call site.
+                    pgid=resumed.pgid,
+                    session=lease.session,  # unchanged — same concrete session under the same lease
+                    spawned_at=stamped,
+                    harness_version=version,
+                    host_settings_revision=self.ctx.config.host_settings_revision,
+                    runner_settings_revision=self.ctx.config.runner_settings_revision,
+                    transcripts_root=settings.transcript_root or None,
+                    transaction=transaction,
+                )
+                self.ctx.stores.transcript_ledger.open_transcript_segment(
+                    chunk_id=lease.chunk_id,
+                    node_id=lease.node_id,
+                    epoch=lease.epoch,
+                    generation=spawned,
+                    lease_id=lease.lease_id,
+                    stamped_at=stamped,
+                    session=lease.session,
+                    spawn_cwd=spawn_cwd,
+                    continues_session=True,
+                    model=lease.resolved_model,
+                    effort=lease.resolved_effort,
+                    transaction=transaction,
+                )
+                if park_resume is not None:
+                    receipt_seq = self.ctx.stores.asks.record_answer_resume(
+                        park_resume,
+                        lease_id=lease.lease_id,
+                        chunk_id=lease.chunk_id,
+                        resumed_at=stamped,
+                        transaction=transaction,
+                    )
         except BaseException:
             # A plain raise here never disarms the trampoline on its own — kill it
             # explicitly instead (`Spawner.spawn`'s own guard, mirrored here).

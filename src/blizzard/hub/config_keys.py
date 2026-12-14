@@ -29,12 +29,14 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
+    DEFAULT_NODE_CI_RERUNS,
     DEFAULT_NODE_PARK_FLOOR_SECONDS,
     DEFAULT_NODE_POLL_INTERVAL_SECONDS,
     DEFAULT_NODE_POLL_TIMEOUT_SECONDS,
     DEFAULT_NODE_STUCK_TURNS,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS,
     DEFAULT_SESSION_IDLE_SECONDS,
     DEFAULT_SESSION_MAX_AGE_SECONDS,
     ENV_DB_URL,
@@ -83,6 +85,12 @@ HUB_REGISTRY = ConfigRegistry(
             "runner_offline_after_seconds",
             INTEGER,
             default=DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+            lifetime=Lifetime.PASS,
+        ),
+        ConfigKey(
+            "runner_usage_stale_after_seconds",
+            INTEGER,
+            default=DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS,
             lifetime=Lifetime.PASS,
         ),
         ConfigKey(
@@ -144,6 +152,7 @@ HUB_REGISTRY = ConfigRegistry(
             default=DEFAULT_NODE_PARK_FLOOR_SECONDS,
             lifetime=Lifetime.PASS,
         ),
+        ConfigKey("node_defaults.ci_reruns", INTEGER, default=DEFAULT_NODE_CI_RERUNS, lifetime=Lifetime.PASS),
         *TRACING_KEYS,
         # Runner-only keys the hub never read: declared so an existing file's key resolves, refused at load.
         ConfigKey(

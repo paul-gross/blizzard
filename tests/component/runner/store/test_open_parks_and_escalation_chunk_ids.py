@@ -53,14 +53,25 @@ def _park(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, question_i
 
 
 def _resume(store: SqlAlchemyRunnerStore, lease_id: str, question_id: str) -> None:
-    store.record_spawn(
-        lease_id,
-        pid=99,
-        process_start_time="t",
-        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
-        spawned_at=_NOW,
-        park_resume=ParkResume(question_id, ANSWER_DELIVERED, "{}"),
-    )
+    lease = store.lease(lease_id)
+    assert lease is not None
+    with store.begin() as unit:
+        transaction = unit.lock_set(leases=[lease_id])
+        store.record_spawn(
+            lease_id,
+            pid=99,
+            process_start_time="t",
+            session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+            spawned_at=_NOW,
+            transaction=transaction,
+        )
+        store.record_answer_resume(
+            ParkResume(question_id, ANSWER_DELIVERED, "{}"),
+            lease_id=lease_id,
+            chunk_id=lease.chunk_id,
+            resumed_at=_NOW,
+            transaction=transaction,
+        )
 
 
 def test_open_parks_matches_open_park_per_lease(tmp_path: Path) -> None:

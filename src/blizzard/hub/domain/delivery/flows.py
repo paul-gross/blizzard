@@ -256,14 +256,15 @@ class LandingWrite:
 @dataclass(frozen=True)
 class LandingTerms:
     """What one repository a visit holds lands by, taken at the visit's first turn and kept for the visit: its policy,
-    its park timeout, and its position in the project's landing order — ``None`` when unranked. ``landing_policy`` is
-    the stored name, read open."""
+    its park timeout, its no-CI terms, and its position in the project's landing order — ``None`` when unranked.
+    ``landing_policy`` is the stored name, read open."""
 
     repository_id: str
     landing_policy: str
     park_timeout_hours: int | None = None
     landing_position: float | None = None
     allow_no_ci: bool = False
+    no_ci_grace_seconds: int | None = None
 
     @classmethod
     def candidate(
@@ -274,7 +275,14 @@ class LandingTerms:
         if record is None:
             return cls(repository_id, str(DEFAULT_LANDING_POLICY), None, position)
         fields = record.fields
-        return cls(repository_id, str(fields.landing_policy), fields.park_timeout_hours, position, fields.allow_no_ci)
+        return cls(
+            repository_id,
+            str(fields.landing_policy),
+            fields.park_timeout_hours,
+            position,
+            fields.allow_no_ci,
+            fields.no_ci_grace_seconds,
+        )
 
 
 @domain_model
@@ -365,6 +373,7 @@ def stamp_terms(
                 landing_position=taken.landing_position,
                 park_timeout_hours=taken.park_timeout_hours,
                 allow_no_ci=taken.allow_no_ci,
+                no_ci_grace_seconds=taken.no_ci_grace_seconds,
             )
             if (taken := terms.get(target.record)) is not None
             else replace(target, landing_position=positions.get(target.record))
@@ -373,10 +382,9 @@ def stamp_terms(
     )
 
 
-def is_stuck(outcomes: Sequence[str], defaults: HubNodeDefaults) -> bool:
-    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its ``defaults.stuck_after``
-    newest turns not ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
-    after = defaults.stuck_after
+def is_stuck(outcomes: Sequence[str], after: int) -> bool:
+    """Whether a visit whose ended turns answered ``outcomes``, newest first, is stuck: its ``after`` newest turns not
+    ``interrupted`` all ended ``cut-off``. An interrupted turn neither counts nor resets the run."""
     counted = [outcome for outcome in outcomes if outcome != TURN_INTERRUPTED][:after]
     return len(counted) == after and all(outcome == TURN_CUT_OFF for outcome in counted)
 
@@ -451,10 +459,11 @@ class PollPolicy:
         """The node's own overrides, else the hub's ``defaults`` — all of them for no node."""
         interval = node.poll_interval_seconds if node is not None else None
         timeout = node.poll_timeout_seconds if node is not None else None
+        park_floor = node.park_poll_floor_seconds if node is not None else None
         return cls(
             interval=timedelta(seconds=interval) if interval is not None else defaults.poll_interval,
             timeout=timedelta(seconds=timeout) if timeout is not None else defaults.poll_timeout,
-            park_floor=defaults.park_poll_floor,
+            park_floor=defaults.park_poll_floor_of(park_floor),
         )
 
     def due_at(self, row: HubNodePollFact) -> datetime:

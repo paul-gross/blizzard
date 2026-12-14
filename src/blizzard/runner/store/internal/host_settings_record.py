@@ -34,21 +34,16 @@ class HostSettingsRecord:
             row.key: Entry(json.loads(row.value) if row.value is not None else None, row.at_default) for row in rows
         }
 
-    def lock(self, conn: Connection) -> None:
-        """Serialize writers on the one row, inserting it at revision 0 before the first write."""
-        locked = conn.execute(
-            update(host_settings).where(host_settings.c.id == _ROW).values(revision=host_settings.c.revision)
-        ).rowcount
-        if not locked:
-            conn.execute(insert(host_settings).values(id=_ROW, revision=0, updated_at=self._clock.now()))
-
     def bump_revision(self, conn: Connection) -> int:
+        """The record's next revision, its one row inserted at it before the first write."""
         current = self.revision(conn)
-        conn.execute(
+        moved = conn.execute(
             update(host_settings)
             .where(host_settings.c.id == _ROW)
             .values(revision=current + 1, updated_at=self._clock.now())
-        )
+        ).rowcount
+        if not moved:
+            conn.execute(insert(host_settings).values(id=_ROW, revision=current + 1, updated_at=self._clock.now()))
         return current + 1
 
     def write_entries(self, conn: Connection, moved: Mapping[str, Entry], *, revision: int) -> None:

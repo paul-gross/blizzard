@@ -269,6 +269,8 @@ def test_show_prints_the_policy_and_a_forge_its_capabilities(client: TestClient)
         (["--policy", "merge-queue"], "landing_policy"),
         (["--park-timeout", "5"], "park_timeout_hours"),
         (["--park-timeout", "5", "--clear", "park-timeout"], "--park-timeout and --clear park-timeout contradict"),
+        (["--no-ci-grace", "0"], "no_ci_grace_seconds"),
+        (["--no-ci-grace", "5", "--clear", "no-ci-grace"], "--no-ci-grace and --clear no-ci-grace contradict"),
     ],
 )
 def test_edit_refuses_an_unknown_policy_a_timeout_off_park_and_a_value_beside_its_clear(
@@ -318,3 +320,33 @@ def test_allow_no_ci_flags_are_sparse_and_reversible(client: TestClient) -> None
     disabled = _repo(["edit", "blizzard", "--no-allow-no-ci"])
     assert disabled.exit_code == 0, disabled.output
     assert client.get("/api/repositories/blizzard").json()["allow_no_ci"] is False
+
+
+def test_the_no_ci_grace_is_set_on_create_and_edit_shown_by_get_and_cleared(client: TestClient) -> None:
+    _seed_forge()
+    _seed_credential()
+    created = _repo(
+        [
+            "create",
+            "blizzard",
+            *_COORDINATE,
+            "--base-branch",
+            "master",
+            "--credential",
+            "gh",
+            "--no-ci-grace",
+            "30",
+        ]
+    )
+    assert created.exit_code == 0, created.output
+    assert client.get("/api/repositories/blizzard").json()["no_ci_grace_seconds"] == 30
+    assert "no-CI grace 30s" in _repo(["get", "blizzard"]).output
+
+    edited = _repo(["edit", "blizzard", "--no-ci-grace", "45"])
+    assert edited.exit_code == 0, edited.output
+    assert client.get("/api/repositories/blizzard").json()["no_ci_grace_seconds"] == 45
+
+    cleared = _repo(["edit", "blizzard", "--clear", "no-ci-grace"])
+    assert cleared.exit_code == 0, cleared.output
+    assert client.get("/api/repositories/blizzard").json()["no_ci_grace_seconds"] is None
+    assert "no-CI grace" not in _repo(["get", "blizzard"]).output

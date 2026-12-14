@@ -22,6 +22,7 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageSnapshot,
     ExternalSubscriptionUsageWindow,
 )
+from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.throttle.usage_limits import FloorClear
 from blizzard.runner.usage.external_usage_sample import ExternalUsageSamplePass, SampledSubscription
@@ -73,7 +74,14 @@ def _store(tmp_path: Path):
 def _declared(
     slug: str = _SLUG, *, interval_seconds: int = 300, sampler: FakeSubscriptionSampler | None = None
 ) -> SampledSubscription:
-    return SampledSubscription(slug=slug, name=slug.title(), sample_interval_seconds=interval_seconds, sampler=sampler)
+    return SampledSubscription(
+        slug=slug,
+        name=slug.title(),
+        sample_interval_seconds=interval_seconds,
+        sampler=sampler,
+        unconfirmed_grace_seconds=3600,
+        assumed_reset_seconds=1800,
+    )
 
 
 def _pass(
@@ -83,7 +91,9 @@ def _pass(
     return ExternalUsageSamplePass(
         subscriptions=subscriptions,
         attempts=store,
-        early=FloorResampleTriggers(host.usage_limits, host.external_usage),
+        early=FloorResampleTriggers(
+            host.usage_limits, host.external_usage, {s.slug: FloorTiming.of(s) for s in subscriptions}
+        ),
         sink=_StoreSink(store),
         clock=clock,
     )

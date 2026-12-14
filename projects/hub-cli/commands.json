@@ -2722,6 +2722,27 @@
         "help": "The forge's web origin (default: derived from its API origin)."
       },
       {
+        "key": "rate-reserve-watching",
+        "help": "Percent of the rate limit held back from watching callers (default: 20).",
+        "kind": "integer"
+      },
+      {
+        "key": "rate-reserve-sweeping",
+        "help": "Percent of the rate limit held back from sweeping callers (default: 40).",
+        "kind": "integer"
+      },
+      {
+        "key": "attempt-timeout",
+        "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
+        "kind": "float",
+        "meta": "FLOAT"
+      },
+      {
+        "key": "retry-delays",
+        "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry (default: the hub's, 1,3).",
+        "meta": "LIST"
+      },
+      {
         "key": "json",
         "flag": true,
         "help": "Print the raw response body as JSON."
@@ -2740,7 +2761,7 @@
   },
   "forge edit": {
     "area": "connections",
-    "help": "Change only the stated fields of FORGE; a no-op keeps its revision.",
+    "help": "Change only the stated fields of FORGE; a no-op keeps its revision. Refused when a field is given both a value\nand its clear.",
     "params": [
       {
         "key": "forge",
@@ -2767,6 +2788,46 @@
         "key": "clear-web-base",
         "flag": true,
         "help": "Derive the web origin from the API origin."
+      },
+      {
+        "key": "rate-reserve-watching",
+        "help": "Percent of the rate limit held back from watching callers (20 when unset).",
+        "kind": "integer"
+      },
+      {
+        "key": "rate-reserve-sweeping",
+        "help": "Percent of the rate limit held back from sweeping callers (40 when unset).",
+        "kind": "integer"
+      },
+      {
+        "key": "clear-rate-reserve-watching",
+        "flag": true,
+        "help": "Return the watching reserve to its default."
+      },
+      {
+        "key": "clear-rate-reserve-sweeping",
+        "flag": true,
+        "help": "Return the sweeping reserve to its default."
+      },
+      {
+        "key": "attempt-timeout",
+        "help": "Seconds each connect, send, read, or pool wait of a forge call may take (default: the hub's, 30).",
+        "kind": "float",
+        "meta": "FLOAT"
+      },
+      {
+        "key": "retry-delays",
+        "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry (default: the hub's, 1,3).",
+        "meta": "LIST"
+      },
+      {
+        "key": "clear",
+        "multiple": true,
+        "choices": [
+          "attempt-timeout",
+          "retry-delays"
+        ],
+        "help": "Clear a field back to its default; repeatable."
       },
       {
         "key": "if-match",
@@ -4736,6 +4797,12 @@
         "kind": "integer"
       },
       {
+        "key": "no-ci-grace",
+        "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+        "meta": "SECONDS",
+        "kind": "integer"
+      },
+      {
         "key": "allow-no-ci",
         "flag": true,
         "secondary": [
@@ -4823,6 +4890,12 @@
         "kind": "integer"
       },
       {
+        "key": "no-ci-grace",
+        "help": "How long a commit whose checks read empty waits before it escalates, in seconds.",
+        "meta": "SECONDS",
+        "kind": "integer"
+      },
+      {
         "key": "allow-no-ci",
         "flag": true,
         "secondary": [
@@ -4843,9 +4916,10 @@
         "key": "clear",
         "multiple": true,
         "choices": [
-          "park-timeout"
+          "park-timeout",
+          "no-ci-grace"
         ],
-        "help": "Clear a field; repeatable. Clearing park-timeout sets it back to its default."
+        "help": "Clear a field; repeatable. Clearing park-timeout or no-ci-grace sets it back to its default."
       },
       {
         "key": "if-match",
@@ -6677,6 +6751,18 @@
         "help": "Whether the hub annotates items on the forge."
       },
       {
+        "key": "held-for",
+        "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+        "kind": "integer range",
+        "min": 0,
+        "meta": "SECONDS"
+      },
+      {
+        "key": "timeout",
+        "help": "How long one request to the source may take, in seconds.",
+        "meta": "SECONDS"
+      },
+      {
         "key": "json",
         "flag": true,
         "help": "Print the raw response body as JSON."
@@ -6740,13 +6826,25 @@
         "help": "Turn forge annotation on or off."
       },
       {
+        "key": "held-for",
+        "help": "How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
+        "kind": "integer range",
+        "min": 0,
+        "meta": "SECONDS"
+      },
+      {
+        "key": "timeout",
+        "help": "How long one request to the source may take, in seconds.",
+        "meta": "SECONDS"
+      },
+      {
         "key": "clear",
         "multiple": true,
         "choices": [
-          "secret"
+          "held-for",
+          "timeout"
         ],
-        "help": "Clear a field; repeatable. Clearing secret unsets it.",
-        "hidden": true
+        "help": "Clear a field; repeatable. Clearing held-for or timeout sets it back to its default."
       },
       {
         "key": "if-match",

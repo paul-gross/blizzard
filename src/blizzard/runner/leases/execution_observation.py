@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.instants import as_utc
@@ -79,8 +79,8 @@ class IWriteExecutionObservationRepository(IReadExecutionObservationRepository, 
         report warned on; an empty ``report_kind`` records the observation alone and returns ``None``."""
         ...
 
-    def prune_execution_observations(self, *, now: datetime) -> int:
-        """Compact observations older than the store's own retention window, keeping each lease's
+    def prune_execution_observations(self, *, now: datetime, retention: timedelta) -> int:
+        """Compact observations older than ``retention`` (`retention.execution_observation_days`), keeping each lease's
         newest row and its newest warning row regardless of age, so the cadence anchor and the
         warning dedupe answer identically before and after. Returns the number of rows pruned."""
         ...

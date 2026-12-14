@@ -21,7 +21,6 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.usage import UsageLimit
 from blizzard.runner.leases.elicitation import (
-    ELICITATION_STALENESS_THRESHOLD,
     ElicitationNotRecorded,
     ElicitationVerb,
     PendingElicitation,
@@ -49,6 +48,9 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
+#: A configured bound well under the 900-second default, so the bound the collector holds to is the runner's own.
+_STALE_AFTER_SECONDS = 120
+_BOUND = timedelta(seconds=_STALE_AFTER_SECONDS)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
 
@@ -101,7 +103,7 @@ def _ctx(
     hub = FakeHub()
     hub.envelopes["ch_1"] = _build_envelope()
     hub.claim_outcome = claimed_outcome("ch_1", _build_envelope())
-    return make_context(
+    ctx = make_context(
         store,
         hub=hub,
         provider=FakeProvider({"e1": "/ws/e1"}),
@@ -109,6 +111,7 @@ def _ctx(
         probe=probe,
         clock=clock or FixedClock(_NOW),
     )
+    return replace(ctx, config=replace(ctx.config, judgement_verdict_stale_after_seconds=_STALE_AFTER_SECONDS))
 
 
 def test_advance_launches_then_collects_across_two_passes(tmp_path: Path):
@@ -285,7 +288,7 @@ def test_elicitation_past_staleness_bound_fails_the_attempt(tmp_path: Path):
     ctx = _ctx(store, harness=harness, probe=FakeProbe(), clock=clock)
 
     Advance(ctx).run()  # launch
-    clock.advance(ELICITATION_STALENESS_THRESHOLD + timedelta(seconds=1))
+    clock.advance(_BOUND + timedelta(seconds=1))
     Advance(ctx).run()  # collect finds it lost, past the bound — fails the attempt
 
     assert store.in_flight_elicitation("lease_1", 1) is None
@@ -310,7 +313,7 @@ def test_a_hung_elicitation_past_staleness_fails_even_while_alive(tmp_path: Path
     elicitation = store.in_flight_elicitation("lease_1", 1)
     assert elicitation is not None and elicitation.pid is not None
     probe.alive = {(elicitation.pid, elicitation.process_start_time)}  # still running — hung
-    clock.advance(ELICITATION_STALENESS_THRESHOLD + timedelta(seconds=1))
+    clock.advance(_BOUND + timedelta(seconds=1))
 
     Advance(ctx).run()  # collect — past the bound even though the process is still alive
 
@@ -322,7 +325,7 @@ def test_a_hung_elicitation_past_staleness_fails_even_while_alive(tmp_path: Path
 def test_usage_limited_judge_elicitation_observed_past_staleness_still_pauses_not_fails(tmp_path: Path):
     """An exited elicitation is classified for a usage limit AHEAD
     of the staleness bound — a delayed tick or a runner outage that only gets around to
-    observing the exit after the 15-minute bound must still pause, never fail the attempt,
+    observing the exit after the bound must still pause, never fail the attempt,
     exactly the regression this exists to prevent."""
     store = _store(tmp_path)
     _seed_running_lease(store)
@@ -333,7 +336,7 @@ def test_usage_limited_judge_elicitation_observed_past_staleness_still_pauses_no
     ctx = _ctx(store, harness=harness, probe=FakeProbe(), clock=clock)
 
     Advance(ctx).run()  # launch
-    clock.advance(ELICITATION_STALENESS_THRESHOLD + timedelta(seconds=1))
+    clock.advance(_BOUND + timedelta(seconds=1))
     Advance(ctx).run()  # collect — exited long ago, but classified before the staleness check
 
     assert store.local_paused() is False  # marked, never braked
@@ -521,7 +524,7 @@ def test_a_judge_resume_launches_over_the_standing_record_and_sweeps_its_files(t
     store = _store(tmp_path)
     _seed_running_lease(store)
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
-    clock = FixedClock(_NOW + ELICITATION_STALENESS_THRESHOLD + timedelta(minutes=5))
+    clock = FixedClock(_NOW + _BOUND + timedelta(minutes=5))
     ctx = _ctx(store, harness=harness, probe=FakeProbe(), clock=clock)
     files = ctx.elicitation_files
     first, second = files.output_path("lease_1", 1, attempt=0), files.output_path("lease_1", 1, attempt=1)
@@ -542,7 +545,7 @@ def test_a_judge_resume_launches_over_the_standing_record_and_sweeps_its_files(t
     assert (record.relaunch_count, record.first_launched_at.replace(tzinfo=UTC)) == (0, clock.now())
     assert not os.path.exists(second)
     assert harness.judge_output_paths == [first]  # relaunched fresh into attempt 0
-    assert not record.stale(clock.now())
+    assert not record.stale(clock.now(), stale_after=_BOUND)
 
 
 def test_a_judge_launch_uses_the_callers_generation_and_elicitation_reads_over_the_stores(tmp_path: Path):
@@ -651,3 +654,21 @@ def test_unpausing_while_the_named_elicitation_is_still_alive_leaves_it_standing
     assert (len(harness.judged), harness.resumed) == (1, [])
     assert store.in_flight_elicitation("lease_1", 1) is not None
     assert store.pause_parked_lease_ids() == {"lease_1"}
+
+
+def test_a_lost_elicitation_under_the_configured_bound_relaunches(tmp_path: Path):
+    """Short of the runner's configured bound, an exited elicitation with no output relaunches into a fresh attempt
+    rather than failing the lease."""
+    store = _store(tmp_path)
+    _seed_running_lease(store)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass", judge_output="")
+    clock = FixedClock(_NOW)
+    ctx = _ctx(store, harness=harness, probe=FakeProbe(), clock=clock)
+
+    Advance(ctx).run()  # launch
+    clock.advance(_BOUND - timedelta(seconds=1))
+    Advance(ctx).run()  # collect finds it lost, under the bound — relaunches
+
+    record = store.in_flight_elicitation("lease_1", 1)
+    assert record is not None and record.relaunch_count == 1
+    assert store.active_lease("lease_1") is not None

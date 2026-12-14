@@ -111,6 +111,15 @@ class ForgeEntry(BaseModel):
     kind: str
     api_base: str
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
+
+
+class ForgeEntryWithTiming(ForgeEntry):
+    """A forge entry including how its calls are timed; an explicit ``null`` returns either field to its default."""
+
+    attempt_timeout_seconds: float | None = None
+    retry_delays_seconds: list[float] | None = None
 
 
 class CredentialEntry(BaseModel):
@@ -158,6 +167,11 @@ class WorkSourceEntryV3(BaseModel):
     forge: str
     annotate: bool = False
     credential: str | None = None
+    #: How long a successful read of an item answers for it, in seconds, and how long one request may take; ``null``
+    #: reads as the default, and on an existing source clears it back to the default. An export leaves an unset one
+    #: out, so a source setting neither exports as it did before either existed.
+    held_for_seconds: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    timeout_seconds: float | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class UrgencyEntry(BaseModel):
@@ -251,13 +265,15 @@ class ConfigDocumentV3Export(WireModel):
 
 
 class RepositoryEntryV3WithHistory(RepositoryEntryV3):
-    """A version-3 repository entry including its history requirement."""
+    """A version-3 repository entry including its history requirement and no-CI grace."""
 
     history: RepositoryHistory = RepositoryHistory.ANY
+    #: Seconds an empty check read waits before escalating; ``null`` is, or restores, the default.
+    no_ci_grace_seconds: int | None = None
 
 
 class ConfigDocumentV3WithHistory(BaseModel):
-    """A version-3 document including repository history requirements."""
+    """A version-3 document including repository history requirements, no-CI graces, and forge call timing."""
 
     model_config = ConfigDict(extra="forbid")
     version: Literal[3]
@@ -265,7 +281,7 @@ class ConfigDocumentV3WithHistory(BaseModel):
     urgencies: list[UrgencyEntry] = []
     urgency_order: list[str] | None = None
     settings: SettingsEntry | None = None
-    forges: list[ForgeEntry] = []
+    forges: list[ForgeEntryWithTiming] = []
     secrets: list[str] = []
     credentials: list[CredentialEntry] = []
     work_sources: list[WorkSourceEntryV3] = []

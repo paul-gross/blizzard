@@ -20,7 +20,6 @@ from blizzard.runner.environments.provider import AcquiredEnvironment, target_na
 from blizzard.runner.environments.repository import EnvBinding, IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.adapter import (
-    DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS,
     HarnessSpawnError,
     HarnessVersionChangedError,
     IHarnessWorkerLifecycle,
@@ -83,6 +82,7 @@ from blizzard.runner.throttle.gate import (
     ThrottleGate,
 )
 from blizzard.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.transcripts.invocation_boundaries import IWriteInvocationBoundaryRepository, spawn_boundary_kind
 from blizzard.runner.transcripts.transcript_pump import (
     TranscriptPumpConfig,
@@ -171,6 +171,8 @@ class SpawnStores(TranscriptPumpStores, GateStores, OrphanStores, Protocol):
     def pause(self) -> IWritePauseRepository: ...
     @property
     def tokens(self) -> IWriteTokenRepository: ...
+    @property
+    def transactions(self) -> IRunnerTransactions: ...
 
 
 class SpawnHostStores(GateHostStores, Protocol):
@@ -191,6 +193,10 @@ class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
     def default_retries_max(self) -> int: ...
     @property
     def default_checks_timeout_seconds(self) -> int: ...
+    @property
+    def default_time_limit_seconds(self) -> int | None: ...
+    @property
+    def harness_identity_timeout_seconds(self) -> float: ...
     @property
     def local_api_url(self) -> str: ...
     @property
@@ -570,7 +576,7 @@ class Spawner:
         # Still blocks the tick pass on one lease — unlike `judge()`'s already-identified,
         # pollable-later wait, there is no durable record shape yet for this one; bound kept short instead.
         try:
-            handle = pending.await_identity(DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS)
+            handle = pending.await_identity(self.ctx.config.harness_identity_timeout_seconds)
         except WorkerIdentityError as exc:
             # A real, durably-provisional process — kill it and mark it unidentified;
             # the lease stays OPEN until REAP's sweep closes it via `Attempt.fail` (a retry).
@@ -599,15 +605,34 @@ class Spawner:
             raise
         _CP_AFTER_IDENTITY.reached()  # identity known; not yet the authoritative record
         spawned_session = SessionReference(owner, handle.session_id)
-        self.ctx.stores.liveness.record_identified_spawn(
-            lease.lease_id,
-            session=spawned_session,
-            identified_at=self.ctx.clock.now(),
-            harness_version=version,
-            spawn_cwd=SpawnCwd(
-                self.ctx.workspaces.spawn_root(workspace_id), environments[0].workdir if environments else None
-            ).path,
-        )
+        identified_at = self.ctx.clock.now()
+        spawn_cwd = SpawnCwd(
+            self.ctx.workspaces.spawn_root(workspace_id), environments[0].workdir if environments else None
+        ).path
+        # The authoritative session and its generation's transcript segment commit as one.
+        with self.ctx.stores.transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease.lease_id])
+            generation = self.ctx.stores.liveness.record_identified_spawn(
+                lease.lease_id,
+                session=spawned_session,
+                identified_at=identified_at,
+                harness_version=version,
+                transaction=transaction,
+            )
+            self.ctx.stores.transcript_ledger.open_transcript_segment(
+                chunk_id=chunk_id,
+                node_id=envelope.node.node_id,
+                epoch=lease.epoch,
+                generation=generation,
+                lease_id=lease.lease_id,
+                stamped_at=identified_at,
+                session=spawned_session,
+                spawn_cwd=spawn_cwd,
+                continues_session=True,
+                model=lease.model,
+                effort=lease.effort,
+                transaction=transaction,
+            )
         if self.ctx.events is not None:
             # The 'created' mint alone leaves `spawning` -> `running` unannounced.
             self.ctx.events.publish_lease_changed(
@@ -899,6 +924,9 @@ class Spawner:
                     checks_timeout_seconds=node.checks_timeout
                     if node.checks_timeout is not None
                     else self.ctx.config.default_checks_timeout_seconds,
+                    time_limit_seconds=node.time_limit_seconds
+                    if node.time_limit_seconds is not None
+                    else self.ctx.config.default_time_limit_seconds,
                     session_name=None if node.mode == "shell" else node.session_name,
                     resolved_model=model,
                     resolved_effort=effort,

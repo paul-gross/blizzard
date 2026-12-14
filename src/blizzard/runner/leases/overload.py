@@ -17,9 +17,9 @@ from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.elicitation import IReadElicitationRepository
 
 __all__ = [
-    "BACKOFF_BASE_SECONDS",
-    "BACKOFF_CAP_SECONDS",
-    "BACKOFF_LIMIT",
+    "DEFAULT_OVERLOAD_ATTEMPTS",
+    "DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS",
+    "DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS",
     "IReadOverloadRepository",
     "IWriteOverloadRepository",
     "InvocationKind",
@@ -31,19 +31,17 @@ __all__ = [
 
 InvocationKind = Literal["worker", "judge"]
 
-#: The declared policy: the first overload in a streak backs off this long, doubling.
-BACKOFF_BASE_SECONDS = 60
-#: Part of the policy formula; never actually reached at ``BACKOFF_LIMIT``.
-BACKOFF_CAP_SECONDS = 15 * 60
-#: The streak ordinal that falls through to today's behavior instead of backing off again.
-BACKOFF_LIMIT = 5
+#: The runner settings' defaults: the first wait, the ceiling its doubling stops at, and the streak that falls through.
+DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS = 60
+DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS = 15 * 60
+DEFAULT_OVERLOAD_ATTEMPTS = 5
 
 
 @domain_model
 @dataclass(frozen=True)
 class OverloadExit:
     """One recorded overload exit on a (lease, epoch) — ``resume_after`` is ``None`` for a
-    fall-through (the streak hit :data:`BACKOFF_LIMIT`) rather than a scheduled wake.
+    fall-through (the streak hit its configured attempts) rather than a scheduled wake.
     ``invocation_identity`` is the generation (worker) or the elicitation's own launch
     instant (judge) — whichever this backoff closes against once that invocation moves on."""
 
@@ -109,9 +107,12 @@ class OverloadStreak:
         invocation_kind: InvocationKind,
         invocation_identity: str,
         at: datetime,
+        base_seconds: int,
+        cap_seconds: int,
+        attempts: int,
     ) -> OverloadExit:
-        """The next overload exit in this streak. Short of :data:`BACKOFF_LIMIT` it backs off for
-        its ordinal's :func:`backoff_delay`; at the limit it falls through to the ordinary path."""
+        """The next overload exit in this streak. Short of ``attempts`` it backs off for its
+        ordinal's :func:`backoff_delay`; at ``attempts`` it falls through to the ordinary path."""
         ordinal = self.count + 1
         return OverloadExit(
             lease_id=lease_id,
@@ -122,16 +123,19 @@ class OverloadStreak:
             invocation_identity=invocation_identity,
             streak_ordinal=ordinal,
             observed_at=at,
-            resume_after=at + backoff_delay(ordinal) if ordinal < BACKOFF_LIMIT else None,
+            resume_after=(
+                at + backoff_delay(ordinal, base_seconds=base_seconds, cap_seconds=cap_seconds)
+                if ordinal < attempts
+                else None
+            ),
         )
 
 
-def backoff_delay(streak_ordinal: int) -> timedelta:
-    """The wait before this streak position's own resume — 60/120/240/480s for
-    ordinals 1-4, capped at 15 minutes (never reached at :data:`BACKOFF_LIMIT`).
-    ``streak_ordinal`` is 1-indexed: the first overload in a streak backs off 60s."""
-    seconds = min(BACKOFF_BASE_SECONDS * (2 ** (streak_ordinal - 1)), BACKOFF_CAP_SECONDS)
-    return timedelta(seconds=seconds)
+def backoff_delay(streak_ordinal: int, *, base_seconds: int, cap_seconds: int) -> timedelta:
+    """The wait before this streak position's own resume: ``base_seconds`` doubling per
+    ordinal, held at ``cap_seconds``. ``streak_ordinal`` is 1-indexed: the first overload in
+    a streak backs off ``base_seconds``."""
+    return timedelta(seconds=min(base_seconds * (2 ** (streak_ordinal - 1)), cap_seconds))
 
 
 class IReadOverloadRepository(Protocol):

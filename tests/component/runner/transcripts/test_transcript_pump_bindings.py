@@ -16,6 +16,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support.runner_fakes import FakeTranscriptSource, SqlAlchemyRunnerStore
 from tests.support.scaffolding import count_rows_read
+from tests.support.spawn_records import record_spawn_in_unit
 from tests.support.transcript_pump_world import (
     PUMP_NOW,
     lease_segment,
@@ -44,7 +45,8 @@ def _open_segment(
             chunk_id=chunk_id, environment_id=f"env-{n}", workdir=f"/ws/{n}", bound_at=PUMP_NOW, workspace_id=None
         )
     mint_lease(ctx, f"lease_{n}", chunk_id)
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         f"lease_{n}",
         pid=1,
         process_start_time="1",

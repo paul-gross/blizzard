@@ -228,9 +228,15 @@ def test_node_defaults_default_and_round_trip_through_to_toml_and_load(tmp_path:
         poll_timeout_seconds=10800,
         stuck_after=3,
         park_poll_floor_seconds=120,
+        ci_reruns=1,
     )
     moved = NodeDefaultsConfig(
-        bounce_cap=8, poll_interval_seconds=45, poll_timeout_seconds=600, stuck_after=4, park_poll_floor_seconds=300
+        bounce_cap=8,
+        poll_interval_seconds=45,
+        poll_timeout_seconds=600,
+        stuck_after=4,
+        park_poll_floor_seconds=300,
+        ci_reruns=0,
     )
     edited = dataclasses.replace(config, node_defaults=moved)
     edited.config_path.write_text(edited.to_toml())
@@ -248,10 +254,28 @@ def test_node_defaults_must_be_positive_integers(tmp_path: Path, key: str, value
         load_hub_config(tmp_path)
 
 
+@pytest.mark.parametrize("value", ["-1", '"1"', "true"])
+def test_node_defaults_ci_reruns_must_be_a_non_negative_integer(tmp_path: Path, value: str) -> None:
+    (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\nci_reruns = {value}\n")
+    with pytest.raises(HubConfigError, match=re.escape("node_defaults.ci_reruns")):
+        load_hub_config(tmp_path)
+
+
 def test_node_default_durations_must_fit_timedelta(tmp_path: Path) -> None:
     (tmp_path / "blizzard-hub.toml").write_text("[node_defaults]\npoll_timeout_seconds = 86400000000000\n")
     with pytest.raises(HubConfigError, match=re.escape("node_defaults.poll_timeout_seconds")):
         load_hub_config(tmp_path)
+
+
+def test_runner_usage_stale_after_seconds_defaults_to_900_and_round_trips_through_to_toml_and_load(
+    tmp_path: Path,
+) -> None:
+    config = _hub_config(tmp_path)
+    assert config.runner_usage_stale_after_seconds == 900
+    edited = dataclasses.replace(config, runner_usage_stale_after_seconds=3600)
+    edited.config_path.write_text(edited.to_toml())
+
+    assert load_hub_config(edited.root).runner_usage_stale_after_seconds == 3600
 
 
 def test_annotation_interval_seconds_absent_from_toml_defaults_to_120(tmp_path: Path) -> None:
@@ -1138,7 +1162,15 @@ auth_path = "/a/auth.json"
 """
 
 
-@pytest.mark.parametrize("key", ["action_pass_seconds", "annotation_interval_seconds", "runner_offline_after_seconds"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "action_pass_seconds",
+        "annotation_interval_seconds",
+        "runner_offline_after_seconds",
+        "runner_usage_stale_after_seconds",
+    ],
+)
 @pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
 def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
     from blizzard.hub.config import ConfigError
@@ -1148,12 +1180,13 @@ def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, 
         load_hub_config(tmp_path)
 
 
-def test_runner_offline_cutoff_must_fit_timedelta(tmp_path: Path) -> None:
+@pytest.mark.parametrize("key", ["runner_offline_after_seconds", "runner_usage_stale_after_seconds"])
+def test_runner_thresholds_must_fit_timedelta(tmp_path: Path, key: str) -> None:
     from blizzard.hub.config import ConfigError
 
     config = tmp_path / "blizzard-hub.toml"
-    config.write_text("runner_offline_after_seconds = 86399999999999\n")
-    assert load_hub_config(tmp_path).runner_offline_after_seconds == 86399999999999
-    config.write_text("runner_offline_after_seconds = 86400000000000\n")
-    with pytest.raises(ConfigError, match="runner_offline_after_seconds"):
+    config.write_text(f"{key} = 86399999999999\n")
+    assert getattr(load_hub_config(tmp_path), key) == 86399999999999
+    config.write_text(f"{key} = 86400000000000\n")
+    with pytest.raises(ConfigError, match=key):
         load_hub_config(tmp_path)

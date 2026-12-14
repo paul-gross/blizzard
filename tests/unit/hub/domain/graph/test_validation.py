@@ -379,6 +379,38 @@ def test_non_positive_checks_timeout_is_an_error() -> None:
     assert any("`checks_timeout` must be a positive number of seconds" in e for e in result.errors), result.errors
 
 
+def test_a_positive_time_limit_on_a_runner_node_is_legal() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = 1800
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+def test_a_time_limit_on_a_hub_node_is_an_error() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["time_limit_seconds"] = 1800
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert any("hub node `deliver`: `time_limit_seconds` is only legal on runner nodes" in e for e in result.errors), (
+        result.errors
+    )
+
+
+@pytest.mark.parametrize("limit", [0, -5, 2_147_483_648, 10**30])
+def test_a_time_limit_outside_the_storable_range_is_an_error(limit: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = limit
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert any("`time_limit_seconds` must be a positive number of seconds" in e for e in result.errors), result.errors
+
+
+@pytest.mark.parametrize("limit", [30.5, True, "abc"])
+def test_a_time_limit_that_is_not_a_whole_number_fails_to_parse(limit: object) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = limit
+    with pytest.raises(GraphParseError, match="`time_limit_seconds` must be a whole number"):
+        GraphDoc.of(doc)
+
+
 # --- Retired node keys ------------------------------------------------------
 
 
@@ -444,3 +476,71 @@ def test_a_prompt_addendum_on_a_same_graph_edge_is_accepted() -> None:
     doc = _min_build_deliver()
     _build_pass(doc)["prompt_addendum"] = "mind the gap"
     assert Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result.errors == []
+
+
+# --- A hub node's overrides of hub settings ---------------------------------
+
+_HUB_OVERRIDE_KEYS = ["stuck_after", "park_poll_floor_seconds", "action_timeout_seconds"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", [1, 2_147_483_647])
+def test_a_hub_override_key_in_range_on_a_hub_node_mints(key: str, value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", [0, -1, 2_147_483_648])
+def test_a_hub_override_key_out_of_range_is_refused_naming_the_node_and_key(key: str, value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == [f"hub node `deliver`: `{key}` must be from 1 to 2147483647"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+def test_a_hub_override_key_on_an_agent_node_is_refused_naming_the_node_and_key(key: str) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"][key] = 5
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == [f"node `build`: `{key}` is only legal on a hub node (`executor: hub`)"]
+
+
+@pytest.mark.parametrize("key", _HUB_OVERRIDE_KEYS)
+@pytest.mark.parametrize("value", ["90s", 1.5, True])
+def test_a_hub_override_key_that_is_no_whole_number_is_a_parse_error_naming_the_node_and_key(
+    key: str, value: object
+) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"][key] = value
+    with pytest.raises(GraphParseError, match=f"node 'deliver': `{key}` must be a whole number"):
+        GraphDoc.of(doc)
+
+
+# --- A hub node's inherited-failure rerun count ------------------------------
+
+
+@pytest.mark.parametrize("value", [0, 1, 2_147_483_647])
+def test_ci_reruns_in_range_on_a_hub_node_mints(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["ci_reruns"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("value", [-1, 2_147_483_648])
+def test_ci_reruns_out_of_range_is_refused_naming_the_node(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["ci_reruns"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["hub node `deliver`: `ci_reruns` must be from 0 to 2147483647"]
+
+
+def test_ci_reruns_on_a_runner_node_is_refused_naming_the_node() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["ci_reruns"] = 2
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["node `build`: `ci_reruns` is only legal on a hub node (`executor: hub`)"]

@@ -40,7 +40,6 @@ from blizzard.runner.hub.client import (
     RouteClaimOutcome,
     TerminalDenial,
 )
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.dormant import DormantSession
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
@@ -52,6 +51,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.throttle.pause import ILockedBrakes, LocalBrake, PauseService
 from blizzard.runner.throttle.usage_limits import FloorClear
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.paused import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
     _HANDLE,  # pyright: ignore[reportPrivateUsage]
@@ -688,7 +688,7 @@ def test_reap_at_exhausted_retries_does_not_escalate_while_locally_paused(tmp_pa
     exhausted = store.active_lease_for_chunk("ch_1")
     assert exhausted is not None and exhausted.pid is not None and exhausted.process_start_time is not None
     store.record_heartbeat(lease_id=exhausted.lease_id, beat_at=_NOW)
-    later = _NOW + HEARTBEAT_STALENESS_THRESHOLD + timedelta(minutes=5)
+    later = _NOW + HUNG_AFTER + timedelta(minutes=5)
     probe = FakeProbe(alive={(exhausted.pid, exhausted.process_start_time)})
     ctx = make_context(
         store,
@@ -1041,7 +1041,16 @@ def _limited_ctx(
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     subscriptions = (
-        (ResolvedSubscription(slug=subscription, name="Anthropic", provider="anthropic", sample_interval_seconds=60),)
+        (
+            ResolvedSubscription(
+                slug=subscription,
+                name="Anthropic",
+                provider="anthropic",
+                sample_interval_seconds=60,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
+        )
         if subscription is not None
         else ()
     )

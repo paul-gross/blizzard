@@ -14,7 +14,6 @@ This module, not ``runner/store/``, is their home, since no Protocol may be decl
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -38,7 +37,6 @@ from blizzard.runner.host_records.ports import IReadHostRecordRepository, IWrite
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hosting.ports import (
     IReadHostedRunnerRepository,
-    IWriteAdmittedHosting,
     IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
@@ -58,7 +56,6 @@ from blizzard.runner.leases.execution_observation import (
     IWriteExecutionObservationRepository,
 )
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
     IReadAttachmentRepository,
@@ -76,7 +73,6 @@ from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWr
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
 from blizzard.runner.settings.ports import (
-    IApplySettingsRecord,
     IReadHostPassSnapshot,
     IReadHostSettings,
     IReadRunnerSettings,
@@ -91,7 +87,7 @@ from blizzard.runner.throttle.usage_limits import (
     IWriteSubscriptionUsageLimitRepository,
 )
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IHostLocks
+from blizzard.runner.transactions import IHostLocks, IRunnerTransactions, RunnerReadTransaction
 from blizzard.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
@@ -187,7 +183,6 @@ class IWriteRunnerStore(
     IWriteUsageRepository,
     IWriteAttachmentRepository,
     IWriteGitCommitDeclarationRepository,
-    IWriteLeaseLock,
     IWriteCheckRepository,
     IWriteElicitationRepository,
     IWriteInvocationBoundaryRepository,
@@ -226,8 +221,8 @@ class RunnerStores:
     usage: IWriteUsageRepository
     attachments: IWriteAttachmentRepository
     git_commit_declarations: IWriteGitCommitDeclarationRepository
-    #: The lease-row lock a declaration's admission and an outcome's capture each run as one unit under.
-    lease_lock: IWriteLeaseLock
+    #: The runner-bound opener of the lease-locked units.
+    transactions: IRunnerTransactions
     checks: IWriteCheckRepository
     elicitations: IWriteElicitationRepository
     invocation_boundaries: IWriteInvocationBoundaryRepository
@@ -309,13 +304,6 @@ class RunnerReadStores:
         )
 
 
-class IHeldSettingsRecords(Protocol):
-    """The settings record of each runner the host serves now, by id, as a host settings document's apply reaches
-    them."""
-
-    def records(self) -> Mapping[str, IApplySettingsRecord]: ...
-
-
 class IRunnerAudit(Protocol):
     """The reads that span every runner: the invariant checker's audit, which runners the store's identity rows name,
     and what a workspace's shared pool holds."""
@@ -330,8 +318,9 @@ class IRunnerAudit(Protocol):
         moment; rolled back and closed on leaving the ``with``."""
         ...
 
-    def named_runners(self) -> tuple[str, ...]:
-        """The ids of the runners the store's identity rows name, oldest first — empty for a store none has joined."""
+    def named_runners(self, *, transaction: RunnerReadTransaction | None = None) -> tuple[str, ...]:
+        """The ids of the runners the store's identity rows name, oldest first — empty for a store none has joined —
+        read in ``transaction`` when given."""
         ...
 
     def recorded_names(self) -> dict[str, RecordedName]:
@@ -355,7 +344,6 @@ class IRunnerAudit(Protocol):
 
 class IWriteHostedRunnerRows(
     IWriteHostedRunnerRepository,
-    IWriteAdmittedHosting,
     IWriteCarriedHosting,
     IWriteRemovedHostingRepository,
     Protocol,

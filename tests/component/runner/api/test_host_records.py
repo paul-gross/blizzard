@@ -274,3 +274,16 @@ def test_a_host_free_app_refuses_every_record_write(tmp_path: Path) -> None:
         assert client.put(f"{_WORKSPACES}/{TEST_WORKSPACE_ID}/prompt", json={"prompt": "x"}).status_code == 503
         assert client.post(_WORKSPACES, json={"id": "ws-x"}).status_code == 503
         assert [i["workspace_id"] for i in _ok(client.get(_WORKSPACES))["items"]] == [TEST_WORKSPACE_ID]
+
+
+@pytest.mark.parametrize("key", ["git_timeout_seconds", "winter_timeout_seconds"])
+def test_a_non_finite_timeout_is_refused_by_key_rather_than_read_as_a_reset(hosted: HostedApp, key: str) -> None:
+    with TestClient(hosted.app) as client:
+        response = client.patch(
+            f"{_WORKSPACES}/{TEST_WORKSPACE_ID}",
+            content=f'{{"{key}": 1e999}}',
+            headers={"If-Match": "1", "content-type": "application/json"},
+        )
+
+        refused = _problem(response, 422, "settings_invalid")
+        assert [error["key"] for error in refused["errors"]] == [key]

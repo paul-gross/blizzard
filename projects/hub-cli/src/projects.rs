@@ -385,8 +385,20 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         "project" if create => {
             body["description"] = json!(i.arg("description").unwrap_or_default())
         }
-        "source" if create || i.given("annotate") || i.given("no-annotate") => {
-            body["annotate"] = json!(i.has("annotate"))
+        "source" => {
+            if create || i.given("annotate") || i.given("no-annotate") {
+                body["annotate"] = json!(i.has("annotate"));
+            }
+            if let Some(seconds) = i.arg("held-for") {
+                body["held_for_seconds"] = json!(
+                    seconds
+                        .parse::<i64>()
+                        .map_err(|_| Failure::usage("--held-for must be an integer"))?
+                );
+            }
+            if let Some(seconds) = i.arg("timeout") {
+                body["timeout_seconds"] = json!(seconds_value(seconds)?);
+            }
         }
         "repo" => {
             if let Some(hours) = i.arg("park-timeout") {
@@ -394,6 +406,13 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
                     hours
                         .parse::<i64>()
                         .map_err(|_| Failure::usage("--park-timeout must be an integer"))?
+                );
+            }
+            if let Some(seconds) = i.arg("no-ci-grace") {
+                body["no_ci_grace_seconds"] = json!(
+                    seconds
+                        .parse::<i64>()
+                        .map_err(|_| Failure::usage("--no-ci-grace must be an integer"))?
                 );
             }
             if i.given("allow-no-ci") || i.given("no-allow-no-ci") {
@@ -404,8 +423,10 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
     }
     for field in i.many("clear") {
         let key = match (kind, field) {
-            ("source", "secret") => "secret",
+            ("source", "held-for") => "held_for_seconds",
+            ("source", "timeout") => "timeout_seconds",
             ("repo", "park-timeout") => "park_timeout_hours",
+            ("repo", "no-ci-grace") => "no_ci_grace_seconds",
             _ => return Err(Failure::usage(format!("cannot clear {field}"))),
         };
         if body.get(key).is_some() {
@@ -423,6 +444,22 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }));
     }
     Ok(body)
+}
+
+// Click reads --timeout with Python float(); a non-finite value has no JSON spelling.
+fn seconds_value(raw: &str) -> Result<f64, Failure> {
+    let invalid = || {
+        Failure::usage(format!(
+            "Invalid value for '--timeout': '{raw}' is not a valid float."
+        ))
+    };
+    let seconds = raw.trim().parse::<f64>().map_err(|_| invalid())?;
+    if !seconds.is_finite() {
+        return Err(Failure::usage(
+            "--timeout must be a finite number of seconds",
+        ));
+    }
+    Ok(seconds)
 }
 
 fn text(value: &Option<String>) -> &str {
@@ -479,7 +516,7 @@ fn source_detail(r: &WorkSourceSummary) -> String {
         return format!("{}  built-in  annotate={}", r.name, r.annotate);
     }
     format!(
-        "{}  {}  revision {}  {}\nid {}\nprovider {}  locator {}\nforge {}  credential {}\nannotate {}\ncreated {} by {}",
+        "{}  {}  revision {}  {}\nid {}\nprovider {}  locator {}\nforge {}  credential {}\nannotate {}{}{}\ncreated {} by {}",
         text(&r.slug),
         r.name,
         revision(r.revision),
@@ -490,6 +527,12 @@ fn source_detail(r: &WorkSourceSummary) -> String {
         text(&r.forge_slug),
         text(&r.credential_slug),
         r.annotate,
+        r.held_for_seconds
+            .map(|s| format!("  held for {s}s"))
+            .unwrap_or_default(),
+        r.timeout_seconds
+            .map(|s| format!("  timeout {s}s"))
+            .unwrap_or_default(),
         text(&r.created_at),
         text(&r.created_by)
     )
@@ -499,8 +542,12 @@ fn repo_detail(r: &RepositorySummary) -> String {
         .park_timeout_hours
         .map(|h| format!("  park timeout {h}h"))
         .unwrap_or_default();
+    let grace = r
+        .no_ci_grace_seconds
+        .map(|s| format!("  no-CI grace {s}s"))
+        .unwrap_or_default();
     format!(
-        "{}  {}  revision {}  {}\nid {}\nforge {}  {}/{}\nbase_branch {}  credential {}\npolicy {}{timeout}  allow no CI {}\nhistory {}\ncreated {} by {}",
+        "{}  {}  revision {}  {}\nid {}\nforge {}  {}/{}\nbase_branch {}  credential {}\npolicy {}{timeout}  allow no CI {}{grace}\nhistory {}\ncreated {} by {}",
         r.slug,
         r.name,
         r.revision,
@@ -542,7 +589,7 @@ fn landing(r: &RepositoryLinksView) -> String {
     }
 }
 // The operator view shows six significant digits, using scientific notation outside [-4, 6).
-fn position(n: f64) -> String {
+pub(crate) fn position(n: f64) -> String {
     let scientific = format!("{n:.5e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap();
     let exp = exponent.parse::<i32>().unwrap();

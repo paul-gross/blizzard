@@ -18,6 +18,7 @@ from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
 from tests.support.runner_fakes import make_store
+from tests.support.runner_units import transactions_over
 
 
 def _authoring(tmp_path: Path, top: str = "") -> tuple[HostSettingsAuthoring, HostSettingsReader, HostSettingsStore]:
@@ -25,7 +26,7 @@ def _authoring(tmp_path: Path, top: str = "") -> tuple[HostSettingsAuthoring, Ho
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\n{top}')
     store = HostSettingsStore(make_store(url).connections, SystemClock())
     reader = HostSettingsReader(load_host_config(tmp_path), store)
-    return HostSettingsAuthoring(reader, store, HOST_REGISTRY), reader, store
+    return HostSettingsAuthoring(reader, store, HOST_REGISTRY, transactions_over(store)), reader, store
 
 
 def test_entries_lay_over_the_file_and_keep_its_boot_keys(tmp_path: Path) -> None:
@@ -113,3 +114,45 @@ def test_a_write_moving_nothing_advances_nothing(tmp_path: Path) -> None:
     assert authoring.edit({"tick_seconds": 5}, frozenset(), if_match=1, door="cli", actor="test") == ()
     assert store.snapshot().revision == 1
     assert len(store.changes(limit=5)) == 1
+
+
+def test_a_write_reaches_every_retention_window(tmp_path: Path) -> None:
+    authoring, reader, _ = _authoring(tmp_path)
+    authoring.edit(
+        {
+            "retention.outbound_days": 3,
+            "retention.heartbeat_days": 2,
+            "retention.execution_observation_days": 4,
+            "retention.usage_sample_days": 5,
+            "retention.credential_renewal_days": 6,
+        },
+        frozenset(),
+        if_match=0,
+        door="cli",
+        actor="test",
+    )
+
+    assert reader.current().retention.windows() == (3, 2, 4, 5, 6)
+
+
+@pytest.mark.parametrize(
+    "sets",
+    [
+        {"workers.hung_after_seconds": 86400},
+        {"retention.heartbeat_days": 2, "workers.hung_after_seconds": 172800},
+    ],
+)
+def test_a_write_holding_heartbeat_retention_within_the_hung_cutoff_is_refused_naming_both_keys(
+    tmp_path: Path, sets: dict[str, object]
+) -> None:
+    authoring, _, store = _authoring(tmp_path)
+
+    with pytest.raises(SettingsInvalid) as invalid:
+        authoring.edit(sets, frozenset(), if_match=0, door="cli", actor="test")
+
+    assert set(invalid.value.errors) == {"retention.heartbeat_days", "workers.hung_after_seconds"}
+    assert all(
+        "retention.heartbeat_days" in error and "workers.hung_after_seconds" in error
+        for error in invalid.value.errors.values()
+    )
+    assert store.snapshot().revision == 0

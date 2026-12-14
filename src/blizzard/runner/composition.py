@@ -70,6 +70,7 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
+from blizzard.runner.auth.session import SessionLength
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
@@ -113,6 +114,7 @@ from blizzard.runner.host_layout import (
     HostLayout,
 )
 from blizzard.runner.host_pass import host_pass_stepper
+from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     credential_renewal_pass,
@@ -125,12 +127,13 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosted_runner_service import hosted_runner_service
 from blizzard.runner.hosting.model import HaltedRunner, RunnerProcess
 from blizzard.runner.hosting.ports import (
+    IAdmittedRunners,
     IHostedRunnerSource,
     IHostRunnerHub,
     IReadHostedRunnerRepository,
     IReadRunnerNames,
-    IRunnerAdmissions,
     IRunnerChildren,
+    IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import HostRunnerReconcile, HostRunnerRoster, HostRunnerSet, RunnerStartFailures
@@ -178,7 +181,6 @@ from blizzard.runner.leases.chunk_hold import IWriteChunkHoldUnits
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
     IWriteAttachmentRepository,
@@ -205,20 +207,12 @@ from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.runtime import migration_runner
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import (
-    IApplyHostSettings,
-    IApplySettingsRecord,
-    IWakeDrivers,
-    IWriteRunnerSettings,
-)
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords, RunnerSettingsAuthoring
+from blizzard.runner.settings.ports import IHeldSettingsRecords, IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.store.runner_guard import install_runner_guard
-from blizzard.runner.stores import (
-    IHeldSettingsRecords,
-)
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.usage_limits import (
@@ -232,6 +226,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
+from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits, IRunnerTransactions
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -447,6 +442,7 @@ def build_host_process(
                 records.run(effective, in_force.taken)
         # Host entries read on use: each worker export is admitted under the host record's current revision.
         resolver.get(ReceiverTracingInForce).hold(reader.live(_receiver_tracing))
+        resolver.get(SessionLength).hold(reader.live(lambda config: config.auth.session_seconds))
         resolver.get(HostRunnerRoster).halted = tuple(halted)
         return graph
     except BaseException as failure:
@@ -617,6 +613,7 @@ def _build_host_graph(
                     runner_attempts=resolver.get(IRunnerAttemptRecords),
                     runner_events=resolver.get(IRunnerEventPublishers),
                     registration=resolver.get(HostRegistrationHolder),
+                    transactions=resolver.get(IHostTransactions),
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
                 credential_renewal=credential_renewal_pass(
@@ -976,12 +973,12 @@ def runner_settings_reader(
 
 
 def runner_settings_seed(
-    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings, transactions: IRunnerTransactions
 ) -> ISeedRunnerSettings | None:
     """The seed of a runner's settings record over its reader's entry; ``None`` unless that entry is authored."""
     if reader is None or reader.entry.authored is None:
         return None
-    return reader.seeder(settings)
+    return reader.seeder(settings, transactions)
 
 
 def runner_process(
@@ -1030,10 +1027,10 @@ class RunnerApplyTarget:
     """One runner's settings record as a host settings document reaches it: its reader and its record."""
 
     reader: RunnerSettingsReader
-    record: IApplySettingsRecord
+    record: IWriteRunnerSettings
 
 
-def runner_apply_target(reader: RunnerSettingsReader | None, record: IApplySettingsRecord) -> RunnerApplyTarget | None:
+def runner_apply_target(reader: RunnerSettingsReader | None, record: IWriteRunnerSettings) -> RunnerApplyTarget | None:
     """``None`` for a runner with no settings reader, which no document reaches."""
     return RunnerApplyTarget(reader, record) if reader is not None else None
 
@@ -1054,7 +1051,7 @@ class ServedApplyTargets:
             if target is not None
         }
 
-    def records(self) -> dict[str, IApplySettingsRecord]:
+    def records(self) -> dict[str, IWriteRunnerSettings]:
         return {runner_id: target.record for runner_id, target in self.current().items()}
 
     def entries(self) -> dict[str, RunnerEntry]:
@@ -1069,35 +1066,51 @@ def served_apply_targets(registry: HostRunnerRegistry) -> ServedApplyTargets:
 
 
 def build_host_settings_application(
-    unit: IApplyHostSettings,
+    host: IWriteHostSettings,
+    workspaces: IWriteHostWorkspaceRecords,
+    subscriptions: IWriteHostSubscriptionRecords,
     targets: ServedApplyTargets,
+    transactions: IHostTransactions,
+    reads: IRunnerReadUnits,
     reader: HostSettingsReader,
     clock: IClock,
     drivers: IWakeDrivers,
 ) -> HostSettingsApplication:
-    """The host settings document's apply and export over its unit of work, judged through ``reader`` and each served
-    runner's file entry."""
-    return HostSettingsApplication(unit, HostApplyJudge(reader, targets.entries), HOST_REGISTRY, clock, drivers=drivers)
+    """The host settings document's apply and export over the host's records and each served runner's, judged through
+    ``reader`` and each served runner's file entry."""
+    return HostSettingsApplication(
+        HostSettingsRecords(host, workspaces, subscriptions, targets),
+        transactions,
+        reads,
+        HostApplyJudge(reader, targets.entries),
+        HOST_REGISTRY,
+        clock,
+        drivers=drivers,
+    )
 
 
 def running_host_runner_service(
     host_config: HostConfig,
     hosted: IWriteHostedRunnerRepository,
     names: IReadRunnerNames,
-    admissions: IRunnerAdmissions,
+    admitted: IAdmittedRunners,
+    hub_tokens: IWriteAdmittedHubToken,
+    transactions: IHostTransactions,
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,
     hub: IHostRunnerHub,
 ) -> HostedRunnerService:
     """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
-    the host's own stores, registered admissions and sealed tokens. A host holding settings in force judges a new
-    runner by its reader; any other by ``host_config``."""
+    the host's own stores, admitted runners' repositories and sealed tokens. A host holding settings in force judges a
+    new runner by its reader; any other by ``host_config``."""
     return hosted_runner_service(
         host_config,
         hosted=hosted,
         names=names,
-        admissions=admissions,
+        admitted=admitted,
+        hub_tokens=hub_tokens,
+        transactions=transactions,
         tokens=tokens.ready_to_seal,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
         hub=hub,
@@ -1227,6 +1240,12 @@ def app_trusted_proxies(config: RunnerConfig) -> TrustedProxies:
 def app_hub_origin(config: RunnerConfig) -> HubOrigin:
     """The one cross-origin caller ``GET /api/health`` admits."""
     return HubOrigin.of(config.hub_url)
+
+
+def app_session_length(config: RunnerConfig) -> SessionLength:
+    """The sign-in length the app boots with; a host holds its live ``auth.session_seconds`` over it."""
+    seconds = config.auth_session_seconds
+    return SessionLength(lambda: seconds)
 
 
 def app_session_secret(config: RunnerConfig) -> SessionSecret:
@@ -1450,6 +1469,7 @@ def runner_lease_service(
     git_commits: IReadGitCommitDeclarationRepository,
     takeovers: IReadTakeoverRepository,
     escalations: IReadEscalationRepository,
+    host_settings: HostSettingsReader,
 ) -> LocalLeaseService:
     """The runner's lease reads."""
     return LocalLeaseService(
@@ -1464,6 +1484,7 @@ def runner_lease_service(
         git_commits=git_commits,
         takeovers=takeovers,
         escalations=escalations,
+        stale_after=host_settings.live(lambda config: config.workers.hung_after),
     )
 
 
@@ -1530,7 +1551,7 @@ def runner_requeue(requeue: IWriteRequeueRepository, holds: IWriteChunkHoldUnits
 def runner_attachments(
     attachments: IWriteAttachmentRepository,
     outbound: IWriteOutboundRepository,
-    lease_lock: IWriteLeaseLock,
+    transactions: IRunnerTransactions,
     clock: IClock,
     proxy: HubProxyClient,
     verdict: IdentityVerdictHolder,
@@ -1539,7 +1560,7 @@ def runner_attachments(
         attachments,
         clock,
         outbound,
-        lease_lock,
+        transactions,
         stage_check=VerifiedHubClient(HttpHubClient(proxy.client), verdict),
     )
 
@@ -1547,7 +1568,7 @@ def runner_attachments(
 def runner_git_commit_declarations(
     declarations: IWriteGitCommitDeclarationRepository,
     outbound: IWriteOutboundRepository,
-    lease_lock: IWriteLeaseLock,
+    transactions: IRunnerTransactions,
     clock: IClock,
     workspaces: HostWorkspaces,
 ) -> GitCommitDeclarationService:
@@ -1557,7 +1578,7 @@ def runner_git_commit_declarations(
         clock,
         workspaces,
         outbound=outbound,
-        lease_lock=lease_lock,
+        transactions=transactions,
     )
 
 
@@ -1583,12 +1604,13 @@ def runner_trace_status(
 
 
 def runner_settings_authoring(
-    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings, transactions: IRunnerTransactions
 ) -> RunnerSettingsAuthoring | None:
     """The runner's settings writes, over its settings reader; none without one."""
     if reader is None:
         return None
-    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY)
+    assert reader.entry.id is not None
+    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY, transactions, reader.entry.id)
 
 
 def runner_reconcile(

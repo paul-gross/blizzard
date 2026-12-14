@@ -30,7 +30,7 @@ def _router(
         work_sources=MagicMock(),
         movement=MagicMock(),
         decisions=MagicMock(),
-        node_defaults=LiveNodeDefaults(NodeDefaultsConfig().node_defaults),
+        node_defaults=LiveNodeDefaults(lambda: NodeDefaultsConfig().node_defaults(action_pass_seconds=300)),
         graphs=MagicMock(),
         facts=facts,
         shell=MagicMock(),

@@ -46,6 +46,7 @@ from tests.support.runner_add_retire import (
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeHostHubClient, FakeInitHub
 from tests.support.runner_settings_store import runner_settings_store
+from tests.support.runner_units import runner_settings_unit
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -86,13 +87,14 @@ def _carrier_clock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _runner_settings(root: Path, runner_id: str, sets: dict[str, object]) -> None:
-    with runner_settings_store(root, runner_id) as settings:
+    with runner_settings_store(root, runner_id) as settings, runner_settings_unit(settings) as tx:
         settings.write(
             Change("edit", sets=sets),
             if_match=settings.snapshot().revision,
             validate=lambda entries: {},
             door="api",
             actor="test",
+            transaction=tx,
         )
 
 

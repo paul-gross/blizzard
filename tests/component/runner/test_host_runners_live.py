@@ -82,18 +82,18 @@ from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_admission_store
 from blizzard.runner.stores import HostStores
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
+from blizzard.runner.transactions import IHostTransactions, hosting_lock
 from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
+from tests.support.hosting_units import admit_runner
 from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import runner_threads
-from tests.support.runner_fakes import make_store, migrated_store_at, runner_store_errors
+from tests.support.runner_fakes import make_store, migrated_store_at
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
 
 _ADDED = "rn_night1"
@@ -183,9 +183,8 @@ class _World:
             with host_hub_tokens(self.root, self.url) as tokens:
                 tokens.seal_if_absent(runner_id, SecretValue(f"token-{runner_id}"))
         store = make_store(self.url, runner_id)
-        runner_admission_store(
-            RunnerStoreConnections(store.engine, runner_store_errors(), runner_id), SystemClock()
-        ).admit(
+        admit_runner(
+            store.engine,
             RunnerAdmission(
                 identity=RunnerIdentity(runner_id, name, _NOW),
                 entries={"name": Entry(name), "projects": Entry([]), "agents": Entry(agents)},
@@ -194,14 +193,20 @@ class _World:
                 at=_NOW,
             ),
             SealedValue(key_id="unused", ciphertext=b"unused", nonce=b"unused"),
+            SystemClock(),
         )
         store.engine.dispose()
 
     def retire(self, runner_id: str) -> None:
         """What a retire writes: the runner's ``retired`` fact."""
-        host_get(self.host, HostStores).hosted_runners.append_fact(
-            runner_id, HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=_NOW)
-        )
+        resolver = self.host.infrastructure.resolver
+        with resolver.get(IHostTransactions).begin() as transaction:
+            host_get(self.host, HostStores).hosted_runners.append_fact(
+                runner_id,
+                HostedRunnerOp.RETIRED,
+                HostingFact(actor=OPERATOR, door=CLI, at=_NOW),
+                transaction=transaction.lock_set(keys=[hosting_lock()]),
+            )
 
     def served(self) -> set[str]:
         return {runner.runner_id for runner in self.hosted.app.state.host_resolver.get(HostRunnerRegistry).served}

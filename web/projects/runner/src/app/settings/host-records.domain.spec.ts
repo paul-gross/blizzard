@@ -8,6 +8,12 @@ describe('host records domain', () => {
     expect(parseRecordField(field('workspace', 'root'), '  ')).toEqual({ value: null });
     expect(parseRecordField(field('workspace', 'max_environments'), '4')).toEqual({ value: 4 });
     expect(parseRecordField(field('workspace', 'max_environments'), '4x')).toEqual({ error: 'Enter a whole number.' });
+    for (const [text, value] of [['90', 90], ['7.5', 7.5], ['.5', 0.5], ['1e-7', 1e-7]] as const) {
+      expect(parseRecordField(field('workspace', 'git_timeout_seconds'), text)).toEqual({ value });
+    }
+    for (const text of ['0', '-1', '7,5', 'Infinity', '1e999']) {
+      expect(parseRecordField(field('workspace', 'winter_timeout_seconds'), text)).toEqual({ error: 'Enter a positive number.' });
+    }
     expect(parseRecordField(field('workspace', 'envs'), 'a, b c')).toEqual({ value: ['a', 'b', 'c'] });
     expect(parseRecordField(field('workspace', 'repo'), 'a https://a\n\nb https://b')).toEqual({
       value: [

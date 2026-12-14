@@ -1,9 +1,10 @@
 """How every landing policy reads checks: where one repository's change routes, how its checks classify, and the
-inherited-failure rule and its one-time re-run."""
+inherited-failure rule and its bounded re-runs."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from typing import Any
 
 from blizzard.foundation.roles import domain_model
@@ -19,6 +20,7 @@ from blizzard.hub.delivery.actions.landing.repo import (
     Waiting,
 )
 from blizzard.hub.domain.actions.check_observations import (
+    DEFAULT_NO_CI_GRACE_SECONDS,
     Eligibility,
     marker_content,
     marker_name,
@@ -168,10 +170,21 @@ def inherited(base_red: bool | None) -> bool:
 _RERUN_MARKER_PREFIX = "ci-rerun/"
 
 
-def rerun_marker(repo: str, name: str, head_sha: str) -> str:
-    """The marker one inherited failure was re-run under — one per (repo, check name, head sha) — read back on a
-    re-visit."""
-    return f"{_RERUN_MARKER_PREFIX}{repo}/{name}/{head_sha}"
+def rerun_marker(repo: str, name: str, head_sha: str, ordinal: int) -> str:
+    """The marker an inherited failure's ``ordinal``-th re-run, numbered from 1, was recorded under — one per (repo,
+    check name, head sha, ordinal) — read back on a re-visit. The first carries no ordinal, so a marker written
+    before re-runs were numbered reads as the first."""
+    signature = f"{_RERUN_MARKER_PREFIX}{repo}/{name}/{head_sha}"
+    return signature if ordinal == 1 else f"{signature}/{ordinal}"
+
+
+def reruns_of(names: frozenset[str], repo: str, name: str, head_sha: str) -> int:
+    """How many re-runs of ``repo``'s check ``name`` on ``head_sha`` the markers ``names`` record: the unbroken run of
+    ordinals from 1."""
+    count = 0
+    while rerun_marker(repo, name, head_sha, count + 1) in names:
+        count += 1
+    return count
 
 
 async def read_verdict(repo: RepoLanding, ref: str) -> Verdict:
@@ -194,6 +207,8 @@ async def read_verdict(repo: RepoLanding, ref: str) -> Verdict:
 async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | Waiting | NeedsPerson:
     """Apply the same empty-check policy to each landing candidate."""
     visit = repo.run.visit
+    seconds = repo.record.no_ci_grace_seconds
+    grace = timedelta(seconds=DEFAULT_NO_CI_GRACE_SECONDS if seconds is None else seconds)
     decision = decide_eligibility(
         green=verdict.green,
         empty=verdict.checks == (),
@@ -203,6 +218,7 @@ async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | W
         repository=repo.record.record,
         sha=sha,
         now=visit.now,
+        grace=grace,
     )
     if decision.outcome is Eligibility.ELIGIBLE:
         return True
@@ -214,12 +230,12 @@ async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | W
         )
     if decision.outcome is Eligibility.ESCALATE:
         assert decision.first is not None
-        return NeedsPerson(missing_checks(repo.repo, repo.record.landing_policy, sha, decision.first))
+        return NeedsPerson(missing_checks(repo.repo, repo.record.landing_policy, sha, decision.first, grace=grace))
     return Waiting(f"{repo.repo}: waiting for checks on {sha}", DeliveryCause.CHECKS_PENDING)
 
 
-async def rerun_once(repo: RepoLanding, check: Check, head_sha: str) -> RerunOutcome | None:
-    """Ask the forge once to re-run ``check``, then record its signature marker when it accepted. The forge's
+async def rerun_once(repo: RepoLanding, check: Check, head_sha: str, ordinal: int) -> RerunOutcome | None:
+    """Ask the forge once to re-run ``check``, then record its ``ordinal``-th marker when it accepted. The forge's
     outcome; ``None`` when it did not answer (pinned by
     ``tests/component/hub/delivery/actions/test_land.py::test_a_refused_re_run_writes_no_rerun_marker_and_routes_failure``).
     A refusal is logged with the forge's own status and message."""
@@ -235,7 +251,7 @@ async def rerun_once(repo: RepoLanding, check: Check, head_sha: str) -> RerunOut
         repo.run.say(f"{repo.repo}'s re-run of {check.name} was {rerun.outcome}: {rerun.detail}")
         return rerun.outcome
     try:
-        await repo.run.post(rerun_marker(repo.repo, check.name, head_sha), head_sha)
+        await repo.run.post(rerun_marker(repo.repo, check.name, head_sha, ordinal), head_sha)
     except NotRecorded as exc:
         repo.run.say(f"re-run signature marker write failed (non-fatal): {exc}")
     return RerunOutcome.ACCEPTED
@@ -244,8 +260,9 @@ async def rerun_once(repo: RepoLanding, check: Check, head_sha: str) -> RerunOut
 async def failed_checks(
     repo: RepoLanding, head: str, verdict: Verdict, checks: list[dict[str, Any]], identity: dict[str, Any]
 ) -> RepoState:
-    """Route owned failures and rerun inherited failures once, independent of how the revision lands. An inherited
-    failure waits for every check on the head to conclude before it is re-run or charged."""
+    """Route owned failures and rerun inherited failures up to the node's ``ci_reruns`` times per head, independent of
+    how the revision lands. An inherited failure waits for every check on the head to conclude before it is re-run or
+    charged."""
     run = repo.run
     others = [row for row in verdict.rows() if not row["failed"]]
     owned = {**identity, "decision": FAILED, "checks": checks, "others": others}
@@ -259,15 +276,17 @@ async def failed_checks(
             f"{repo.repo}'s inherited failures wait for the run to finish", DeliveryCause.CHECK_INHERITED, judged
         )
     failing = verdict.failing
+    names = run.visit.marker_names()
+    reruns = {check.name: reruns_of(names, repo.repo, check.name, head) for check in failing}
     unsigned = [
         check
         for check in failing
         if Capability.CHECKS_RERUN in repo.forge.offered
         and check.source is CheckSource.CHECK_RUN
-        and rerun_marker(repo.repo, check.name, head) not in run.visit.marker_names()
+        and reruns[check.name] < run.visit.node.ci_reruns
     ]
     if unsigned:
-        outcomes = [await rerun_once(repo, check, head) for check in unsigned]
+        outcomes = [await rerun_once(repo, check, head, reruns[check.name] + 1) for check in unsigned]
         if RerunOutcome.REFUSED in outcomes:
             run.say(f"{repo.repo}'s failing checks could not be re-run — will not re-poll")
             return Failure((owned,), DeliveryCause.CHECK_INHERITED)
@@ -276,7 +295,7 @@ async def failed_checks(
             return Waiting(
                 f"{repo.repo}'s inherited failures wait for the run to finish", DeliveryCause.CHECK_INHERITED, judged
             )
-        run.say(f"{repo.repo}'s failing checks are inherited from the base — re-requested once; re-polling")
+        run.say(f"{repo.repo}'s failing checks are inherited from the base — re-requested; re-polling")
         return Waiting(f"{repo.repo}'s inherited failures re-run", DeliveryCause.CHECK_INHERITED, judged)
     rows = [
         {
@@ -286,9 +305,8 @@ async def failed_checks(
             "repo": repo.repo,
             "head_sha": head,
             **(
-                {"signature": rerun_marker(repo.repo, check.name, head)}
-                if check.source is CheckSource.CHECK_RUN
-                and rerun_marker(repo.repo, check.name, head) in run.visit.marker_names()
+                {"signature": rerun_marker(repo.repo, check.name, head, reruns[check.name])}
+                if check.source is CheckSource.CHECK_RUN and reruns[check.name] > 0
                 else {}
             ),
         }

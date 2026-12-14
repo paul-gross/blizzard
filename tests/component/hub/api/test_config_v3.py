@@ -12,7 +12,13 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.hub.store import schema as s
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentV3, CredentialEntry, RepositoryEntryV3
+from blizzard.wire.config import (
+    CONFIG_DOCUMENT_INVALID,
+    ConfigDocumentV3,
+    CredentialEntry,
+    ForgeEntry,
+    RepositoryEntryV3,
+)
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
@@ -21,6 +27,10 @@ _FORGE = {
     "kind": "github",
     "api_base": "https://api.enterprise.test",
     "web_base": None,
+    "rate_reserve_watching_pct": None,
+    "rate_reserve_sweeping_pct": None,
+    "attempt_timeout_seconds": None,
+    "retry_delays_seconds": None,
 }
 _OTHER = {"slug": "other", "name": "other", "kind": "github", "api_base": "https://api.other.test"}
 _CREDENTIAL = {
@@ -43,6 +53,7 @@ _REPO = {
     "history": "any",
     "allow_no_ci": False,
     "park_timeout_hours": None,
+    "no_ci_grace_seconds": None,
 }
 _SOURCE = {
     "slug": "issues",
@@ -142,7 +153,7 @@ def test_the_version_3_export_is_the_document_and_reapplies_unchanged(hub: HubHa
 
 def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     document = _document()
-    document["repositories"] = [{**_REPO, "history": "linear"}]
+    document["repositories"] = [{**_REPO, "history": "linear", "no_ci_grace_seconds": 30}]
     assert _apply(hub, document).status_code == 200
 
     old = hub.client.get("/api/config/export", params={"version": 3})
@@ -151,13 +162,65 @@ def test_legacy_export_and_lossless_export(hub: HubHarness) -> None:
     assert set(old.json()) == set(ConfigDocumentV3.model_fields)
     assert set(old.json()["repositories"][0]) == set(RepositoryEntryV3.model_fields)
     assert "history" not in old.json()["repositories"][0]
+    assert "no_ci_grace_seconds" not in old.json()["repositories"][0]
+    assert set(old.json()["forges"][0]) == set(ForgeEntry.model_fields)
 
     full = hub.client.get("/api/config/export/full", params={"version": 3})
     assert full.status_code == 200, full.text
     assert full.json()["repositories"][0]["history"] == "linear"
+    assert full.json()["repositories"][0]["no_ci_grace_seconds"] == 30
     again = hub.client.post("/api/config/apply", json=full.json())
     assert again.status_code == 200, again.text
     assert all(outcome["op"] == "unchanged" for outcome in again.json()["outcomes"])
+
+    cleared = _apply(hub, {**document, "repositories": [{**_REPO, "history": "linear", "no_ci_grace_seconds": None}]})
+    assert cleared.status_code == 200, cleared.text
+    exported = hub.client.get("/api/config/export/full").json()["repositories"][0]
+    assert (exported["no_ci_grace_seconds"], exported["history"]) == (None, "linear")
+
+
+def test_a_source_s_hold_and_timeout_round_trip_both_exports_and_clear_back_to_unset(hub: HubHarness) -> None:
+    plain = {**_SOURCE, "slug": "plain", "locator": "acme/plain"}
+    document = {
+        **_document(),
+        "work_sources": [{**_SOURCE, "held_for_seconds": 0, "timeout_seconds": 2.5}, plain],
+    }
+    assert _apply(hub, document).status_code == 200
+
+    for route in ("/api/config/export", "/api/config/export/full"):
+        exported = hub.client.get(route, params={"version": 3})
+        assert exported.status_code == 200, exported.text
+        sources = {entry["slug"]: entry for entry in exported.json()["work_sources"]}
+        assert (sources["issues"]["held_for_seconds"], sources["issues"]["timeout_seconds"]) == (0, 2.5), route
+        assert sources["plain"] == plain, route
+        again = hub.client.post("/api/config/apply", json=exported.json())
+        assert again.status_code == 200, again.text
+        assert {outcome["op"] for outcome in again.json()["outcomes"]} == {"unchanged"}, route
+
+    cleared = {**_SOURCE, "held_for_seconds": None, "timeout_seconds": None}
+    assert _apply(hub, {**document, "work_sources": [cleared, plain]}).status_code == 200
+    source = hub.client.get("/api/work-sources/issues").json()
+    assert (source["held_for_seconds"], source["timeout_seconds"]) == (None, None)
+    exported = hub.client.get("/api/config/export/full").json()["work_sources"]
+    assert {entry["slug"]: entry for entry in exported}["issues"] == _SOURCE
+
+
+def test_a_source_s_hold_and_timeout_are_set_and_cleared_over_the_record_api(hub: HubHarness) -> None:
+    assert _apply(hub, _document()).status_code == 200
+
+    patched = hub.client.patch("/api/work-sources/issues", json={"held_for_seconds": 0, "timeout_seconds": 4})
+    assert patched.status_code == 200, patched.text
+    assert (patched.json()["held_for_seconds"], patched.json()["timeout_seconds"]) == (0, 4.0)
+    refused = hub.client.patch("/api/work-sources/issues", json={"timeout_seconds": 0})
+    assert refused.status_code == 422, refused.text
+    for unbounded in ("1e999", "Infinity", "NaN"):
+        body = f'{{"timeout_seconds": {unbounded}}}'
+        headers = {"Content-Type": "application/json"}
+        refused = hub.client.patch("/api/work-sources/issues", content=body, headers=headers)
+        assert refused.status_code == 422, (unbounded, refused.text)
+    cleared = hub.client.patch("/api/work-sources/issues", json={"held_for_seconds": None, "timeout_seconds": None})
+    assert cleared.status_code == 200, cleared.text
+    assert (cleared.json()["held_for_seconds"], cleared.json()["timeout_seconds"]) == (None, None)
 
 
 def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> None:

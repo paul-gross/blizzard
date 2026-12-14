@@ -1,8 +1,11 @@
-"""The hosted-runner adapter and the runner admission: append-only facts, state from the newest fact, and an
-admission written whole or not at all."""
+"""The hosted-runner adapter and the runner admission: append-only facts, state from the newest fact, an admission
+written whole or not at all, and one retired fact however many retirers race."""
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -14,16 +17,27 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.hosting.ports import IRunnerAdmission
+from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, HostRosterReader
+from blizzard.runner.hosting.service import HostedRunnerService, NewRunner
+from blizzard.runner.hub.client import HostRefused, IssuedIdentity, RetiredHostRunner
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
+from blizzard.runner.store.runner_bound import AdmittedRunners, RunnerBoundConnections
 from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_admission_store
+from blizzard.runner.store.wiring import settings_adapters
+from tests.support.hosting_units import (
+    admit_runner,
+    append_hosted_fact,
+    host_in_unit,
+    host_transactions,
+    locked_unit,
+    runner_join,
+)
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.scaffolding import capture_statements
 from tests.support.straddle import read_straddling
@@ -37,9 +51,77 @@ def _url(tmp_path: Path) -> str:
     return f"sqlite:///{tmp_path / 'host.db'}"
 
 
-def _admission(url: str, runner_id: str) -> IRunnerAdmission:
-    return runner_admission_store(
-        RunnerStoreConnections(make_store(url).engine, runner_store_errors(), runner_id), FixedClock(_AT)
+def _admit(url: str, admission: RunnerAdmission) -> None:
+    admit_runner(make_store(url).engine, admission, _TOKEN, FixedClock(_AT))
+
+
+class _MintingHub:
+    """The hub minting ``runner_id`` for any add, and retiring any runner."""
+
+    def __init__(self, runner_id: str) -> None:
+        self._runner_id = runner_id
+
+    def add_runner(self, name: str, *, projects: tuple[str, ...] | None = None) -> IssuedIdentity | HostRefused:
+        return IssuedIdentity(runner_id=self._runner_id, runner_name=name, token="tok")
+
+    def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
+        return RetiredHostRunner(runner_id=runner_id, released_chunk_ids=())
+
+
+class _RetiringWhileNoticed(_MintingHub):
+    """A hub whose retire answers only once the hub-noticed retirement has committed."""
+
+    def __init__(self, asked: threading.Event, recorded: threading.Event) -> None:
+        super().__init__("rn_day")
+        self._asked = asked
+        self._recorded = recorded
+
+    def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
+        self._asked.set()
+        assert self._recorded.wait(5)
+        return super().retire_runner(runner_id, force=force)
+
+
+class _Judged:
+    def problems(self, name: str, entries: Mapping[str, Entry]) -> Mapping[str, str]:
+        return {}
+
+
+class _Unnamed:
+    def names_of(self, runner_ids: Sequence[str]) -> Mapping[str, str]:
+        return {runner_id: runner_id for runner_id in runner_ids}
+
+    def declared_names(self) -> frozenset[str]:
+        return frozenset()
+
+
+class _Sealer:
+    def ready(self) -> _Sealer:
+        return self
+
+    def seal_first(self, runner_id: str, token: str) -> SealedValue:
+        return _TOKEN
+
+
+def _service(url: str, runner_id: str) -> HostedRunnerService:
+    """The host's runner service over the store at ``url``, its hub minting ``runner_id``."""
+    engine = make_store(url).engine
+    connections = RunnerStoreConnections(engine, runner_store_errors())
+    return HostedRunnerService(
+        hosted=HostHostedRunnerStore(connections),
+        admitted=AdmittedRunners(
+            lambda bound: settings_adapters(
+                RunnerBoundConnections(engine, runner_store_errors(), bound), FixedClock(_AT)
+            )
+        ),
+        stored_names=RunnerAudit(connections),
+        hub_tokens=HostHubTokenStore(connections),
+        transactions=host_transactions(connections),
+        settings=_Judged(),
+        names=_Unnamed(),
+        tokens=_Sealer(),
+        hub=_MintingHub(runner_id),
+        clock=FixedClock(_AT),
     )
 
 
@@ -59,13 +141,14 @@ def _count(url: str, table: sa.Table) -> int:
 
 
 def test_hosting_writes_a_row_and_an_added_fact_once_and_never_brings_a_retired_runner_back(tmp_path: Path) -> None:
-    hosted = HostHostedRunnerStore(make_store(_url(tmp_path)).connections)
-    assert hosted.host(["rn_a", "rn_b"], _SEEDED) == ("rn_a", "rn_b")
-    assert hosted.host(["rn_a"], _SEEDED) == ()
+    connections = make_store(_url(tmp_path)).connections
+    hosted = HostHostedRunnerStore(connections)
+    assert host_in_unit(connections, ["rn_a", "rn_b"], _SEEDED) == ("rn_a", "rn_b")
+    assert host_in_unit(connections, ["rn_a"], _SEEDED) == ()
     later = HostingFact(actor=OPERATOR, door=CLI, at=_AT + timedelta(hours=1))
-    hosted.append_fact("rn_b", HostedRunnerOp.RETIRED, later)
+    append_hosted_fact(connections, "rn_b", HostedRunnerOp.RETIRED, later)
 
-    assert hosted.host(["rn_b"], later) == ()
+    assert host_in_unit(connections, ["rn_b"], later) == ()
     assert hosted.hosted_runner_ids() == {"rn_a", "rn_b"}
     assert hosted.active() == ("rn_a",)
     assert hosted.retired() == {"rn_b"}
@@ -77,15 +160,18 @@ def test_hosting_writes_a_row_and_an_added_fact_once_and_never_brings_a_retired_
 
 
 def test_active_runners_keep_the_order_they_were_first_hosted(tmp_path: Path) -> None:
-    hosted = HostHostedRunnerStore(make_store(_url(tmp_path)).connections)
-    hosted.host(["rn_z"], _SEEDED)
-    hosted.host(["rn_a"], HostingFact(actor=OPERATOR, door=CLI, at=_AT + timedelta(minutes=1)))
-    assert hosted.active() == ("rn_z", "rn_a")
+    connections = make_store(_url(tmp_path)).connections
+    host_in_unit(connections, ["rn_z"], _SEEDED)
+    host_in_unit(connections, ["rn_a"], HostingFact(actor=OPERATOR, door=CLI, at=_AT + timedelta(minutes=1)))
+    assert HostHostedRunnerStore(connections).active() == ("rn_z", "rn_a")
 
 
-def test_an_admission_writes_the_runner_and_host_halves_together(tmp_path: Path) -> None:
+def test_an_add_writes_the_runner_and_host_halves_together(tmp_path: Path) -> None:
     url = _url(tmp_path)
-    _admission(url, "rn_new").admit(_added("rn_new", "night-1"), _TOKEN)
+    added = _service(url, "rn_new").add(
+        NewRunner("night-1", ("web",), {"projects": Entry(["web"])}), actor="ada", door="api"
+    )
+    assert added.runner_id == "rn_new"
 
     hosted = HostHostedRunnerStore(make_store(url).connections)
     assert hosted.active() == ("rn_new",)
@@ -104,9 +190,11 @@ def test_an_admission_that_fails_part_way_writes_nothing(tmp_path: Path, monkeyp
     def refuse(*_args: object, **_kwargs: object) -> bool:
         raise RuntimeError("the token write failed")
 
-    monkeypatch.setattr(HostHubTokenStore, "seal_admitted_locked", refuse)
+    monkeypatch.setattr(HostHubTokenStore, "seal_if_absent", refuse)
     with pytest.raises(RuntimeError):
-        _admission(url, "rn_new").admit(_added("rn_new", "night-1"), _TOKEN)
+        _service(url, "rn_new").add(
+            NewRunner("night-1", ("web",), {"projects": Entry(["web"])}), actor="ada", door="api"
+        )
 
     for table in (
         schema.runner_identity,
@@ -125,8 +213,9 @@ def test_a_join_on_a_store_hosting_none_takes_up_the_runners_it_already_names(tm
     make_store(url, "rn_old").record_runner_identity(RunnerIdentity("rn_old", "old", _AT))
 
     joined = HostingFact(actor=OPERATOR, door=CLI, at=_AT)
-    _admission(url, "rn_new").record_joined(RunnerIdentity("rn_new", "new", _AT), joined)
-    _admission(url, "rn_new").record_joined(RunnerIdentity("rn_new", "new", _AT), joined)
+    join = runner_join(make_store(url).engine, FixedClock(_AT))
+    assert join.record(RunnerIdentity("rn_new", "new", _AT), joined, _TOKEN)
+    assert not join.record(RunnerIdentity("rn_new", "new", _AT), joined, _TOKEN)
 
     hosted = HostHostedRunnerStore(make_store(url).connections)
     assert set(hosted.active()) == {"rn_new", "rn_old"}
@@ -138,16 +227,17 @@ def test_the_admission_passes_the_runner_statement_guard(tmp_path: Path) -> None
     assert install_runner_guard({GUARD_ENVIRONMENT_VARIABLE: "1"})
     url = _url(tmp_path)
     make_store(url, "rn_other").record_runner_identity(RunnerIdentity("rn_other", "other", _AT))
-    _admission(url, "rn_new").admit(_added("rn_new", "night-1"), _TOKEN)
+    _service(url, "rn_new").add(NewRunner("night-1", ("web",)), actor="ada", door="api")
     assert HostHostedRunnerStore(make_store(url).connections).hosted_runner_ids() == {"rn_other", "rn_new"}
 
 
 def test_all_hosted_reads_every_runner_with_its_facts_in_the_order_it_was_first_hosted(tmp_path: Path) -> None:
-    hosted = HostHostedRunnerStore(make_store(_url(tmp_path)).connections)
-    hosted.host(["rn_z"], _SEEDED)
+    connections = make_store(_url(tmp_path)).connections
+    hosted = HostHostedRunnerStore(connections)
+    host_in_unit(connections, ["rn_z"], _SEEDED)
     later = HostingFact(actor=OPERATOR, door=CLI, at=_AT + timedelta(minutes=1))
-    hosted.host(["rn_a"], later)
-    hosted.append_fact("rn_z", HostedRunnerOp.RETIRED, later)
+    host_in_unit(connections, ["rn_a"], later)
+    append_hosted_fact(connections, "rn_z", HostedRunnerOp.RETIRED, later)
 
     everyone = hosted.all_hosted()
 
@@ -163,7 +253,7 @@ def test_all_hosted_reads_every_runner_with_its_facts_in_the_order_it_was_first_
 def test_all_hosted_never_mixes_a_roster_replaced_between_its_reads(tmp_path: Path) -> None:
     store = make_store(_url(tmp_path))
     hosted = HostHostedRunnerStore(store.connections)
-    hosted.host(["rn_out"], _SEEDED)
+    host_in_unit(store.connections, ["rn_out"], _SEEDED)
     before = hosted.all_hosted()
 
     def replace_the_runner() -> None:
@@ -190,10 +280,10 @@ def _reader_roster(url: str) -> HostRoster:
 
 def test_the_host_roster_reads_names_hosting_and_the_store_doors_once(tmp_path: Path) -> None:
     url = _url(tmp_path)
-    _admission(url, "rn_added").admit(_added("rn_added", "added"), _TOKEN)
-    hosted = HostHostedRunnerStore(make_store(url).connections)
-    hosted.host(["rn_file"], _SEEDED)
-    hosted.append_fact("rn_file", HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=_AT))
+    _admit(url, _added("rn_added", "added"))
+    connections = make_store(url).connections
+    host_in_unit(connections, ["rn_file"], _SEEDED)
+    append_hosted_fact(connections, "rn_file", HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=_AT))
 
     roster = _reader_roster(url)
 
@@ -213,15 +303,15 @@ def test_the_roster_reader_reads_afresh_at_each_read(tmp_path: Path) -> None:
     reader = HostRosterReader(hosted, RunnerAudit(store.connections))
     assert reader.read().hosted == frozenset()
 
-    hosted.host(["rn_file"], _SEEDED)
+    host_in_unit(store.connections, ["rn_file"], _SEEDED)
 
     assert reader.read().hosted == {"rn_file"}
 
 
 def test_the_audit_reads_recorded_names_unjudged(tmp_path: Path) -> None:
     url = _url(tmp_path)
-    _admission(url, "rn_blank").admit(_added("rn_blank", "  "), _TOKEN)
-    _admission(url, "rn_named").admit(_added("rn_named", "named"), _TOKEN)
+    _admit(url, _added("rn_blank", "  "))
+    _admit(url, _added("rn_named", "named"))
 
     audit = RunnerAudit(make_store(url).connections)
     recorded = audit.recorded_names()
@@ -236,9 +326,9 @@ def _hosting_statements(tmp_path: Path, size: int, *, hosted_first: bool) -> tup
     hosted = HostHostedRunnerStore(store.connections)
     runner_ids = [f"rn_{n}" for n in range(size)]
     if hosted_first:
-        hosted.host(runner_ids, _SEEDED)
-    with capture_statements(store.engine) as statements:
-        hosted.host(runner_ids, _SEEDED)
+        host_in_unit(store.connections, runner_ids, _SEEDED)
+    with locked_unit(store.connections) as unit, capture_statements(store.engine) as statements:
+        hosted.host(runner_ids, _SEEDED, alongside=(), transaction=unit)
     writes = sum(1 for sql, _ in statements if sql.lstrip().upper().startswith("INSERT"))
     return len(statements) - writes, writes
 
@@ -252,3 +342,52 @@ def test_hosting_new_runners_keeps_its_reads_flat_and_grows_only_its_writes(tmp_
     many_reads, many_writes = _hosting_statements(tmp_path, 8, hosted_first=False)
     assert few_reads == many_reads
     assert (few_writes, many_writes) == (2, 16)
+
+
+def test_an_operator_retire_and_a_hub_noticed_retirement_racing_append_one_retired_fact(tmp_path: Path) -> None:
+    url = _url(tmp_path)
+    _admit(url, _added("rn_day", "day-1"))
+    store = make_store(url)
+    noticed = HubNoticedRetirement(
+        "rn_day",
+        HostHostedRunnerStore(store.connections),
+        host_transactions(store.connections),
+        FixedClock(_AT),
+        RetirementNotices(),
+    )
+    recorded = threading.Event()
+    asked = threading.Event()
+    service = replace(_service(url, "rn_day"), hub=_RetiringWhileNoticed(asked, recorded))
+    held = service.held("rn_day")
+    assert held is not None
+    failures: list[BaseException] = []
+
+    def run(retire: Callable[[], object], done: threading.Event | None) -> None:
+        try:
+            retire()
+        except BaseException as exc:
+            failures.append(exc)
+        finally:
+            if done is not None:
+                done.set()
+
+    def notice() -> None:
+        assert asked.wait(5)
+        noticed.record_retired()
+
+    # The hub-noticed retirement commits while the operator's hub call is in flight, so the operator's append
+    # runs second and must find the fact already recorded.
+    threads = [
+        threading.Thread(target=run, args=(lambda: service.retire(held, force=False, actor="ada", door=CLI), None)),
+        threading.Thread(target=run, args=(notice, recorded)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+
+    assert failures == []
+    assert [fact.op for fact in HostHostedRunnerStore(store.connections).facts("rn_day")] == [
+        HostedRunnerOp.ADDED,
+        HostedRunnerOp.RETIRED,
+    ]

@@ -76,6 +76,10 @@ class ForgeCreateRequest(BaseModel):
     kind: str
     api_base: str
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
+    attempt_timeout_seconds: float | None = None
+    retry_delays_seconds: list[float] | None = None
 
 
 class ForgePatchRequest(BaseModel):
@@ -85,6 +89,10 @@ class ForgePatchRequest(BaseModel):
     name: str | None = None
     api_base: str | None = None
     web_base: str | None = None
+    rate_reserve_watching_pct: int | None = None
+    rate_reserve_sweeping_pct: int | None = None
+    attempt_timeout_seconds: float | None = None
+    retry_delays_seconds: list[float] | None = None
 
 
 class ForgeReferenceView(WireModel):
@@ -101,6 +109,12 @@ class ForgeSummary(WireModel):
     api_base: str
     web_base: str | None
     web_origin: str
+    #: Percent of the rate limit held back from watching callers; ``None`` reads the default.
+    rate_reserve_watching_pct: int | None = None
+    #: Percent of the rate limit held back from sweeping callers; ``None`` reads the default.
+    rate_reserve_sweeping_pct: int | None = None
+    attempt_timeout_seconds: float | None
+    retry_delays_seconds: list[float] | None
     revision: int
     created_at: str
     created_by: str

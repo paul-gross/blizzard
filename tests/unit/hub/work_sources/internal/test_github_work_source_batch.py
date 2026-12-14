@@ -11,7 +11,7 @@ import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.forges import ForgeId
+from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
 from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.rates import rate_dialect
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
@@ -58,7 +58,9 @@ def _answer(request: httpx2.Request) -> httpx2.Response:
 
 class _World:
     def __init__(self, answer: Callable[[httpx2.Request], httpx2.Response] = _answer) -> None:
-        self.budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
+        self.budgets = ForgeBudgets(
+            clock=FixedClock(_NOW), dialects=rate_dialect, reserve_for=lambda _: DEFAULT_RATE_RESERVE
+        )
         self.requests: list[httpx2.Request] = []
         self._answer = answer
 

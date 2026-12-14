@@ -173,9 +173,13 @@ class Attempt:
             self.fail(reason=reason, via=via)
         return None
 
-    def fail(self, *, reason: LeaseChangeCause, via: str) -> None:
-        """Close a failed attempt, then abandon, retry, defer, or escalate per :func:`failure_move`."""
+    def fail(self, *, reason: LeaseChangeCause, via: str, detail: str | None = None) -> None:
+        """Close a failed attempt, then abandon, retry, defer, or escalate per :func:`failure_move`.
+
+        ``detail`` names the specific failure on the surfaced event and escalation.
+        """
         lease = self.lease
+        why = f"{reason}, via {via}" + (f"; {detail}" if detail else "")
         now = self.ctx.clock.now()
         shell = self._shell() is not None
         if not shell:
@@ -201,8 +205,8 @@ class Attempt:
                 chunk_id=lease.chunk_id,
                 lease_id=lease.lease_id,
                 node_name=lease.node_name,
-                message=f"attempt abandoned — chunk reassigned ({reason}, via {via})",
-                detail=self._detail(reason, via, tail),
+                message=f"attempt abandoned — chunk reassigned ({why})",
+                detail=self._detail(reason, via, tail, detail),
                 at=now,
             )
             self.abandon(killed=True, via=via)
@@ -212,7 +216,14 @@ class Attempt:
             self.close(
                 reason,
                 now,
-                self._event(_ATTEMPT_FAILED, f"attempt failed, retrying — {reason} (via {via})", reason, via, tail),
+                self._event(
+                    _ATTEMPT_FAILED,
+                    f"attempt failed, retrying — {reason} (via {via})" + (f" — {detail}" if detail else ""),
+                    reason,
+                    via,
+                    tail,
+                    detail,
+                ),
             )
             self.requeue()
             return
@@ -235,10 +246,9 @@ class Attempt:
         self.close_escalated(
             now,
             cause=EscalationCause.RETRIES_EXHAUSTED,
-            detail=f"retries {retried} of {lease.retries_max} used; last failure: {reason} (via {via})",
-            event=self._event(
-                _WORKER_LOST, f"worker lost — retries exhausted ({reason}, via {via})", reason, via, tail
-            ),
+            detail=f"retries {retried} of {lease.retries_max} used; last failure: {reason} (via {via})"
+            + (f"; {detail}" if detail else ""),
+            event=self._event(_WORKER_LOST, f"worker lost — retries exhausted ({why})", reason, via, tail, detail),
         )
 
     def recover_shell_retry(self, route_id: str) -> bool:
@@ -608,7 +618,7 @@ class Attempt:
         inverse of :meth:`abandon`, nothing released, closed, bumped, or minted, no retry consumed. Multi-tick:
         this only SIGINTs the worker's and any in-flight elicitation's groups, then records the
         park naming that elicitation; ``DormantSession.on_unpause`` finishes the teardown on later ticks — a
-        survivor is SIGKILLed only past ``SHUTDOWN_DRAIN_DEADLINE`` from ``parked_at`` — so the envelope survives."""
+        survivor is SIGKILLed only past ``shutdown_drain_seconds`` from ``parked_at`` — so the envelope survives."""
         lease = self.lease
         now = self.ctx.clock.now()
         interrupt_owned_process(
@@ -783,7 +793,7 @@ class Attempt:
         """Close this lease. An ``event``, then an ``escalation`` payload, land in the outbound buffer
         in that order, in the same transaction as the closure they describe. Every closure path funnels
         through here — the one place to pump this lease's open transcript segment(s) before
-        ``record_closure`` finalizes them. ``closure_reason`` overrides what is recorded, never the
+        the closure's unit finalizes them. ``closure_reason`` overrides what is recorded, never the
         published cause; ``escalation_cause`` records why it escalated."""
         self._pump_lease_before_close()
         # Every open invocation boundary closes here too, BEFORE
@@ -796,15 +806,24 @@ class Attempt:
             facts.append(ClosureFact(kind=EVENT_RECORDED, payload=json.dumps(event)))
         if escalation is not None:
             facts.append(ClosureFact(kind=ESCALATION_RECORDED, payload=json.dumps(escalation)))
-        seqs = self.ctx.stores.lease_record.record_closure(
-            lease_id=self.lease.lease_id,
-            chunk_id=self.lease.chunk_id,
-            node_id=self.lease.node_id,
-            reason=closure_reason if closure_reason is not None else reason,
-            closed_at=at,
-            facts=facts,
-            escalation_cause=escalation_cause,
-        )
+        lease_id = self.lease.lease_id
+        # The closure and the finalizing of its lease's open segments commit as one: segments are final by step
+        # close, each final row on the transcript lane's own buffer.
+        with self.ctx.stores.transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease_id])
+            seqs = self.ctx.stores.lease_record.record_closure(
+                lease_id=lease_id,
+                chunk_id=self.lease.chunk_id,
+                node_id=self.lease.node_id,
+                reason=closure_reason if closure_reason is not None else reason,
+                closed_at=at,
+                facts=facts,
+                escalation_cause=escalation_cause,
+                transaction=transaction,
+            )
+            ledger = self.ctx.stores.transcript_ledger
+            for segment in ledger.open_transcript_segments_for_lease(lease_id, transaction=transaction):
+                ledger.finalize_transcript_segment(segment.segment_id, finalized_at=at, transaction=transaction)
         # After the closure commits, never before (decision: a crash between the two leaves at
         # most an orphan the startup sweep collects, never a still-active lease's directory gone).
         self.ctx.worker_scratch.remove(self.lease.lease_id)
@@ -812,7 +831,6 @@ class Attempt:
         if owners is not None:
             owners.release_lease(self.lease.lease_id)
         if self.ctx.events is not None:
-            lease_id = self.lease.lease_id
             # `reason` IS the LeaseChangeCause vocabulary — enforced by `close`'s and
             # `fail`'s own parameter type now, not by a comment's claim about callers.
             self.ctx.events.publish_lease_changed(
@@ -904,16 +922,20 @@ class Attempt:
             return session, exc
         return None
 
-    def _detail(self, reason: str, via: str, stderr_tail: str) -> dict[str, object]:
+    def _detail(self, reason: str, via: str, stderr_tail: str, note: str | None = None) -> dict[str, object]:
         """The ``(reason, via)`` that classified a :meth:`fail` branch, plus any captured
         stderr tail — every branch's ``detail``, whether it reaches the hub through
         :meth:`_event`'s payload or :class:`OutboundFacts.event`'s own."""
         detail: dict[str, object] = {"via": via, "reason": reason, "node": self.lease.node_name}
+        if note:
+            detail["note"] = note
         if stderr_tail:
             detail["stderr_tail"] = stderr_tail
         return detail
 
-    def _event(self, kind: EventLogKind, message: str, reason: str, via: str, stderr_tail: str) -> dict[str, object]:
+    def _event(
+        self, kind: EventLogKind, message: str, reason: str, via: str, stderr_tail: str, note: str | None = None
+    ) -> dict[str, object]:
         """The ``event.recorded`` payload one :meth:`fail` branch surfaces."""
         return {
             "severity": EVENT_LOG_SEVERITY[kind],
@@ -922,5 +944,5 @@ class Attempt:
             "lease_id": self.lease.lease_id,
             "node_name": self.lease.node_name,
             "message": message,
-            "detail": self._detail(reason, via, stderr_tail),
+            "detail": self._detail(reason, via, stderr_tail, note),
         }

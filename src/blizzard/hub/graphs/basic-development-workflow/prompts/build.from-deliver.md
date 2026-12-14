@@ -1,5 +1,5 @@
 You are re-entering **build** because `deliver` found every remaining CI failure inherited from the base branch: the
-same check is already red on the base itself, and a one-time re-run did not turn it green. Read
+same check is already red on the base itself, and no re-run turned it green. Read
 `blizzard runner artifact get delivery-findings --node deliver --content` for the failing checks, the base branch, and
 each one's identity (repo, check, head sha) and, when it was re-run, its re-run signature.
 

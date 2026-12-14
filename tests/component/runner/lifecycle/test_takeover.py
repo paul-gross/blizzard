@@ -33,7 +33,6 @@ from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService
 from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.leases.model import NewLease
@@ -57,6 +56,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
+from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -741,7 +741,7 @@ def test_reap_skips_a_stalled_worker_under_an_open_takeover(tmp_path: Path) -> N
     hub = FakeHub()
     provider = FakeProvider({"e1": "/ws/e1"})
     harness = FakeHarness(handle=_HANDLE, verdict=None)
-    clock = FixedClock(_NOW + HEARTBEAT_STALENESS_THRESHOLD * 2)  # long stale, would ordinarily reap
+    clock = FixedClock(_NOW + HUNG_AFTER * 2)  # long stale, would ordinarily reap
     ctx = make_context(store, hub=hub, provider=provider, harness=harness, probe=probe, clock=clock)
 
     Reap(ctx).run()
@@ -770,7 +770,7 @@ def test_reap_reaps_a_fresh_lease_minted_above_a_stale_takeovers_reference(tmp_p
     )
     _seed_lease(store, lease="lease_2", epoch=3, pid=200, session="sess-b")
     probe = FakeProbe(alive={(200, "start-200")})
-    clock = FixedClock(_NOW + HEARTBEAT_STALENESS_THRESHOLD * 2)  # long stale
+    clock = FixedClock(_NOW + HUNG_AFTER * 2)  # long stale
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.RUNNING, latest_epoch=3, route_runner_id="r1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=[("pass", "ok")], epoch=3)

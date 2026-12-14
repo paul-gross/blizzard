@@ -17,6 +17,7 @@ from blizzard.foundation.config_keys import (
 )
 from blizzard.runner import host_config
 from blizzard.runner.config import (
+    DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_RUNNER_CEILING_WINDOW_HOURS,
     DEFAULT_WORKER_STDOUT_RETENTION_DAYS,
@@ -25,6 +26,8 @@ from blizzard.runner.config import (
     worker_shell_refusal,
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
+from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
+from blizzard.runner.harness.harness_shared import env_file_text
 from blizzard.runner.host_config import (
     GRADUATED_WORKSPACE_KEYS,
     RETIRED_KEYS,
@@ -78,12 +81,19 @@ def test_every_knob_defaults_when_its_key_is_absent(tmp_path: Path) -> None:
     assert config.transcripts_ship is False
     assert (config.transcript_record_max_bytes, config.transcript_chunk_max_bytes) == (None, None)
     assert config.worker_stdout_retention_days == DEFAULT_WORKER_STDOUT_RETENTION_DAYS
+    assert config.auth_session_seconds == DEFAULT_AUTH_SESSION_SECONDS
     assert config.queue_strict is False
     assert (config.chunk_cap_usd, config.runner_ceiling_usd) == (None, None)
     assert config.runner_ceiling_window_hours == DEFAULT_RUNNER_CEILING_WINDOW_HOURS
     assert (config.context_warn_tokens, config.context_sample_interval_seconds) == (
         None,
         DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
+    )
+    assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (900, 4000)
+    assert config.harness_identity_timeout_seconds == 60.0
+    assert claude_code(config).default_model == "claude-opus-5"
+    assert claude_code(config).transcript_limits == TranscriptLimits(
+        max_file_bytes=64 * 1024 * 1024, max_batch_bytes=8 * 1024 * 1024, context_tail_bytes=1024 * 1024
     )
     assert config.worker_env_passthrough == () and config.worker_path_prepend == ()
     assert config.worker_shell == "/bin/bash"
@@ -139,6 +149,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
             'trusted_proxies = ["127.0.0.1", "10.0.0.0/8"]\n'
             "\n[transcripts]\nship = true\nrecord_max_bytes = 5000\nchunk_max_bytes = 90000\n"
             "\n[worker_stdout]\nretention_days = 3\n"
+            "\n[auth]\nsession_seconds = 3600\n"
         ),
         workspace='prompt_file = "wp.md"\n',
         runner=(
@@ -146,6 +157,10 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
             "\n[runner.queue]\nstrict = true\n"
             "\n[runner.cost]\nchunk_cap_usd = 5.0\nrunner_ceiling_usd = 50.0\nwindow_hours = 6.0\n"
             "\n[runner.context]\nwarn_tokens = 300000\nsample_interval_seconds = 15\n"
+            "\n[runner.judgement]\nverdict_stale_after_seconds = 300\ncheck_output_chars = 8000\n"
+            "\n[runner.harness]\nidentity_timeout_seconds = 12.5\n"
+            '\n[runner.claude_code]\ndefault_model = "claude-sonnet-5"\n'
+            "\n[runner.claude_code.transcript]\nmax_file_bytes = 4096\nmax_batch_bytes = 2048\ncontext_tail_bytes = 512\n"
             '\n[runner.worker]\nenv_passthrough = ["FOO"]\npath_prepend = ["/opt/bin"]\nshell = "/opt/bin/sh"\n'
         ),
     )
@@ -157,14 +172,28 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
         90000,
     )
     assert config.worker_stdout_retention_days == 3
+    assert config.auth_session_seconds == 3600
     assert config.home_workspace.prompt_file == "wp.md"
     assert (config.gates, config.runner_prompt, config.transcripts_root) == (("review",), "be brief", "/tmp/t")
     assert config.queue_strict is True
     assert (config.chunk_cap_usd, config.runner_ceiling_usd, config.runner_ceiling_window_hours) == (5.0, 50.0, 6.0)
     assert (config.context_warn_tokens, config.context_sample_interval_seconds) == (300000, 15)
+    assert (config.judgement_verdict_stale_after_seconds, config.judgement_check_output_chars) == (300, 8000)
+    assert config.settings_values()["judgement.verdict_stale_after_seconds"] == 300
+    assert config.settings_values()["judgement.check_output_chars"] == 8000
+    assert config.harness_identity_timeout_seconds == 12.5
+    assert config.settings_values()["harness.identity_timeout_seconds"] == 12.5
+    assert claude_code(config).default_model == "claude-sonnet-5"
+    assert claude_code(config).transcript_limits == TranscriptLimits(
+        max_file_bytes=4096, max_batch_bytes=2048, context_tail_bytes=512
+    )
+    assert config.settings_values()["claude_code.default_model"] == "claude-sonnet-5"
+    assert config.settings_values()["claude_code.transcript.max_file_bytes"] == 4096
+    assert config.settings_values()["claude_code.transcript.max_batch_bytes"] == 2048
+    assert config.settings_values()["claude_code.transcript.context_tail_bytes"] == 512
     assert (config.worker_env_passthrough, config.worker_path_prepend) == (("FOO",), ("/opt/bin",))
     assert config.worker_shell == "/opt/bin/sh"
-    assert config.worker_env(NO_TRACING).worker({}).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
+    assert config.worker_env(NO_TRACING).worker({}, env_file_text()).variables["CLAUDE_CODE_SHELL"] == "/opt/bin/sh"
 
     assert _round_tripped(tmp_path) == replace(config, autonomy_source="")
 
@@ -174,6 +203,7 @@ def test_every_knob_parses_from_a_hand_written_file_and_survives_a_round_trip(tm
     [
         ({"top": "[transcripts]\nship = 1\n"}, "ship"),
         ({"top": "[transcripts]\nrecord_max_bytes = 0\n"}, "positive"),
+        ({"top": "[auth]\nsession_seconds = 0\n"}, "session_seconds"),
         ({"top": '[transcripts]\nchunk_max_bytes = "big"\n'}, "integer"),
         ({"top": 'public_url = "not-a-url"\n'}, "public_url"),
         ({"top": 'trusted_proxies = ["not an address"]\n'}, "trusted_proxies"),
@@ -188,6 +218,19 @@ def test_a_malformed_host_level_value_refuses_the_file(tmp_path: Path, kwargs: d
     ("runner", "complaint"),
     [
         ("[runner.queue]\nstrict = 1\n", "strict"),
+        ("[runner.judgement]\nverdict_stale_after_seconds = 0\n", "judgement.verdict_stale_after_seconds"),
+        ('[runner.judgement]\ncheck_output_chars = "4k"\n', "judgement.check_output_chars"),
+        ("[runner.judgement]\ncheck_output_chars = -1\n", "judgement.check_output_chars"),
+        ("[runner.harness]\nidentity_timeout_seconds = 0\n", "harness.identity_timeout_seconds"),
+        ("[runner.harness]\nidentity_timeout_seconds = -5.0\n", "harness.identity_timeout_seconds"),
+        ('[runner.harness]\nidentity_timeout_seconds = "1m"\n', "harness.identity_timeout_seconds"),
+        ("[runner.harness]\nidentity_timeout_seconds = true\n", "harness.identity_timeout_seconds"),
+        ('[runner.claude_code]\ndefault_model = ""\n', "claude_code.default_model"),
+        ("[runner.claude_code]\ndefault_model = 5\n", "claude_code.default_model"),
+        ("[runner.claude_code.transcript]\nmax_file_bytes = 0\n", "claude_code.transcript.max_file_bytes"),
+        ('[runner.claude_code.transcript]\nmax_batch_bytes = "8M"\n', "claude_code.transcript.max_batch_bytes"),
+        ("[runner.claude_code.transcript]\ncontext_tail_bytes = -1\n", "claude_code.transcript.context_tail_bytes"),
+        ("[runner.claude_code.transcript]\nmax_file_bytes = 1.5\n", "claude_code.transcript.max_file_bytes"),
         ('[runner.worker]\npath_prepend = ["relative/bin"]\n', "absolute"),
         ('[runner.worker]\nshell = "bash"\n', "shell must be absolute"),
         ('runner_prompt_file = "nowhere.md"\n[runner.claude_code]\nenabled = "yes"\n', "enabled"),
@@ -400,6 +443,30 @@ def test_a_malformed_usage_api_base_is_refused_without_echoing_the_value(tmp_pat
     errors = str(raised.value)
     assert "usage_api_base must be an http(s) URL" in errors
     assert base.strip('"') not in errors.replace("http(s)", "")
+
+
+_PLAN = '[[subscription]]\nslug = "anthropic"\nname = "Anthropic"\nprovider = "anthropic"\n'
+
+
+def test_declared_floor_durations_round_trip_and_default_when_absent(tmp_path: Path) -> None:
+    top = _PLAN + "unconfirmed_grace_seconds = 90\nassumed_reset_seconds = 45\n"
+    config = _config(tmp_path, top=top, runner='subscription = "anthropic"\n')
+
+    (chosen,) = config.resolved_subscriptions()
+    assert (chosen.unconfirmed_grace_seconds, chosen.assumed_reset_seconds) == (90, 45)
+    assert _round_tripped(tmp_path) == replace(config, autonomy_source="")
+    (absent,) = _config(tmp_path, top=_PLAN, runner='subscription = "anthropic"\n').resolved_subscriptions()
+    assert (absent.unconfirmed_grace_seconds, absent.assumed_reset_seconds) == (3600, 1800)
+
+
+@pytest.mark.parametrize("key", ["unconfirmed_grace_seconds", "assumed_reset_seconds"])
+@pytest.mark.parametrize("value", ["0", "-1", "1.5", "true", '"60"', "100000000000000"])
+def test_a_floor_duration_outside_its_range_is_refused(tmp_path: Path, key: str, value: str) -> None:
+    write_minimal_host(tmp_path, top=f"{_PLAN}{key} = {value}\n", runner='subscription = "anthropic"\n')
+    with pytest.raises(HostConfigError) as raised:
+        load_host_config(tmp_path)
+
+    assert f"{key} must be a whole number" in str(raised.value)
 
 
 def test_a_worker_shell_that_is_missing_or_not_executable_is_refused(tmp_path: Path) -> None:

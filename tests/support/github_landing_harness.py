@@ -11,6 +11,7 @@ from typing import Any
 import httpx2
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
 from blizzard.hub.forge.budget import BudgetReading
 from blizzard.hub.forge.internal.github_landing import GitHubLanding
 from blizzard.hub.forge.rates import rate_dialect
@@ -62,7 +63,12 @@ class _Recorded:
 
 class Harness:
     def __init__(
-        self, routes: Mapping[tuple[str, str], Sequence[_Answer]], *, api_url: str = "https://api.github.com"
+        self,
+        routes: Mapping[tuple[str, str], Sequence[_Answer]],
+        *,
+        api_url: str = "https://api.github.com",
+        attempt_timeout_seconds: float = DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+        retry_delays_seconds: tuple[float, ...] = DEFAULT_RETRY_DELAYS_SECONDS,
     ) -> None:
         self.lock = asyncio.Lock()
         self.recorded = _Recorded(routes, self.lock)
@@ -79,6 +85,8 @@ class Harness:
             write_lock=lambda: self.lock,
             dialect=rate_dialect("github"),
             learn=self.learned.append,
+            attempt_timeout_seconds=attempt_timeout_seconds,
+            retry_delays_seconds=retry_delays_seconds,
         )
         self.forge = GitHubLanding(
             binding, clock=self.clock, sleep=self._sleep, transport=httpx2.MockTransport(self.recorded)

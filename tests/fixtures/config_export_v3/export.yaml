@@ -43,11 +43,15 @@ forges:
   kind: github
   api_base: https://api.enterprise.test
   web_base: null
+  rate_reserve_watching_pct: 30
+  rate_reserve_sweeping_pct: 60
 - slug: internal
   name: internal
   kind: github
   api_base: https://api.internal.test
   web_base: null
+  rate_reserve_watching_pct: null
+  rate_reserve_sweeping_pct: null
 secrets:
 - gh
 - ops

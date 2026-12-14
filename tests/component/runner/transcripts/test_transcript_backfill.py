@@ -37,6 +37,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import capture_statements, count_queries
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 
 _NOW = datetime(2026, 8, 10, 12, 0, 0, tzinfo=UTC)
 
@@ -134,15 +135,16 @@ def _historical_lease(
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         lease_id,
         pid=1,
         process_start_time="1",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, session_id),
         spawned_at=at,
     )
-    ctx.stores.lease_record.record_closure(
-        lease_id=lease_id, chunk_id=chunk_id, node_id=node_id, reason="transitioned", closed_at=at
+    record_closure_in_unit(
+        ctx.stores, lease_id=lease_id, chunk_id=chunk_id, node_id=node_id, reason="transitioned", closed_at=at
     )
 
 
@@ -162,11 +164,16 @@ def _foreign_owner_lease(ctx: LoopContext, *, lease_id: str, session_id: str, ep
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
-        lease_id, pid=1, process_start_time="1", session=SessionReference("foreign", session_id), spawned_at=at
+    record_spawn_in_unit(
+        ctx.stores,
+        lease_id,
+        pid=1,
+        process_start_time="1",
+        session=SessionReference("foreign", session_id),
+        spawned_at=at,
     )
-    ctx.stores.lease_record.record_closure(
-        lease_id=lease_id, chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=at
+    record_closure_in_unit(
+        ctx.stores, lease_id=lease_id, chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=at
     )
 
 
@@ -359,7 +366,8 @@ def test_a_live_leases_open_segment_is_left_to_the_tick() -> None:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_live",
         pid=1,
         process_start_time="1",
@@ -664,7 +672,8 @@ def test_reship_refuses_a_segment_whose_lease_is_still_active() -> None:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_live",
         pid=2,
         process_start_time="2",

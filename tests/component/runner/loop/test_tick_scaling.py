@@ -46,6 +46,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
@@ -84,7 +85,8 @@ def _seed_lease(store: SqlAlchemyRunnerStore, i: int) -> None:
             )
         )
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         lease_id,
         pid=1000 + i,
         process_start_time=f"t{i}",
@@ -259,8 +261,8 @@ def test_the_adopt_arm_holds_its_slope_in_held_chunks(tmp_path: Path) -> None:
 def _seed_adopt_held(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) -> None:
     # Escalated at the epoch the hub still reports running, so every tick weighs the adopt and declines it.
     _seed_lease(store, i)
-    store.record_closure(
-        lease_id=f"lease_{i}", chunk_id=f"ch_{i}", node_id="nd_build", reason="escalated", closed_at=_NOW
+    record_closure_in_unit(
+        store, lease_id=f"lease_{i}", chunk_id=f"ch_{i}", node_id="nd_build", reason="escalated", closed_at=_NOW
     )
 
 

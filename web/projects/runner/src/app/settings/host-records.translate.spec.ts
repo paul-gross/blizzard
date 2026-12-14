@@ -60,6 +60,8 @@ describe('host records translate', () => {
         prompt: '',
         prompt_file: '',
         prompt_package: '',
+        git_timeout_seconds: '',
+        winter_timeout_seconds: '',
       },
     });
     expect(toRecordBaseline({ ...WEB, revision: null })).toBeNull();

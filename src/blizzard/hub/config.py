@@ -45,12 +45,14 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_NODE_BOUNCE_CAP,
+    DEFAULT_NODE_CI_RERUNS,
     DEFAULT_NODE_PARK_FLOOR_SECONDS,
     DEFAULT_NODE_POLL_INTERVAL_SECONDS,
     DEFAULT_NODE_POLL_TIMEOUT_SECONDS,
     DEFAULT_NODE_STUCK_TURNS,
     DEFAULT_PORT,
     DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+    DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS,
     DEFAULT_SESSION_IDLE_SECONDS,
     DEFAULT_SESSION_MAX_AGE_SECONDS,
     ENV_DB_URL,
@@ -484,6 +486,7 @@ class NodeDefaultsConfig:
     poll_timeout_seconds: int = DEFAULT_NODE_POLL_TIMEOUT_SECONDS
     stuck_after: int = DEFAULT_NODE_STUCK_TURNS
     park_poll_floor_seconds: int = DEFAULT_NODE_PARK_FLOOR_SECONDS
+    ci_reruns: int = DEFAULT_NODE_CI_RERUNS
 
     @classmethod
     def of(cls, raw: ConfigView) -> NodeDefaultsConfig:
@@ -493,16 +496,19 @@ class NodeDefaultsConfig:
             poll_timeout_seconds=cls._seconds(raw, "poll_timeout_seconds", DEFAULT_NODE_POLL_TIMEOUT_SECONDS),
             stuck_after=cls._positive(raw, "stuck_after", DEFAULT_NODE_STUCK_TURNS),
             park_poll_floor_seconds=cls._seconds(raw, "park_poll_floor_seconds", DEFAULT_NODE_PARK_FLOOR_SECONDS),
+            ci_reruns=cls._count(raw, "ci_reruns", DEFAULT_NODE_CI_RERUNS),
         )
 
-    def node_defaults(self) -> HubNodeDefaults:
-        """The fallbacks a node's unauthored values resolve to."""
+    def node_defaults(self, *, action_pass_seconds: float) -> HubNodeDefaults:
+        """The fallbacks a node's unauthored values resolve to; a bound past ``timedelta``'s range is held at it."""
         return HubNodeDefaults(
             bounce_cap=self.bounce_cap,
             poll_interval=timedelta(seconds=self.poll_interval_seconds),
             poll_timeout=timedelta(seconds=self.poll_timeout_seconds),
             stuck_after=self.stuck_after,
             park_poll_floor=timedelta(seconds=self.park_poll_floor_seconds),
+            action_timeout=timedelta(seconds=min(action_pass_seconds, _MAX_TIMEDELTA_SECONDS)),
+            ci_reruns=self.ci_reruns,
         )
 
     @staticmethod
@@ -510,6 +516,13 @@ class NodeDefaultsConfig:
         value = raw.get(key, default)
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ConfigError(f"node_defaults.{key} must be a positive integer, got {value!r}")
+        return value
+
+    @staticmethod
+    def _count(raw: ConfigView, key: str, default: int) -> int:
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ConfigError(f"node_defaults.{key} must be a non-negative integer, got {value!r}")
         return value
 
     @staticmethod
@@ -627,9 +640,6 @@ def _egress_integer(raw: ConfigView, key: str, default: int, *, minimum: int) ->
     return value
 
 
-#: The most seconds a duration setting may hold: the longest span a ``timedelta`` carries.
-
-
 def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     value = raw.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -637,9 +647,8 @@ def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     return value
 
 
-def _offline_after_seconds(raw: ConfigView) -> int:
-    key = "runner_offline_after_seconds"
-    value = _positive_seconds(raw, key, DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS)
+def _threshold_seconds(raw: ConfigView, key: str, default: int) -> int:
+    value = _positive_seconds(raw, key, default)
     if value > _MAX_TIMEDELTA_SECONDS:
         raise ConfigError(f"{key} must be at most {_MAX_TIMEDELTA_SECONDS} seconds, got {value!r}")
     return value
@@ -709,6 +718,8 @@ class HubConfig:
     delivery_tick_seconds: float = DEFAULT_DELIVERY_INTERVAL_SECONDS
     #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
     runner_offline_after_seconds: int = DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+    #: How old a runner's or a host's subscription usage reading may grow before it reads stale, in seconds.
+    runner_usage_stale_after_seconds: int = DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
     #: Instance-level forge-write posture for closing — false declines every
     #: configured source's closer (never the built-in hub source's, which writes no forge)
     #: so a non-canonical hub can't close real items; true (the default) is unconditional, so a
@@ -828,18 +839,21 @@ class HubConfig:
         node = self.node_defaults
         return [
             "\n# What a hub node falls back to where its graph authored no value of its own; a\n"
-            "# node's own bounce_cap, poll_interval_seconds or poll_timeout_seconds still wins.\n"
+            "# node's own bounce_cap, poll_interval, poll_timeout, stuck_after,\n"
+            "# park_poll_floor_seconds or ci_reruns still wins.\n"
             "# bounce_cap: kick-backs before the chunk escalates. poll_interval_seconds and\n"
             "# poll_timeout_seconds: how often a pending hub command node is polled, and for how\n"
             "# long before its final pass. stuck_after: cut-off turns in a row that escalate a\n"
             "# visit. park_poll_floor_seconds: the least interval a visit parked awaiting merge\n"
-            "# is polled at.\n",
+            "# is polled at. ci_reruns: how many times landing reruns a failed check inherited\n"
+            "# from the base on one head; 0 turns reruns off.\n",
             "[node_defaults]\n",
             f"bounce_cap = {node.bounce_cap}\n",
             f"poll_interval_seconds = {node.poll_interval_seconds}\n",
             f"poll_timeout_seconds = {node.poll_timeout_seconds}\n",
             f"stuck_after = {node.stuck_after}\n",
             f"park_poll_floor_seconds = {node.park_poll_floor_seconds}\n",
+            f"ci_reruns = {node.ci_reruns}\n",
         ]
 
     def to_toml(self) -> str:
@@ -864,12 +878,16 @@ class HubConfig:
             f"annotation_interval_seconds = {self.annotation_interval_seconds}\n",
             "\n# A hub action pass's bound, in seconds. A pass that overruns it is cancelled\n"
             "# at its next wait and answers pending (or failure, for an action that cannot\n"
-            "# wait); the hub lets go of one stuck past it thirty seconds later.\n",
+            "# wait); the hub lets go of one stuck past it thirty seconds later. A node's own\n"
+            "# action_timeout_seconds wins.\n",
             f"action_pass_seconds = {self.action_pass_seconds}\n",
             "\n# Runner offline cutoff, in seconds: a runner, or a host, reads online while the\n"
             "# hub last heard from it within this long, and offline past it. A contact after\n"
             "# the cutoff is a reconnect.\n",
             f"runner_offline_after_seconds = {self.runner_offline_after_seconds}\n",
+            "\n# Usage staleness threshold, in seconds: a runner's or a host's subscription usage\n"
+            "# reading older than this reads stale. Keep it above the runner's sample interval.\n",
+            f"runner_usage_stale_after_seconds = {self.runner_usage_stale_after_seconds}\n",
             "\n# Forge-write posture for closing delivered work items. true (the\n"
             "# default) closes through every configured work source; set false on a\n"
             "# non-canonical hub — dev, staging, or a restored snapshot — so it never writes to\n"
@@ -1052,7 +1070,12 @@ class HubConfig:
             ),
             action_pass_seconds=_positive_seconds(raw, "action_pass_seconds", DEFAULT_ACTION_PASS_SECONDS),
             delivery_tick_seconds=float(delivery_tick),
-            runner_offline_after_seconds=_offline_after_seconds(raw),
+            runner_offline_after_seconds=_threshold_seconds(
+                raw, "runner_offline_after_seconds", DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+            ),
+            runner_usage_stale_after_seconds=_threshold_seconds(
+                raw, "runner_usage_stale_after_seconds", DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
+            ),
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
             transcripts=TranscriptCapsConfig.of(raw.table("transcripts")),

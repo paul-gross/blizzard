@@ -72,10 +72,6 @@ _log = get_logger("blizzard.hub.forge.github_landing")
 # The user the hub names on the pull requests and merges it makes.
 _HUB_USER = "blizzard-hub"
 
-#: Bounds one attempt at a forge call.
-ATTEMPT_TIMEOUT_SECONDS = 30.0
-#: The waits before the second and third attempts at an unavailable forge.
-RETRY_DELAYS_SECONDS = (1.0, 3.0)
 #: How long the repository probe's answer is kept.
 PROBE_MEMO = timedelta(seconds=60)
 
@@ -842,7 +838,7 @@ class GitHubLanding:
         """One call's answer, retried while the forge is unavailable. A write holds the credential's lock around each
         attempt, never through the wait between them. A 4xx is returned for the operation to read; a 2xx body that
         needs interpreting is too."""
-        for delay in (*RETRY_DELAYS_SECONDS, None):
+        for delay in (*self._binding.retry_delays_seconds, None):
             try:
                 if write:
                     async with self._binding.write_lock():
@@ -882,7 +878,7 @@ class GitHubLanding:
                 path,
                 content=json.dumps(body).encode() if body is not None else None,
                 headers=headers,
-                timeout=ATTEMPT_TIMEOUT_SECONDS,
+                timeout=self._binding.attempt_timeout_seconds,
             )
         except ForgeMintRefused as exc:
             refused = exc.classified

@@ -37,8 +37,10 @@ from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.stores import IRunnerAudit
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
+from blizzard.runner.throttle.floor import FloorTiming
 from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.transactions import IHostTransactions
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
 from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageAttemptLane,
@@ -157,6 +159,8 @@ def sampled_subscription(declaration: SubscriptionDeclaration, bindings: ISubscr
         name=declaration.name,
         sample_interval_seconds=declaration.sample_interval_seconds,
         sampler=bindings.sampler(declaration),
+        unconfirmed_grace_seconds=declaration.unconfirmed_grace_seconds,
+        assumed_reset_seconds=declaration.assumed_reset_seconds,
     )
 
 
@@ -172,6 +176,7 @@ def external_usage_sample_pass(
     runner_attempts: IRunnerAttemptRecords,
     runner_events: IRunnerEventPublishers,
     registration: ICurrentHostRegistration,
+    transactions: IHostTransactions,
 ) -> ExternalUsageSamplePass | None:
     """Every subscription the host declares paired with its provider's sampler; ``None`` when the host declares
     none. ``registration`` says whether the host holds a host token, so its attempts ride its own lane."""
@@ -185,6 +190,7 @@ def external_usage_sample_pass(
         runner_attempts=runner_attempts,
         runner_events=runner_events,
         registration=registration,
+        transactions=transactions,
     )
 
 
@@ -199,15 +205,24 @@ def sample_pass(
     runner_attempts: IRunnerAttemptRecords,
     runner_events: IRunnerEventPublishers,
     registration: ICurrentHostRegistration,
+    transactions: IHostTransactions,
 ) -> ExternalUsageSamplePass | None:
     if not sampled:
         return None
     return ExternalUsageSamplePass(
         subscriptions=sampled,
         attempts=attempts,
-        early=FloorResampleTriggers(usage_limits, attempts),
+        early=FloorResampleTriggers(
+            usage_limits, attempts, {subscription.slug: FloorTiming.of(subscription) for subscription in sampled}
+        ),
         sink=ExternalUsageAttemptLane(
-            host_lane, runners, attempts=runner_attempts, events=runner_events, registration=registration
+            host_lane,
+            runners,
+            samples=attempts,
+            transactions=transactions,
+            attempts=runner_attempts,
+            events=runner_events,
+            registration=registration,
         ),
         clock=clock,
     )
@@ -237,6 +252,7 @@ class HostRecordsReconcile:
         external_usage: IWriteExternalUsageRepository,
         host_lane: IWriteHostLaneRepository,
         usage_limits: IWriteSubscriptionUsageLimitRepository,
+        transactions: IHostTransactions,
     ) -> None:
         self._root = host.root
         self._reader = reader
@@ -254,6 +270,7 @@ class HostRecordsReconcile:
         self._external_usage = external_usage
         self._host_lane = host_lane
         self._usage_limits = usage_limits
+        self._transactions = transactions
         self._log = get_logger("blizzard.runner.loop")
         self._workspaces_at: tuple[tuple[str, int], ...] | None = None
         self._subscriptions_at: dict[str, int] | None = None
@@ -360,6 +377,7 @@ class HostRecordsReconcile:
                 runner_attempts=self._runner_attempts,
                 runner_events=self._runner_events,
                 registration=self._registration,
+                transactions=self._transactions,
             ),
             credential_renewal=renewal_pass(
                 tuple(held for held in renewable if held is not None), self._external_usage, self._clock
@@ -384,6 +402,7 @@ def host_records_reconcile(
     external_usage: IWriteExternalUsageRepository,
     host_lane: IWriteHostLaneRepository,
     usage_limits: IWriteSubscriptionUsageLimitRepository,
+    transactions: IHostTransactions,
 ) -> HostRecordsReconcile:
     return HostRecordsReconcile(
         host,
@@ -402,23 +421,32 @@ def host_records_reconcile(
         external_usage,
         host_lane,
         usage_limits,
+        transactions,
     )
 
 
 def workspace_record_service(
-    reader: HostSettingsReader, records: IWriteHostWorkspaceRecords, clock: IClock
+    reader: HostSettingsReader,
+    records: IWriteHostWorkspaceRecords,
+    clock: IClock,
+    transactions: IHostTransactions,
 ) -> WorkspaceRecordService:
     """The workspace kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
     stored entries and records."""
-    return WorkspaceRecordService(HostRecordService(RecordKind.WORKSPACE, records, HostRecordValidation(reader), clock))
+    return WorkspaceRecordService(
+        HostRecordService(RecordKind.WORKSPACE, records, HostRecordValidation(reader), clock, transactions)
+    )
 
 
 def subscription_record_service(
-    reader: HostSettingsReader, records: IWriteHostSubscriptionRecords, clock: IClock
+    reader: HostSettingsReader,
+    records: IWriteHostSubscriptionRecords,
+    clock: IClock,
+    transactions: IHostTransactions,
 ) -> SubscriptionRecordService:
     """The subscription kind's service over its records, judging a write as the workspace kind's does."""
     return SubscriptionRecordService(
-        HostRecordService(RecordKind.SUBSCRIPTION, records, HostRecordValidation(reader), clock)
+        HostRecordService(RecordKind.SUBSCRIPTION, records, HostRecordValidation(reader), clock, transactions)
     )
 
 

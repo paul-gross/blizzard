@@ -82,6 +82,8 @@ export function workSourceSummary(overrides: Partial<WorkSourceSummary> = {}): W
     credential_id: null,
     credential_slug: null,
     credential_name: null,
+    held_for_seconds: null,
+    timeout_seconds: null,
     ...overrides,
   };
 }
@@ -102,6 +104,7 @@ export function repositorySummary(overrides: Partial<RepositorySummary> = {}): R
     history: 'any',
     allow_no_ci: false,
     park_timeout_hours: null,
+    no_ci_grace_seconds: null,
     retired: false,
     revision: 1,
     created_at: fixtureInstant(-30 * 24 * 3600),
@@ -158,6 +161,10 @@ export function forgeDetail(overrides: Partial<ForgeDetail> = {}): ForgeDetail {
     api_base: 'https://api.github.com',
     web_base: null,
     web_origin: 'https://github.com',
+    rate_reserve_watching_pct: null,
+    rate_reserve_sweeping_pct: null,
+    attempt_timeout_seconds: null,
+    retry_delays_seconds: null,
     budgets: [],
     offered: [],
     landing_policies: [],

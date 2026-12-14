@@ -67,6 +67,8 @@ class DeclaredWorkspace:
     prompt: str
     prompt_file: str
     prompt_package: str
+    git_timeout_seconds: float | None
+    winter_timeout_seconds: float
     effective_root: str
 
 
@@ -81,6 +83,8 @@ class DeclaredSubscription:
     credentials_path: str | None
     sample_interval_seconds: int
     usage_api_base: str | None
+    unconfirmed_grace_seconds: int
+    assumed_reset_seconds: int
 
 
 @domain_model

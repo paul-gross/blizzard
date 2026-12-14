@@ -7,6 +7,7 @@ gate reads, with fakes standing in only at the seams."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -26,9 +27,10 @@ from blizzard.runner.loop.steps import Fill
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.status.view import ThrottleStatus
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from blizzard.runner.throttle.floor import FloorAnswer
+from blizzard.runner.throttle.floor import FloorAnswer, FloorTiming
 from blizzard.runner.throttle.gate import GateVerdict, StartKind, ThrottleGate
 from blizzard.runner.throttle.pause import RunnerBrakes
+from blizzard.runner.throttle.resample import FloorResampleTriggers
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
 from blizzard.runner.throttle.usage_limits import FloorClear
 from blizzard.wire.runner_status import ThrottleStatusView
@@ -86,7 +88,16 @@ def _ctx(
         runner_name="r1", runner_id=FIXTURE_RUNNER_ID, bindings=serving(), agents=1, subscription=subscription
     )
     subscriptions = (
-        (ResolvedSubscription(slug=_SLUG, name="Team", provider=provider, sample_interval_seconds=300),)
+        (
+            ResolvedSubscription(
+                slug=_SLUG,
+                name="Team",
+                provider=provider,
+                sample_interval_seconds=300,
+                unconfirmed_grace_seconds=3600,
+                assumed_reset_seconds=1800,
+            ),
+        )
         if subscription is not None
         else ()
     )
@@ -105,6 +116,36 @@ def _ctx(
 
 def _hold_subscription(ctx: LoopContext) -> None:
     ctx.host_stores.usage_limits.record_usage_limit_mark(_SLUG, usage_limit_mark(_NOW - timedelta(minutes=1)))
+
+
+@pytest.mark.parametrize("grace_seconds, held", [(3600, True), (60, False)])
+def test_the_gate_and_the_resample_judge_a_subscription_on_its_own_grace(grace_seconds: int, held: bool) -> None:
+    _store, _hub, ctx = _ctx()
+    declared = replace(ctx.subscriptions[0], unconfirmed_grace_seconds=grace_seconds)
+    ctx = replace(ctx, subscriptions=(declared,))
+    reset = _NOW - timedelta(minutes=10)
+    ctx.host_stores.usage_limits.record_usage_limit_mark(
+        _SLUG, usage_limit_mark(reset - timedelta(hours=1), resets_in=timedelta(hours=1))
+    )
+    attempted = {_SLUG: reset - timedelta(minutes=30)}
+    triggers = FloorResampleTriggers(
+        ctx.host_stores.usage_limits, ctx.host_stores.external_usage, {_SLUG: FloorTiming.of(declared)}
+    )
+
+    assert ThrottleGate(ctx).floor().admits is not held
+    assert (_SLUG in triggers.due_early(attempted, now=_NOW)) is held
+
+
+def test_the_gate_assumes_a_subscriptions_own_reset_for_a_limit_naming_none() -> None:
+    _store, _hub, ctx = _ctx()
+    ctx = replace(ctx, subscriptions=(replace(ctx.subscriptions[0], assumed_reset_seconds=600),))
+    marked = _NOW - timedelta(minutes=1)
+    ctx.host_stores.usage_limits.record_usage_limit_mark(_SLUG, usage_limit_mark(marked, resets_in=None))
+
+    hold = ThrottleGate(ctx).floor().hold
+
+    assert hold is not None
+    assert hold.expected_reset == marked + timedelta(minutes=10)
 
 
 def test_status_reads_the_gate_even_under_a_brake_and_projects_utc_instants() -> None:

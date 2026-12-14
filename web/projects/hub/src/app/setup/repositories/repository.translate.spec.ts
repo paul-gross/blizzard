@@ -4,7 +4,7 @@ import { repositorySummary } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
 import { repository, repositoryDraft } from './repository.builders';
-import { PARK_TIMEOUT_MESSAGE } from './repository.domain';
+import { KNOWN_LANDING_POLICIES, NO_CI_GRACE_MESSAGE, PARK_TIMEOUT_MESSAGE } from './repository.domain';
 import {
   fromCheckPolicy,
   fromLandingPolicyName,
@@ -40,6 +40,7 @@ describe('fromRepositorySummary', () => {
     const wire = repositorySummary({
       landing_policy: 'park',
       park_timeout_hours: 6,
+      no_ci_grace_seconds: 45,
       credential_id: 'cred_1',
       credential_slug: 'gh-main',
       created_by_name: 'Ada',
@@ -57,6 +58,7 @@ describe('fromRepositorySummary', () => {
       landingPolicy: 'park',
       allowNoCi: true,
       parkTimeoutHours: 6,
+      noCiGraceSeconds: 45,
       retired: false,
       revision: 1,
       createdBy: 'usr_1',
@@ -68,6 +70,7 @@ describe('fromRepositorySummary', () => {
     const repository = fromRepositorySummary(repositorySummary({ landing_policy: 'rebase' }));
     expect(repository.credential).toEqual({ id: 'cred_g', slug: 'gh-main' });
     expect(repository.parkTimeoutHours).toBeNull();
+    expect(repository.noCiGraceSeconds).toBeNull();
     expect(repository.landingPolicy).toEqual({ kind: 'unknown', raw: 'rebase' });
   });
 });
@@ -99,6 +102,7 @@ const BAD_HOURS = [
   ['overflowing', '99999999999999999999'],
 ] as const;
 const HOURS_REFUSED = { ok: false, fields: { parkTimeoutHours: PARK_TIMEOUT_MESSAGE } };
+const GRACE_REFUSED = { ok: false, fields: { noCiGraceSeconds: NO_CI_GRACE_MESSAGE } };
 
 describe('toDraft', () => {
   it('starts an edit from every field of the repository', () => {
@@ -114,6 +118,8 @@ describe('toDraft', () => {
       allowNoCi: true,
       parkTimeoutDefault: true,
       parkTimeoutHours: '',
+      noCiGraceDefault: true,
+      noCiGraceSeconds: '',
     });
   });
 
@@ -186,6 +192,21 @@ describe('toCreateRequest', () => {
     ).toEqual(HOURS_REFUSED);
   });
 
+  it.each([...KNOWN_LANDING_POLICIES])(
+    'sends nothing for the default no-CI grace and stated seconds as their number, under %s',
+    (landingPolicy) => {
+      const blank = toCreateRequest(repositoryDraft({ landingPolicy }));
+      expect(blank.ok && blank.request).not.toHaveProperty('no_ci_grace_seconds');
+      expect(toCreateRequest(repositoryDraft({ landingPolicy, noCiGraceDefault: false, noCiGraceSeconds: '45' }))).toMatchObject({
+        request: { no_ci_grace_seconds: 45 },
+      });
+    },
+  );
+
+  it.each(BAD_HOURS)('answers %s stated seconds as a field error and no request', (_name, seconds) => {
+    expect(toCreateRequest(repositoryDraft({ noCiGraceDefault: false, noCiGraceSeconds: seconds }))).toEqual(GRACE_REFUSED);
+  });
+
   it('sends a credential and never a token secret', () => {
     const created = toCreateRequest(repositoryDraft());
     expect(created.ok && created.request.credential).toBe('cred_1');
@@ -245,6 +266,23 @@ describe('toEditRequest', () => {
     expect(toEditRequest(PARKED, { ...PARKED, parkTimeoutHours: hours })).toEqual(HOURS_REFUSED);
   });
 
+  it('sends changed seconds by value, null for a newly chosen default, and nothing when unchanged', () => {
+    const graced = toDraft(repository({ noCiGraceSeconds: 45 }));
+    expect(graced.noCiGraceDefault).toBe(false);
+    expect(toEditRequest(graced, { ...graced, noCiGraceSeconds: '90' })).toEqual({ ok: true, request: { no_ci_grace_seconds: 90 } });
+    expect(toEditRequest(graced, { ...graced, noCiGraceSeconds: '045' })).toEqual({ ok: true, request: {} });
+    expect(toEditRequest(graced, { ...graced, noCiGraceDefault: true })).toEqual({ ok: true, request: { no_ci_grace_seconds: null } });
+    expect(toEditRequest(BEFORE, { ...BEFORE, noCiGraceDefault: true })).toEqual({ ok: true, request: {} });
+    expect(toEditRequest(BEFORE, { ...BEFORE, noCiGraceDefault: false, noCiGraceSeconds: '30' })).toEqual({
+      ok: true,
+      request: { no_ci_grace_seconds: 30 },
+    });
+  });
+
+  it.each(BAD_HOURS)('answers %s stated seconds as a field error and no request', (_name, seconds) => {
+    expect(toEditRequest(BEFORE, { ...BEFORE, noCiGraceDefault: false, noCiGraceSeconds: seconds })).toEqual(GRACE_REFUSED);
+  });
+
   it('neither judges nor sends the timeout once the policy stops parking', () => {
     expect(toEditRequest(PARKED, { ...PARKED, landingPolicy: 'merge-on-checks', parkTimeoutHours: 'x' })).toEqual({
       ok: true,
@@ -266,6 +304,7 @@ describe('REPOSITORY_REFUSALS', () => {
       ['landing_policy', 'landingPolicy'],
       ['allow_no_ci', 'allowNoCi'],
       ['park_timeout_hours', 'parkTimeoutHours'],
+      ['no_ci_grace_seconds', 'noCiGraceSeconds'],
     ] as const;
     for (const [loc, key] of entries) {
       expect(readRefusal({ type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid configuration.', errors: [{ loc: ['body', loc], msg: 'bad' }] }, REPOSITORY_REFUSALS)).toEqual({

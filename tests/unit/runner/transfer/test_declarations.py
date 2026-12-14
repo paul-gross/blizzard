@@ -24,6 +24,8 @@ _WORKSPACE_VALUES: dict[str, Any] = {
     "prompt": "inline prompt",
     "prompt_file": "prompts/standing.md",
     "prompt_package": "sample",
+    "git_timeout_seconds": 45.0,
+    "winter_timeout_seconds": 90.0,
 }
 _SUBSCRIPTION_VALUES: dict[str, Any] = {
     "slug": "sub-1",
@@ -32,6 +34,8 @@ _SUBSCRIPTION_VALUES: dict[str, Any] = {
     "credentials_path": "/home/me/.creds.json",
     "sample_interval_seconds": 123,
     "usage_api_base": "https://usage.example.test",
+    "unconfirmed_grace_seconds": 41,
+    "assumed_reset_seconds": 42,
 }
 
 
