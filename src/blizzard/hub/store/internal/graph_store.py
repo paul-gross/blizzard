@@ -236,6 +236,7 @@ class NodeRow:
             "park_poll_floor_seconds": node.park_poll_floor_seconds,
             "action_timeout_seconds": node.action_timeout_seconds,
             "ci_reruns": node.ci_reruns,
+            "nudges": node.nudges,
             "action": node.action,
             "action_args": json.dumps({k: list(v) for k, v in node.action_args.items()}) if node.action_args else None,
         }
@@ -271,6 +272,7 @@ class NodeRow:
             park_poll_floor_seconds=row.park_poll_floor_seconds,
             action_timeout_seconds=row.action_timeout_seconds,
             ci_reruns=row.ci_reruns,
+            nudges=row.nudges,
             action=row.action,
             action_args={k: tuple(v) for k, v in json.loads(row.action_args).items()} if row.action_args else {},
             legacy_run=row.legacy_run,

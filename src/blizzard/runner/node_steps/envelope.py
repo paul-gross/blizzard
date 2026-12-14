@@ -74,6 +74,8 @@ class EnvelopeNode:
     time_limit_seconds: int | None = None
     produces: list[ProducesSpec] = field(default_factory=list[ProducesSpec])
     retries_max: int | None = None
+    # The node's per-attempt nudge count; ``None`` falls back to the runner's setting.
+    nudges: int | None = None
     choices: list[Choice] = field(default_factory=list[Choice])
     mode: RunnerMode = "agent"
 

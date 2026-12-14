@@ -178,6 +178,9 @@ graph_nodes = Table(
     # How many times landing reruns a failed inherited check on one head; null accepts the hub's
     # ``node_defaults.ci_reruns`` setting.
     Column("ci_reruns", Integer, nullable=True),
+    # How many times a worker exiting with a ``produces:`` name unsubmitted is resumed per attempt; null accepts
+    # the runner's ``node_defaults.nudges`` setting.
+    Column("nudges", Integer, nullable=True),
 )
 Index("ix_graph_nodes_tenant_graph_id", graph_nodes.c.tenant_id, graph_nodes.c.graph_id)
 

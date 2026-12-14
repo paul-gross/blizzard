@@ -99,6 +99,7 @@ def _node_view(node: Node) -> GraphNodeView:
         park_poll_floor_seconds=node.park_poll_floor_seconds,
         action_timeout_seconds=node.action_timeout_seconds,
         ci_reruns=node.ci_reruns,
+        nudges=node.nudges,
     )
 
 

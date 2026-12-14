@@ -151,6 +151,9 @@ class GraphNodeView(WireModel):
     action_timeout_seconds: int | None = None
     # How many times landing reruns a failed inherited check on one head; ``None`` where the graph authored none.
     ci_reruns: int | None = None
+    # How many times a worker exiting with a ``produces:`` name unsubmitted is resumed per attempt; ``None``
+    # where the graph authored none.
+    nudges: int | None = None
 
 
 class GraphView(WireModel):

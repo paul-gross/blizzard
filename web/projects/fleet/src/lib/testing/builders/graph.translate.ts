@@ -24,6 +24,7 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     checks_timeout: null,
     choices: [],
     judgement_prompt: null,
+    nudges: null,
     produces: [],
     prompt: null,
     retries_exhausted: null,

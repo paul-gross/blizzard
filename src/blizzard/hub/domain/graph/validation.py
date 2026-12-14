@@ -250,7 +250,17 @@ class NodeCheck:
         self._check_hub_overrides()
         self._check_ci_reruns()
         self._check_time_limit()
+        self._check_nudges()
         self._check_retired_keys()
+
+    def _check_nudges(self) -> None:
+        node = self.node
+        if node.nudges is None:
+            return
+        if node.executor is Executor.HUB:
+            self.errors.append(f"hub node `{node.name}`: `nudges` is only legal on runner nodes")
+        elif not 0 <= node.nudges <= _MAX_STORED_INTEGER:
+            self.errors.append(f"node `{node.name}`: `nudges` must be from 0 to {_MAX_STORED_INTEGER}")
 
     def _check_shell(self) -> None:
         node = self.node

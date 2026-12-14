@@ -627,6 +627,12 @@ Default: unset, so there is no time limit. Set an integer from `1` to `214748364
 the node on is stopped and spends a retry; the last retry escalates. The runner fixes the limit when it takes the node
 on, and each retry starts a new one. Edits do not change a limit already fixed.
 
+### `runner[].node_defaults.nudges`
+
+Default: `1` nudge. Set an integer from `0` to `2147483647` for agent nodes that omit `nudges`. Zero judges an exit that
+leaves a `produces:` name unsubmitted without resuming the worker. The runner fixes the count when it mints the lease.
+Edits affect new leases.
+
 ## Workspaces
 
 ### `workspace[].base_branch`

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1300_node_time_limit",
+  "head_revision": "20261214_1400_node_nudges",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4846,6 +4846,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "nudges": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "park_poll_floor_seconds": {
           "deprecated": null,

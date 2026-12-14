@@ -324,6 +324,7 @@ nodes:
       - mise run test
     checks_cwd: blizzard
     checks_timeout: 300
+    nudges: 2
     judgement:
       prompt: judge it
       choices:
@@ -352,6 +353,7 @@ def test_get_graph_round_trips_checks_gating(tmp_path: Path) -> None:
     assert build["checks"] == ["mise run lint", "mise run test"]
     assert build["checks_cwd"] == "blizzard"
     assert build["checks_timeout"] == 300
+    assert build["nudges"] == 2
     by_name = {c["name"]: c for c in build["choices"]}
     assert by_name["pass"]["requires_checks"] is True
     assert by_name["fail"]["requires_checks"] is False

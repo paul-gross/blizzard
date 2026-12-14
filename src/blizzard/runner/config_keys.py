@@ -311,6 +311,7 @@ _HOST_KEYS = (
         default=RunnerNodeDefaults.time_limit_seconds,
         lifetime=Lifetime.SESSION,
     ),
+    ConfigKey("runner[].node_defaults.nudges", INTEGER, default=RunnerNodeDefaults.nudges, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].queue", TABLE),
     ConfigKey("runner[].queue.strict", BOOLEAN, default=DEFAULT_QUEUE_STRICT, lifetime=Lifetime.PASS),
     ConfigKey("runner[].cost", TABLE),

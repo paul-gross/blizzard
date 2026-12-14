@@ -138,6 +138,7 @@ def _node_config(envelope: Envelope) -> NodeConfig:
         time_limit_seconds=node.time_limit_seconds,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],
         retries_max=node.retries_max,
+        nudges=node.nudges,
         choices=[
             EnvelopeChoice(name=c.name, description=c.description, requires_checks=c.requires_checks)
             for c in node.choices
