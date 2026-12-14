@@ -1,19 +1,27 @@
 """Runner and host settings edits, independent of the calling transport."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigRegistry
-from blizzard.foundation.host_record_kind import HOST_RECORD_KIND
+from blizzard.foundation.host_record_kind import HOST_RECORD_KIND, RUNNER_RECORD_KIND, RecordKind
 from blizzard.foundation.ids import Id, IdPrefix
+from blizzard.foundation.logging import get_logger
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
-from blizzard.runner.host_records.model import RecordFactOp
+from blizzard.runner.host_records.model import RecordActor, RecordFactOp
+from blizzard.runner.host_records.ports import (
+    IWriteHostRecordRepository,
+    IWriteHostSubscriptionRecords,
+    IWriteHostWorkspaceRecords,
+)
 from blizzard.runner.settings.apply import (
     ApplyInvalid,
     HeldHostState,
+    HeldRunner,
     HostSettingsPlan,
     export_host_settings,
     plan_host_settings,
@@ -22,15 +30,24 @@ from blizzard.runner.settings.apply import (
 )
 from blizzard.runner.settings.policy import check_host_keys, check_keys
 from blizzard.runner.settings.ports import (
-    ApplyBy,
-    IApplyHostSettings,
+    IHeldSettingsRecords,
     IJudgeHostApply,
     IWakeDrivers,
     IWriteHostSettings,
     IWriteRunnerSettings,
     PreparedApply,
 )
-from blizzard.runner.transactions import IHostTransactions, IRunnerTransactions, host_settings_lock, runner_lock
+from blizzard.runner.transactions import (
+    IHostTransactions,
+    IRunnerReadUnits,
+    IRunnerTransactions,
+    RunnerReadTransaction,
+    host_records_lock,
+    host_settings_lock,
+    runner_lock,
+)
+
+_log = get_logger("blizzard.runner.settings")
 
 
 class SettingsAuthoringReader(Protocol):
@@ -129,22 +146,49 @@ def build_host_settings_authoring(
     return HostSettingsAuthoring(reader, store, registry, transactions, drivers=drivers)
 
 
+class _DryRun(Exception):
+    """Rolls a dry run's unit back once every write ran."""
+
+    def __init__(self, plan: HostSettingsPlan) -> None:
+        super().__init__("dry run")
+        self.plan = plan
+
+
+#: The door every row an apply writes carries; set here, never read from a request.
+_APPLY_DOOR: Door = "apply"
+
+
+@dataclass(frozen=True)
+class HostSettingsRecords:
+    """The records a host settings document states: the host's own, its workspaces and subscriptions, and each
+    runner the host serves now, by id."""
+
+    host: IWriteHostSettings
+    workspaces: IWriteHostWorkspaceRecords
+    subscriptions: IWriteHostSubscriptionRecords
+    runners: IHeldSettingsRecords
+
+
 class HostSettingsApplication:
     """The host settings document's apply and export. An apply plans the document against the state its unit reads
     under its locks, judges every write beside the state the whole document leaves, and writes it in one
-    transaction — or, on a dry run, writes it and rolls it back. A committed apply that moves an interval key wakes
+    unit — or, on a dry run, writes it and rolls it back. A committed apply that moves an interval key wakes
     ``drivers``, after its commit."""
 
     def __init__(
         self,
-        unit: IApplyHostSettings,
+        records: HostSettingsRecords,
+        transactions: IHostTransactions,
+        reads: IRunnerReadUnits,
         judge: IJudgeHostApply,
         registry: ConfigRegistry,
         clock: IClock,
         *,
         drivers: IWakeDrivers | None = None,
     ) -> None:
-        self._unit = unit
+        self._records = records
+        self._transactions = transactions
+        self._reads = reads
         self._judge = judge
         self._registry = registry
         self._clock = clock
@@ -157,12 +201,13 @@ class HostSettingsApplication:
         and its plan. Raises :class:`ApplyRefusal` or
         :class:`ApplyInvalid`, writing nothing."""
         apply_id = None if dry_run else Id.mint(IdPrefix.CONFIG_APPLY, self._clock).value
-        plan = self._unit.apply(
-            stated_runners(document),
-            lambda state: self._prepare(document, state),
-            by=ApplyBy(actor=actor, apply_id=apply_id, at=self._clock.now()),
-            dry_run=dry_run,
-        )
+        by = RecordActor(actor=actor, door=_APPLY_DOOR, at=self._clock.now(), apply_id=apply_id)
+        try:
+            plan = self._write(document, by, dry_run=dry_run)
+        except _DryRun as preview:
+            plan = preview.plan
+        else:
+            _log.info("host settings applied", apply_id=apply_id, actor=actor, writes=plan.writes())
         moved = {
             outcome.key for outcome in plan.outcomes if outcome.kind == HOST_RECORD_KIND and outcome.op != "unchanged"
         }
@@ -172,8 +217,78 @@ class HostSettingsApplication:
 
     def export(self) -> dict[str, object]:
         """The document stating every entry not at its default, which applies back moving nothing."""
-        held = self._unit.held()
+        runners = self._records.runners.records()
+        with self._reads.read() as transaction:
+            held = self._held(transaction, sorted(runners.items()))
         return export_host_settings(held.host, held.runners, held.workspaces, held.subscriptions)
+
+    def _write(self, document: Mapping[str, object], by: RecordActor, *, dry_run: bool) -> HostSettingsPlan:
+        """Take every lock — the host record, then its workspace and subscription records, then each stated runner the
+        host holds — read the held state under them, plan and judge the apply against it, then make its writes. Rolled
+        back whole on any refusal, and on ``dry_run`` by :class:`_DryRun` after every write ran."""
+        hosted = self._records.runners.records()
+        stated = {
+            runner_id: hosted[runner_id] for runner_id in sorted(set(stated_runners(document))) if runner_id in hosted
+        }
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(
+                keys=[
+                    host_settings_lock(),
+                    host_records_lock(RecordKind.WORKSPACE),
+                    host_records_lock(RecordKind.SUBSCRIPTION),
+                    *(runner_lock(runner_id) for runner_id in stated),
+                ]
+            )
+            prepared = self._prepare(document, self._held(locked, stated.items()))
+            plan = prepared.plan
+            if plan.host is not None:
+                try:
+                    self._records.host.write(
+                        plan.host,
+                        if_match=plan.host_if_match,
+                        validate=prepared.validate_host,
+                        door=by.door,
+                        actor=by.actor,
+                        apply_id=by.apply_id,
+                        transaction=locked,
+                    )
+                except SettingsInvalid as exc:
+                    raise ApplyInvalid(exc.errors, record_kind=HOST_RECORD_KIND) from exc
+            for write in plan.records:
+                self._kind(write.record.kind).apply(write, by, transaction=locked)
+            for runner in plan.runners:
+                try:
+                    stated[runner.runner_id].write(
+                        runner.change,
+                        if_match=runner.if_match,
+                        validate=prepared.validate_runner[runner.runner_id],
+                        door=by.door,
+                        actor=by.actor,
+                        apply_id=by.apply_id,
+                        transaction=locked,
+                    )
+                except SettingsInvalid as exc:
+                    raise ApplyInvalid(exc.errors, record_kind=RUNNER_RECORD_KIND, record_key=runner.runner_id) from exc
+            if dry_run:
+                raise _DryRun(plan)
+        return plan
+
+    def _held(
+        self, transaction: RunnerReadTransaction, runners: Iterable[tuple[str, IWriteRunnerSettings]]
+    ) -> HeldHostState:
+        """The host record, ``runners``' records and every workspace and subscription record, retired ones included,
+        as ``transaction`` reads them."""
+        return HeldHostState(
+            host=self._records.host.snapshot(transaction=transaction),
+            runners=tuple(
+                HeldRunner(runner_id, record.snapshot(transaction=transaction)) for runner_id, record in runners
+            ),
+            workspaces=self._records.workspaces.records(retired=True, transaction=transaction),
+            subscriptions=self._records.subscriptions.records(retired=True, transaction=transaction),
+        )
+
+    def _kind(self, kind: RecordKind) -> IWriteHostRecordRepository:
+        return self._records.workspaces if kind is RecordKind.WORKSPACE else self._records.subscriptions
 
     def _prepare(self, document: Mapping[str, object], state: HeldHostState) -> PreparedApply:
         plan = plan_host_settings(document, state, self._registry)

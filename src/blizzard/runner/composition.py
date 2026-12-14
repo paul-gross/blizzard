@@ -114,6 +114,7 @@ from blizzard.runner.host_layout import (
     HostLayout,
 )
 from blizzard.runner.host_pass import host_pass_stepper
+from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     credential_renewal_pass,
@@ -206,20 +207,12 @@ from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.runtime import migration_runner
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import (
-    IApplyHostSettings,
-    IApplySettingsRecord,
-    IWakeDrivers,
-    IWriteRunnerSettings,
-)
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords, RunnerSettingsAuthoring
+from blizzard.runner.settings.ports import IHeldSettingsRecords, IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.store.runner_guard import install_runner_guard
-from blizzard.runner.stores import (
-    IHeldSettingsRecords,
-)
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.usage_limits import (
@@ -233,7 +226,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transactions import IHostTransactions, IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits, IRunnerTransactions
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -1034,10 +1027,10 @@ class RunnerApplyTarget:
     """One runner's settings record as a host settings document reaches it: its reader and its record."""
 
     reader: RunnerSettingsReader
-    record: IApplySettingsRecord
+    record: IWriteRunnerSettings
 
 
-def runner_apply_target(reader: RunnerSettingsReader | None, record: IApplySettingsRecord) -> RunnerApplyTarget | None:
+def runner_apply_target(reader: RunnerSettingsReader | None, record: IWriteRunnerSettings) -> RunnerApplyTarget | None:
     """``None`` for a runner with no settings reader, which no document reaches."""
     return RunnerApplyTarget(reader, record) if reader is not None else None
 
@@ -1058,7 +1051,7 @@ class ServedApplyTargets:
             if target is not None
         }
 
-    def records(self) -> dict[str, IApplySettingsRecord]:
+    def records(self) -> dict[str, IWriteRunnerSettings]:
         return {runner_id: target.record for runner_id, target in self.current().items()}
 
     def entries(self) -> dict[str, RunnerEntry]:
@@ -1073,15 +1066,27 @@ def served_apply_targets(registry: HostRunnerRegistry) -> ServedApplyTargets:
 
 
 def build_host_settings_application(
-    unit: IApplyHostSettings,
+    host: IWriteHostSettings,
+    workspaces: IWriteHostWorkspaceRecords,
+    subscriptions: IWriteHostSubscriptionRecords,
     targets: ServedApplyTargets,
+    transactions: IHostTransactions,
+    reads: IRunnerReadUnits,
     reader: HostSettingsReader,
     clock: IClock,
     drivers: IWakeDrivers,
 ) -> HostSettingsApplication:
-    """The host settings document's apply and export over its unit of work, judged through ``reader`` and each served
-    runner's file entry."""
-    return HostSettingsApplication(unit, HostApplyJudge(reader, targets.entries), HOST_REGISTRY, clock, drivers=drivers)
+    """The host settings document's apply and export over the host's records and each served runner's, judged through
+    ``reader`` and each served runner's file entry."""
+    return HostSettingsApplication(
+        HostSettingsRecords(host, workspaces, subscriptions, targets),
+        transactions,
+        reads,
+        HostApplyJudge(reader, targets.entries),
+        HOST_REGISTRY,
+        clock,
+        drivers=drivers,
+    )
 
 
 def running_host_runner_service(

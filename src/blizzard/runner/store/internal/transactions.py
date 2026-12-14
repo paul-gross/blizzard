@@ -200,6 +200,16 @@ def connection_in(
     return store.begin(operation) if write else store.reading(operation)
 
 
+def read_in(
+    store: RunnerStoreConnections, transaction: RunnerReadTransaction | None, operation: str
+) -> AbstractContextManager[Connection]:
+    """The connection a read runs on: the caller's unit when it passes one, else one fresh read transaction, so every
+    statement of the read sees the store as of one moment."""
+    if transaction is None:
+        return store.read_transaction()
+    return connection_in(store, transaction, operation)
+
+
 def lease_write_in(
     store: RunnerStoreConnections, transaction: RunnerTransaction | None, lease_id: str, operation: str
 ) -> AbstractContextManager[Connection]:

@@ -14,7 +14,6 @@ This module, not ``runner/store/``, is their home, since no Protocol may be decl
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -74,7 +73,6 @@ from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWr
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
 from blizzard.runner.settings.ports import (
-    IApplySettingsRecord,
     IReadHostPassSnapshot,
     IReadHostSettings,
     IReadRunnerSettings,
@@ -304,13 +302,6 @@ class RunnerReadStores:
             usage_limits=stores.usage_limits,
             execution_observations=stores.execution_observations,
         )
-
-
-class IHeldSettingsRecords(Protocol):
-    """The settings record of each runner the host serves now, by id, as a host settings document's apply reaches
-    them."""
-
-    def records(self) -> Mapping[str, IApplySettingsRecord]: ...
 
 
 class IRunnerAudit(Protocol):

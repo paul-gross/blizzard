@@ -17,13 +17,13 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.host_records.model import HostRecord, RecordActor
+from blizzard.runner.config_keys import HOST_REGISTRY
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.settings.apply import HostSettingsPlan
-from blizzard.runner.settings.ports import ApplyBy, PreparedApply
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
+from blizzard.runner.settings.ports import IWriteRunnerSettings
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
@@ -231,24 +231,21 @@ def test_a_committed_apply_leaves_the_lock_rows_of_every_record_it_states(tmp_pa
     for connections in runners.values():
         host.identify(connections)
     settings = HostSettingsStore(host.connections, _CLOCK)
-    apply = HostSettingsApplyStore(
-        host.connections,
-        settings=settings,
-        workspaces=HostWorkspaceStore(host.connections, _CLOCK),
-        subscriptions=HostSubscriptionStore(host.connections, _CLOCK),
-        runners=lambda: {runner_id: RunnerSettingsStore(conns, _CLOCK) for runner_id, conns in runners.items()},
-        locks=HostLockStore(),
-    )
-    plan = HostSettingsPlan(
-        host=Change("edit", sets={"tick_seconds": 5}), host_if_match=0, records=(), runners=(), outcomes=()
+    application = HostSettingsApplication(
+        HostSettingsRecords(
+            settings,
+            HostWorkspaceStore(host.connections, _CLOCK),
+            HostSubscriptionStore(host.connections, _CLOCK),
+            _Served({runner_id: RunnerSettingsStore(conns, _CLOCK) for runner_id, conns in runners.items()}),
+        ),
+        host.transactions(),
+        host.transactions(),
+        _AdmitAll(),
+        HOST_REGISTRY,
+        _CLOCK,
     )
 
-    apply.apply(
-        tuple(runners),
-        lambda _state: PreparedApply(plan, validate_host=_valid, validate_runner={}),
-        by=ApplyBy(actor="ada", apply_id="apply_1", at=_AT),
-        dry_run=False,
-    )
+    application.apply({"tick_seconds": 5, "runner": [{"id": "rn_a"}, {"id": "rn_b"}]}, actor="ada", dry_run=False)
 
     assert settings.revision() == 1
     assert host.lock_rows() == {
@@ -258,3 +255,31 @@ def test_a_committed_apply_leaves_the_lock_rows_of_every_record_it_states(tmp_pa
         ("runner", "rn_a"),
         ("runner", "rn_b"),
     }
+
+
+class _Served:
+    def __init__(self, records: Mapping[str, IWriteRunnerSettings]) -> None:
+        self._records = records
+
+    def records(self) -> Mapping[str, IWriteRunnerSettings]:
+        return self._records
+
+
+class _AdmitAll:
+    def host(self, entries: Mapping[str, Entry], records: HostRecordsSnapshot) -> Mapping[str, str]:
+        return {}
+
+    def record(
+        self, kind: RecordKind, candidate: HostRecord, entries: Mapping[str, Entry], records: HostRecordsSnapshot
+    ) -> Mapping[str, str]:
+        return {}
+
+    def runner(
+        self,
+        runner_id: str,
+        entries: Mapping[str, Entry],
+        *,
+        host_entries: Mapping[str, Entry],
+        records: HostRecordsSnapshot,
+    ) -> Mapping[str, str] | None:
+        return {}

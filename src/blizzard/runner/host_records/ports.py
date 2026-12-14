@@ -7,7 +7,7 @@ from typing import Protocol
 
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordWrite
-from blizzard.runner.transactions import LockedRunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 
 class IReadHostRecordRepository(Protocol):
@@ -17,8 +17,11 @@ class IReadHostRecordRepository(Protocol):
         """The record ``key``, retired or not; ``None`` when the host never held one."""
         ...
 
-    def records(self, *, retired: bool = False) -> tuple[HostRecord, ...]:
-        """The active records in key order, read at once; the retired ones beside them when ``retired``."""
+    def records(
+        self, *, retired: bool = False, transaction: RunnerReadTransaction | None = None
+    ) -> tuple[HostRecord, ...]:
+        """The active records in key order, read at once — on ``transaction`` when given; the retired ones beside them
+        when ``retired``."""
         ...
 
 

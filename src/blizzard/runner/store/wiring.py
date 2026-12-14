@@ -38,7 +38,6 @@ from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
 from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
@@ -78,12 +77,11 @@ from blizzard.runner.store.runner_bound import (
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import (
     HostStores,
-    IHeldSettingsRecords,
     IRunnerAudit,
     IRunnerBinding,
     RunnerStores,
 )
-from blizzard.runner.transactions import IHostTransactions
+from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -229,7 +227,9 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
-    registry.alias(port(IHostTransactions), registry.factory(host_transactions, lifetime=Lifetime.PROCESS))
+    transactions = registry.factory(host_transactions, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHostTransactions), transactions)
+    registry.alias(port(IRunnerReadUnits), transactions)
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
@@ -261,30 +261,6 @@ def host_transactions(connections: RunnerStoreConnections, locks: HostLockStore)
 def offline_units(connections: RunnerStoreConnections, stores: HostStores) -> RunnerOfflineUnits:
     """The unit-of-work opener of a stopped host's store."""
     return RunnerOfflineUnits(connections, stores.locks)
-
-
-def host_settings_apply_store(
-    connections: RunnerStoreConnections,
-    settings: HostSettingsStore,
-    workspaces: HostWorkspaceStore,
-    subscriptions: HostSubscriptionStore,
-    runners: IHeldSettingsRecords,
-    locks: HostLockStore,
-) -> HostSettingsApplyStore:
-    """The host settings document's unit of work over the host's records and each served runner's record."""
-    return HostSettingsApplyStore(
-        connections,
-        settings=settings,
-        workspaces=workspaces,
-        subscriptions=subscriptions,
-        runners=runners.records,
-        locks=locks,
-    )
-
-
-def register_host_settings_apply(registry: Registry) -> Ref[HostSettingsApplyStore]:
-    """Declare the host settings document's unit of work, for a host that serves settings, handing back its ``Ref``."""
-    return registry.factory(host_settings_apply_store, lifetime=Lifetime.PROCESS)
 
 
 def build_host_stores(

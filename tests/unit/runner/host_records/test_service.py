@@ -14,7 +14,7 @@ from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordUnknown, RecordWrite
 from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.transactions import LockedRunnerTransaction, host_records_lock
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
@@ -29,7 +29,9 @@ class _Records:
     def record(self, key: str) -> HostRecord | None:
         return self.held.get(key)
 
-    def records(self, *, retired: bool = False) -> tuple[HostRecord, ...]:
+    def records(
+        self, *, retired: bool = False, transaction: RunnerReadTransaction | None = None
+    ) -> tuple[HostRecord, ...]:
         return tuple(record for record in self.held.values() if retired or not record.retired)
 
     def apply(self, write: RecordWrite, by: RecordActor, *, transaction: LockedRunnerTransaction) -> None:

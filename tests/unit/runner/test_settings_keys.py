@@ -5,6 +5,7 @@ from pathlib import Path
 from blizzard.foundation.config_keys import Lifetime
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.settings.keys import runner_keys
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.runner_settings import SnapshotSettingsStore
 
 
@@ -46,7 +47,7 @@ def test_reader_resolves_stored_entries_and_defaults(tmp_path: Path) -> None:
     entries = {key: Entry(entry.authored.value(key)) for key in keys if entry.authored.states(key)}
 
     class Store(SnapshotSettingsStore):
-        def snapshot(self) -> SettingsSnapshot:
+        def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
             return SettingsSnapshot(1, entries)
 
     reader = RunnerSettingsReader(host, entry, Store())
@@ -71,7 +72,7 @@ def test_unset_last_nested_setting_removes_its_empty_container(tmp_path: Path) -
     host = load_host_config(tmp_path)
 
     class Store(SnapshotSettingsStore):
-        def snapshot(self) -> SettingsSnapshot:
+        def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
             return SettingsSnapshot(1, {"projects": Entry([]), "throttle.budget.usd": Entry(None, at_default=True)})
 
     reader = RunnerSettingsReader(host, host.runners[0], Store())
@@ -90,7 +91,7 @@ def test_validation_attributes_parser_errors_to_whole_setting_paths(tmp_path: Pa
     host = load_host_config(tmp_path)
 
     class Store(SnapshotSettingsStore):
-        def snapshot(self) -> SettingsSnapshot:
+        def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
             return SettingsSnapshot(0, {})
 
     reader = RunnerSettingsReader(host, host.runners[0], Store())

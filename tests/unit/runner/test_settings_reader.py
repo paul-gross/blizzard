@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -11,19 +12,23 @@ import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.config_keys import Lifetime
+from blizzard.foundation.settings_record.validator import Validate
+from blizzard.foundation.settings_record.vocabulary import Change, FieldChange
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import HostConfig, RunnerEntry
+from blizzard.runner.host_records.model import HostRecord
+from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.settings.apply import ApplyRefusal, HeldHostState, HeldRunner, HostSettingsPlan
-from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.settings.apply import ApplyRefusal
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
 from blizzard.runner.settings.ports import (
-    ApplyBy,
-    IApplyHostSettings,
+    IHeldSettingsRecords,
     IReadHostSettings,
-    PreparedApply,
+    IWriteHostSettings,
     SettingsSnapshot,
 )
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge
+from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits, RunnerLockKey
 
 
 def test_the_judge_shows_its_entrys_identity_beside_the_immutable_keys(tmp_path: Path) -> None:
@@ -35,39 +40,76 @@ def test_the_judge_shows_its_entrys_identity_beside_the_immutable_keys(tmp_path:
     assert settings["name"].identity_value == "held"
 
 
-class _WithdrawingUnit:
-    """Reads ``served`` as the apply's unit does, then withdraws every runner before judging each runner write."""
+class _Unit:
+    """A unit that commits nothing: it declares its locks and is handed to each read and write."""
+
+    def lock_set(self, *, keys: Sequence[RunnerLockKey] = (), leases: Sequence[str] = ()) -> _Unit:
+        return self
+
+    @property
+    def locked(self) -> bool:
+        return True
+
+
+class _Units:
+    @contextmanager
+    def begin(self) -> Generator[_Unit]:
+        yield _Unit()
+
+    @contextmanager
+    def read(self) -> Generator[_Unit]:
+        yield _Unit()
+
+
+class _Records:
+    def records(self, *, retired: bool = False, transaction: object = None) -> tuple[HostRecord, ...]:
+        return ()
+
+
+class _Host:
+    def snapshot(self, *, transaction: object = None) -> SettingsSnapshot:
+        return SettingsSnapshot(1, {})
+
+
+class _WithdrawingRunner:
+    """Read as the apply's unit reads it, then withdraws every runner before its write is judged."""
 
     def __init__(self, served: dict[str, RunnerEntry]) -> None:
         self._served = served
 
-    def apply(
-        self,
-        runners: Sequence[str],
-        prepare: Callable[[HeldHostState], PreparedApply],
-        *,
-        by: ApplyBy,
-        dry_run: bool,
-    ) -> HostSettingsPlan:
-        held = tuple(
-            HeldRunner(runner_id, SettingsSnapshot(1, {})) for runner_id in runners if runner_id in self._served
-        )
-        prepared = prepare(HeldHostState(host=SettingsSnapshot(1, {}), runners=held))
-        self._served.clear()
-        for write in prepared.plan.runners:
-            prepared.validate_runner[write.runner_id]({})
-        return prepared.plan
+    def snapshot(self, *, transaction: object = None) -> SettingsSnapshot:
+        return SettingsSnapshot(1, {})
 
-    def held(self) -> HeldHostState:
-        raise NotImplementedError
+    def write(self, change: Change, *, validate: Validate, **_: object) -> tuple[FieldChange, ...]:
+        self._served.clear()
+        validate({})
+        return ()
+
+
+class _Served:
+    def __init__(self, records: dict[str, _WithdrawingRunner]) -> None:
+        self._records = records
+
+    def records(self) -> dict[str, _WithdrawingRunner]:
+        return self._records
 
 
 def test_a_runner_withdrawn_before_it_is_judged_is_refused_by_name(tmp_path: Path) -> None:
     served = {"runner-1": RunnerEntry(name="held", id="runner-1")}
     host = HostSettingsReader(HostConfig(root=tmp_path, db_url="sqlite://"), cast(IReadHostSettings, object()))
-    unit: IApplyHostSettings = _WithdrawingUnit(served)
+    records = HostSettingsRecords(
+        cast(IWriteHostSettings, _Host()),
+        cast(IWriteHostWorkspaceRecords, _Records()),
+        cast(IWriteHostSubscriptionRecords, _Records()),
+        cast(IHeldSettingsRecords, _Served({"runner-1": _WithdrawingRunner(served)})),
+    )
     application = HostSettingsApplication(
-        unit, HostApplyJudge(host, lambda: served), HOST_REGISTRY, FixedClock(datetime(2026, 1, 1, tzinfo=UTC))
+        records,
+        cast(IHostTransactions, _Units()),
+        cast(IRunnerReadUnits, _Units()),
+        HostApplyJudge(host, lambda: served),
+        HOST_REGISTRY,
+        FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
     )
 
     with pytest.raises(ApplyRefusal) as refused:

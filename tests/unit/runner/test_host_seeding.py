@@ -20,7 +20,7 @@ from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused, host_s
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.settings.keys import host_keys
 from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
-from blizzard.runner.transactions import LockedRunnerTransaction, host_settings_lock
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_settings_lock
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
 from tests.support.host_files import write_minimal_host
@@ -35,7 +35,7 @@ class _Settings:
         self.refusal = refusal
         self.seeded: Mapping[str, Any] = {}
 
-    def snapshot(self) -> SettingsSnapshot:
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
         return SettingsSnapshot(0, self.held)
 
     def revision(self) -> int:
