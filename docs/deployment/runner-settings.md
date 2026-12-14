@@ -664,7 +664,9 @@ Required. Sets the display name operators see for this subscription. Runners ref
 ### `subscription[].sample_interval_seconds`
 
 Default: `300` seconds between usage samples. Shorter intervals refresh the runner's view of usage sooner but make more
-requests to the provider.
+requests to the provider. The runner must read usage more often than the hub calls a reading stale: keep this below the
+hub's [`runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds), or a subscription's
+usage reads stale between samples.
 
 ### `subscription[].unconfirmed_grace_seconds`
 
