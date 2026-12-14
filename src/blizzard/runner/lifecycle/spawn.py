@@ -82,6 +82,7 @@ from blizzard.runner.throttle.gate import (
     ThrottleGate,
 )
 from blizzard.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
+from blizzard.runner.transactions import IRunnerTransactions
 from blizzard.runner.transcripts.invocation_boundaries import IWriteInvocationBoundaryRepository, spawn_boundary_kind
 from blizzard.runner.transcripts.transcript_pump import (
     TranscriptPumpConfig,
@@ -170,6 +171,8 @@ class SpawnStores(TranscriptPumpStores, GateStores, OrphanStores, Protocol):
     def pause(self) -> IWritePauseRepository: ...
     @property
     def tokens(self) -> IWriteTokenRepository: ...
+    @property
+    def transactions(self) -> IRunnerTransactions: ...
 
 
 class SpawnHostStores(GateHostStores, Protocol):
@@ -600,15 +603,34 @@ class Spawner:
             raise
         _CP_AFTER_IDENTITY.reached()  # identity known; not yet the authoritative record
         spawned_session = SessionReference(owner, handle.session_id)
-        self.ctx.stores.liveness.record_identified_spawn(
-            lease.lease_id,
-            session=spawned_session,
-            identified_at=self.ctx.clock.now(),
-            harness_version=version,
-            spawn_cwd=SpawnCwd(
-                self.ctx.workspaces.spawn_root(workspace_id), environments[0].workdir if environments else None
-            ).path,
-        )
+        identified_at = self.ctx.clock.now()
+        spawn_cwd = SpawnCwd(
+            self.ctx.workspaces.spawn_root(workspace_id), environments[0].workdir if environments else None
+        ).path
+        # The authoritative session and its generation's transcript segment commit as one.
+        with self.ctx.stores.transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease.lease_id])
+            generation = self.ctx.stores.liveness.record_identified_spawn(
+                lease.lease_id,
+                session=spawned_session,
+                identified_at=identified_at,
+                harness_version=version,
+                transaction=transaction,
+            )
+            self.ctx.stores.transcript_ledger.open_transcript_segment(
+                chunk_id=chunk_id,
+                node_id=envelope.node.node_id,
+                epoch=lease.epoch,
+                generation=generation,
+                lease_id=lease.lease_id,
+                stamped_at=identified_at,
+                session=spawned_session,
+                spawn_cwd=spawn_cwd,
+                continues_session=True,
+                model=lease.model,
+                effort=lease.effort,
+                transaction=transaction,
+            )
         if self.ctx.events is not None:
             # The 'created' mint alone leaves `spawning` -> `running` unannounced.
             self.ctx.events.publish_lease_changed(

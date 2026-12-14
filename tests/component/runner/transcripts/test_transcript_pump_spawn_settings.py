@@ -15,6 +15,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.transcripts.ledger import TruncationReason
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support.runner_fakes import FakeTranscriptSource, SqlAlchemyRunnerStore
+from tests.support.spawn_records import record_spawn_in_unit
 from tests.support.transcript_pump_world import (
     PUMP_NOW,
     lease_segment,
@@ -49,7 +50,8 @@ def _open_segment(ctx: LoopContext, n: int, session: str, *, generations: int = 
     lease_id = f"lease_{n}"
     mint_lease(ctx, lease_id, f"ch_{n}")
     for generation in range(1, generations + 1):
-        ctx.stores.liveness.record_spawn(
+        record_spawn_in_unit(
+            ctx.stores,
             lease_id,
             pid=generation,
             process_start_time=str(generation),

@@ -10,6 +10,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.model import ClosedLease, Lease, NewMint, ShellAttempt
+from blizzard.runner.transactions import RunnerTransaction
 
 
 @domain_model
@@ -172,10 +173,13 @@ class IWriteLeaseRecordRepository(IReadChunkLeaseRepository, Protocol):
         closed_at: datetime,
         facts: Sequence[ClosureFact] = (),
         escalation_cause: str | None = None,
+        transaction: RunnerTransaction | None = None,
     ) -> list[int]:
         """Close a lease — a clean transition or a failure/escalation.
 
         Each of ``facts`` is enqueued to the outbound buffer, in the order given, **in the same
         transaction** as the closure; returns their seqs in that order (empty when none).
-        ``escalation_cause`` records why an escalating closure escalated, durably beside it."""
+        ``escalation_cause`` records why an escalating closure escalated, durably beside it. Given a
+        ``transaction``, which locks the lease, written on it — where the caller finalizes the lease's open
+        transcript segments beside the closure."""
         ...

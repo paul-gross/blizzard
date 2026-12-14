@@ -358,6 +358,7 @@ from tests.support.scaffolding import (
     seed_work_item,
     stamp,
 )
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit, record_requeue_in_unit, record_takeover_in_unit
 from tests.support.trace_hub import FnWorkRefLabels
 
@@ -457,7 +458,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_1,
         pid=100,
         process_start_time="st-100",
@@ -501,8 +503,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         warned_anchor_at=_t(3),
     )
     stores.session.record_session_end(lease_id=lease_1, ended_at=_t(4))
-    stores.lease_record.record_closure(
-        lease_id=lease_1, chunk_id=chunk_1, node_id=node_a, reason="transitioned", closed_at=_t(5)
+    record_closure_in_unit(
+        stores, lease_id=lease_1, chunk_id=chunk_1, node_id=node_a, reason="transitioned", closed_at=_t(5)
     )
 
     stores.environments.record_binding(
@@ -532,8 +534,9 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         )
     )
     # Same session id as lease_1: a resume, which finalizes lease_1's still-open segment
-    # and opens a fresh one for lease_2 (``LeaseLivenessStore.record_spawn``).
-    stores.liveness.record_spawn(
+    # and opens a fresh one for lease_2 (the spawn's segment opening).
+    record_spawn_in_unit(
+        stores,
         lease_2,
         pid=200,
         process_start_time="st-200",
@@ -687,7 +690,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_3,
         pid=300,
         process_start_time="st-300",
@@ -724,8 +728,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.lease_record.record_closure(
-        lease_id=lease_4, chunk_id=chunk_3, node_id=node_c, reason="escalated", closed_at=_t(31)
+    record_closure_in_unit(
+        stores, lease_id=lease_4, chunk_id=chunk_3, node_id=node_c, reason="escalated", closed_at=_t(31)
     )
 
     # --- chunk 4: an open takeover ------------------------------------------------------
@@ -745,7 +749,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        stores,
         lease_5,
         pid=400,
         process_start_time="st-400",
@@ -779,8 +784,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
             )
         )
     )
-    stores.lease_record.record_closure(
-        lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
+    record_closure_in_unit(
+        stores, lease_id=lease_6, chunk_id=chunk_5, node_id=node_e, reason="escalated", closed_at=_t(51)
     )
     record_requeue_in_unit(stores.requeue, holds=stores.takeover, chunk_id=chunk_5, at=_t(52))
 

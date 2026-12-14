@@ -783,7 +783,7 @@ class Attempt:
         """Close this lease. An ``event``, then an ``escalation`` payload, land in the outbound buffer
         in that order, in the same transaction as the closure they describe. Every closure path funnels
         through here — the one place to pump this lease's open transcript segment(s) before
-        ``record_closure`` finalizes them. ``closure_reason`` overrides what is recorded, never the
+        the closure's unit finalizes them. ``closure_reason`` overrides what is recorded, never the
         published cause; ``escalation_cause`` records why it escalated."""
         self._pump_lease_before_close()
         # Every open invocation boundary closes here too, BEFORE
@@ -796,15 +796,24 @@ class Attempt:
             facts.append(ClosureFact(kind=EVENT_RECORDED, payload=json.dumps(event)))
         if escalation is not None:
             facts.append(ClosureFact(kind=ESCALATION_RECORDED, payload=json.dumps(escalation)))
-        seqs = self.ctx.stores.lease_record.record_closure(
-            lease_id=self.lease.lease_id,
-            chunk_id=self.lease.chunk_id,
-            node_id=self.lease.node_id,
-            reason=closure_reason if closure_reason is not None else reason,
-            closed_at=at,
-            facts=facts,
-            escalation_cause=escalation_cause,
-        )
+        lease_id = self.lease.lease_id
+        # The closure and the finalizing of its lease's open segments commit as one: segments are final by step
+        # close, each final row on the transcript lane's own buffer.
+        with self.ctx.stores.transactions.begin() as unit:
+            transaction = unit.lock_set(leases=[lease_id])
+            seqs = self.ctx.stores.lease_record.record_closure(
+                lease_id=lease_id,
+                chunk_id=self.lease.chunk_id,
+                node_id=self.lease.node_id,
+                reason=closure_reason if closure_reason is not None else reason,
+                closed_at=at,
+                facts=facts,
+                escalation_cause=escalation_cause,
+                transaction=transaction,
+            )
+            ledger = self.ctx.stores.transcript_ledger
+            for segment in ledger.open_transcript_segments_for_lease(lease_id, transaction=transaction):
+                ledger.finalize_transcript_segment(segment.segment_id, finalized_at=at, transaction=transaction)
         # After the closure commits, never before (decision: a crash between the two leaves at
         # most an orphan the startup sweep collects, never a still-active lease's directory gone).
         self.ctx.worker_scratch.remove(self.lease.lease_id)
@@ -812,7 +821,6 @@ class Attempt:
         if owners is not None:
             owners.release_lease(self.lease.lease_id)
         if self.ctx.events is not None:
-            lease_id = self.lease.lease_id
             # `reason` IS the LeaseChangeCause vocabulary — enforced by `close`'s and
             # `fail`'s own parameter type now, not by a comment's claim about callers.
             self.ctx.events.publish_lease_changed(

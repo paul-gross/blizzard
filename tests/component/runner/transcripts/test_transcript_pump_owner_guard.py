@@ -29,6 +29,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_spawn_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _FOREIGN_HARNESS_ID = "foreign"
@@ -95,7 +96,7 @@ def _open_segment(ctx: LoopContext, *, chunk_id: str, lease_id: str, session: Se
             )
         )
     )
-    ctx.stores.liveness.record_spawn(lease_id, pid=1, process_start_time="1", session=session, spawned_at=_NOW)
+    record_spawn_in_unit(ctx.stores, lease_id, pid=1, process_start_time="1", session=session, spawned_at=_NOW)
     segments = [s for s in ctx.stores.transcript_ledger.open_transcript_segments() if s.lease_id == lease_id]
     return segments[0].segment_id
 

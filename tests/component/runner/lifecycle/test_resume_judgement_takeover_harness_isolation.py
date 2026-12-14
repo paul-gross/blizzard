@@ -67,6 +67,7 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_spawn_in_unit
 
 _NOW = datetime(2026, 9, 20, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-dispatch-session"
@@ -98,7 +99,8 @@ def _seed_lease(
             )
         )
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         lease_id,
         pid=pid,
         process_start_time=f"start-{pid}",

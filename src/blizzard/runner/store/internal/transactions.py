@@ -200,6 +200,16 @@ def connection_in(
     return store.begin(operation) if write else store.reading(operation)
 
 
+def lease_write_in(
+    store: RunnerStoreConnections, transaction: RunnerTransaction | None, lease_id: str, operation: str
+) -> AbstractContextManager[Connection]:
+    """The connection a write to ``lease_id`` runs on: the caller's unit, which must lock that lease, else a fresh
+    write transaction that commits with the operation."""
+    if transaction is None:
+        return store.begin(operation)
+    return nullcontext(connection_for(store, transaction, lease=lease_id))
+
+
 _transactions_conform: type[IRunnerTransactions] = RunnerTransactions
 _host_transactions_conform: type[IHostTransactions] = RunnerTransactions
 _read_units_conform: type[IRunnerReadUnits] = RunnerTransactions

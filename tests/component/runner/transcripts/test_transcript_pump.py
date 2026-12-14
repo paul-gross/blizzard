@@ -61,6 +61,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.transcript_batches import (
     _NOW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.transcript_batches
     incomplete_batch,
@@ -263,7 +264,8 @@ def _spawn_one_segment(ctx: LoopContext) -> str:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -928,8 +930,8 @@ def test_pump_stops_shipping_past_the_chunk_budget_and_a_later_closure_still_fin
     assert segment.truncated_reason is None  # the two reasons are independent fields
     assert source.turns_since_calls == []  # never even read — the budget check comes first
 
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
     finalized = ctx.stores.transcript_ledger.transcript_segment(segment_id)
     assert finalized is not None
@@ -1039,7 +1041,8 @@ def test_pump_never_double_ships_after_a_same_session_resume() -> None:
     assert first_pending == 1
 
     # A resume under a NEW lease generation, same session — record_spawn closes gen 1 out.
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -1218,7 +1221,8 @@ def test_run_yields_to_its_own_deadline_across_many_open_segments() -> None:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -1306,7 +1310,8 @@ def test_run_isolates_one_segments_pump_failure_from_the_rest() -> None:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -1328,7 +1333,8 @@ def test_run_isolates_one_segments_pump_failure_from_the_rest() -> None:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -1845,7 +1851,8 @@ def test_pump_lease_marks_a_second_segment_truncated_when_never_even_attempted()
     segment_a_id = _spawn_one_segment(ctx)
     # A same-lease resume under a DIFFERENT session id leaves segment sess-a open too —
     # only a same-session resume finalizes it — so the lease now has two open segments.
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=2,
         process_start_time="2",
@@ -2029,7 +2036,8 @@ def test_run_reads_outstanding_buffered_bytes_once_and_still_enforces_the_cap_lo
     segment_a_id = _spawn_one_segment(ctx)
     # A same-lease resume under a different session id leaves a
     # second open segment on the same lease, so one `run()` call pumps both.
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=2,
         process_start_time="2",

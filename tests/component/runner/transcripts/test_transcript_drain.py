@@ -45,6 +45,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -101,7 +102,8 @@ def _spawn_one_segment(ctx: LoopContext) -> str:
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_1",
         pid=1,
         process_start_time="1",
@@ -235,8 +237,8 @@ def test_drain_renders_a_final_marker_from_the_ledger_row_not_a_hand_built_paylo
         payloads=[content_payload],
         created_at=_NOW,
     )
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
 
     TranscriptDrain(ctx).run()
@@ -264,8 +266,8 @@ def test_drain_renders_a_final_marker_as_truncated_when_the_segment_carries_a_re
     ctx = _ctx(hub)
     segment_id = _spawn_one_segment(ctx)
     ctx.stores.transcript_ledger.stop_transcript_segment_shipping(segment_id, reason="chunk_budget_exceeded")
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
 
     TranscriptDrain(ctx).run()
@@ -283,8 +285,8 @@ def test_drain_renders_a_final_marker_as_truncated_from_a_record_truncation_alon
     ctx = _ctx(hub)
     segment_id = _spawn_one_segment(ctx)
     ctx.stores.transcript_ledger.mark_transcript_record_truncated(segment_id, reason="record_cap_exceeded", severity=1)
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
 
     TranscriptDrain(ctx).run()
@@ -304,8 +306,8 @@ def test_drain_renders_a_final_marker_on_the_sentinel_version_when_no_pump_ever_
     hub = FakeHub()
     ctx = _ctx(hub)
     _spawn_one_segment(ctx)
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
 
     TranscriptDrain(ctx).run()
@@ -557,8 +559,8 @@ def test_drain_reflects_an_earlier_batchs_cap_on_a_later_batchs_final_marker() -
     segment_id = _spawn_one_segment(ctx)
     capped_seq = _enqueue_delta(ctx, segment_id, cursor="pos-1")
     hub.reject_transcript_seqs = {capped_seq}
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
 
     TranscriptDrain(ctx).run()
@@ -855,8 +857,8 @@ def test_estimated_size_bounds_the_actual_rendered_length_for_non_final_and_fina
     rendered = drain.render(content_delta, {})
     assert drain.estimated_size(content_delta) >= len(_wire_json(rendered).encode("utf-8"))
 
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
     final_delta = next(d for d in ctx.stores.transcript_ledger.pending_transcript_outbound() if d.final)
     final_segments = ctx.stores.transcript_ledger.transcript_segments([final_delta.segment_id])
@@ -885,7 +887,8 @@ def test_deliver_batch_reads_final_marker_segments_through_one_batched_call() ->
             )
         )
     )
-    ctx.stores.liveness.record_spawn(
+    record_spawn_in_unit(
+        ctx.stores,
         "lease_2",
         pid=2,
         process_start_time="2",
@@ -895,11 +898,11 @@ def test_deliver_batch_reads_final_marker_segments_through_one_batched_call() ->
     segment_2 = next(
         s.segment_id for s in ctx.stores.transcript_ledger.open_transcript_segments() if s.chunk_id == "ch_2"
     )
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
-    ctx.stores.lease_record.record_closure(
-        lease_id="lease_2", chunk_id="ch_2", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    record_closure_in_unit(
+        ctx.stores, lease_id="lease_2", chunk_id="ch_2", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
     assert {d.segment_id for d in ctx.stores.transcript_ledger.pending_transcript_outbound()} == {segment_1, segment_2}
 

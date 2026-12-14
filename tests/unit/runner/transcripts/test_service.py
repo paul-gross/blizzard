@@ -28,6 +28,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _KEY = ("ch_1", "nd_build", 1)
@@ -133,7 +134,8 @@ def test_a_lease_with_no_session_yet_is_spawning_local_and_never_asks_the_hub(tm
 def test_an_open_lease_reads_local_and_is_never_asked_of_the_hub(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -177,12 +179,13 @@ def _close(store: SqlAlchemyRunnerStore, **overrides: Unpack[_ClosureFields]) ->
         "closed_at": _NOW,
     }
     fields.update(overrides)
-    store.record_closure(**fields)
+    record_closure_in_unit(store, **fields)
 
 
 def _closed_lease(store: SqlAlchemyRunnerStore, *, unshipped_turn: bool = False) -> None:
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -401,7 +404,8 @@ def test_a_closed_lease_the_hub_is_unreachable_and_local_cannot_answer_either_fl
 def test_segments_for_chunk_returns_the_chunks_own_ledger_rows(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -418,7 +422,8 @@ def test_segments_for_chunk_returns_the_chunks_own_ledger_rows(tmp_path: Path) -
 def test_segments_for_chunk_is_empty_for_a_chunk_this_store_never_held(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -439,7 +444,8 @@ def test_segment_content_is_none_when_the_segment_belongs_to_a_different_chunk(t
     URL resolves as though it never existed, same as an unknown id."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -454,7 +460,8 @@ def test_segment_content_is_none_when_the_segment_belongs_to_a_different_chunk(t
 def test_segment_content_reads_the_session_file_local_only_never_the_hub(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -485,7 +492,8 @@ def test_segment_content_reads_the_session_file_local_only_never_the_hub(tmp_pat
 
 def _spawned_segment_content(store: SqlAlchemyRunnerStore, spawn_cwd: str | None) -> FakeTranscriptRepository:
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -522,7 +530,8 @@ def test_segment_content_windows_a_same_session_resume_to_each_segments_own_turn
     never the whole file both would otherwise return byte-identical."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
@@ -541,7 +550,8 @@ def test_segment_content_windows_a_same_session_resume_to_each_segments_own_turn
         payloads=["{}"],
         created_at=_NOW,
     )
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=101,
         process_start_time="start-101",
@@ -583,7 +593,8 @@ def test_segment_content_windows_a_same_session_resume_to_each_segments_own_turn
 def test_segment_content_reports_unavailability_rather_than_raising_when_the_file_is_gone(tmp_path: Path) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     _seed_lease(store)
-    store.record_spawn(
+    record_spawn_in_unit(
+        store,
         "lease_1",
         pid=100,
         process_start_time="start-100",
