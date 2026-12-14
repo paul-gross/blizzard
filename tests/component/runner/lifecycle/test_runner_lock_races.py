@@ -1,6 +1,8 @@
 """The decisions that share the runner's lock, raced on two threads against one store: a takeover open against a tick's
 lease mint, a requeue and an ask against a takeover or a binding recovery. Each first decision is paused inside its unit,
-after it has read what it decides on; the second must wait on the lock and, once the first commits, see what it wrote."""
+after it has read what it decides on; the second must wait on the lock and, once the first commits, see what it wrote.
+On SQLite the unit's writer lock serializes the two as well, so these prove each decision reads inside its unit; the
+runner key's own exclusion on Postgres is proven by the store's lock tests."""
 
 from __future__ import annotations
 
