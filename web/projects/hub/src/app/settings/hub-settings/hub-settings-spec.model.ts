@@ -57,3 +57,16 @@ export const BYTE_UNITS: readonly SettingUnit[] = [
   { label: 'MiB', factor: MIB },
   { label: 'GiB', factor: GIB },
 ];
+
+// Control builders the catalog declares each setting's kind with.
+export const seconds = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'seconds', units: SECOND_UNITS });
+export const bytes = (min: number): SettingKind => ({ type: 'number', integer: true, min, base: 'bytes', units: BYTE_UNITS });
+export const count = (min: number, base: string): SettingKind => ({ type: 'number', integer: true, min, base });
+
+export const WARN_ENFORCE = (subject: string): SettingKind => ({
+  type: 'enum',
+  choices: [
+    { value: 'warn', label: 'Warn', description: `When the ${subject} fails, the hub records it in its log and accepts the work anyway.` },
+    { value: 'enforce', label: 'Enforce', description: `When the ${subject} fails, the hub turns the work away.` },
+  ],
+});
