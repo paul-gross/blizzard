@@ -29,6 +29,7 @@ from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.settings.ports import SettingsSnapshot
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.hub_tokens import projected_holding
@@ -798,7 +799,7 @@ def test_stored_runner_profiles_do_not_change_the_file_derived_host_profile(tmp_
         def __init__(self, path: str) -> None:
             self.path = path
 
-        def snapshot(self) -> SettingsSnapshot:
+        def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
             return SettingsSnapshot(
                 1,
                 {

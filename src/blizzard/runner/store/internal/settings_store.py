@@ -14,20 +14,17 @@ from blizzard.foundation.settings_record.vocabulary import Change, Door, FieldCh
 from blizzard.runner.hosting.model import RunnerAdmission
 from blizzard.runner.hosting.ports import IWriteAdmittedSettings
 from blizzard.runner.settings.ports import (
-    IApplyHandle,
-    IApplySettingsRecord,
     IWriteRunnerSettings,
     SettingsChange,
     SettingsSnapshot,
 )
 from blizzard.runner.settings.writes import SettingsWrites
-from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.settings_diff import change_diff
 from blizzard.runner.store.internal.settings_record import RunnerSettingsRecord
-from blizzard.runner.store.internal.transactions import connection_for
+from blizzard.runner.store.internal.transactions import connection_for, read_in
 from blizzard.runner.store.schema import runner_identity, runner_setting_changes, runner_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, runner_lock
 
 _NO_IDENTITY = "runner settings require a retained runner identity"
 
@@ -38,8 +35,8 @@ class RunnerSettingsStore:
         self._record = RunnerSettingsRecord(store, clock)
         self._writes = SettingsWrites(self._record, self._record.append_change)
 
-    def snapshot(self) -> SettingsSnapshot:
-        with self._store.read_transaction() as conn:
+    def snapshot(self, *, transaction: RunnerReadTransaction | None = None) -> SettingsSnapshot:
+        with read_in(self._store, transaction, "snapshot") as conn:
             return SettingsSnapshot(self._record.revision(conn), self._record.entries(conn))
 
     def changes(self, *, limit: int, before: int | None = None) -> tuple[SettingsChange, ...]:
@@ -84,43 +81,6 @@ class RunnerSettingsStore:
         )
         return revision
 
-    def snapshot_locked(self, handle: IApplyHandle) -> SettingsSnapshot:
-        conn = apply_of(handle).conn
-        return SettingsSnapshot(self._record.revision(conn), self._record.entries(conn))
-
-    def lock_locked(self, handle: IApplyHandle) -> None:
-        """Take the bound runner's identity lock on the apply's transaction."""
-        self._lock_identity(apply_of(handle).conn)
-
-    def write_locked(
-        self,
-        handle: IApplyHandle,
-        change: Change,
-        *,
-        if_match: int | None,
-        validate: Validate,
-        door: Door,
-        actor: str,
-        apply_id: str | None,
-    ) -> tuple[FieldChange, ...]:
-        return self._writes.apply(
-            apply_of(handle).conn,
-            change,
-            if_match=if_match,
-            validate=validate,
-            door=door,
-            actor=actor,
-            apply_id=apply_id,
-        )
-
-    def _lock_identity(self, conn: Connection) -> None:
-        """Hold the bound runner's identity row for the apply against removal, even before a settings row exists."""
-        locked = conn.execute(
-            self._store.update(runner_identity).values(runner_id=runner_identity.c.runner_id)
-        ).rowcount
-        if not locked:
-            raise ValueError(_NO_IDENTITY)
-
     def seed(
         self,
         file: ConfigView,
@@ -159,7 +119,6 @@ class RunnerSettingsStore:
 
 _store_conforms: type[IWriteRunnerSettings] = RunnerSettingsStore
 _admitted_settings_conforms: type[IWriteAdmittedSettings] = RunnerSettingsStore
-_apply_member_conforms: type[IApplySettingsRecord] = RunnerSettingsStore
 
 
 def _change(row: Any) -> SettingsChange:

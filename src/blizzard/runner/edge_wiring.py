@@ -109,8 +109,8 @@ from blizzard.runner.loop_wiring import (
     runner_status_service,
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.settings.ports import IHeldSettingsRecords
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import IHeldSettingsRecords
 
 #: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
 HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"

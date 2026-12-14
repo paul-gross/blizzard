@@ -96,7 +96,6 @@ from blizzard.runner.store.wiring import (
     RunnerStoreRefs,
     register_admitted_runners,
     register_handed_engine,
-    register_host_settings_apply,
     register_host_stores,
     register_runner_stores,
 )
@@ -222,7 +221,6 @@ def register_host_infrastructure(
     if settings_in_force:
         runner_wiring.register_settings_in_force(registry)
         settings.register_authoring(registry)
-        settings.register_apply_unit(registry, register_host_settings_apply(registry))
     else:
         runner_wiring.register_settings_in_force_absent(registry, records_reconcile=records_reconcile)
         settings.register_authoring_absent(registry)
