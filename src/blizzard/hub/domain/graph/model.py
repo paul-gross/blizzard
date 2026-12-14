@@ -417,6 +417,8 @@ class NodeDoc(NodeShape):
     checks_cwd: str | None = None
     # The per-check timeout, in seconds; a timeout is a red check.
     checks_timeout: int | None = None
+    # The wall-clock bound on one attempt, in seconds — ``None`` accepts the runner's default.
+    time_limit_seconds: int | None = None
     # The retired keys this node still declares — recorded, not refused, so validation
     # can name each one.
     retired_keys: tuple[str, ...] = ()
@@ -461,6 +463,7 @@ class NodeDoc(NodeShape):
             "poll_interval",
             "poll_timeout",
             "requires_checks",
+            "time_limit_seconds",
         )
         fields = [key for key in forbidden if key in body.body]
         judgement = body.get("judgement")
@@ -536,6 +539,7 @@ class NodeDoc(NodeShape):
             session_malformed=session.malformed,
             checks_cwd=checks_cwd,
             checks_timeout=checks_timeout,
+            time_limit_seconds=body.number("time_limit_seconds"),
             retired_keys=tuple(sorted(key for key in RETIRED_NODE_KEYS if key in body.body)),
         )
 
@@ -795,6 +799,8 @@ class Node(NodeShape):
     # See ``NodeDoc.checks_cwd`` / ``NodeDoc.checks_timeout``.
     checks_cwd: str | None = None
     checks_timeout: int | None = None
+    # See ``NodeDoc.time_limit_seconds``.
+    time_limit_seconds: int | None = None
     mode: RunnerMode | None = None
 
     def __post_init__(self) -> None:

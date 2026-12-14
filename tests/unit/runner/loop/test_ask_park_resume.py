@@ -1,7 +1,7 @@
 """Ask-and-exit park/resume in the reconciliation loop (unit tier) — MVP criterion 7.
 
 Pins: an exited worker holding an unforwarded ask parks (no verdict, no retry consumed);
-a parked lease's reap clock stops; the answer resumes the dormant session under the same
+a parked lease's stall clock stops; the answer resumes the dormant session under the same
 lease; the park is not repeated once forwarded.
 """
 
@@ -133,7 +133,7 @@ def test_exited_worker_with_open_ask_parks_without_a_verdict(tmp_path: Path):
 
     Advance(ctx).run()
 
-    # Parked: the reap clock is stopped.
+    # Parked: the stall clock is stopped.
     assert store.parked_lease_ids() == {"lease_1"}
     # The question was forwarded up the outbound buffer (store-and-forward).
     buffered = [f for f in store.pending_outbound() if f.kind == QUESTION_ASKED]

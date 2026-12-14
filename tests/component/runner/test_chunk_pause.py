@@ -345,7 +345,7 @@ def test_pull_parks_a_standing_pause_only_once_across_many_ticks(tmp_path: Path)
 
 
 def test_reap_never_reaps_a_pause_parked_lease_however_long_it_stands(tmp_path: Path):
-    """A chunk may sit paused for hours and cost nothing: the reap clock is stopped, and
+    """A chunk may sit paused for hours and REAP leaves it be: the stall clock is stopped, and
     ADVANCE's pause-park routing keeps the dead pid from being read as a done declaration
     (D-055)."""
     store = _store(tmp_path)

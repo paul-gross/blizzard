@@ -29,6 +29,7 @@ export function graphNodeView(overrides: Partial<GraphNodeView> = {}): GraphNode
     retries_exhausted: null,
     retries_max: null,
     session_source: null,
+    time_limit_seconds: null,
     ...overrides,
   };
 }

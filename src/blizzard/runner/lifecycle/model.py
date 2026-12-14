@@ -53,6 +53,8 @@ class LeaseMove(StrEnum):
     REAP_UNSPAWNED = "reap-unspawned"
     #: Kill a stalled live worker and fail its attempt.
     REAP_STALLED = "reap-stalled"
+    #: Kill a live worker past its time limit and fail its attempt.
+    REAP_OVER_LIMIT = "reap-over-limit"
     #: Close as released — the hub routes the chunk elsewhere, or no longer knows it.
     ABANDON = "abandon"
     #: Interrupt the worker and park on an operator pause; the claim is kept.
@@ -82,7 +84,13 @@ LEASE_MOVES: Mapping[LeaseState, frozenset[LeaseMove]] = MappingProxyType(
 
 #: Moves the brake defers; a flushed escalation cannot be retracted when the brake lifts.
 BRAKE_DEFERRED_MOVES: frozenset[LeaseMove] = frozenset(
-    {LeaseMove.RETRY, LeaseMove.ESCALATE, LeaseMove.REAP_STALLED, LeaseMove.START_PROCESS}
+    {
+        LeaseMove.RETRY,
+        LeaseMove.ESCALATE,
+        LeaseMove.REAP_STALLED,
+        LeaseMove.REAP_OVER_LIMIT,
+        LeaseMove.START_PROCESS,
+    }
 )
 
 
@@ -874,14 +882,15 @@ def spend_cap_detail(cost: ChunkSpend, cap: float) -> str:
 
 
 class ReapMove(StrEnum):
-    #: A takeover holds it, or it is parked — the reap clock is stopped.
+    #: A takeover holds it, it is parked, or its submission is pending — not REAP's to expire.
     SKIP = "skip"
     SHELL_RECOVERY = "shell-recovery"
     REAP_UNSPAWNED = "reap-unspawned"
     #: Exited — ADVANCE's (exit is the done declaration).
     LEAVE_EXITED = "leave-exited"
-    #: Stalled, but the local brake holds the kill.
+    #: Stalled or past its time limit, but the local brake holds the kill.
     DEFER = "defer"
+    REAP_OVER_LIMIT = "reap-over-limit"
     REAP_STALLED = "reap-stalled"
     RUN_ON = "run-on"
 
@@ -894,11 +903,13 @@ def reap_move(
     alive: bool,
     stale: bool,
     braked: bool,
+    over_limit: bool = False,
     shell_phase: str | None = None,
     pending_submission: bool = False,
 ) -> ReapMove:
     """An unspawned lease is reaped even under the brake — crash residue with no live work. A
-    stalled live worker is reaped unless the brake holds the kill; a pause is not a drain."""
+    stalled live worker, or one past its time limit, is reaped unless the brake holds the kill; a pause is
+    not a drain. A worker both over its limit and stalled is reaped for the limit."""
     if taken_over or parked or pending_submission:
         return ReapMove.SKIP
     if shell_phase is not None:
@@ -907,6 +918,8 @@ def reap_move(
         return ReapMove.DEFER if braked and brake_defers(LeaseMove.REAP_UNSPAWNED) else ReapMove.REAP_UNSPAWNED
     if not alive:
         return ReapMove.LEAVE_EXITED
+    if over_limit:
+        return ReapMove.DEFER if braked and brake_defers(LeaseMove.REAP_OVER_LIMIT) else ReapMove.REAP_OVER_LIMIT
     if not stale:
         return ReapMove.RUN_ON
     return ReapMove.DEFER if braked and brake_defers(LeaseMove.REAP_STALLED) else ReapMove.REAP_STALLED

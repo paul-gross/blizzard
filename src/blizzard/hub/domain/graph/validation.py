@@ -249,6 +249,7 @@ class NodeCheck:
         self._check_retries()
         self._check_hub_overrides()
         self._check_ci_reruns()
+        self._check_time_limit()
         self._check_retired_keys()
 
     def _check_shell(self) -> None:
@@ -267,6 +268,18 @@ class NodeCheck:
             self.errors.append(f"{where}: `judgement` must be by `worker`")
         if judgement is None or {choice.name for choice in judgement.choices} != {"pass", "fail"}:
             self.errors.append(f"{where}: `judgement.choices` must be exactly `pass` and `fail`")
+
+    def _check_time_limit(self) -> None:
+        node, limit = self.node, self.node.time_limit_seconds
+        if limit is None:
+            return
+        if node.executor is Executor.HUB:
+            self.errors.append(f"hub node `{node.name}`: `time_limit_seconds` is only legal on runner nodes")
+        if not 0 < limit <= _MAX_STORED_INTEGER:
+            self.errors.append(
+                f"node `{node.name}`: `time_limit_seconds` must be a positive number of seconds, "
+                f"at most {_MAX_STORED_INTEGER}"
+            )
 
     def _check_run(self) -> None:
         # Refused here, at mint, rather than in parsing, so a stored version that carried

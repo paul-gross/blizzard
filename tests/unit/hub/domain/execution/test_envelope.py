@@ -272,6 +272,17 @@ def test_envelope_checks_gating_fields_default_off() -> None:
     assert all(not c.requires_checks for c in env.node.choices)
 
 
+def test_envelope_carries_the_node_time_limit() -> None:
+    node = replace(_node(), time_limit_seconds=1800)
+    env = node_envelope(Envelope(chunk=_chunk(), graph=_graph(), node=node, artifacts=[], epoch=1))
+    assert env.node.time_limit_seconds == 1800
+
+
+def test_an_unauthored_time_limit_rides_the_envelope_as_none() -> None:
+    env = node_envelope(Envelope(chunk=_chunk(), graph=_graph(), node=_node(), artifacts=[], epoch=1))
+    assert env.node.time_limit_seconds is None
+
+
 # --- The effective session declaration — precedence resolved hub-side ---
 
 

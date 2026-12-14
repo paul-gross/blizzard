@@ -617,6 +617,13 @@ first budgeted failure without retrying. The runner fixes the budget when it min
 Default: `600` seconds per check. Set an integer from `1` to `2147483` for agent nodes that omit `checks_timeout`. A
 check that exceeds the limit fails. The runner fixes the limit when it mints the lease. Edits affect new leases.
 
+### `runner[].node_defaults.time_limit_seconds`
+
+Default: unset, so there is no time limit. Set an integer from `1` to `2147483647` seconds for agent nodes that omit
+[`time_limit_seconds`](./graph-node-keys.md#time_limit_seconds). A worker still running that long after the runner took
+the node on is stopped and spends a retry; the last retry escalates. The runner fixes the limit when it takes the node
+on, and each retry starts a new one. Edits do not change a limit already fixed.
+
 ## Workspaces
 
 ### `workspace[].base_branch`

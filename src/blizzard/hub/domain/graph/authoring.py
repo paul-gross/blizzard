@@ -181,6 +181,7 @@ class Reification:
             ci_reruns=nd.ci_reruns,
             checks_cwd=nd.checks_cwd,
             checks_timeout=nd.checks_timeout,
+            time_limit_seconds=nd.time_limit_seconds,
         )
 
     def _edges(self, index: int, nd: NodeDoc) -> list[Edge]:

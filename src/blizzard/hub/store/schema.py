@@ -156,6 +156,8 @@ graph_nodes = Table(
     # Null uses the env workdir / default check timeout (#114).
     Column("checks_cwd", String, nullable=True),
     Column("checks_timeout", Integer, nullable=True),
+    # The wall-clock bound on one attempt; null accepts the runner's ``node_defaults`` setting.
+    Column("time_limit_seconds", Integer, nullable=True),
     Column("mode", String, nullable=True),
     # The kick-back cap — null accepts the hub's ``node_defaults.bounce_cap`` setting.
     Column("bounce_cap", Integer, nullable=True),
@@ -2210,7 +2212,7 @@ questions = Table(
     Column("epoch", Integer, nullable=False),  # the parked lease's fencing epoch
     Column("question", Text, nullable=False),
     Column("options", Text, nullable=False),  # JSON list[str] of offered choices (may be empty)
-    Column("asked_at", UtcDateTime, nullable=False),  # reap clock stops for the chunk from here
+    Column("asked_at", UtcDateTime, nullable=False),  # stall clock stops for the chunk from here
     # The asking chunk's project, taken from its row in the write's own transaction.
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_questions_projects"), nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_questions_tenant_id"), nullable=False),

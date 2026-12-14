@@ -70,6 +70,8 @@ class EnvelopeNode:
     # Where the checks run, relative to the leased env's workdir, and the per-check timeout.
     checks_cwd: str | None = None
     checks_timeout: int | None = None
+    # The wall-clock bound on one attempt, in seconds; ``None`` defers to the runner's default.
+    time_limit_seconds: int | None = None
     produces: list[ProducesSpec] = field(default_factory=list[ProducesSpec])
     retries_max: int | None = None
     choices: list[Choice] = field(default_factory=list[Choice])

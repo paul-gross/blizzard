@@ -264,7 +264,7 @@ class LeaseActivity:
     def _derive_state(self) -> LeaseState:
         """Apply the state precedence — a plain method, so mutation testing reaches it.
 
-        ``parked`` outranks ``stale`` because parking stops the reap clock; ``backing-off``
+        ``parked`` outranks ``stale`` because parking stops the stall clock; ``backing-off``
         ranks below ``parked`` but above ``spawning``, or its exited worker misreads as ``exited``."""
         if self.parked:
             return "parked"

@@ -2162,6 +2162,7 @@ def make_envelope(
     checks: list[str] | None = None,
     checks_cwd: str | None = None,
     checks_timeout: int | None = None,
+    time_limit_seconds: int | None = None,
     requires_checks: set[str] | None = None,
     graph_artifacts: list[GraphArtifact] | None = None,
     retries_max: int | None = 2,
@@ -2194,6 +2195,7 @@ def make_envelope(
         checks=checks or [],
         checks_cwd=checks_cwd,
         checks_timeout=checks_timeout,
+        time_limit_seconds=time_limit_seconds,
         produces=[p if isinstance(p, ProducesSpec) else ProducesSpec(name=p) for p in produces or []],
         choices=[Choice(name=n, description=d, requires_checks=n in gated) for n, d in choices],
     )

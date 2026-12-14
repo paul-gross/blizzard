@@ -744,13 +744,21 @@ def test_reap_move_table() -> None:
         return reap_move(lease, shell_phase=None, **flags)
 
     assert move(_lease(), taken_over=True, stale=True) is ReapMove.SKIP
-    assert move(_lease(), parked=True, stale=True) is ReapMove.SKIP  # the reap clock is stopped
+    assert move(_lease(), parked=True, stale=True) is ReapMove.SKIP  # held, not reaped
     assert move(_lease(spawned=False)) is ReapMove.REAP_UNSPAWNED
     assert move(_lease(spawned=False), braked=True) is ReapMove.REAP_UNSPAWNED  # crash residue, not deferred
     assert move(_lease(), alive=False) is ReapMove.LEAVE_EXITED
     assert move(_lease()) is ReapMove.RUN_ON
     assert move(_lease(), stale=True) is ReapMove.REAP_STALLED
     assert move(_lease(), stale=True, braked=True) is ReapMove.DEFER
+    # Past its time limit: judged after unspawned and exited, ahead of stale.
+    assert move(_lease(), over_limit=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, stale=True) is ReapMove.REAP_OVER_LIMIT
+    assert move(_lease(), over_limit=True, braked=True) is ReapMove.DEFER
+    assert move(_lease(spawned=False), over_limit=True) is ReapMove.REAP_UNSPAWNED
+    assert move(_lease(), over_limit=True, alive=False) is ReapMove.LEAVE_EXITED
+    for hold in ("taken_over", "parked", "pending_submission"):
+        assert move(_lease(), over_limit=True, **{hold: True}) is ReapMove.SKIP
 
 
 def test_resumable_exclusions() -> None:

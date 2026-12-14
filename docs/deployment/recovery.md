@@ -56,9 +56,9 @@ a crash left running without a worker"), as [OpenCode configuration](./worker-sp
 describes.
 
 The startup pass is the loop's normal first move, not special recovery code — provided the runner's own local brake is
-off: with it on, REAP and RESUME still run but a stalled worker is not killed and a marked session is not re-attached;
-both wait, exactly where the crash or shutdown left them, for the first tick after `runner start` clears the brake —
-nothing lost, only deferred.
+off: with it on, REAP and RESUME still run but a stalled worker, or one past its time limit, is not killed and a marked
+session is not re-attached; both wait, exactly where the crash or shutdown left them, for the first tick after
+`runner start` clears the brake — nothing lost, only deferred.
 
 Both the shutdown and crash paths mark only live work with a session to re-attach: a lease still unspawned, dormant on a
 question or an operator pause, backing off after a provider overload, or holding a buffered completion awaiting flush
@@ -90,10 +90,11 @@ way), or the attempt is failed once that bound has passed. A crash between the i
 actually starting — the same un-armable gap `SPAWN`'s own mint-before-spawn window accepts — is read the same way: no
 recorded pid reads as "not running," so recovery relaunches rather than waiting on a process nothing can confirm exists.
 
-REAP expires narrowly: a lease minted but never spawned, and a worker still alive but stalled past the liveness window;
-a session-bearing lease whose process is simply gone is not reaped — that one belongs to ADVANCE (the worker declared
-done on the way out) or RESUME. What REAP expires becomes leasable again at its last-recorded node, never re-run from
-the start, against environment bindings re-read from the store; facts are the only truth, so a restart reads exactly the
+REAP expires narrowly: a lease minted but never spawned, a worker still alive but stalled past the liveness window, and
+a live worker past its [time limit](./graph-node-keys.md#time_limit_seconds), however recently it was heard from; a
+session-bearing lease whose process is simply gone is not reaped — that one belongs to ADVANCE (the worker declared done
+on the way out) or RESUME. What REAP expires becomes leasable again at its last-recorded node, never re-run from the
+start, against environment bindings re-read from the store; facts are the only truth, so a restart reads exactly the
 state a clean shutdown would have left. A crash during the re-attach itself degrades to the reap path: the resume is
 bounded by the crash-point sweep's recovery, no stronger.
 
@@ -103,12 +104,12 @@ The heartbeat is not the only thing that keeps a live worker inside the liveness
 asks each live lease's harness what it can see of that lease's current execution, and records the answer in the
 `execution_observations` table of `host.db`. When the harness reports the execution running, with evidence produced
 since the current spawn, that evidence renews the window exactly as a heartbeat does, so a single tool call running
-longer than the window is not reaped while the harness keeps reporting it. Evidence renews only at that once-a-minute
-pace, so a window near or below a minute can expire between two looks and stop a worker the harness reports running.
-Evidence from an earlier spawn of the lease, or an answer the harness cannot tie to the lease's own session, renews
-nothing; once the evidence stops, the window runs out from the last evidence, as it does from the last heartbeat. A
-harness that cannot observe its executions answers `unknown` and changes nothing: its leases are reaped on heartbeats
-alone, as before.
+longer than the window is not reaped as stalled while the harness keeps reporting it; a time limit still applies.
+Evidence renews only at that once-a-minute pace, so a window near or below a minute can expire between two looks and
+stop a worker the harness reports running. Evidence from an earlier spawn of the lease, or an answer the harness cannot
+tie to the lease's own session, renews nothing; once the evidence stops, the window runs out from the last evidence, as
+it does from the last heartbeat. A harness that cannot observe its executions answers `unknown` and changes nothing: its
+leases are reaped on heartbeats alone, as before.
 
 Liveness is not progress. When a worker the harness reports running has made no progress — no completed tool call, no
 progress the harness reports — for

@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1200_hub_node_keys",
+  "head_revision": "20261214_1300_node_time_limit",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -4912,6 +4912,12 @@
           "nullable": false,
           "server_default": false,
           "type": "String"
+        },
+        "time_limit_seconds": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         }
       },
       "deprecated": null,

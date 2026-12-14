@@ -81,6 +81,7 @@ def _node_view(node: Node) -> GraphNodeView:
         check_specs=[GraphCheckView(slug=c.slug, timeout=c.timeout) for c in node.shell_checks()],
         checks_cwd=node.checks_cwd,
         checks_timeout=node.checks_timeout,
+        time_limit_seconds=node.time_limit_seconds,
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],
         judgement_prompt=node.judgement_prompt,
         choices=[

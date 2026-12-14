@@ -118,6 +118,7 @@ names overlap.
 | `runner[].worker.shell`                              | `HOST_REGISTRY`    | `"/bin/bash"`                      | runner       | [Account](./runner-settings.md#runnerworkershell)                             |
 | `runner[].node_defaults.retries_max`                 | `HOST_REGISTRY`    | `2`                                | runner       | [Account](./runner-settings.md#runnernode_defaultsretries_max)                |
 | `runner[].node_defaults.checks_timeout_seconds`      | `HOST_REGISTRY`    | `600`                              | runner       | [Account](./runner-settings.md#runnernode_defaultschecks_timeout_seconds)     |
+| `runner[].node_defaults.time_limit_seconds`          | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnernode_defaultstime_limit_seconds)         |
 | `subscription[].assumed_reset_seconds`               | `HOST_REGISTRY`    | `1800`                             | subscription | [Account](./runner-settings.md#subscriptionassumed_reset_seconds)             |
 | `subscription[].credentials_path`                    | `HOST_REGISTRY`    | `null`                             | subscription | [Account](./runner-settings.md#subscriptioncredentials_path)                  |
 | `subscription[].name`                                | `HOST_REGISTRY`    | `required`                         | subscription | [Account](./runner-settings.md#subscriptionname)                              |
@@ -169,6 +170,7 @@ names overlap.
 | `action_timeout_seconds`                             | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#action_timeout_seconds)                        |
 | `retries.max`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#retriesmax)                                    |
 | `checks_timeout`                                     | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#checks_timeout)                                |
+| `time_limit_seconds`                                 | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#time_limit_seconds)                            |
 | `park_timeout_hours`                                 | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#park_timeout_hours)                               |
 | `no_ci_grace_seconds`                                | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#no_ci_grace_seconds)                              |
 | `rate_reserve_watching_pct`                          | `ForgeFields`      | `null`                             | forge        | [Account](./forges.md#rate_reserve_watching_pct)                              |
@@ -180,12 +182,13 @@ names overlap.
 
 ## Pairs
 
-| First                                                                                               | Second                                                                                               | Rule                                                                                           |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes)                 | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes)              | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
-| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)                          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)                           | In force, the share held from sweeping is at least the share held from watching.               |
-| [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds)    | The cap is at least the base.                                                                  |
-| [Hub `runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds)        | [`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds) | The runner samples usage more often than the hub calls a reading stale.                        |
+| First                                                                                               | Second                                                                                                    | Rule                                                                                           |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [Hub `transcripts.record_max_bytes`](./hub-settings.md#transcriptsrecord_max_bytes)                 | [Host `transcripts.record_max_bytes`](./runner-settings.md#transcriptsrecord_max_bytes)                   | The hub cap must be at least the runner cap, so the hub accepts every record the runner sends. |
+| [Forge `rate_reserve_watching_pct`](./forges.md#rate_reserve_watching_pct)                          | [Forge `rate_reserve_sweeping_pct`](./forges.md#rate_reserve_sweeping_pct)                                | In force, the share held from sweeping is at least the share held from watching.               |
+| [`runner[].overload.backoff_base_seconds`](./runner-settings.md#runneroverloadbackoff_base_seconds) | [`runner[].overload.backoff_cap_seconds`](./runner-settings.md#runneroverloadbackoff_cap_seconds)         | The cap is at least the base.                                                                  |
+| [Node `time_limit_seconds`](./graph-node-keys.md#time_limit_seconds)                                | [`runner[].node_defaults.time_limit_seconds`](./runner-settings.md#runnernode_defaultstime_limit_seconds) | The node key wins; the runner setting applies only where the node omits it.                    |
+| [Hub `runner_usage_stale_after_seconds`](./hub-settings.md#runner_usage_stale_after_seconds)        | [`subscription[].sample_interval_seconds`](./runner-settings.md#subscriptionsample_interval_seconds)      | The runner samples usage more often than the hub calls a reading stale.                        |
 
 ## Left in code
 

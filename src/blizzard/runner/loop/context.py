@@ -116,6 +116,7 @@ class LoopConfig:
     redirect_uris: tuple[str, ...] = ()
     default_retries_max: int = RunnerNodeDefaults.retries_max
     default_checks_timeout_seconds: int = RunnerNodeDefaults.checks_timeout_seconds
+    default_time_limit_seconds: int | None = RunnerNodeDefaults.time_limit_seconds
     #: The runner's own local-API base URL, handed to a spawned worker as
     #: ``BLIZZARD_RUNNER_URL`` so its heartbeat hook posts back.
     local_api_url: str = "http://127.0.0.1:8431"

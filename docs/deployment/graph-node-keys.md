@@ -57,3 +57,12 @@ Agent runner nodes fall back to `runner[].node_defaults.checks_timeout_seconds` 
 runner nodes, the default is 1800 seconds per command; an individual shell check may override it with its own `timeout`.
 Increasing the limit allows checks longer to finish; decreasing it times them out sooner. A timeout fails the check. See
 [runner checks](../runner-checks.md) for shell check configuration.
+
+## `time_limit_seconds`
+
+Defaults to [`runner[].node_defaults.time_limit_seconds`](./runner-settings.md#runnernode_defaultstime_limit_seconds),
+which is unset unless changed; with neither set, there is no time limit. A whole number of seconds from `1` to
+`2147483647` bounds each try at the node on the wall clock, from the moment its runner takes the node on. A worker
+running past the limit is stopped and spends a retry; the last retry escalates. Increasing it gives a slow worker
+longer; decreasing it stops a stuck one sooner. This applies to agent runner nodes; a hub node or a shell runner node
+that declares it is refused at mint.

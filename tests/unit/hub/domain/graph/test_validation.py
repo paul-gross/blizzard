@@ -379,6 +379,38 @@ def test_non_positive_checks_timeout_is_an_error() -> None:
     assert any("`checks_timeout` must be a positive number of seconds" in e for e in result.errors), result.errors
 
 
+def test_a_positive_time_limit_on_a_runner_node_is_legal() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = 1800
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+def test_a_time_limit_on_a_hub_node_is_an_error() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["time_limit_seconds"] = 1800
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert any("hub node `deliver`: `time_limit_seconds` is only legal on runner nodes" in e for e in result.errors), (
+        result.errors
+    )
+
+
+@pytest.mark.parametrize("limit", [0, -5, 2_147_483_648, 10**30])
+def test_a_time_limit_outside_the_storable_range_is_an_error(limit: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = limit
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert any("`time_limit_seconds` must be a positive number of seconds" in e for e in result.errors), result.errors
+
+
+@pytest.mark.parametrize("limit", [30.5, True, "abc"])
+def test_a_time_limit_that_is_not_a_whole_number_fails_to_parse(limit: object) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = limit
+    with pytest.raises(GraphParseError, match="`time_limit_seconds` must be a whole number"):
+        GraphDoc.of(doc)
+
+
 # --- Retired node keys ------------------------------------------------------
 
 

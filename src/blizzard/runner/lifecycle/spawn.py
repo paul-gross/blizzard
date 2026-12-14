@@ -194,6 +194,8 @@ class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
     @property
     def default_checks_timeout_seconds(self) -> int: ...
     @property
+    def default_time_limit_seconds(self) -> int | None: ...
+    @property
     def harness_identity_timeout_seconds(self) -> float: ...
     @property
     def local_api_url(self) -> str: ...
@@ -922,6 +924,9 @@ class Spawner:
                     checks_timeout_seconds=node.checks_timeout
                     if node.checks_timeout is not None
                     else self.ctx.config.default_checks_timeout_seconds,
+                    time_limit_seconds=node.time_limit_seconds
+                    if node.time_limit_seconds is not None
+                    else self.ctx.config.default_time_limit_seconds,
                     session_name=None if node.mode == "shell" else node.session_name,
                     resolved_model=model,
                     resolved_effort=effort,
