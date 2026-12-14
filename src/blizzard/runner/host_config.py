@@ -96,6 +96,11 @@ from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
@@ -1401,6 +1406,17 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         raise ConfigError(
             f"node_defaults.checks_timeout_seconds must be an integer from 1 to {_MAX_CHECK_SECONDS}, got {timeout!r}"
         )
+    overload = raw.table("overload")
+    backoff_base = _positive_integer(
+        overload, "backoff_base_seconds", DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS, path="overload.backoff_base_seconds"
+    )
+    backoff_cap = _positive_integer(
+        overload, "backoff_cap_seconds", DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS, path="overload.backoff_cap_seconds"
+    )
+    if backoff_cap < backoff_base:
+        raise ConfigError(
+            f"overload.backoff_cap_seconds {backoff_cap} is below overload.backoff_base_seconds {backoff_base}"
+        )
     return RunnerConfig(
         root=root,
         db_url=db_url,
@@ -1428,6 +1444,9 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         judgement_check_output_chars=_positive_integer(
             judgement, "check_output_chars", DEFAULT_CHECK_OUTPUT_CHARS, path="judgement.check_output_chars"
         ),
+        overload_backoff_base_seconds=backoff_base,
+        overload_backoff_cap_seconds=backoff_cap,
+        overload_attempts=_positive_integer(overload, "attempts", DEFAULT_OVERLOAD_ATTEMPTS, path="overload.attempts"),
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
         node_defaults=RunnerNodeDefaults(retries, timeout),
@@ -1623,7 +1642,22 @@ def _runner_toml(entry: RunnerEntry) -> str:
             f"verdict_stale_after_seconds = {own.judgement_verdict_stale_after_seconds}\n"
             f"check_output_chars = {own.judgement_check_output_chars}\n"
         )
+    text += _overload_toml(own)
     return text
+
+
+def _overload_toml(own: RunnerConfig) -> str:
+    """``[runner.overload]``, holding only the keys set away from their defaults."""
+    lines = "".join(
+        f"{key} = {value}\n"
+        for key, value, default in (
+            ("backoff_base_seconds", own.overload_backoff_base_seconds, DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS),
+            ("backoff_cap_seconds", own.overload_backoff_cap_seconds, DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS),
+            ("attempts", own.overload_attempts, DEFAULT_OVERLOAD_ATTEMPTS),
+        )
+        if value != default
+    )
+    return f"\n[runner.overload]\n{lines}" if lines else ""
 
 
 def throttle_toml(settings: ThrottleSettings | None) -> str:

@@ -860,6 +860,46 @@
       "deprecated": false,
       "env": null,
       "lifetime": null,
+      "path": "runner[].overload",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": 5,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.attempts",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 60,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.backoff_base_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 900,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].overload.backoff_cap_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
       "path": "runner[].projects",
       "replaced_by": null,
       "required": true,

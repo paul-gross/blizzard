@@ -107,6 +107,25 @@ def test_validation_attributes_parser_errors_to_whole_setting_paths(tmp_path: Pa
     assert reader._error_keys("unrecognized parser diagnostic", {"agents": Entry(1)}) == {"agents"}  # pyright: ignore[reportPrivateUsage]
 
 
+def test_a_write_leaving_the_overload_cap_below_the_base_is_refused_under_both_keys(tmp_path: Path) -> None:
+    from blizzard.foundation.settings_record.vocabulary import Entry
+    from blizzard.runner.settings_reader import RunnerSettingsReader
+    from tests.support.config_inputs import load_host_config
+    from tests.support.host_files import write_minimal_host
+
+    write_minimal_host(tmp_path)
+    host = load_host_config(tmp_path)
+    reader = RunnerSettingsReader(host, host.runners[0], SnapshotSettingsStore())
+
+    errors = reader.validate({"projects": Entry([]), "overload.backoff_cap_seconds": Entry(30)})
+
+    assert set(errors) == {"overload.backoff_base_seconds", "overload.backoff_cap_seconds"}
+    keys = runner_keys(HOST_REGISTRY)
+    assert {keys[f"overload.{name}"] for name in ("backoff_base_seconds", "backoff_cap_seconds", "attempts")} == {
+        Lifetime.PASS
+    }
+
+
 def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
     from blizzard.runner.settings.keys import host_keys
 

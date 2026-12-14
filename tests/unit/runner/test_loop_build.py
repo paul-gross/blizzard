@@ -151,6 +151,17 @@ def test_runner_node_defaults_reach_the_loop_from_host_toml(tmp_path: Path) -> N
         assert loop.config.default_checks_timeout_seconds == 37
 
 
+def test_the_overload_backoff_reaches_the_loop_from_host_toml(tmp_path: Path) -> None:
+    write_minimal_host(
+        tmp_path,
+        runner="[runner.overload]\nbackoff_base_seconds = 7\nbackoff_cap_seconds = 70\nattempts = 3",
+    )
+    with loop_context(load_runner_config(tmp_path)) as loop:
+        assert loop.config.overload_backoff_base_seconds == 7
+        assert loop.config.overload_backoff_cap_seconds == 70
+        assert loop.config.overload_attempts == 3
+
+
 def test_basic_provider_wired_with_shared_absolute_root_and_capacity(tmp_path: Path) -> None:
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,

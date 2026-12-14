@@ -50,7 +50,7 @@ from blizzard.runner.lifecycle.spawn import SpawnConfig, Spawner, SuppressionCau
 from blizzard.runner.lifecycle.usage_limit import UsageLimitContext, UsageLimitHarnesses, UsageLimitStores
 from blizzard.runner.process.owned_process import kill_owned_process, owned_process_alive
 from blizzard.runner.throttle.gate import StartKind
-from blizzard.runner.throttle.overload import OverloadContext, OverloadStores
+from blizzard.runner.throttle.overload import OverloadConfig, OverloadContext, OverloadStores
 from blizzard.runner.throttle.pause import PausePark, RunnerBrakes
 from blizzard.runner.throttle.release import Release, ReleaseContext, ReleaseReason, releases_usage_limited
 from blizzard.runner.transcripts.invocation_boundaries import worker_boundary_open
@@ -137,7 +137,7 @@ class DormantStores(UsageLimitStores, GitCommitsStores, OverloadStores, Protocol
     def checks(self) -> IWriteCheckRepository: ...
 
 
-class DormantConfig(SpawnConfig, Protocol):
+class DormantConfig(SpawnConfig, OverloadConfig, Protocol):
     @property
     def gates(self) -> tuple[str, ...]: ...
     @property

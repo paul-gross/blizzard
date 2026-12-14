@@ -32,6 +32,11 @@ from blizzard.runner.harness.workspace_prompts import PACKAGED, UnknownWorkspace
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from blizzard.runner.leases.liveness import HEARTBEAT_RETENTION_WINDOW
+from blizzard.runner.leases.overload import (
+    DEFAULT_OVERLOAD_ATTEMPTS,
+    DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
+    DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
+)
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL, AllowlistedEnv, ChildEnv
@@ -891,6 +896,10 @@ class RunnerConfig:
     #: How many trailing characters of a check's combined output its evidence keeps
     #: (``[judgement] check_output_chars``).
     judgement_check_output_chars: int = DEFAULT_CHECK_OUTPUT_CHARS
+    #: The provider-overload backoff: the first wait, its ceiling, and the streak that falls through.
+    overload_backoff_base_seconds: int = DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
+    overload_backoff_cap_seconds: int = DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS
+    overload_attempts: int = DEFAULT_OVERLOAD_ATTEMPTS
     #: The declared extension to the worker spawn-environment allowlist — a
     #: worker's env is that allowlist, never a full ``os.environ`` copy.
     worker_env_passthrough: tuple[str, ...] = ()
@@ -988,6 +997,9 @@ class RunnerConfig:
             "context.sample_interval_seconds": self.context_sample_interval_seconds,
             "judgement.verdict_stale_after_seconds": self.judgement_verdict_stale_after_seconds,
             "judgement.check_output_chars": self.judgement_check_output_chars,
+            "overload.backoff_base_seconds": self.overload_backoff_base_seconds,
+            "overload.backoff_cap_seconds": self.overload_backoff_cap_seconds,
+            "overload.attempts": self.overload_attempts,
             **{key: value for section in self.harness_sections for key, value in section.settings_values().items()},
         }
 
