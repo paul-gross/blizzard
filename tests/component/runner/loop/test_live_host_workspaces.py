@@ -54,6 +54,7 @@ from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.loop_roots import workspaces_of
 from tests.support.runner_fakes import FakeProvider, migrated_store_at
+from tests.support.runner_units import bound_runner_id, transactions_over
 from tests.support.seeded_host import seeded_host
 
 _HOME = TEST_WORKSPACE_ID
@@ -87,8 +88,10 @@ class _Host:
         reader = self.process.infrastructure.resolver.get(HostSettingsReader)
         stores = host_get(self.process, HostStores)
         return host_record_services(
-            workspace_record_service(reader, stores.workspaces, SystemClock()),
-            subscription_record_service(reader, stores.subscriptions, SystemClock()),
+            workspace_record_service(reader, stores.workspaces, SystemClock(), transactions_over(stores.workspaces)),
+            subscription_record_service(
+                reader, stores.subscriptions, SystemClock(), transactions_over(stores.subscriptions)
+            ),
         )[kind]
 
     @property
@@ -312,7 +315,13 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
         runner = host_runners(host.process)[0]
         reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        authoring = RunnerSettingsAuthoring(reader, runner_get(runner, RunnerStores).settings, HOST_REGISTRY)
+        authoring = RunnerSettingsAuthoring(
+            reader,
+            runner_get(runner, RunnerStores).settings,
+            HOST_REGISTRY,
+            transactions_over(runner_get(runner, RunnerStores).settings),
+            bound_runner_id(runner_get(runner, RunnerStores).settings),
+        )
         both = [{"project": "p", "workspace": _HOME}, {"project": "q", "workspace": "ws-b"}]
         authoring.edit(
             {"projects": both},

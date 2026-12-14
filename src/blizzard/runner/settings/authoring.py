@@ -30,6 +30,7 @@ from blizzard.runner.settings.ports import (
     IWriteRunnerSettings,
     PreparedApply,
 )
+from blizzard.runner.transactions import IHostTransactions, IRunnerTransactions, host_settings_lock, runner_lock
 
 
 class SettingsAuthoringReader(Protocol):
@@ -37,10 +38,19 @@ class SettingsAuthoringReader(Protocol):
 
 
 class RunnerSettingsAuthoring:
-    def __init__(self, reader: SettingsAuthoringReader, store: IWriteRunnerSettings, registry: ConfigRegistry) -> None:
+    def __init__(
+        self,
+        reader: SettingsAuthoringReader,
+        store: IWriteRunnerSettings,
+        registry: ConfigRegistry,
+        transactions: IRunnerTransactions,
+        runner_id: str,
+    ) -> None:
         self._reader = reader
         self._store = store
         self._registry = registry
+        self._transactions = transactions
+        self._runner_id = runner_id
 
     def edit(
         self, sets: Mapping[str, object], unsets: frozenset[str], *, if_match: int | None, door: Door, actor: str
@@ -49,13 +59,15 @@ class RunnerSettingsAuthoring:
         if both:
             raise SettingsInvalid(dict.fromkeys(sorted(both), "cannot both set and unset"))
         check_keys(self._registry, [*sets, *unsets])
-        self._store.write(
-            Change("edit", sets=sets, unsets=unsets),
-            if_match=if_match,
-            validate=self._reader.validate,
-            door=door,
-            actor=actor,
-        )
+        with self._transactions.begin() as unit:
+            self._store.write(
+                Change("edit", sets=sets, unsets=unsets),
+                if_match=if_match,
+                validate=self._reader.validate,
+                door=door,
+                actor=actor,
+                transaction=unit.lock_set(keys=[runner_lock(self._runner_id)]),
+            )
 
 
 class HostSettingsValidator(Protocol):
@@ -75,12 +87,14 @@ class HostSettingsAuthoring:
         reader: HostSettingsValidator,
         store: IWriteHostSettings,
         registry: ConfigRegistry,
+        transactions: IRunnerTransactions,
         *,
         drivers: IWakeDrivers | None = None,
     ) -> None:
         self._reader = reader
         self._store = store
         self._registry = registry
+        self._transactions = transactions
         self._drivers = drivers
 
     def edit(
@@ -90,23 +104,29 @@ class HostSettingsAuthoring:
         if both:
             raise SettingsInvalid(dict.fromkeys(sorted(both), "cannot both set and unset"))
         check_host_keys(self._registry, [*sets, *unsets])
-        moved = self._store.write(
-            Change("edit", sets=sets, unsets=unsets),
-            if_match=if_match,
-            validate=self._reader.validate,
-            door=door,
-            actor=actor,
-        )
+        with self._transactions.begin() as unit:
+            moved = self._store.write(
+                Change("edit", sets=sets, unsets=unsets),
+                if_match=if_match,
+                validate=self._reader.validate,
+                door=door,
+                actor=actor,
+                transaction=unit.lock_set(keys=[host_settings_lock()]),
+            )
         if self._drivers is not None and any(change.key in INTERVAL_KEYS for change in moved):
             self._drivers.wake()
         return moved
 
 
 def build_host_settings_authoring(
-    reader: HostSettingsValidator, store: IWriteHostSettings, registry: ConfigRegistry, drivers: IWakeDrivers
+    reader: HostSettingsValidator,
+    store: IWriteHostSettings,
+    registry: ConfigRegistry,
+    transactions: IHostTransactions,
+    drivers: IWakeDrivers,
 ) -> HostSettingsAuthoring:
     """The host record's write path over ``store``, judged by ``reader``, waking ``drivers`` after an interval moves."""
-    return HostSettingsAuthoring(reader, store, registry, drivers=drivers)
+    return HostSettingsAuthoring(reader, store, registry, transactions, drivers=drivers)
 
 
 class HostSettingsApplication:

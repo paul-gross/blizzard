@@ -259,6 +259,7 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                         "blizzard.foundation.roles",
                         "blizzard.runner.process.probe",
                         "blizzard.runner.stores",
+                        "blizzard.runner.transactions",
                     }
                 )
                 and not (

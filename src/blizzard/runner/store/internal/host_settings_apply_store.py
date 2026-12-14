@@ -29,6 +29,7 @@ from blizzard.runner.settings.ports import (
 )
 from blizzard.runner.store.internal.apply_handle import ApplyHandle
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.transactions import IHostLocks, host_records_lock, host_settings_lock, runner_lock
 
 _log = get_logger("blizzard.runner.store")
 
@@ -56,8 +57,10 @@ class HostSettingsApplyStore:
         workspaces: IApplyHostRecords,
         subscriptions: IApplyHostRecords,
         runners: Callable[[], Mapping[str, IApplySettingsRecord]],
+        locks: IHostLocks,
     ) -> None:
         self._store = store
+        self._locks = locks
         self._settings = settings
         self._records = {RecordKind.WORKSPACE: workspaces, RecordKind.SUBSCRIPTION: subscriptions}
         self._runners = runners
@@ -76,6 +79,15 @@ class HostSettingsApplyStore:
         try:
             with self._store.begin() as conn:
                 handle = ApplyHandle(conn)
+                # The keys a standalone write of each record declares, so the two exclude each other.
+                self._locks.lock_keys(
+                    conn,
+                    [
+                        host_settings_lock(),
+                        *(host_records_lock(kind) for kind in self._records),
+                        *(runner_lock(runner_id) for runner_id in stated),
+                    ],
+                )
                 self._settings.lock_locked(handle)
                 for records in self._records.values():
                     records.lock_locked(handle)

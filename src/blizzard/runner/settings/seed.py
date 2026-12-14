@@ -11,6 +11,7 @@ from blizzard.foundation.settings_record.decision import seed_choice
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.settings.ports import IWriteRunnerSettings
+from blizzard.runner.transactions import IRunnerTransactions, runner_lock
 
 
 @domain_model
@@ -44,6 +45,8 @@ class RunnerSettingsSeed:
         authored: ConfigView,
         keys: Sequence[str],
         aliases: Mapping[str, str],
+        transactions: IRunnerTransactions,
+        runner_id: str,
         *,
         validate: Validate,
     ) -> None:
@@ -51,7 +54,16 @@ class RunnerSettingsSeed:
         self._authored = authored
         self._keys = tuple(keys)
         self._aliases = aliases
+        self._transactions = transactions
+        self._runner_id = runner_id
         self._validate = validate
 
     def run(self) -> None:
-        self._store.seed(self._authored, (*self._keys, *self._aliases), validate=self._validate, aliases=self._aliases)
+        with self._transactions.begin() as unit:
+            self._store.seed(
+                self._authored,
+                (*self._keys, *self._aliases),
+                validate=self._validate,
+                aliases=self._aliases,
+                transaction=unit.lock_set(keys=[runner_lock(self._runner_id)]),
+            )

@@ -22,6 +22,7 @@ from blizzard.runner.host_records.model import (
     RecordWrite,
 )
 from blizzard.runner.host_records.ports import IHostRecordValidator, IWriteHostRecordRepository
+from blizzard.runner.transactions import IRunnerTransactions, host_records_lock
 
 _log = get_logger("blizzard.runner.host_records")
 
@@ -34,6 +35,7 @@ class HostRecordService:
     records: IWriteHostRecordRepository
     validator: IHostRecordValidator
     clock: IClock
+    transactions: IRunnerTransactions
 
     def held(self, key: str) -> HostRecord:
         """The record ``key``; raises :class:`RecordUnknown` when the host holds none."""
@@ -81,7 +83,7 @@ class HostRecordService:
             return False
         write = HostRecord.created(self.kind, key, settings, op="seed")
         try:
-            self.records.apply(write, RecordActor(actor=SEED, door=SEED, at=self.clock.now()))
+            self._apply(write, RecordActor(actor=SEED, door=SEED, at=self.clock.now()))
         except RecordExists:
             return False
         _log.info("host record seeded", kind=str(self.kind), key=write.record.key)
@@ -91,7 +93,7 @@ class HostRecordService:
         # Every write but a retire puts a record in force, so each is judged as the host would serve it after.
         if write.fact is not RecordFactOp.RETIRED and (problems := self.validator.problems(self.kind, write.record)):
             raise SettingsInvalid(problems)
-        self.records.apply(write, RecordActor(actor=actor, door=door, at=self.clock.now()))
+        self._apply(write, RecordActor(actor=actor, door=door, at=self.clock.now()))
         _log.info(
             "host record written",
             kind=str(self.kind),
@@ -102,6 +104,10 @@ class HostRecordService:
             actor=actor,
         )
         return write.record
+
+    def _apply(self, write: RecordWrite, by: RecordActor) -> None:
+        with self.transactions.begin() as unit:
+            self.records.apply(write, by, transaction=unit.lock_set(keys=[host_records_lock(self.kind)]))
 
 
 @collaborator

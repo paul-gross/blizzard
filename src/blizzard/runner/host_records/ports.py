@@ -7,6 +7,7 @@ from typing import Protocol
 
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordWrite
+from blizzard.runner.transactions import LockedRunnerTransaction
 
 
 class IReadHostRecordRepository(Protocol):
@@ -22,12 +23,12 @@ class IReadHostRecordRepository(Protocol):
 
 
 class IWriteHostRecordRepository(IReadHostRecordRepository, Protocol):
-    def apply(self, write: RecordWrite, by: RecordActor) -> None:
-        """Write ``write`` in one transaction: the record row at its new revision, its lifecycle fact if any, and its
-        ``host_setting_changes`` row. Refused with
+    def apply(self, write: RecordWrite, by: RecordActor, *, transaction: LockedRunnerTransaction) -> None:
+        """Write ``write`` on ``transaction``, which locks the kind's key: the record row at its new revision, its
+        lifecycle fact if any, and its ``host_setting_changes`` row. Refused with
         :class:`~blizzard.foundation.settings_record.refusals.SettingsRevisionConflict` when the stored revision is
-        no longer the one ``write`` was decided against, and :class:`~blizzard.runner.host_records.model.RecordExists`
-        when a create's key is held."""
+        no longer the one ``write`` was decided against, and
+        :class:`~blizzard.runner.host_records.model.RecordExists` when a create's key is held."""
         ...
 
 

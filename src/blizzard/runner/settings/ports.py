@@ -13,6 +13,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange, Op
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
+from blizzard.runner.transactions import LockedRunnerTransaction
 
 if TYPE_CHECKING:
     from blizzard.runner.settings.apply import HeldHostState, HostSettingsPlan
@@ -110,8 +111,16 @@ class IReadRunnerSettings(Protocol):
 
 class IWriteRunnerSettings(IReadRunnerSettings, Protocol):
     def seed(
-        self, file: ConfigView, keys: Sequence[str], *, validate: Validate, aliases: Mapping[str, str] | None = None
-    ) -> None: ...
+        self,
+        file: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        aliases: Mapping[str, str] | None = None,
+        transaction: LockedRunnerTransaction,
+    ) -> None:
+        """Seed on ``transaction``, which locks the bound runner's key; refused for a runner with no identity."""
+        ...
 
     def write(
         self,
@@ -122,7 +131,10 @@ class IWriteRunnerSettings(IReadRunnerSettings, Protocol):
         door: Door,
         actor: str,
         apply_id: str | None = None,
-    ) -> tuple[FieldChange, ...]: ...
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the bound runner's key; refused for a runner with no identity."""
+        ...
 
 
 class IReadHostSettings(Protocol):
@@ -143,7 +155,16 @@ class IReadHostSettings(Protocol):
 
 
 class IWriteHostSettings(IReadHostSettings, Protocol):
-    def seed(self, source: ConfigView, keys: Sequence[str], *, validate: Validate) -> None: ...
+    def seed(
+        self,
+        source: ConfigView,
+        keys: Sequence[str],
+        *,
+        validate: Validate,
+        transaction: LockedRunnerTransaction,
+    ) -> None:
+        """Seed on ``transaction``, which locks the host settings key."""
+        ...
 
     def write(
         self,
@@ -154,7 +175,10 @@ class IWriteHostSettings(IReadHostSettings, Protocol):
         door: Door,
         actor: str,
         apply_id: str | None = None,
-    ) -> tuple[FieldChange, ...]: ...
+        transaction: LockedRunnerTransaction,
+    ) -> tuple[FieldChange, ...]:
+        """Write on ``transaction``, which locks the host settings key."""
+        ...
 
 
 class IReadHostPassSnapshot(Protocol):

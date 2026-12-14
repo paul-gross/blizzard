@@ -1,27 +1,44 @@
 """Settings writes are scoped, revision-conditioned and atomic."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Barrier
+from typing import Any
 
 import pytest
 
 from blizzard.foundation.clock import FixedClock, IClock
+from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
+from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import make_store, runner_store_errors
+from tests.support.runner_units import runner_settings_unit
 from tests.support.scaffolding import count_queries, count_rows_read
 from tests.support.straddle import read_straddling
 
 
 def _valid(entries: Mapping[str, Entry]) -> Mapping[str, str]:
     return {}
+
+
+def _bad_agents(entries: Mapping[str, Entry]) -> Mapping[str, str]:
+    return {"agents": "bad"}
+
+
+def _write(settings: RunnerSettingsStore, change: Change, **kwargs: Any) -> tuple[FieldChange, ...]:
+    with runner_settings_unit(settings) as transaction:
+        return settings.write(change, **kwargs, transaction=transaction)
+
+
+def _seed(settings: RunnerSettingsStore, file: ConfigView, keys: Sequence[str], **kwargs: Any) -> None:
+    with runner_settings_unit(settings) as transaction:
+        settings.seed(file, keys, **kwargs, transaction=transaction)
 
 
 def test_writes_validate_and_keep_revision_and_identity_atomic(tmp_path: Path) -> None:
@@ -31,22 +48,27 @@ def test_writes_validate_and_keep_revision_and_identity_atomic(tmp_path: Path) -
     identity.record_runner_identity(RunnerIdentity(base.connections.bound_runner_id(), "one", now))
     settings = RunnerSettingsStore(base.connections, FixedClock(now))
 
-    settings.write(Change("edit", sets={"agents": 2}), if_match=0, validate=_valid, door="cli", actor="test")
+    _write(settings, Change("edit", sets={"agents": 2}), if_match=0, validate=_valid, door="cli", actor="test")
     assert settings.snapshot().entries == {"agents": Entry(2)}
     with pytest.raises(SettingsRevisionConflict):
-        settings.write(Change("edit", sets={"agents": 3}), if_match=0, validate=_valid, door="cli", actor="test")
+        _write(settings, Change("edit", sets={"agents": 3}), if_match=0, validate=_valid, door="cli", actor="test")
     with pytest.raises(SettingsInvalid):
-        settings.write(
+        _write(
+            settings,
             Change("edit", sets={"agents": 3}),
             if_match=1,
-            validate=lambda _: {"agents": "bad"},
+            validate=_bad_agents,
             door="cli",
             actor="test",
         )
     assert settings.snapshot().revision == 1
-    assert not settings.write(Change("edit", sets={"agents": 2}), if_match=1, validate=_valid, door="cli", actor="test")
+    assert not _write(
+        settings, Change("edit", sets={"agents": 2}), if_match=1, validate=_valid, door="cli", actor="test"
+    )
     assert settings.snapshot().revision == 1
-    settings.write(Change("edit", unsets=frozenset({"agents"})), if_match=1, validate=_valid, door="cli", actor="test")
+    _write(
+        settings, Change("edit", unsets=frozenset({"agents"})), if_match=1, validate=_valid, door="cli", actor="test"
+    )
     assert settings.snapshot().entries == {"agents": Entry(None, at_default=True)}
     sibling = RunnerSettingsStore(
         RunnerStoreConnections(base.engine, runner_store_errors(), "sibling"), FixedClock(now)
@@ -65,8 +87,13 @@ def test_history_and_provenance_are_bounded(tmp_path: Path) -> None:
 
     def grow(start: int, end: int) -> None:
         for revision in range(start, end):
-            settings.write(
-                Change("edit", sets={"agents": revision}), if_match=revision, validate=_valid, door="cli", actor="test"
+            _write(
+                settings,
+                Change("edit", sets={"agents": revision}),
+                if_match=revision,
+                validate=_valid,
+                door="cli",
+                actor="test",
             )
 
     grow(0, 5)
@@ -109,8 +136,8 @@ def test_competing_writers_and_coherent_snapshot(tmp_path: Path) -> None:
     def writer(value: int) -> bool:
         barrier.wait(timeout=5)
         try:
-            settings.write(
-                Change("edit", sets={"agents": value}), if_match=0, validate=_valid, door="cli", actor="test"
+            _write(
+                settings, Change("edit", sets={"agents": value}), if_match=0, validate=_valid, door="cli", actor="test"
             )
         except SettingsRevisionConflict:
             return False
@@ -123,8 +150,8 @@ def test_competing_writers_and_coherent_snapshot(tmp_path: Path) -> None:
         base.engine,
         settings.snapshot,
         after="FROM runner_settings",
-        write=lambda: settings.write(
-            Change("edit", sets={"agents": 9}), if_match=1, validate=_valid, door="cli", actor="test"
+        write=lambda: _write(
+            settings, Change("edit", sets={"agents": 9}), if_match=1, validate=_valid, door="cli", actor="test"
         ),
     )
     assert straddled == old
@@ -154,7 +181,7 @@ def test_a_failed_audit_insert_rolls_back_revision_and_entries(tmp_path: Path) -
 
     failing, healthy = _identified(tmp_path, AuditFails())
     with pytest.raises(RuntimeError, match="audit failed"):
-        failing.write(Change("edit", sets={"agents": 2}), if_match=0, validate=_valid, door="cli", actor="test")
+        _write(failing, Change("edit", sets={"agents": 2}), if_match=0, validate=_valid, door="cli", actor="test")
     assert healthy.snapshot().revision == 0
     assert not healthy.snapshot().entries
     assert healthy.changes(limit=3) == ()
@@ -162,23 +189,27 @@ def test_a_failed_audit_insert_rolls_back_revision_and_entries(tmp_path: Path) -
 
 def test_a_moving_write_records_its_provenance(tmp_path: Path) -> None:
     _, settings = _identified(tmp_path, FixedClock(datetime(2026, 11, 1, tzinfo=UTC)))
-    settings.write(
-        Change("edit", sets={"agents": 2}), if_match=0, validate=_valid, door="api", actor="me", apply_id="apply_1"
+    _write(
+        settings,
+        Change("edit", sets={"agents": 2}),
+        if_match=0,
+        validate=_valid,
+        door="api",
+        actor="me",
+        apply_id="apply_1",
     )
     (change,) = settings.changes(limit=3)
     assert (change.door, change.actor, change.apply_id, change.revision) == ("api", "me", "apply_1", 1)
 
 
 def test_two_concurrent_seeds_yield_one_revision_per_key(tmp_path: Path) -> None:
-    from blizzard.foundation.config_keys import ConfigView
-
     _, settings = _identified(tmp_path, FixedClock(datetime(2026, 11, 1, tzinfo=UTC)))
     file = ConfigView.unchecked({"agents": 3, "worker": {"path": ["a"]}})
     barrier = Barrier(2)
 
     def seed(_: int) -> None:
         barrier.wait(timeout=5)
-        settings.seed(file, ["agents", "worker.path"], validate=_valid)
+        _seed(settings, file, ["agents", "worker.path"], validate=_valid)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(seed, (1, 2)))

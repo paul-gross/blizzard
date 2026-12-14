@@ -64,6 +64,7 @@ from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import runner_threads, stepper_of
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import host_settings_unit, transactions_over
 from tests.support.straddle import read_straddling
 
 
@@ -93,13 +94,15 @@ def _seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: str) -> tuple[
 def _write(host: HostProcess, **sets: object) -> int:
     reader = host.infrastructure.resolver.get(HostSettingsReader)
     settings = host_get(host, HostStores).settings
-    settings.write(
-        Change("edit", sets={key.replace("__", "."): value for key, value in sets.items()}),
-        if_match=settings.revision(),
-        validate=reader.validate,
-        door="api",
-        actor="test",
-    )
+    with host_settings_unit(settings) as tx:
+        settings.write(
+            Change("edit", sets={key.replace("__", "."): value for key, value in sets.items()}),
+            if_match=settings.revision(),
+            validate=reader.validate,
+            door="api",
+            actor="test",
+            transaction=tx,
+        )
     return settings.revision()
 
 
@@ -452,7 +455,11 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
     try:
         assert ticks.acquire(timeout=10) and host_passes.acquire(timeout=10)
         authoring = HostSettingsAuthoring(
-            held.reader, host_get(host, HostStores).settings, HOST_REGISTRY, drivers=wakes
+            held.reader,
+            host_get(host, HostStores).settings,
+            HOST_REGISTRY,
+            transactions_over(host_get(host, HostStores).settings),
+            drivers=wakes,
         )
         authoring.edit(
             {"tick_seconds": 1},
@@ -478,7 +485,11 @@ def test_a_write_not_naming_an_interval_wakes_no_driver(tmp_path: Path, monkeypa
     signal = wakes.signal()
     try:
         authoring = HostSettingsAuthoring(
-            held.reader, host_get(host, HostStores).settings, HOST_REGISTRY, drivers=wakes
+            held.reader,
+            host_get(host, HostStores).settings,
+            HOST_REGISTRY,
+            transactions_over(host_get(host, HostStores).settings),
+            drivers=wakes,
         )
         authoring.edit(
             {"worker_stdout.retention_days": 4},
@@ -610,13 +621,15 @@ def test_a_host_revision_that_does_not_resolve_keeps_the_last_in_force_and_is_re
         assert hosted.root.owner.resolver.get(HostPassStepper).request().outcome is SweepPassOutcome.COMPLETED
         good, settings = in_force.revision, host_get(host, HostStores).settings
         # Committed past the record's validator, as a revision a newer build wrote would be.
-        settings.write(
-            Change("edit", sets={"tick_seconds": "soon"}),
-            if_match=settings.revision(),
-            validate=lambda entries: {},
-            door="api",
-            actor="test",
-        )
+        with host_settings_unit(settings) as tx:
+            settings.write(
+                Change("edit", sets={"tick_seconds": "soon"}),
+                if_match=settings.revision(),
+                validate=lambda entries: {},
+                door="api",
+                actor="test",
+                transaction=tx,
+            )
         with capture_logs():
             assert hosted.root.owner.resolver.get(HostPassStepper).request().outcome is SweepPassOutcome.COMPLETED
         assert in_force.revision == good

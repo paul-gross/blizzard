@@ -62,7 +62,7 @@ from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers, IWriteHostSettings
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
-from blizzard.runner.transactions import IRunnerTransactions
+from blizzard.runner.transactions import IHostTransactions, IRunnerTransactions
 from blizzard.runner.transfer.host_files import IHostStoreFiles
 from blizzard.runner.transfer.ingest import ITokenFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
@@ -185,8 +185,9 @@ def host_settings_seeder(
     settings: IWriteHostSettings,
     reader: HostSettingsReader,
     records: HostRecordSeed,
+    transactions: IHostTransactions,
 ) -> HostSettingsSeeder:
-    return HostSettingsSeeder(config, settings, reader, records.seed)
+    return HostSettingsSeeder(config, settings, reader, records.seed, transactions)
 
 
 def hosted_runner_seeder(
@@ -194,8 +195,9 @@ def hosted_runner_seeder(
     host_settings: HostSettingsReader,
     tokens: HubTokens,
     settings_stores: RunnerSettingsStoreFactory,
+    transactions: IHostTransactions,
 ) -> HostedRunnerSeeder:
-    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
+    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores, transactions)
 
 
 def register_hosted_runner_seeder(registry: Registry) -> None:
