@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from blizzard.runner.harness.harness_shared import env_file_text
 from blizzard.runner.process.child_env import AllowlistedEnv
 
 
@@ -40,12 +41,12 @@ def test_several_prepend_entries_stay_in_listed_order_deduped(monkeypatch: pytes
 
 
 def test_a_worker_env_defaults_claude_code_shell_to_bash() -> None:
-    assert AllowlistedEnv.of(()).worker({}).variables["CLAUDE_CODE_SHELL"] == "/bin/bash"
+    assert AllowlistedEnv.of(()).worker({}, env_file_text()).variables["CLAUDE_CODE_SHELL"] == "/bin/bash"
 
 
 def test_a_worker_env_carries_the_configured_shell(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SHELL", "/usr/bin/zsh")
-    variables = AllowlistedEnv.of((), shell="/usr/bin/fish").worker({"BLIZZARD_X": "1"}).variables
+    variables = AllowlistedEnv.of((), shell="/usr/bin/fish").worker({"BLIZZARD_X": "1"}, env_file_text()).variables
     assert variables["CLAUDE_CODE_SHELL"] == "/usr/bin/fish"
     assert "SHELL" not in variables
 

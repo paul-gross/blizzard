@@ -46,7 +46,7 @@ from blizzard.runner.harness.json_value import JsonObject, JsonValue, decode_jso
 from blizzard.runner.harness.observation import ExecutionObservation, ExecutionObservationRequest
 from blizzard.runner.harness.overload import ProviderOverload
 from blizzard.runner.harness.process_launch import IProcessLauncher
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from blizzard.runner.harness.session_settings import SessionSettings
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
@@ -247,7 +247,7 @@ class ClaudeCodeAdapter:
             binary=self._binary,
             default_model=self._model,
             autonomy=self._autonomy,
-            environment=SessionEnvironment.capture(self._worker_env),
+            environment=harness_shared.captured_environment(self._worker_env),
             settings_path=self._settings_path,
             settings_argv=tuple(self.settings_args()),
             permission_override=self._permission_override,

@@ -1266,6 +1266,26 @@
       "type": "table"
     },
     {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].worker.env",
+      "replaced_by": null,
+      "required": false,
+      "type": "open table"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].worker.env_file",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
       "default": [],
       "deprecated": false,
       "env": null,

@@ -542,7 +542,25 @@ heartbeat plugin. Set a path to select another file. OpenCode 2 ignores this set
 ### `runner[].worker.env_passthrough`
 
 Default: `[]`. Adds named daemon environment variables to the base allowlist for workers, judges, resumed sessions,
-runner tools, and checks. Named shell checks apply additional credential and identity filters.
+runner tools, and checks. Named shell checks apply additional credential and identity filters. An `ANTHROPIC_MODEL`
+family name is dropped from every child, and the runner's start warns once.
+
+### `runner[].worker.env`
+
+Default: unset. A table of names to string values set in every worker, judge, and resumed session's environment, and in
+no runner tool or check. A value here wins a name [`worker.env_file`](#runnerworkerenv_file) also states. A name the
+runner writes itself is refused: `PATH`, `CLAUDE_CODE_SHELL`, `TRACEPARENT`, the `OPENCODE_CONFIG` family, the telemetry
+names that point a worker at the runner, and every `BLIZZARD_*` and `WINTER_OTEL_*` name. So is the `ANTHROPIC_MODEL`
+family, which would override the model a resumed session restores. While runner tracing is on, an `OTEL_*` name is
+dropped at each launch with a warning. A change reaches the next launch; a running session keeps its own.
+[Worker spawn](./worker-spawn.md#the-worker-environment) shows an example.
+
+### `runner[].worker.env_file`
+
+Default: unset. The absolute path of a file of `KEY=VALUE` lines added to the same worker environments as
+[`worker.env`](#runnerworkerenv), which wins a name both state. Blank lines and `#` comments are skipped, and a value is
+taken as written, with no expansion. The file is read at each worker launch. An unreadable file fails the launch, naming
+the path; a line that is not `KEY=VALUE`, or names a name `worker.env` refuses, fails it naming the path and line.
 
 ### `runner[].worker.path_prepend`
 

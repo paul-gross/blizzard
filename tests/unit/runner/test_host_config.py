@@ -394,6 +394,8 @@ def test_a_subscription_the_host_does_not_serve_halts_nothing_and_resolves_as_na
         ('id = "x"\n[runner.external_subscription_usage]\nsample_interval_seconds = 5', "[[subscription]]"),
         ('id = "x"\ngates = "review"', "gates must be a list"),
         ('id = "x"\n[runner.harness]\nautonomy = "reckless"', "autonomy"),
+        ('id = "x"\n[runner.worker.env]\nANTHROPIC_MODEL = "m"', "worker.env ANTHROPIC_MODEL"),
+        ('id = "x"\n[runner.worker]\nenv_file = "relative.env"', "worker.env_file must be an absolute path"),
     ],
 )
 def test_each_runner_error_halts_only_that_runner(tmp_path: Path, body: str, error: str) -> None:

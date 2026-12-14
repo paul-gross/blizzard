@@ -65,7 +65,7 @@ from blizzard.runner.harness.opencode.usage.price_cache import (
 )
 from blizzard.runner.harness.overload import ProviderOverload
 from blizzard.runner.harness.process_launch import IProcessLauncher
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from blizzard.runner.harness.session_settings import SessionSettings
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
@@ -309,7 +309,7 @@ class OpenCodeAdapter:
             binary=self._binary,
             default_model=self._model,
             autonomy=self._autonomy,
-            environment=SessionEnvironment.capture(self._worker_env),
+            environment=harness_shared.captured_environment(self._worker_env),
             settings_path=self._worker_config_path,
             harness_id=OPENCODE_HARNESS_ID,
             home_environment_keys=OPENCODE_CONFIG_VARIABLES,

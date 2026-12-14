@@ -510,9 +510,24 @@ address it was opened with.
 With `[tracing] harness_telemetry` on, a Claude Code worker's environment also carries the variables that point its
 metrics, logs and traces at the runner; [tracing.md](./tracing.md#harness-telemetry) owns them.
 
+`[runner.worker]` `env` and `env_file` add values to a worker, judge, or resumed session's environment alone: the
+runner's own `git` and `winter` calls, version probes, and checks never see them. Use them for a value only a worker's
+own commands read, such as the test parallelism its checks run under:
+
+```toml
+[runner.worker]
+env = { PYTEST_XDIST_AUTO_NUM_WORKERS = "4" }
+env_file = "/etc/blizzard/worker.env"   # KEY=VALUE lines, '#' comments, no expansion
+```
+
+`env` wins a name both state. The file is read at each worker launch, so a session launched after an edit takes the new
+value and a running one keeps its own. Neither may state a name the runner writes itself, nor the `ANTHROPIC_MODEL`
+family; [the accounts](./runner-settings.md#runnerworkerenv) name the refusals.
+
 For Claude Code a worker must never see the `ANTHROPIC_MODEL` family: absent from the base allowlist by construction,
-never to be added through `env_passthrough`; the guarantee covers daemon-spawned children only — a shell exporting
-`ANTHROPIC_MODEL` can override a takeover session's model, so unset it before taking over.
+dropped from `env_passthrough` with a startup warning, and refused in `env` and `env_file`; the guarantee covers
+daemon-spawned children only — a shell exporting `ANTHROPIC_MODEL` can override a takeover session's model, so unset it
+before taking over.
 
 An operator takeover session inverts this: your shell is the base with only a bounded daemon-side set on top — the
 lease's `BLIZZARD_*` identity vars plus the daemon's `PATH` and `HOME`; `env_passthrough` is not forwarded and no

@@ -40,7 +40,7 @@ CAPTURE_WORKER = """#!/usr/bin/python3
 import json, os, pathlib, sys, time
 root = pathlib.Path.cwd()
 staged = root / "capture.json.tmp"
-staged.write_text(json.dumps({"binary": sys.argv[0], "argv": sys.argv[1:], "probe": os.environ.get("SESSION_EDIT_PROBE"), "path": os.environ.get("PATH"), "shell": os.environ.get("CLAUDE_CODE_SHELL")}))
+staged.write_text(json.dumps({"binary": sys.argv[0], "argv": sys.argv[1:], "probe": os.environ.get("SESSION_EDIT_PROBE"), "path": os.environ.get("PATH"), "shell": os.environ.get("CLAUDE_CODE_SHELL"), "table": os.environ.get("WORKER_TABLE_PROBE"), "file": os.environ.get("WORKER_FILE_PROBE")}))
 staged.replace(root / "capture.json")
 while not (root / "release").exists():
     time.sleep(0.01)
@@ -132,6 +132,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
             return json.loads((workdir / "capture.json").read_text())
 
         first = launch(old.registry, "first")
+        env_file = tmp_path / "worker.env"
+        env_file.write_text("WORKER_FILE_PROBE=file\n")
         edit(
             {
                 "models.aliases": {"tier": "new-model"},
@@ -139,6 +141,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
                 "worker.env_passthrough": ["SESSION_EDIT_PROBE"],
                 "worker.path_prepend": [str(tmp_path)],
                 "worker.shell": "/bin/sh",
+                "worker.env": {"WORKER_TABLE_PROBE": "table"},
+                "worker.env_file": str(env_file),
                 "claude_code.binary": str(new_bin),
             }
         )
@@ -154,6 +158,8 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
         assert first["probe"] is None and second["probe"] == "passed"
         assert second["path"].split(":")[0] == str(tmp_path)
         assert first["shell"] != second["shell"] == "/bin/sh"
+        assert (first["table"], first["file"]) == (None, None)
+        assert (second["table"], second["file"]) == ("table", "file")
         assert json.loads((dirs[0] / "capture.json").read_text()) == first
     finally:
         for workdir in dirs:

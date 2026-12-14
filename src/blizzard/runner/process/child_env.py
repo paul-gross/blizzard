@@ -7,16 +7,22 @@ copy: anything not named here — foremost a daemon credential — is absent fro
 from __future__ import annotations
 
 import os
+import re
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 
-# SAFETY: `ANTHROPIC_MODEL` and family must stay absent — here and in `[worker]
-# env_passthrough` — they override the model a resumed session restores.
-BASE_ALLOWLIST_VARS: tuple[str, ...] = ("PATH", "HOME", "USER", "LANG", "TERM", "TMPDIR")
+_log = get_logger("blizzard.runner.process")
+
+#: The search path every child's ``PATH`` is composed into from ``path_prepend``.
+PATH_VARIABLE = "PATH"
+# SAFETY: `ANTHROPIC_MODEL` and family must stay absent — here, in `[worker]
+# env_passthrough`, and in the worker-only layer — they override the model a resumed session restores.
+BASE_ALLOWLIST_VARS: tuple[str, ...] = (PATH_VARIABLE, "HOME", "USER", "LANG", "TERM", "TMPDIR")
 # ``LC_*`` locale vars are a family, not a fixed set of names, so they are matched by
 # prefix rather than enumerated in ``BASE_ALLOWLIST_VARS``.
 LOCALE_PREFIX = "LC_"
@@ -24,6 +30,30 @@ LOCALE_PREFIX = "LC_"
 DEFAULT_WORKER_SHELL = "/bin/bash"
 #: Claude Code's supported shell override; preferred over ``SHELL``, which may be the daemon's own zsh.
 CLAUDE_CODE_SHELL_VARIABLE = "CLAUDE_CODE_SHELL"
+#: The prefix of the exporter names a worker never takes from the worker-only layer while runner tracing is on.
+OTEL_PREFIX = "OTEL_"
+_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+#: Why the runner refuses a worker-only name, or ``None`` when it accepts it.
+NameRefusal = Callable[[str], "str | None"]
+
+
+def _refuse_nothing(name: str) -> str | None:
+    return None
+
+
+def is_env_name(name: str) -> bool:
+    return _ENV_NAME.match(name) is not None
+
+
+class IEnvFileText(Protocol):
+    """Reads a ``[worker] env_file``'s text, raising ``OSError`` or ``UnicodeDecodeError`` when it cannot."""
+
+    def read(self, path: str) -> str: ...
+
+
+class WorkerEnvFileError(RuntimeError):
+    """``[worker] env_file`` could not be read, or states a line or name the runner refuses; the launch fails."""
 
 
 @domain_model
@@ -102,12 +132,36 @@ class AllowlistedEnv:
     path_prepend: tuple[str, ...] = ()
     #: The absolute shell a worker's Bash tool runs under (``[worker] shell``).
     shell: str = DEFAULT_WORKER_SHELL
+    #: The worker-only values (``[worker] env``), already judged by the parse; they win a name ``env_file`` states.
+    values: tuple[tuple[str, str], ...] = ()
+    #: The absolute ``KEY=VALUE`` file of worker-only values (``[worker] env_file``), read at each worker launch.
+    env_file: str | None = None
+    #: The refused names, judged against each ``env_file`` line.
+    refusal: NameRefusal = _refuse_nothing
+    #: Whether runner tracing is on, which withholds every ``OTEL_*`` name in the worker-only layer.
+    withhold_otel: bool = False
 
     @classmethod
     def of(
-        cls, passthrough: Sequence[str], *, path_prepend: Sequence[str] = (), shell: str = DEFAULT_WORKER_SHELL
+        cls,
+        passthrough: Sequence[str],
+        *,
+        path_prepend: Sequence[str] = (),
+        shell: str = DEFAULT_WORKER_SHELL,
+        values: Mapping[str, str] | None = None,
+        env_file: str | None = None,
+        refusal: NameRefusal = _refuse_nothing,
+        withhold_otel: bool = False,
     ) -> AllowlistedEnv:
-        return cls(tuple(passthrough), tuple(path_prepend), shell)
+        return cls(
+            tuple(passthrough),
+            tuple(path_prepend),
+            shell,
+            tuple((values or {}).items()),
+            env_file,
+            refusal,
+            withhold_otel,
+        )
 
     @property
     def variables(self) -> dict[str, str]:  # ast-grep-ignore: bzh:property-delegates
@@ -115,22 +169,63 @@ class AllowlistedEnv:
         env = {name: os.environ[name] for name in names if name in os.environ}
         env.update((k, v) for k, v in os.environ.items() if k.startswith(LOCALE_PREFIX))
         if self.path_prepend:
-            env["PATH"] = self._composed_path()
+            env[PATH_VARIABLE] = self._composed_path()
         return env
 
     def tool(self) -> ChildEnv:
         """The tool profile: the allowlist alone, never a lease identity, lease token or tracing exporter."""
         return ChildEnv(tuple(self.variables.items()))
 
-    def worker(self, identity: Mapping[str, str]) -> ChildEnv:
-        """The worker profile: the tool profile plus the configured shell and the per-spawn ``identity`` a
-        worker reads to reach its runner."""
-        return self.tool().adding({CLAUDE_CODE_SHELL_VARIABLE: self.shell, **identity})
+    def worker(self, identity: Mapping[str, str], env_file_text: IEnvFileText) -> ChildEnv:
+        """The worker profile: the tool profile plus the worker-only layer, the configured shell, and the per-spawn
+        ``identity`` a worker reads to reach its runner."""
+        return worker_profile(self.tool(), self.worker_overlay(env_file_text), self.shell, identity)
+
+    def worker_overlay(self, env_file_text: IEnvFileText) -> dict[str, str]:
+        """The worker-only layer — ``env_file``'s values, then ``values`` over them — which no tool child takes.
+        Reads ``env_file``, raising :class:`WorkerEnvFileError` naming it when it is unreadable or states a refused
+        name. While runner tracing is on, every ``OTEL_*`` name is dropped with a warning."""
+        overlay = {**self._file_values(env_file_text), **dict(self.values)}
+        if self.withhold_otel and (dropped := sorted(name for name in overlay if name.startswith(OTEL_PREFIX))):
+            _log.warning(
+                "[worker] env and env_file OTEL_* names are dropped while tracing is on: %s", ", ".join(dropped)
+            )
+            for name in dropped:
+                del overlay[name]
+        return overlay
+
+    def _file_values(self, env_file_text: IEnvFileText) -> dict[str, str]:
+        if self.env_file is None:
+            return {}
+        try:
+            text = env_file_text.read(self.env_file)
+        except (OSError, UnicodeDecodeError) as exc:
+            raise WorkerEnvFileError(f"[worker] env_file {self.env_file} is unreadable: {exc}") from exc
+        values: dict[str, str] = {}
+        for number, line in enumerate(text.splitlines(), start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            name, equals, value = stripped.partition("=")
+            name = name.strip()
+            if not equals or not is_env_name(name):
+                raise WorkerEnvFileError(f"[worker] env_file {self.env_file} line {number} is not a KEY=VALUE line")
+            if reason := self.refusal(name):
+                raise WorkerEnvFileError(f"[worker] env_file {self.env_file} line {number}: {name} {reason}")
+            values[name] = value
+        return values
 
     def _composed_path(self) -> str:
         """Configured entries first, in listed order, each once; a daemon ``PATH`` element
         equal to a prepended entry is dropped; no daemon ``PATH`` yields the prepend alone."""
         prepend = list(dict.fromkeys(self.path_prepend))
-        daemon_entries = os.environ.get("PATH", "").split(os.pathsep) if "PATH" in os.environ else []
+        daemon_entries = os.environ.get(PATH_VARIABLE, "").split(os.pathsep) if PATH_VARIABLE in os.environ else []
         rest = [entry for entry in daemon_entries if entry not in prepend]
         return os.pathsep.join(prepend + rest)
+
+
+def worker_profile(tool: ChildEnv, overlay: Mapping[str, str], shell: str, identity: Mapping[str, str]) -> ChildEnv:
+    """The tool profile, the configured ``shell``, the per-spawn ``identity``, and the worker-only ``overlay``. The
+    overlay is laid last so it wins a name the identity copied from the tool profile; it states no name the runner
+    writes, which the refusals keep out of it."""
+    return tool.adding({CLAUDE_CODE_SHELL_VARIABLE: shell, **identity, **overlay})

@@ -266,6 +266,8 @@ _HOST_KEYS = (
     *_prefixed("runner[]", (IDENTITY_TIMEOUT_KEY,)),
     ConfigKey("runner[].worker", TABLE),
     ConfigKey("runner[].worker.env_passthrough", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
+    ConfigKey("runner[].worker.env", OPEN_TABLE, lifetime=Lifetime.SESSION),
+    ConfigKey("runner[].worker.env_file", STRING, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.path_prepend", STRING_LIST, default=(), lifetime=Lifetime.SESSION),
     ConfigKey("runner[].worker.shell", STRING, default=DEFAULT_WORKER_SHELL, lifetime=Lifetime.SESSION),
     ConfigKey("runner[].node_defaults", TABLE),

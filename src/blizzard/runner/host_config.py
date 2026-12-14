@@ -81,7 +81,7 @@ from blizzard.runner.config_table import ConfigError, Table, decode_host_text
 from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceLaunch, build_workspace_provider
 from blizzard.runner.harness.adapter import declared_identity_timeout_seconds
 from blizzard.runner.harness.declaration import RunnerPathKey
-from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
+from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections, worker_env_refusal
 from blizzard.runner.host_layout import (
     DATA_DIRNAME,
     HOST_CONFIG_FILENAME,
@@ -105,6 +105,7 @@ from blizzard.runner.leases.overload import (
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from blizzard.runner.loop.mode import LoopMode
+from blizzard.runner.process.child_env import is_env_name
 from blizzard.runner.public_origins import PublicOrigins
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, SAMPLED_PROVIDERS
 from blizzard.runner.throttle.settings import DAY_NAMES, HoldOrRelease, ThrottleSettings
@@ -205,6 +206,7 @@ RUNNER_PATH_KEYS: tuple[RunnerPathKey, ...] = (
     RunnerPathKey(("runner_prompt_file",), "RunnerConfig.runner_prompt_file"),
     RunnerPathKey(("transcripts_root",), "RunnerConfig.transcripts_root"),
     RunnerPathKey(("harness", "config_dir"), "RunnerConfig.harness_config_dir"),
+    RunnerPathKey(("worker", "env_file"), "RunnerConfig.worker_env_file"),
     *(key for kind in HARNESS_SECTION_KINDS for key in kind.path_keys),
 )
 
@@ -1466,7 +1468,38 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
         node_defaults=RunnerNodeDefaults(retries, timeout),
         worker_shell=parsed_worker_shell(worker.get("shell")),
+        worker_env_values=_worker_env_values(worker),
+        worker_env_file=_worker_env_file(worker.get("env_file")),
     )
+
+
+def _worker_env_values(worker: Table) -> tuple[tuple[str, str], ...]:
+    """``[worker] env``: string values under environment names, none a name the runner writes itself."""
+    declared = worker.get("env")
+    if declared is None:
+        return ()
+    table = as_table(declared)
+    if table is None:
+        raise ConfigError(f"worker.env must be a table of names to string values, got {declared!r}")
+    values: list[tuple[str, str]] = []
+    for name, value in table.items():
+        if not is_env_name(name):
+            raise ConfigError(f"worker.env name {name!r} is not an environment variable name")
+        if reason := worker_env_refusal(name):
+            raise ConfigError(f"worker.env {name} {reason}")
+        if not isinstance(value, str):
+            raise ConfigError(f"worker.env {name} must be a string, got {value!r}")
+        values.append((name, value))
+    return tuple(values)
+
+
+def _worker_env_file(declared: object) -> str | None:
+    """``[worker] env_file``: an absolute path, read at each worker launch rather than here."""
+    if declared is None or declared == "":
+        return None
+    if not isinstance(declared, str) or not Path(declared).is_absolute():
+        raise ConfigError(f"worker.env_file must be an absolute path, got {declared!r}")
+    return declared
 
 
 def _check_runner_uniqueness(entries: tuple[RunnerEntry, ...], *, has_host_token: bool, errors: _Errors) -> None:
@@ -1630,6 +1663,12 @@ def _runner_toml(entry: RunnerEntry) -> str:
         f"path_prepend = {json.dumps(list(own.worker_path_prepend))}\n"
         f"shell = {json.dumps(own.worker_shell)}\n"
     )
+    if own.worker_env_file:
+        text += f"env_file = {json.dumps(own.worker_env_file)}\n"
+    if own.worker_env_values:
+        text += "\n[runner.worker.env]\n" + "".join(
+            f"{name} = {json.dumps(value)}\n" for name, value in own.worker_env_values
+        )
     if own.node_defaults != RunnerNodeDefaults():
         text += (
             "\n[runner.node_defaults]\n"
