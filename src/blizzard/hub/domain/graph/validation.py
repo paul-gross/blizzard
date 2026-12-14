@@ -275,8 +275,11 @@ class NodeCheck:
             return
         if node.executor is Executor.HUB:
             self.errors.append(f"hub node `{node.name}`: `time_limit_seconds` is only legal on runner nodes")
-        if limit <= 0:
-            self.errors.append(f"node `{node.name}`: `time_limit_seconds` must be a positive number of seconds")
+        if not 0 < limit <= _MAX_STORED_INTEGER:
+            self.errors.append(
+                f"node `{node.name}`: `time_limit_seconds` must be a positive number of seconds, "
+                f"at most {_MAX_STORED_INTEGER}"
+            )
 
     def _check_run(self) -> None:
         # Refused here, at mint, rather than in parsing, so a stored version that carried

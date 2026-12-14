@@ -395,12 +395,20 @@ def test_a_time_limit_on_a_hub_node_is_an_error() -> None:
     )
 
 
-@pytest.mark.parametrize("limit", [0, -5])
-def test_a_non_positive_time_limit_is_an_error(limit: int) -> None:
+@pytest.mark.parametrize("limit", [0, -5, 2_147_483_648, 10**30])
+def test_a_time_limit_outside_the_storable_range_is_an_error(limit: int) -> None:
     doc = _min_build_deliver()
     doc["nodes"]["build"]["time_limit_seconds"] = limit
     result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
     assert any("`time_limit_seconds` must be a positive number of seconds" in e for e in result.errors), result.errors
+
+
+@pytest.mark.parametrize("limit", [30.5, True, "abc"])
+def test_a_time_limit_that_is_not_a_whole_number_fails_to_parse(limit: object) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["time_limit_seconds"] = limit
+    with pytest.raises(GraphParseError, match="`time_limit_seconds` must be a whole number"):
+        GraphDoc.of(doc)
 
 
 # --- Retired node keys ------------------------------------------------------

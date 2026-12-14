@@ -215,7 +215,7 @@ class DormantSession:
         )
 
     def park_on_ask(self, ask: OpenAsk) -> None:
-        """Park the chunk on a question: forward it to the hub and stop the reap clock; env
+        """Park the chunk on a question: forward it to the hub and stop the stall clock; env
         bindings stay held so the session is warm for the resume. Only the usage record needs
         a harness, so an unresolvable one skips that record and nothing else."""
         lease = self.lease
@@ -271,7 +271,7 @@ class DormantSession:
         """Poll a parked lease's question — ``park`` is the sweep's read of its open park — and on an
         answer, resume the dormant session.
 
-        Crash-safe and re-runnable: an unanswered question polls as a no-op and the reap clock
+        Crash-safe and re-runnable: an unanswered question polls as a no-op and the stall clock
         stays stopped. Once answered the agent is reconstituted under the same session and step."""
         lease = self.lease
         if Spawner(self.ctx).suppressed(
@@ -287,7 +287,7 @@ class DormantSession:
         except HubClientError:
             return  # hub unreachable — the park is durable; retry next tick
         if not answer_ready(question):
-            return  # still waiting — reap clock stays stopped
+            return  # still waiting — stall clock stays stopped
         bindings = self.ctx.stores.environments.bindings_for_chunk(lease.chunk_id)
         if not bindings:
             _log.warning("answered park with no bound env — cannot resume", chunk_id=lease.chunk_id)
@@ -348,7 +348,7 @@ class DormantSession:
         """Finish a pause park's teardown, then poll its chunk; once the operator resumes it, restart
         its session. The teardown runs ahead of every read and move below,
         since a kill is not a spawn and the interrupted envelope is owed its recording regardless.
-        The pause cost the chunk a process, not an attempt; an **ask-parked** lease
+        The pause itself spends no retry, though a time limit runs on through it; an **ask-parked** lease
         returns early even once unpaused, so a lift never conjures an absent answer.
         ``elicitation``, ``bindings``, ``ask_parked`` and ``brakes`` are the tick's hoisted reads
         (``bzh:bulk-reconstitution``) of this lease's in-flight elicitation, if any, its chunk's

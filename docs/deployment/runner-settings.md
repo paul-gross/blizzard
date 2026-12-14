@@ -619,10 +619,10 @@ check that exceeds the limit fails. The runner fixes the limit when it mints the
 
 ### `runner[].node_defaults.time_limit_seconds`
 
-Default: unset, so an attempt has no time limit. Set an integer from `1` to `2147483647` seconds for agent nodes that
-omit [`time_limit_seconds`](./graph-node-keys.md#time_limit_seconds). An attempt still running that long after its lease
-was minted is stopped and fails, spending a retry; the last retry escalates. The runner fixes the limit when it mints
-the lease. Edits affect new leases.
+Default: unset, so there is no time limit. Set an integer from `1` to `2147483647` seconds for agent nodes that omit
+[`time_limit_seconds`](./graph-node-keys.md#time_limit_seconds). A worker still running that long after the runner took
+the node on is stopped and spends a retry; the last retry escalates. The runner fixes the limit when it takes the node
+on, and each retry starts a new one. Edits do not change a limit already fixed.
 
 ## Workspaces
 

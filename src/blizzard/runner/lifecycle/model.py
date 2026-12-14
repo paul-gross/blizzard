@@ -882,7 +882,7 @@ def spend_cap_detail(cost: ChunkSpend, cap: float) -> str:
 
 
 class ReapMove(StrEnum):
-    #: A takeover holds it, or it is parked — the reap clock is stopped.
+    #: A takeover holds it, it is parked, or its submission is pending — not REAP's to expire.
     SKIP = "skip"
     SHELL_RECOVERY = "shell-recovery"
     REAP_UNSPAWNED = "reap-unspawned"
