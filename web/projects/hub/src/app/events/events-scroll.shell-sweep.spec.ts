@@ -64,7 +64,7 @@ describe('events feed scroll shell sweep (web:shell-sweep)', () => {
       runner_id: 'rn_01', chunk_id: 'ch_01', message: 'Original escalation', detail: { a: 1, b: 2 },
     });
     let events = [original];
-    const stub = stubHubClient({ 'GET /api/events': () => ({ events }) });
+    const stub = stubHubClient({ 'GET /api/events': () => ({ events, next_cursor: null }) });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const lensPath = (link: InAppLink): InAppLink =>
       typeof link === 'string' ? `/p/blizzard${link}` : ['/p/blizzard', ...link.map((part, i) =>
@@ -137,7 +137,7 @@ describe('events feed scroll shell sweep (web:shell-sweep)', () => {
   });
   for (const width of [1280, 390]) {
     it(`scrolls the rows list, and only it, to the last event at ${width}px`, async () => {
-      const stub = stubHubClient({ 'GET /api/events': () => ({ events: EVENTS }) });
+      const stub = stubHubClient({ 'GET /api/events': () => ({ events: EVENTS, next_cursor: null }) });
       await TestBed.configureTestingModule({
         imports: [TestEventsShell],
         providers: [

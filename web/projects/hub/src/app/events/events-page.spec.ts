@@ -7,7 +7,7 @@ import { EventsPage } from './events-page';
 
 describe('EventsPage', () => {
   it('mounts the events panel', async () => {
-    const stub = stubHubClient({ 'GET /api/events': () => ({ events: [] }) });
+    const stub = stubHubClient({ 'GET /api/events': () => ({ events: [], next_cursor: null }) });
     try {
       TestBed.configureTestingModule({
         imports: [EventsPage],

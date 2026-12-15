@@ -38,7 +38,7 @@ describe('EventsPanel', () => {
   let stub: RequestClientStub;
 
   const render = async (events: ReturnType<typeof eventView>[] = EVENTS, url = '/events') => {
-    stub = stubHubClient({ 'GET /api/events': () => ({ events }) });
+    stub = stubHubClient({ 'GET /api/events': () => ({ events, next_cursor: null }) });
     await TestBed.configureTestingModule({
       imports: [EventsPanel],
       providers: [
