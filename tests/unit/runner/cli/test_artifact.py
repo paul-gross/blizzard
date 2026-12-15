@@ -25,6 +25,8 @@ _ENV = {
 
 
 class _FakeResponse:
+    request = httpx2.Request("GET", "http://runner.test/api/leases/lease_1/artifacts")
+
     def __init__(self, text: str = "", payload: object | None = None) -> None:
         self.text = text
         self._payload = payload
@@ -953,7 +955,7 @@ def test_bad_answer_redacts_runner_url_credentials() -> None:
     env = {**_ENV, "BLIZZARD_RUNNER_URL": "http://user:secret@127.0.0.1:8431/path?token=secret"}
     bound = bind_stubs(get=lambda *a, **k: _FakeResponse(payload={"name": "private-content"}))
     result = bound.runner.invoke(runner_group, ["artifact", "get", "plan"], env=env)
-    assert "artifact get: unreadable answer from the runner at http://127.0.0.1:8431" in result.stderr
+    assert "GET /leases/lease_1/artifacts: unreadable answer from the runner at http://127.0.0.1:8431" in result.stderr
     assert "secret" not in result.output
     assert "private-content" not in result.output
 

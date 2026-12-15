@@ -193,6 +193,6 @@ def test_a_running_hosts_malformed_pass_answer_exits_1_naming_it_unreadable(
     result = bound.runner.invoke(blizzard, ["runner", "tick", "--dir", str(tmp_path), *args])
 
     assert result.exit_code == 1, result.output
-    assert "tick: unreadable answer from the runner at" in result.output
+    assert f"POST {path.removeprefix('/api')}: unreadable answer from the runner at" in result.output
     assert "Traceback" not in result.output
     assert "do-not-print" not in result.output

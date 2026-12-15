@@ -346,8 +346,10 @@ def _render_status(status: RunnerStatus) -> None:
         if renewal is not None:
             click.echo(f"    renewal: {renewal}")
 
-    harness = status.traces.answer.harness_telemetry if isinstance(status.traces, Ok) else None
-    harness_lines = harness_telemetry_lines(harness)
+    if isinstance(status.traces, Unavailable):
+        harness_lines = [f"harness telemetry: unavailable — {status.traces.words()}"]
+    else:
+        harness_lines = harness_telemetry_lines(status.traces.answer.harness_telemetry)
     if harness_lines:
         click.echo()
         for line in harness_lines:

@@ -21,6 +21,8 @@ _ENV = {
 
 
 class _FakeResponse:
+    request = httpx2.Request("POST", "http://runner.test/api/leases/lease_9/git-commits")
+
     def __init__(self, payload: dict[str, object] | None = None) -> None:
         self._payload = {
             "recorded": True,
@@ -287,6 +289,6 @@ def test_bad_commit_answer_does_not_confirm() -> None:
         runner_group, ["artifact", "commit", "--repo", "r", "--branch", "b", "--commit", "c"], env=_ENV
     )
     assert result.exit_code != 0
-    assert "unreadable answer" in result.stderr
+    assert "POST /leases/lease_9/git-commits: unreadable answer" in result.stderr
     assert "private-content" not in result.output
     assert result.stdout == ""

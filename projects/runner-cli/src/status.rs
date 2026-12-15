@@ -642,11 +642,17 @@ fn render(v: &Status) -> String {
     for sub in section(&mut out, "subscriptions", &subscriptions) {
         subscription(sub, &mut out)
     }
-    if let Ok(traces) = &v.traces
-        && let Some(h) = &traces.value.harness_telemetry
-    {
-        out.push(String::new());
-        crate::recovery::telemetry(h, &mut out);
+    match &v.traces {
+        Ok(traces) => {
+            if let Some(h) = &traces.value.harness_telemetry {
+                out.push(String::new());
+                crate::recovery::telemetry(h, &mut out);
+            }
+        }
+        Err(refused) => out.push(format!(
+            "\nharness telemetry: unavailable — {}",
+            refused.words()
+        )),
     }
     out.join("\n")
 }
