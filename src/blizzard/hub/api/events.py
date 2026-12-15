@@ -190,7 +190,7 @@ def list_events(
         until=until_utc,
         kind=kind,
         before=before,
-        limit=limit + 1,
+        limit=EventFeed.over_read(limit),
         lens=_feed_lens(registry, project),
     )
     # Escalations project as critical, runner-less events. Without a chunk filter, their

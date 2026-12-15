@@ -872,11 +872,17 @@ class EventFeed:
         merged = [*events, *projected]
         return cls(sorted(merged, key=lambda e: (e.recorded_at, e.id), reverse=True))
 
+    @staticmethod
+    def over_read(limit: int) -> int:
+        """How many event-log rows :meth:`page` needs for a page of ``limit`` — one past the page, so a further row
+        is seen without being returned."""
+        return limit + 1
+
     @classmethod
     def page(cls, events: list[OperationalEvent], escalations: list[EscalationOpen], *, limit: int) -> EventFeed:
-        """One page of at most ``limit`` rows over ``events`` — which must hold the ``limit + 1`` newest matching
-        rows past the page's position — merged with ``escalations`` under the same predicates. A cursor is set
-        exactly when a row beyond the page exists."""
+        """One page of at most ``limit`` rows over ``events`` — which must hold the :meth:`over_read` newest
+        matching rows past the page's position — merged with ``escalations`` under the same predicates. A cursor
+        is set exactly when a row beyond the page exists."""
         merged = cls.of(events, escalations).rows
         rows = merged[:limit]
         if len(merged) <= limit:
