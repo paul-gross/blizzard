@@ -11,7 +11,7 @@ from pydantic import TypeAdapter
 
 from blizzard.cli.window import since_option, until_option, utc_query_value
 from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.roles import dto
+from blizzard.foundation.roles import collaborator
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.project_option import project_option, project_query
@@ -21,7 +21,7 @@ from blizzard.wire.events import EventsResponse, EventView
 _EVENTS = TypeAdapter(EventsResponse)
 
 
-@dto
+@collaborator
 @dataclass(frozen=True)
 class FeedListing(Listing):
     rows: Sequence[EventView]
