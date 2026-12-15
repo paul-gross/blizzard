@@ -7,6 +7,7 @@ use fleet_cli_core::codec::{self, CodecError};
 use fleet_cli_core::{Failure, Input, host, pretty, segment};
 use fleet_cli_domain::config::Format;
 use fleet_cli_domain::hostfile::{EntryError, bound_workspaces};
+use fleet_cli_domain::membership::home_workspace;
 use fleet_cli_domain::selection::{EntryError as PickError, select_entry};
 use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
@@ -430,11 +431,8 @@ fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
         .iter()
         .filter(|w| w.state != "retired")
         .collect();
-    let selected = bound
-        .iter()
-        .find_map(|id| active.iter().find(|w| w.workspace_id == *id))
-        .or_else(|| active.first())
-        .ok_or_else(|| {
+    let selected =
+        home_workspace(&bound, &active, |w| w.workspace_id.as_str()).ok_or_else(|| {
             Failure::local("the host holds no active workspace, so no workspace prompt is in force")
         })?;
     let key = selected.workspace_id.as_str();
