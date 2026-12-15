@@ -59,6 +59,7 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from blizzard.hub.domain.chunk.ports.runner_requeues import IReadChunkRunnerRequeuesRepository, RunnerRequeueNote
 from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import FlowFact, PollPolicy, SubmissionRecord
 from blizzard.hub.domain.delivery.node_defaults import HubNodeDefaults, LiveNodeDefaults
@@ -88,6 +89,7 @@ from blizzard.wire.chunk import (
     PendingView,
     ResolutionView,
     RouteView,
+    RunnerRequeueView,
     WorkRefView,
 )
 from blizzard.wire.flow import ChunkFlowPlaceView
@@ -115,10 +117,12 @@ class ChunkDetailInputs:
     #: Each work ref with its resolved label and web address, in the chunk's order.
     work_refs: Sequence[WorkRefView]
     route: Route | None
-    #: The names of the runners the detail shows — the route's, the gate's, each asker's — by id.
+    #: The names of the runners the detail shows — the route's, the gate's, each asker's and runner requeuer's — by id.
     runner_names: Mapping[str, str]
     decision: GateDecision | None
     resolutions: Sequence[GateResolution]
+    #: The notes left with the chunk's runner requeues, oldest first.
+    runner_requeues: Sequence[RunnerRequeueNote]
     questions: Sequence[NodeQuestion]
     artifacts: Sequence[StoredArtifact]
     project: Project | None
@@ -151,10 +155,12 @@ class _DetailRead:
     neighborhood: ChunkNeighborhoodView
     delete_refusal: ChunkDeleteRefusal | None
     route: Route | None
-    #: The names of the runners the detail shows — the route's, the gate's, each asker's — by id.
+    #: The names of the runners the detail shows — the route's, the gate's, each asker's and runner requeuer's — by id.
     runner_names: Mapping[str, str]
     decision: GateDecision | None
     resolutions: Sequence[GateResolution]
+    #: The notes left with the chunk's runner requeues, oldest first.
+    runner_requeues: Sequence[RunnerRequeueNote]
     questions: Sequence[NodeQuestion]
     artifacts: Sequence[StoredArtifact]
     project: Project | None
@@ -184,6 +190,7 @@ class ChunkDetailLoader:
         artifacts: IReadChunkArtifactsRepository,
         decisions: IReadChunkDecisionsRepository,
         questions: IReadChunkQuestionsRepository,
+        runner_requeues: IReadChunkRunnerRequeuesRepository,
         graphs: IReadGraphRepository,
         urgency_reading: UrgencyReading,
         projects: IReadProjectRepository,
@@ -206,6 +213,7 @@ class ChunkDetailLoader:
         self._artifacts = artifacts
         self._decisions = decisions
         self._questions = questions
+        self._runner_requeues = runner_requeues
         self._graphs = graphs
         self._urgency_reading = urgency_reading
         self._projects = projects
@@ -242,6 +250,7 @@ class ChunkDetailLoader:
             runner_names=read.runner_names,
             decision=read.decision,
             resolutions=read.resolutions,
+            runner_requeues=read.runner_requeues,
             questions=read.questions,
             artifacts=read.artifacts,
             project=read.project,
@@ -278,6 +287,7 @@ class ChunkDetailLoader:
         route = self._route.route_of(chunk_id, transaction=transaction)
         decision = self._decisions.decision_for_chunk(chunk_id, transaction=transaction)
         questions = self._questions.load_questions(chunk_id, transaction=transaction)
+        runner_requeues = self._runner_requeues.runner_requeues_for_chunk(chunk_id, transaction=transaction)
         runner_ids = sorted(
             {
                 runner_id
@@ -285,6 +295,7 @@ class ChunkDetailLoader:
                     route.runner_id if route is not None else None,
                     decision.imposed_by_runner_id if decision is not None else None,
                     *(question.runner_id for question in questions),
+                    *(requeue.runner_id for requeue in runner_requeues),
                 )
                 if runner_id is not None
             }
@@ -331,6 +342,7 @@ class ChunkDetailLoader:
             runner_names=runner_names,
             decision=decision,
             resolutions=tuple(self._decisions.resolutions_for_chunk(chunk_id, transaction=transaction)),
+            runner_requeues=tuple(runner_requeues),
             questions=tuple(questions),
             artifacts=tuple(artifacts),
             project=project,
@@ -454,6 +466,14 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         restarts=history.restarts(),
         resolutions=[_resolution_view(resolution) for resolution in inputs.resolutions],
         requeues=history.requeues(),
+        runner_requeues=[
+            RunnerRequeueView(
+                requeued_at=iso_utc(requeue.requeued_at),
+                runner_name=runner_names.get(requeue.runner_id),
+                note=requeue.note,
+            )
+            for requeue in inputs.runner_requeues
+        ],
         artifacts=_artifact_views(inputs),
         questions=[
             question_view(question, runner_names, project, superseded_by_restart=facts.restarted_past(question.epoch))

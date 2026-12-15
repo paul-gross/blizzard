@@ -12,9 +12,10 @@ from blizzard.hub.config import NodeDefaultsConfig
 from blizzard.hub.domain.artifact.model import GitCommitArtifact, Provenance, StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, TransitionFact, WorkRef
+from blizzard.hub.domain.chunk.ports.runner_requeues import RunnerRequeueNote
 from blizzard.hub.domain.graph.model import GraphSummary
 from blizzard.hub.domain.runners.route import Route
-from blizzard.wire.chunk import ChunkNeighborhoodView, ChunkNeighborView, WorkRefView
+from blizzard.wire.chunk import ChunkNeighborhoodView, ChunkNeighborView, RunnerRequeueView, WorkRefView
 from tests.support.repo_configs import AT, PROJECT, config, forge, link, repository
 
 _WIDGET = repository("widget")
@@ -57,6 +58,7 @@ def _inputs() -> ChunkDetailInputs:
         runner_names={"r1": "builder"},
         decision=None,
         resolutions=(),
+        runner_requeues=(RunnerRequeueNote(runner_id="r1", requeued_at=AT, note="use the v2 schema"),),
         questions=(),
         artifacts=(StoredArtifact.of(commit, node_name="build"),),
         project=PROJECT,
@@ -90,6 +92,10 @@ def test_the_detail_renders_from_its_inputs_alone() -> None:
     assert detail.pending is None
     assert detail.bounces == []
     assert detail.escalation is None
+    assert detail.runner_requeues == [
+        RunnerRequeueView(requeued_at="2026-11-11T09:00:00+00:00", runner_name="builder", note="use the v2 schema")
+    ]
+    assert detail.requeues == []
 
 
 def test_a_graph_the_inputs_do_not_name_renders_no_name() -> None:

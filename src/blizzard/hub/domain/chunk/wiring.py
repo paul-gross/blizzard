@@ -37,6 +37,10 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
+from blizzard.hub.domain.chunk.ports.runner_requeues import (
+    IReadChunkRunnerRequeuesRepository,
+    IWriteChunkRunnerRequeuesRepository,
+)
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository, IWriteChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
@@ -64,6 +68,7 @@ class ChunkStoreTargets:
     delivery: Ref[IWriteChunkDeliveryRepository]
     hub_exec: Ref[IWriteChunkHubExecRepository]
     dependencies: Ref[IWriteChunkDependenciesRepository]
+    runner_requeues: Ref[IWriteChunkRunnerRequeuesRepository]
 
 
 #: Each chunk concept's write port — the facts' read port — and the read port aliased beside it, by its target's name.
@@ -84,6 +89,7 @@ _CONCEPTS: tuple[tuple[str, type[Any], type[Any] | None], ...] = (
     ("delivery", IWriteChunkDeliveryRepository, IReadChunkDeliveryRepository),
     ("hub_exec", IWriteChunkHubExecRepository, IReadChunkHubExecRepository),
     ("dependencies", IWriteChunkDependenciesRepository, IReadChunkDependenciesRepository),
+    ("runner_requeues", IWriteChunkRunnerRequeuesRepository, IReadChunkRunnerRequeuesRepository),
 )
 
 
@@ -135,6 +141,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     IWriteChunkDeliveryRepository,
     IWriteChunkHubExecRepository,
     IWriteChunkDependenciesRepository,
+    IWriteChunkRunnerRequeuesRepository,
     *(read for _, _, read in _CONCEPTS if read is not None),
     IReadChunkFlowSubmissions,
     IWorkItemProjectRead,

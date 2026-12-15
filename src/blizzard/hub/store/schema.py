@@ -2372,6 +2372,24 @@ Index("ix_requeues_tenant_chunk_id", requeues.c.tenant_id, requeues.c.chunk_id)
 # rowid as a tie-break).
 Index("ix_requeues_tenant_requeued_at_id", requeues.c.tenant_id, requeues.c.requeued_at, requeues.c.id)
 
+# --- Runner requeue notes (a runner's own requeue, reported with a person's note) ---
+# Apart from `requeues`, which holds hub requeues only: a row here derives no status and closes no escalation.
+
+runner_requeue_notes = Table(
+    "runner_requeue_notes",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
+    Column("runner_id", String, nullable=False),  # the requeuing runner, which pushed the note
+    Column("requeued_at", UtcDateTime, nullable=False),  # the runner's requeue mark's instant
+    Column("note", Text, nullable=False),
+    Column("recorded_at", UtcDateTime, nullable=False),
+    Column(
+        "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_requeue_notes_tenant_id"), nullable=False
+    ),
+)
+Index("ix_runner_requeue_notes_tenant_chunk_id", runner_requeue_notes.c.tenant_id, runner_requeue_notes.c.chunk_id)
+
 # An operator's forced move of a chunk onto a node, now — a movement fact of
 # its own, never a transition: nothing judged it and no edge was taken.
 chunk_restarts = Table(

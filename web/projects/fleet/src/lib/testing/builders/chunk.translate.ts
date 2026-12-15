@@ -164,6 +164,7 @@ export function chunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
     resolutions: [],
     restarts: [],
     route: null,
+    runner_requeues: [],
     status_if_paused: null,
     terminal: false,
     usage: [],

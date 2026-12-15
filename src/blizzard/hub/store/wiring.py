@@ -55,6 +55,7 @@ from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStor
 from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
+from blizzard.hub.store.internal.chunk_runner_requeues_store import ChunkRunnerRequeuesStore
 from blizzard.hub.store.internal.chunk_targets_store import ChunkTargetsStore
 from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
 from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
@@ -211,6 +212,7 @@ _CHUNK_SERVICES: tuple[type[Any], ...] = (
     ChunkDeliveryStore,
     ChunkHubExecStore,
     ChunkDependenciesStore,
+    ChunkRunnerRequeuesStore,
 )
 
 
@@ -235,6 +237,7 @@ class ChunkStoreRefs:
     delivery: Ref[ChunkDeliveryStore]
     hub_exec: Ref[ChunkHubExecStore]
     dependencies: Ref[ChunkDependenciesStore]
+    runner_requeues: Ref[ChunkRunnerRequeuesStore]
 
 
 @adapter_model
@@ -269,6 +272,7 @@ def register_chunk_operations(registry: Registry) -> ChunkOperationsRefs:
             delivery=refs.of(ChunkDeliveryStore),
             hub_exec=refs.of(ChunkHubExecStore),
             dependencies=refs.of(ChunkDependenciesStore),
+            runner_requeues=refs.of(ChunkRunnerRequeuesStore),
         ),
         work_items=registry.service(WorkItemStore, lifetime=Lifetime.TENANT),
         flows=registry.factory(tenant_flows, lifetime=Lifetime.TENANT),
