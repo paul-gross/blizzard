@@ -554,26 +554,12 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     )
 
 
-def runner_transfer_store(
-    source: RunnerStoreConnections, into: RunnerStoreConnections, clock: IClock
-) -> RunnerTransferStore:
-    """The copy of one runner from ``source`` into ``into``, both bound to it, ``into``'s host members running the host
-    half on the copy's transaction."""
-    host = host_stores(into, clock)
-    return RunnerTransferStore(
-        source,
-        into,
-        host.host_ingests,
-        host.hosted_runners,
-        host.hub_tokens,
-        host.runner_audit.named_runners,
-    )
+def runner_transfer_store(source: RunnerStoreConnections, into: RunnerStoreConnections) -> RunnerTransferStore:
+    return RunnerTransferStore(source, into)
 
 
-def runner_row_removal_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerRowRemovalStore:
-    """The removal of the rows of the runner ``connections`` is bound to."""
-    host = host_stores(connections, clock)
-    return RunnerRowRemovalStore(connections, host.hosted_runners, host.hub_tokens)
+def runner_row_removal_store(connections: RunnerStoreConnections) -> RunnerRowRemovalStore:
+    return RunnerRowRemovalStore(connections)
 
 
 @dataclass(frozen=True)

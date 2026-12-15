@@ -283,8 +283,8 @@ def test_a_lease_that_is_not_the_openers_runners_rolls_the_unit_back(host: _Host
 
 
 def test_an_offline_unit_covers_everything_and_locks_nothing(host: _Host) -> None:
-    files = runner_store_files(SystemClock()).for_runner("rn_a")
-    with files.offline_units(host.url) as offline:
+    files = runner_store_files(SystemClock()).reads_for("rn_a")
+    with files.open(host.url, "rn_a") as offline:
         repository = _Participant(offline.connections)
         offline_engine = offline.connections._engine  # pyright: ignore[reportPrivateUsage]  # no public accessor
         with offline.units.begin() as unit:

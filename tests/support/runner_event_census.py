@@ -342,28 +342,16 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "HostSettingsAuthoring.edit (runner/settings/authoring.py) — the host's own settings record, which no "
         "runner's board or SSE stream carries; each pass reads it at its start."
     ),
-    "merge_host_rows_locked": Silent(
+    "merge_host_rows": Silent(
         "a runner transfer's copy, offline, with no daemon running — host rows merged into a store, which no runner's "
         "board or SSE stream carries."
     ),
-    "record_host_ingest_locked": Silent(
+    "record_host_ingest": Silent(
         "a runner transfer's copy, offline, with no daemon running — the host's own ingest record, which no runner's "
         "board or SSE stream carries."
     ),
-    "host_carried_locked": Silent(
-        "a runner transfer's copy, offline, with no daemon running — which runners the host holds, which no runner's "
-        "board or SSE stream carries."
-    ),
-    "seal_carried_locked": Silent(
-        "a runner transfer's copy, offline, with no daemon running — a runner's sealed hub token, which no runner's "
-        "board or SSE stream carries."
-    ),
-    "drop_removed_locked": Silent(
-        "a runner's row removal, offline, with no daemon running — its sealed hub token and its hosting, which no "
-        "runner's board or SSE stream carries."
-    ),
     "seal_if_absent": Silent(
-        "the host's token import at start, and a runner's add or join — a runner's sealed hub token, which no runner's "
+        "the host's token import at start, and a runner's add, join or ingest — a runner's sealed hub token, which no runner's "
         "board or SSE stream carries."
     ),
     "replace": Silent(
@@ -375,7 +363,7 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "and its hosting, which no runner's board or SSE stream carries."
     ),
     "host": Silent(
-        "the host's seed at start, and a runner's add or join (runner/hosting/service.py, runner/hosting/join.py) — "
+        "the host's seed at start, and a runner's add, join or ingest — "
         "which runners the host holds, which no runner's board or SSE stream carries."
     ),
     "append_fact": Silent(

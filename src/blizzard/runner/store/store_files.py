@@ -4,7 +4,7 @@ constructors and disposes of them before it returns, so a verb holds no store op
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Generator
 from dataclasses import dataclass
 
 from sqlalchemy import Engine
@@ -14,6 +14,7 @@ from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
 from blizzard.runner.host_records.ports import IReadHostRecordRepository
+from blizzard.runner.hosting.ports import IReadRunnerNames
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
@@ -23,8 +24,22 @@ from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import IRunnerOfflineUnits
 from blizzard.runner.transfer.ingest import IIngestStores
-from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
-from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
+from blizzard.runner.transfer.moving import RunnerMove
+from blizzard.runner.transfer.rows import (
+    HostIngest,
+    IReadCarriedHostRows,
+    IRunnerRowRemoval,
+    IRunnerTransfer,
+    IWriteCarriedHosting,
+    IWriteCarriedHubTokenRepository,
+    IWriteHostIngestRepository,
+)
+from blizzard.runner.transfer.runner_stores import (
+    HeldBinding,
+    IRunnerStoreFile,
+    IRunnerStoreFiles,
+    RunnerStoreView,
+)
 
 
 @contextlib.contextmanager
@@ -47,13 +62,26 @@ class HostRecordFileReads:
     pass_snapshot: IReadHostPassSnapshot
 
 
-@dataclass(frozen=True)
+@dataclass
 class OfflineStoreUnits:
     """A stopped host's store opened for units of work: the opener, and the connections a participant in one of its
     units resolves the token over."""
 
     units: IRunnerOfflineUnits
     connections: RunnerStoreConnections
+    removal: IRunnerRowRemoval
+    host_ingest: IWriteHostIngestRepository
+    carried: IReadCarriedHostRows
+    hosted: IWriteCarriedHosting
+    hub_tokens: IWriteCarriedHubTokenRepository
+    names: IReadRunnerNames
+
+
+@dataclass
+class RunnerCopyFiles:
+    source: IRunnerStoreFile
+    destination: IRunnerStoreFile
+    transfer: IRunnerTransfer
 
 
 @dataclass(frozen=True)
@@ -67,8 +95,8 @@ class RunnerStoreFiles:
     def reads_for(self, runner_id: str) -> RunnerBoundStoreFiles:
         return RunnerBoundStoreFiles(self, runner_id)
 
-    def for_runner(self, runner_id: str) -> RunnerBoundStoreFiles:
-        return RunnerBoundStoreFiles(self, runner_id)
+    def for_runner(self, runner_id: str) -> RunnerMove:
+        return RunnerMove(self.reads_for(runner_id), runner_id)
 
     def named_runners(self, url: str) -> tuple[str, ...]:
         with _engine(url) as engine:
@@ -116,35 +144,29 @@ class RunnerBoundStoreFiles:
     runner_id: str
 
     @contextlib.contextmanager
-    def offline_units(self, url: str) -> Generator[OfflineStoreUnits]:
-        """The offline unit opener of the store at ``url``, over an engine disposed of when the block ends."""
+    def open(self, url: str, runner_id: str) -> Generator[OfflineStoreUnits]:
+        if runner_id != self.runner_id:
+            raise ValueError("store file belongs to another runner")
         with _engine(url) as engine:
-            connections = RunnerStoreConnections(engine, self.files.errors, self.runner_id)
-            host = wiring.build_host_stores(engine, errors=self.files.errors, clock=self.files.clock)
-            yield OfflineStoreUnits(wiring.offline_units(connections, host), connections)
+            connections = RunnerStoreConnections(engine, self.files.errors, runner_id)
+            host = wiring.host_stores(connections, self.files.clock)
+            yield OfflineStoreUnits(
+                units=wiring.offline_units(connections, host),
+                connections=connections,
+                removal=wiring.runner_row_removal_store(connections),
+                host_ingest=host.host_ingests,
+                carried=host.host_ingests,
+                hosted=host.hosted_runners,
+                hub_tokens=host.hub_tokens,
+                names=host.runner_audit,
+            )
 
-    def copy_runner(
-        self,
-        source_url: str,
-        destination_url: str,
-        *,
-        workspace_ids: Mapping[str, str] | None = None,
-        bound_workspaces: Sequence[str] = (),
-        arrival: RunnerArrival | None = None,
-    ) -> None:
-        errors = self.files.errors
-        with _engine(source_url) as source, _engine(destination_url) as destination:
-            wiring.runner_transfer_store(
-                RunnerStoreConnections(source, errors, self.runner_id),
-                RunnerStoreConnections(destination, errors, self.runner_id),
-                self.files.clock,
-            ).copy_runner(workspace_ids=workspace_ids, bound_workspaces=bound_workspaces, arrival=arrival)
-
-    def remove_runner_rows(self, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
-        with _engine(url) as engine:
-            wiring.runner_row_removal_store(
-                RunnerStoreConnections(engine, self.files.errors, self.runner_id), self.files.clock
-            ).remove_runner_rows(keep_counters=keep_counters, drop_host=drop_host)
+    @contextlib.contextmanager
+    def open_copy(self, source_url: str, destination_url: str, runner_id: str) -> Generator[RunnerCopyFiles]:
+        with self.open(source_url, runner_id) as source, self.open(destination_url, runner_id) as destination:
+            yield RunnerCopyFiles(
+                source, destination, wiring.runner_transfer_store(source.connections, destination.connections)
+            )
 
     def runner_view(self, url: str) -> RunnerStoreView:
         errors, clock = self.files.errors, self.files.clock
@@ -180,7 +202,7 @@ def _served_slugs(answer: ServedProjectsAnswer | None) -> tuple[str, ...]:
 
 
 _ingest_stores_conforms: type[IIngestStores] = RunnerStoreFiles
-_runner_bound_stores_conforms: type[IRunnerBoundStores] = RunnerBoundStoreFiles
+_runner_bound_stores_conforms: type[IRunnerStoreFiles] = RunnerBoundStoreFiles
 
 
 def runner_store_files(clock: IClock) -> RunnerStoreFiles:

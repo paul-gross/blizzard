@@ -18,14 +18,11 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.store.units import create_in_unit
 from blizzard.runner.hosting.ports import IWriteAdmittedHubToken
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, IWriteHubTokenRepository, SealedHubToken
-from blizzard.runner.store.internal.row_transfer import handle_of, removal_of
-from blizzard.runner.store.internal.transactions import connection_for
+from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import runner_hub_tokens
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.transfer.rows import (
-    IRunnerRemovalHandle,
-    IRunnerTransferHandle,
     IWriteCarriedHubTokenRepository,
 )
 
@@ -72,7 +69,7 @@ class HostHubTokenStore:
         else:
             try:
                 with self._store.begin() as conn:
-                    inserted = seal_if_absent_locked(conn, runner_id, sealed, at=at)
+                    inserted = seal_if_absent(conn, runner_id, sealed, at=at)
             except IntegrityError:
                 inserted = False
         if inserted:
@@ -120,27 +117,15 @@ class HostHubTokenStore:
             )
             return revision, sealed
 
-    def seal_carried_locked(self, handle: IRunnerTransferHandle, sealed: SealedValue, *, at: datetime) -> bool:
-        copy = handle_of(handle)
-        carried = seal_if_absent_locked(copy.destination, copy.runner_id, sealed, at=at)
-        _log.info("runner hub token carried", runner_id=copy.runner_id, sealed=carried, key_id=sealed.key_id)
-        return carried
-
-    def drop(self, runner_id: str) -> bool:
-        with self._store.begin() as conn:
-            dropped = _drop_locked(conn, runner_id)
+    def drop(self, runner_id: str, *, transaction: RunnerTransaction | None = None) -> bool:
+        with connection_in(self._store, transaction, "drop", write=True) as conn:
+            dropped = _drop(conn, runner_id)
         if dropped:
             _log.info("runner hub token dropped", runner_id=runner_id)
         return dropped
 
-    def drop_removed_locked(self, handle: IRunnerRemovalHandle) -> bool:
-        removal = removal_of(handle)
-        dropped = _drop_locked(removal.conn, removal.runner_id)
-        _log.info("removed runner hub token dropped", runner_id=removal.runner_id, dropped=dropped)
-        return dropped
 
-
-def _drop_locked(conn: Connection, runner_id: str) -> bool:
+def _drop(conn: Connection, runner_id: str) -> bool:
     """Delete the runner's row on ``conn``'s open transaction, unless the store is behind head and lacks the table;
     whether a row was deleted."""
     if runner_hub_tokens.name not in inspect(conn).get_table_names():
@@ -177,7 +162,7 @@ def _seal_in_unit(conn: Connection, runner_id: str, sealed: SealedValue, *, at: 
     return True
 
 
-def seal_if_absent_locked(conn: Connection, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
+def seal_if_absent(conn: Connection, runner_id: str, sealed: SealedValue, *, at: datetime) -> bool:
     """Insert the runner's row at :data:`FIRST_REVISION` on ``conn``'s open transaction unless one exists; whether it
     was inserted."""
     if _held(conn, runner_id) is not None:

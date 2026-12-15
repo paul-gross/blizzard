@@ -1103,7 +1103,7 @@ def test_the_sibling_adapter_check_catches_an_adapter_importing_another(tmp_path
 
 def test_the_sibling_adapter_check_admits_a_shared_helper_and_a_declared_pair(tmp_path: Path) -> None:
     src = _plant_adapter(
-        tmp_path, "host_ingest_store.py", "from blizzard.runner.store.internal.row_transfer import handle_of\n"
+        tmp_path, "host_ingest_store.py", "from blizzard.runner.store.internal.row_transfer import remapped\n"
     )
     assert _sibling_adapter_breaches(src, frozenset()) == []
     _plant_adapter(tmp_path, "identity_store.py", _SIBLING_IMPORT)
@@ -3627,7 +3627,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "harness": frozenset({"config_table", "environments", "node_steps", "process"}),
     "subscriptions": frozenset({"process"}),
     "auth": frozenset({"transactions"}),
-    "transfer": frozenset({"config_table", "environments", "hosting", "hub"}),
+    "transfer": frozenset({"config_table", "environments", "hosting", "hub", "transactions"}),
     "leases": frozenset({"environments", "events", "harness", "node_steps", "transactions"}),
     "hub": frozenset({"auth", "environments", "events", "harness", "leases", "node_steps", "transactions"}),
     "transcripts": frozenset({"environments", "harness", "hub", "leases", "transactions"}),
