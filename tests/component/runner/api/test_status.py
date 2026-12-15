@@ -57,7 +57,7 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_units import record_served_answer
 from tests.support.scaffolding import assert_all_timestamps_utc
 from tests.support.status_settings import fixed_status_settings
-from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -333,7 +333,9 @@ def test_hub_unreachable_when_last_contact_is_stale(tmp_path: Path) -> None:
 
 def test_pause_states_reported_apart_and_effective_is_the_or(tmp_path: Path) -> None:
     app, store = _app_with_status(tmp_path)
-    store.record_local_pause(paused=True, at=_NOW, by="alice", report_kind="runner.locally_paused", report_payload="{}")
+    record_local_pause_in_unit(
+        store, paused=True, at=_NOW, by="alice", report_kind="runner.locally_paused", report_payload="{}"
+    )
 
     with runner_client(app) as client:
         resp = client.get("/api/runner")
@@ -345,7 +347,8 @@ def test_pause_local_reason_surfaces_when_locally_paused_with_one(tmp_path: Path
     """A reasoned local pause (the runner spend ceiling) reads its reason back on the
     runner's own status wire — the local mirror of the hub's `RunnerView.locally_paused_reason`."""
     app, store = _app_with_status(tmp_path)
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="usage-limit",
@@ -365,7 +368,8 @@ def test_pause_local_reason_is_none_when_not_locally_paused(tmp_path: Path) -> N
     status view once the brake is off — reading it back is gated on `local_paused`, not a
     bare newest-row lookup."""
     app, store = _app_with_status(tmp_path)
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="usage-limit",
@@ -373,8 +377,8 @@ def test_pause_local_reason_is_none_when_not_locally_paused(tmp_path: Path) -> N
         report_payload="{}",
         reason="usage limit: claude_code",
     )
-    store.record_local_pause(
-        paused=False, at=_NOW, by="operator", report_kind="runner.locally_resumed", report_payload="{}"
+    record_local_pause_in_unit(
+        store, paused=False, at=_NOW, by="operator", report_kind="runner.locally_resumed", report_payload="{}"
     )
 
     with runner_client(app) as client:

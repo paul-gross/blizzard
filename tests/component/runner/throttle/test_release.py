@@ -51,6 +51,7 @@ from tests.support.runner_fakes import (
     usage_limit_mark,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _SLUG = "team-plan"
@@ -187,7 +188,7 @@ def test_a_braked_runner_set_to_release_holds_its_chunk() -> None:
     store, hub = make_store("sqlite://"), FakeHub()
     ctx = _ctx(store, hub, _ON_DECLINE)
     _advanced_chunk(store, hub)
-    store.record_local_pause(paused=True, at=_NOW, by="operator", report_kind="", report_payload="")
+    record_local_pause_in_unit(store, paused=True, at=_NOW, by="operator", report_kind="", report_payload="")
 
     HeldChunk(ctx, "ch_1").drive()
 

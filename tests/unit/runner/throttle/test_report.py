@@ -31,6 +31,7 @@ from tests.support.runner_fakes import (
     serving,
     usage_limit_mark,
 )
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)
 
@@ -155,7 +156,8 @@ def test_a_registration_sends_what_the_gate_reports() -> None:
 def test_a_registration_from_a_braked_runner_sends_an_empty_report() -> None:
     store, hub, ctx = _ctx()
     ctx.host_stores.usage_limits.record_usage_limit_mark(_SLUG, usage_limit_mark(_NOW))
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="operator",

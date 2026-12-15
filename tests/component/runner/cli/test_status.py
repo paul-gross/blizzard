@@ -50,7 +50,7 @@ from tests.support.runner_cli_home import (
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import record_served_answer
-from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
 from tests.support.worker_http import Bound, bind_local_only
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
@@ -443,7 +443,8 @@ def test_status_renders_every_other_section_when_the_trace_status_read_fails(tmp
 def test_status_prints_the_local_pause_reason_on_the_brake_line(tmp_path: Path) -> None:
     root = init_runner_home(tmp_path)
     bound = _no_hub()
-    registered_store(root).record_local_pause(
+    record_local_pause_in_unit(
+        registered_store(root),
         paused=True,
         at=_NOW,
         by="usage-limit",

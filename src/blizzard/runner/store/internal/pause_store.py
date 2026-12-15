@@ -2,23 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import datetime
-from typing import cast
 
 import sqlalchemy as sa
-from sqlalchemy import Connection, func
+from sqlalchemy import func
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.store.internal.base import (
     insert_fact_row,
     insert_outbox_row,
-    lock_identity_row,
     open_pause_park,
     pause_parked_lease_ids,
 )
+from blizzard.runner.store.internal.transactions import read_in, runner_locked
 from blizzard.runner.store.schema import (
     hub_control,
     local_pause_facts,
@@ -27,23 +23,10 @@ from blizzard.runner.store.schema import (
     pause_parks,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.throttle.pause import ILockedBrakes, IWritePauseRepository, LocalBrake, PausePark
+from blizzard.runner.throttle.pause import IWritePauseRepository, LocalBrake, PausePark
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
 _log = get_logger("blizzard.runner.store")
-
-
-@dataclass(frozen=True)
-class _LockedBrakes:
-    """The concrete handle — the brake's statements run on :attr:`conn`, the transaction the runner's identity row was
-    locked on. :class:`~blizzard.runner.throttle.pause.ILockedBrakes` is what the domain holds it as, which declares no
-    connection access."""
-
-    conn: Connection
-
-
-def _conn_of(handle: ILockedBrakes) -> Connection:
-    """Recover the transaction from a domain-held handle; only :meth:`PauseStore.locked_brakes` builds one."""
-    return cast(_LockedBrakes, handle).conn
 
 
 class PauseStore:
@@ -79,6 +62,17 @@ class PauseStore:
             .limit(1)
         )
         return rows[0].reason if rows else None
+
+    def local_brake(self, *, transaction: RunnerReadTransaction | None = None) -> LocalBrake:
+        with read_in(self._store, transaction, "local_brake") as conn:
+            row = conn.execute(
+                self._store.select(local_pause_facts, local_pause_facts.c.paused, local_pause_facts.c.reason)
+                .order_by(local_pause_facts.c.id.desc())
+                .limit(1)
+            ).one_or_none()
+        if row is None or not row.paused:
+            return LocalBrake(paused=False)
+        return LocalBrake(paused=True, reason=row.reason)
 
     def pause_parked_lease_ids(self) -> set[str]:
         return {str(r.lease_id) for r in self._store.all(pause_parked_lease_ids(self._store))}
@@ -136,31 +130,11 @@ class PauseStore:
         report_kind: str,
         report_payload: str,
         reason: str | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> int:
         # Both inserts, one transaction: two would leave a `kill -9` window where the runner
         # has stopped claiming and the hub is never told.
-        with self._store.begin() as conn:
-            return self._record_local_pause_conn(
-                conn,
-                paused=paused,
-                at=at,
-                by=by,
-                report_kind=report_kind,
-                report_payload=report_payload,
-                reason=reason,
-            )
-
-    def _record_local_pause_conn(
-        self,
-        conn: Connection,
-        *,
-        paused: bool,
-        at: datetime,
-        by: str,
-        report_kind: str,
-        report_payload: str,
-        reason: str | None,
-    ) -> int:
+        conn = runner_locked(self._store, transaction)
         conn.execute(self._store.insert(local_pause_facts).values(paused=paused, set_at=at, set_by=by, reason=reason))
         seq = insert_outbox_row(
             self._store,
@@ -174,49 +148,6 @@ class PauseStore:
         )
         _log.info("local pause fact recorded", paused=paused, set_by=by, report=report_kind)
         return seq
-
-    @contextmanager
-    def locked_brakes(self) -> Generator[ILockedBrakes, None, None]:
-        # The runner's identity row is locked as the first statement: the first write takes SQLite's writer lock, and
-        # Postgres queues every writer of this runner's brake on the same row.
-        with self._store.begin() as conn:
-            lock_identity_row(conn, self._store)
-            yield _LockedBrakes(conn)
-
-    def local_brake_locked(self, handle: ILockedBrakes) -> LocalBrake:
-        row = (
-            _conn_of(handle)
-            .execute(
-                self._store.select(local_pause_facts, local_pause_facts.c.paused, local_pause_facts.c.reason)
-                .order_by(local_pause_facts.c.id.desc())
-                .limit(1)
-            )
-            .one_or_none()
-        )
-        if row is None or not row.paused:
-            return LocalBrake(paused=False)
-        return LocalBrake(paused=True, reason=row.reason)
-
-    def record_local_pause_locked(
-        self,
-        handle: ILockedBrakes,
-        *,
-        paused: bool,
-        at: datetime,
-        by: str,
-        report_kind: str,
-        report_payload: str,
-        reason: str | None = None,
-    ) -> int:
-        return self._record_local_pause_conn(
-            _conn_of(handle),
-            paused=paused,
-            at=at,
-            by=by,
-            report_kind=report_kind,
-            report_payload=report_payload,
-            reason=reason,
-        )
 
     def record_pause_park(
         self,

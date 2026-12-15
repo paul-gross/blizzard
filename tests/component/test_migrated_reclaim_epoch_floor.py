@@ -26,7 +26,6 @@ from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.throttle.pause import PauseService
 from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -46,7 +45,7 @@ from tests.support.runner_fakes import (
     serving,
     single_workspace,
 )
-from tests.support.runner_units import record_served_answer
+from tests.support.runner_units import pause_service_over, record_served_answer
 from tests.support.scaffolding import RunnerFleetClient, build_hub, default_project, ingest, report_lease
 
 _POINTER = {"source": "default", "ref": "112"}
@@ -175,7 +174,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
             workspaces=single_workspace(provider),
         ),
         harnesses=_harnesses,
-        pause=PauseService(store, hub.clock),
+        pause=pause_service_over(store, hub.clock),
     )
     Fill(ctx).run()
 

@@ -63,6 +63,7 @@ from tests.support.runner_fakes import (
     usage_limit_mark,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -177,7 +178,8 @@ def _pause_locally(store: SqlAlchemyRunnerStore, ctx: LoopContext, *, paused: bo
     The twin of `tests/support/paused.py`'s helper, kept local rather than imported across
     test modules.
     """
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=paused,
         at=ctx.clock.now(),
         by="operator",

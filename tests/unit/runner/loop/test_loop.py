@@ -96,7 +96,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_local_pause_in_unit, record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")  # (pid, start_time) for a running worker
@@ -3226,7 +3226,8 @@ def test_an_exhausted_failure_defers_on_the_brake_it_was_handed_over_the_stores(
     )
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     if locally_paused:
-        store.record_local_pause(
+        record_local_pause_in_unit(
+            store,
             paused=True,
             at=_NOW,
             by="operator",

@@ -9,13 +9,16 @@ from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
 from typing import Protocol
 
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.hub.identity import IRunnerIdentityStore
 from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.transactions import RunnerBoundTransactions
 from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.throttle.pause import IWritePauseRepository, PauseService
 from blizzard.runner.transactions import (
     LockedRunnerTransaction,
     RunnerLockKey,
@@ -57,6 +60,14 @@ def runner_settings_unit(settings: object) -> AbstractContextManager[LockedRunne
 def host_settings_unit(settings: object) -> AbstractContextManager[LockedRunnerTransaction]:
     """A unit locking the host settings key."""
     return locked_unit(settings, host_settings_lock())
+
+
+def pause_service_over(
+    pause: IWritePauseRepository, clock: IClock, *, events: IRunnerEventPublisher | None = None
+) -> PauseService:
+    """A :class:`PauseService` whose units open over ``pause``'s connections and lock the runner they are bound to."""
+    transactions = transactions_over(pause)
+    return PauseService(pause, transactions, transactions, clock, events=events)
 
 
 def record_kind_of(records: object) -> RecordKind:

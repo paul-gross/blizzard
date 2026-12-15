@@ -43,6 +43,7 @@ from tests.support.host_files import host_config_of
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeSubscriptionSampler, usage_limit_mark
 from tests.support.runner_join import add_runner
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 
 @contextlib.contextmanager
@@ -141,7 +142,8 @@ def main() -> None:
         mark = usage_limit_mark(now, resets_in=timedelta(hours=2))
         assert mark.resets_at is not None
         for runner in host_runners(host):
-            runner_get(runner, RunnerStores).pause.record_local_pause(
+            record_local_pause_in_unit(
+                runner_get(runner, RunnerStores).pause,
                 paused=True,
                 at=now,
                 by="display-test",

@@ -31,6 +31,7 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -47,7 +48,8 @@ def _store(tmp_path: Path):  # pyright: ignore[reportUnusedFunction]
 
 def _pause_locally(store: SqlAlchemyRunnerStore, ctx: LoopContext, *, paused: bool):  # pyright: ignore[reportUnusedFunction]
     """Set the runner's own brake, the way `PATCH /runner` does — fact + report, one write."""
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=paused,
         at=ctx.clock.now(),
         by="operator",

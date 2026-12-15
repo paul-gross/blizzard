@@ -51,6 +51,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")
@@ -165,8 +166,8 @@ def test_escalate_branch_emits_a_critical_worker_lost(tmp_path: Path):
 def test_locally_paused_defer_emits_nothing(tmp_path: Path):
     store = _store(tmp_path)
     _seed_lease(store, retries_max=0)  # would escalate...
-    store.record_local_pause(
-        paused=True, at=_NOW, by="operator", report_kind="runner.locally_paused", report_payload="{}"
+    record_local_pause_in_unit(
+        store, paused=True, at=_NOW, by="operator", report_kind="runner.locally_paused", report_payload="{}"
     )
     Advance(_dead_worker_ctx(store)).run()
 

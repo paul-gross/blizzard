@@ -363,6 +363,7 @@ from tests.support.scaffolding import (
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import (
     record_ask_in_unit,
+    record_local_pause_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
     runner_locked,
@@ -834,8 +835,8 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
     # --- runner-wide facts, not chunk-keyed ----------------------------------------------
     host.daemon_liveness.record_daemon_liveness(alive_at=_t(80))
     stores.pause.set_hub_paused(paused=False, at=_t(81))
-    stores.pause.record_local_pause(
-        paused=False, at=_t(82), by="operator", report_kind="runner.locally_resumed", report_payload="{}"
+    record_local_pause_in_unit(
+        stores.pause, paused=False, at=_t(82), by="operator", report_kind="runner.locally_resumed", report_payload="{}"
     )
     stores.identity.record_runner_identity(RunnerIdentity(runner_id, "runner-local", _t(82)))
     with runner_settings_unit(stores.settings) as transaction:
@@ -1134,6 +1135,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadPauseRepository, "hub_paused"): lambda w: w.read.pause.hub_paused(),
     (IReadPauseRepository, "local_paused"): lambda w: w.read.pause.local_paused(),
     (IReadPauseRepository, "local_pause_reason"): lambda w: w.read.pause.local_pause_reason(),
+    (IReadPauseRepository, "local_brake"): lambda w: w.read.pause.local_brake(),
     (IReadRunnerIdentityRepository, "runner_identity"): lambda w: w.read.identity.runner_identity(),
     (IReadServedProjectsRepository, "served_projects_answer"): lambda w: (
         w.read.served_projects.served_projects_answer()

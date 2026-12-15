@@ -320,11 +320,11 @@ def _record_binding_release(w: RunnerWorld) -> None:
 
 
 def _engage_under_lock(w: RunnerWorld) -> None:
-    """One locked brake transaction over the world's runner alone: its brake read and its fact written on the handle."""
-    with w.stores.pause.locked_brakes() as locked:
-        w.stores.pause.local_brake_locked(locked)
-        w.stores.pause.record_local_pause_locked(
-            locked,
+    """One unit locking the world's runner alone: its brake read and its fact written on it."""
+    with runner_locked(w.stores.pause) as unit:
+        w.stores.pause.local_brake(transaction=unit)
+        w.stores.pause.record_local_pause(
+            transaction=unit,
             paused=True,
             at=_at(53),
             by="runner-ceiling",
@@ -543,13 +543,8 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         takeover_id="tko_1", ended_at=_at(35)
     ),
     (IWritePauseRepository, "set_hub_paused"): lambda w: w.stores.pause.set_hub_paused(paused=True, at=_at(36)),
-    (IWritePauseRepository, "record_local_pause"): lambda w: w.stores.pause.record_local_pause(
-        paused=True, at=_at(37), by="operator", report_kind="runner.locally_paused", report_payload="{}"
-    ),
-    (IWritePauseRepository, "locked_brakes"): lambda w: _engage_under_lock(w),
+    (IWritePauseRepository, "record_local_pause"): lambda w: _engage_under_lock(w),
     (IWriteTakeoverRepository, "takeover_scope_current"): lambda w: _check_takeover_scope_under_lock(w),
-    (IWritePauseRepository, "local_brake_locked"): lambda w: _engage_under_lock(w),
-    (IWritePauseRepository, "record_local_pause_locked"): lambda w: _engage_under_lock(w),
     (IWritePauseRepository, "record_pause_park"): lambda w: w.stores.pause.record_pause_park(
         lease_id=w.lease_2, chunk_id=w.chunk_1, parked_at=_at(38)
     ),
