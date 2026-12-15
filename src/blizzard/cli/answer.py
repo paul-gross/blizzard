@@ -39,27 +39,42 @@ def redact_credentials(text: str) -> str:
 
 
 def decode_answer[T](
-    response: Response, adapter: TypeAdapter[T], *, verb: str, peer: str, where: str, remedy: str | None = None
+    response: Response,
+    adapter: TypeAdapter[T],
+    *,
+    verb: str | None,
+    peer: str,
+    where: str,
+    remedy: str | None = None,
 ) -> tuple[Any, T]:
     """Return both the original JSON value and its validated interpretation.
 
-    A failure names ``peer`` at the sanitized ``where`` and carries only an invalid-JSON note or a validation-error
-    count, never a value from the answer. ``remedy``, when given, follows the address as ``— <remedy>``.
+    A failure is led by ``verb``, or by the exchange itself as ``METHOD /path`` (the ``/api`` prefix dropped) when
+    ``verb`` is ``None``. It names ``peer`` at the sanitized ``where`` and carries only an invalid-JSON note or a
+    validation-error count, never a value from the answer. ``remedy``, when given, follows the address as
+    ``— <remedy>``.
     """
     where = peer_address(where)
     try:
         raw = response.json()
     except (ValueError, UnicodeDecodeError):
-        raise click.ClickException(_unreadable(verb, peer, where, remedy, "invalid JSON")) from None
+        raise click.ClickException(
+            _unreadable(verb or _exchange(response), peer, where, remedy, "invalid JSON")
+        ) from None
     try:
         value = adapter.validate_python(raw)
     except ValidationError as exc:
         count = exc.error_count()
         summary = f"{count} validation {'error' if count == 1 else 'errors'}"
-        raise click.ClickException(_unreadable(verb, peer, where, remedy, summary)) from None
+        raise click.ClickException(_unreadable(verb or _exchange(response), peer, where, remedy, summary)) from None
     return raw, value
 
 
 def _unreadable(verb: str, peer: str, where: str, remedy: str | None, summary: str) -> str:
     advice = f" — {remedy}" if remedy else ""
     return f"{verb}: unreadable answer from {peer} at {where}{advice} ({summary})"
+
+
+def _exchange(response: Response) -> str:
+    request = response.request
+    return f"{request.method} {request.url.path.removeprefix('/api')}"

@@ -301,6 +301,7 @@ class WorkerCommands(unittest.TestCase):
                     self.assertEqual(code, 0 if command in ("heartbeat", "session-end") else 1)
                     self.assertEqual(output, b"")
                     self.assertIn(b"unreadable answer from the runner", error)
+                    self.assertRegex(error, rb"(GET|POST) /\S+: unreadable answer from the runner")
                     self.assertNotIn(b"private-body", error)
                 elif no_probe:
                     self.assertEqual(results, [(1, b"", b"Error: artifact get: could not read 'draft' (try again)\n")])

@@ -15,6 +15,7 @@ from blizzard.runner.cli.control import (
     _miss_reason_text,  # pyright: ignore[reportPrivateUsage]
     gate_decision_lines,
 )
+from blizzard.runner.cli.status_view import Unavailable
 from blizzard.wire.decision import DecisionView
 from blizzard.wire.runner import UnenforceableGateView
 from tests.support.runner_cli_home import (
@@ -64,8 +65,19 @@ def test_the_gate_decisions_section_counts_none() -> None:
     assert gate_decision_lines([]) == ["", "gate decisions (0):"]
 
 
-def test_the_gate_decisions_section_is_one_line_when_the_hub_could_not_answer() -> None:
-    assert gate_decision_lines(None) == ["", "gate decisions: hub unreachable"]
+def test_the_gate_decisions_section_is_one_line_when_the_read_was_refused() -> None:
+    refused = Unavailable(state="unavailable", status=503, type=None, message=None)
+    assert gate_decision_lines(refused) == ["", "gate decisions: unavailable — HTTP 503"]
+
+
+def test_the_gate_decisions_section_names_a_typed_refusal_in_its_own_words() -> None:
+    refused = Unavailable(
+        state="unavailable", status=403, type="urn:blizzard:problem:forbidden", message="not your runner"
+    )
+    assert gate_decision_lines(refused) == [
+        "",
+        "gate decisions: unavailable — not your runner (urn:blizzard:problem:forbidden)",
+    ]
 
 
 def test_miss_reason_preserves_unknown_and_unrecognized_raw_values() -> None:

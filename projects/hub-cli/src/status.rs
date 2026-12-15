@@ -96,8 +96,9 @@ impl StatusSource for Hub<'_> {
     }
 }
 
-fn runner(r: api::RunnerRegistryView) -> Runner {
-    let connection = Connection::new(r.connection == "never_connected", r.online);
+/// Reads one registry row into the fleet's runner: connection and availability are the domain's.
+pub(crate) fn runner(r: api::RunnerRegistryView) -> Runner {
+    let connection = connection(&r.connection, r.online);
     let declines = r.declining.into_iter().map(|d| Decline {
         kind: d.lever_kind,
         detail: d.detail,
@@ -120,4 +121,8 @@ fn runner(r: api::RunnerRegistryView) -> Runner {
             by: r.retired_by,
         }),
     }
+}
+
+pub(crate) fn connection(state: &str, online: bool) -> Connection {
+    Connection::new(state == "never_connected", online)
 }

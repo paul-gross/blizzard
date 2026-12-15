@@ -619,6 +619,7 @@ def check(role: str, case: str, install: str | None) -> tuple[str, str, Any]:
         assert len(writes) == sum(path.startswith("/runners/") and status in (200, 0) for path, status, _ in script)
         if case in ("invalid", "typed", "discover-invalid", "discover-typed"):
             assert err.count("\n") == 1 and f"unreadable answer from the {role} at {base}" in err, err
+            assert re.match(r"Error: (GET|PATCH|POST) /\S+: unreadable", err), err
         if case == "json":
             assert [c["chunk_id"] for c in json.loads(out)["chunks"]] == ["sample", "second"] and "\\u2603" in out
         if case in ("uncoded401", "uncoded403"):

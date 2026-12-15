@@ -205,6 +205,31 @@ impl Client {
     fn runner(&self) -> bool {
         !matches!(self.authority, Authority::Hub { .. })
     }
+    /// A hub operation is named `METHOD /path` with the `/api` prefix dropped;
+    /// a runner operation is named by its command, as the runner's own CLI does.
+    fn operation_name(&self, method: &str, path: &str) -> String {
+        if self.runner() {
+            self.operation.clone()
+        } else {
+            format!("{method} {}", path.strip_prefix("/api").unwrap_or(path))
+        }
+    }
+    /// The one unreadable-answer line, for either daemon: it names the
+    /// exchange as `METHOD /path`, the `/api` prefix dropped.
+    fn unreadable(&self, method: &str, path: &str, why: &str) -> Failure {
+        let runner = self.runner();
+        let path = path.strip_prefix("/api").unwrap_or(path);
+        Failure::local(format!(
+            "{method} {path}: unreadable answer from the {} at {}{} ({why})",
+            if runner { "runner" } else { "hub" },
+            self.peer,
+            if runner {
+                " — restart it on this build"
+            } else {
+                ""
+            }
+        ))
+    }
     pub fn tenant(&self) -> Option<&str> {
         match &self.authority {
             Authority::Hub { tenant, .. } => tenant.as_deref(),
@@ -294,6 +319,12 @@ impl<C> Port<C> {
     pub fn describe_peer(&mut self, peer: String) {
         self.client.peer = peer;
     }
+    /// The answer to `method path` decoded but broke an invariant its model
+    /// cannot state: report it as the one unreadable-answer line a failed
+    /// decode reports, naming the operation the same way.
+    pub fn unreadable(&self, method: &str, path: &str) -> Failure {
+        self.client.unreadable(method, path, "1 validation error")
+    }
     pub fn describe_operation(&mut self, name: &str) {
         self.client.operation = name.to_owned();
     }
@@ -353,18 +384,8 @@ impl Request<'_> {
         self
     }
     fn operation(&self) -> String {
-        if self.client.runner() {
-            self.client.operation.clone()
-        } else {
-            format!(
-                "{} {}",
-                self.outgoing.method,
-                self.outgoing
-                    .path
-                    .strip_prefix("/api")
-                    .unwrap_or(&self.outgoing.path)
-            )
-        }
+        self.client
+            .operation_name(&self.outgoing.method, &self.outgoing.path)
     }
     fn execute(mut self) -> Result<Reply, Failure> {
         let op = self.operation();
@@ -474,7 +495,10 @@ impl Client {
         strict: bool,
         convert: impl FnOnce(u16, &[u8], Value) -> Result<T, ()>,
     ) -> Result<T, Failure> {
-        let op = request.operation();
+        let (method, path) = (
+            request.outgoing.method.clone(),
+            request.outgoing.path.clone(),
+        );
         let client = request.client;
         let binding = request.binding;
         let route = binding.map(|operation| {
@@ -484,18 +508,7 @@ impl Client {
         let response = request.success()?;
         let status = response.status;
         let json = response.json();
-        let bad = |why: &str| {
-            Failure::local(format!(
-                "{op}: unreadable answer from the {} at {}{} ({why})",
-                if client.runner() { "runner" } else { "hub" },
-                client.peer,
-                if client.runner() {
-                    " — restart it on this build"
-                } else {
-                    ""
-                }
-            ))
-        };
+        let bad = |why: &str| client.unreadable(&method, &path, why);
         let bytes = response.bytes().map_err(|_| bad("response interrupted"))?;
         let content = route
             .and_then(|r| r.get(status.to_string()))

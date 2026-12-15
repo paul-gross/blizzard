@@ -56,9 +56,10 @@ def test_a_runner_not_started_yet_is_named_starting_rather_than_halted() -> None
 
 @pytest.mark.parametrize("body", [b'{"items":', b'{"items": [{"name": "secret"}]}'])
 def test_bad_runner_list_is_redacted(body: bytes) -> None:
-    with _daemon(httpx2.Response(200, content=body)) as daemon, pytest.raises(ClickException) as caught:
+    answer = httpx2.Response(200, content=body, request=httpx2.Request("GET", "http://host/api/host/runners"))
+    with _daemon(answer) as daemon, pytest.raises(ClickException) as caught:
         daemon.runner_id()
-    assert "status: unreadable answer from the runner at socket" in str(caught.value)
+    assert "GET /host/runners: unreadable answer from the runner at socket" in str(caught.value)
     assert "secret" not in str(caught.value)
 
 
@@ -69,8 +70,11 @@ def test_bad_runner_list_is_redacted(body: bytes) -> None:
 def test_decode_answer_names_safe_host_address(where: str, expected: str) -> None:
     client = httpx2.Client()
     with RunnerDaemon("traces replay", client, where) as daemon, pytest.raises(ClickException) as caught:
-        daemon.decode_answer(httpx2.Response(200, content=b'{"secret":'), TypeAdapter(dict[str, str]))
-    assert f"traces replay: unreadable answer from the runner at {expected}" in str(caught.value)
+        answer = httpx2.Response(
+            200, content=b'{"secret":', request=httpx2.Request("POST", "http://host/runners/rn_1/api/traces/replay")
+        )
+        daemon.decode_answer(answer, TypeAdapter(dict[str, str]))
+    assert f"POST /runners/rn_1/api/traces/replay: unreadable answer from the runner at {expected}" in str(caught.value)
     assert "secret" not in str(caught.value)
 
 

@@ -367,11 +367,10 @@ fn spend(
     partial: bool,
     [input, out, read, create]: [i64; 4],
 ) -> String {
-    let prefix = if estimate.is_some() { "~" } else { "" };
-    let suffix = if partial { "+" } else { "" };
-    let amount = billed + estimate.unwrap_or_default();
     format!(
-        "{key}  {prefix}${amount:.2}{suffix}  in={} out={} cache_read={} cache_create={}",
-        input, out, read, create
+        "{key}  {}  in={input} out={out} cache_read={read} cache_create={create}",
+        crate::view::cost(fleet_cli_domain::status::Cost::new(
+            billed, estimate, partial
+        ))
     )
 }

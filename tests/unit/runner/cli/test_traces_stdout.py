@@ -115,7 +115,9 @@ def test_status_rejects_invalid_response_before_output(as_json: bool) -> None:
     assert result.exit_code != 0
     assert result.stdout == ""
     assert "unreadable answer" in result.stderr
-    assert "traces status: unreadable answer from the runner at http://runner:8431" in result.stderr
+    assert (
+        "GET /runners/rn_1/api/traces/status: unreadable answer from the runner at http://runner:8431" in result.stderr
+    )
     assert "secret" not in result.output
     assert "do-not-print" not in result.output
 
@@ -137,7 +139,7 @@ def test_replay_rejects_later_invalid_response_without_progress() -> None:
     assert result.stdout == ""
     assert "unreadable answer" in result.stderr
     assert "window 2 of 2" in result.stderr
-    assert "traces replay: unreadable answer from the runner at http://runner" in result.stderr
+    assert "POST /runners/rn_1/api/traces/replay: unreadable answer from the runner at http://runner" in result.stderr
     assert "resume with --since" in result.stderr
     assert "window 1 of 2" not in result.stderr
     assert "do-not-print" not in result.output
@@ -171,7 +173,7 @@ def test_replay_rejects_invalid_window_body(status_code: int, body: dict[str, An
     assert result.stdout == ""
     assert "unreadable answer" in result.stderr
     assert "secret" not in result.output
-    assert "traces replay: unreadable answer from the runner at http://runner" in result.stderr
+    assert "POST /runners/rn_1/api/traces/replay: unreadable answer from the runner at http://runner" in result.stderr
     assert "window 1 of 1; resume with --since" in result.stderr
 
 

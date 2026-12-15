@@ -2,6 +2,7 @@ use crate::api::models::{
     HostRegistryView, NextClaimEntry, NextClaimPassedEntry, NextClaimResponse, RunnerRegistryView,
     UrgencyRef,
 };
+use crate::{status, view};
 
 pub(super) fn text(s: &str) -> &str {
     if s.is_empty() { "-" } else { s }
@@ -21,13 +22,7 @@ fn boolean(v: bool) -> &'static str {
     if v { "True" } else { "False" }
 }
 fn connection(state: &str, online: bool) -> &'static str {
-    if state == "never_connected" {
-        "never-connected"
-    } else if online {
-        "online"
-    } else {
-        "offline"
-    }
+    view::connection(status::connection(state, online))
 }
 
 pub(super) fn list<T>(
@@ -66,62 +61,7 @@ pub(super) fn host_line(v: &HostRegistryView, width: usize) -> String {
 }
 
 pub(super) fn runner_line(v: &RunnerRegistryView, width: usize) -> String {
-    let state = connection(&v.connection, v.online);
-    let mut line = format!(
-        "{}  {:<width$} {state:<15} ws={}",
-        text(&v.runner_id),
-        text(&v.runner_name),
-        optional(&v.workspace_id)
-    );
-    let mut brakes = Vec::new();
-    if v.hub_paused {
-        brakes.push("hub".to_owned());
-    }
-    if v.locally_paused {
-        brakes.push(
-            v.locally_paused_reason
-                .as_deref()
-                .filter(|s| !s.is_empty())
-                .map(|s| format!("local — {s}"))
-                .unwrap_or_else(|| "local".into()),
-        );
-    }
-    if !brakes.is_empty() {
-        line += &format!(" [paused: {}]", brakes.join("+"));
-    } else if state == "online"
-        && let Some(reason) = v.declining.first()
-    {
-        let lever = text(&reason.lever_kind);
-        let subscription = reason
-            .subscription
-            .as_deref()
-            .filter(|s| lever == "floor" && !s.is_empty())
-            .map(|s| format!("{s} "))
-            .unwrap_or_default();
-        let when = reason
-            .until
-            .as_deref()
-            .and_then(|s| s.get(11..16))
-            .map(|s| {
-                format!(
-                    ", {} {s}Z",
-                    if lever == "floor" { "resets" } else { "until" }
-                )
-            })
-            .unwrap_or_default();
-        line += &format!(
-            " [declining: {lever} — {subscription}{}{when}]",
-            text(&reason.detail)
-        );
-    }
-    if v.retired {
-        line += &format!(
-            " [retired {} by {}]",
-            optional(&v.retired_at),
-            optional(&v.retired_by)
-        );
-    }
-    line
+    view::runner_line(status::runner(v.clone()), width)
 }
 
 pub(super) fn host(v: HostRegistryView) -> String {
@@ -244,4 +184,72 @@ pub(super) fn runner_token(line: String, selector: &str, token: &str) -> String 
     format!(
         "{line}\nbearer token, shown only once — on the runner's host, pipe it on stdin to `winter runner token set --runner {selector}`:\n{token}"
     )
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use super::*;
+    use fleet_cli_domain::status::{Cost, Status};
+    use serde_json::json;
+
+    fn row(
+        id: &str,
+        connection: &str,
+        online: bool,
+        extra: serde_json::Value,
+    ) -> RunnerRegistryView {
+        let mut v = json!({
+            "added_at": "2026-01-01T00:00:00Z", "capabilities": [], "connection": connection,
+            "declining": [], "gates": [], "hub_paused": false, "locally_paused": false,
+            "online": online, "projects": [], "retired": false, "runner_id": id,
+            "runner_name": "builder", "subscription_unrostered": false, "subscriptions": [],
+            "unenforceable_gates": [], "workspace_id": "ws",
+        });
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn status_and_runner_list_mark_a_runner_row_alike() {
+        let rows = vec![
+            row(
+                "rn_floor",
+                "registered",
+                true,
+                json!({"declining": [{"lever_kind": "floor", "detail": "",
+                    "subscription": "", "until": "2026-01-01T09:30:00Z"}]}),
+            ),
+            row(
+                "rn_brake",
+                "registered",
+                true,
+                json!({"hub_paused": true, "locally_paused": true,
+                    "locally_paused_reason": "", "retired": true}),
+            ),
+            row(
+                "rn_new",
+                "never_connected",
+                false,
+                json!({"workspace_id": null}),
+            ),
+        ];
+        let listed = list(&rows, "runner", "runners", |r| &r.runner_name, runner_line);
+        let status = crate::view::lines(Status {
+            chunks: vec![],
+            runners: rows.into_iter().map(crate::status::runner).collect(),
+            questions: vec![],
+            spend: Cost::new(0.0, None, false),
+        });
+        let shown = status
+            .lines()
+            .skip_while(|l| !l.starts_with("runners"))
+            .skip(1)
+            .take_while(|l| !l.is_empty())
+            .map(|l| l.strip_prefix("  ").unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(shown.len(), 3);
+        assert_eq!(listed.lines().collect::<Vec<_>>(), shown);
+    }
 }

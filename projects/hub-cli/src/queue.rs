@@ -1,7 +1,9 @@
 use crate::api::models::*;
 use crate::api::ports::Queue as Port;
 use crate::listing::{Cursor, list as listing, show};
+use crate::view;
 use fleet_cli_core::{Answer, Failure, Input, Request, output, segment};
+use fleet_cli_domain::status::Cost;
 use serde_json::{Value, json};
 
 fn string(v: &Option<String>) -> Option<&str> {
@@ -12,12 +14,6 @@ fn text(v: &str) -> &str {
 }
 fn prefer<'a>(first: &'a Option<String>, second: &'a Option<String>) -> &'a str {
     string(first).or_else(|| string(second)).unwrap_or("-")
-}
-fn invalid(c: &Port, op: &str) -> Failure {
-    Failure::local(format!(
-        "{op}: unreadable answer from the hub at {} (1 validation error)",
-        c.peer()
-    ))
 }
 struct Entry {
     chunk_id: String,
@@ -120,7 +116,7 @@ where
         }
         let Answer { value, mut raw, .. } = req.decode::<P>()?;
         let (mut rows, next) = split(value);
-        let bad = || invalid(c, &format!("GET {}", path.trim_start_matches("/api")));
+        let bad = || c.unreadable("GET", path);
         // Preserve additional fields and key order in the combined JSON output.
         let page_rows = raw
             .get_mut(field)
@@ -253,9 +249,8 @@ fn move_chunk(i: &Input, c: &Port, path: &str) -> Result<String, Failure> {
         })
     };
     let order = placement::move_chunk(&Board { port: c, path }, id, target)?;
-    let operation = format!(
-        "POST /{}/{}",
-        path.trim_start_matches("/api/"),
+    let endpoint = format!(
+        "{path}/{}",
         if kind == "position" {
             "position"
         } else {
@@ -269,7 +264,7 @@ fn move_chunk(i: &Input, c: &Port, path: &str) -> Result<String, Failure> {
             .iter()
             .map(|v| (v.chunk_id.as_str(), v.position)),
     )
-    .ok_or_else(|| invalid(c, &operation))?;
+    .ok_or_else(|| c.unreadable("POST", &endpoint))?;
     if i.has("json") {
         return Ok(output(&order.raw));
     }
@@ -307,13 +302,7 @@ fn entry(v: &Entry) -> String {
     )
 }
 fn cost(v: &ChunkUsageTotalView) -> String {
-    let estimate = v.estimated_cost_usd;
-    let sum = v.cost_usd + estimate.unwrap_or_default();
-    format!(
-        "{}${sum:.2}{}",
-        if estimate.is_some() { "~" } else { "" },
-        if v.cost_partial { "+" } else { "" }
-    )
+    view::cost(Cost::new(v.cost_usd, v.estimated_cost_usd, v.cost_partial))
 }
 fn chunk(v: &ChunkSummary) -> String {
     format!(

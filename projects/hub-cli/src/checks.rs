@@ -102,10 +102,7 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
             let answer = read(c, &path)?;
             let raw = answer.raw["effective"].as_array();
             if raw.map(Vec::len) != Some(answer.value.effective.len()) {
-                return Err(Failure::local(format!(
-                    "GET {path}: unreadable answer from the hub at {} (1 validation error)",
-                    c.peer()
-                )));
+                return Err(c.unreadable("GET", &path));
             }
             let (raw, row) = raw
                 .into_iter()

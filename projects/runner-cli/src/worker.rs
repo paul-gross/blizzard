@@ -51,14 +51,6 @@ pub(crate) fn diagnostic(i: &Input, message: String) -> String {
     }
 }
 
-pub(crate) fn unreadable<C>(c: &Port<C>) -> Failure {
-    Failure::local(format!(
-        "{}: unreadable answer from the runner at {} — restart it on this build (1 validation error)",
-        c.operation(),
-        c.peer()
-    ))
-}
-
 pub(crate) fn lease_base(id: &LeaseId) -> Result<String, Failure> {
     Ok(format!("/api/leases/{}", segment(id.as_str())?))
 }

@@ -18,7 +18,7 @@ pub(crate) fn json(raw: RawStatus) -> String {
     }))
 }
 
-fn cost(cost: Cost) -> String {
+pub(crate) fn cost(cost: Cost) -> String {
     format!(
         "{}${:.2}{}",
         if cost.estimated { "~" } else { "" },
@@ -31,17 +31,21 @@ fn label(s: Option<&str>) -> &str {
     s.filter(|s| !s.is_empty()).unwrap_or("-")
 }
 
-fn runner(r: Runner) -> String {
-    let connection = match r.connection {
+pub(crate) fn connection(c: Connection) -> &'static str {
+    match c {
         Connection::NeverConnected => "never-connected",
         Connection::Online => "online",
         Connection::Offline => "offline",
-    };
+    }
+}
+
+/// One runner row as both `status` and `runner list` show it; `width` is the name column's.
+pub(crate) fn runner_line(r: Runner, width: usize) -> String {
     let mut line = format!(
-        "  {}  {:<16} {:<15} ws={}",
+        "{}  {:<width$} {:<15} ws={}",
         r.id,
         label(Some(&r.name)),
-        connection,
+        connection(r.connection),
         label(r.workspace.as_deref())
     );
     match r.availability {
@@ -61,7 +65,7 @@ fn runner(r: Runner) -> String {
             let sub = d
                 .subscription
                 .as_ref()
-                .filter(|_| floor)
+                .filter(|s| floor && !s.is_empty())
                 .map(|s| format!("{s} "))
                 .unwrap_or_default();
             let clock = d
@@ -99,7 +103,12 @@ pub(crate) fn lines(status: Status) -> String {
         ))
     }
     result.push(format!("\nrunners ({}):", status.runners.len()));
-    result.extend(status.runners.into_iter().map(runner));
+    result.extend(
+        status
+            .runners
+            .into_iter()
+            .map(|r| format!("  {}", runner_line(r, 16))),
+    );
     result.push(format!("\nopen questions ({}):", status.questions.len()));
     for q in status.questions {
         let offered = if q.options.is_empty() {

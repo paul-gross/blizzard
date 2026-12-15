@@ -437,7 +437,7 @@ def test_status_renders_every_other_section_when_the_trace_status_read_fails(tmp
 
     assert result.exit_code == 0, result.output
     assert "subscriptions (1):" in result.output
-    assert "harness telemetry" not in result.output
+    assert "harness telemetry: unavailable — trace status reader not wired" in result.output
 
 
 def test_status_prints_the_local_pause_reason_on_the_brake_line(tmp_path: Path) -> None:
@@ -694,7 +694,9 @@ def test_status_rejects_a_late_unreadable_answer_without_stdout(
 
     def malformed(self: RunnerDaemon, path: str) -> httpx2.Response:
         if path == "/api/host/subscriptions":
-            return httpx2.Response(200, json={"items": [{"slug": "secret"}]})
+            return httpx2.Response(
+                200, json={"items": [{"slug": "secret"}]}, request=httpx2.Request("GET", f"http://host{path}")
+            )
         return original(self, path)
 
     monkeypatch.setattr(RunnerDaemon, "get_from_host", malformed)
@@ -703,7 +705,7 @@ def test_status_rejects_a_late_unreadable_answer_without_stdout(
 
     assert result.exit_code != 0
     assert result.stdout == ""
-    assert "unreadable answer" in result.stderr
+    assert "GET /host/subscriptions: unreadable answer" in result.stderr
     assert f"runner at {socket_path}" in result.stderr
     assert "secret" not in result.stderr
 
@@ -903,7 +905,7 @@ def test_status_json_with_every_section_populated_and_both_optional_reads_answer
     assert body["runner"]["runner_id"] == "rn_init1"
 
 
-def test_status_json_reads_the_optional_sections_unavailable_with_the_status(
+def test_status_json_reads_the_optional_sections_unavailable_with_the_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = init_runner_home(tmp_path)
@@ -912,8 +914,13 @@ def test_status_json_reads_the_optional_sections_unavailable_with_the_status(
         result = _no_hub().runner.invoke(runner_group, ["status", "--json", "--dir", str(root)])
     assert result.exit_code == 0, result.output
     body = json.loads(result.stdout)
-    assert body["traces"] == {"state": "unavailable", "status": 503}
-    assert body["gate_decisions"] == {"state": "unavailable", "status": 503}
+    assert body["traces"] == {
+        "state": "unavailable",
+        "status": 503,
+        "type": None,
+        "message": "trace status reader not wired — start via `blizzard runner host`",
+    }
+    assert body["gate_decisions"] == {"state": "unavailable", "status": 503, "type": None, "message": None}
     assert body["harness_health"] == {"state": "not-requested"}
     for section in ("leases", "held_environments", "unmatched_bindings", "open_asks", "escalations", "open_takeovers"):
         assert body[section] == []
@@ -935,7 +942,9 @@ def test_status_json_fails_on_a_late_unreadable_answer_with_one_error_object(
 
     def malformed(self: RunnerDaemon, path: str) -> httpx2.Response:
         if path == "/api/host/subscriptions":
-            return httpx2.Response(200, json={"items": [{"slug": "secret"}]})
+            return httpx2.Response(
+                200, json={"items": [{"slug": "secret"}]}, request=httpx2.Request("GET", f"http://host{path}")
+            )
         return original(self, path)
 
     monkeypatch.setattr(RunnerDaemon, "get_from_host", malformed)
@@ -943,7 +952,7 @@ def test_status_json_fails_on_a_late_unreadable_answer_with_one_error_object(
         result = _no_hub().runner.invoke(runner_group, ["status", "--json", "--dir", str(root)])
     assert result.exit_code == 1
     assert list(json.loads(result.stdout)) == ["error"]
-    assert "unreadable answer" in json.loads(result.stdout)["error"]["message"]
+    assert "GET /host/subscriptions: unreadable answer" in json.loads(result.stdout)["error"]["message"]
     assert "secret" not in result.stdout
 
 
@@ -1035,7 +1044,7 @@ held bindings matching no workspace (2):
 open asks (1):
   qn_1  (chunk ch_1): which branch?  [main|dev]
 
-gate decisions: hub unreachable
+gate decisions: unavailable — HTTP 503
 
 escalations (1):
   chunk ch_9  node=nd_build  since 2026-07-16T12:00:00+00:00
@@ -1048,4 +1057,6 @@ open takeovers (1):
   chunk ch_3  takeover=tko_1  held since 2026-07-16T12:02:00+00:00
 
 subscriptions (1):
-  anthropic (anthropic): never sampled"""
+  anthropic (anthropic): never sampled
+
+harness telemetry: unavailable — trace status reader not wired — start via `blizzard runner host`"""

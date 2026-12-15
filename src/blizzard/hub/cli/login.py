@@ -9,11 +9,13 @@ import secrets
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
+from http import HTTPStatus
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import ClientFactory
+from blizzard.cli.collaborators import ClientFactory, Response
+from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.roles import collaborator
 from blizzard.hub.auth.pkce import Pkce
 from blizzard.hub.cli.context import decode_answer
@@ -27,6 +29,22 @@ OOB_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob"
 #: How long the loopback listener waits for the browser before giving up.
 CALLBACK_TIMEOUT_SECONDS = 300.0
 _EXCHANGE_TIMEOUT = 15.0
+_EXCHANGE = "POST /auth/cli/token"
+_PKCE_MISMATCH = "urn:blizzard:problem:cli-token-refused"
+
+
+def _exchange_refused(resp: Response) -> str:
+    """Only the hub's PKCE-mismatch refusal (or an untyped 400/401 from a hub that predates problem types) means the
+    exchange's inputs did not match; any other refusal is shown in the hub's own words."""
+    reading = refusal_of(resp)
+    if reading.type == _PKCE_MISMATCH or (
+        # Old-hub fallback for a body with no problem type; removed with the other old-hub fallbacks at 0.6.
+        # ast-grep-ignore: bzh:cli-refusal-body-confined
+        reading.type is None and resp.status_code in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED)
+    ):
+        return "the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match"
+    # ast-grep-ignore: bzh:cli-refusal-body-confined
+    return reading.message or f"{_EXCHANGE}: HTTP {resp.status_code}"
 
 
 class LoginError(Exception):
@@ -135,11 +153,9 @@ class Login:
                 f"{self.base_url.rstrip('/')}/api/auth/cli/token",
                 json={"code": code, "code_verifier": self.pkce.verifier, "redirect_uri": self.redirect_uri},
             )
-        if resp.status_code != 200:
-            raise LoginError(
-                "the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match"
-            )
-        _, answer = decode_answer(resp, _CLI_TOKEN, operation="POST /auth/cli/token", hub_url=self.base_url)
+        if resp.status_code != HTTPStatus.OK:
+            raise LoginError(_exchange_refused(resp))
+        _, answer = decode_answer(resp, _CLI_TOKEN, operation=_EXCHANGE, hub_url=self.base_url)
         if not answer.token:
             raise LoginError("the hub's login exchange response carried no token")
         return answer.token

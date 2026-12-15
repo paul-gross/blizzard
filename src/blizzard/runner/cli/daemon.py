@@ -196,7 +196,7 @@ class RunnerDaemon:
 
     def decode_answer[T](self, response: Response, adapter: TypeAdapter[T]) -> tuple[Any, T]:
         """Decode an answer naming the host this verb reached."""
-        return decode_answer(response, adapter, verb=self.verb, where=self.where)
+        return decode_answer(response, adapter, where=self.where)
 
     def _resolve_runner_id(self) -> str:
         _, answer = self.decode_answer(self._call("get", "/api/host/runners"), TypeAdapter(HostRunnerListResponse))

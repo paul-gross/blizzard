@@ -3,7 +3,7 @@ mod render;
 
 use crate::api::models::{AttachmentResponse, GitCommitDeclarationResponse};
 use crate::api::ports::Artifacts as Port;
-use crate::worker::{diagnostic, lease_base, unreadable};
+use crate::worker::{diagnostic, lease_base};
 use fleet_cli_core::{Failure, Input};
 use fleet_cli_domain::artifact::{self, ArtifactName, Filter, Lookup};
 use serde_json::json;
@@ -116,8 +116,9 @@ fn create(c: &Port, base: &str, name: &str) -> Result<String, Failure> {
     // The deprecated attach alias reports the canonical operation on decode failures.
     let mut client = c.clone();
     client.describe_operation("artifact create");
+    let path = format!("{base}/attachments");
     let response = client
-        .request("POST", format!("{base}/attachments"))
+        .request("POST", &path)
         .json(json!({"name": name, "content": content}))
         .decode::<AttachmentResponse>()
         .map_err(|err| {
@@ -134,7 +135,7 @@ fn create(c: &Port, base: &str, name: &str) -> Result<String, Failure> {
         })?;
     let ack = response.value;
     if !ack.recorded || ack.bytes < 0 {
-        return Err(unreadable(&client));
+        return Err(client.unreadable("POST", &path));
     }
     Ok(format!("recorded '{}' ({} bytes)", ack.name, ack.bytes))
 }
@@ -147,8 +148,9 @@ fn commit(i: &Input, c: &Port, base: &str) -> Result<String, Failure> {
     if let Some(env) = i.arg("env") {
         body["environment_id"] = json!(env);
     }
+    let path = format!("{base}/git-commits");
     let response = c
-        .request("POST", format!("{base}/git-commits"))
+        .request("POST", &path)
         .json(body)
         .decode::<GitCommitDeclarationResponse>()
         .map_err(|err| {
@@ -160,7 +162,7 @@ fn commit(i: &Input, c: &Port, base: &str) -> Result<String, Failure> {
             request_failure("artifact commit", &reason, err)
         })?;
     if !response.value.recorded {
-        return Err(unreadable(c));
+        return Err(c.unreadable("POST", &path));
     }
     let mut output = format!("recorded '{repo}' at '{branch}' ({sha})");
     if let Some(note) = response.value.note.as_deref().filter(|s| !s.is_empty()) {

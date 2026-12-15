@@ -17,11 +17,11 @@ struct ProjectReader<'a> {
 }
 
 impl ProjectReader<'_> {
-    fn inconsistent(&self) -> Failure {
-        Failure::local(format!(
-            "project get: unreadable answer from the hub at {} (1 validation error)",
-            self.port.peer()
-        ))
+    fn sub(&self, child: &str) -> String {
+        format!("{}/{child}", self.path)
+    }
+    fn inconsistent(&self, path: &str) -> Failure {
+        self.port.unreadable("GET", path)
     }
 }
 
@@ -36,14 +36,15 @@ impl ProjectSource for ProjectReader<'_> {
             .port
             .request("GET", self.path)
             .decode::<ProjectView>()?;
-        let owner = ProjectId::new(&answer.value.project_id).ok_or_else(|| self.inconsistent())?;
+        let owner =
+            ProjectId::new(&answer.value.project_id).ok_or_else(|| self.inconsistent(self.path))?;
         Ok((answer, owner))
     }
 
     fn sources(&self, owner: &ProjectId) -> Result<Self::Sources, Failure> {
         let answer = self
             .port
-            .request("GET", format!("{}/source-links", self.path))
+            .request("GET", self.sub("source-links"))
             .decode::<SourceLinksView>()?;
         if !owner.owns_all(
             answer
@@ -52,7 +53,7 @@ impl ProjectSource for ProjectReader<'_> {
                 .iter()
                 .map(|row| row.project_id.as_str()),
         ) {
-            return Err(self.inconsistent());
+            return Err(self.inconsistent(&self.sub("source-links")));
         }
         Ok(answer)
     }
@@ -60,7 +61,7 @@ impl ProjectSource for ProjectReader<'_> {
     fn repositories(&self, owner: &ProjectId) -> Result<Self::Repositories, Failure> {
         let answer = self
             .port
-            .request("GET", format!("{}/repository-links", self.path))
+            .request("GET", self.sub("repository-links"))
             .decode::<RepositoryLinksView>()?;
         if !owner.owns_all(
             answer
@@ -69,7 +70,7 @@ impl ProjectSource for ProjectReader<'_> {
                 .iter()
                 .map(|row| row.project_id.as_str()),
         ) {
-            return Err(self.inconsistent());
+            return Err(self.inconsistent(&self.sub("repository-links")));
         }
         Ok(answer)
     }

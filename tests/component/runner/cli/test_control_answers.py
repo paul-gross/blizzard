@@ -25,15 +25,15 @@ class _Children(SubprocessChildProcesses):
 
 
 @pytest.mark.parametrize(
-    ("args", "target"),
+    ("args", "method", "target"),
     [
-        (["pause"], "/api/runner"),
-        (["start"], "/api/runner"),
-        (["takeover", "ch_1"], "/api/chunks/ch_1/takeovers"),
-        (["selftest", "claude_code"], "/api/selftests"),
+        (["pause"], "PATCH", "/api/runner"),
+        (["start"], "PATCH", "/api/runner"),
+        (["takeover", "ch_1"], "POST", "/api/chunks/ch_1/takeovers"),
+        (["selftest", "claude_code"], "POST", "/api/selftests"),
     ],
 )
-def test_control_rejects_malformed_success_without_output_or_launch(args: list[str], target: str) -> None:
+def test_control_rejects_malformed_success_without_output_or_launch(args: list[str], method: str, target: str) -> None:
     requests: list[str] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
@@ -53,7 +53,7 @@ def test_control_rejects_malformed_success_without_output_or_launch(args: list[s
     assert result.exit_code != 0
     assert result.stdout == ""
     assert "unreadable answer" in result.stderr
-    assert f"{args[0]}: unreadable answer from the runner at http://runner.test" in result.stderr
+    assert f"{method} /runners/rn_1{target}: unreadable answer from the runner at http://runner.test" in result.stderr
     assert "secret" not in result.stderr
     assert "do-not-print" not in result.stderr
     assert children.calls == 0
@@ -87,6 +87,8 @@ def test_selftest_rejects_malformed_poll_without_printing_partial_checks() -> No
     assert result.exit_code != 0
     assert result.stdout == ""
     assert "unreadable answer" in result.stderr
-    assert "selftest: unreadable answer from the runner at http://runner.test" in result.stderr
+    assert (
+        "GET /runners/rn_1/api/selftests/st_1: unreadable answer from the runner at http://runner.test" in result.stderr
+    )
     assert "do-not-print" not in result.stderr
     assert paths == ["/api/host/runners", "/runners/rn_1/api/selftests", "/runners/rn_1/api/selftests/st_1"]

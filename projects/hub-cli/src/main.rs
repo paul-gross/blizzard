@@ -64,7 +64,7 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
                 open: &|url| access::open_browser(i.var("BROWSER"), url),
                 bind: &access::bind_loopback,
                 rng: &mut rand::rng(),
-                clock: &access::Monotonic,
+                clock: &fleet_cli_core::clock::Monotonic,
             },
         ),
         "governance" => governance::run(i, &client.port()?),

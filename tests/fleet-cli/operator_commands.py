@@ -282,7 +282,7 @@ def check(home: Path, port: int) -> None:
     _, error = run(
         ["settings", "unset", "limits"], [LIST, ("GET", API + "/settings", {"revision": 4})], code=1, compare=False
     )
-    assert "settings write: unreadable answer" in error
+    assert "GET /runners/r1/api/settings: unreadable answer" in error, error
     run(["settings", "get", "--host"], [("GET", HOST + "/settings", SETTINGS)])
     run(["settings", "set", "a", "[nan]"], [], code=2, compare=False)
     run(["settings", "get", "--host", "--runner", "lake"], [], code=2, compare=False)
@@ -334,11 +334,25 @@ def check(home: Path, port: int) -> None:
         ("GET", API + "/takeovers", EMPTY),
         ("GET", HOST + "/subscriptions", EMPTY),
         ("GET", API + "/traces/status", {}, 503),
-        ("GET", API + "/gate-decisions", {}, 502),
+        (
+            "GET",
+            API + "/gate-decisions",
+            {"type": "urn:blizzard:problem:forbidden", "title": "Forbidden", "detail": "not this runner's hub"},
+            403,
+        ),
     ]
     out, _ = run(["status", "--json"], status)
-    assert json.loads(out)["traces"] == {"state": "unavailable", "status": 503}
-    run(["status"], status)
+    view = json.loads(out)
+    assert view["traces"] == {"state": "unavailable", "status": 503, "type": None, "message": None}
+    assert view["gate_decisions"] == {
+        "state": "unavailable",
+        "status": 403,
+        "type": "urn:blizzard:problem:forbidden",
+        "message": "not this runner's hub",
+    }
+    out, _ = run(["status"], status)
+    assert "gate decisions: unavailable — not this runner's hub (urn:blizzard:problem:forbidden)" in out
+    assert out.endswith("\nharness telemetry: unavailable — HTTP 503\n"), out
     out, err = run(["status", "--json"], [LIST, ("GET", API + "/runner", {"detail": "busy"}, 503)], code=1)
     assert not err and json.loads(out)["error"]["message"] == "status: busy"
     test: dict[str, object] = {

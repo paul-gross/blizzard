@@ -1,6 +1,7 @@
 use crate::api::models::*;
 use crate::api::ports::Recovery as Port;
 use chrono::{DateTime, Local, Utc};
+use fleet_cli_core::clock::Clock;
 use fleet_cli_core::transcript::{self, Segment, Sidechain, Tool};
 use fleet_cli_core::{Failure, Input, pretty, segment};
 use serde_json::{Value, json};
@@ -15,7 +16,7 @@ fn base(i: &Input, c: &Port) -> Result<String, Failure> {
         segment(crate::runner_id(i, c)?.as_str())?
     ))
 }
-pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
+pub(crate) fn run(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Failure> {
     if i.has("force") && i.has("end") {
         return Err(Failure::usage(
             "--end and --force are mutually exclusive: --end starts no session",
@@ -39,14 +40,9 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     let chunk = i.arg("chunk_id").unwrap();
     let path = format!("{root}/chunks/{}", segment(chunk)?);
     match i.command() {
-        "takeover" => takeover(
-            i,
-            c,
-            &root,
-            &format!("{path}/takeovers"),
-            chunk,
-            Terminal::install,
-        ),
+        "takeover" => takeover(i, c, &root, &format!("{path}/takeovers"), chunk, || {
+            Terminal::install(clock)
+        }),
         "requeue" => {
             c.request("POST", format!("{path}/requeues"))
                 .send()
@@ -231,12 +227,13 @@ impl Drop for Release<'_> {
 #[cfg(unix)]
 mod interrupt {
     use fleet_cli_core::Failure;
+    use fleet_cli_core::clock::Clock;
     use std::{
         io::IsTerminal,
         os::unix::process::CommandExt,
         process::{Command, ExitStatus},
         sync::atomic::{AtomicI32, Ordering},
-        time::{Duration, Instant},
+        time::Duration,
     };
     static INTERRUPTED: AtomicI32 = AtomicI32::new(0);
     const SIGNALS: [i32; 3] = [2, 15, 1]; // SIGINT, SIGTERM, SIGHUP
@@ -278,7 +275,7 @@ mod interrupt {
             }
         }
     }
-    pub fn run(shell: &mut Command) -> std::io::Result<ExitStatus> {
+    pub fn run(shell: &mut Command, clock: &dyn Clock) -> std::io::Result<ExitStatus> {
         // Terminal jobs must remain foreground for reads and already receive
         // terminal interrupts. With pipes, isolate and signal the entire job.
         let isolated = !std::io::stdin().is_terminal();
@@ -299,7 +296,7 @@ mod interrupt {
                 Ok(None) => {}
             }
             let sig = INTERRUPTED.swap(0, Ordering::Relaxed);
-            let expired = deadline.is_some_and(|at| Instant::now() >= at);
+            let expired = deadline.is_some_and(|at| clock.now() >= at);
             if sig != 0 || expired {
                 // SAFETY: this child has not been reaped, so its PID cannot
                 // be reused. Never target the operator's process group.
@@ -312,26 +309,29 @@ mod interrupt {
                 if expired {
                     return child.wait();
                 }
-                deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(2));
+                deadline.get_or_insert_with(|| clock.now() + Duration::from_secs(2));
             }
-            std::thread::sleep(Duration::from_millis(30));
+            clock.sleep(Duration::from_millis(30));
         }
     }
 }
 // Install before acquisition and retain the signal guard through release.
-struct Terminal {
+struct Terminal<'a> {
     #[cfg(unix)]
     _guard: interrupt::Guard,
+    #[cfg_attr(not(unix), allow(dead_code))]
+    clock: &'a dyn Clock,
 }
-impl Terminal {
-    fn install() -> Result<Self, Failure> {
+impl<'a> Terminal<'a> {
+    fn install(clock: &'a dyn Clock) -> Result<Self, Failure> {
         Ok(Self {
             #[cfg(unix)]
             _guard: interrupt::Guard::install()?,
+            clock,
         })
     }
 }
-impl Session for Terminal {
+impl Session for Terminal<'_> {
     fn foreground(&self, v: &TakeoverOpenResponse, chunk: &str) -> Result<u8, Failure> {
         let workdir = &v.workdir;
         let cmd = &v.command;
@@ -353,7 +353,7 @@ impl Session for Terminal {
             return Ok(code);
         }
         #[cfg(unix)]
-        let status = interrupt::run(&mut shell);
+        let status = interrupt::run(&mut shell, self.clock);
         #[cfg(not(unix))]
         let status = shell.status();
         let status = status.map_err(|e| {

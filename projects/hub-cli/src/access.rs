@@ -1,7 +1,7 @@
 use crate::api::models::CliTokenResponse;
 use crate::api::ports::Access as Port;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use fleet_cli_core::{Failure, Input};
+use fleet_cli_core::{Failure, Input, clock::Clock};
 use fleet_cli_domain::session::{InvalidToken, SessionToken, SessionWriter};
 use rand::RngCore;
 use serde_json::json;
@@ -30,11 +30,6 @@ pub(crate) trait Callback {
         clock: &dyn Clock,
         until: Instant,
     ) -> Result<String, Failure>;
-}
-
-pub(crate) trait Clock {
-    fn now(&self) -> Instant;
-    fn sleep(&self, duration: Duration);
 }
 
 pub(crate) fn run(
@@ -148,21 +143,35 @@ fn login(
         .timeout(15)
         .json(json!({"code":code,"code_verifier":verifier,"redirect_uri":redirect}))
         .decode::<CliTokenResponse>()
-        .map_err(|e| match e {
-            Failure::Refusal(_) => Failure::local(
-                "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
-            ),
-            other => other,
-        })?.value.token;
+        .map_err(exchange_refused)?
+        .value
+        .token;
     SessionToken::new(token).map_err(|err| match err {
         InvalidToken::Missing => {
             Failure::local("login failed: the hub's login exchange response carried no token")
         }
-        InvalidToken::Malformed => Failure::local(format!(
-            "POST /auth/cli/token: unreadable answer from the hub at {} (1 validation error)",
-            c.peer()
-        )),
+        InvalidToken::Malformed => c.unreadable("POST", "/api/auth/cli/token"),
     })
+}
+
+/// Only the hub's PKCE-mismatch refusal (or an untyped 400/401 from a hub that
+/// predates problem types) means the exchange's inputs did not match; any other
+/// refusal is shown in the hub's own words.
+fn exchange_refused(e: Failure) -> Failure {
+    match e {
+        Failure::Refusal(p)
+            if p.kind == "cli-token-refused"
+                || p.raw.get("type").is_none() && matches!(p.status, 400 | 401) =>
+        {
+            Failure::local(
+                "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
+            )
+        }
+        refusal @ Failure::Refusal(_) => {
+            Failure::local(format!("login failed: {}", refusal.message()))
+        }
+        other => other,
+    }
 }
 
 pub(crate) fn open_browser(browser: Option<&str>, url: &Url) -> bool {
@@ -188,18 +197,6 @@ pub(crate) fn open_browser(browser: Option<&str>, url: &Url) -> bool {
         }
     });
     true
-}
-
-pub(crate) struct Monotonic;
-
-impl Clock for Monotonic {
-    fn now(&self) -> Instant {
-        Instant::now()
-    }
-
-    fn sleep(&self, duration: Duration) {
-        thread::sleep(duration);
-    }
 }
 
 pub(crate) fn bind_loopback() -> Result<Box<dyn Callback>, Failure> {
@@ -311,18 +308,52 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
     use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
+    fn exchange_refusal(status: u16, kind: &str, words: &str) -> String {
+        let raw = if kind.is_empty() {
+            json!({"detail": words})
+        } else {
+            json!({"type": format!("urn:blizzard:problem:{kind}"), "detail": words})
+        };
+        exchange_refused(Failure::Refusal(Box::new(fleet_cli_core::Problem {
+            raw,
+            kind: kind.into(),
+            detail: json!(words),
+            words: Some(words.into()),
+            status,
+            operation: "POST /auth/cli/token".into(),
+        })))
+        .message()
+    }
+
+    const MISMATCH: &str = "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match";
+
+    #[test]
+    fn the_pkce_refusal_keeps_the_mismatch_wording() {
+        assert_eq!(
+            exchange_refusal(400, "cli-token-refused", "invalid grant"),
+            MISMATCH
+        );
+        assert_eq!(exchange_refusal(401, "", "invalid grant"), MISMATCH);
+    }
+
+    #[test]
+    fn any_other_typed_refusal_is_shown_in_the_hubs_words() {
+        assert_eq!(
+            exchange_refusal(404, "not-found", "the identity provider is disabled"),
+            "login failed: the identity provider is disabled"
+        );
+        assert_eq!(
+            exchange_refusal(503, "unavailable", "the hub is starting"),
+            "login failed: the hub is starting"
+        );
+        assert_eq!(
+            exchange_refusal(400, "validation-failed", "redirect_uri: required"),
+            "login failed: redirect_uri: required"
+        );
+    }
+
     #[test]
     fn browser_grant_binds_state_pkce_and_deadline() {
-        struct Frozen(Instant);
-        impl Clock for Frozen {
-            fn now(&self) -> Instant {
-                self.0
-            }
-            fn sleep(&self, _: Duration) {
-                panic!("unexpected sleep")
-            }
-        }
-
         struct Reply(Rc<RefCell<Option<Url>>>);
         impl Callback for Reply {
             fn redirect(&self) -> Result<String, Failure> {
@@ -350,7 +381,7 @@ mod tests {
             },
             bind: &|| Ok(Box::new(Reply(opened.clone()))),
             rng: &mut StdRng::seed_from_u64(42),
-            clock: &Frozen(Instant::now()),
+            clock: &fleet_cli_core::clock::Frozen::new(),
         };
         let grant = authorize("https://hub.test", false, false, &mut ports).unwrap();
         let opened = opened.borrow();
