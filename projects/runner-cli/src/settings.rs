@@ -3,7 +3,9 @@ use crate::api::models::{
 };
 use crate::api::ports::Settings as Port;
 use crate::operator::probe;
+use fleet_cli_core::codec::{self, CodecError};
 use fleet_cli_core::{Failure, Input, pretty, segment};
+use fleet_cli_domain::config::Format;
 use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
 
@@ -42,31 +44,19 @@ fn answer<T>(response: Result<T, Failure>, what: &str, host: Option<&Port>) -> R
     Err(Failure::local(format!("{what}: {reason}")))
 }
 
-fn representable(v: &toml::Value) -> bool {
-    match v {
-        toml::Value::Datetime(_) => false,
-        toml::Value::Float(n) => n.is_finite(),
-        toml::Value::Array(a) => a.iter().all(representable),
-        toml::Value::Table(t) => t.values().all(representable),
-        _ => true,
-    }
+fn refused(hint: &str, error: CodecError) -> Failure {
+    Failure::usage(match error {
+        CodecError::Syntax { message, .. } => format!("{hint}: invalid TOML: {message}"),
+        CodecError::NotSingle => format!("{hint} must be a single TOML literal"),
+        _ => format!("{hint}: value cannot be represented as JSON"),
+    })
 }
+// A host document is TOML whatever its extension.
 fn document(text: &str, hint: &str) -> Result<Value, Failure> {
-    let parsed: toml::Table = toml::from_str(text)
-        .map_err(|e| Failure::usage(format!("{hint}: invalid TOML: {}", e.message())))?;
-    if !parsed.values().all(representable) {
-        return Err(Failure::usage(format!(
-            "{hint}: value cannot be represented as JSON"
-        )));
-    }
-    serde_json::to_value(parsed).map_err(|e| Failure::usage(format!("{hint}: {e}")))
+    codec::decode(text.as_bytes(), Format::Toml).map_err(|e| refused(hint, e))
 }
 fn literal(text: &str) -> Result<Value, Failure> {
-    let mut doc = document(&format!("value = {text}"), "VALUE")?;
-    if doc.as_object().is_none_or(|m| m.len() != 1) {
-        return Err(Failure::usage("VALUE must be a single TOML literal"));
-    }
-    Ok(doc["value"].take())
+    codec::literal(text).map_err(|e| refused("VALUE", e))
 }
 fn settings(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
     if i.has("host") && i.arg("runner").is_some() {

@@ -8,10 +8,9 @@ use fleet_cli_core::{Answer, Failure, Input, output, segment};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
-mod document;
 mod gateway;
 mod presentation;
-use document::toml_json;
+use fleet_cli_core::codec::{self, CodecError};
 use fleet_cli_domain::config::{self, ConfigPort, Export, Format, History, HistoryError, Scope};
 use gateway::{Gateway, validation};
 
@@ -89,18 +88,16 @@ fn admin(i: &Input, c: &Port) -> Result<String, Failure> {
     let key = i.arg("key").unwrap_or_default();
     let body = match i.command() {
         "admin settings set" => {
-            let literal = i.arg("value").unwrap_or_default();
-            let mut table = toml::from_str::<toml::Table>(&format!("value = {literal}"))
-                .map_err(|e| Failure::local(format!("VALUE is not valid TOML: {e}")))?;
-            if table.len() != 1 {
-                return Err(Failure::local(
-                    "VALUE is not valid TOML: expected a single value",
-                ));
-            }
-            let value = table
-                .remove("value")
-                .ok_or_else(|| Failure::local("missing TOML value"))?;
-            let parsed = toml_json(value, "VALUE")?;
+            let parsed =
+                codec::literal(i.arg("value").unwrap_or_default()).map_err(|e| match e {
+                    CodecError::Syntax { located, .. } => {
+                        Failure::local(format!("VALUE is not valid TOML: {located}"))
+                    }
+                    CodecError::NotSingle => {
+                        Failure::local("VALUE is not valid TOML: expected a single value")
+                    }
+                    other => refusal("VALUE", &other),
+                })?;
             Some(json!({"set":{(key):parsed},"unset":[]}))
         }
         "admin settings unset" => Some(json!({"set":{},"unset":[key]})),
@@ -207,7 +204,9 @@ fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
         format,
         read_file(file)?,
         i.has("dry-run"),
-        |format, bytes| document::decode(bytes, format, &file.display().to_string()),
+        |format, bytes| {
+            codec::decode(bytes, format).map_err(|e| refusal(&file.display().to_string(), &e))
+        },
     )?;
     Ok(presentation::applied(i, answer))
 }
@@ -378,5 +377,27 @@ fn retire(i: &Input, c: &Port, slug: &str, path: &str) -> Result<String, Failure
         output(&v.raw)
     } else {
         format!("retired urgency {slug}; moved {moved} open chunks")
+    })
+}
+
+/// The failure for a document the codec refused, named by `file`.
+fn refusal(file: &str, error: &CodecError) -> Failure {
+    Failure::local(match error {
+        CodecError::Syntax { located, .. } => format!("{file}: {located}"),
+        CodecError::Date => {
+            format!("{file} contains a TOML date or time; quote it to use a string instead")
+        }
+        CodecError::NonFinite => {
+            format!("{file} contains a non-finite number, which JSON cannot represent")
+        }
+        CodecError::NonStringKey => {
+            format!("{file}: contains a non-string key, which JSON cannot represent")
+        }
+        CodecError::Tagged(_) => {
+            format!("{file}: contains a tagged value, which JSON cannot represent")
+        }
+        CodecError::NotMapping | CodecError::NotSingle => {
+            format!("{file}: expected a settings document object")
+        }
     })
 }

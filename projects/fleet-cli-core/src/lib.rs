@@ -1,4 +1,5 @@
 pub mod clock;
+pub mod codec;
 mod document;
 pub use document::Document;
 mod contract;
