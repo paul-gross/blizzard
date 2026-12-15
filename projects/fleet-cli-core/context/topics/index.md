@@ -5,6 +5,9 @@ links:
   - overview
   - connection
   - work
+  - delivery
+  - workers
+  - runner-hosts
 ---
 
 # Winter Fleet context

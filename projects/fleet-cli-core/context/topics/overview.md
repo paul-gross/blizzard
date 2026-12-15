@@ -3,6 +3,8 @@ title: Overview
 when_to_read: When identifying Fleet components and your session's role
 links:
   - connection
+  - workers
+  - runner-hosts
 ---
 
 # Overview
