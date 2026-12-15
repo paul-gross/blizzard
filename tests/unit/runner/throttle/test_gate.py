@@ -47,6 +47,7 @@ from tests.support.runner_fakes import (
     serving,
     usage_limit_mark,
 )
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _SLUG = "team-plan"
@@ -210,7 +211,8 @@ def test_cli_renders_configured_lever_setting_reading_answer_and_until() -> None
 
 
 def _brake(store: Any) -> None:
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="operator",

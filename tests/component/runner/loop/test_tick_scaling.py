@@ -47,7 +47,7 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
-from tests.support.takeover_unit import record_ask_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
 _SIZES = (1, 2, 4)
@@ -177,7 +177,8 @@ def test_the_exited_awaiting_arm_is_flat_in_leases(tmp_path: Path) -> None:
 def _seed_pause_parked(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) -> None:
     _seed_lease(store, i)
     # Only the local brake stops a start; a hub pause alone lets an unpaused park resume.
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="operator",

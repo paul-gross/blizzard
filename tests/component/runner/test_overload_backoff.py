@@ -34,6 +34,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -163,7 +164,8 @@ def test_a_backed_off_worker_does_not_wake_while_the_local_brake_holds_even_past
     clock = FixedClock(_NOW)
     _hub, ctx = _ctx(store, harness, clock=clock)
     Advance(ctx).run()  # records, backs off
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=clock.now(),
         by="operator",

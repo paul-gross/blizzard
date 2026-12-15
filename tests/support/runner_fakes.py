@@ -174,7 +174,6 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ISubscriptionSampler,
     SampleMiss,
 )
-from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import UsageLimitMark
 from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
@@ -187,7 +186,7 @@ from tests.support import engine_lifecycle
 from tests.support.child_launch import CHECKS
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_process import StandaloneRunner, build_runner_process
-from tests.support.runner_units import record_served_answer, transactions_over
+from tests.support.runner_units import pause_service_over, record_served_answer, transactions_over
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -2081,7 +2080,7 @@ def make_context(
         transcripts_wired=_transcripts_wired,
         events=publisher,
         harnesses=_harnesses,
-        pause=PauseService(_stores.pause, _clock, events=publisher),
+        pause=pause_service_over(_stores.pause, _clock, events=publisher),
         harness_versions=harness_versions,
         harness_health=harness_health,
     )

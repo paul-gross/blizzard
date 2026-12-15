@@ -49,8 +49,9 @@ from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume, SpendC
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply
-from blizzard.runner.throttle.pause import ILockedBrakes, LocalBrake, PauseService
+from blizzard.runner.throttle.pause import LocalBrake
 from blizzard.runner.throttle.usage_limits import FloorClear
+from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.paused import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
@@ -79,6 +80,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import pause_service_over
 from tests.support.takeover_unit import record_ask_in_unit
 
 
@@ -1405,16 +1407,16 @@ def test_a_reasoned_engage_reads_and_writes_under_the_brake_lock_once(tmp_path: 
     seen: list[str] = []
 
     class _Spy(SqlAlchemyRunnerStore):
-        def local_brake_locked(self, handle: ILockedBrakes) -> LocalBrake:
+        def local_brake(self, *, transaction: RunnerReadTransaction | None = None) -> LocalBrake:
             seen.append("read")
-            return super().local_brake_locked(handle)
+            return super().local_brake(transaction=transaction)
 
-        def record_local_pause_locked(self, handle: ILockedBrakes, **fact: Any) -> int:
+        def record_local_pause(self, **fact: Any) -> int:
             seen.append("write")
-            return super().record_local_pause_locked(handle, **fact)
+            return super().record_local_pause(**fact)
 
     spy = _Spy(store.engine, runner_store_errors(), store.connections.runner_id)
-    service = PauseService(spy, FixedClock(_NOW))
+    service = pause_service_over(spy, FixedClock(_NOW))
     service.engage(by="runner-ceiling", reason="spend ceiling")
     service.engage(by="runner-ceiling", reason="spend ceiling")
 
@@ -1424,9 +1426,9 @@ def test_a_reasoned_engage_reads_and_writes_under_the_brake_lock_once(tmp_path: 
 
 def test_a_reasoned_engage_over_an_operator_pause_keeps_the_operators_fact(tmp_path: Path):
     store = _store(tmp_path)
-    PauseService(store, FixedClock(_NOW)).set_local_pause(paused=True, by="operator")
+    pause_service_over(store, FixedClock(_NOW)).set_local_pause(paused=True, by="operator")
 
-    PauseService(store, FixedClock(_NOW)).engage(by="runner-ceiling", reason="spend ceiling")
+    pause_service_over(store, FixedClock(_NOW)).engage(by="runner-ceiling", reason="spend ceiling")
 
     assert store.local_pause_reason() is None
     assert [json.loads(f.payload)["by"] for f in _local_pause_reports(store)] == ["operator"]
@@ -1531,7 +1533,7 @@ def test_an_operator_pause_over_a_reasoned_brake_keeps_the_reason_and_reports_no
     """An operator's pause over a usage-limit or spend brake writes nothing: the standing reason
     survives locally and no second report reaches the hub."""
     store = _store(tmp_path)
-    service = PauseService(store, FixedClock(_NOW))
+    service = pause_service_over(store, FixedClock(_NOW))
     service.engage(by="usage-limit", reason="usage limit: claude-code")
 
     service.set_local_pause(paused=True, by="operator")
@@ -1546,7 +1548,7 @@ def test_an_operator_pause_over_a_reasoned_brake_keeps_the_reason_and_reports_no
 def test_a_repause_and_a_start_when_released_write_nothing(tmp_path: Path):
     """Setting the brake to the state it already holds writes no fact and no report."""
     store = _store(tmp_path)
-    service = PauseService(store, FixedClock(_NOW))
+    service = pause_service_over(store, FixedClock(_NOW))
 
     service.set_local_pause(paused=False, by="operator")
     assert _local_pause_reports(store) == []

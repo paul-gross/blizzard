@@ -200,22 +200,15 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     ),
     "record_local_pause": Published(
         RunnerEventType.FACT_CHANGED,
-        "SpendCeilingCheck.run and patch_runner (runner/throttle/spend_ceiling.py, runner/api/control.py) — kind is "
-        "the write's own report_kind (runner.locally_paused/resumed). The runner's own pause brake "
+        "PauseService.set_local_pause and PauseService.engage (runner/throttle/pause.py), announced after the "
+        "unit commits — kind is the write's own report_kind (runner.locally_paused/resumed). The runner's own pause brake "
         "(issue #43/#61b) is distinct from the hub-sourced pause fact D7 already covers via the "
         "chunk-detail backstop; this frame is for the fact-log row this write always buffers "
         "(blizzard#317 review round 4, F1 — was wrongly Silent, since the write's own outbound_buffer "
         "insert bypassed enqueue_outbound and so went unannounced).",
     ),
-    "locked_brakes": Silent("opens the locked brake transaction; it writes no fact itself."),
     "hold_facts": Silent("reads one chunk's hold facts under the runner's lock."),
     "takeover_scope_current": Silent("reads the current takeover scope under the runner's lock."),
-    "local_brake_locked": Silent("a read of the brake on a locked transaction."),
-    "record_local_pause_locked": Published(
-        RunnerEventType.FACT_CHANGED,
-        "PauseService.engage and PauseService.set_local_pause (runner/throttle/pause.py) — kind is the write's "
-        "own report_kind. Announced after the transaction commits.",
-    ),
     # --- escalations -----------------------------------------------------------
     "record_escalation_closure": Published(
         RunnerEventType.ESCALATION_CHANGED,

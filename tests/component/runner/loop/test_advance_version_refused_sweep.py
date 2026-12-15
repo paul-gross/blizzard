@@ -48,6 +48,7 @@ from tests.support.runner_fakes import (
     make_stores,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -419,7 +420,8 @@ def test_a_refusal_on_a_detached_chunk_abandons_instead(tmp_path: Path) -> None:
 def test_a_refusal_under_the_runners_brake_defers(tmp_path: Path) -> None:
     store, _hub, _harness, ctx = _rig(tmp_path)
     lease_id = _seed_spawned(store, _REFUSED, env="e1")
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="operator",

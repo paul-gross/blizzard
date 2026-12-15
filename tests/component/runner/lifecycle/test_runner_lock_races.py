@@ -1,5 +1,6 @@
 """The decisions that share the runner's lock, raced on two threads against one store: a takeover open against a tick's
-lease mint, a requeue and an ask against a takeover or a binding recovery. Each first decision is paused inside its unit,
+lease mint, a requeue and an ask against a takeover or a binding recovery, and the
+ceiling's brake engagement against the operator's lift. Each first decision is paused inside its unit,
 after it has read what it decides on; the second must wait on the lock and, once the first commits, see what it wrote.
 On SQLite the unit's writer lock serializes the two as well, so these prove each decision reads inside its unit; the
 runner key's own exclusion on Postgres is proven by the store's lock tests."""
@@ -45,7 +46,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.runner_units import bound_runner_id
+from tests.support.runner_units import bound_runner_id, pause_service_over
 from tests.support.takeover_unit import held_reads
 
 _NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
@@ -347,3 +348,27 @@ def test_a_recovery_admission_waiting_on_an_ask_sees_it_and_records_no_intent(
     assert asked.exception() is None and swept.exception() is None
     assert [ask.lease_id for ask in store.open_asks()] == ["lease"]
     assert _intents(store) == 0
+
+
+def test_an_operator_lift_waiting_on_a_ceiling_engagement_reads_it_and_releases_the_brake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store(tmp_path)
+    service = pause_service_over(store, FixedClock(_NOW))
+    pause = _Pause()
+    monkeypatch.setattr(store, "local_brake", pause.wrap(store.local_brake))
+
+    engaged, lifted = _race(
+        pause,
+        lambda: service.engage(by="runner-ceiling", reason="spend ceiling"),
+        lambda: service.set_local_pause(paused=False, by="operator"),
+    )
+
+    assert engaged.exception() is None and lifted.exception() is None
+    # A lift of a released brake writes nothing, so the resume fact shows the lift read the engagement.
+    with store.engine.connect() as conn:
+        facts = conn.execute(sa.text("SELECT paused, set_by, reason FROM local_pause_facts ORDER BY id")).all()
+    assert [(bool(f.paused), f.set_by, f.reason) for f in facts] == [
+        (True, "runner-ceiling", "spend ceiling"),
+        (False, "operator", None),
+    ]

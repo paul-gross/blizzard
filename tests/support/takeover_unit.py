@@ -1,4 +1,4 @@
-"""Record a takeover, ask, requeue or binding intent the way a test seeds one: inside a unit over the adapter's own
+"""Record a takeover, ask, requeue, local pause or binding intent the way a test seeds one: inside a unit over the adapter's own
 connections that locks its bound runner's key, opened and committed for the call."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
 from blizzard.runner.leases.record import IReadLeaseRecordRepository
 from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverHeldReads
+from blizzard.runner.throttle.pause import IWritePauseRepository
 from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
 from tests.support.runner_units import bound_runner_id, locked_unit
 
@@ -51,6 +52,12 @@ def record_requeue_in_unit(requeues: IWriteRequeueRepository, **fields: Any) -> 
     """``requeues.record_requeue(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
     with runner_locked(requeues) as transaction:
         requeues.record_requeue(transaction=transaction, **fields)
+
+
+def record_local_pause_in_unit(pause: IWritePauseRepository, **fields: Any) -> int:
+    """``pause.record_local_pause(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
+    with runner_locked(pause) as transaction:
+        return pause.record_local_pause(transaction=transaction, **fields)
 
 
 def record_binding_recovery_in_unit(

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Container, Mapping
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -21,6 +20,13 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.spend import SpendFigure
 from blizzard.runner.events.publisher import IRunnerEventPublisher
+from blizzard.runner.transactions import (
+    IRunnerLockOwner,
+    IRunnerTransactions,
+    LockedRunnerTransaction,
+    RunnerReadTransaction,
+    runner_lock,
+)
 
 __all__ = [
     "BRAKE_TRANSITIONS",
@@ -28,7 +34,6 @@ __all__ = [
     "BrakeState",
     "BrakeVerb",
     "BrakeVerdict",
-    "ILockedBrakes",
     "IReadPauseRepository",
     "IWritePauseRepository",
     "LocalBrake",
@@ -240,6 +245,11 @@ class IReadPauseRepository(Protocol):
         :meth:`local_paused` so a caller decides for itself whether to consult it."""
         ...
 
+    def local_brake(self, *, transaction: RunnerReadTransaction | None = None) -> LocalBrake:
+        """This runner's brake, derived from its newest local pause fact — on the caller's unit, or on a read of its own
+        when none is passed."""
+        ...
+
     def pause_parked_lease_ids(self) -> set[str]:
         """Leases dormant on an operator pause — a pause-park fact with no
         pause-resume appended after it and no closure of its lease.
@@ -254,11 +264,6 @@ class IReadPauseRepository(Protocol):
         lease: a hub-terminal chunk closes the lease, and the closed lease's park drops out of
         this read from then on."""
         ...
-
-
-class ILockedBrakes(Protocol):
-    """The handle of one open locked brake transaction — the domain-facing view, which declares no connection access.
-    The store's own ``*_locked`` methods recover the transaction they run on from the handle."""
 
 
 class IWritePauseRepository(IReadPauseRepository, Protocol):
@@ -277,13 +282,15 @@ class IWritePauseRepository(IReadPauseRepository, Protocol):
         report_kind: str,
         report_payload: str,
         reason: str | None = None,
+        transaction: LockedRunnerTransaction,
     ) -> int:
         """Append a local pause/start fact **and** its hub-bound report, atomically,
         and return the buffered report's seq. Appends rather than upserts:
         a locally-minted fact, not a mirror; taking the buffer entry here makes the
         brake and its report crash-atomic (``tests/component/runner/test_ingest_and_pause_verbs.py``).
         ``reason`` is stored alongside the fact so :meth:`~IReadPauseRepository.local_pause_reason`
-        can read it back locally, not only through the hub-bound report."""
+        can read it back locally, not only through the hub-bound report. ``transaction`` locks this runner's key, so the
+        fact commits or rolls back with the brake read that decided it."""
         ...
 
     def record_pause_park(
@@ -305,31 +312,6 @@ class IWritePauseRepository(IReadPauseRepository, Protocol):
         """End a lease's pause-park — the operator resumed it."""
         ...
 
-    def locked_brakes(self) -> AbstractContextManager[ILockedBrakes]:
-        """Open one write transaction over this runner's brake, locking its identity row first
-        (``bzh:store-exclusive-write``), then yield the handle bound to that transaction. The brake is read and written
-        through the ``*_locked`` methods, taking this same handle."""
-        ...
-
-    def local_brake_locked(self, handle: ILockedBrakes) -> LocalBrake:
-        """This runner's brake, derived from its newest local pause fact on the handle's transaction."""
-        ...
-
-    def record_local_pause_locked(
-        self,
-        handle: ILockedBrakes,
-        *,
-        paused: bool,
-        at: datetime,
-        by: str,
-        report_kind: str,
-        report_payload: str,
-        reason: str | None = None,
-    ) -> int:
-        """:meth:`record_local_pause` on the handle's transaction: the fact and its report commit or roll back with the
-        brake read that decided them."""
-        ...
-
 
 def _report_payload(fact: LocalPauseFact) -> str:
     # The hub attributes the report to the runner whose token pushes it, so it names no runner.
@@ -340,13 +322,21 @@ def _report_payload(fact: LocalPauseFact) -> str:
 
 
 class PauseService:
-    """Composition-root-wired: the pause store, the clock, and the optional event
-    publisher."""
+    """Composition-root-wired: the pause store, the runner's units and the key they lock, the clock, and the optional
+    event publisher."""
 
     def __init__(
-        self, store: IWritePauseRepository, clock: IClock, *, events: IRunnerEventPublisher | None = None
+        self,
+        store: IWritePauseRepository,
+        transactions: IRunnerTransactions,
+        runner_id: str,
+        clock: IClock,
+        *,
+        events: IRunnerEventPublisher | None = None,
     ) -> None:
         self._store = store
+        self._transactions = transactions
+        self._runner_id = runner_id
         self._clock = clock
         self._events = events
 
@@ -357,30 +347,33 @@ class PauseService:
         The brake and its hub-bound report are one write: mirroring runs hub→runner only, so a brake
         never reported up would never be repaired (``tests/component/runner/test_ingest_and_pause_verbs.py``). The write
         takes this runner's lock before it reads the brake, so the ceiling's engagement cannot race it."""
-        with self._store.locked_brakes() as locked:
-            fact = self._store.local_brake_locked(locked).set_by_operator(paused=paused, by=by, at=self._clock.now())
-            seq = self._write_locked(locked, fact) if fact is not None else None
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            brake = self._store.local_brake(transaction=locked)
+            fact = brake.set_by_operator(paused=paused, by=by, at=self._clock.now())
+            seq = self._write(locked, fact) if fact is not None else None
         if fact is not None and seq is not None:
             self._publish(seq, fact)
 
     def engage(self, *, by: str, reason: str) -> None:
         """Engage the local brake with a durable reason — once (:meth:`LocalBrake.engage`).
         The operator's clear (:meth:`set_local_pause` with ``paused=False``) is the only lift."""
-        with self._store.locked_brakes() as locked:
-            fact = self._store.local_brake_locked(locked).engage(by=by, reason=reason, at=self._clock.now())
-            seq = self._write_locked(locked, fact) if fact is not None else None
+        with self._transactions.begin() as unit:
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            fact = self._store.local_brake(transaction=locked).engage(by=by, reason=reason, at=self._clock.now())
+            seq = self._write(locked, fact) if fact is not None else None
         if fact is not None and seq is not None:
             self._publish(seq, fact)
 
-    def _write_locked(self, locked: ILockedBrakes, fact: LocalPauseFact) -> int:
-        return self._store.record_local_pause_locked(
-            locked,
+    def _write(self, locked: LockedRunnerTransaction, fact: LocalPauseFact) -> int:
+        return self._store.record_local_pause(
             paused=fact.paused,
             at=fact.at,
             by=fact.by,
             report_kind=fact.report_kind,
             report_payload=_report_payload(fact),
             reason=fact.reason,
+            transaction=locked,
         )
 
     def _publish(self, seq: int, fact: LocalPauseFact) -> None:
@@ -388,6 +381,13 @@ class PauseService:
             self._events.publish_fact_changed(seq=seq, kind=fact.report_kind, chunk_id=None, lease_id=None)
 
 
-def pause_service(store: IWritePauseRepository, clock: IClock, events: IRunnerEventPublisher | None) -> PauseService:
-    """A :class:`PauseService` with its publisher passed, which its constructor defaults."""
-    return PauseService(store, clock, events=events)
+def pause_service(
+    store: IWritePauseRepository,
+    transactions: IRunnerTransactions,
+    runner: IRunnerLockOwner,
+    clock: IClock,
+    events: IRunnerEventPublisher | None,
+) -> PauseService:
+    """A :class:`PauseService` locking the key of the runner its scope serves, with its publisher passed, which its
+    constructor defaults."""
+    return PauseService(store, transactions, runner.runner_id, clock, events=events)

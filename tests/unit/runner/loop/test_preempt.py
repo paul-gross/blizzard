@@ -34,7 +34,7 @@ from tests.support.runner_fakes import (
     make_stores,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -123,7 +123,8 @@ def _restarted_hub(
 
 def _brake(store: SqlAlchemyRunnerStore, *, paused: bool) -> None:
     """Set the runner's own local brake, the way ``PATCH /runner`` does — fact + report."""
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=paused,
         at=_NOW,
         by="operator",

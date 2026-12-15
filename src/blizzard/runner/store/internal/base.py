@@ -42,7 +42,6 @@ from blizzard.runner.store.schema import (
     requeues,
     resume_clears,
     resume_intents,
-    runner_identity,
     transcript_outbound_buffer,
 )
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RunnerStoreConnections
@@ -50,12 +49,6 @@ from blizzard.runner.store.scoped import RUNNER_COLUMN, RunnerStoreConnections
 #: A fresh segment's placeholder, before its first pump read — restated rather than
 #: imported (the store never depends on the harness seam). Shared by the leases and transcripts adapters.
 NO_NORMALIZER_VERSION = ""
-
-
-def lock_identity_row(conn: Connection, store: RunnerStoreConnections) -> None:
-    """A no-op ``UPDATE`` of the bound runner's identity row — on its first write, the transaction's lock on it. A
-    runner holding no identity row yet has no neighbour to race."""
-    conn.execute(store.update(runner_identity).values(runner_id=runner_identity.c.runner_id))
 
 
 @domain_model

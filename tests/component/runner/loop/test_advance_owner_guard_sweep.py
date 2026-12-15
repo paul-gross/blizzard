@@ -38,6 +38,7 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_local_pause_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _FOREIGN_HARNESS_ID = "foreign"
@@ -259,7 +260,8 @@ def test_judgement_collect_blocked_by_unresolvable_owner_defers_while_locally_pa
     # The recorded owner stops resolving, same shape as the escalating sibling test, but this
     # runner is now also locally paused — the operator brake, not a per-lease park.
     blocked_ctx = replace(ctx, harnesses=HarnessRegistry({}))
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=ctx.clock.now(),
         by="operator",

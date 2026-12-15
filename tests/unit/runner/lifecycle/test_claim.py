@@ -51,7 +51,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
     serving,
 )
-from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit
+from tests.support.takeover_unit import record_local_pause_in_unit, record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -141,7 +141,8 @@ def _setup(
         config=config,
         chunk_views=views,
     )
-    store.record_local_pause(
+    record_local_pause_in_unit(
+        store,
         paused=True,
         at=_NOW,
         by="operator",

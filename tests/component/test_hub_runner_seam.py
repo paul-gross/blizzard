@@ -35,7 +35,6 @@ from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
@@ -56,6 +55,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.runner_units import pause_service_over
 from tests.support.scaffolding import HubHarness, build_hub, chunk_rows, hub_scoped, pointer_token, report_lease
 
 _POINTER = {"source": "default", "ref": "38"}
@@ -150,7 +150,7 @@ def _ctx(
         harness_selector=HarnessSelector(harnesses=registry),
         env_release=EnvironmentRelease(environments=store, clock=hub.clock, workspaces=single_workspace(provider)),
         harnesses=registry,
-        pause=PauseService(store, hub.clock),
+        pause=pause_service_over(store, hub.clock),
     )
 
 

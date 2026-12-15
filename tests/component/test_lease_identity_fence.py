@@ -32,7 +32,6 @@ from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.throttle.pause import PauseService
 from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -52,7 +51,7 @@ from tests.support.runner_fakes import (
     serving,
     single_workspace,
 )
-from tests.support.runner_units import record_served_answer
+from tests.support.runner_units import pause_service_over, record_served_answer
 from tests.support.scaffolding import HubHarness, RunnerFleetClient, build_hub, default_project, hub_scoped, ingest
 
 _HANDLE = WorkerHandle(session_id="sess-1", pid=200, process_start_time="start-200", pgid=200)
@@ -176,7 +175,7 @@ class _RealRunner:
                 environments=self.store, clock=hub.clock, workspaces=single_workspace(provider)
             ),
             harnesses=harnesses,
-            pause=PauseService(self.store, hub.clock),
+            pause=pause_service_over(self.store, hub.clock),
         )
 
     def claim_and_mint(self, chunk_id: str) -> tuple[str, int]:
