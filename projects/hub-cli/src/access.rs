@@ -148,21 +148,35 @@ fn login(
         .timeout(15)
         .json(json!({"code":code,"code_verifier":verifier,"redirect_uri":redirect}))
         .decode::<CliTokenResponse>()
-        .map_err(|e| match e {
-            Failure::Refusal(_) => Failure::local(
-                "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
-            ),
-            other => other,
-        })?.value.token;
+        .map_err(exchange_refused)?
+        .value
+        .token;
     SessionToken::new(token).map_err(|err| match err {
         InvalidToken::Missing => {
             Failure::local("login failed: the hub's login exchange response carried no token")
         }
-        InvalidToken::Malformed => Failure::local(format!(
-            "POST /auth/cli/token: unreadable answer from the hub at {} (1 validation error)",
-            c.peer()
-        )),
+        InvalidToken::Malformed => c.unreadable("POST", "/api/auth/cli/token"),
     })
+}
+
+/// Only the hub's PKCE-mismatch refusal (or an untyped 400/401 from a hub that
+/// predates problem types) means the exchange's inputs did not match; any other
+/// refusal is shown in the hub's own words.
+fn exchange_refused(e: Failure) -> Failure {
+    match e {
+        Failure::Refusal(p)
+            if p.kind == "cli-token-refused"
+                || p.raw.get("type").is_none() && matches!(p.status, 400 | 401) =>
+        {
+            Failure::local(
+                "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
+            )
+        }
+        refusal @ Failure::Refusal(_) => {
+            Failure::local(format!("login failed: {}", refusal.message()))
+        }
+        other => other,
+    }
 }
 
 pub(crate) fn open_browser(browser: Option<&str>, url: &Url) -> bool {

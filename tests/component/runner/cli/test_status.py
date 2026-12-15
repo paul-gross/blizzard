@@ -903,7 +903,7 @@ def test_status_json_with_every_section_populated_and_both_optional_reads_answer
     assert body["runner"]["runner_id"] == "rn_init1"
 
 
-def test_status_json_reads_the_optional_sections_unavailable_with_the_status(
+def test_status_json_reads_the_optional_sections_unavailable_with_the_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = init_runner_home(tmp_path)
@@ -912,8 +912,13 @@ def test_status_json_reads_the_optional_sections_unavailable_with_the_status(
         result = _no_hub().runner.invoke(runner_group, ["status", "--json", "--dir", str(root)])
     assert result.exit_code == 0, result.output
     body = json.loads(result.stdout)
-    assert body["traces"] == {"state": "unavailable", "status": 503}
-    assert body["gate_decisions"] == {"state": "unavailable", "status": 503}
+    assert body["traces"] == {
+        "state": "unavailable",
+        "status": 503,
+        "type": None,
+        "message": "trace status reader not wired — start via `blizzard runner host`",
+    }
+    assert body["gate_decisions"] == {"state": "unavailable", "status": 503, "type": None, "message": None}
     assert body["harness_health"] == {"state": "not-requested"}
     for section in ("leases", "held_environments", "unmatched_bindings", "open_asks", "escalations", "open_takeovers"):
         assert body[section] == []
@@ -1035,7 +1040,7 @@ held bindings matching no workspace (2):
 open asks (1):
   qn_1  (chunk ch_1): which branch?  [main|dev]
 
-gate decisions: hub unreachable
+gate decisions: unavailable — HTTP 503
 
 escalations (1):
   chunk ch_9  node=nd_build  since 2026-07-16T12:00:00+00:00

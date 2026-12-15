@@ -3,7 +3,6 @@ use crate::api::models::{
     SessionEndResponse, WorkItemsView,
 };
 use crate::api::ports::Leases as Port;
-use crate::worker::unreadable;
 use fleet_cli_core::{Failure, Input, segment};
 use serde_json::json;
 
@@ -37,19 +36,24 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     let failed = |why: &str, e: Failure| Failure::local(format!("{verb}: {why} ({})", e.message()));
     match verb {
         "heartbeat" | "session-end" => {
+            let path = if verb == "heartbeat" {
+                "/api/heartbeat".to_owned()
+            } else {
+                format!("{base}/session-end")
+            };
             let recorded = if verb == "heartbeat" {
-                c.request("POST", "/api/heartbeat")
+                c.request("POST", &path)
                     .json(json!({"lease_id": lease.as_str()}))
                     .decode::<HeartbeatResponse>()
                     .map(|a| a.value.recorded)
             } else {
-                c.request("POST", format!("{base}/session-end"))
+                c.request("POST", &path)
                     .decode::<SessionEndResponse>()
                     .map(|a| a.value.recorded)
             }
             .map_err(|e| failed("could not reach the runner", e))?;
             if !recorded {
-                return Err(unreadable(c));
+                return Err(c.unreadable("POST", &path));
             }
             Ok(String::new())
         }
@@ -63,13 +67,14 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                         .collect::<Vec<_>>()
                 );
             }
+            let path = format!("{base}/asks");
             let response = c
-                .request("POST", format!("{base}/asks"))
+                .request("POST", &path)
                 .json(body)
                 .decode::<AskResponse>()
                 .map_err(|e| failed("could not record the question", e))?;
             if !response.value.recorded {
-                return Err(unreadable(c));
+                return Err(c.unreadable("POST", &path));
             }
             println!("{}", response.value.question_id);
             Ok(String::new())

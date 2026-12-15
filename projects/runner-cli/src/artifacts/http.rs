@@ -1,6 +1,6 @@
 use super::Port;
 use crate::api::models::{StagedAttachment, WorkerArtifact};
-use crate::worker::{lease_base, unreadable};
+use crate::worker::lease_base;
 use fleet_cli_core::{Answer, Failure, segment};
 use fleet_cli_domain::LeaseId;
 use fleet_cli_domain::artifact::{
@@ -28,7 +28,8 @@ impl ArtifactReader for Runner<'_> {
             .collect::<Result<Vec<_>, Failure>>()?
             .join("/");
         let base = lease_base(lease)?;
-        let mut request = self.0.request("GET", format!("{base}/artifacts/{path}"));
+        let endpoint = format!("{base}/artifacts/{path}");
+        let mut request = self.0.request("GET", &endpoint);
         for (key, value) in [
             ("node", lookup.node),
             ("scope", lookup.scope),
@@ -40,7 +41,7 @@ impl ArtifactReader for Runner<'_> {
         }
         let answer = request.decode_compatible::<WorkerArtifact>()?;
         if !answer.raw.is_object() {
-            return Err(unreadable(self.0));
+            return Err(self.0.unreadable("GET", &endpoint));
         }
         Ok(Published {
             whole: answer.text,
@@ -50,6 +51,10 @@ impl ArtifactReader for Runner<'_> {
     }
 }
 
+fn staged_path(lease: &LeaseId) -> Result<String, Failure> {
+    Ok(format!("{}/attachments", lease_base(lease)?))
+}
+
 pub(super) struct Row {
     pub fields: Map<String, Value>,
     pub bytes: Option<usize>,
@@ -57,26 +62,24 @@ pub(super) struct Row {
 
 impl Runner<'_> {
     pub(super) fn staged(&self, lease: &LeaseId) -> Result<Answer<Vec<StagedAttachment>>, Failure> {
-        let base = lease_base(lease)?;
-        self.0
-            .request("GET", format!("{base}/attachments"))
-            .decode()
+        self.0.request("GET", staged_path(lease)?).decode()
     }
 
     fn rows<T>(
         &self,
+        path: &str,
         answer: Answer<Vec<T>>,
         size: impl Fn(&T) -> Option<usize>,
     ) -> Result<Vec<Row>, Failure> {
         let Value::Array(rows) = answer.raw else {
-            return Err(unreadable(self.0));
+            return Err(self.0.unreadable("GET", path));
         };
         rows.into_iter()
             .zip(answer.value)
             .map(|(row, item)| {
                 // Serde can also decode a positional array as a struct.
                 let Value::Object(fields) = row else {
-                    return Err(unreadable(self.0));
+                    return Err(self.0.unreadable("GET", path));
                 };
                 Ok(Row {
                     fields,
@@ -93,7 +96,8 @@ impl ArtifactCatalog for Runner<'_> {
 
     fn published_entries(&self, lease: &LeaseId, filter: &Filter<'_>) -> Result<Vec<Row>, Failure> {
         let base = lease_base(lease)?;
-        let mut request = self.0.request("GET", format!("{base}/artifacts"));
+        let path = format!("{base}/artifacts");
+        let mut request = self.0.request("GET", &path);
         if let Some(scope) = filter.scope {
             request = request.query("scope", scope);
         }
@@ -101,7 +105,7 @@ impl ArtifactCatalog for Runner<'_> {
             request = request.query("all_epochs", true);
         }
         let answer = request.decode_compatible::<Vec<WorkerArtifact>>()?;
-        self.rows(answer, |a| a.content.as_ref().map(String::len))
+        self.rows(&path, answer, |a| a.content.as_ref().map(String::len))
     }
 
     fn staged_entries(&self, lease: &LeaseId) -> Result<Vec<Row>, StagedError<Failure>> {
@@ -109,7 +113,8 @@ impl ArtifactCatalog for Runner<'_> {
             Failure::Refusal(_) | Failure::Transport(_) => StagedError::Unavailable(e),
             _ => StagedError::Invalid(e),
         })?;
-        self.rows(answer, |a| Some(a.content.len()))
+        let path = staged_path(lease).map_err(StagedError::Invalid)?;
+        self.rows(&path, answer, |a| Some(a.content.len()))
             .map_err(StagedError::Invalid)
     }
 }

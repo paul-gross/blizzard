@@ -10,6 +10,7 @@ from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.leases import LeaseLiveness
 from blizzard.wire.decision import DecisionView, OpenDecisionsResponse
 from blizzard.wire.lease import LeaseListResponse, LeaseView
+from blizzard.wire.problem_reading import ProblemReading
 from blizzard.wire.runner_host import (
     HostEnvironmentListResponse,
     HostEnvironmentView,
@@ -45,10 +46,22 @@ class Ok[T](BaseModel):
 
 
 class Unavailable(BaseModel):
-    """A section whose read the daemon answered with a non-2xx ``status``."""
+    """A section whose read the daemon refused: its non-2xx ``status``, and the refusal's problem ``type`` and
+    ``message`` (each ``None`` when the body carries none)."""
 
     state: Literal["unavailable"]
     status: int
+    type: str | None
+    message: str | None
+
+    @classmethod
+    def of(cls, status: int, reading: ProblemReading) -> Unavailable:
+        return cls(state="unavailable", status=status, type=reading.type, message=reading.message)
+
+    def words(self) -> str:
+        """The refusal in its own words, its type after them; the HTTP status stands in for a message it lacks."""
+        words = self.message or f"HTTP {self.status}"
+        return f"{words} ({self.type})" if self.type else words
 
 
 class RunnerStatus(BaseModel):
@@ -92,12 +105,12 @@ def assemble_status(
     takeovers: OpenTakeoverListResponse,
     subscriptions: HostSubscriptionListResponse,
     harness_health: HarnessHealthListResponse | None,
-    traces: RunnerTraceStatusResponse | int,
-    decisions: OpenDecisionsResponse | int,
+    traces: RunnerTraceStatusResponse | Unavailable,
+    decisions: OpenDecisionsResponse | Unavailable,
 ) -> RunnerStatus:
     """The aggregate of the decoded reads, keeping what the text lists: the leases not ended, the environments this
     runner holds, the held bindings matching no workspace, and the subscriptions this runner spends. An optional read
-    is its answer, or the non-2xx status it drew."""
+    is its answer, or the refusal it drew."""
     return RunnerStatus(
         runner=view,
         leases=[lease for lease in leases.items if lease.liveness != LeaseLiveness.ENDED],
@@ -118,13 +131,11 @@ def assemble_status(
             else Ok[list[HarnessHealthView]](state="ok", answer=harness_health.items)
         ),
         traces=(
-            Unavailable(state="unavailable", status=traces)
-            if isinstance(traces, int)
-            else Ok[RunnerTraceStatusResponse](state="ok", answer=traces)
+            traces if isinstance(traces, Unavailable) else Ok[RunnerTraceStatusResponse](state="ok", answer=traces)
         ),
         gate_decisions=(
-            Unavailable(state="unavailable", status=decisions)
-            if isinstance(decisions, int)
+            decisions
+            if isinstance(decisions, Unavailable)
             else Ok[list[DecisionView]](state="ok", answer=decisions.decisions)
         ),
     )

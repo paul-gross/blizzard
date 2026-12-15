@@ -191,6 +191,17 @@ class AdminCommands(unittest.TestCase):
         before = self.sessions.read_bytes()
         for status, reply, message in [
             (401, {"detail": "private"}, "rejected the login exchange"),
+            (
+                400,
+                {"type": "urn:blizzard:problem:cli-token-refused", "detail": "private"},
+                "rejected the login exchange",
+            ),
+            (
+                404,
+                {"type": "urn:blizzard:problem:idp-disabled", "title": "IdP disabled", "detail": "IdP is off"},
+                "Error: login failed: IdP is off\n",
+            ),
+            (502, {}, "Error: login failed: POST /auth/cli/token: HTTP 502\n"),
             (200, {"token": ["private"]}, "1 validation error"),
             (200, {"token": ""}, "carried no token"),
         ]:

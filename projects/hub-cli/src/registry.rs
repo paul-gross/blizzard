@@ -24,13 +24,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     if !matches!(verb, "add" | "list" | "enroll") {
         path += &format!("/{}", segment(id)?);
     }
-    let invalid = || {
-        Failure::local(format!(
-            "{}: unreadable answer from the hub at {} (1 validation error)",
-            i.command(),
-            c.peer()
-        ))
-    };
     Ok(match verb {
         "list" => {
             let mut req = c.request("GET", path);
@@ -62,11 +55,10 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
             }
         }
         "next" => {
-            let a = c
-                .request("GET", format!("{path}/next-claim"))
-                .decode::<m::NextClaimResponse>()?;
+            let next = format!("{path}/next-claim");
+            let a = c.request("GET", &next).decode::<m::NextClaimResponse>()?;
             if a.value.passed_total < 0 {
-                return Err(invalid());
+                return Err(c.unreadable("GET", &next));
             }
             show(i, a, render::next_claim)
         }
@@ -85,7 +77,12 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 (_, true) => Request::EnrollHost(HostId::new(id).ok_or_else(bad_id)?),
                 (_, false) => Request::EnrollRunner(RunnerId::new(id).ok_or_else(bad_id)?),
             };
-            issuance::run(i, c, request, invalid)?
+            let issued = if verb == "enroll" {
+                format!("{path}/enrollments")
+            } else {
+                path
+            };
+            issuance::run(i, c, request, || c.unreadable("POST", &issued))?
         }
         "adopt" | "release" => {
             let action = if verb == "adopt" {

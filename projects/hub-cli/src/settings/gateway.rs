@@ -6,14 +6,6 @@ use fleet_cli_core::{Answer, Failure};
 use fleet_cli_domain::config::{ConfigPort, Export, Format, History, Submission};
 use serde_json::Value;
 
-// Warnings are an optional extension, not part of the served ConfigApplyResponse.
-#[derive(serde::Deserialize)]
-pub(super) struct ApplyAnswer {
-    #[serde(flatten)]
-    pub(super) applied: ConfigApplyResponse,
-    pub(super) warnings: Option<Vec<Value>>,
-}
-
 pub(super) enum Page {
     Admin(Answer<HubSettingsChanges>),
     Config(Answer<ConfigChangesPage>),
@@ -24,7 +16,7 @@ pub(super) struct Gateway<'a>(pub(super) &'a Settings);
 impl ConfigPort for Gateway<'_> {
     type Error = Failure;
     type Settings = Value;
-    type Applied = Answer<ApplyAnswer>;
+    type Applied = Answer<ConfigApplyResponse>;
     type Document = Value;
     type Page = Page;
 
@@ -49,7 +41,7 @@ impl ConfigPort for Gateway<'_> {
         if dry_run {
             req = req.query("dry_run", "true");
         }
-        req.decode::<ApplyAnswer>().map_err(validation)
+        req.decode::<ConfigApplyResponse>().map_err(validation)
     }
 
     fn export(&self, source: Export<'_>) -> Result<Value, Failure> {

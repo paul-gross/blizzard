@@ -340,7 +340,8 @@ the hub unreachable. It annotates each gate the hub flagged, as in `deliver (not
 answer to the runner's latest registration; until a hub has answered, no gate is annotated.
 
 Right after the open asks, `status` lists a `gate decisions (N)` section: each unresolved decision this runner's gates
-imposed, with its chunk, node, and the time it parked. The hub holds those decisions, so the section needs it; with the
-hub unreachable it reads `hub unreachable`, and the rest of `status` still renders.
+imposed, with its chunk, node, and the time it parked. The hub holds those decisions, so the section needs it; when the
+read is refused it reads `gate decisions: unavailable — <words>`, the refusal in its own words with its problem type
+after them, and the rest of `status` still renders.
 
 A runner that predates gate reporting shows none until it is redeployed.

@@ -10,6 +10,7 @@ from typing import cast
 import click
 from pydantic import TypeAdapter
 
+from blizzard.cli.collaborators import Response
 from blizzard.cli.json_output import emit_json, json_errors
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
@@ -18,11 +19,12 @@ from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.cli.daemon import DaemonDoor
+from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
 from blizzard.runner.cli.status_view import (
     Ok,
     RunnerStatus,
+    Unavailable,
     assemble_status,
     harness_health_items,
     needs_harness_health,
@@ -92,11 +94,11 @@ def _hub_pause_note(stance: str, runner_id: str | None) -> str:
     return f"note: it {stance} paused at the hub — clear that with `blizzard hub runner resume {runner_id}`"
 
 
-def gate_decision_lines(decisions: list[DecisionView] | None) -> list[str]:
-    """The ``gate decisions`` section: each open decision this runner's gates imposed, or a single ``hub unreachable``
-    line when the hub could not answer (``None``)."""
-    if decisions is None:
-        return ["", "gate decisions: hub unreachable"]
+def gate_decision_lines(decisions: list[DecisionView] | Unavailable) -> list[str]:
+    """The ``gate decisions`` section: each open decision this runner's gates imposed, or a single line naming the
+    refusal in its own words when the read was refused."""
+    if isinstance(decisions, Unavailable):
+        return ["", f"gate decisions: unavailable — {decisions.words()}"]
     return [
         "",
         f"gate decisions ({len(decisions)}):",
@@ -230,17 +232,18 @@ def _read_status(door: DaemonDoor) -> RunnerStatus:
         takeovers=daemon.decode_answer(takeovers_resp, TypeAdapter(OpenTakeoverListResponse))[1],
         subscriptions=daemon.decode_answer(subscriptions_resp, TypeAdapter(HostSubscriptionListResponse))[1],
         harness_health=harness_health,
-        traces=(
-            daemon.decode_answer(traces_resp, TypeAdapter(RunnerTraceStatusResponse))[1]
-            if traces_resp.is_success
-            else traces_resp.status_code
-        ),
-        decisions=(
-            daemon.decode_answer(decisions_resp, TypeAdapter(OpenDecisionsResponse))[1]
-            if decisions_resp.is_success
-            else decisions_resp.status_code
-        ),
+        traces=_optional(daemon, traces_resp, TypeAdapter(RunnerTraceStatusResponse)),
+        decisions=_optional(daemon, decisions_resp, TypeAdapter(OpenDecisionsResponse)),
     )
+
+
+def _optional[T](daemon: RunnerDaemon, response: Response, adapter: TypeAdapter[T]) -> T | Unavailable:
+    """An optional section's answer, or the refusal it drew — its status, problem type and words."""
+    reading = daemon.refusal(response)
+    if reading is None:
+        return daemon.decode_answer(response, adapter)[1]
+    # ast-grep-ignore: bzh:cli-refusal-body-confined
+    return Unavailable.of(response.status_code, reading)
 
 
 def _render_status(status: RunnerStatus) -> None:
@@ -305,7 +308,8 @@ def _render_status(status: RunnerStatus) -> None:
         opts = f"  [{'|'.join(ask.options or [])}]" if ask.options else ""
         click.echo(f"  {ask.question_id}  (chunk {ask.chunk_id}): {ask.question}{opts}")
 
-    for line in gate_decision_lines(status.gate_decisions.answer if isinstance(status.gate_decisions, Ok) else None):
+    gates = status.gate_decisions
+    for line in gate_decision_lines(gates.answer if isinstance(gates, Ok) else gates):
         click.echo(line)
 
     escalations = status.escalations

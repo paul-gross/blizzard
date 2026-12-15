@@ -106,13 +106,39 @@ fn selftest(i: &Input, c: &Port) -> Result<String, Failure> {
     Ok(format!("selftest {id} passed for {harness}"))
 }
 
-type Optional<T> = Result<Answer<T>, u16>;
+/// An optional section's refused read: its status, problem type and words.
+struct Unavailable {
+    status: u16,
+    kind: Option<String>,
+    message: Option<String>,
+}
+impl Unavailable {
+    fn words(&self) -> String {
+        let words = self
+            .message
+            .clone()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("HTTP {}", self.status));
+        match &self.kind {
+            Some(kind) => format!("{words} ({kind})"),
+            None => words,
+        }
+    }
+    fn json(&self) -> Value {
+        json!({"state":"unavailable","status":self.status,"type":self.kind,"message":self.message})
+    }
+}
+type Optional<T> = Result<Answer<T>, Unavailable>;
 fn optional<T: serde::de::DeserializeOwned>(
     c: &Port,
     path: String,
 ) -> Result<Optional<T>, Failure> {
     match c.request("GET", path).decode::<T>() {
-        Err(Failure::Refusal(p)) => Ok(Err(p.status)),
+        Err(Failure::Refusal(p)) => Ok(Err(Unavailable {
+            status: p.status,
+            kind: p.raw["type"].as_str().map(str::to_owned),
+            message: p.words,
+        })),
         other => other.map(Ok),
     }
 }
@@ -261,7 +287,7 @@ impl Status {
         fn optional_json<T>(answer: &Optional<T>, raw: impl FnOnce(&Value) -> &Value) -> Value {
             match answer {
                 Ok(a) => json!({"state":"ok","answer":raw(&a.raw)}),
-                Err(status) => json!({"state":"unavailable","status":status}),
+                Err(refused) => refused.json(),
             }
         }
         let health = match &self.health {
@@ -532,15 +558,19 @@ fn render(v: &Status) -> String {
             a.question_id, a.chunk_id, a.question
         ))
     }
-    if let Ok(gates) = &v.gates {
-        for d in section(&mut out, "gate decisions", &gates.value.decisions) {
-            out.push(format!(
-                "  chunk={}  node={}  parked at {}",
-                d.chunk_id, d.node_name, d.submitted_at
-            ))
+    match &v.gates {
+        Ok(gates) => {
+            for d in section(&mut out, "gate decisions", &gates.value.decisions) {
+                out.push(format!(
+                    "  chunk={}  node={}  parked at {}",
+                    d.chunk_id, d.node_name, d.submitted_at
+                ))
+            }
         }
-    } else {
-        out.push("\ngate decisions: hub unreachable".into())
+        Err(refused) => out.push(format!(
+            "\ngate decisions: unavailable — {}",
+            refused.words()
+        )),
     }
     for e in section(&mut out, "escalations", &v.escalations.value.items) {
         let mut session = or(&e.session_name, "").to_owned();

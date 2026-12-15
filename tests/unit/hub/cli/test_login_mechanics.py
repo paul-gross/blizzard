@@ -198,3 +198,38 @@ def test_a_rejected_exchange_says_what_did_not_match() -> None:
     assert str(raised.value) == (
         "the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match"
     )
+
+
+def test_the_pkce_mismatch_problem_type_says_what_did_not_match() -> None:
+    body = {"type": "urn:blizzard:problem:cli-token-refused", "title": "CLI token refused", "detail": "refused"}
+    login = _paste_login("http://hub.example", _answering(400, body))
+
+    with pytest.raises(cli_login.LoginError) as raised:
+        login.token()
+
+    assert "PKCE verifier" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (
+            404,
+            {"type": "urn:blizzard:problem:idp-disabled", "title": "IdP disabled", "detail": "the hub's IdP is off"},
+            "the hub's IdP is off",
+        ),
+        (
+            503,
+            {"type": "urn:blizzard:problem:hub-store-unavailable", "title": "Hub store unavailable"},
+            "Hub store unavailable",
+        ),
+        (502, {}, "POST /auth/cli/token: HTTP 502"),
+    ],
+)
+def test_any_other_refused_exchange_is_shown_in_the_hubs_own_words(status: int, body: object, message: str) -> None:
+    login = _paste_login("http://hub.example", _answering(status, body))
+
+    with pytest.raises(cli_login.LoginError) as raised:
+        login.token()
+
+    assert str(raised.value) == message

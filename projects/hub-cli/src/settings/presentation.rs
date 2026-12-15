@@ -1,4 +1,5 @@
-use super::gateway::{ApplyAnswer, Page};
+use super::gateway::Page;
+use crate::api::models::ConfigApplyResponse;
 use crate::api::models::FieldChangeView;
 use crate::listing::render;
 use fleet_cli_core::{Answer, Document, Failure, Input, output, pretty};
@@ -95,17 +96,11 @@ pub(super) fn export(i: &Input, source: Export<'_>, doc: Value) -> Result<String
     Ok(encoded.strip_suffix('\n').unwrap_or(&encoded).to_owned())
 }
 
-pub(super) fn applied(i: &Input, v: Answer<ApplyAnswer>) -> String {
-    for warning in v.value.warnings.into_iter().flatten() {
-        match warning {
-            Value::String(message) => eprintln!("warning: {message}"),
-            other => eprintln!("warning: {other}"),
-        }
-    }
+pub(super) fn applied(i: &Input, v: Answer<ConfigApplyResponse>) -> String {
     render(
         i,
         &v.raw,
-        &v.value.applied.outcomes,
+        &v.value.outcomes,
         "nothing named in the document",
         |r| format!("{:<9}  {} {}{}", r.op, r.kind, r.key, diff(&r.diff)),
     )
