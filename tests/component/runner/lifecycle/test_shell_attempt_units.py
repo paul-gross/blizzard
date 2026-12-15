@@ -1,7 +1,7 @@
 """A shell attempt's journal rows commit in the unit of the outbound write they ride beside: the mint's disposition
 with its ack, and ``submitted`` with the completion's outbound row."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -64,10 +64,10 @@ def test_an_ack_that_moves_no_row_records_no_disposition() -> None:
 def test_a_disposition_that_raises_rolls_back_its_ack(monkeypatch: pytest.MonkeyPatch) -> None:
     hub = FakeHub()
     ctx, lease = mint(hub)
-    record = ctx.stores.lease_record.record_shell_disposition
+    record: Callable[..., None] = ctx.stores.lease_record.record_shell_disposition
 
     def interrupted(*args: object, **kwargs: object) -> None:
-        record(*args, **kwargs)  # type: ignore[arg-type]
+        record(*args, **kwargs)
         raise _Interrupted
 
     monkeypatch.setattr(ctx.stores.lease_record, "record_shell_disposition", interrupted)
