@@ -157,6 +157,9 @@ retirement-aware resolution or a way to restore a retired runner by archive inge
 
 Default: `30.0` seconds between ticks. Shorten the wait to pick up work sooner or lengthen it to poll less often.
 
+Set this shorter than the hub's [`runner_offline_after_seconds`](./hub-settings.md#runner_offline_after_seconds) so the
+runner checks in more often than the hub calls it offline. Neither daemon checks its value against the other's setting.
+
 ### `hub_timeout_seconds`
 
 Default: `30.0` seconds each call a runner's loop makes to the hub may wait, set as a positive number. Raise it for a
