@@ -76,6 +76,8 @@ test.describe('at fresh-tenant', () => {
   });
 
   test('test_a_runner_whose_store_is_deleted_re_registers_under_the_same_id', async ({ runnerHost, api, bearer, tenant }) => {
+    // Raised to a hub of its own, `init` runs four times under `coldInit`: too near the 30s default under CI load.
+    test.slow();
     const id = runnerHost.runners[NAME]!.id;
     const token = runnerHost.hubTokens().runners[NAME]!;
     const identity = async (): Promise<unknown> => (await (await bearer(token)).get('/api/fleet/identity')).body;
