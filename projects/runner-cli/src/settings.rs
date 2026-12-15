@@ -3,7 +3,12 @@ use crate::api::models::{
 };
 use crate::api::ports::Settings as Port;
 use crate::operator::probe;
-use fleet_cli_core::{Failure, Input, pretty, segment};
+use fleet_cli_core::codec::{self, CodecError};
+use fleet_cli_core::{Failure, Input, host, pretty, segment};
+use fleet_cli_domain::config::Format;
+use fleet_cli_domain::hostfile::{EntryError, bound_workspaces};
+use fleet_cli_domain::membership::home_workspace;
+use fleet_cli_domain::selection::{EntryError as PickError, select_entry};
 use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
 
@@ -42,31 +47,19 @@ fn answer<T>(response: Result<T, Failure>, what: &str, host: Option<&Port>) -> R
     Err(Failure::local(format!("{what}: {reason}")))
 }
 
-fn representable(v: &toml::Value) -> bool {
-    match v {
-        toml::Value::Datetime(_) => false,
-        toml::Value::Float(n) => n.is_finite(),
-        toml::Value::Array(a) => a.iter().all(representable),
-        toml::Value::Table(t) => t.values().all(representable),
-        _ => true,
-    }
+fn refused(hint: &str, error: CodecError) -> Failure {
+    Failure::usage(match error {
+        CodecError::Syntax { message, .. } => format!("{hint}: invalid TOML: {message}"),
+        CodecError::NotSingle => format!("{hint} must be a single TOML literal"),
+        _ => format!("{hint}: value cannot be represented as JSON"),
+    })
 }
+// A host document is TOML whatever its extension.
 fn document(text: &str, hint: &str) -> Result<Value, Failure> {
-    let parsed: toml::Table = toml::from_str(text)
-        .map_err(|e| Failure::usage(format!("{hint}: invalid TOML: {}", e.message())))?;
-    if !parsed.values().all(representable) {
-        return Err(Failure::usage(format!(
-            "{hint}: value cannot be represented as JSON"
-        )));
-    }
-    serde_json::to_value(parsed).map_err(|e| Failure::usage(format!("{hint}: {e}")))
+    codec::decode(text.as_bytes(), Format::Toml).map_err(|e| refused(hint, e))
 }
 fn literal(text: &str) -> Result<Value, Failure> {
-    let mut doc = document(&format!("value = {text}"), "VALUE")?;
-    if doc.as_object().is_none_or(|m| m.len() != 1) {
-        return Err(Failure::usage("VALUE must be a single TOML literal"));
-    }
-    Ok(doc["value"].take())
+    codec::literal(text).map_err(|e| refused("VALUE", e))
 }
 fn settings(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
     if i.has("host") && i.arg("runner").is_some() {
@@ -319,77 +312,32 @@ fn record(
 }
 
 fn bindings(root: &Path, selector: Option<&str>) -> Result<Vec<String>, Failure> {
-    let file = root.join("blizzard-host.toml");
-    let text = fs::read_to_string(&file)
-        .map_err(|e| Failure::local(format!("{}: {e}", file.display())))?;
-    let config: toml::Table =
-        toml::from_str(&text).map_err(|_| Failure::local("invalid blizzard-host.toml"))?;
-    let mut runners = config
-        .get("runner")
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter(|entry| {
-            selector.is_none_or(|s| {
-                ["name", "id"]
-                    .iter()
-                    .any(|k| entry.get(*k).and_then(toml::Value::as_str) == Some(s))
-            })
-        });
-    let runner = runners
-        .next()
-        .ok_or_else(|| Failure::local("the host file holds no matching runner"))?;
-    if runners.next().is_some() {
-        return Err(Failure::local(
-            "the host holds several runners, so name one with --runner",
-        ));
-    }
-    let name = runner
-        .get("name")
-        .and_then(toml::Value::as_str)
-        .unwrap_or_default();
-    let invalid = |reason: &str| Failure::local(format!("runner {name}: {reason}"));
-    let projects = runner
-        .get("projects")
-        .and_then(toml::Value::as_array)
-        .ok_or_else(|| {
-            invalid(
-                "has no projects: list the projects it serves, or `projects = []` to serve none",
-            )
-        })?;
-    let mut seen = std::collections::HashSet::new();
-    let bound = projects
-        .iter()
-        .map(|p| {
-            let field = |key: &str| {
-                p.get(key)
-                    .and_then(toml::Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| invalid("projects entry must name a project and a workspace"))
-            };
-            let project = field("project")?;
-            let workspace = field("workspace")?;
-            if p.get("agents").is_some() {
-                return Err(invalid(&format!(
-                    "binding of project '{project}': `agents` has no home on a binding: it is `[[runner]] agents`"
-                )));
-            }
-            if !seen.insert(project) {
-                return Err(invalid(&format!(
-                    "binding of project '{project}': project '{project}' is bound more than once"
-                )));
-            }
-            Ok(workspace.to_owned())
+    let file = host::read(root).map_err(|e| Failure::local(e.to_string()))?;
+    let runner = select_entry(&file.runners, selector, |e| {
+        (e.name.as_deref(), e.id.as_deref())
+    })
+    .map_err(|e| {
+        Failure::local(match e {
+            PickError::NoMatch => "the host file holds no matching runner",
+            PickError::Several => "the host holds several runners, so name one with --runner",
         })
-        .collect::<Result<Vec<_>, Failure>>()?;
-    match runner.get("agents") {
-        None if !bound.is_empty() => Err(invalid("has no agents: set `agents` on the runner")),
-        Some(n) if n.as_integer().is_none_or(|n| n < 1) => {
-            Err(invalid("agents must be a positive integer"))
-        }
-        _ => Ok(bound),
-    }
+    })?;
+    let name = runner.name.as_deref().unwrap_or_default();
+    bound_workspaces(runner).map_err(|e| {
+        let reason = match e {
+            EntryError::NoProjects => "has no projects: list the projects it serves, or `projects = []` to serve none".into(),
+            EntryError::IncompleteBinding => "projects entry must name a project and a workspace".into(),
+            EntryError::BindingAgents { project } => format!(
+                "binding of project '{project}': `agents` has no home on a binding: it is `[[runner]] agents`"
+            ),
+            EntryError::ProjectRepeated { project } => format!(
+                "binding of project '{project}': project '{project}' is bound more than once"
+            ),
+            EntryError::NoAgents => "has no agents: set `agents` on the runner".into(),
+            EntryError::BadAgents => "agents must be a positive integer".into(),
+        };
+        Failure::local(format!("runner {name}: {reason}"))
+    })
 }
 fn install_sample(dest: &Path, sample: &str, force: bool) -> Result<(), Failure> {
     let fail = |e: std::io::Error| Failure::local(format!("{}: {e}", dest.display()));
@@ -483,11 +431,8 @@ fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
         .iter()
         .filter(|w| w.state != "retired")
         .collect();
-    let selected = bound
-        .iter()
-        .find_map(|id| active.iter().find(|w| w.workspace_id == *id))
-        .or_else(|| active.first())
-        .ok_or_else(|| {
+    let selected =
+        home_workspace(&bound, &active, |w| w.workspace_id.as_str()).ok_or_else(|| {
             Failure::local("the host holds no active workspace, so no workspace prompt is in force")
         })?;
     let key = selected.workspace_id.as_str();
