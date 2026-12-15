@@ -167,6 +167,17 @@ def test_the_hold_and_timeout_are_set_on_create_and_edit_shown_by_get_and_cleare
     assert _source(["edit", "demo", "--held-for", "-1"]).exit_code == 2
 
 
+@pytest.mark.parametrize("timeout", ["0", "-1", "nan", "inf"])
+def test_a_timeout_not_above_zero_or_not_finite_is_refused_before_any_request(client: TestClient, timeout: str) -> None:
+    _seed(client)
+
+    refused = _source(["edit", "demo", "--timeout", timeout])
+
+    assert refused.exit_code == 2, refused.output
+    assert "Invalid value for '--timeout'" in refused.output
+    assert client.get("/api/work-sources/demo").json()["timeout_seconds"] is None
+
+
 def test_retire_and_enable_and_the_secret_reference_guard(client: TestClient) -> None:
     _seed(client)
 
