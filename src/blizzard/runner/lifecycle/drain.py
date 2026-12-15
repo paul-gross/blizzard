@@ -188,9 +188,14 @@ class OutboundDrain:
                 disposition = "admitted"
             else:
                 return False  # an incomplete reply does not authorize this or any later sequence
-            self.ctx.stores.outbound.ack_shell_mint(
-                fact.seq, fact.lease_id, disposition=disposition, acked_at=self.ctx.clock.now()
-            )
+            acked_at = self.ctx.clock.now()
+            with self.ctx.stores.transactions.begin() as unit:
+                if self.ctx.stores.outbound.ack_shell_mint(
+                    fact.seq, fact.lease_id, acked_at=acked_at, transaction=unit
+                ):
+                    self.ctx.stores.lease_record.record_shell_disposition(
+                        fact.lease_id, disposition=disposition, at=acked_at, transaction=unit
+                    )
             self._publish_ack(fact)
             return True
         for fact in run:

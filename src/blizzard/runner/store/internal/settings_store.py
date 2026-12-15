@@ -26,6 +26,9 @@ from blizzard.runner.store.schema import runner_identity, runner_setting_changes
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, runner_lock
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "settings"
+
 _NO_IDENTITY = "runner settings require a retained runner identity"
 
 

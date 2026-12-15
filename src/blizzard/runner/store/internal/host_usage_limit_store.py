@@ -24,6 +24,9 @@ from blizzard.runner.store.schema import subscription_floor_clears, subscription
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.throttle.usage_limits import FloorClear, IWriteSubscriptionUsageLimitRepository, UsageLimitMark
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_usage_limits"
+
 _log = get_logger("blizzard.runner.store")
 
 

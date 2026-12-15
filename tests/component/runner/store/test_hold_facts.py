@@ -17,11 +17,11 @@ from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import (
+    connection_for_runner,
     record_ask_in_unit,
     record_binding_recovery_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
-    runner_locked,
 )
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
@@ -44,7 +44,7 @@ def _store(tmp_path: Path, name: str = "runner.db") -> SqlAlchemyRunnerStore:
 
 
 def _facts(store: SqlAlchemyRunnerStore) -> ChunkHoldFacts:
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         return store.hold_facts("ch_1", transaction=unit)
 
 
@@ -94,7 +94,7 @@ def test_another_chunks_hold_is_not_reported(tmp_path: Path) -> None:
     record_binding_recovery_in_unit(
         store, BindingRecovery("ch_2", "lease_2", "route", 2, "ws", ("e1",), (1,)), recorded_at=_NOW
     )
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(
             BindingRelease("ch_2", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, transaction=unit
         )
@@ -189,7 +189,7 @@ def test_a_recovery_is_pending_until_its_completion(tmp_path: Path) -> None:
 def test_a_release_intent_is_pending_until_its_completion(tmp_path: Path) -> None:
     store = _store(tmp_path)
     release = BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(release, recorded_at=_NOW, transaction=unit)
     assert _facts(store).recovery_pending
 
@@ -200,16 +200,16 @@ def test_a_release_intent_is_pending_until_its_completion(tmp_path: Path) -> Non
 def test_the_read_runs_on_the_units_own_transaction(tmp_path: Path) -> None:
     store = _store(tmp_path)
     release = BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(release, recorded_at=_NOW, transaction=unit)
         assert store.hold_facts("ch_1", transaction=unit).recovery_pending  # uncommitted, seen on the same connection
 
 
 def test_a_foreign_or_ended_unit_is_refused(tmp_path: Path) -> None:
     store, other = _store(tmp_path), _store(tmp_path, "other.db")
-    with runner_locked(other) as foreign, pytest.raises(TransactionMisuse):
+    with connection_for_runner(other) as foreign, pytest.raises(TransactionMisuse):
         store.hold_facts("ch_1", transaction=foreign)
-    with runner_locked(store) as ended:
+    with connection_for_runner(store) as ended:
         pass
     with pytest.raises(TransactionMisuse):
         store.hold_facts("ch_1", transaction=ended)

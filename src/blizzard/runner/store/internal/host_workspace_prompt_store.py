@@ -12,6 +12,9 @@ from blizzard.runner.harness.workspace_prompts import IWriteWorkspacePromptRepos
 from blizzard.runner.store.schema import workspace_prompt
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "workspace_prompt"
+
 _log = get_logger("blizzard.runner.store")
 
 

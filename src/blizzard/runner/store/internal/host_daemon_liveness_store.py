@@ -14,6 +14,9 @@ from blizzard.runner.lifecycle.daemon_liveness import IWriteDaemonLivenessReposi
 from blizzard.runner.store.schema import daemon_liveness
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "daemon_liveness"
+
 _log = get_logger("blizzard.runner.store")
 
 

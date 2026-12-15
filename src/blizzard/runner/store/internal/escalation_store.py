@@ -17,6 +17,9 @@ from blizzard.runner.store.internal.base import LIVE_ESCALATION, UNRESOLVED_ESCA
 from blizzard.runner.store.schema import escalation_closures, lease_closures, lease_context, lease_spawns, leases
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "escalations"
+
 _log = get_logger("blizzard.runner.store")
 
 # A later closure of the same chunk, in append order, supersedes an earlier one.

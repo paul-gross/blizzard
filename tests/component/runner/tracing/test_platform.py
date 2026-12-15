@@ -55,7 +55,7 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
 from blizzard.runner.harness.wiring import combined_telemetry_plan, declared_telemetry_names, first_bindings
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.outbound import OutboundFacts
+from blizzard.runner.hub.outbound import CompletionFacts
 from blizzard.runner.leases.model import Lease, NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.loop.context import LoopContext
@@ -865,11 +865,11 @@ def _lease(epoch: int) -> NewLease:
     )
 
 
-def _buffer_closed(ctx: LoopContext, epoch: int, enqueue: Callable[[OutboundFacts, Lease], object]) -> None:
+def _buffer_closed(ctx: LoopContext, epoch: int, enqueue: Callable[[CompletionFacts, Lease], object]) -> None:
     ctx.stores.lease_record.record_mint(new_mint(_lease(epoch)))
     lease = ctx.stores.lease_record.active_lease(f"lease_{epoch}")
     assert lease is not None
-    enqueue(OutboundFacts(ctx), lease)
+    enqueue(CompletionFacts(ctx), lease)
     ctx.stores.lease_record.record_closure(
         lease_id=lease.lease_id, chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )

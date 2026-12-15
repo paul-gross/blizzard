@@ -13,6 +13,9 @@ from blizzard.foundation.settings_record.vocabulary import Door, Entry, FieldCha
 from blizzard.runner.store.schema import runner_setting_changes, runner_setting_entries, runner_settings
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "settings"
+
 
 class RunnerSettingsRecord:
     """Statements participate in the supplied transaction and are confined to its runner."""

@@ -28,6 +28,9 @@ from blizzard.runner.store.schema import host_setting_changes, host_setting_entr
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_settings_lock
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_settings"
+
 
 class HostSettingsStore:
     def __init__(self, store: RunnerStoreConnections, clock: IClock) -> None:

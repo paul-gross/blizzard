@@ -27,6 +27,9 @@ from blizzard.runner.transactions import (
     runner_lock,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "locks"
+
 
 class _Unit:
     """A runner write unit: the shared kernel's state, scoped by the connections that opened it, and its lock
@@ -178,7 +181,7 @@ def connection_for(
     return unit.state.conn
 
 
-def runner_locked(store: RunnerStoreConnections, transaction: RunnerTransaction) -> Connection:
+def connection_for_runner(store: RunnerStoreConnections, transaction: RunnerTransaction) -> Connection:
     """The unit's connection for a decision about the runner ``store`` is bound to: only a unit locking that runner's
     key."""
     return connection_for(store, transaction, key=runner_lock(store.bound_runner_id()))

@@ -71,6 +71,9 @@ from blizzard.runner.tracing.facts import (
 from blizzard.runner.tracing.repository import IWriteLeaseTraces, LeaseTraceCheckpoint, LeaseTraceExportFailure
 from blizzard.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "leases"
+
 
 @adapter_model
 @dataclass(frozen=True)

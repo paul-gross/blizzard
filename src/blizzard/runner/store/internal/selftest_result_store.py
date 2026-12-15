@@ -14,6 +14,9 @@ from blizzard.runner.harness.selftest_result import (
 from blizzard.runner.store.schema import selftest_results
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "selftest"
+
 _log = get_logger("blizzard.runner.store")
 
 

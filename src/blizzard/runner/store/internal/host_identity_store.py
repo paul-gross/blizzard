@@ -12,6 +12,9 @@ from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyR
 from blizzard.runner.store.schema import host_identity
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_identity"
+
 _log = get_logger("blizzard.runner.store")
 
 _COLUMNS = (host_identity.c.host_id, host_identity.c.tenant_id, host_identity.c.registered_at)

@@ -18,6 +18,9 @@ from blizzard.runner.store.schema import runner_identity
 from blizzard.runner.store.scoped import RunnerAlreadyBound, RunnerStoreConnections, RunnerUnbound
 from blizzard.runner.transactions import RunnerTransaction, runner_lock
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "identity"
+
 _log = get_logger("blizzard.runner.store")
 
 

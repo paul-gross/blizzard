@@ -20,7 +20,7 @@ from tests.support.runner_units import bound_runner_id, locked_unit
 
 
 @contextmanager
-def runner_locked(adapter: object) -> Generator[LockedRunnerTransaction]:
+def connection_for_runner(adapter: object) -> Generator[LockedRunnerTransaction]:
     """A unit over ``adapter``'s connections locking the key of the runner they are bound to, committed when the
     block exits cleanly."""
     with locked_unit(adapter, runner_lock(bound_runner_id(adapter))) as transaction:
@@ -33,7 +33,7 @@ def record_takeover_in_unit(
     """``store.record_takeover(**fields)`` on a fresh runner-locked unit, committed when the call returns — with the
     reference lease's re-minted ``lease_token_hash``, when given, written first on the same unit through ``store``'s
     token half, as an open composes it."""
-    with runner_locked(store) as transaction:
+    with connection_for_runner(store) as transaction:
         if lease_token_hash is not None:
             tokens = cast(IWriteTokenRepository, store)
             tokens.record_lease_token(
@@ -44,19 +44,19 @@ def record_takeover_in_unit(
 
 def record_ask_in_unit(asks: IWriteAskRepository, **fields: Any) -> None:
     """``asks.record_ask(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
-    with runner_locked(asks) as transaction:
+    with connection_for_runner(asks) as transaction:
         asks.record_ask(transaction=transaction, **fields)
 
 
 def record_requeue_in_unit(requeues: IWriteRequeueRepository, **fields: Any) -> None:
     """``requeues.record_requeue(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
-    with runner_locked(requeues) as transaction:
+    with connection_for_runner(requeues) as transaction:
         requeues.record_requeue(transaction=transaction, **fields)
 
 
 def record_local_pause_in_unit(pause: IWritePauseRepository, **fields: Any) -> int:
     """``pause.record_local_pause(**fields)`` on a fresh runner-locked unit, committed when the call returns."""
-    with runner_locked(pause) as transaction:
+    with connection_for_runner(pause) as transaction:
         return pause.record_local_pause(transaction=transaction, **fields)
 
 
@@ -64,7 +64,7 @@ def record_binding_recovery_in_unit(
     store: IWriteBindingRecoveryRepository, recovery: BindingRecovery, **fields: Any
 ) -> None:
     """``store.record_binding_recovery(recovery, **fields)`` on a fresh runner-locked unit."""
-    with runner_locked(store) as transaction:
+    with connection_for_runner(store) as transaction:
         store.record_binding_recovery(recovery, transaction=transaction, **fields)
 
 
@@ -72,7 +72,7 @@ def record_binding_release_in_unit(
     store: IWriteBindingRecoveryRepository, release: BindingRelease, **fields: Any
 ) -> bool:
     """``store.record_binding_release(release, **fields)`` on a fresh runner-locked unit."""
-    with runner_locked(store) as transaction:
+    with connection_for_runner(store) as transaction:
         return store.record_binding_release(release, transaction=transaction, **fields)
 
 

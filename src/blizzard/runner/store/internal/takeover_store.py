@@ -28,7 +28,7 @@ from blizzard.runner.store.internal.base import (
     pending_release,
     row_to_lease,
 )
-from blizzard.runner.store.internal.transactions import connection_in, runner_locked
+from blizzard.runner.store.internal.transactions import connection_for_runner, connection_in
 from blizzard.runner.store.schema import (
     asks,
     binding_recoveries,
@@ -45,6 +45,9 @@ from blizzard.runner.store.schema import (
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "takeovers"
 
 _log = get_logger("blizzard.runner.store")
 
@@ -69,7 +72,7 @@ class TakeoverStore:
         return row_to_lease(rows[0]) if rows else None
 
     def hold_facts(self, chunk_id: str, *, transaction: LockedRunnerTransaction) -> ChunkHoldFacts:
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         active = self._active_lease_on(conn, chunk_id)
         escalations = self._store.select(
             lease_closures.join(leases, leases.c.lease_id == lease_closures.c.lease_id), lease_closures.c.lease_id
@@ -134,7 +137,7 @@ class TakeoverStore:
         return conn.execute(parked).first() is None
 
     def takeover_scope_current(self, scope: TakeoverOpenScope, *, transaction: LockedRunnerTransaction) -> bool:
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         if self._requeue_pending_on(conn, scope.chunk_id):
             return False
         binding_stmt = (
@@ -223,7 +226,7 @@ class TakeoverStore:
     ) -> int | None:
         # The takeover, its fence fact and — when nothing is left to kill — the entry itself commit with the unit.
         seq: int | None = None
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         conn.execute(
             self._store.insert(takeovers).values(
                 takeover_id=takeover_id,

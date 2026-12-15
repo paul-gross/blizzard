@@ -22,6 +22,9 @@ from blizzard.runner.store.internal.transactions import connection_for, read_in
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_settings"
+
 _log = get_logger("blizzard.runner.store")
 
 

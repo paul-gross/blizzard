@@ -44,7 +44,7 @@ shell_attempt_events = Table(
     Column("start_ticks", Integer),
     Column("incarnation", String),
     PrimaryKeyConstraint("runner_id", "lease_id", "kind"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 Index("ix_shell_attempt_events_lease", shell_attempt_events.c.lease_id)
@@ -63,7 +63,7 @@ binding_release_intents = Table(
     Column("kind", String, nullable=False),
     Column("recorded_at", UtcDateTime, nullable=False),
     PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "binding_recovery"},
 )
 
 binding_release_completions = Table(
@@ -76,7 +76,7 @@ binding_release_completions = Table(
     Column("epoch", Integer, nullable=False),
     Column("completed_at", UtcDateTime, nullable=False),
     PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "binding_recovery"},
 )
 
 binding_recoveries = Table(
@@ -93,7 +93,7 @@ binding_recoveries = Table(
     Column("binding_ids", Text, nullable=False, info={"refers_to": "env_bindings.id", "reference_list": True}),
     Column("recorded_at", UtcDateTime, nullable=False),
     PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "binding_recovery"},
 )
 
 binding_recovery_completions = Table(
@@ -106,7 +106,7 @@ binding_recovery_completions = Table(
     Column("route_id", String, nullable=False),
     Column("completed_at", UtcDateTime, nullable=False),
     PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "binding_recovery"},
 )
 
 runner_settings = Table(
@@ -115,7 +115,7 @@ runner_settings = Table(
     Column("runner_id", String, primary_key=True),
     Column("revision", Integer, nullable=False),
     Column("updated_at", UtcDateTime, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "settings"},
 )
 
 runner_setting_entries = Table(
@@ -127,7 +127,7 @@ runner_setting_entries = Table(
     Column("at_default", Boolean, nullable=False),
     Column("revision", Integer, nullable=False),
     PrimaryKeyConstraint("runner_id", "key"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "settings"},
 )
 
 runner_setting_changes = Table(
@@ -142,7 +142,7 @@ runner_setting_changes = Table(
     Column("actor", String, nullable=False),
     Column("apply_id", String, nullable=True),
     Column("diff", Text, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "settings"},
 )
 Index("ix_runner_setting_changes_runner_id_id", runner_setting_changes.c.runner_id, runner_setting_changes.c.id)
 
@@ -165,7 +165,7 @@ store_locks = Table(
     metadata,
     Column("namespace", String, primary_key=True),
     Column("key", String, primary_key=True),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "locks"},
 )
 
 # --- Leases (the machine's execution right now) -----------------------------
@@ -185,7 +185,7 @@ leases = Table(
     Column("created_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 Index("ix_leases_chunk_id_epoch", leases.c.chunk_id, leases.c.epoch)
 
@@ -203,7 +203,7 @@ env_bindings = Table(
     Column("project_id", String, nullable=True),  # the bound chunk's project, as the hub names it
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "environments"},
 )
 
 # --- Binding targets (the repository branches a binding's environment was prepared at) ---
@@ -222,7 +222,7 @@ binding_targets = Table(
     Column("inherited", Boolean, nullable=False),
     Column("history", String, nullable=False, server_default="any"),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "environments"},
 )
 
 Index("ix_binding_targets_binding_id", binding_targets.c.binding_id)
@@ -236,7 +236,7 @@ fact_counters = Table(
     metadata,
     Column("runner_id", String, primary_key=True),
     Column("last_seq", Integer, nullable=False),  # the greatest seq this runner has issued
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "seam"},
 )
 
 # --- Outbox counters (the last seq each runner's outbox lanes issued) ---
@@ -253,7 +253,7 @@ outbox_counters = Table(
     Column("lane", String, nullable=False),  # outbound | transcript
     Column("last_seq", Integer, nullable=False),  # the greatest seq this runner's lane has issued
     PrimaryKeyConstraint("runner_id", "lane", name="pk_outbox_counters"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "seam"},
 )
 
 # --- Outbound buffer (store-and-forward, per-runner monotonic seq) ----------
@@ -273,7 +273,7 @@ outbound_buffer = Table(
     PrimaryKeyConstraint("runner_id", "seq", name="pk_outbound_buffer"),
     # Retention/pending-floor contract: see
     # `IWriteOutboundRepository.prune_outbound`'s own docstring.
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "outbound"},
 )
 
 # `pending_outbound`/`pending_submission_lease_ids` both filter on
@@ -293,7 +293,7 @@ heartbeats = Table(
     Column("lease_id", String, nullable=False),  # the attempt the beat belongs to (BLIZZARD_LEASE_ID)
     Column("beat_at", UtcDateTime, nullable=False),  # injected-clock stamp of the tool call
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # Serves `max(beat_at) WHERE lease_id = ?`: trailing `beat_at` lets sqlite
@@ -327,7 +327,7 @@ lease_context = Table(
     Column("work_refs", Text, nullable=True),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # --- Lease spawns (the spawn generation of each attempt) ----------
@@ -358,7 +358,7 @@ lease_spawns = Table(
     Column("runner_settings_revision", Integer, nullable=True),
     Column("transcripts_root", Text, nullable=True),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # --- Lease closures (closed iff a closure fact exists — facts-not-status) -----
@@ -376,7 +376,7 @@ lease_closures = Table(
     # Why an escalating closure escalated (an ``EscalationCause``); NULL on every other closure.
     Column("escalation_cause", String, nullable=True),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 # The trace sweep's window read, in cursor order.
 Index("ix_lease_closures_closed_at_lease_id", lease_closures.c.closed_at, lease_closures.c.lease_id)
@@ -395,7 +395,7 @@ trace_cursor = Table(
     Column("span_count", Integer, nullable=False),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 Index("ix_trace_cursor_recorded_at_id", trace_cursor.c.recorded_at, trace_cursor.c.id)
 
@@ -406,7 +406,7 @@ trace_export_latch = Table(
     Column("kind", String, nullable=False),  # trace-export-failed | trace-export-recovered
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 Index("ix_trace_export_latch_recorded_at_id", trace_export_latch.c.recorded_at, trace_export_latch.c.id)
 Index(
@@ -429,7 +429,7 @@ binding_releases = Table(
     Column("lease_epoch_floor", Integer, nullable=True),  # newest local mint when this binding was released
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "environments"},
 )
 
 # `HELD_BINDING` correlates on this triple's (chunk_id, environment_id) prefix, once per `env_bindings` row asked
@@ -461,7 +461,7 @@ asks = Table(
     Column("harness_id", String, nullable=True),
     Column("asked_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "asks"},
 )
 
 # --- Park / resume (the chunk's dormancy on a question) ----------------------
@@ -478,7 +478,7 @@ park_facts = Table(
     Column("question_id", String, nullable=False),  # the ask this park is on
     Column("parked_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "asks"},
 )
 
 park_resumes = Table(
@@ -489,7 +489,7 @@ park_resumes = Table(
     Column("question_id", String, nullable=False),
     Column("resumed_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "asks"},
 )
 
 # --- Pause park / resume (dormancy on an operator pause) ---------
@@ -508,7 +508,7 @@ pause_parks = Table(
     # Why the lease parked: ``usage-limit`` for a usage-limited generation's park, NULL for an operator pause.
     Column("cause", String, nullable=True),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "pause"},
 )
 
 pause_park_resumes = Table(
@@ -519,7 +519,7 @@ pause_park_resumes = Table(
     Column("resumed_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "pause"},
 )
 
 # --- Resume intent (the restart resume marker) -------------------------------
@@ -532,7 +532,7 @@ resume_intents = Table(
     Column("lease_id", String, nullable=False),
     Column("marked_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 resume_clears = Table(
@@ -542,7 +542,7 @@ resume_clears = Table(
     Column("lease_id", String, nullable=False),
     Column("cleared_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # --- Session-end signal (the durable "declared done" fact) -------------------
@@ -555,7 +555,7 @@ session_ends = Table(
     Column("lease_id", String, nullable=False),  # BLIZZARD_LEASE_ID the SessionEnd hook inherited
     Column("ended_at", UtcDateTime, nullable=False),  # injected-clock stamp of the session's exit
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # --- Hub control mirror (the declarative pause brake) ------------------------
@@ -569,7 +569,7 @@ hub_control = Table(
     Column("updated_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     UniqueConstraint("runner_id", name="uq_hub_control_runner_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "pause"},
 )
 
 # --- Runner identity (who this runner is at its hub) -------------------------
@@ -589,7 +589,7 @@ runner_identity = Table(
     # yet" apart from an answer serving nothing (no ``hub_served_projects`` rows either way).
     Column("projects_answered_at", UtcDateTime, nullable=True),
     UniqueConstraint("runner_id", name="uq_runner_identity_runner_id"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "identity"},
 )
 
 # --- Served projects (the hub's latest answer to the runner's declaration) ----
@@ -610,7 +610,7 @@ hub_served_projects = Table(
     Column("answered_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     UniqueConstraint("runner_id", "position", name="uq_hub_served_projects_runner_id_position"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "served_projects"},
 )
 
 # --- Local pause facts (the runner's own brake) -------------------
@@ -625,7 +625,7 @@ local_pause_facts = Table(
     Column("set_by", String, nullable=False),
     Column("reason", String, nullable=True),  # None on an unreasoned pause/clear
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "pause"},
 )
 
 # --- Workspace prompt override (deprecated) --------------------------
@@ -637,7 +637,7 @@ workspace_prompt = Table(
     Column("workspace_id", String, primary_key=True),
     Column("prompt", Text, nullable=False),
     Column("updated_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_WORKSPACE, "deprecated": "0.5"},
+    info={"scope": "host", "transfer": HOST_TRANSFER_WORKSPACE, "deprecated": "0.5", "owner": "workspace_prompt"},
 )
 
 # --- Daemon liveness (when the runner was last known alive) -------
@@ -648,7 +648,7 @@ daemon_liveness = Table(
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("alive_at", UtcDateTime, nullable=False),  # injected-clock stamp of the newest tick
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "daemon_liveness"},
 )
 
 # --- Takeovers (the operator's session over a parked chunk) -------
@@ -667,7 +667,7 @@ takeovers = Table(
     Column("hold_epoch", Integer, nullable=True),  # the chunk's latest epoch when the takeover opened
     Column("opened_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "takeovers"},
 )
 
 takeover_ends = Table(
@@ -677,7 +677,7 @@ takeover_ends = Table(
     Column("takeover_id", String, nullable=False),
     Column("ended_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "takeovers"},
 )
 
 # One row per takeover whose entry completed: the commands that displace a live worker ran and the person was
@@ -688,7 +688,7 @@ takeover_entries = Table(
     Column("takeover_id", String, ForeignKey("takeovers.takeover_id"), primary_key=True),
     Column("entered_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "takeovers"},
 )
 
 # --- Requeues (the explicit hand-back after a human hold) --------
@@ -702,7 +702,7 @@ requeues = Table(
     Column("requeued_at", UtcDateTime, nullable=False),  # supersedes an earlier escalation
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "requeues"},
 )
 
 # --- Escalation closures (the hub ended a chunk this box escalated — #292) ---
@@ -716,7 +716,7 @@ escalation_closures = Table(
     Column("reason", String, nullable=False),  # the hub status observed: `stopped` or `done`
     Column("closed_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "escalations"},
 )
 
 # --- Usage facts (cost/token telemetry per invocation) -----------
@@ -753,7 +753,7 @@ usage_facts = Table(
     # The effort the invocation was launched at, in its harness's own name — nullable and
     # un-backfilled; NULL declares unknown, never a value.
     Column("effort", String, nullable=True),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "usage"},
 )
 
 # --- Route capability tokens (the runner's stash) ---------------
@@ -767,7 +767,7 @@ route_tokens = Table(
     Column("acquired_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     PrimaryKeyConstraint("runner_id", "chunk_id", name="pk_route_tokens"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "tokens"},
 )
 
 # --- Lease capability tokens -------------------------------------
@@ -780,7 +780,7 @@ lease_tokens = Table(
     Column("token_hash", Text, nullable=False),
     Column("minted_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "tokens"},
 )
 # A request that carries only the token finds its lease by hash.
 Index("ix_lease_tokens_token_hash", lease_tokens.c.token_hash)
@@ -800,7 +800,7 @@ attachments = Table(
     Column("content", Text, nullable=False),
     Column("attached_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "attachments"},
 )
 
 # `attachments_for_lease` groups by `name` within one lease's rows for
@@ -819,7 +819,7 @@ nudge_facts = Table(
     Column("nudged_at", UtcDateTime, nullable=False),
     Column("exit_generation", Integer, nullable=True),  # NULL for facts recorded before generations were kept
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "checks"},
 )
 
 # --- Check results + the checks-ran guard -----------------------
@@ -840,7 +840,7 @@ check_results = Table(
     Column("output_tail", Text, nullable=False),
     Column("ran_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "checks"},
 )
 
 checks_ran = Table(
@@ -851,7 +851,7 @@ checks_ran = Table(
     Column("epoch", Integer, nullable=False),
     Column("ran_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "checks"},
 )
 
 # --- In-flight judgement elicitations --------------------------
@@ -879,7 +879,7 @@ in_flight_elicitations = Table(
     # keeps that link unambiguous. Recorded `bzh:sql-portable` exemption in
     # blizzard-context:/standards/persistence.md.
     sqlite_autoincrement=True,
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "elicitations"},
 )
 
 # --- Transcript invocation boundaries -------------------------
@@ -903,7 +903,7 @@ invocation_boundaries = Table(
     Column("closed_at", UtcDateTime, nullable=True),
     Column("closed_reason", String, nullable=True),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "invocation_boundaries"},
 )
 Index("ix_invocation_boundaries_lease_id", invocation_boundaries.c.lease_id)
 
@@ -920,7 +920,7 @@ invocation_boundary_advances = Table(
     Column("start_unreadable", Boolean, nullable=False, server_default=false()),
     Column("advanced_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "invocation_boundaries"},
 )
 Index(
     "ix_invocation_boundary_advances_boundary",
@@ -938,7 +938,7 @@ jwt_jti_seen = Table(
     Column("jti", String, primary_key=True),
     Column("aud", String, nullable=False),
     Column("expires_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "jti_cache"},
 )
 
 # --- Git-commit declarations -------------------------------------
@@ -958,7 +958,7 @@ git_commit_declarations = Table(
     Column("commit", String, nullable=False),
     Column("declared_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "git_commit_declarations"},
 )
 
 # --- Session preamble facts (the standing prose last sent) ------
@@ -974,7 +974,7 @@ session_preamble_facts = Table(
     Column("workspace_digest", String, nullable=False),  # sha256 of the resolved layer 2
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "leases"},
 )
 
 # --- External subscription usage samples ------------------------
@@ -994,7 +994,7 @@ external_usage_samples = Table(
     # The closed-set SampleMissReason value on a miss, NULL on a successful sample.
     # Read-only for this table's own writer — never derived at read time.
     Column("miss_reason", String, nullable=True),
-    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND},
+    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND, "owner": "external_usage"},
 )
 
 # `prune_external_usage_samples`'s per-slug newest-attempt lookup reads
@@ -1009,7 +1009,7 @@ credential_renewal_claims = Table(
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("slug", String, nullable=False),
     Column("claimed_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND},
+    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND, "owner": "external_usage"},
 )
 
 Index(
@@ -1035,7 +1035,7 @@ credential_renewal_outcomes = Table(
         "('renewer_unavailable', 'timed_out', 'vendor_refused', 'protocol_error')",
         name="ck_credential_renewal_outcomes_failure_reason",
     ),
-    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND},
+    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND, "owner": "external_usage"},
 )
 
 # --- Live session-context samples (the warn lane) ----------------------------
@@ -1053,7 +1053,7 @@ context_samples = Table(
     Column("context_tokens", Integer, nullable=True),
     Column("sampled_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "usage"},
 )
 
 # --- Execution observations (the harness's evidence of a lease's own execution) ---
@@ -1077,7 +1077,7 @@ execution_observations = Table(
     # The progress anchor this row's no-progress warning fired on; NULL = the row warned nothing.
     Column("warned_anchor_at", UtcDateTime, nullable=True),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "execution_observations"},
 )
 
 Index("ix_execution_observations_lease_id_id", execution_observations.c.lease_id, execution_observations.c.id)
@@ -1130,7 +1130,7 @@ transcript_segments = Table(
     Column("finalized_at", UtcDateTime, nullable=True),  # NULL = still open; set by step close
     Column("stamped_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "transcripts"},
 )
 
 # Every per-chunk read filters `chunk_id` and orders by `stamped_at, segment_id`;
@@ -1164,7 +1164,7 @@ transcript_outbound_buffer = Table(
     Column("acked_at", UtcDateTime, nullable=True),
     Column("runner_id", String, nullable=False),
     PrimaryKeyConstraint("runner_id", "seq", name="pk_transcript_outbound_buffer"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "transcripts"},
 )
 
 # --- Graph artifacts (the pinned mint's `artifacts:` declarations) ------
@@ -1179,7 +1179,7 @@ graph_artifacts = Table(
     Column("kind", String, nullable=False),
     Column("content", Text, nullable=False),
     Column("recorded_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_MERGE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_MERGE, "owner": "graph_artifacts"},
 )
 
 # --- Selftest results — latest-wins-per-harness_id (bzh:facts-not-status) ---
@@ -1193,7 +1193,7 @@ selftest_results = Table(
     Column("error", Text, nullable=True),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "selftest"},
 )
 
 # --- Provider-overload backoff facts --------------------------
@@ -1217,7 +1217,7 @@ overload_facts = Table(
     Column("observed_at", UtcDateTime, nullable=False),
     Column("resume_after", UtcDateTime, nullable=True),  # NULL = a recorded fall-through
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "overload"},
 )
 
 overload_resets = Table(
@@ -1228,7 +1228,7 @@ overload_resets = Table(
     Column("epoch", Integer, nullable=False),
     Column("reset_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "overload"},
 )
 
 # --- Host identity (who this host is at its hub) ------------------------------
@@ -1241,7 +1241,7 @@ host_identity = Table(
     Column("host_id", String, nullable=False),  # hub-minted
     Column("tenant_id", String, nullable=True),  # NULL until a hub that names it answers
     Column("registered_at", UtcDateTime, nullable=False),  # injected-clock stamp of the registration
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_identity"},
 )
 
 # --- Host settings (the host-level pass and session keys, one record per host) ---
@@ -1255,7 +1255,7 @@ host_settings = Table(
     Column("revision", Integer, nullable=False),  # 1 at the first write; +1 per committed write
     Column("updated_at", UtcDateTime, nullable=False),
     CheckConstraint("id = 1", name="ck_host_settings_singleton"),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 
 host_setting_entries = Table(
@@ -1265,7 +1265,7 @@ host_setting_entries = Table(
     Column("value", Text, nullable=True),  # JSON: the key's whole value; null when at_default
     Column("at_default", Boolean, nullable=False),
     Column("revision", Integer, nullable=False),  # the host revision that last wrote it
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 
 host_setting_changes = Table(  # append-only
@@ -1298,7 +1298,7 @@ host_outbound_buffer = Table(
     # A deleted tail row's rowid must never be reissued as a later `seq`; recorded `bzh:sql-portable`
     # exemption in blizzard-context:/standards/persistence.md.
     sqlite_autoincrement=True,
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_lane"},
 )
 
 # --- Host high-water seen (the last mark the hub answered on the host's lane) ---
@@ -1310,7 +1310,7 @@ host_high_water_seen = Table(
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("seq", Integer, nullable=False),  # the greatest seq the hub answered as applied
     Column("updated_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_lane"},
 )
 
 # --- Host ingests (each runner this host took in from another store) -----------
@@ -1324,7 +1324,7 @@ host_ingests = Table(
     Column("source", String, nullable=False),  # the resolved source the rows were copied from
     Column("source_alive_at", UtcDateTime, nullable=True),  # the source's last liveness stamp; NULL if it never ticked
     Column("ingested_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_ingest"},
 )
 
 # --- Runner hub tokens (each runner's hub bearer token, sealed under the host's key) ---
@@ -1339,7 +1339,7 @@ runner_hub_tokens = Table(
     Column("key_id", String, nullable=False),  # the host-key generation that sealed it
     Column("revision", Integer, nullable=False),  # bound into the seal; moves on every replacement
     Column("updated_at", UtcDateTime, nullable=False),  # injected-clock stamp of the last write
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "hub_tokens"},
 )
 
 # --- Hosted runners (the runners this host holds, and how each came and went) -------
@@ -1352,7 +1352,7 @@ hosted_runners = Table(
     Column("runner_id", String, primary_key=True),
     Column("added_at", UtcDateTime, nullable=False),  # injected-clock stamp of its first `added` fact
     Column("added_by", String, nullable=False),  # the actor of that fact
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "hosted_runners"},
 )
 
 hosted_runner_facts = Table(
@@ -1364,7 +1364,7 @@ hosted_runner_facts = Table(
     Column("op", String, nullable=False),  # "added" | "retired"
     Column("actor", String, nullable=False),
     Column("door", String, nullable=False),  # seed | cli | page | api | apply | hub
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "hosted_runners"},
 )
 Index("ix_hosted_runner_facts_runner_id_id", hosted_runner_facts.c.runner_id, hosted_runner_facts.c.id)
 
@@ -1378,7 +1378,7 @@ host_workspaces = Table(
     Column("revision", Integer, nullable=False),  # 1 at the create or seed; +1 per committed write
     Column("settings", Text, nullable=False),  # JSON: every [[workspace]] key but id
     Column("created_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 
 host_workspace_facts = Table(
@@ -1390,7 +1390,7 @@ host_workspace_facts = Table(
     Column("op", String, nullable=False),  # "retired" | "enabled"
     Column("actor", String, nullable=False),
     Column("door", String, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 Index("ix_host_workspace_facts_workspace_id_id", host_workspace_facts.c.workspace_id, host_workspace_facts.c.id)
 
@@ -1402,7 +1402,7 @@ host_subscriptions = Table(
     Column("revision", Integer, nullable=False),  # 1 at the create or seed; +1 per committed write
     Column("settings", Text, nullable=False),  # JSON: every [[subscription]] key but slug and provider
     Column("created_at", UtcDateTime, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 
 host_subscription_facts = Table(
@@ -1414,7 +1414,7 @@ host_subscription_facts = Table(
     Column("op", String, nullable=False),  # "retired" | "enabled"
     Column("actor", String, nullable=False),
     Column("door", String, nullable=False),
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 Index("ix_host_subscription_facts_slug_id", host_subscription_facts.c.slug, host_subscription_facts.c.id)
 
@@ -1440,7 +1440,7 @@ subscription_usage_limits = Table(
         "lease_id", "epoch", "generation", "invocation_kind", name="uq_subscription_usage_limits_invocation"
     ),
     CheckConstraint("invocation_kind IN ('worker', 'judge')", name="ck_subscription_usage_limits_invocation_kind"),
-    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND},
+    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND, "owner": "host_usage_limits"},
 )
 
 Index(
@@ -1468,7 +1468,7 @@ runner_usage_limits = Table(
         "runner_id", "lease_id", "epoch", "generation", "invocation_kind", name="uq_runner_usage_limits_invocation"
     ),
     CheckConstraint("invocation_kind IN ('worker', 'judge')", name="ck_runner_usage_limits_invocation_kind"),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "usage_limits"},
 )
 
 Index("ix_runner_usage_limits_runner_id_marked_at", runner_usage_limits.c.runner_id, runner_usage_limits.c.marked_at)
@@ -1480,7 +1480,7 @@ subscription_floor_clears = Table(
     Column("slug", String, nullable=False),
     Column("cleared_at", UtcDateTime, nullable=False),
     Column("by", String, nullable=False),  # who opened the floor by hand
-    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND},
+    info={"scope": "host", "transfer": HOST_TRANSFER_APPEND, "owner": "host_usage_limits"},
 )
 
 Index(
@@ -1496,7 +1496,7 @@ runner_floor_clears = Table(
     Column("runner_id", String, nullable=False),
     Column("cleared_at", UtcDateTime, nullable=False),
     Column("by", String, nullable=False),
-    info={"scope": "runner"},
+    info={"scope": "runner", "owner": "usage_limits"},
 )
 
 Index("ix_runner_floor_clears_runner_id_cleared_at", runner_floor_clears.c.runner_id, runner_floor_clears.c.cleared_at)

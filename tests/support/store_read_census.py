@@ -362,11 +362,11 @@ from tests.support.scaffolding import (
 )
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import (
+    connection_for_runner,
     record_ask_in_unit,
     record_local_pause_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
-    runner_locked,
 )
 from tests.support.trace_hub import FnWorkRefLabels
 
@@ -921,7 +921,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
 
     read = RunnerReadStores.of(stores)
     binding_ids = stores.environments.held_binding_ids(chunk_1)
-    with runner_locked(stores.takeover) as unit:
+    with connection_for_runner(stores.takeover) as unit:
         stores.binding_recovery.record_binding_recovery(
             BindingRecovery(chunk_1, lease_1, "route-1", 1, "ws_1", ("env-1",), binding_ids),
             recorded_at=_t(6),
@@ -971,7 +971,7 @@ RunnerRecipe = Callable[[RunnerWorld], object]
 #: Every reflected runner ``(Protocol, method)``, mapped to a recipe run against :func:`build_runner_world`'s world.
 def _hold_facts_under_lock(w: RunnerWorld) -> object:
     """A chunk's hold facts, read as every decision reads them: on a unit locking the world's runner."""
-    with runner_locked(w.stores.takeover) as transaction:
+    with connection_for_runner(w.stores.takeover) as transaction:
         return w.stores.takeover.hold_facts(w.chunk_1, transaction=transaction)
 
 

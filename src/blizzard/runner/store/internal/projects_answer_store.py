@@ -12,6 +12,9 @@ from blizzard.runner.store.schema import hub_served_projects, runner_identity
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerTransaction
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "served_projects"
+
 _log = get_logger("blizzard.runner.store")
 
 

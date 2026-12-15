@@ -73,11 +73,11 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.takeover_unit import (
+    connection_for_runner,
     held_reads,
     record_ask_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
-    runner_locked,
 )
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
@@ -213,7 +213,7 @@ def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_exec
         _ask(store, _worker(store))
 
     intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws1", ("other",), store.held_binding_ids("ch_1"))
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         future = spawn_executor.submit(ask)
         assert started.wait(5)
         store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)
@@ -230,7 +230,7 @@ def test_ask_preceding_admission_is_seen_under_the_runner_lock(tmp_path: Path) -
     )
     lease = store.active_lease("lease_1")
     assert lease is not None
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         assert not recovery_admissible(store.hold_facts("ch_1", transaction=unit), lease)
 
 
@@ -240,7 +240,7 @@ def test_requeue_preceding_admission_is_seen_under_the_runner_lock(tmp_path: Pat
     record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     lease = store.active_lease("lease_1")
     assert lease is not None
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         assert not recovery_admissible(store.hold_facts("ch_1", transaction=unit), lease)
 
 
@@ -292,7 +292,7 @@ def test_takeover_refuses_pending_lease_less_release(tmp_path: Path) -> None:
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
     scope = _open_scope(store)
     intent = BindingRelease("ch_1", "route", 2, "ws1", ("e1",), store.held_binding_ids("ch_1"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     with pytest.raises(ChunkNotTakeable):
         _two_workspace_service(store).open(scope, force=False)

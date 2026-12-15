@@ -22,7 +22,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import runner_locked
+from tests.support.takeover_unit import connection_for_runner
 
 _NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
 
@@ -39,11 +39,11 @@ def test_the_lease_mint_and_the_takeover_open_write_no_lease_token_row(tmp_path:
     leases, takeovers = LeaseRecordStore(connections), TakeoverStore(connections)
 
     leases.record_mint(new_mint(NewLease("lease_1", "ch_1", "gr_1", "nd_build", "build", 1, 2, _NOW)))
-    with runner_locked(leases) as transaction:
+    with connection_for_runner(leases) as transaction:
         leases.record_mint(
             new_mint(NewLease("lease_2", "ch_1", "gr_1", "nd_build", "build", 2, 2, _NOW)), transaction=transaction
         )
-    with runner_locked(takeovers) as transaction:
+    with connection_for_runner(takeovers) as transaction:
         takeovers.record_takeover(
             transaction=transaction,
             takeover_id="tko_1",

@@ -26,7 +26,7 @@ from blizzard.runner.store.internal.base import (
     insert_outbox_row,
     pause_parked_lease_ids,
 )
-from blizzard.runner.store.internal.transactions import connection_for, connection_in, runner_locked
+from blizzard.runner.store.internal.transactions import connection_for, connection_for_runner, connection_in
 from blizzard.runner.store.schema import (
     asks,
     lease_closures,
@@ -36,6 +36,9 @@ from blizzard.runner.store.schema import (
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "asks"
 
 # `bzh:open-facts-declare-closure`: a hub-terminal chunk retires its lease (`lease_closures`) without a resume,
 # so a park on a closed lease stands no longer.
@@ -156,7 +159,7 @@ class AskStore:
         session: SessionReference | None = None,
         transaction: LockedRunnerTransaction,
     ) -> None:
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         conn.execute(
             self._store.insert(asks).values(
                 lease_id=lease_id,

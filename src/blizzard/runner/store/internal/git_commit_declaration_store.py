@@ -16,6 +16,9 @@ from blizzard.runner.store.schema import git_commit_declarations
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "git_commit_declarations"
+
 _log = get_logger("blizzard.runner.store")
 
 
