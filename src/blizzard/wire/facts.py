@@ -19,61 +19,61 @@ class RawFact(BaseModel):
 
 
 class LeaseMintedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["lease.minted"]
     payload: bodies.LeaseMinted
 
 
 class EscalationRecordedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["escalation.recorded"]
     payload: bodies.EscalationRecorded
 
 
 class QuestionAskedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["question.asked"]
     payload: bodies.QuestionAskedFactPayload
 
 
 class AnswerDeliveredFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["answer.delivered"]
     payload: bodies.AnswerDelivered
 
 
 class RunnerPausedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["runner.locally_paused"]
     payload: bodies.PauseReported = bodies.PauseReported()
 
 
 class RunnerResumedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["runner.locally_resumed"]
     payload: bodies.PauseReported = bodies.PauseReported()
 
 
 class UsageRecordedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["usage.recorded"]
     payload: bodies.UsageRecorded
 
 
 class EventRecordedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["event.recorded"]
     payload: bodies.EventRecorded
 
 
 class UsageSampledFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["external_subscription_usage.sampled"]
     payload: bodies.UsageSampled
 
 
 class UsageMissedFact(BaseModel):
-    seq: int
+    seq: bodies.StoredFactInteger
     kind: Literal["external_subscription_usage.missed"]
     payload: bodies.UsageMissed
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Annotated
 
-from pydantic import BeforeValidator, FiniteFloat, StrictInt
+from pydantic import BeforeValidator, Field, FiniteFloat, Strict
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.untyped import as_list, as_table
@@ -19,6 +19,9 @@ def _windows(value: object) -> list[object]:
     return as_list(value) or []
 
 
+# PostgreSQL INTEGER is the narrower of the two stores' signed integer columns.
+StoredFactInteger = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+_PayloadInteger = Annotated[StoredFactInteger, Strict()]
 _OptionalString = Annotated[str | None, BeforeValidator(_optional_string)]
 
 
@@ -26,7 +29,7 @@ _OptionalString = Annotated[str | None, BeforeValidator(_optional_string)]
 @dataclass(frozen=True, kw_only=True)
 class LeaseMinted:
     chunk_id: str
-    epoch: StrictInt
+    epoch: _PayloadInteger
     lease_id: str | None = None
     route_token: str | None = None
 
@@ -35,7 +38,7 @@ class LeaseMinted:
 @dataclass(frozen=True, kw_only=True)
 class EscalationRecorded:
     chunk_id: str
-    epoch: StrictInt
+    epoch: _PayloadInteger
     lease_id: str | None = None
     takeover_command: str = ""
     wrapped_takeover_command: str = ""
@@ -52,7 +55,7 @@ class QuestionAskedFactPayload:
     node_id: str | None = None
     session_id: str | None = None
     harness_id: str | None = None
-    epoch: StrictInt
+    epoch: _PayloadInteger
     lease_id: str | None = None
     question: str
     options: list[str] = field(default_factory=list[str])
@@ -83,16 +86,16 @@ class PauseReported:
 class UsageRecorded:
     chunk_id: str
     node_id: str
-    epoch: StrictInt
+    epoch: _PayloadInteger
     kind: str
     model: str
     harness_id: str | None = None
     harness_version: str | None = None
     effort: str | None = None
-    input_tokens: StrictInt
-    output_tokens: StrictInt
-    cache_read_tokens: StrictInt
-    cache_create_tokens: StrictInt
+    input_tokens: _PayloadInteger
+    output_tokens: _PayloadInteger
+    cache_read_tokens: _PayloadInteger
+    cache_create_tokens: _PayloadInteger
     cost_usd: FiniteFloat | None = None
     estimated_cost_usd: FiniteFloat | None = None
 

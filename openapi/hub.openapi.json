@@ -1090,6 +1090,8 @@
             "$ref": "#/components/schemas/AnswerDelivered"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -11130,6 +11132,8 @@
             "title": "Detail"
           },
           "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Epoch",
             "type": "integer"
           },
@@ -11184,6 +11188,8 @@
             "$ref": "#/components/schemas/EscalationRecorded"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -11363,6 +11369,8 @@
             "$ref": "#/components/schemas/EventRecorded"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -18925,6 +18933,8 @@
             "type": "string"
           },
           "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Epoch",
             "type": "integer"
           },
@@ -18969,6 +18979,8 @@
             "$ref": "#/components/schemas/LeaseMinted"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -22096,6 +22108,8 @@
             "$ref": "#/components/schemas/QuestionAskedFactPayload"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -22126,6 +22140,8 @@
             "type": "string"
           },
           "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Epoch",
             "type": "integer"
           },
@@ -27026,6 +27042,8 @@
             }
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -27733,6 +27751,8 @@
             }
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -32684,6 +32704,8 @@
             "$ref": "#/components/schemas/UsageMissed"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -32699,10 +32721,14 @@
       "UsageRecorded": {
         "properties": {
           "cache_create_tokens": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Cache Create Tokens",
             "type": "integer"
           },
           "cache_read_tokens": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Cache Read Tokens",
             "type": "integer"
           },
@@ -32733,6 +32759,8 @@
             "title": "Effort"
           },
           "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Epoch",
             "type": "integer"
           },
@@ -32770,6 +32798,8 @@
             "title": "Harness Version"
           },
           "input_tokens": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Input Tokens",
             "type": "integer"
           },
@@ -32786,6 +32816,8 @@
             "type": "string"
           },
           "output_tokens": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Output Tokens",
             "type": "integer"
           }
@@ -32815,6 +32847,8 @@
             "$ref": "#/components/schemas/UsageRecorded"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }
@@ -32893,6 +32927,8 @@
             "$ref": "#/components/schemas/UsageSampled"
           },
           "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Seq",
             "type": "integer"
           }

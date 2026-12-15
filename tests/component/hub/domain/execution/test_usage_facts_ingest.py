@@ -274,6 +274,37 @@ def test_a_conflict_on_a_mark_no_push_moved_surfaces_rather_than_retrying(
     assert _stored_costs(hub, chunk_id) == []
 
 
+def test_out_of_range_usage_does_not_block_later_facts(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    client = hub.client
+    chunk_id, node_id = _claim(hub)
+    payload = _usage_payload(node_id, epoch=1, cost_usd=None)
+    payload.update(chunk_id=chunk_id, input_tokens=10**30)
+    facts: list[dict[str, object]] = [
+        {"seq": 1, "kind": "usage.recorded", "payload": payload},
+        {"seq": 2, "kind": "runner.locally_resumed", "payload": {}},
+    ]
+    body = {"runner_id": "r1", "facts": facts}
+    response = client.post("/api/fleet/events", json=body)
+    assert response.status_code == 200, response.text
+    ack = response.json()
+    assert ack["rejected"] == [1]
+    assert ack["applied"] == [2]
+    assert ack["high_water"] == 2
+    replay = client.post("/api/fleet/events", json=body).json()
+    assert replay["already_applied"] == [1, 2]
+    assert replay["applied"] == replay["rejected"] == []
+    assert replay["high_water"] == 2
+    assert client.get(f"/api/chunks/{chunk_id}").json()["usage"] == []
+
+    facts[0] = {"seq": 3, "kind": "usage.recorded", "payload": {**payload, "input_tokens": 2**31 - 1}}
+    facts[1] = {"seq": 2**31, "kind": "runner.locally_paused", "payload": {}}
+    boundary = client.post("/api/fleet/events", json=body).json()
+    assert boundary["applied"] == [3]
+    assert boundary["rejected"] == [2**31]
+    assert boundary["high_water"] == 3
+
+
 def test_usage_fact_lands_per_step_and_derives_the_chunk_total(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id, node_id = _claim(hub)

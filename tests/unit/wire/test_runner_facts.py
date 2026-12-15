@@ -79,3 +79,16 @@ def test_skew_checker_reaches_each_payload_through_the_open_union() -> None:
             v.where == f"{model}.future" and v.reason == "request property became required"
             for v in classify_spec_diff(base, head)
         )
+
+
+@pytest.mark.parametrize("kind", ["lease.minted", "escalation.recorded", "question.asked", "usage.recorded"])
+def test_persisted_fact_integers_fit_both_stores(kind: str) -> None:
+    payload = _MINIMAL[kind]
+    for key in payload:
+        if key != "epoch" and not key.endswith("_tokens"):
+            continue
+        for value in (-(2**31) - 1, -(2**31), 2**31 - 1, 2**31):
+            batch = RunnerFactBatch.model_validate(
+                {"facts": [{"seq": 1, "kind": kind, "payload": {**payload, key: value}}]}
+            )
+            assert isinstance(batch.facts[0], RawFact) == (value < -(2**31) or value >= 2**31), (key, value)
