@@ -3,6 +3,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import { test as plain, expect as plainExpect } from '@playwright/test';
 import { hubApi } from '../client/clients';
+import { HubInternal } from '../client/internal';
 import { Ledger } from '../client/ledger';
 import { isAlive } from '../daemons/process';
 import { runDir } from '../env';
@@ -80,6 +81,21 @@ for (const declared of LEVELS) {
       } else {
         expect(project.slug).toBe('default');
       }
+    });
+  });
+}
+
+for (const declared of ['fresh-tenant', 'fresh-hub'] as const) {
+  test.describe(`otherTenant at ${declared}`, () => {
+    test.use({ isolation: declared });
+
+    test('is an open tenant on the test’s own hub, distinct from the test’s tenant', async ({ tenant, otherTenant, testHub }) => {
+      const other = await otherTenant();
+      expect(other.id).not.toBe(tenant.id);
+      const admin = new HubInternal(testHub.coordinates.url, undefined, async () => (await testHub.superuser())?.session);
+      const open = (await admin.listTenants()).filter((candidate) => candidate.state === 'open').map((candidate) => candidate.tenant_id);
+      expect(open).toContain(other.id);
+      expect(open).toContain(tenant.id);
     });
   });
 }

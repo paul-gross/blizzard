@@ -38,7 +38,7 @@ for (const client of clients) {
 for (const hub of clients) {
   for (const runner of clients) {
     test(`Fleet ${hub} hub and ${runner} runner resume an answered worker and publish its staged output`, async ({
-      api, claimBarrier, fleetCli, forge, project, repository, runnerHost, tenant, testHub, workerCheckpoint,
+      api, claimBarrier, fleetCli, forge, project, repository, otherTenant, runnerHost, tenant, testHub, workerCheckpoint,
     }) => {
       const graph = {
         name: 'default-delivery', entry: 'inspect', nodes: {
@@ -136,10 +136,10 @@ for (const hub of clients) {
       const parked = await detail();
       expect(parked).toMatchObject({ chunk_id: id, status: 'waiting_on_human', questions: [question] });
       // Address the real question from outside its tenant, then give the runner a pickup turn.
-      const otherTenant = testHub.coordinates.commonTenantId!;
-      expect(otherTenant).not.toBe(tenant.id);
+      const other = (await otherTenant()).id;
+      expect(other).not.toBe(tenant.id);
       expect(await fleetCli(hub, 'hub', [
-        'question', 'answer', questionId, 'release', '--hub-url', testHub.coordinates.url, '--tenant', otherTenant,
+        'question', 'answer', questionId, 'release', '--hub-url', testHub.coordinates.url, '--tenant', other,
       ])).toMatchObject({ code: 1, stdout: '', stderr: expect.stringContaining(`unknown question ${questionId}`) });
       expect((await runnerHost.step()).outcome).toBe('completed');
       expect(await detail()).toMatchObject({ status: 'waiting_on_human', questions: [{ ...question, delivered: false }] });

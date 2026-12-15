@@ -186,6 +186,8 @@ export interface TestFixtures {
   /** The test's tenant, resolved on first call: a test that never asks never forces the superuser's sign-in. */
   tenantOf: () => Promise<Tenant>;
   tenant: Tenant;
+  /** A second open tenant on the test's own hub, distinct from `tenant` and holding none of the test's records; resolved on first use. */
+  otherTenant: () => Promise<Tenant>;
   touched: Touched;
   attachLogs: void;
 }
@@ -478,6 +480,19 @@ export const tenancy = base.extend<TestFixtures, WorkerFixtures>({
 
   tenant: async ({ tenantOf }, use) => {
     await use(await tenantOf());
+  },
+
+  // Made on the test's own hub, never the worker's shared one: at `fresh-hub` the two differ.
+  otherTenant: async ({ testHub }, use, testInfo) => {
+    let resolved: Promise<Tenant> | undefined;
+    await use(
+      () =>
+        (resolved ??= (async () => {
+          const admin = new HubInternal(testHub.coordinates.url, recorderFor(testInfo), async () => (await testHub.superuser())?.session);
+          const created = await admin.createTenant(`${uniqueName(testInfo)}-other`, (await testHub.superuser())?.userId);
+          return { id: created.tenant_id, name: created.name };
+        })()),
+    );
   },
 
   touched: async ({}, use) => {
