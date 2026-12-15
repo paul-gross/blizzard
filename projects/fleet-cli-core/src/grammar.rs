@@ -1,4 +1,4 @@
-use super::{Failure, Input, quote, trace};
+use super::{Failure, Input, context, quote, trace};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -7,25 +7,45 @@ use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::process::ExitCode;
 
-type Catalog = BTreeMap<String, Command>;
+pub(crate) type Catalog = BTreeMap<String, Command>;
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Command {
-    area: String,
-    help: String,
-    hidden: bool,
-    aliases: Vec<String>,
-    params: Vec<Param>,
+/// The one client-local command both roles register; it never reaches a role handler.
+pub(crate) const CONTEXT: &str = "context";
+const CONTEXT_GRAMMAR: &str = r#"{
+  "area": "context",
+  "help": "Print a topic of this client's offline usage guide as Markdown; without TOPIC, the guide's index of topics.",
+  "params": [{"key": "topic", "meta": "TOPIC", "argument": true}]
+}"#;
+
+/// A role's exported command metadata plus the shared local commands.
+pub(crate) fn load(grammar: &str) -> Catalog {
+    let mut catalog: Catalog =
+        serde_json::from_str(grammar).expect("invalid embedded command catalog");
+    let local = serde_json::from_str(CONTEXT_GRAMMAR).expect("context grammar");
+    assert!(
+        catalog.insert(CONTEXT.into(), local).is_none(),
+        "a role command shadows the local context command"
+    );
+    catalog
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct Param {
+pub(crate) struct Command {
+    area: String,
+    help: String,
+    pub(crate) hidden: bool,
+    pub(crate) aliases: Vec<String>,
+    pub(crate) params: Vec<Param>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct Param {
     key: String,
     dest: Option<String>,
     kind: String,
-    argument: bool,
+    pub(crate) argument: bool,
     flag: bool,
     required: bool,
     multiple: bool,
@@ -191,12 +211,16 @@ fn help(prefix: &str, command: &Command) -> String {
     text
 }
 
-enum Action {
+pub(crate) enum Action {
     Run,
     Help,
 }
 
-fn parse(input: &mut Input, cmd: &Command, args: Vec<OsString>) -> Result<Action, Failure> {
+pub(crate) fn parse(
+    input: &mut Input,
+    cmd: &Command,
+    args: Vec<OsString>,
+) -> Result<Action, Failure> {
     let mut args = args.into_iter();
     let mut positional = Vec::new();
     let mut show_help = false;
@@ -414,6 +438,9 @@ fn dispatch(
     if matches!(parsed, Ok(Action::Help)) {
         return emit(io::stdout().lock(), &help(&i.prefix, cmd));
     }
+    if i.command == CONTEXT {
+        return parsed.and_then(|_| context::serve_stdio(i.arg("topic"), &i.prefix, version));
+    }
     let trace = trace::Trace::begin(i, format!("{role} {}", i.command));
     i.parent = trace.as_ref().map(trace::Trace::parent);
     let result = parsed.and_then(|_| run(i)).and_then(|s| {
@@ -446,7 +473,7 @@ pub unsafe fn run(
         env: env::vars_os().collect(),
         ..Default::default()
     };
-    let catalog = serde_json::from_str(grammar).expect("invalid embedded command catalog");
+    let catalog = load(grammar);
     match dispatch(role, version, &catalog, &mut i, handler) {
         Ok(()) => ExitCode::SUCCESS,
         Err(Failure::Exit(n)) => n.into(),

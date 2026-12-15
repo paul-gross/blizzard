@@ -14,6 +14,8 @@ from blizzard.cli.get_group import GET_ALIASES
 from blizzard.cli.main import blizzard
 
 HERE = Path(__file__).parent
+# Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks them.
+LOCAL = {"context"}
 ROOT = HERE.parents[1]
 
 
@@ -181,4 +183,5 @@ def reconcile(role: str, cases: list[str]) -> None:
             check_leaf(role, path, cmd, meta, row)
     for path, children in groups.items():
         names = probe(role, path, "--help").split("Commands:\n")[1].split()
-        assert sorted(names) == sorted(children), (role, path, names, children)
+        expected = children | (LOCAL if path == "" else set[str]())
+        assert sorted(names) == sorted(expected), (role, path, names, expected)
