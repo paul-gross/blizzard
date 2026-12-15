@@ -69,6 +69,9 @@ export class LocalPanelMobile {
   /** The selected chunk's open escalation, when there is one. */
   readonly selectedEscalation = input<Escalation | null>(null);
 
+  /** The line naming the selected chunk's runner as unreachable for escalations, when it is. */
+  readonly selectedEscalationNotice = input<string | null>(null);
+
   /** Emitted with the layout the Board/List switch was set to. */
   readonly layoutChange = output<BoardLayout>();
 

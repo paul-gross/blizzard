@@ -1,8 +1,8 @@
 import type { Escalation } from '../core/escalation.domain';
 import { type BoardLane, type MachineChunkRow } from '../core/chunk-rows.model';
 import type { MachineChunkStatus } from '../core/chunk-status';
-import type { PanelLease } from '../core/panel-reads.model';
-import { chunkLeasesFor, chunkStatusFor, escalationFor, layoutParam, rankedRows, showsChunkStatus } from './app-panel.model';
+import type { PanelLease, RunnerOwner } from '../core/panel-reads.model';
+import { chunkLeasesFor, chunkStatusFor, escalationFor, escalationNotice, layoutParam, rankedRows, showsChunkStatus } from './app-panel.model';
 
 const OWNER = { runnerId: 'rn_1', name: 'r1', label: 'r1' };
 
@@ -155,5 +155,18 @@ describe('layoutParam', () => {
 
   it('drops the param for the lane board', () => {
     expect(layoutParam('board')).toBeNull();
+  });
+});
+
+describe('escalationNotice', () => {
+  const owner: RunnerOwner = { runnerId: 'rn_2', name: 'r2', label: 'r2' };
+  it('flags the selected chunk’s unreachable runner — stale while an escalation is shown, else not shown', () => {
+    expect(escalationNotice(['rn_2'], owner, escalation('ch_1', 'rn_2'))).toBe('runner r2 unreachable — its escalation may be stale');
+    expect(escalationNotice(['rn_2'], owner, null)).toBe('runner r2 unreachable — its escalation isn’t shown');
+  });
+
+  it('owes nothing while the runner answers or nothing is selected', () => {
+    expect(escalationNotice(['rn_1'], owner, null)).toBeNull();
+    expect(escalationNotice(['rn_2'], null, null)).toBeNull();
   });
 });

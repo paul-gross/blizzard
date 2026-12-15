@@ -65,6 +65,9 @@ export class LocalPanelLayout {
   /** The open escalation for the selected chunk, when one exists. */
   readonly selectedEscalation = input.required<Escalation | null>();
 
+  /** The line naming the selected chunk's runner as unreachable for escalations, when it is. */
+  readonly selectedEscalationNotice = input<string | null>(null);
+
   /** Emitted with a chunk id when the operator selects a chunk card or row. */
   readonly selectChunk = output<string>();
 

@@ -164,3 +164,18 @@ export function dashboardsByRunner(dashboards: readonly RunnerDashboard[]): Read
 export function anyHubReachable(dashboards: readonly RunnerDashboard[]): boolean {
   return dashboards.some(({ dashboard }) => dashboard.runner?.hub.reachable ?? false);
 }
+
+/** The line a merged read owes for each runner in `unreachable`, named by its label among `owners`: its items "may be
+ * stale" where `shown` still holds that runner's earlier items, else they "aren't shown". */
+export function unreachableNotices(
+  unreachable: readonly string[],
+  owners: readonly RunnerOwner[],
+  shown: readonly { readonly owner: RunnerOwner }[],
+  noun = 'items',
+): readonly string[] {
+  return unreachable.map((runnerId) => {
+    const label = owners.find((owner) => owner.runnerId === runnerId)?.label ?? runnerId;
+    const stale = shown.some((item) => item.owner.runnerId === runnerId);
+    return `runner ${label} unreachable — its ${noun} ${stale ? 'may be stale' : 'aren’t shown'}`;
+  });
+}

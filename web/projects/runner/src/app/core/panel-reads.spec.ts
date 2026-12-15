@@ -147,6 +147,8 @@ describe('the panel’s fan-out reads', () => {
     expect(host.dashboards.data().map(({ owner }) => owner.runnerId)).toEqual(['rn_1']);
     expect(host.leases.data().map((lease) => lease.lease_id)).toEqual(['lease-of-rn_1']);
     expect(host.asks.data().map((ask) => ask.owner.runnerId)).toEqual(['rn_1']);
+    expect(host.asks.unreachable()).toEqual(['rn_2']);
+    expect(host.leases.unreachable()).toEqual(['rn_2']);
   });
 
   it('read as an error once the only covered runner’s read fails', async () => {
@@ -155,5 +157,6 @@ describe('the panel’s fan-out reads', () => {
     expect(host.dashboards.isError()).toBe(true);
     expect(host.leases.isError()).toBe(true);
     expect(host.dashboards.data()).toEqual([]);
+    expect(host.dashboards.unreachable()).toEqual(['rn_2']);
   });
 });

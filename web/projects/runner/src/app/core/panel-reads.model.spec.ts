@@ -17,6 +17,7 @@ import {
   servesProject,
   servingOwners,
   slugForEntry,
+  unreachableNotices,
 } from './panel-reads.model';
 import { hostRunner as buildHostRunner } from './host-runner.builders';
 import type { HostRunner, HostRunnerBinding } from './host-runner.domain';
@@ -337,5 +338,19 @@ describe('anyHubReachable', () => {
       { owner: R2, dashboard: dashboardStatus({ runner: null }) },
     ];
     expect(anyHubReachable(malformed)).toBe(false);
+  });
+});
+
+describe('unreachableNotices', () => {
+  it('names each unreachable runner by its label — stale while its earlier items are shown, else not shown', () => {
+    expect(unreachableNotices(['rn_1', 'rn_2'], [R1, R2], [{ owner: R1 }], 'asks')).toEqual([
+      'runner r1 unreachable — its asks may be stale',
+      'runner r2 unreachable — its asks aren’t shown',
+    ]);
+  });
+
+  it('owes no line while every runner answers, and names an unlisted runner by its id', () => {
+    expect(unreachableNotices([], [R1], [])).toEqual([]);
+    expect(unreachableNotices(['rn_9'], [R1], [])).toEqual(['runner rn_9 unreachable — its items aren’t shown']);
   });
 });
