@@ -2260,6 +2260,10 @@ export type ChunkDetail = {
      */
     restarts: Array<RestartView>;
     route: RouteView | null;
+    /**
+     * Runner Requeues
+     */
+    runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
     /**
@@ -16560,6 +16564,27 @@ export type RunnerReinstateInterruptedProblem = {
      */
     type: 'urn:blizzard:problem:runner-reinstate-interrupted';
     [key: string]: unknown;
+};
+
+/**
+ * RunnerRequeueView
+ *
+ * One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.
+ * ``runner_name`` is null when the runner is no longer registered.
+ */
+export type RunnerRequeueView = {
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Requeued At
+     */
+    requeued_at: string;
+    /**
+     * Runner Name
+     */
+    runner_name: string | null;
 };
 
 /**
