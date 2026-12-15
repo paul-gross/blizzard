@@ -329,14 +329,14 @@ class PauseService:
         self,
         store: IWritePauseRepository,
         transactions: IRunnerTransactions,
-        runner_id: str,
+        runner: IRunnerLockOwner,
         clock: IClock,
         *,
         events: IRunnerEventPublisher | None = None,
     ) -> None:
         self._store = store
         self._transactions = transactions
-        self._runner_id = runner_id
+        self._runner = runner
         self._clock = clock
         self._events = events
 
@@ -348,7 +348,7 @@ class PauseService:
         never reported up would never be repaired (``tests/component/runner/test_ingest_and_pause_verbs.py``). The write
         takes this runner's lock before it reads the brake, so the ceiling's engagement cannot race it."""
         with self._transactions.begin() as unit:
-            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            locked = unit.lock_set(keys=[runner_lock(self._runner.runner_id)])
             brake = self._store.local_brake(transaction=locked)
             fact = brake.set_by_operator(paused=paused, by=by, at=self._clock.now())
             seq = self._write(locked, fact) if fact is not None else None
@@ -359,7 +359,7 @@ class PauseService:
         """Engage the local brake with a durable reason — once (:meth:`LocalBrake.engage`).
         The operator's clear (:meth:`set_local_pause` with ``paused=False``) is the only lift."""
         with self._transactions.begin() as unit:
-            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            locked = unit.lock_set(keys=[runner_lock(self._runner.runner_id)])
             fact = self._store.local_brake(transaction=locked).engage(by=by, reason=reason, at=self._clock.now())
             seq = self._write(locked, fact) if fact is not None else None
         if fact is not None and seq is not None:
@@ -388,6 +388,6 @@ def pause_service(
     clock: IClock,
     events: IRunnerEventPublisher | None,
 ) -> PauseService:
-    """A :class:`PauseService` locking the key of the runner its scope serves, with its publisher passed, which its
-    constructor defaults."""
-    return PauseService(store, transactions, runner.runner_id, clock, events=events)
+    """A :class:`PauseService` with its publisher passed, which its constructor defaults. It reads ``runner``'s id only
+    when it takes the lock, so a route can resolve it over an unbound store and still refuse by name."""
+    return PauseService(store, transactions, runner, clock, events=events)

@@ -66,7 +66,8 @@ def pause_service_over(
     pause: IWritePauseRepository, clock: IClock, *, events: IRunnerEventPublisher | None = None
 ) -> PauseService:
     """A :class:`PauseService` whose units open over ``pause``'s connections and lock the runner they are bound to."""
-    return PauseService(pause, transactions_over(pause), bound_runner_id(pause), clock, events=events)
+    transactions = transactions_over(pause)
+    return PauseService(pause, transactions, transactions, clock, events=events)
 
 
 def record_kind_of(records: object) -> RecordKind:
