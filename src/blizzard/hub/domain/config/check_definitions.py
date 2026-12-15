@@ -11,7 +11,8 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, FieldChange, RecordKind
 from blizzard.hub.domain.config.forges import ForgeId
 from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, ReadTransaction, Transaction
 
 
 class CheckConfigurationError(Exception):
@@ -139,14 +140,21 @@ class CheckOwner:
         return RecordKind.WORKSPACE_CHECKS, self.project_id
 
 
+def checks_owner_lock(owner: CheckOwner) -> LockKey:
+    # Length prefixes distinguish every pair, including missing and empty ids.
+    parts = (owner.project_id, owner.repository_id)
+    key = "".join("-" if part is None else f"{len(part)}:{part}" for part in parts)
+    return LockKey(LockNamespace.CHECK_OWNER, key)
+
+
 class IReadCheckRepository(Protocol):
-    def for_project(self, project_id: str, tx: ReadTransaction | None = None) -> ProjectChecks: ...
+    def for_project(self, project_id: str, transaction: ReadTransaction | None = None) -> ProjectChecks: ...
 
     def get(self, owner: CheckOwner) -> Collection: ...
 
 
 class IWriteCheckRepository(IReadCheckRepository, Protocol):
-    def for_update(self, owner: CheckOwner, transaction: Transaction) -> Collection: ...
+    def for_update(self, owner: CheckOwner, transaction: LockedTransaction) -> Collection: ...
 
     def replace_local(
         self,
@@ -214,7 +222,8 @@ class CheckAuthoring:
         self._clock = clock
 
     def edit(self, owner: CheckOwner, edit: CheckEdit, ctx: ChangeContext) -> Collection:
-        with self._transactions.begin() as transaction:
+        with self._transactions.begin() as unit:
+            transaction = unit.lock_set(keys=[checks_owner_lock(owner)])
             current = self._checks.for_update(owner, transaction)
             rows = edit.apply(current, owner.scope())
             if rows == current.local:

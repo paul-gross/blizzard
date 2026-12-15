@@ -24,6 +24,7 @@ from blizzard.hub.delivery.actions.landing.findings import (
     DeliveryCause,
     unread_record,
 )
+from blizzard.hub.domain.actions.check_observations import DEFAULT_NO_CI_GRACE_SECONDS
 from blizzard.hub.domain.actions.effects import (
     ActionEscalation,
     EffectStatus,
@@ -284,6 +285,10 @@ class RepoLanding:
     @property
     def base_branch(self) -> str:
         return self.record.base_branch
+
+    def no_ci_grace_seconds(self) -> int:
+        seconds = self.record.no_ci_grace_seconds
+        return DEFAULT_NO_CI_GRACE_SECONDS if seconds is None else seconds
 
     def marker(self) -> str:
         return f"{_MARKER_PREFIX}{self.repo}"

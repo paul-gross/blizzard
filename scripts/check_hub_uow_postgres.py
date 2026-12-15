@@ -25,7 +25,14 @@ from blizzard.hub.domain.chunk.model import WorkRef, work_item_lock
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door
-from blizzard.hub.domain.config.check_definitions import CheckAuthoring, CheckEdit, CheckOwner, Definition, StaleChecks
+from blizzard.hub.domain.config.check_definitions import (
+    CheckAuthoring,
+    CheckEdit,
+    CheckOwner,
+    Definition,
+    StaleChecks,
+    checks_owner_lock,
+)
 from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
 from blizzard.hub.domain.config.forges import ForgeId, forge_lock
 from blizzard.hub.domain.config.secrets import secret_lock
@@ -711,7 +718,8 @@ def _case_check_definitions(hub: _Hub) -> None:
     second = Definition("test", "second")
     ctx = ChangeContext("operator", Door.API)
     authoring = CheckAuthoring(checks, units, _CLOCK)
-    with units.begin() as transaction:
+    with units.begin() as unit:
+        transaction = unit.lock_set(keys=[checks_owner_lock(owner)])
         current = checks.for_update(owner, transaction)
         edit = CheckEdit(0, definition=first)
         rows = edit.apply(current, owner.scope())
