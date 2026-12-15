@@ -2,6 +2,7 @@
 
 import sqlite3
 import sys
+import threading
 from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +25,7 @@ from blizzard.hub.cli import hub as hub_group
 from blizzard.hub.cli import local_collaborators, local_root
 from blizzard.hub.cli import runtime as hub_cli
 from blizzard.hub.config import HubConfig
+from blizzard.hub.delivery import flow_driver
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.runners.version_window import VersionWindow
 from blizzard.hub.process_root import HubProcess
@@ -439,6 +441,24 @@ def test_host_builds_and_disposes_each_process_resource_once(
     original_settings = hub_cli.build_hub_settings
     original_root = hub_app.open_store_backed
     original_close = HubProcess.close
+    original_interval_read = flow_driver._start_interval_read  # pyright: ignore[reportPrivateUsage]
+    interval_reads: list[threading.Event] = []
+    interval_started = threading.Event()
+    release_interval = threading.Event()
+
+    def interval_read(read: Any) -> Any:
+        finished = threading.Event()
+        interval_reads.append(finished)
+
+        def tracked() -> float:
+            try:
+                interval_started.set()
+                assert release_interval.wait(10), "flow interval read was not released"
+                return read()
+            finally:
+                finished.set()
+
+        return original_interval_read(tracked)
 
     class Tracing(DisabledPlatformTracing):
         def shutdown(self, timeout: float) -> None:
@@ -483,8 +503,15 @@ def test_host_builds_and_disposes_each_process_resource_once(
             self._app = app
 
         def run(self, *, sockets: object) -> None:
-            with TestClient(self._app):
-                pass
+            try:
+                with TestClient(self._app):
+                    assert interval_started.wait(10), "flow interval read did not start"
+            finally:
+                release_interval.set()
+            # The driver's interval read is deliberately detached from lifespan shutdown.
+            # Keep the borrowed engine alive until any such read has returned its connection.
+            for finished in interval_reads:
+                assert finished.wait(10), "flow interval read did not finish"
 
     def server(app: FastAPI, **kwargs: object) -> Server:
         return Server(app)
@@ -493,6 +520,7 @@ def test_host_builds_and_disposes_each_process_resource_once(
         pass
 
     monkeypatch.setattr(hub_cli, "build_platform_tracing", tracing)
+    monkeypatch.setattr(flow_driver, "_start_interval_read", interval_read)
     monkeypatch.setattr(hub_cli, "open_hub_store", open_store)
     monkeypatch.setattr(hub_cli, "build_hub_settings", settings)
     monkeypatch.setattr(hub_app, "open_store_backed", hub_root)
