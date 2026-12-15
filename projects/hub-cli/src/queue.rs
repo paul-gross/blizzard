@@ -1,7 +1,9 @@
 use crate::api::models::*;
 use crate::api::ports::Queue as Port;
 use crate::listing::{Cursor, list as listing, show};
+use crate::view;
 use fleet_cli_core::{Answer, Failure, Input, Request, output, segment};
+use fleet_cli_domain::status::Cost;
 use serde_json::{Value, json};
 
 fn string(v: &Option<String>) -> Option<&str> {
@@ -307,13 +309,7 @@ fn entry(v: &Entry) -> String {
     )
 }
 fn cost(v: &ChunkUsageTotalView) -> String {
-    let estimate = v.estimated_cost_usd;
-    let sum = v.cost_usd + estimate.unwrap_or_default();
-    format!(
-        "{}${sum:.2}{}",
-        if estimate.is_some() { "~" } else { "" },
-        if v.cost_partial { "+" } else { "" }
-    )
+    view::cost(Cost::new(v.cost_usd, v.estimated_cost_usd, v.cost_partial))
 }
 fn chunk(v: &ChunkSummary) -> String {
     format!(
