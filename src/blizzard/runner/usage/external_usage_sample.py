@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.fact_payloads import UsageMissed, UsageSampled
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.subscription_miss import SampleMissReason
@@ -300,12 +301,9 @@ def _miss_payload(
 ) -> dict[str, object]:
     """The stable JSON shape for a sampler miss — exactly ``{slug, name, missed_at, reason}``, the reason only: never
     a token, a refresh token, or a path crosses on a miss."""
-    return {
-        "slug": subscription.slug,
-        "name": subscription.name,
-        "missed_at": iso_utc(missed_at),
-        "reason": reason.value,
-    }
+    return asdict(
+        UsageMissed(slug=subscription.slug, name=subscription.name, missed_at=iso_utc(missed_at), reason=reason.value)
+    )
 
 
 def _sampled_payload(
@@ -331,10 +329,12 @@ def _sampled_payload(
             )
             continue
         windows.append(admitted.stored)
-    return {
-        "slug": subscription.slug,
-        "name": subscription.name,
-        "sampled_at": iso_utc(snapshot.sampled_at),
-        "windows": windows,
-        "fingerprint": snapshot.fingerprint,
-    }
+    return asdict(
+        UsageSampled(
+            slug=subscription.slug,
+            name=subscription.name,
+            sampled_at=iso_utc(snapshot.sampled_at),
+            windows=list(windows),
+            fingerprint=snapshot.fingerprint,
+        )
+    )

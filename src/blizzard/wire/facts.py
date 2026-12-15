@@ -1,28 +1,97 @@
-"""Runner→hub fact intake bodies.
-
-Two coexisting intakes for the same runner-minted facts: a batched store-and-forward push,
-where each fact carries a **per-runner monotonic seq** applied idempotently against a
-per-runner **high-water mark**, and a direct per-fact body for landing a single fact.
-Completions ride neither, since they carry the next-node envelope in their reply."""
+"""Store-and-forward facts and acknowledgements on the runner and host lanes."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from blizzard.foundation import fact_payloads as bodies
 from blizzard.wire.base import WireModel
 
 
-class RunnerFact(BaseModel):
-    """One buffered runner fact: its per-runner seq, its kind, and its payload.
-
-    ``payload`` is the kind-specific body, kept open so a new fact kind needs no wire change;
-    every chunk-scoped kind carries ``route_token``, stamped at enqueue."""
+class RawFact(BaseModel):
+    """Unknown kind or malformed body: admission belongs to the individual sequence."""
 
     seq: int
     kind: str
-    payload: dict[str, Any] = {}
+    payload: object = {}
+
+
+class LeaseMintedFact(BaseModel):
+    seq: int
+    kind: Literal["lease.minted"]
+    payload: bodies.LeaseMinted
+
+
+class EscalationRecordedFact(BaseModel):
+    seq: int
+    kind: Literal["escalation.recorded"]
+    payload: bodies.EscalationRecorded
+
+
+class QuestionAskedFact(BaseModel):
+    seq: int
+    kind: Literal["question.asked"]
+    payload: bodies.QuestionAskedFactPayload
+
+
+class AnswerDeliveredFact(BaseModel):
+    seq: int
+    kind: Literal["answer.delivered"]
+    payload: bodies.AnswerDelivered
+
+
+class RunnerPausedFact(BaseModel):
+    seq: int
+    kind: Literal["runner.locally_paused"]
+    payload: bodies.PauseReported = bodies.PauseReported()
+
+
+class RunnerResumedFact(BaseModel):
+    seq: int
+    kind: Literal["runner.locally_resumed"]
+    payload: bodies.PauseReported = bodies.PauseReported()
+
+
+class UsageRecordedFact(BaseModel):
+    seq: int
+    kind: Literal["usage.recorded"]
+    payload: bodies.UsageRecorded
+
+
+class EventRecordedFact(BaseModel):
+    seq: int
+    kind: Literal["event.recorded"]
+    payload: bodies.EventRecorded
+
+
+class UsageSampledFact(BaseModel):
+    seq: int
+    kind: Literal["external_subscription_usage.sampled"]
+    payload: bodies.UsageSampled
+
+
+class UsageMissedFact(BaseModel):
+    seq: int
+    kind: Literal["external_subscription_usage.missed"]
+    payload: bodies.UsageMissed
+
+
+type KnownFact = Annotated[
+    LeaseMintedFact
+    | EscalationRecordedFact
+    | QuestionAskedFact
+    | AnswerDeliveredFact
+    | RunnerPausedFact
+    | RunnerResumedFact
+    | UsageRecordedFact
+    | EventRecordedFact
+    | UsageSampledFact
+    | UsageMissedFact,
+    Field(discriminator="kind"),
+]
+type RunnerFact = Annotated[KnownFact | RawFact, Field(union_mode="left_to_right")]
 
 
 class RunnerFactBatch(BaseModel):

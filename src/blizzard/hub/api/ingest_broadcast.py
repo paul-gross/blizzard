@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from blizzard.foundation import fact_payloads as bodies
 from blizzard.foundation.fact_kinds import (
     ANSWER_DELIVERED,
     ESCALATION_RECORDED,
@@ -22,7 +23,7 @@ from blizzard.hub.api.chunk_events import ChunkChanged
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader, ChunkFrameState
 from blizzard.hub.domain.execution.facts import FactIngestResult, PushedFact
 from blizzard.hub.events.broker import EventBroker
-from blizzard.wire.facts import HostFactBatch, RunnerFact, RunnerFactBatch
+from blizzard.wire.facts import HostFactBatch, RawFact, RunnerFact, RunnerFactBatch
 
 #: The ``chunk-changed`` cause for each chunk-scoped fact kind an ingest lands.
 _CAUSE_BY_FACT_KIND: dict[str, ChunkChangeCause] = {
@@ -59,7 +60,10 @@ CHUNK_SCOPED_FACT_KINDS = frozenset(
 
 def pushed_facts(batch: RunnerFactBatch | HostFactBatch) -> list[PushedFact]:
     """The batch's facts as the intake service reads them."""
-    return [PushedFact(seq=fact.seq, kind=fact.kind, payload=fact.payload) for fact in batch.facts]
+    return [
+        PushedFact(seq=fact.seq, kind=fact.kind, payload=None if isinstance(fact, RawFact) else fact.payload)
+        for fact in batch.facts
+    ]
 
 
 @dataclass(frozen=True)
@@ -90,7 +94,7 @@ class IngestBroadcast:
     ) -> IngestBroadcast:
         """One pre-mutation snapshot per distinct chunk, reused across the batch — this is the
         hot path."""
-        chunk_ids = [chunk_id for fact in batch.facts if isinstance(chunk_id := fact.payload.get("chunk_id"), str)]
+        chunk_ids = [chunk_id for fact in batch.facts if (chunk_id := cls.chunk_arm_id(fact)) is not None]
         changes = ChunkChanged.before_many(frames, chunk_ids)
         return cls(
             frames=frames, events=events, runner_id=runner_id, batch=batch, changes=changes, runner_name=runner_name
@@ -110,8 +114,9 @@ class IngestBroadcast:
         a runner-scoped kind or a chunk-scoped payload missing its id."""
         if fact.kind in RUNNER_ARM_BY_FACT_KIND:
             return None
-        chunk_id = fact.payload.get("chunk_id")
-        return chunk_id if isinstance(chunk_id, str) else None
+        if isinstance(fact.payload, bodies.FencedPayload | bodies.AnswerDelivered | bodies.UsageRecorded):
+            return fact.payload.chunk_id
+        return None
 
     def _publish_one(self, fact: RunnerFact, row_id: int | None, states: dict[str, ChunkFrameState]) -> None:
         """The runner-scoped kinds dispatch first: carrying no ``chunk_id``, the chunk arm drops them."""
@@ -130,14 +135,14 @@ class IngestBroadcast:
     def _runner_pause(self, fact: RunnerFact, row_id: int | None) -> None:
         """The frame carries the fact's own ``by``/``reason``, with the same ``by``
         default applied when the fact omits one."""
-        by = fact.payload.get("by")
-        reason = fact.payload.get("reason")
+        if not isinstance(fact.payload, bodies.PauseReported):
+            return
         self.events.publish_runner_changed(
             self.runner_id,
             kind="locally-paused" if fact.kind == RUNNER_LOCALLY_PAUSED else "locally-resumed",
             runner_name=self.runner_name,
-            by=by if isinstance(by, str) else "operator",
-            reason=reason if isinstance(reason, str) else None,
+            by=fact.payload.by,
+            reason=fact.payload.reason,
             key=f"runner_local_pause_facts:{row_id}" if row_id is not None else None,
         )
 
@@ -145,20 +150,20 @@ class IngestBroadcast:
         """Published on the fact rather than on a status *change*, so a fact that moves no status
         (``answer.delivered``) still stales the chunk read."""
         key = self._dedupe_key(fact, row_id, state)
-        question_id = fact.payload.get("question_id")
-        if fact.kind == QUESTION_ASKED and isinstance(question_id, str):
+        if isinstance(fact.payload, bodies.QuestionAskedFactPayload):
             self.events.publish_question_asked(
-                chunk_id, question_id, key=key, project_id=state.chunk.project_id if state.chunk is not None else None
+                chunk_id,
+                fact.payload.question_id,
+                key=key,
+                project_id=state.chunk.project_id if state.chunk is not None else None,
             )
         change = self.changes[chunk_id]
         change.publish_from(state, cause=_CAUSE_BY_FACT_KIND.get(fact.kind), key=key)
 
     def _dedupe_key(self, fact: RunnerFact, row_id: int | None, state: ChunkFrameState) -> str | None:
         """The stream key a lost-ack replay of this fact dedupes against."""
-        if fact.kind in (QUESTION_ASKED, ANSWER_DELIVERED):
-            question_id = fact.payload.get("question_id")
-            if not isinstance(question_id, str):
-                return None
+        if isinstance(fact.payload, (bodies.QuestionAskedFactPayload, bodies.AnswerDelivered)):
+            question_id = fact.payload.question_id
             table = "questions" if fact.kind == QUESTION_ASKED else "question_answers"
             return f"{table}:{question_id}"
         if fact.kind == ESCALATION_RECORDED:

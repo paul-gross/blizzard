@@ -18,7 +18,7 @@ from blizzard.hub.api.ingest_broadcast import IngestBroadcast, pushed_facts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.execution.facts import FactIngestService
 from blizzard.hub.events.broker import EventBroker
-from blizzard.wire.facts import RunnerFact, RunnerFactBatch
+from blizzard.wire.facts import EscalationRecordedFact, LeaseMintedFact, RunnerFact, RunnerFactBatch
 from tests.support.scaffolding import HubHarness, build_hub, capture_statements, count_queries, emitted_events, ingest
 
 _YAML = """
@@ -65,13 +65,19 @@ def _scaled_batch(chunk_ids: list[str]) -> RunnerFactBatch:
     facts: list[RunnerFact] = []
     seq = 1
     for chunk_id in chunk_ids:
-        facts.append(RunnerFact(seq=seq, kind="lease.minted", payload={"chunk_id": chunk_id, "epoch": 2}))
+        facts.append(
+            LeaseMintedFact.model_validate(
+                {"seq": seq, "kind": "lease.minted", "payload": {"chunk_id": chunk_id, "epoch": 2}}
+            )
+        )
         seq += 1
         facts.append(
-            RunnerFact(
-                seq=seq,
-                kind="escalation.recorded",
-                payload={"chunk_id": chunk_id, "epoch": 2, "takeover_command": "cd wd && x"},
+            EscalationRecordedFact.model_validate(
+                {
+                    "seq": seq,
+                    "kind": "escalation.recorded",
+                    "payload": {"chunk_id": chunk_id, "epoch": 2, "takeover_command": "cd wd && x"},
+                }
             )
         )
         seq += 1

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
+from blizzard.foundation.fact_payloads import EventRecorded
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.environments.repository import (
@@ -165,20 +166,22 @@ class ContextSampleSweep:
     @staticmethod
     def _event(lease: Lease, tokens: int | None, warn_tokens: int, now: datetime) -> dict[str, object]:
         """The ``event.recorded`` payload one crossing surfaces, in the shape the hub ingests."""
-        return {
-            "severity": EVENT_LOG_SEVERITY[_CONTEXT_WARNED],
-            "kind": _CONTEXT_WARNED,
-            "chunk_id": lease.chunk_id,
-            "lease_id": lease.lease_id,
-            "node_name": lease.node_name,
-            "message": f"session context {tokens} tokens crossed the {warn_tokens} warn line",
-            "detail": {
-                "session_id": lease.session_id,
-                "context_tokens": tokens,
-                "warn_tokens": warn_tokens,
-                "sampled_at": iso_utc(now),
-            },
-        }
+        return asdict(
+            EventRecorded(
+                severity=EVENT_LOG_SEVERITY[_CONTEXT_WARNED],
+                kind=_CONTEXT_WARNED,
+                chunk_id=lease.chunk_id,
+                lease_id=lease.lease_id,
+                node_name=lease.node_name,
+                message=f"session context {tokens} tokens crossed the {warn_tokens} warn line",
+                detail={
+                    "session_id": lease.session_id,
+                    "context_tokens": tokens,
+                    "warn_tokens": warn_tokens,
+                    "sampled_at": iso_utc(now),
+                },
+            )
+        )
 
     def _spawn_cwd(self, bindings: list[EnvBinding]) -> str | None:
         """The lease's worktree, the transcript locator's multi-match tie-break — never its key.

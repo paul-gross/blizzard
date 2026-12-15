@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Container, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -16,6 +16,7 @@ from typing import ClassVar, Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
+from blizzard.foundation.fact_payloads import PauseReported
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.spend import SpendFigure
@@ -311,10 +312,8 @@ class IWritePauseRepository(IReadPauseRepository, Protocol):
 
 def _report_payload(fact: LocalPauseFact) -> str:
     # The hub attributes the report to the runner whose token pushes it, so it names no runner.
-    payload: dict[str, object] = {"by": fact.by, "at": iso_utc(fact.at)}
-    if fact.reason is not None:
-        payload["reason"] = fact.reason
-    return json.dumps(payload)
+    report = PauseReported(by=fact.by, at=iso_utc(fact.at), reason=fact.reason)
+    return json.dumps({k: v for k, v in asdict(report).items() if v is not None})
 
 
 class PauseService:

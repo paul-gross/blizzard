@@ -23,6 +23,7 @@ from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.hub_request_auth import bearer
+from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -161,7 +162,7 @@ def _held(hub: HubHarness, host: dict[str, Any]) -> Host:
 def _samples(seqs: range, *, marker: float = 0.0) -> list[PushedFact]:
     """One sample per seq at ``seq * 10 + marker`` percent, so the stored row names the seq and push it landed for."""
     return [
-        PushedFact(seq, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(seq, pct=seq * 10 + marker)["payload"])
+        pushed_fact(seq, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(seq, pct=seq * 10 + marker)["payload"])
         for seq in seqs
     ]
 
@@ -301,7 +302,7 @@ def test_a_mid_batch_crash_rolls_the_in_flight_miss_back_with_its_mark(
 
     monkeypatch.setattr(HostRegistryStore, "record_external_usage_miss", crash_on_second_call)
     misses = [
-        PushedFact(seq, EXTERNAL_SUBSCRIPTION_USAGE_MISSED, _miss(seq, slug)["payload"])
+        pushed_fact(seq, EXTERNAL_SUBSCRIPTION_USAGE_MISSED, _miss(seq, slug)["payload"])
         for seq, slug in ((1, "first"), (2, "second"))
     ]
     with pytest.raises(RuntimeError, match="simulated crash mid-batch"):
@@ -385,7 +386,6 @@ def test_a_retired_hosts_push_is_refused_and_its_mark_stays_put(tmp_path: Path) 
 
 
 def test_the_host_service_refuses_a_retired_host_whatever_token_admitted_it(tmp_path: Path) -> None:
-    from blizzard.hub.domain.execution.facts import PushedFact
     from blizzard.hub.domain.runners.host import HostRetired
 
     hub = build_hub(tmp_path)
@@ -398,7 +398,7 @@ def test_the_host_service_refuses_a_retired_host_whatever_token_admitted_it(tmp_
 
     with pytest.raises(HostRetired):
         hub.default_adapter(HostFactIngestService).ingest(
-            retired, [PushedFact(1, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(1)["payload"])]
+            retired, [pushed_fact(1, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(1)["payload"])]
         )
 
     assert hub.default_adapter(IReadHostRegistry).high_water(host["host_id"]) == 0

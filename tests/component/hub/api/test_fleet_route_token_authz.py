@@ -499,3 +499,27 @@ def test_decision_submission_with_the_right_token_is_accepted_under_enforce(tmp_
     )
 
     assert resp.json()["outcome"] == "parked_at_gate", resp.text
+
+
+def test_malformed_facts_do_not_block_the_stream(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    facts: list[dict[str, object]] = [
+        {"seq": 1, "kind": "runner.locally_paused", "payload": {"future": True, "at": "0001-01-01T00:00:00+02:00"}},
+        {"seq": 2, "kind": "usage.recorded", "payload": {}},
+        {"seq": 3, "kind": "lease.minted", "payload": {"chunk_id": "c", "epoch": []}},
+        {"seq": 4, "kind": "future.kind", "payload": {"unknown": 1}},
+        {"seq": 5, "kind": "runner.locally_resumed", "payload": None},
+        {"seq": 6, "kind": "runner.locally_resumed", "payload": {}},
+        {"seq": 7, "kind": "event.recorded", "payload": {"kind": "command-failed"}},
+    ]
+    body = {"runner_id": "r1", "facts": facts}
+    response = hub.client.post("/api/fleet/events", json=body)
+    assert response.status_code == 200, response.text
+    ack = response.json()
+    assert ack["applied"] == [1, 6]
+    assert ack["rejected"] == [2, 3, 4, 5, 7]
+    assert ack["route_ended"] == []
+    assert ack["high_water"] == 6
+    replay = hub.client.post("/api/fleet/events", json=body).json()
+    assert replay["already_applied"] == [1, 2, 3, 4, 5, 6]
+    assert replay["rejected"] == [7]

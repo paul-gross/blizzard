@@ -17,6 +17,7 @@ from blizzard.foundation.fact_kinds import (
     RUNNER_LOCALLY_RESUMED,
     USAGE_RECORDED,
 )
+from blizzard.foundation.fact_payloads import PauseReported, UsageSampled
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.hub.domain.chunk.model import (
     Chunk,
@@ -29,7 +30,6 @@ from blizzard.hub.domain.chunk.model import (
 )
 from blizzard.hub.domain.execution.envelope import Envelope, NoCurrentNode
 from blizzard.hub.domain.execution.facts import LocalPause, admitted_event_kind, requires_route_token
-from blizzard.hub.domain.execution.payload import Payload
 from blizzard.hub.domain.execution.questions import parse_instant
 from blizzard.hub.domain.execution.usage_facts import subscription_identity
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Node
@@ -168,17 +168,16 @@ def test_an_event_lands_only_in_its_kinds_own_severity() -> None:
 
 
 def test_a_subscription_is_identified_by_its_slug_and_named_after_it_by_default() -> None:
-    assert subscription_identity(Payload({"slug": "max", "name": "Claude Max"})) == ("max", "Claude Max")
-    assert subscription_identity(Payload({"slug": "max"})) == ("max", "max")
-    assert subscription_identity(Payload({"slug": ""})) is None
-    assert subscription_identity(Payload({"slug": 3})) is None
-    assert subscription_identity(Payload({})) is None
+    assert subscription_identity(UsageSampled(slug="max", name="Claude Max")) == ("max", "Claude Max")
+    assert subscription_identity(UsageSampled(slug="max")) == ("max", "max")
+    assert subscription_identity(UsageSampled(slug="")) is None
+    assert subscription_identity(UsageSampled()) is None
 
 
 def test_a_local_pause_is_stamped_when_the_runner_decided_and_attributed_to_the_operator() -> None:
-    paused = LocalPause.of(RUNNER_LOCALLY_PAUSED, Payload({"at": _T0.isoformat(), "reason": "spend"}), now=_NOW)
+    paused = LocalPause.of(RUNNER_LOCALLY_PAUSED, PauseReported(at=_T0.isoformat(), reason="spend"), now=_NOW)
     assert paused == LocalPause(paused=True, at=_T0, by="operator", reason="spend")
-    resumed = LocalPause.of(RUNNER_LOCALLY_RESUMED, Payload({"at": "garbled", "by": "op-b"}), now=_NOW)
+    resumed = LocalPause.of(RUNNER_LOCALLY_RESUMED, PauseReported(at="garbled", by="op-b"), now=_NOW)
     assert resumed == LocalPause(paused=False, at=_NOW, by="op-b", reason=None)
 
 

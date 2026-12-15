@@ -27,6 +27,7 @@ from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.egress_world import egress_store
+from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -97,7 +98,7 @@ def _usage_facts(chunk_id: str, node_id: str, seqs: range) -> list[PushedFact]:
     for seq in seqs:
         payload = _usage_payload(node_id, epoch=1, cost_usd=seq / 100)
         payload["chunk_id"] = chunk_id
-        facts.append(PushedFact(seq, "usage.recorded", payload))
+        facts.append(pushed_fact(seq, "usage.recorded", payload))
     return facts
 
 
@@ -111,9 +112,9 @@ def _seq_facts(kind: str, chunk_id: str, node_id: str, seqs: range) -> list[Push
         return _usage_facts(chunk_id, node_id, seqs)
     if kind == "event.recorded":
         payload = {"kind": "worker-lost", "severity": "critical", "chunk_id": chunk_id}
-        return [PushedFact(seq, kind, {**payload, "message": f"seq {seq}"}) for seq in seqs]
+        return [pushed_fact(seq, kind, {**payload, "message": f"seq {seq}"}) for seq in seqs]
     payload = {"chunk_id": chunk_id, "epoch": 1, "takeover_command": "claude --resume s"}
-    return [PushedFact(seq, kind, {**payload, "detail": f"seq {seq}"}) for seq in seqs]
+    return [pushed_fact(seq, kind, {**payload, "detail": f"seq {seq}"}) for seq in seqs]
 
 
 def _stored_seqs(hub: HubHarness, kind: str, chunk_id: str) -> list[int]:

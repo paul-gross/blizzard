@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Connection, and_, case, func
 
 from blizzard.foundation.fact_kinds import USAGE_RECORDED
+from blizzard.foundation.fact_payloads import UsageRecorded
 from blizzard.foundation.instants import as_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
@@ -247,23 +249,24 @@ class UsageStore:
                 )
             )
             payload = json.dumps(
-                {
-                    "chunk_id": chunk_id,
-                    "node_id": node_id,
-                    "epoch": epoch,
-                    "kind": sample.kind,
-                    "model": sample.model,
-                    "harness_id": sample.harness_id,
-                    "harness_version": sample.harness_version,
-                    "effort": sample.effort,
-                    "input_tokens": sample.input_tokens,
-                    "output_tokens": sample.output_tokens,
-                    "cache_read_tokens": sample.cache_read_tokens,
-                    "cache_create_tokens": sample.cache_create_tokens,
-                    "cost_usd": cost.cost_usd,
-                    # The same value the `usage_facts` row above keeps.
-                    "estimated_cost_usd": cost.estimated_cost_usd,
-                }
+                asdict(
+                    UsageRecorded(
+                        chunk_id=chunk_id,
+                        node_id=node_id,
+                        epoch=epoch,
+                        kind=sample.kind,
+                        model=sample.model,
+                        harness_id=sample.harness_id,
+                        harness_version=sample.harness_version,
+                        effort=sample.effort,
+                        input_tokens=sample.input_tokens,
+                        output_tokens=sample.output_tokens,
+                        cache_read_tokens=sample.cache_read_tokens,
+                        cache_create_tokens=sample.cache_create_tokens,
+                        cost_usd=cost.cost_usd,
+                        estimated_cost_usd=cost.estimated_cost_usd,
+                    )
+                )
             )
             seq = insert_outbox_row(
                 self._store,

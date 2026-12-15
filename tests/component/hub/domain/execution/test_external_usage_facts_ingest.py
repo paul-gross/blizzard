@@ -32,6 +32,7 @@ from blizzard.hub.store.internal.project_store import ProjectStore
 from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.config_inputs import VERSION_WINDOW
+from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import build_hub, chunk_stores, emitted_events, hub_store_connections, migrate_to
 
 _T0 = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
@@ -106,7 +107,7 @@ def test_applying_the_fact_upserts_one_row_and_a_later_call_wins(tmp_path: Path)
     first = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="anthropic", sampled_at=_T0, utilization_pct=10.0),
@@ -123,7 +124,7 @@ def test_applying_the_fact_upserts_one_row_and_a_later_call_wins(tmp_path: Path)
     second = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=2,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="anthropic", sampled_at=later, utilization_pct=55.0),
@@ -162,7 +163,7 @@ def test_a_sample_stores_only_a_well_formed_fingerprint_and_lands_either_way(
     service = _service(engine, FixedClock(_T0))
     payload = {**_payload(slug="anthropic", sampled_at=_T0, utilization_pct=10.0), "fingerprint": fingerprint}
 
-    result = service.ingest("r1", [PushedFact(seq=1, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)])
+    result = service.ingest("r1", [pushed_fact(seq=1, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)])
 
     assert (result.applied, result.rejected) == ([1], [])
     row = _row(engine, "r1")
@@ -179,7 +180,7 @@ def test_the_next_sample_rewrites_the_fingerprint_and_a_miss_leaves_it_unchanged
         payload = _payload(slug="anthropic", sampled_at=_T0 + timedelta(minutes=seq), utilization_pct=10.0)
         if fingerprint is not None:
             payload["fingerprint"] = fingerprint
-        return PushedFact(seq=seq, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)
+        return pushed_fact(seq=seq, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)
 
     def stored() -> str | None:
         row = _row(engine, "r1")
@@ -191,7 +192,7 @@ def test_the_next_sample_rewrites_the_fingerprint_and_a_miss_leaves_it_unchanged
     service.ingest("r1", [sampled(2, other)])
     assert stored() == other
     missed = _miss_payload(slug="anthropic", missed_at=_T0 + timedelta(minutes=3), reason="credential_lapsed")
-    assert service.ingest("r1", [PushedFact(seq=3, kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED, payload=missed)]).applied
+    assert service.ingest("r1", [pushed_fact(seq=3, kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED, payload=missed)]).applied
     assert stored() == other
     service.ingest("r1", [sampled(4, None)])
     assert stored() is None
@@ -205,7 +206,7 @@ def test_replayed_seq_at_or_below_high_water_is_already_applied_and_writes_nothi
     first = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="anthropic", sampled_at=_T0, utilization_pct=10.0),
@@ -219,7 +220,7 @@ def test_replayed_seq_at_or_below_high_water_is_already_applied_and_writes_nothi
     replay = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="anthropic", sampled_at=_T0, utilization_pct=99.0),
@@ -245,7 +246,7 @@ def test_fact_for_a_runner_with_no_registration_row_applies_without_stalling_hig
     result = service.ingest(
         "ghost-runner",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="anthropic", sampled_at=_T0, utilization_pct=1.0),
@@ -560,7 +561,7 @@ def test_non_finite_or_out_of_range_utilization_windows_are_omitted_at_ingest(
     result = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload={
@@ -660,7 +661,7 @@ def test_a_missed_fact_upserts_one_row_and_a_later_call_wins(tmp_path: Path) -> 
     first = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
                 payload=_miss_payload(slug="openai", missed_at=_T0, reason="credential_lapsed", name="OpenAI"),
@@ -678,7 +679,7 @@ def test_a_missed_fact_upserts_one_row_and_a_later_call_wins(tmp_path: Path) -> 
     second = service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=2,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
                 payload=_miss_payload(slug="openai", missed_at=later, reason="endpoint_unreachable"),
@@ -709,7 +710,7 @@ def test_a_missed_fact_never_touches_the_sample_row(tmp_path: Path) -> None:
     service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
                 payload=_payload(slug="openai", sampled_at=_T0, utilization_pct=10.0, name="OpenAI"),
@@ -719,7 +720,7 @@ def test_a_missed_fact_never_touches_the_sample_row(tmp_path: Path) -> None:
     service.ingest(
         "r1",
         [
-            PushedFact(
+            pushed_fact(
                 seq=2,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
                 payload=_miss_payload(slug="openai", missed_at=_T0 + timedelta(minutes=1), reason="credential_lapsed"),
@@ -746,7 +747,7 @@ def test_a_missed_fact_for_a_runner_with_no_registration_row_applies_without_sta
     result = service.ingest(
         "ghost-runner",
         [
-            PushedFact(
+            pushed_fact(
                 seq=1,
                 kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
                 payload=_miss_payload(slug="openai", missed_at=_T0, reason="credential_lapsed"),

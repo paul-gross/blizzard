@@ -1061,6 +1061,47 @@
         "title": "AnalyticsSpendView",
         "type": "object"
       },
+      "AnswerDelivered": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "question_id"
+        ],
+        "title": "AnswerDelivered",
+        "type": "object"
+      },
+      "AnswerDeliveredFact": {
+        "properties": {
+          "kind": {
+            "const": "answer.delivered",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AnswerDelivered"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "AnswerDeliveredFact",
+        "type": "object"
+      },
       "AnswerRequest": {
         "description": "The body of ``POST /questions/{id}/answer`` \u2014 the human's answer.",
         "properties": {
@@ -11060,6 +11101,101 @@
         "title": "EscalationCause",
         "type": "string"
       },
+      "EscalationRecorded": {
+        "properties": {
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "lease_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Id"
+          },
+          "route_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Token"
+          },
+          "takeover_command": {
+            "default": "",
+            "title": "Takeover Command",
+            "type": "string"
+          },
+          "wrapped_takeover_command": {
+            "default": "",
+            "title": "Wrapped Takeover Command",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "epoch"
+        ],
+        "title": "EscalationRecorded",
+        "type": "object"
+      },
+      "EscalationRecordedFact": {
+        "properties": {
+          "kind": {
+            "const": "escalation.recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EscalationRecorded"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "EscalationRecordedFact",
+        "type": "object"
+      },
       "EventLogSeverity": {
         "description": "The closed severity vocabulary.",
         "enum": [
@@ -11146,6 +11282,97 @@
           "runner_id"
         ],
         "title": "EventLoggedPayload",
+        "type": "object"
+      },
+      "EventRecorded": {
+        "properties": {
+          "chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Id"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lease_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Id"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "node_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Name"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "kind"
+        ],
+        "title": "EventRecorded",
+        "type": "object"
+      },
+      "EventRecordedFact": {
+        "properties": {
+          "kind": {
+            "const": "event.recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EventRecorded"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "EventRecordedFact",
         "type": "object"
       },
       "EventView": {
@@ -18321,6 +18548,55 @@
         "title": "KeptByView",
         "type": "object"
       },
+      "KnownFact": {
+        "discriminator": {
+          "mapping": {
+            "answer.delivered": "#/components/schemas/AnswerDeliveredFact",
+            "escalation.recorded": "#/components/schemas/EscalationRecordedFact",
+            "event.recorded": "#/components/schemas/EventRecordedFact",
+            "external_subscription_usage.missed": "#/components/schemas/UsageMissedFact",
+            "external_subscription_usage.sampled": "#/components/schemas/UsageSampledFact",
+            "lease.minted": "#/components/schemas/LeaseMintedFact",
+            "question.asked": "#/components/schemas/QuestionAskedFact",
+            "runner.locally_paused": "#/components/schemas/RunnerPausedFact",
+            "runner.locally_resumed": "#/components/schemas/RunnerResumedFact",
+            "usage.recorded": "#/components/schemas/UsageRecordedFact"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LeaseMintedFact"
+          },
+          {
+            "$ref": "#/components/schemas/EscalationRecordedFact"
+          },
+          {
+            "$ref": "#/components/schemas/QuestionAskedFact"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerDeliveredFact"
+          },
+          {
+            "$ref": "#/components/schemas/RunnerPausedFact"
+          },
+          {
+            "$ref": "#/components/schemas/RunnerResumedFact"
+          },
+          {
+            "$ref": "#/components/schemas/UsageRecordedFact"
+          },
+          {
+            "$ref": "#/components/schemas/EventRecordedFact"
+          },
+          {
+            "$ref": "#/components/schemas/UsageSampledFact"
+          },
+          {
+            "$ref": "#/components/schemas/UsageMissedFact"
+          }
+        ]
+      },
       "LandedRepoView": {
         "description": "One repo's actual merged revision; URL from its PR's or repository record's forge, absent with neither.",
         "properties": {
@@ -18640,6 +18916,69 @@
           "status"
         ],
         "title": "LastTenantProblem",
+        "type": "object"
+      },
+      "LeaseMinted": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "lease_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Id"
+          },
+          "route_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Token"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "epoch"
+        ],
+        "title": "LeaseMinted",
+        "type": "object"
+      },
+      "LeaseMintedFact": {
+        "properties": {
+          "kind": {
+            "const": "lease.minted",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LeaseMinted"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "LeaseMintedFact",
         "type": "object"
       },
       "LeaseOwnershipProblem": {
@@ -20499,6 +20838,39 @@
         "title": "OperationResultView",
         "type": "object"
       },
+      "PauseReported": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "default": "operator",
+            "title": "By",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "PauseReported",
+        "type": "object"
+      },
       "PauseView": {
         "description": "An open pause on a chunk \u2014 who set it and when, present only while ``paused=True``\nis the newest pause fact. Carried independently of ``status``, so it is present even when ``status``\nreads something other than ``paused``.",
         "properties": {
@@ -21713,6 +22085,130 @@
         "title": "QuestionAsked",
         "type": "object"
       },
+      "QuestionAskedFact": {
+        "properties": {
+          "kind": {
+            "const": "question.asked",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/QuestionAskedFactPayload"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "QuestionAskedFact",
+        "type": "object"
+      },
+      "QuestionAskedFactPayload": {
+        "properties": {
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "harness_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Id"
+          },
+          "lease_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Id"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "route_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Token"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "question_id",
+          "chunk_id",
+          "epoch",
+          "question"
+        ],
+        "title": "QuestionAskedFactPayload",
+        "type": "object"
+      },
       "QuestionAskedPayload": {
         "additionalProperties": false,
         "properties": {
@@ -22324,6 +22820,29 @@
           "chunk_ids"
         ],
         "title": "QueueReplaceRequest",
+        "type": "object"
+      },
+      "RawFact": {
+        "description": "Unknown kind or malformed body: admission belongs to the individual sequence.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "default": {},
+            "title": "Payload"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind"
+        ],
+        "title": "RawFact",
         "type": "object"
       },
       "ReDeriveRequest": {
@@ -26040,29 +26559,14 @@
         "type": "object"
       },
       "RunnerFact": {
-        "description": "One buffered runner fact: its per-runner seq, its kind, and its payload.\n\n``payload`` is the kind-specific body, kept open so a new fact kind needs no wire change;\nevery chunk-scoped kind carries ``route_token``, stamped at enqueue.",
-        "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/KnownFact"
           },
-          "payload": {
-            "additionalProperties": true,
-            "default": {},
-            "title": "Payload",
-            "type": "object"
-          },
-          "seq": {
-            "title": "Seq",
-            "type": "integer"
+          {
+            "$ref": "#/components/schemas/RawFact"
           }
-        },
-        "required": [
-          "seq",
-          "kind"
-        ],
-        "title": "RunnerFact",
-        "type": "object"
+        ]
       },
       "RunnerFactAck": {
         "description": "The hub's per-batch acknowledgement against its high-water mark.\n\n``high_water`` is the new mark after this batch; ``applied``/``already_applied`` partition\nthe pushed seqs, and ``rejected`` names seqs refused for a non-idempotency reason. ``route_ended`` is the subset of\n``rejected`` refused because the fact's chunk has no live route.",
@@ -26506,6 +27010,31 @@
         "description": "Set a runner's pause brake \u2014 records who flipped it.",
         "properties": {},
         "title": "RunnerPauseRequest",
+        "type": "object"
+      },
+      "RunnerPausedFact": {
+        "properties": {
+          "kind": {
+            "const": "runner.locally_paused",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PauseReported",
+            "default": {
+              "by": "operator"
+            }
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind"
+        ],
+        "title": "RunnerPausedFact",
         "type": "object"
       },
       "RunnerRegistrationRequest": {
@@ -27188,6 +27717,31 @@
           "status"
         ],
         "title": "RunnerReinstateInterruptedProblem",
+        "type": "object"
+      },
+      "RunnerResumedFact": {
+        "properties": {
+          "kind": {
+            "const": "runner.locally_resumed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PauseReported",
+            "default": {
+              "by": "operator"
+            }
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind"
+        ],
+        "title": "RunnerResumedFact",
         "type": "object"
       },
       "RunnerRetireInterruptedProblem": {
@@ -32068,6 +32622,288 @@
           "judge"
         ],
         "type": "string"
+      },
+      "UsageMissed": {
+        "properties": {
+          "missed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "title": "UsageMissed",
+        "type": "object"
+      },
+      "UsageMissedFact": {
+        "properties": {
+          "kind": {
+            "const": "external_subscription_usage.missed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UsageMissed"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "UsageMissedFact",
+        "type": "object"
+      },
+      "UsageRecorded": {
+        "properties": {
+          "cache_create_tokens": {
+            "title": "Cache Create Tokens",
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "harness_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Id"
+          },
+          "harness_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "node_id",
+          "epoch",
+          "kind",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_create_tokens"
+        ],
+        "title": "UsageRecorded",
+        "type": "object"
+      },
+      "UsageRecordedFact": {
+        "properties": {
+          "kind": {
+            "const": "usage.recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UsageRecorded"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "UsageRecordedFact",
+        "type": "object"
+      },
+      "UsageSampled": {
+        "properties": {
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampled At"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "windows": {
+            "items": {},
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "title": "UsageSampled",
+        "type": "object"
+      },
+      "UsageSampledFact": {
+        "properties": {
+          "kind": {
+            "const": "external_subscription_usage.sampled",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UsageSampled"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "UsageSampledFact",
+        "type": "object"
       },
       "UseResultView": {
         "description": "One repository or work source checked; ``reached`` is ``false`` when the check ended before it was wholly\nanswered.",

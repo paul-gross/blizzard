@@ -12,19 +12,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from blizzard.foundation import fact_payloads as bodies
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind, narrow_event_log_kind
 from blizzard.foundation.fact_kinds import (
-    ANSWER_DELIVERED,
     ESCALATION_RECORDED,
-    EVENT_RECORDED,
-    EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
-    EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
     LEASE_MINTED,
     QUESTION_ASKED,
     RUNNER_LOCALLY_PAUSED,
-    RUNNER_LOCALLY_RESUMED,
-    USAGE_RECORDED,
 )
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
@@ -40,7 +35,7 @@ from blizzard.hub.domain.chunk.ports.usage import IWriteChunkUsageRepository
 from blizzard.hub.domain.chunk.terminal import terminal_under_lock
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN, RouteToken
 from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.execution.payload import Payload
+from blizzard.hub.domain.execution.questions import parse_instant
 from blizzard.hub.domain.execution.usage_facts import (
     external_usage_windows_json,
     subscription_identity,
@@ -56,9 +51,6 @@ _log = get_logger("blizzard.hub.facts")
 # The chunk-scoped, fence-advancing kinds gated on intake: a fabricated one from a
 # non-holder must not advance the fence or open a decision. Runner-scoped kinds are never gated.
 _ROUTE_TOKEN_GATED_KINDS = frozenset({LEASE_MINTED, ESCALATION_RECORDED, QUESTION_ASKED})
-
-# The kinds whose write takes its chunk's row lock: their unit declares that lock before any statement.
-_CHUNK_LOCKED_KINDS = frozenset({LEASE_MINTED, ESCALATION_RECORDED, QUESTION_ASKED})
 
 
 #: What a landing's ``write`` answers once admitted: a row id, the event it logged, or the escalation it wrote.
@@ -101,12 +93,12 @@ class LocalPause:
     reason: str | None
 
     @classmethod
-    def of(cls, kind: str, fact: Payload, *, now: datetime) -> LocalPause:
+    def of(cls, kind: str, fact: bodies.PauseReported, *, now: datetime) -> LocalPause:
         return cls(
             paused=kind == RUNNER_LOCALLY_PAUSED,
-            at=fact.instant("at", now),
-            by=fact.string("by", "operator"),
-            reason=fact.text("reason"),
+            at=parse_instant(fact.at, now),
+            by=fact.by,
+            reason=fact.reason,
         )
 
 
@@ -118,7 +110,7 @@ class PushedFact:
 
     seq: int
     kind: str
-    payload: dict[str, object]
+    payload: bodies.FactPayload | None
 
 
 @domain_model
@@ -291,7 +283,7 @@ class FactIngestService:
         chunk_ids = {
             chunk_id
             for fact in fresh
-            if fact.kind == EVENT_RECORDED and (chunk_id := Payload(fact.payload).text("chunk_id")) is not None
+            if isinstance(fact.payload, bodies.EventRecorded) and (chunk_id := fact.payload.chunk_id) is not None
         }
         if not chunk_ids:
             return {}
@@ -300,17 +292,15 @@ class FactIngestService:
     def _route_ended(self, fact: PushedFact) -> bool:
         """Whether a rejected fact was refused because its chunk has no live route: a route-token-gated
         kind whose chunk's route is gone, whichever of the gate or the write fence refused it."""
-        chunk_id = Payload(fact.payload).text("chunk_id")
-        return (
-            chunk_id is not None
-            and requires_route_token(fact.kind, chunk_id) is True
-            and self._route.route_of(chunk_id) is None
-        )
+        if not isinstance(fact.payload, bodies.FencedPayload):
+            return False
+        chunk_id = fact.payload.chunk_id
+        return requires_route_token(fact.kind, chunk_id) is True and self._route.route_of(chunk_id) is None
 
     @staticmethod
-    def _fenced(kind: str, fact: Payload, refusal: FenceRefusal) -> tuple[bool, None]:
+    def _fenced(kind: str, chunk_id: str, refusal: FenceRefusal) -> tuple[bool, None]:
         """A fact the write fence refused — rejected in the ack like a route-token refusal."""
-        _log.warning("fact fenced", kind=kind, chunk_id=fact.text("chunk_id"), detail=refusal.detail)
+        _log.warning("fact fenced", kind=kind, chunk_id=chunk_id, detail=refusal.detail)
         return False, None
 
     def _apply(
@@ -329,7 +319,10 @@ class FactIngestService:
         route-token rejection, or a write-fence refusal, which advance nothing. Raises :class:`HighWaterConflict`
         when the mark has moved from ``expected``, landing nothing."""
         now = self._clock.now()
-        payload = Payload(fact.payload)
+        payload = fact.payload
+        if payload is None:
+            _log.warning("malformed or unknown runner fact", kind=fact.kind, seq=fact.seq, runner_id=runner_id)
+            return False, None
         landing = self._landing(
             runner_id,
             fact.kind,
@@ -350,7 +343,8 @@ class FactIngestService:
             else:
                 transaction, written = unit, landing.write(unit)
             if isinstance(written, FenceRefusal):
-                return self._fenced(fact.kind, payload, written)
+                assert isinstance(landing, _LockedLanding)
+                return self._fenced(fact.kind, landing.locks, written)
             if isinstance(written, _DeliveryRefusal):
                 _log.warning("answer delivery rejected", question_id=written.question_id, detail=written.detail)
                 return False, None
@@ -369,7 +363,7 @@ class FactIngestService:
         self,
         runner_id: str,
         kind: str,
-        fact: Payload,
+        fact: bodies.FactPayload,
         *,
         route_token_mode: str,
         chunks: Mapping[str, Chunk],
@@ -378,92 +372,92 @@ class FactIngestService:
     ) -> _Landing | _LockedLanding | None:
         """The write that lands one fact — the route-token gate decided before its unit opens, on its own
         connection, the answer delivery decided inside its unit — or ``None`` on an unknown kind or a refusal."""
-        gated = requires_route_token(kind, fact.text("chunk_id"))
-        if gated is None:
-            return None
-        if gated and not self._route_token_ok(fact.require_text("chunk_id"), runner_id, fact, mode=route_token_mode):
-            return None
-        if kind in _CHUNK_LOCKED_KINDS:
-            return self._chunk_locked_landing(runner_id, kind, fact, now=now)
-        if kind == USAGE_RECORDED:
+        if isinstance(fact, bodies.FencedPayload):
+            if not self._route_token_ok(fact.chunk_id, runner_id, fact, mode=route_token_mode):
+                return None
+            return self._chunk_locked_landing(runner_id, fact, now=now)
+        if isinstance(fact, bodies.UsageRecorded):
             # No epoch fence and no route-token gate: trailing-epoch spend is real and attributed to its
             # own epoch (pinned in tests/component/hub/domain/execution/test_usage_facts_ingest.py,
             # tests/component/hub/api/test_fleet_route_token_authz.py).
             return _Landing(
                 write=lambda transaction: self._usage.record_usage(
-                    fact.require_text("chunk_id"),
-                    node_id=fact.require_text("node_id"),
-                    epoch=fact.require_number("epoch"),
+                    fact.chunk_id,
+                    node_id=fact.node_id,
+                    epoch=fact.epoch,
                     runner_id=runner_id,
-                    kind=fact.require_text("kind"),
-                    model=fact.require_text("model"),
-                    harness_id=fact.text("harness_id"),
-                    harness_version=fact.text("harness_version"),
-                    effort=fact.text("effort"),
-                    input_tokens=fact.require_number("input_tokens"),
-                    output_tokens=fact.require_number("output_tokens"),
-                    cache_read_tokens=fact.require_number("cache_read_tokens"),
-                    cache_create_tokens=fact.require_number("cache_create_tokens"),
-                    cost_usd=fact.amount("cost_usd"),
-                    estimated_cost_usd=fact.amount("estimated_cost_usd"),
+                    kind=fact.kind,
+                    model=fact.model,
+                    harness_id=fact.harness_id,
+                    harness_version=fact.harness_version,
+                    effort=fact.effort,
+                    input_tokens=fact.input_tokens,
+                    output_tokens=fact.output_tokens,
+                    cache_read_tokens=fact.cache_read_tokens,
+                    cache_create_tokens=fact.cache_create_tokens,
+                    cost_usd=fact.cost_usd,
+                    estimated_cost_usd=fact.estimated_cost_usd,
                     at=now,
                     transaction=transaction,
                 )
             )
-        if kind == EVENT_RECORDED:
+        if isinstance(fact, bodies.EventRecorded):
             return self._event_landing(runner_id, fact, chunks=chunks, runner_name=runner_name, now=now)
-        if kind == ANSWER_DELIVERED:
+        if isinstance(fact, bodies.AnswerDelivered):
             # Records that the resume-with-answer ran; derives no status of its own.
-            return self._answer_landing(fact.require_text("question_id"), fact.require_text("chunk_id"), now=now)
-        if kind in (EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, EXTERNAL_SUBSCRIPTION_USAGE_MISSED):
-            return self._external_usage_landing(runner_id, kind, fact, now=now)
-        if kind in (RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED):
-            # Runner-scoped and hub-read-only; stamped as :class:`LocalPause` states.
-            pause = LocalPause.of(kind, fact, now=now)
-            return _Landing(
-                write=lambda transaction: self._fleet.record_local_pause(
-                    runner_id,
-                    paused=pause.paused,
-                    at=pause.at,
-                    by=pause.by,
-                    reason=pause.reason,
-                    transaction=transaction,
-                ),
-                committed=lambda _: _log.info(
-                    "runner local pause reported",
-                    runner_id=runner_id,
-                    paused=pause.paused,
-                    by=pause.by,
-                    reason=pause.reason,
-                ),
-            )
-        _log.warning("unknown runner fact kind", kind=kind)
-        return None
+            return self._answer_landing(fact.question_id, fact.chunk_id, now=now)
+        if isinstance(fact, (bodies.UsageSampled, bodies.UsageMissed)):
+            return self._external_usage_landing(runner_id, fact, now=now)
+        # Runner-scoped and hub-read-only; stamped as :class:`LocalPause` states.
+        pause = LocalPause.of(kind, fact, now=now)
+        return _Landing(
+            write=lambda transaction: self._fleet.record_local_pause(
+                runner_id,
+                paused=pause.paused,
+                at=pause.at,
+                by=pause.by,
+                reason=pause.reason,
+                transaction=transaction,
+            ),
+            committed=lambda _: _log.info(
+                "runner local pause reported",
+                runner_id=runner_id,
+                paused=pause.paused,
+                by=pause.by,
+                reason=pause.reason,
+            ),
+        )
 
-    def _chunk_locked_landing(self, runner_id: str, kind: str, fact: Payload, *, now: datetime) -> _LockedLanding:
+    def _chunk_locked_landing(
+        self,
+        runner_id: str,
+        fact: bodies.FencedPayload,
+        *,
+        now: datetime,
+    ) -> _LockedLanding:
         """A fence-advancing fact's write, under its chunk's row lock, which its unit declares."""
-        chunk_id = fact.require_text("chunk_id")
-        claimant = Claimant(runner_id, fact.text("lease_id"))
-        if kind == LEASE_MINTED:
+        chunk_id = fact.chunk_id
+        claimant = Claimant(runner_id, fact.lease_id)
+        if isinstance(fact, bodies.LeaseMinted):
             return _LockedLanding(
                 locks=chunk_id,
                 write=lambda transaction: self._mint_lease(
                     chunk_id, fact, claimant=claimant, now=now, transaction=transaction
                 ),
             )
-        if kind == ESCALATION_RECORDED:
+        if isinstance(fact, bodies.EscalationRecorded):
             return _LockedLanding(
                 locks=chunk_id,
                 write=lambda transaction: self._escalations.record_escalation(
                     chunk_id,
-                    epoch=fact.require_number("epoch"),
+                    epoch=fact.epoch,
                     admission=EpochAdmission.AT_OR_ABOVE,
                     terminal=terminal_under_lock(self._facts, chunk_id, transaction=transaction),
                     claimant=claimant,
-                    takeover_command=fact.string("takeover_command"),
-                    wrapped_takeover_command=fact.string("wrapped_takeover_command"),
-                    cause=fact.text("cause"),
-                    detail=fact.text("detail"),
+                    takeover_command=fact.takeover_command,
+                    wrapped_takeover_command=fact.wrapped_takeover_command,
+                    cause=fact.cause,
+                    detail=fact.detail,
                     at=now,
                     transaction=transaction,
                 ),
@@ -472,29 +466,35 @@ class FactIngestService:
         return _LockedLanding(
             locks=chunk_id,
             write=lambda transaction: self._questions.record_question(
-                question_id=fact.require_text("question_id"),
+                question_id=fact.question_id,
                 chunk_id=chunk_id,
-                node_id=fact.text("node_id"),
-                session_id=fact.text("session_id"),
-                harness_id=fact.text("harness_id"),
+                node_id=fact.node_id,
+                session_id=fact.session_id,
+                harness_id=fact.harness_id,
                 runner_id=runner_id,
-                epoch=fact.require_number("epoch"),
+                epoch=fact.epoch,
                 admission=EpochAdmission.AT_OR_ABOVE,
                 terminal=terminal_under_lock(self._facts, chunk_id, transaction=transaction),
                 claimant=claimant,
-                question=fact.require_text("question"),
-                options=fact.strings("options"),
-                asked_at=fact.instant("asked_at", now),
+                question=fact.question,
+                options=fact.options,
+                asked_at=parse_instant(fact.asked_at, now),
                 transaction=transaction,
             ),
         )
 
     def _mint_lease(
-        self, chunk_id: str, fact: Payload, *, claimant: Claimant, now: datetime, transaction: LockedTransaction
+        self,
+        chunk_id: str,
+        fact: bodies.LeaseMinted,
+        *,
+        claimant: Claimant,
+        now: datetime,
+        transaction: LockedTransaction,
     ) -> FenceRefusal | None:
         """A ``lease.minted``'s write, refused first when its chunk has ended — the verdict read under the unit's
         chunk lock, ahead of the mint's own epoch and ownership admission."""
-        epoch = fact.require_number("epoch")
+        epoch = fact.epoch
         if terminal_under_lock(self._facts, chunk_id, transaction=transaction):
             return FenceRefusal.terminal(epoch)
         return self._route.record_lease_minted(
@@ -502,16 +502,22 @@ class FactIngestService:
         )
 
     def _event_landing(
-        self, runner_id: str, fact: Payload, *, chunks: Mapping[str, Chunk], runner_name: str | None, now: datetime
+        self,
+        runner_id: str,
+        fact: bodies.EventRecorded,
+        *,
+        chunks: Mapping[str, Chunk],
+        runner_name: str | None,
+        now: datetime,
     ) -> _Landing | None:
         """An ``event.recorded``'s log row, whose ``event-logged`` frame publishes once its unit commits. Neither
         epoch-fenced nor route-token-gated: an event from a fenced-out or dying worker is exactly the signal this
         log exists to surface. ``chunk_id`` is optional."""
-        wire_kind = admitted_event_kind(fact.require_text("kind"), fact.require_text("severity"))
+        wire_kind = admitted_event_kind(fact.kind, fact.severity)
         if wire_kind is None:
-            _log.warning("event fact not admitted to the log", kind=fact.require_text("kind"))
+            _log.warning("event fact not admitted to the log", kind=fact.kind)
             return None
-        chunk_id = fact.text("chunk_id")
+        chunk_id = fact.chunk_id
         chunk = chunks.get(chunk_id or "")
         project_id = chunk.project_id if chunk is not None else None
         return _Landing(
@@ -521,26 +527,28 @@ class FactIngestService:
                 runner_name=runner_name,
                 chunk_id=chunk_id,
                 project_id=project_id,
-                lease_id=fact.text("lease_id"),
-                node_name=fact.text("node_name"),
-                message=fact.string("message"),
-                detail=fact.mapping("detail"),
+                lease_id=fact.lease_id,
+                node_name=fact.node_name,
+                message=fact.message,
+                detail=fact.detail,
                 at=now,
                 transaction=transaction,
             ),
             committed=lambda written: self._events.publish(_logged(written)),
         )
 
-    def _external_usage_landing(self, runner_id: str, kind: str, fact: Payload, *, now: datetime) -> _Landing | None:
+    def _external_usage_landing(
+        self, runner_id: str, fact: bodies.UsageSampled | bodies.UsageMissed, *, now: datetime
+    ) -> _Landing | None:
         """A subscription's sample or miss — advisory, each refreshed in place per ``(runner_id, slug)`` in its own
         table, a miss never touching the sample row."""
         identity = subscription_identity(fact)
         if identity is None:
             return None
         slug, name = identity
-        if kind == EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED:
-            windows_json = external_usage_windows_json(fact.get("windows", []), owner_id=runner_id, slug=slug)
-            sampled_at = fact.instant("sampled_at", now)
+        if isinstance(fact, bodies.UsageSampled):
+            windows_json = external_usage_windows_json(fact.windows, owner_id=runner_id, slug=slug)
+            sampled_at = parse_instant(fact.sampled_at, now)
             fingerprint = usage_fingerprint(fact)
             return _Landing(
                 write=lambda transaction: self._fleet.record_external_usage(
@@ -560,7 +568,7 @@ class FactIngestService:
         reason = usage_miss_reason(fact)
         if reason is None:
             return None
-        missed_at = fact.instant("missed_at", now)
+        missed_at = parse_instant(fact.missed_at, now)
         return _Landing(
             write=lambda transaction: self._fleet.record_external_usage_miss(
                 runner_id,
@@ -600,7 +608,7 @@ class FactIngestService:
 
         return _LockedLanding(locks=chunk_id, write=write)
 
-    def _route_token_ok(self, chunk_id: str, runner_id: str, fact: Payload, *, mode: str) -> bool:
+    def _route_token_ok(self, chunk_id: str, runner_id: str, fact: bodies.FencedPayload, *, mode: str) -> bool:
         """Route-token authorization for a chunk-scoped, fence-advancing fact — the
         buffered-push counterpart of ``src/blizzard/hub/domain/execution/apply.py``'s own check. A chunk the
         hub has never minted (``load_facts`` returns ``None``, e.g. a malformed/stale
@@ -610,7 +618,7 @@ class FactIngestService:
         route = self._route.route_of(chunk_id)
         detail = RouteToken(
             facts=facts,
-            presented=fact.text("route_token"),
+            presented=fact.route_token,
             submission_runner_id=runner_id,
             route_runner_id=route.runner_id if route is not None else None,
         ).rejection(mode=mode)

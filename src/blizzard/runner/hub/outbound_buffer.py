@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
+from blizzard.foundation.fact_payloads import (
+    AnswerDelivered,
+    EscalationRecorded,
+    EventRecorded,
+    LeaseMinted,
+    QuestionAskedFactPayload,
+)
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.asks import OpenAsk
@@ -107,20 +114,22 @@ def event_payload(
     detail: Mapping[str, object] | None,
 ) -> dict[str, object]:
     """The ``event.recorded`` payload — one shape for every operational event this runner buffers."""
-    return {
-        "severity": EVENT_LOG_SEVERITY[kind],
-        "kind": kind,
-        "chunk_id": chunk_id,
-        "lease_id": lease_id,
-        "node_name": node_name,
-        "message": message,
-        "detail": detail,
-    }
+    return asdict(
+        EventRecorded(
+            severity=EVENT_LOG_SEVERITY[kind],
+            kind=kind,
+            chunk_id=chunk_id,
+            lease_id=lease_id,
+            node_name=node_name,
+            message=message,
+            detail=dict(detail) if detail is not None else None,
+        )
+    )
 
 
 def lease_minted_payload(chunk_id: str, lease_id: str, *, epoch: int, route_token: str | None) -> dict[str, object]:
     """The ``lease.minted`` payload — the fence input the hub's completion check consumes."""
-    return {"chunk_id": chunk_id, "epoch": epoch, "lease_id": lease_id, "route_token": route_token}
+    return asdict(LeaseMinted(chunk_id=chunk_id, epoch=epoch, lease_id=lease_id, route_token=route_token))
 
 
 def escalation_payload(
@@ -133,38 +142,42 @@ def escalation_payload(
     route_token: str | None,
 ) -> dict[str, object]:
     """The ``escalation.recorded`` payload — both takeover strings and why it was raised."""
-    return {
-        "chunk_id": lease.chunk_id,
-        "epoch": lease.epoch,
-        "lease_id": lease.lease_id,
-        "takeover_command": takeover,
-        "wrapped_takeover_command": wrapped_takeover,
-        "cause": str(cause),
-        "detail": detail,
-        "route_token": route_token,
-    }
+    return asdict(
+        EscalationRecorded(
+            chunk_id=lease.chunk_id,
+            epoch=lease.epoch,
+            lease_id=lease.lease_id,
+            takeover_command=takeover,
+            wrapped_takeover_command=wrapped_takeover,
+            cause=str(cause),
+            detail=detail,
+            route_token=route_token,
+        )
+    )
 
 
 def question_asked_payload(lease: Lease, ask: OpenAsk, *, route_token: str | None) -> dict[str, object]:
     """The ``question.asked`` payload. The ask's own session and harness win; the lease's
     stand in for an ask that recorded none."""
-    return {
-        "question_id": ask.question_id,
-        "chunk_id": lease.chunk_id,
-        "node_id": lease.node_id,
-        "session_id": ask.session_id or lease.session_id,
-        "harness_id": ask.harness_id or lease.harness_id,
-        "epoch": lease.epoch,
-        "lease_id": lease.lease_id,
-        "question": ask.question,
-        "options": ask.options,
-        "asked_at": iso_utc(ask.asked_at),
-        "route_token": route_token,
-    }
+    return asdict(
+        QuestionAskedFactPayload(
+            question_id=ask.question_id,
+            chunk_id=lease.chunk_id,
+            node_id=lease.node_id,
+            session_id=ask.session_id or lease.session_id,
+            harness_id=ask.harness_id or lease.harness_id,
+            epoch=lease.epoch,
+            lease_id=lease.lease_id,
+            question=ask.question,
+            options=ask.options,
+            asked_at=iso_utc(ask.asked_at),
+            route_token=route_token,
+        )
+    )
 
 
 def answer_delivered_payload(lease: Lease, question_id: str) -> dict[str, object]:
-    return {"chunk_id": lease.chunk_id, "question_id": question_id}
+    return asdict(AnswerDelivered(chunk_id=lease.chunk_id, question_id=question_id))
 
 
 def submission_payload(submission_json: Mapping[str, object]) -> dict[str, object]:
@@ -175,7 +188,7 @@ def submission_payload(submission_json: Mapping[str, object]) -> dict[str, objec
 @domain_model
 @dataclass(frozen=True)
 class OutboundEventFields:
-    """The message and detail one operational event carries, before :func:`event_payload` frames it."""
+    """The message and detail one operational event carries, before buffering."""
 
     kind: EventLogKind
     message: str
