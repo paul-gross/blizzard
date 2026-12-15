@@ -54,8 +54,8 @@ which host or runner, since when, and the chunks it holds — and hand off.
 
 Restarting a host's daemon or its service interrupts every runner it hosts and every worker session they spawned, not
 just the one you care about. Each chunk they hold must then be resumed or recovered, and work a worker had not yet
-pushed may not survive. Pausing one runner is narrower: it starts no new worker process, so each chunk it holds halts
-at its next step boundary while other runners carry on.
+pushed may not survive. Pausing one runner is narrower: it starts no new worker process, so each chunk it holds halts at
+its next step boundary while other runners carry on.
 
 <!-- context-example: syntax-only -->
 

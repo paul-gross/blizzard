@@ -9,8 +9,8 @@ links:
 # Workers
 
 A worker is an agent session a runner spawns to carry out one leased node-step of one chunk. Its runner, chunk, lease
-and environment arrive in its execution context. A session that was not spawned that way is not a worker, whatever it
-is reading or helping with.
+and environment arrive in its execution context. A session that was not spawned that way is not a worker, whatever it is
+reading or helping with.
 
 ## Assignment versus participation
 
@@ -71,5 +71,5 @@ guide explains the commands; it never names a graph's artifacts or reproduces a 
 
 ## Ending the step
 
-A worker's step ends when its session ends. Finish within the lease, publish what the step declares, and ask rather
-than guess when a choice belongs to a person. Landing the chunk is the hub's step, not the worker's: see `delivery`.
+A worker's step ends when its session ends. Finish within the lease, publish what the step declares, and ask rather than
+guess when a choice belongs to a person. Landing the chunk is the hub's step, not the worker's: see `delivery`.

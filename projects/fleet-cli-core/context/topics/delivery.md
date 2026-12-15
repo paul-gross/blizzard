@@ -36,14 +36,14 @@ repairs it, one section per repository opening with its cause.
 
 ## Policy, checks and mergeability
 
-Each repository carries its own landing policy, and its findings name a cause from a fixed list. Diagnose in this
-order, because each answer changes what helps:
+Each repository carries its own landing policy, and its findings name a cause from a fixed list. Diagnose in this order,
+because each answer changes what helps:
 
-| Question      | Where to look                                                     | What it decides                                      |
-| ------------- | ----------------------------------------------------------------- | ---------------------------------------------------- |
-| Which policy? | `winter hub repo get <repository>`                                | `merge-on-checks`, `fast-forward` or `park`.         |
-| Which checks? | `winter hub repo check list <owner>` and the forge's check runs   | A red, pending or missing check holds the landing.   |
-| Mergeable?    | The chunk's events and the cause each repository's findings name  | A conflict or forbidden history bounces to a worker. |
+| Question      | Where to look                                                    | What it decides                                      |
+| ------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| Which policy? | `winter hub repo get <repository>`                               | `merge-on-checks`, `fast-forward` or `park`.         |
+| Which checks? | `winter hub repo check list <owner>` and the forge's check runs  | A red, pending or missing check holds the landing.   |
+| Mergeable?    | The chunk's events and the cause each repository's findings name | A conflict or forbidden history bounces to a worker. |
 
 `merge-on-checks` merges once checks and history permit, `fast-forward` advances the base to a checked revision, and
 `park` opens a change for a person to merge. A successful read with no checks at all is not green: an empty result
@@ -56,9 +56,9 @@ hand.
 ## An external merge is not graph completion
 
 Under `park`, a person merges the change on the forge. The hub recognizes that merge at its actual revision on its next
-poll and records the landing. Merging a change on the forge yourself, under any policy, lands that repository's code
-and nothing else: the chunk still stands at its delivery node until the hub records it, and other repositories in the
-same chunk may still be waiting.
+poll and records the landing. Merging a change on the forge yourself, under any policy, lands that repository's code and
+nothing else: the chunk still stands at its delivery node until the hub records it, and other repositories in the same
+chunk may still be waiting.
 
 Landing is not the end of the graph either. The graph may route the chunk to further steps after it lands; only its
 terminal node makes it `done`. Do not mark a chunk done because its code is on the base branch, and do not merge a
