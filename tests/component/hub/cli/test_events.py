@@ -87,6 +87,23 @@ def test_each_filter_matches_the_route(tmp_path: Path) -> None:
     assert _messages(_invoke(bound, "--runner", "r2", "--json")) == ["lost"]
     assert _messages(_invoke(bound, "--since", between, "--json")) == ["lost", "retried"]
     assert _messages(_invoke(bound, "--limit", "1", "--json")) == ["lost"]
+    assert _messages(_invoke(bound, "--kind", "attempt-failed", "--json")) == ["retried"]
+    assert _messages(_invoke(bound, "--until", between, "--json")) == ["abandoned"]
+
+
+def test_all_reads_every_page_and_cursor_reads_one(tmp_path: Path) -> None:
+    hub, token, _between = _seeded_hub(tmp_path)
+    bound = _relay(hub, token)
+
+    every = _invoke(bound, "--all", "--json")
+    assert every.exit_code == 0, every.output
+    assert [e["message"] for e in json.loads(every.stdout)] == ["lost", "retried", "abandoned"]
+
+    first = json.loads(_invoke(bound, "--limit", "2", "--json").stdout)
+    assert first["next_cursor"]
+    rest = _invoke(bound, "--limit", "2", "--cursor", first["next_cursor"], "--json")
+    assert _messages(rest) == ["abandoned"]
+    assert json.loads(rest.stdout)["next_cursor"] is None
 
 
 def test_json_carries_detail_and_the_table_reads_the_real_rows(tmp_path: Path) -> None:

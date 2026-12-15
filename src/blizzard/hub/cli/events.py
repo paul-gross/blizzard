@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.window import since_option, utc_query_value
+from blizzard.cli.window import since_option, until_option, utc_query_value
 from blizzard.foundation.event_log import EventLogSeverity
+from blizzard.foundation.roles import dto
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.project_option import project_option, project_query
@@ -18,8 +21,19 @@ from blizzard.wire.events import EventsResponse, EventView
 _EVENTS = TypeAdapter(EventsResponse)
 
 
+@dto
+@dataclass(frozen=True)
 class FeedListing(Listing):
+    rows: Sequence[EventView]
+    #: The cursor of the next, older page; ``None`` on the last.
+    next_cursor: str | None = None
+
     empty = "no events"
+
+    def lines(self) -> Iterator[str]:
+        yield from super().lines()
+        if self.next_cursor is not None:
+            yield f"next cursor: {self.next_cursor}"
 
     def line(self, row: EventView) -> str:
         runner = f" runner={row.runner_id}" if row.runner_id else ""
@@ -41,7 +55,11 @@ class FeedListing(Listing):
 @click.option("--runner", "runner_id", default=None, help="Only events from this runner.")
 @click.option("--chunk", "chunk_id", default=None, help="Only events about this chunk.")
 @since_option()
-@click.option("--limit", type=click.IntRange(1, 200), default=None, help="Max rows (1-200, default 200).")
+@until_option()
+@click.option("--kind", default=None, help="Only events of this exact kind; needs-human reads only the escalations.")
+@click.option("--limit", type=click.IntRange(1, 1000), default=None, help="Rows per page (1-1000, default 200).")
+@click.option("--cursor", default=None, help="Resume from a prior page's next cursor; one call reads one page.")
+@click.option("--all", "read_all", is_flag=True, default=False, help="Read every page, newest first.")
 @project_option(required_by_hub=False)
 def events(
     cli: CliContext,
@@ -49,18 +67,38 @@ def events(
     runner_id: str | None,
     chunk_id: str | None,
     since: datetime | None,
+    until: datetime | None,
+    kind: str | None,
     limit: int | None,
+    cursor: str | None,
+    read_all: bool,
     project: str | None,
 ) -> None:
     """Read the operational event feed — the event log unified with open escalations,
-    newest first. ``--json`` prints the raw response, ``detail`` included."""
+    newest first. ``--json`` prints the raw response, ``detail`` included.
+
+    One call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more
+    prints its next cursor for ``--cursor``. ``--all`` reads every page instead."""
+    if read_all and cursor is not None:
+        raise click.UsageError("--all is incompatible with --cursor")
+    if read_all and limit is not None:
+        raise click.UsageError("--all is incompatible with --limit")
     named = {
         "severity": severity,
         "runner_id": runner_id,
         "chunk_id": chunk_id,
         "since": utc_query_value(since),
+        "until": utc_query_value(until),
+        "kind": kind,
+        "cursor": cursor,
         "limit": str(limit) if limit is not None else None,
     }
     params = {k: v for k, v in named.items() if v is not None} | project_query(project)
+    if read_all:
+        pairs = cli.get_all(
+            "/api/events", "GET /events", page=_EVENTS, rows=lambda p: p.events, key="events", params=params
+        )
+        cli.show([raw for raw, _ in pairs], FeedListing([row for _, row in pairs]))
+        return
     raw, body = cli.decode(cli.get("/api/events", "GET /events", params=params), _EVENTS, "GET /events")
-    cli.show(raw, FeedListing(body.events))
+    cli.show(raw, FeedListing(body.events, body.next_cursor))

@@ -4990,7 +4990,7 @@
       "short_help": "Inspect, reset, and backfill the export of the hub's facts."
     },
     "events": {
-      "help": "Read the operational event feed \u2014 the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.",
+      "help": "Read the operational event feed \u2014 the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
       "params": [
         {
           "help": "Only this severity.",
@@ -5041,7 +5041,31 @@
           "type": "datetime"
         },
         {
-          "help": "Max rows (1-200, default 200).",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "hidden": false,
+          "kind": "option",
+          "name": "until",
+          "opts": [
+            "--until"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "datetime"
+        },
+        {
+          "help": "Only events of this exact kind; needs-human reads only the escalations.",
+          "hidden": false,
+          "kind": "option",
+          "name": "kind",
+          "opts": [
+            "--kind"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "help": "Rows per page (1-1000, default 200).",
           "hidden": false,
           "kind": "option",
           "name": "limit",
@@ -5051,6 +5075,30 @@
           "required": false,
           "secondary_opts": [],
           "type": "integer range"
+        },
+        {
+          "help": "Resume from a prior page's next cursor; one call reads one page.",
+          "hidden": false,
+          "kind": "option",
+          "name": "cursor",
+          "opts": [
+            "--cursor"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "help": "Read every page, newest first.",
+          "hidden": false,
+          "kind": "option",
+          "name": "read_all",
+          "opts": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
         },
         {
           "help": "Show only this project's records, by id or slug. Without it, every project of the tenant is shown.",
