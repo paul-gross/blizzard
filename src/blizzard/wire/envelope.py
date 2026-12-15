@@ -109,6 +109,8 @@ class NodeConfig(WireModel):
     time_limit_seconds: int | None = None
     produces: list[ProducesEntry] = []
     retries_max: int | None = None
+    # Nudges per attempt for unmet ``produces:``; ``None`` leaves it to the runner's setting.
+    nudges: int | None = None
     choices: list[EnvelopeChoice] = []
 
 

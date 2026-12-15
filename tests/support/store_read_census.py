@@ -654,7 +654,7 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         at=_t(12),
     )
     stores.checks.record_checks_ran(lease_id=lease_2, epoch=2, at=_t(12))
-    stores.checks.record_nudge_fired(lease_id=lease_2, epoch=2, at=_t(12))
+    stores.checks.record_nudge_fired(lease_id=lease_2, epoch=2, exit_generation=1, at=_t(12))
     record_ask_in_unit(
         stores.asks,
         lease_id=lease_2,
@@ -1257,7 +1257,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadGitCommitDeclarationRepository, "git_commit_declarations_for_leases"): lambda w: (
         w.read.git_commit_declarations.git_commit_declarations_for_leases([w.lease_2])
     ),
-    (IReadCheckRepository, "nudge_fired"): lambda w: w.read.checks.nudge_fired(w.lease_2, 2),
+    (IReadCheckRepository, "nudged_generations"): lambda w: w.read.checks.nudged_generations(w.lease_2, 2),
     (IReadCheckRepository, "checks_ran"): lambda w: w.read.checks.checks_ran(w.lease_2, 2),
     (IReadCheckRepository, "check_results_for_lease"): lambda w: w.read.checks.check_results_for_lease(w.lease_2, 2),
     (IReadGraphArtifactRepository, "graph_artifacts_for_graph"): lambda w: (

@@ -155,7 +155,7 @@ def _write_lease(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, *, 
         observed_at=fx.at(60),
         resume_after=fx.at(65),
     )
-    store.record_nudge_fired(lease_id=lease_id, epoch=fx.EPOCH, at=fx.at(70))
+    store.record_nudge_fired(lease_id=lease_id, epoch=fx.EPOCH, exit_generation=1, at=fx.at(70))
     store.record_session_end(lease_id=lease_id, ended_at=fx.at(80))
     store.record_check_results(
         **keys,

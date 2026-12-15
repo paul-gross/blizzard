@@ -69,10 +69,10 @@ the lease instead of respawning — either way the pause fact, not the restart, 
 
 The crash path drops three more cases the shutdown path would have observed directly, and none lands in the same place:
 a spawn that recorded a session-end goes exit-is-done, ADVANCE judging the completed work — with no re-attach, unless a
-required `produces:` is still unattached, which re-attaches the session in place instead, capped at one such resume per
-`(lease, epoch)` before ADVANCE falls through to judging it anyway; a process still alive goes to REAP, which decides on
-the heartbeat — still beating, it is re-adopted untouched and never re-spawned, past the liveness window it is reaped
-and retried like any stalled worker. That window is
+required `produces:` is still unattached, which re-attaches the session in place instead, at most once per exited worker
+generation and within the nudge count the lease froze at mint, before ADVANCE falls through to judging it anyway; a
+process still alive goes to REAP, which decides on the heartbeat — still beating, it is re-adopted untouched and never
+re-spawned, past the liveness window it is reaped and retried like any stalled worker. That window is
 [`workers.hung_after_seconds`](./runner-settings.md#workershung_after_seconds), an hour by default, and any outage
 longer than it lands here, since heartbeats reach the downed runner's own API. A heartbeat already stale at the crash
 means the process is gone by construction, so REAP passes it and ADVANCE claims it — the verdict elicited from the dead

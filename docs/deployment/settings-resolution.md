@@ -121,6 +121,7 @@ default. Declarers identify the registry or model, including where names overlap
 | `runner[].node_defaults.retries_max`                 | `HOST_REGISTRY`    | `2`                                | runner       | [Account](./runner-settings.md#runnernode_defaultsretries_max)                |
 | `runner[].node_defaults.checks_timeout_seconds`      | `HOST_REGISTRY`    | `600`                              | runner       | [Account](./runner-settings.md#runnernode_defaultschecks_timeout_seconds)     |
 | `runner[].node_defaults.time_limit_seconds`          | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnernode_defaultstime_limit_seconds)         |
+| `runner[].node_defaults.nudges`                      | `HOST_REGISTRY`    | `1`                                | runner       | [Account](./runner-settings.md#runnernode_defaultsnudges)                     |
 | `subscription[].assumed_reset_seconds`               | `HOST_REGISTRY`    | `1800`                             | subscription | [Account](./runner-settings.md#subscriptionassumed_reset_seconds)             |
 | `subscription[].credentials_path`                    | `HOST_REGISTRY`    | `null`                             | subscription | [Account](./runner-settings.md#subscriptioncredentials_path)                  |
 | `subscription[].name`                                | `HOST_REGISTRY`    | `required`                         | subscription | [Account](./runner-settings.md#subscriptionname)                              |
@@ -171,6 +172,7 @@ default. Declarers identify the registry or model, including where names overlap
 | `park_poll_floor_seconds`                            | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#park_poll_floor_seconds)                       |
 | `action_timeout_seconds`                             | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#action_timeout_seconds)                        |
 | `retries.max`                                        | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#retriesmax)                                    |
+| `nudges`                                             | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#nudges)                                        |
 | `checks_timeout`                                     | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#checks_timeout)                                |
 | `time_limit_seconds`                                 | `NodeDoc`          | `null`                             | graph node   | [Account](./graph-node-keys.md#time_limit_seconds)                            |
 | `park_timeout_hours`                                 | `RepositoryFields` | `null`                             | repository   | [Account](./repositories.md#park_timeout_hours)                               |

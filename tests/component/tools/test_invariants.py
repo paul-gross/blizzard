@@ -1255,27 +1255,66 @@ def test_two_worker_starting_boundaries_at_one_generation_is_a_violation(tmp_pat
     assert "runner:worker-boundary-kind-exclusive-per-generation" in slugs
 
 
-def test_duplicate_nudge_fact_for_one_lease_epoch_is_a_violation(tmp_path: Path) -> None:
+def test_a_repeated_nudge_generation_for_one_lease_epoch_is_a_violation(tmp_path: Path) -> None:
     """`record_nudge_fired` is an insert never an upsert, gated in code not by a DB
-    constraint; two rows for the same ``(lease, epoch)`` mean that guard
-    was bypassed."""
+    constraint; two rows for the same ``(lease, epoch, exit_generation)`` mean that guard
+    was bypassed — even within the lease's budget."""
     engine = _runner_engine(tmp_path)
     with engine.begin() as conn:
+        _lease_context(conn, "lease_1", nudges=3)
         for _ in range(2):
-            conn.execute(insert(runner.nudge_facts).values(lease_id="lease_1", epoch=1, nudged_at=NOW))
+            conn.execute(
+                insert(runner.nudge_facts).values(lease_id="lease_1", epoch=1, exit_generation=1, nudged_at=NOW)
+            )
     slugs = {v.invariant for v in runner_invariants(engine).run()}
-    assert "runner:nudge-at-most-once" in slugs
+    assert "runner:nudges-within-budget" in slugs
 
 
-def test_distinct_lease_or_epoch_nudge_facts_are_not_a_violation(tmp_path: Path) -> None:
-    """A different lease, or a later epoch under the same lease id, is a genuinely new
-    attempt's own nudge — not a duplicate. The checker stays green over them."""
+@pytest.mark.parametrize(("nudges", "facts"), [(2, 3), (None, 2)])
+def test_nudge_facts_over_the_frozen_budget_are_a_violation(tmp_path: Path, nudges: int | None, facts: int) -> None:
+    """A lease that froze no budget counts as one nudge."""
     engine = _runner_engine(tmp_path)
     with engine.begin() as conn:
-        conn.execute(insert(runner.nudge_facts).values(lease_id="lease_1", epoch=1, nudged_at=NOW))
-        conn.execute(insert(runner.nudge_facts).values(lease_id="lease_1", epoch=2, nudged_at=NOW))
+        _lease_context(conn, "lease_1", nudges=nudges)
+        for generation in range(1, facts + 1):
+            conn.execute(
+                insert(runner.nudge_facts).values(
+                    lease_id="lease_1", epoch=1, exit_generation=generation, nudged_at=NOW
+                )
+            )
+    slugs = {v.invariant for v in runner_invariants(engine).run()}
+    assert "runner:nudges-within-budget" in slugs
+
+
+def test_nudge_facts_within_budget_across_leases_and_epochs_are_not_a_violation(tmp_path: Path) -> None:
+    """Distinct generations up to the budget, a later epoch under the same lease id, and a legacy
+    fact with no generation each stay green."""
+    engine = _runner_engine(tmp_path)
+    with engine.begin() as conn:
+        _lease_context(conn, "lease_1", nudges=2)
+        for epoch, generation in ((1, 1), (1, 2), (2, 3)):
+            conn.execute(
+                insert(runner.nudge_facts).values(
+                    lease_id="lease_1", epoch=epoch, exit_generation=generation, nudged_at=NOW
+                )
+            )
         conn.execute(insert(runner.nudge_facts).values(lease_id="lease_2", epoch=1, nudged_at=NOW))
     assert runner_invariants(engine).run() == []
+
+
+def _lease_context(conn: sa.Connection, lease_id: str, *, nudges: int | None) -> None:
+    conn.execute(
+        insert(runner.lease_context).values(
+            lease_id=lease_id,
+            chunk_id="ch_1",
+            graph_id="gr_1",
+            node_id="nd",
+            node_name="build",
+            retries_max=2,
+            nudges=nudges,
+            recorded_at=NOW,
+        )
+    )
 
 
 def test_duplicate_repo_land_is_a_violation(tmp_path: Path) -> None:

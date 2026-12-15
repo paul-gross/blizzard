@@ -75,6 +75,7 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.tick import tick
@@ -147,12 +148,10 @@ def _migrated_default_store(tmp_path: Path) -> None:
 def test_runner_node_defaults_reach_the_loop_from_host_toml(tmp_path: Path) -> None:
     write_minimal_host(
         tmp_path,
-        runner="[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 37\ntime_limit_seconds = 41",
+        runner="[runner.node_defaults]\nretries_max = 0\nchecks_timeout_seconds = 37\ntime_limit_seconds = 41\nnudges = 4",
     )
     with loop_context(load_runner_config(tmp_path)) as loop:
-        assert loop.config.default_retries_max == 0
-        assert loop.config.default_checks_timeout_seconds == 37
-        assert loop.config.default_time_limit_seconds == 41
+        assert loop.config.node_defaults == RunnerNodeDefaults(0, 37, 41, 4)
 
 
 def test_the_overload_backoff_reaches_the_loop_from_host_toml(tmp_path: Path) -> None:

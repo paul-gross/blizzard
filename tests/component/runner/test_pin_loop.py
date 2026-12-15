@@ -67,7 +67,7 @@ class _RecordingResumeHarness(FakeHarness):
         compaction_window: str | None = None,
         session_settings: SessionSettings | None = None,
     ) -> ResumeHandle:
-        self.fired_at_resume.append(self._store.nudge_fired(self._lease_id, self._epoch))
+        self.fired_at_resume.append(bool(self._store.nudged_generations(self._lease_id, self._epoch)))
         return super().resume_with_message(
             session_cwd,
             session_id,
@@ -83,7 +83,7 @@ class _RecordingResumeHarness(FakeHarness):
 
 
 def test_the_resume_guard_fact_is_durable_before_the_resume_runs(tmp_path: Path) -> None:
-    """ "At most one resume per (lease, epoch)" is structural only if the guard fact is
+    """ "At most one resume per exited generation" is structural only if the guard fact is
     written first: recorded after the resume, a crash in between leaves recovery unable to
     tell "resumed, worker ignored it" from "never resumed"."""
     store = _store(tmp_path)

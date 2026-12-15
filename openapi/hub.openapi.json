@@ -15521,6 +15521,17 @@
             "title": "Node Id",
             "type": "string"
           },
+          "nudges": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nudges"
+          },
           "park_poll_floor_seconds": {
             "anyOf": [
               {
@@ -15660,7 +15671,8 @@
           "stuck_after",
           "park_poll_floor_seconds",
           "action_timeout_seconds",
-          "ci_reruns"
+          "ci_reruns",
+          "nudges"
         ],
         "title": "GraphNodeView",
         "type": "object"
@@ -19939,6 +19951,17 @@
             "title": "Node Name",
             "type": "string"
           },
+          "nudges": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nudges"
+          },
           "produces": {
             "default": [],
             "items": {
@@ -20063,6 +20086,7 @@
           "time_limit_seconds",
           "produces",
           "retries_max",
+          "nudges",
           "choices"
         ],
         "title": "NodeConfig",

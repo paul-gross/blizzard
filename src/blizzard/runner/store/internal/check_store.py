@@ -20,13 +20,13 @@ class CheckStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def nudge_fired(self, lease_id: str, epoch: int) -> bool:
+    def nudged_generations(self, lease_id: str, epoch: int) -> list[int | None]:
         rows = self._store.all(
-            self._store.select(nudge_facts, nudge_facts.c.lease_id).where(
-                and_(nudge_facts.c.lease_id == lease_id, nudge_facts.c.epoch == epoch)
-            )
+            self._store.select(nudge_facts, nudge_facts.c.exit_generation)
+            .where(and_(nudge_facts.c.lease_id == lease_id, nudge_facts.c.epoch == epoch))
+            .order_by(nudge_facts.c.id)
         )
-        return bool(rows)
+        return [None if r.exit_generation is None else int(r.exit_generation) for r in rows]
 
     def checks_ran(self, lease_id: str, epoch: int) -> bool:
         rows = self._store.all(
@@ -47,19 +47,27 @@ class CheckStore:
             ExecutedCheck(command=str(r.command), passed=bool(r.passed), output_tail=str(r.output_tail)) for r in rows
         ]
 
-    def record_nudge_fired(self, *, lease_id: str, epoch: int, at: datetime) -> None:
+    def record_nudge_fired(self, *, lease_id: str, epoch: int, exit_generation: int, at: datetime) -> None:
         # Check-then-insert in one transaction, mirroring `record_usage` — idempotent by
         # construction rather than a DB constraint (`bzh:sql-portable`).
         with self._store.begin() as conn:
             existing = conn.execute(
                 self._store.select(nudge_facts, nudge_facts.c.id).where(
-                    and_(nudge_facts.c.lease_id == lease_id, nudge_facts.c.epoch == epoch)
+                    and_(
+                        nudge_facts.c.lease_id == lease_id,
+                        nudge_facts.c.epoch == epoch,
+                        nudge_facts.c.exit_generation == exit_generation,
+                    )
                 )
             ).one_or_none()
             if existing is not None:
                 return
-            conn.execute(self._store.insert(nudge_facts).values(lease_id=lease_id, epoch=epoch, nudged_at=at))
-        _log.info("nudge fired", lease_id=lease_id, epoch=epoch)
+            conn.execute(
+                self._store.insert(nudge_facts).values(
+                    lease_id=lease_id, epoch=epoch, exit_generation=exit_generation, nudged_at=at
+                )
+            )
+        _log.info("nudge fired", lease_id=lease_id, epoch=epoch, exit_generation=exit_generation)
 
     def record_check_results(
         self,

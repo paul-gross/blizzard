@@ -51,6 +51,12 @@ flaky base branch; fewer report a broken base sooner. This applies to hub nodes 
 Defaults to `runner[].node_defaults.retries_max` (2 retries). Increasing it permits more retries when a runner node
 fails; decreasing it exhausts the budget sooner.
 
+## `nudges`
+
+Defaults to `runner[].node_defaults.nudges` (1 nudge). How many times, per attempt, the runner resumes a worker that
+exits with a `produces:` name unsubmitted, reminding it to submit, before it judges the exit; `0` judges at once. More
+nudges give a forgetful worker more chances; fewer reach judgement sooner. This applies to agent runner nodes only.
+
 ## `checks_timeout`
 
 Agent runner nodes fall back to `runner[].node_defaults.checks_timeout_seconds` (600 seconds per check). For shell

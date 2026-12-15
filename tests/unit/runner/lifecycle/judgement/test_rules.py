@@ -23,6 +23,7 @@ from blizzard.runner.lifecycle.judgement.exit_route import (
     ExitNotJudgeable,
     ExitRoute,
     JudgeableExit,
+    remaining_nudges,
     route_exit,
 )
 from blizzard.runner.lifecycle.judgement.verdict import Verdict, VerdictOutcome
@@ -84,19 +85,40 @@ def _record(relaunch_count: int = 0) -> PendingElicitation:
 
 def test_route_gate_beats_nudge() -> None:
     assert route_exit(ExitEntry.EXIT, gated=True) is ExitRoute.BUFFER_DECISION
-    assert route_exit(ExitEntry.EXIT, gated=True, produces_unmet=True, nudge_spent=False) is ExitRoute.BUFFER_DECISION
+    assert route_exit(ExitEntry.EXIT, gated=True, produces_unmet=True, nudges_left=1) is ExitRoute.BUFFER_DECISION
 
 
 def test_route_asks_for_the_produces_state_before_nudging() -> None:
     assert route_exit(ExitEntry.EXIT, gated=False) is ExitRoute.RECONCILE_PRODUCES
 
 
-def test_route_missing_unspent_nudges() -> None:
-    assert route_exit(ExitEntry.EXIT, gated=False, produces_unmet=True, nudge_spent=False) is ExitRoute.NUDGE
+@pytest.mark.parametrize("left", [1, 2])
+def test_route_missing_with_nudges_left_nudges(left: int) -> None:
+    assert route_exit(ExitEntry.EXIT, gated=False, produces_unmet=True, nudges_left=left) is ExitRoute.NUDGE
 
 
-def test_route_spent_nudge_elicits() -> None:
-    assert route_exit(ExitEntry.EXIT, gated=False, produces_unmet=True, nudge_spent=True) is ExitRoute.ELICIT
+def test_route_missing_with_no_nudges_left_elicits() -> None:
+    assert route_exit(ExitEntry.EXIT, gated=False, produces_unmet=True, nudges_left=0) is ExitRoute.ELICIT
+
+
+@pytest.mark.parametrize(
+    ("budget", "spent", "left"),
+    [(0, [], 0), (1, [], 1), (1, [1], 0), (2, [], 2), (2, [1], 1), (2, [1, 2], 0), (None, [], 1), (None, [1], 0)],
+)
+def test_remaining_nudges_is_the_frozen_budget_less_the_spent_generations(
+    budget: int | None, spent: list[int | None], left: int
+) -> None:
+    """A lease that froze no budget counts as one nudge, whatever its node says."""
+    assert remaining_nudges(budget, len(spent) + 1, spent) == left
+
+
+def test_an_exit_whose_generation_already_spent_a_nudge_has_none_left() -> None:
+    """Recovery past the fact and before the resume re-judges the same exit: it spends nothing more."""
+    assert remaining_nudges(2, 1, [1]) == 0
+
+
+def test_a_legacy_fact_without_a_generation_leaves_no_nudges() -> None:
+    assert remaining_nudges(5, 2, [None]) == 0
 
 
 def test_route_met_produces_elicits() -> None:

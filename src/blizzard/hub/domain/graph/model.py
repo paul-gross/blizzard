@@ -410,6 +410,8 @@ class NodeDoc(NodeShape):
     # How many times landing reruns a failed inherited check on one head — ``None`` accepts the hub's
     # ``node_defaults.ci_reruns`` setting.
     ci_reruns: int | None = None
+    # Nudges per attempt for unmet ``produces:``; ``None`` accepts the runner's ``node_defaults.nudges``.
+    nudges: int | None = None
     # See :class:`SessionRef`, whose fields these carry.
     session_source: str | None = None
     session_malformed: bool = False
@@ -464,6 +466,7 @@ class NodeDoc(NodeShape):
             "poll_timeout",
             "requires_checks",
             "time_limit_seconds",
+            "nudges",
         )
         fields = [key for key in forbidden if key in body.body]
         judgement = body.get("judgement")
@@ -499,6 +502,7 @@ class NodeDoc(NodeShape):
         park_poll_floor_seconds = body.number("park_poll_floor_seconds")
         action_timeout_seconds = body.number("action_timeout_seconds")
         ci_reruns = body.number("ci_reruns")
+        nudges = body.number("nudges")
         checks_cwd = body.text("checks_cwd")
         checks_timeout = body.number("checks_timeout")
         checks: Sequence[CheckSpec | str]
@@ -535,6 +539,7 @@ class NodeDoc(NodeShape):
             park_poll_floor_seconds=park_poll_floor_seconds,
             action_timeout_seconds=action_timeout_seconds,
             ci_reruns=ci_reruns,
+            nudges=nudges,
             session_source=session.source,
             session_malformed=session.malformed,
             checks_cwd=checks_cwd,
@@ -794,6 +799,8 @@ class Node(NodeShape):
     action_timeout_seconds: int | None = None
     # See ``NodeDoc.ci_reruns``.
     ci_reruns: int | None = None
+    # See ``NodeDoc.nudges``.
+    nudges: int | None = None
     # A validated graph never carries a malformed session, so no malformed flag here.
     session_source: str | None = None
     # See ``NodeDoc.checks_cwd`` / ``NodeDoc.checks_timeout``.

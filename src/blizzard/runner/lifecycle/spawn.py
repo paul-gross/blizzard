@@ -63,6 +63,7 @@ from blizzard.runner.lifecycle.model import (
     resolved_retries_max,
     spawn_hold,
 )
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.lifecycle.orphan import OrphanContext, OrphanHarnesses, OrphanStores
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.route_binding import holds_route
@@ -190,11 +191,7 @@ class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
     @property
     def host_settings_revision(self) -> int | None: ...
     @property
-    def default_retries_max(self) -> int: ...
-    @property
-    def default_checks_timeout_seconds(self) -> int: ...
-    @property
-    def default_time_limit_seconds(self) -> int | None: ...
+    def node_defaults(self) -> RunnerNodeDefaults: ...
     @property
     def harness_identity_timeout_seconds(self) -> float: ...
     @property
@@ -888,7 +885,7 @@ class Spawner:
         acceptable set resolved, so it resolves no stamps and records no mint owner."""
         lease_id = Id.mint(IdPrefix.LEASE, self.ctx.clock).value
         node = envelope.node
-        budget = resolved_retries_max(retries_max, node.retries_max, self.ctx.config.default_retries_max)
+        budget = resolved_retries_max(retries_max, node.retries_max, self.ctx.config.node_defaults.retries_max)
         model, effort, compaction_window = (
             self.ctx.sessions.session_stamps(node, resume, harness_id=harness_id)
             if harness_id is not None
@@ -928,10 +925,11 @@ class Spawner:
                         retries_max=budget,
                         checks_timeout_seconds=node.checks_timeout
                         if node.checks_timeout is not None
-                        else self.ctx.config.default_checks_timeout_seconds,
+                        else self.ctx.config.node_defaults.checks_timeout_seconds,
                         time_limit_seconds=node.time_limit_seconds
                         if node.time_limit_seconds is not None
-                        else self.ctx.config.default_time_limit_seconds,
+                        else self.ctx.config.node_defaults.time_limit_seconds,
+                        nudges=node.nudges if node.nudges is not None else self.ctx.config.node_defaults.nudges,
                         session_name=None if node.mode == "shell" else node.session_name,
                         resolved_model=model,
                         resolved_effort=effort,

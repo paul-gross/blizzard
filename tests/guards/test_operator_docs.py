@@ -337,6 +337,7 @@ _KNOBS: dict[str, set[str]] = {
         "retries_max",
         "checks_timeout",
         "time_limit_seconds",
+        "nudges",
     },
 }
 _ACCOUNT_PAGES = {

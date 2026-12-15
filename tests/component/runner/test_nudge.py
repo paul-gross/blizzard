@@ -1,8 +1,8 @@
 """ADVANCE resumes a premature exit instead of judging it.
 
 A real ADVANCE tick against a tmp store and virtual clock, proving a step exiting with a
-required `produces:` name unattached is resumed, not judged, and that "at most one resume
-per (lease, epoch)" holds."""
+required `produces:` name unattached is resumed, not judged, at most once per exited generation and
+within the lease's frozen nudge budget."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from typing import TypedDict, Unpack
 from unittest.mock import Mock
 
 import pytest
+from sqlalchemy import insert
 
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.clock import FixedClock
@@ -29,13 +30,18 @@ from blizzard.runner.harness.transcript import IHarnessTranscriptSource, Transcr
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
+from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import Advance, Pull
 from blizzard.runner.node_steps.envelope import ProducesSpec
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
+from blizzard.runner.store import schema as runner_schema
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
+from blizzard.tools.invariants import runner_invariants
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.runner_fakes import (
+    FIXTURE_RUNNER_ID,
     CountingAttachmentStore,
     FakeArtifactChecker,
     FakeCheckRunner,
@@ -232,6 +238,7 @@ def _seed_exited_lease(
     resolved_model: str | None = None,
     resolved_effort: str | None = None,
     resolved_compaction_window: str | None = None,
+    nudges: int | None = None,
 ) -> None:
     store.record_mint(
         new_mint(
@@ -246,6 +253,7 @@ def _seed_exited_lease(
                 resolved_model=resolved_model,
                 resolved_effort=resolved_effort,
                 resolved_compaction_window=resolved_compaction_window,
+                nudges=nudges,
                 created_at=_NOW,
             )
         )
@@ -296,7 +304,7 @@ def test_unmet_produces_exit_resumes_instead_of_being_judged(tmp_path: Path) -> 
     assert len(harness.resumed) == 1, "the dormant session should be resumed exactly once"
     assert check_runner.calls == [], "checks must not run on an exit that is resumed, not judged"
     assert hub.completions == [], "nothing was judged, so nothing was buffered"
-    assert store.nudge_fired("lease_r", 1) is True
+    assert store.nudged_generations("lease_r", 1) == [1]
 
     active = store.list_active_leases()
     assert len(active) == 1
@@ -360,7 +368,7 @@ def test_nudge_continues_after_failed_drain_and_uses_retained_source_boundary(
     monkeypatch.setattr(TranscriptPump, "pump_lease", pump)
 
     Advance(ctx).run()
-    assert store.nudge_fired("lease_r", 1)
+    assert store.nudged_generations("lease_r", 1) == [1]
     boundary = store.boundary("lease_r", 2, "nudge")
     assert boundary is not None and boundary.start_position == "old-tail"
     assert len(new_harness.resumed) == 1
@@ -498,9 +506,9 @@ def test_unmet_produces_resume_picks_up_a_git_commit_declared_on_the_next_exit(t
 
 
 def test_second_premature_exit_under_the_same_lease_and_epoch_falls_through_to_judge(tmp_path: Path) -> None:
-    """Past the one-resume cap, a still-stuck worker terminates: the second exit under the
-    same `(lease, epoch)` with `produces:` still unmet is judged with the assessment
-    fallback, rather than resumed a second time."""
+    """Past a lease's legacy one-nudge budget, a still-stuck worker terminates: the second exit under
+    the same `(lease, epoch)` with `produces:` still unmet is judged with the assessment fallback,
+    rather than resumed a second time."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     clock = FixedClock(_NOW)
     _seed_exited_lease(store, lease_id="lease_r", chunk_id="ch_1", node_id="nd_review", epoch=1)
@@ -532,50 +540,6 @@ def test_second_premature_exit_under_the_same_lease_and_epoch_falls_through_to_j
 
     assert len(harness.resumed) == 1, "the cap must not allow a second resume"
     assert len(harness.judged) == 1, "the second exit must fall through to a real verdict"
-
-    _, submission = hub.completions[0]
-    by_name = {a.name: a for a in submission.artifacts}
-    assert by_name["review-findings"].content == "the shared assessment"
-    assert by_name["review-findings"].attached is False
-
-
-def test_resume_fact_already_set_skips_a_second_resume_attempt(tmp_path: Path) -> None:
-    """The durable fact is honored across recovery too — the shape a crash between the
-    fired-fact write and the resume leaves behind — resuming no second time and converging
-    straight to a judged completion with the assessment fallback."""
-    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    clock = FixedClock(_NOW)
-    _seed_exited_lease(store, lease_id="lease_r", chunk_id="ch_1", node_id="nd_review", epoch=1)
-    # Simulate recovery from a crash at `nudge.after-fired-fact.before-resume`: the fact
-    # is durable, the resume it guards may or may not have actually run.
-    store.record_nudge_fired(lease_id="lease_r", epoch=1, at=_NOW)
-
-    hub = FakeHub()
-    hub.envelopes["ch_1"] = make_envelope(
-        "ch_1", "review", node_id="nd_review", choices=_CHOICES, produces=["review-findings"]
-    )
-    hub.apply_responses = [ApplyReply(outcome=ApplyOutcome.DONE)]
-    harness = FakeHarness(
-        handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100),
-        verdict="fail",
-        assessment="the shared assessment",
-    )
-    ctx = make_context(
-        store,
-        hub=hub,
-        provider=FakeProvider({"e1": "/ws/e1"}),
-        harness=harness,
-        probe=FakeProbe(),
-        worktree_git=FakeWorktreeGit(),
-        clock=clock,
-    )
-
-    Advance(ctx).run()  # launches the detached elicitation
-    Advance(ctx).run()  # collects it — the fake pid reads dead by default
-    Pull(ctx).run()  # the flusher delivers the buffered completion to the hub
-
-    assert harness.resumed == [], "the fact already being set must suppress any resume attempt"
-    assert len(harness.judged) == 1, "the exit must still be judged, not silently dropped"
 
     _, submission = hub.completions[0]
     by_name = {a.name: a for a in submission.artifacts}
@@ -631,7 +595,7 @@ def test_fully_attached_node_does_not_resume(tmp_path: Path) -> None:
 
     assert harness.resumed == [], "a fully-attached node must not be resumed"
     assert len(harness.judged) == 1
-    assert store.nudge_fired("lease_r", 1) is False
+    assert store.nudged_generations("lease_r", 1) == []
     # `_judged`'s asset harvest genuinely needs content — it still calls the full read.
     assert attachments_store.attachments_for_lease_calls == ["lease_r"]
 
@@ -678,3 +642,104 @@ def test_an_attach_between_worker_exit_and_buffering_rides_the_completion_and_a_
 
     _, submission = hub.completions[0]
     assert {a.name: a.content for a in submission.artifacts}["note"] == "early"
+
+
+def _never_attaching(
+    store: SqlAlchemyRunnerStore, *, nudges: int | None, default_nudges: int = 1
+) -> tuple[FakeHub, FakeHarness, LoopContext]:
+    """A lease whose worker never submits its `produces:` name, under a runner whose nudge setting is
+    ``default_nudges``."""
+    _seed_exited_lease(store, lease_id="lease_r", chunk_id="ch_1", node_id="nd_review", epoch=1, nudges=nudges)
+    hub = FakeHub()
+    hub.envelopes["ch_1"] = make_envelope(
+        "ch_1", "review", node_id="nd_review", choices=_CHOICES, produces=["review-findings"]
+    )
+    hub.apply_responses = [ApplyReply(outcome=ApplyOutcome.DONE)]
+    harness = FakeHarness(
+        handle=WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100),
+        verdict="fail",
+        assessment="the shared assessment",
+    )
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=FakeProvider({"e1": "/ws/e1"}),
+        harness=harness,
+        probe=FakeProbe(),
+        worktree_git=FakeWorktreeGit(),
+        clock=FixedClock(_NOW),
+    )
+    ctx = replace(ctx, config=replace(ctx.config, node_defaults=RunnerNodeDefaults(nudges=default_nudges)))
+    return hub, harness, ctx
+
+
+@pytest.mark.parametrize("nudges", [0, 1, 2])
+def test_a_still_unmet_exit_is_nudged_its_frozen_budget_then_judged(tmp_path: Path, nudges: int) -> None:
+    """Each exited generation spends one nudge until the lease's frozen count runs out; the runner's
+    current setting does not reach a lease already minted."""
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    hub, harness, ctx = _never_attaching(store, nudges=nudges, default_nudges=5)
+
+    for _ in range(nudges + 2):  # one exit per nudge, the last exit's launch, then its collect
+        Advance(ctx).run()
+    Pull(ctx).run()
+
+    assert len(harness.resumed) == nudges
+    assert len(harness.judged) == 1
+    assert store.nudged_generations("lease_r", 1) == list(range(1, nudges + 1))
+    assert [b.content for b in hub.completions[0][1].artifacts if b.name == "review-findings"] == [
+        "the shared assessment"
+    ]
+    assert runner_invariants(store.engine).run() == []
+
+
+def test_recovery_past_the_fact_judges_the_same_exit_without_spending_again(tmp_path: Path) -> None:
+    """A crash after the first fact and before its resume leaves the same generation exited: recovery
+    judges it, with budget left, and records no second fact."""
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    _, harness, ctx = _never_attaching(store, nudges=2)
+    store.record_nudge_fired(lease_id="lease_r", epoch=1, exit_generation=1, at=_NOW)
+
+    Advance(ctx).run()
+    Advance(ctx).run()
+
+    assert harness.resumed == []
+    assert len(harness.judged) == 1
+    assert store.nudged_generations("lease_r", 1) == [1]
+    assert runner_invariants(store.engine).run() == []
+
+
+def test_a_later_recorded_spawns_exit_spends_the_second_nudge(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    _, harness, ctx = _never_attaching(store, nudges=2)
+    store.record_nudge_fired(lease_id="lease_r", epoch=1, exit_generation=1, at=_NOW)
+    store.record_spawn(
+        "lease_r",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
+
+    Advance(ctx).run()
+
+    assert len(harness.resumed) == 1
+    assert store.nudged_generations("lease_r", 1) == [1, 2]
+
+
+def test_a_fact_recorded_without_a_generation_suppresses_any_further_nudge(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    _, harness, ctx = _never_attaching(store, nudges=2)
+    with store.engine.begin() as conn:
+        conn.execute(
+            insert(runner_schema.nudge_facts).values(
+                runner_id=FIXTURE_RUNNER_ID, lease_id="lease_r", epoch=1, nudged_at=_NOW
+            )
+        )
+
+    Advance(ctx).run()
+    Advance(ctx).run()
+
+    assert harness.resumed == []
+    assert len(harness.judged) == 1
+    assert store.nudged_generations("lease_r", 1) == [None]

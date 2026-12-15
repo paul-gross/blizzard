@@ -866,6 +866,16 @@
       "type": "integer"
     },
     {
+      "default": 1,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "session",
+      "path": "runner[].node_defaults.nudges",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": 2,
       "deprecated": false,
       "env": null,

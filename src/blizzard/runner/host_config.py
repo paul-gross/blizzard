@@ -1446,6 +1446,9 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         raise ConfigError(
             f"node_defaults.time_limit_seconds must be an integer from 1 to {_MAX_LEASE_INTEGER}, got {limit!r}"
         )
+    nudges = defaults.get("nudges", RunnerNodeDefaults.nudges)
+    if type(nudges) is not int or not 0 <= nudges <= _MAX_LEASE_INTEGER:
+        raise ConfigError(f"node_defaults.nudges must be an integer from 0 to {_MAX_LEASE_INTEGER}, got {nudges!r}")
     overload = raw.table("overload")
     backoff_base = _positive_integer(
         overload, "backoff_base_seconds", DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS, path="overload.backoff_base_seconds"
@@ -1495,7 +1498,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         overload_attempts=_positive_integer(overload, "attempts", DEFAULT_OVERLOAD_ATTEMPTS, path="overload.attempts"),
         worker_env_passthrough=worker.names("env_passthrough"),
         worker_path_prepend=expanded_path_prepend(worker.names("path_prepend")),
-        node_defaults=RunnerNodeDefaults(retries, timeout, limit),
+        node_defaults=RunnerNodeDefaults(retries, timeout, limit, nudges),
         worker_shell=parsed_worker_shell(worker.get("shell")),
         worker_env_values=_worker_env_values(worker),
         worker_env_file=_worker_env_file(worker.get("env_file")),
@@ -1703,6 +1706,7 @@ def _runner_toml(entry: RunnerEntry) -> str:
             "\n[runner.node_defaults]\n"
             f"retries_max = {own.node_defaults.retries_max}\n"
             f"checks_timeout_seconds = {own.node_defaults.checks_timeout_seconds}\n"
+            f"nudges = {own.node_defaults.nudges}\n"
         )
         if own.node_defaults.time_limit_seconds is not None:
             text += f"time_limit_seconds = {own.node_defaults.time_limit_seconds}\n"

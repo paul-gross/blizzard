@@ -197,6 +197,7 @@ def lease_select(store: RunnerStoreConnections) -> Select[Any]:
         lease_context.c.retries_max,
         lease_context.c.checks_timeout_seconds,
         lease_context.c.time_limit_seconds,
+        lease_context.c.nudges,
         # The session stamps — selected on the shared join rather than a
         # second query, so every lease read carries them.
         lease_context.c.session_name,
@@ -234,6 +235,7 @@ def row_to_lease(r: Row[Any]) -> Lease:
         retries_max=int(r.retries_max),
         checks_timeout_seconds=r.checks_timeout_seconds,
         time_limit_seconds=r.time_limit_seconds,
+        nudges=r.nudges,
         created_at=r.created_at,
         session_name=r.session_name,
         resolved_model=r.resolved_model,

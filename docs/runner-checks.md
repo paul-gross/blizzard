@@ -100,8 +100,8 @@ checks:
 Each matching command gets its own limit: 120 seconds for `lint` and `typecheck`, 1800 for `e2e`. If a slug appears more
 than once, its first entry sets the timeout.
 
-Keep the two choices and omit prompts, session settings, `checks_cwd`, `requires_checks` and `produces` on the shell
-node. A migration to or from a shell step that would release the workspace escalates instead of losing edits. If a
+Keep the two choices and omit prompts, session settings, `checks_cwd`, `requires_checks`, `produces` and `nudges` on the
+shell node. A migration to or from a shell step that would release the workspace escalates instead of losing edits. If a
 migration keeps the workspace but the current route lacks shell support, the chunk also escalates before moving into a
 graph with shell checks. This applies even if the first step there runs on the hub.
 

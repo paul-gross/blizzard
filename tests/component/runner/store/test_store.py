@@ -467,3 +467,14 @@ def test_prune_external_usage_samples_honors_a_configured_window_and_still_keeps
     assert store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=4)) == 0
     assert store.prune_external_usage_samples(now=_NOW, retention=timedelta(days=2)) == 1
     assert store.last_external_usage_attempt_at("anthropic") == newest
+
+
+def test_a_nudge_fact_is_recorded_once_per_exited_generation(tmp_path: Path):
+    store = _store(tmp_path)
+
+    store.record_nudge_fired(lease_id="lease_1", epoch=1, exit_generation=1, at=_NOW)
+    store.record_nudge_fired(lease_id="lease_1", epoch=1, exit_generation=1, at=_NOW)
+    assert store.nudged_generations("lease_1", 1) == [1]
+
+    store.record_nudge_fired(lease_id="lease_1", epoch=1, exit_generation=2, at=_NOW)
+    assert store.nudged_generations("lease_1", 1) == [1, 2]

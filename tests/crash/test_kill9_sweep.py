@@ -283,7 +283,7 @@ _ATTACH_CI_SUBSET = ("attach.after-record.before-response",)
 _DECLARE_COMMIT_CI_SUBSET = ("declare-commit.after-record.before-response",)
 
 # The nudge CI subset (#113, #422): the family's lone member — the fired-fact-before-resume
-# window the "at most one resume" guarantee rests on — is its own CI representative.
+# window the "one resume per exited generation" guarantee rests on — is its own CI representative.
 _NUDGE_CI_SUBSET = ("nudge.after-fired-fact.before-resume",)
 
 # The checks CI subset (#114): the family's recovery-critical member — the results-before-marker
@@ -1221,7 +1221,7 @@ def _ingest_nudge_chunk(hub: httpx2.Client, forge: httpx2.Client, landed_file: s
 
 @pytest.mark.parametrize("point", _NUDGE_SWEEP)
 def test_kill9_at_nudge_crash_point(crash_env: CrashEnv, tmp_path: Path, point: str) -> None:
-    """A ``kill -9`` at a `nudge.*` window recovers with the nudge fired at most once
+    """A ``kill -9`` at a `nudge.*` window recovers with the exit's nudge spent at most once
     and the chunk still landing exactly once."""
     landed_file = f"NUDGE-LANDED-{point.replace('.', '_')}.md"
     hub_dir, runner_dir = tmp_path / "hub", tmp_path / "runner"

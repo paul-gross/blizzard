@@ -544,3 +544,29 @@ def test_ci_reruns_on_a_runner_node_is_refused_naming_the_node() -> None:
     doc["nodes"]["build"]["ci_reruns"] = 2
     result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
     assert result.errors == ["node `build`: `ci_reruns` is only legal on a hub node (`executor: hub`)"]
+
+
+# --- A runner node's per-attempt nudge count ---------------------------------
+
+
+@pytest.mark.parametrize("value", [0, 2, 2_147_483_647])
+def test_nudges_in_range_on_an_agent_node_mints(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["nudges"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("value", [-1, 2_147_483_648])
+def test_nudges_out_of_range_is_refused_naming_the_node(value: int) -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["build"]["nudges"] = value
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["node `build`: `nudges` must be from 0 to 2147483647"]
+
+
+def test_nudges_on_a_hub_node_is_refused_naming_the_node() -> None:
+    doc = _min_build_deliver()
+    doc["nodes"]["deliver"]["nudges"] = 1
+    result = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result
+    assert result.errors == ["hub node `deliver`: `nudges` is only legal on runner nodes"]

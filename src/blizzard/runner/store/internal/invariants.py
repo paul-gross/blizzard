@@ -9,6 +9,7 @@ from typing import ClassVar
 from sqlalchemy import Connection, Table, and_, func, or_, select
 
 from blizzard.foundation.invariants import QueryCheck, Violation
+from blizzard.runner.lifecycle.judgement.exit_route import LEGACY_NUDGES
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.store import schema as runner
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RUNNER_SCOPING
@@ -459,19 +460,39 @@ class WorkerBoundaryKindExclusivePerGeneration(QueryCheck):
         ]
 
 
-class NudgeAtMostOnce(QueryCheck):
-    """A lease's ``produces``-unmet nudge fires at most once per (lease, epoch)."""
+class NudgesWithinBudget(QueryCheck):
+    """A lease's ``produces``-unmet nudges stay within its frozen budget per (lease, epoch) — a lease that
+    froze none counts as :data:`LEGACY_NUDGES` — and no exited generation spends more than one."""
 
     def run(self) -> list[Violation]:
+        budgets = {
+            row[0]: row[1]
+            for row in self.conn.execute(select(runner.lease_context.c.lease_id, runner.lease_context.c.nudges))
+        }
+        facts: dict[tuple[str, int], list[int | None]] = {}
+        for row in self.conn.execute(
+            select(runner.nudge_facts.c.lease_id, runner.nudge_facts.c.epoch, runner.nudge_facts.c.exit_generation)
+        ):
+            facts.setdefault((row[0], row[1]), []).append(row[2])
         violations: list[Violation] = []
-        nudge_key = Counter(
-            (row[0], row[1])
-            for row in self.conn.execute(select(runner.nudge_facts.c.lease_id, runner.nudge_facts.c.epoch))
-        )
-        for (lease_id, epoch), n in nudge_key.items():
-            if n > 1:
+        for (lease_id, epoch), generations in facts.items():
+            repeated = sorted(g for g, n in Counter(g for g in generations if g is not None).items() if n > 1)
+            if repeated:
                 violations.append(
-                    Violation("runner:nudge-at-most-once", f"lease {lease_id} epoch {epoch} has {n} nudge facts")
+                    Violation(
+                        "runner:nudges-within-budget",
+                        f"lease {lease_id} epoch {epoch} spent more than one nudge on generations {repeated}",
+                    )
+                )
+            budget = budgets.get(lease_id)
+            budget = LEGACY_NUDGES if budget is None else budget
+            spent = len(generations)
+            if spent > budget:
+                violations.append(
+                    Violation(
+                        "runner:nudges-within-budget",
+                        f"lease {lease_id} epoch {epoch} has {spent} nudge facts, over its budget of {budget}",
+                    )
                 )
         return violations
 
@@ -526,7 +547,7 @@ class RunnerInvariants:
                 TranscriptSegmentFinalizedExactlyOnce(conn),
                 OneOpenPauseParkPerLease(conn),
                 UsageAttributedOnce(conn),
-                NudgeAtMostOnce(conn),
+                NudgesWithinBudget(conn),
                 ChecksRecordedWhenMarked(conn),
                 InvocationBoundaryClosedWhenLeaseClosed(conn),
                 WorkerBoundaryKindExclusivePerGeneration(conn),

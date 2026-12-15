@@ -256,6 +256,7 @@ class RunnerNodeSpec(TypedDict):
     retries_max: int
     session_model: NotRequired[list[str]]
     session_harnesses: NotRequired[list[str]]
+    nudges: NotRequired[int]
 
 
 class JudgementChoiceSpec(TypedDict):

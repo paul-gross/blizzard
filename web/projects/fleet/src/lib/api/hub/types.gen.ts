@@ -9687,6 +9687,10 @@ export type GraphNodeView = {
      */
     node_id: string;
     /**
+     * Nudges
+     */
+    nudges: number | null;
+    /**
      * Park Poll Floor Seconds
      */
     park_poll_floor_seconds: number | null;
@@ -12666,6 +12670,10 @@ export type NodeConfig = {
      * Node Name
      */
     node_name: string;
+    /**
+     * Nudges
+     */
+    nudges: number | null;
     /**
      * Produces
      */
