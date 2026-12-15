@@ -308,6 +308,50 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
     use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
+    fn exchange_refusal(status: u16, kind: &str, words: &str) -> String {
+        let raw = if kind.is_empty() {
+            json!({"detail": words})
+        } else {
+            json!({"type": format!("urn:blizzard:problem:{kind}"), "detail": words})
+        };
+        exchange_refused(Failure::Refusal(Box::new(fleet_cli_core::Problem {
+            raw,
+            kind: kind.into(),
+            detail: json!(words),
+            words: Some(words.into()),
+            status,
+            operation: "POST /auth/cli/token".into(),
+        })))
+        .message()
+    }
+
+    const MISMATCH: &str = "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match";
+
+    #[test]
+    fn the_pkce_refusal_keeps_the_mismatch_wording() {
+        assert_eq!(
+            exchange_refusal(400, "cli-token-refused", "invalid grant"),
+            MISMATCH
+        );
+        assert_eq!(exchange_refusal(401, "", "invalid grant"), MISMATCH);
+    }
+
+    #[test]
+    fn any_other_typed_refusal_is_shown_in_the_hubs_words() {
+        assert_eq!(
+            exchange_refusal(404, "not-found", "the identity provider is disabled"),
+            "login failed: the identity provider is disabled"
+        );
+        assert_eq!(
+            exchange_refusal(503, "unavailable", "the hub is starting"),
+            "login failed: the hub is starting"
+        );
+        assert_eq!(
+            exchange_refusal(400, "validation-failed", "redirect_uri: required"),
+            "login failed: redirect_uri: required"
+        );
+    }
+
     #[test]
     fn browser_grant_binds_state_pkce_and_deadline() {
         struct Reply(Rc<RefCell<Option<Url>>>);
