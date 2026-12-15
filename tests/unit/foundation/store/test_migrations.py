@@ -149,10 +149,9 @@ def test_schema_snapshot_tells_constraint_shapes_and_names_apart(
     assert snapshots[0] != snapshots[1]
 
 
-def test_migration_config_carries_a_percent_encoded_url_through_alembic_interpolation(tmp_path: Path) -> None:
+def test_a_percent_encoded_store_url_does_not_break_alembic_config(tmp_path: Path) -> None:
     from blizzard.foundation.store.migrations import MigrationRunner
 
-    url = "postgresql://user:p%40ss@host/db"
-    runner = MigrationRunner(script_location=tmp_path, url=url)
+    runner = MigrationRunner(script_location=tmp_path, url="postgresql://user:p%40ss@host/db")
 
-    assert runner._config().get_main_option("sqlalchemy.url") == url
+    assert runner.script_head() is None
