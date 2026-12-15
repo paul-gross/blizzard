@@ -8,6 +8,7 @@ import json
 import os
 import time
 from collections.abc import Generator
+from typing import cast
 
 import pytest
 
@@ -215,7 +216,7 @@ def test_all_follows_the_cursor_and_prints_every_page_once() -> None:
     calls: list[dict[str, object]] = []
 
     def fake_get(url: str, **kwargs: object) -> _FakeResponse:
-        calls.append({**kwargs, "params": dict(kwargs["params"])})  # type: ignore[call-overload]
+        calls.append({**kwargs, "params": dict(cast(dict[str, str], kwargs["params"]))})
         return _FakeResponse(200, pages[len(calls) - 1])
 
     bound = bind_stubs(get=fake_get)
