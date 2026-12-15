@@ -12,7 +12,7 @@ unrecognized, stop and ask. Only the preamble’s old-peer default counts as `an
 1. **Repair the branch.** Consolidate owned changes on fetched effective base according to captured history.
 
    - `linear`: Remove merge commits.
-   - `single-commit`: Keep a nonempty delta in exactly one conventional commit.
+   - `single-commit`: Keep a nonempty delta in exactly one commit.
    - `any`: Merge base only if both findings and workspace delivery conventions permit it; otherwise rebase.
 
    Never merge in base for constrained histories, even if offered. For `unrebaseable` or `branch-rule/linear-history`,

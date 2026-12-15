@@ -59,14 +59,16 @@ def test_bas_hwf_shape_is_the_six_node_frontier_build_advanced_gate_lane() -> No
     assert _node(doc, "retrospective").executor is Executor.RUNNER
 
 
-def test_bas_hwf_four_pools_retier_review_iterate_and_prerelease_off_frontier() -> None:
+def test_bas_hwf_five_pools_retier_review_iterate_and_prerelease_off_frontier() -> None:
     doc = _doc()
-    assert set(doc.sessions) == {"code", "gate", "iteration", "prerelease"}
+    assert set(doc.sessions) == {"code", "gate", "iteration", "prerelease", "retro"}
     # Frontier authors once; every gate and loop behind it runs advanced.
     assert doc.sessions["code"].model == ["blizzard:frontier"]
     assert doc.sessions["gate"].model == ["blizzard:advanced"]
     assert doc.sessions["iteration"].model == ["blizzard:advanced"]
     assert doc.sessions["prerelease"].model == ["blizzard:advanced"]
+    assert doc.sessions["retro"].model == ["blizzard:basic"]
+    assert doc.sessions["retro"].rotate is None
     # The build, iterate, and pre-release lineages are each bounded — every one can
     # accumulate across its own loop; the gate is only ever reached fresh, so it is not.
     assert doc.sessions["code"].rotate is not None
@@ -89,9 +91,9 @@ def test_bas_hwf_node_continuity() -> None:
     )
     retrospective = doc.node("retrospective")
     assert retrospective is not None
-    # Explicit, not bare resume: unlike bas-dwf, the prerelease lineage never saw build
-    # or iterate, so retrospective must pin the same pool pre-release actually ran on.
-    assert (retrospective.session, retrospective.session_source) == (SessionMode.RESUME, "prerelease")
+    # Cold on its own basic-tier pool: the prerelease lineage never saw build or iterate,
+    # and the retrospective reconstructs the journey from the chunk record.
+    assert (retrospective.session, retrospective.session_source) == (SessionMode.FRESH, "retro")
 
 
 def test_bas_hwf_target_routing_table() -> None:

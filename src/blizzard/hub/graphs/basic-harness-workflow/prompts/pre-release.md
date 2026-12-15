@@ -27,7 +27,7 @@ empty repair commit and report successful integration.
 Shape the entire consolidated delta before checking or declaring it:
 
 - `linear`: Remove merges without losing changes.
-- `single-commit`: Retain a nonempty delta in one conventional commit.
+- `single-commit`: Retain a nonempty delta in one commit.
 - `any`: Use a normal rebase.
 
 Never merge in base for either constrained history, even if offered.

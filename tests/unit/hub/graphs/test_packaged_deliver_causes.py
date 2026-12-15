@@ -49,7 +49,6 @@ def test_history_repairs_and_safe_rewrite_reach_delivery_bounce(graph: str) -> N
         "`multi-commit`",
         "`linear`",
         "`single-commit`",
-        "conventional",
         "newest",
         "expected",
         "force-with-lease=refs/heads/<branch>:<expected-remote-sha>",
