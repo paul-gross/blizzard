@@ -4,6 +4,7 @@ when_to_read: When starting from the top of this client's usage guide
 links:
   - overview
   - connection
+  - work
 ---
 
 # Winter Fleet context
