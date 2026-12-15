@@ -3,7 +3,7 @@
 import pytest
 
 from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.delivery.actions.landing.history import Shape, methods, shape
+from blizzard.hub.delivery.actions.landing.history import Shape, methods, required_method, shape
 from blizzard.hub.forge.landing import CommitSummary, MergeMethod
 from tests.support.github_double import comparison
 
@@ -34,5 +34,6 @@ def test_shape(
     ],
 )
 def test_strict_methods_have_no_fallback(history: RepositoryHistory, required: MergeMethod, wrong: MergeMethod) -> None:
+    assert required_method(history) is required
     assert methods(history, (MergeMethod.MERGE, wrong, required)) == (required,)
     assert methods(history, (MergeMethod.MERGE, wrong)) == ()

@@ -402,12 +402,18 @@ def test_paused_claim_preserves_legacy_fields() -> None:
 
 
 def test_release_maps_only_conflicts_and_preserves_reason_and_detail() -> None:
-    for kind in (ReleaseRefusalKind.STALE, ReleaseRefusalKind.NOT_RUNNING):
+    for kind in ReleaseRefusalKind:
+        if kind is ReleaseRefusalKind.NOT_HOLDER:
+            continue
         exc = ReleaseRefused("c", kind, f"release refused: {kind}")
         problem = release_problem(exc, instance="/release")
         assert problem is not None
         body = problem.model_dump(mode="json")
-        assert (body["reason"], body["detail"], body["status"]) == (kind.value, str(exc), 409)
+        assert (body["reason"], body["detail"], body["status"]) == (
+            "not-running" if kind is ReleaseRefusalKind.NOT_RUNNING else "stale",
+            str(exc),
+            409,
+        )
         assert "chunk_id" not in body
     assert release_problem(ReleaseRefused("c", ReleaseRefusalKind.NOT_HOLDER, "secret"), instance="/release") is None
 

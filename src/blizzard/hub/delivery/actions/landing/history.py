@@ -28,6 +28,10 @@ def shape(history: str, comparison: Comparison) -> Shape:
     return Shape.CONFORMING
 
 
+def required_method(history: str) -> MergeMethod:
+    return MergeMethod.SQUASH if history == RepositoryHistory.SINGLE_COMMIT else MergeMethod.REBASE
+
+
 def methods(history: str, allowed: tuple[MergeMethod, ...]) -> tuple[MergeMethod, ...]:
-    required = MergeMethod.SQUASH if history == RepositoryHistory.SINGLE_COMMIT else MergeMethod.REBASE
+    required = required_method(history)
     return (required,) if required in allowed else ()

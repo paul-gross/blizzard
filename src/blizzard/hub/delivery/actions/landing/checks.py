@@ -20,7 +20,6 @@ from blizzard.hub.delivery.actions.landing.repo import (
     Waiting,
 )
 from blizzard.hub.domain.actions.check_observations import (
-    DEFAULT_NO_CI_GRACE_SECONDS,
     Eligibility,
     marker_content,
     marker_name,
@@ -207,8 +206,7 @@ async def read_verdict(repo: RepoLanding, ref: str) -> Verdict:
 async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | Waiting | NeedsPerson:
     """Apply the same empty-check policy to each landing candidate."""
     visit = repo.run.visit
-    seconds = repo.record.no_ci_grace_seconds
-    grace = timedelta(seconds=DEFAULT_NO_CI_GRACE_SECONDS if seconds is None else seconds)
+    grace = timedelta(seconds=repo.no_ci_grace_seconds())
     decision = decide_eligibility(
         green=verdict.green,
         empty=verdict.checks == (),
