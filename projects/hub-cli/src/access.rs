@@ -1,7 +1,7 @@
 use crate::api::models::CliTokenResponse;
 use crate::api::ports::Access as Port;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use fleet_cli_core::{Failure, Input};
+use fleet_cli_core::{Failure, Input, clock::Clock};
 use fleet_cli_domain::session::{InvalidToken, SessionToken, SessionWriter};
 use rand::RngCore;
 use serde_json::json;
@@ -30,11 +30,6 @@ pub(crate) trait Callback {
         clock: &dyn Clock,
         until: Instant,
     ) -> Result<String, Failure>;
-}
-
-pub(crate) trait Clock {
-    fn now(&self) -> Instant;
-    fn sleep(&self, duration: Duration);
 }
 
 pub(crate) fn run(
@@ -204,18 +199,6 @@ pub(crate) fn open_browser(browser: Option<&str>, url: &Url) -> bool {
     true
 }
 
-pub(crate) struct Monotonic;
-
-impl Clock for Monotonic {
-    fn now(&self) -> Instant {
-        Instant::now()
-    }
-
-    fn sleep(&self, duration: Duration) {
-        thread::sleep(duration);
-    }
-}
-
 pub(crate) fn bind_loopback() -> Result<Box<dyn Callback>, Failure> {
     Ok(Box::new(
         TcpListener::bind(("127.0.0.1", 0)).map_err(login_io)?,
@@ -327,16 +310,6 @@ mod tests {
 
     #[test]
     fn browser_grant_binds_state_pkce_and_deadline() {
-        struct Frozen(Instant);
-        impl Clock for Frozen {
-            fn now(&self) -> Instant {
-                self.0
-            }
-            fn sleep(&self, _: Duration) {
-                panic!("unexpected sleep")
-            }
-        }
-
         struct Reply(Rc<RefCell<Option<Url>>>);
         impl Callback for Reply {
             fn redirect(&self) -> Result<String, Failure> {
@@ -364,7 +337,7 @@ mod tests {
             },
             bind: &|| Ok(Box::new(Reply(opened.clone()))),
             rng: &mut StdRng::seed_from_u64(42),
-            clock: &Frozen(Instant::now()),
+            clock: &fleet_cli_core::clock::Frozen::new(),
         };
         let grant = authorize("https://hub.test", false, false, &mut ports).unwrap();
         let opened = opened.borrow();

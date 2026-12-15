@@ -34,11 +34,19 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
         "leases" => worker::run(i, leases::run),
         "artifacts" => worker::run(i, artifacts::run),
         "worker_evidence" => worker::run(i, worker_evidence::run),
-        "status" => status::run(i, &operator::client(i)?.port()?),
+        "status" => status::run(
+            i,
+            &operator::client(i)?.port()?,
+            &fleet_cli_core::clock::Monotonic,
+        ),
         "pause" => pause::run(i, &operator::client(i)?.port()?),
         "membership" => membership::run(i, &operator::client(i)?.port()?),
         "settings" => settings::run(i, &operator::client(i)?.port()?),
-        "recovery" => recovery::run(i, &operator::client(i)?.port()?),
+        "recovery" => recovery::run(
+            i,
+            &operator::client(i)?.port()?,
+            &fleet_cli_core::clock::Monotonic,
+        ),
         area => unreachable!("unknown Runner command area {area}"),
     }
 }

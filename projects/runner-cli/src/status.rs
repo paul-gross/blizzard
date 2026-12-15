@@ -1,15 +1,16 @@
 use crate::api::models::*;
 use crate::api::ports::Status as Port;
 use crate::operator::refused;
+use fleet_cli_core::clock::Clock;
 use fleet_cli_core::{Answer, Failure, Input, segment};
 use fleet_cli_domain::RunnerId;
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
+pub(crate) fn run(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Failure> {
     match i.command() {
         "tick" => tick(i, c),
-        "selftest" => selftest(i, c),
+        "selftest" => selftest(i, c, clock),
         "status" => match collect(i, c) {
             Ok(v) if i.has("json") => Ok(fleet_cli_core::output(&v.json())),
             Ok(v) => Ok(render(&v)),
@@ -60,13 +61,13 @@ fn tick(i: &Input, c: &Port) -> Result<String, Failure> {
     }
     Ok("tick complete".into())
 }
-fn selftest(i: &Input, c: &Port) -> Result<String, Failure> {
+fn selftest(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Failure> {
     let harness = i.arg("coding_harness").unwrap();
     let path = format!(
         "/runners/{}/api/selftests",
         segment(crate::runner_id(i, c)?.as_str())?
     );
-    let mut v = c
+    let v = c
         .request("POST", &path)
         .json(json!({"harness":harness}))
         .decode::<SelfTestView>()
@@ -79,19 +80,7 @@ fn selftest(i: &Input, c: &Port) -> Result<String, Failure> {
         })?
         .value;
     let id = v.id.clone();
-    let deadline = Instant::now() + Duration::from_secs(600);
-    while v.status == "running" {
-        std::thread::sleep(Duration::from_millis(200));
-        if Instant::now() >= deadline {
-            return Err(Failure::local(format!(
-                "selftest {id} did not finish within 600s — the runner may be wedged"
-            )));
-        }
-        v = c
-            .request("GET", format!("{path}/{}", segment(&id)?))
-            .decode::<SelfTestView>()?
-            .value;
-    }
+    let v = settle(c, &path, v, clock)?;
     for row in &v.checks {
         let mark = if row.passed { "PASS" } else { "FAIL" };
         println!("[{mark}] {}: {}", row.name, row.detail);
@@ -128,6 +117,30 @@ impl Unavailable {
         json!({"state":"unavailable","status":self.status,"type":self.kind,"message":self.message})
     }
 }
+/// Poll a running selftest until it leaves `running`, giving up after 600 s.
+fn settle(
+    c: &Port,
+    path: &str,
+    mut v: SelfTestView,
+    clock: &dyn Clock,
+) -> Result<SelfTestView, Failure> {
+    let id = v.id.clone();
+    let deadline = clock.now() + Duration::from_secs(600);
+    while v.status == "running" {
+        clock.sleep(Duration::from_millis(200));
+        if clock.now() >= deadline {
+            return Err(Failure::local(format!(
+                "selftest {id} did not finish within 600s — the runner may be wedged"
+            )));
+        }
+        v = c
+            .request("GET", format!("{path}/{}", segment(&id)?))
+            .decode::<SelfTestView>()?
+            .value;
+    }
+    Ok(v)
+}
+
 type Optional<T> = Result<Answer<T>, Unavailable>;
 fn optional<T: serde::de::DeserializeOwned>(
     c: &Port,
@@ -672,4 +685,56 @@ fn subscription(sub: &HostSubscriptionView, out: &mut Vec<String>) {
         _ => format!("attempted at {at}, outcome not recorded"),
     };
     out.push(format!("    renewal: {renewal}"));
+}
+
+#[cfg(test)]
+mod selftest_tests {
+    use super::*;
+    use fleet_cli_core::clock::Frozen;
+    use fleet_cli_core::transport::{Outgoing, Reply, Transport, Unreachable};
+    use fleet_cli_core::{Authority, Client};
+    use std::sync::{Arc, Mutex};
+
+    fn running() -> Value {
+        json!({"id":"s1","harness":"demo","settled":false,"checks":[],"status":"running","error":null})
+    }
+
+    struct StillRunning(Arc<Mutex<usize>>);
+    impl Transport for StillRunning {
+        fn send(&self, request: Outgoing) -> Result<Reply, Unreachable> {
+            assert_eq!(request.method, "GET");
+            *self.0.lock().unwrap() += 1;
+            Ok(Reply {
+                status: 200,
+                media: Some("application/json".into()),
+                body: Box::new(std::io::Cursor::new(running().to_string().into_bytes())),
+            })
+        }
+    }
+
+    #[test]
+    fn a_selftest_still_running_at_the_deadline_names_the_runner_wedged() {
+        let polls = Arc::new(Mutex::new(0));
+        let client = Client::with_transport(
+            crate::api::contract(),
+            "selftest",
+            "http://127.0.0.1:1".parse().unwrap(),
+            Authority::Operator { socket: None },
+            None,
+            StillRunning(polls.clone()),
+        );
+        let port: Port = client.port().unwrap();
+        let clock = Frozen::new();
+        let start = clock.now();
+        let initial = serde_json::from_value::<SelfTestView>(running()).unwrap();
+        let Err(failure) = settle(&port, "/runners/r1/api/selftests", initial, &clock) else {
+            panic!("a selftest that never settles must fail");
+        };
+        assert_eq!(
+            failure.message(),
+            "selftest s1 did not finish within 600s — the runner may be wedged"
+        );
+        assert_eq!(clock.elapsed_since(start), Duration::from_secs(600));
+        assert_eq!(*polls.lock().unwrap(), 2999);
+    }
 }
