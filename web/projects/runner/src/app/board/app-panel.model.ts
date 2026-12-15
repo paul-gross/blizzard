@@ -3,7 +3,7 @@ import type { Escalation } from '../core/escalation.domain';
 import { BOARD_LANES, type MachineChunkRow } from '../core/chunk-rows.model';
 import type { MachineChunkStatus } from '../core/chunk-status';
 import { deriveLeaseStatus } from '../core/lease-status';
-import type { PanelLease } from '../core/panel-reads.model';
+import type { PanelLease, RunnerOwner } from '../core/panel-reads.model';
 
 /** `rows` ranked for the list view: lane by lane in {@link BOARD_LANES} order, each lane
  * keeping the merged order (live first, then newest). */
@@ -51,4 +51,15 @@ export function showsChunkStatus(row: MachineChunkRow): boolean {
 /** The `?layout` query param a layout writes: `list` for the list, absent (`null`) for the lane board. */
 export function layoutParam(layout: string): 'list' | null {
   return layout === 'list' ? 'list' : null;
+}
+
+/** The line the dock owes when the selected chunk's runner `owner` is among `unreachable` — its escalation "may be
+ * stale" while `escalation` is still shown, else it "isn't shown"; `null` while the runner answers. */
+export function escalationNotice(
+  unreachable: readonly string[],
+  owner: RunnerOwner | null,
+  escalation: Escalation | null,
+): string | null {
+  if (owner === null || !unreachable.includes(owner.runnerId)) return null;
+  return `runner ${owner.label} unreachable — its escalation ${escalation ? 'may be stale' : 'isn’t shown'}`;
 }

@@ -73,6 +73,9 @@ export class MachineDetail {
   /** The open escalation for this chunk, when there is one — carries the resume command. */
   readonly escalation = input<Escalation | null>(null);
 
+  /** The line naming this chunk's runner as unreachable for escalations, so a missing or old resume command is flagged. */
+  readonly escalationNotice = input<string | null>(null);
+
   /** The chunk's newest attempt (the `leases` list's last entry) — the summary,
    * status, and escalation all render off it. */
   protected readonly newestLease = computed<PanelLease | null>(() => this.leases().at(-1) ?? null);

@@ -12,7 +12,7 @@ import type { PanelLease } from '../core/panel-reads.model';
 
 import type { MachineChunkStatus } from '../core/chunk-status';
 import { type MachineChunkRow, machineChunkRows } from '../core/chunk-rows.model';
-import { chunkLeasesFor, chunkStatusFor, escalationFor, layoutParam } from './app-panel.model';
+import { chunkLeasesFor, chunkStatusFor, escalationFor, escalationNotice, layoutParam } from './app-panel.model';
 import { LocalPanelLayout } from './app-panel-layout';
 import type { BoardLayout } from './chunk-list/chunk-board';
 import { LocalPanelMobile } from './app-panel-mobile';
@@ -143,5 +143,11 @@ export class LocalPanel {
   /** The open escalation for the selected chunk, when one exists — carries the resume command. */
   protected readonly selectedEscalation = computed<Escalation | null>(() =>
     escalationFor(this.escalations.data(), this.selectedChunkLeases().at(-1)?.owner.runnerId ?? null, this.selectedChunkId()),
+  );
+
+  /** The dock's line when the selected chunk's runner could not be read for escalations, so a missing or old resume
+   * command never passes for the runner's current answer. */
+  protected readonly selectedEscalationNotice = computed<string | null>(() =>
+    escalationNotice(this.escalations.unreachable(), this.selectedChunkLeases().at(-1)?.owner ?? null, this.selectedEscalation()),
   );
 }

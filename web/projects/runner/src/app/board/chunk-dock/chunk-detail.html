@@ -21,6 +21,7 @@
     />
   }
   <fleet-kit-error-line class="action-notice" [message]="newestLease() ? actionError() : null" testid="action-error" />
+  <fleet-kit-error-line class="action-notice" [message]="escalationNotice()" testid="escalation-unreachable" />
   <app-machine-detail-view
     [lease]="newestLease()"
     [escalation]="escalation()"

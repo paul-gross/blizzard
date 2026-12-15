@@ -45,11 +45,13 @@ import {
 
 /** A read merged across runners — `data` plus the async triad `asyncState` folds. Pending
  * while the host's runner list or any runner's read is; in error only once every runner's
- * read failed, so one unreachable runner never blanks the others. */
+ * read failed, so one unreachable runner never blanks the others. `unreachable` names the
+ * runners whose read failed, so a view never presents the others' items as the whole. */
 export interface MergedRead<T> {
   readonly data: Signal<T>;
   readonly isPending: Signal<boolean>;
   readonly isError: Signal<boolean>;
+  readonly unreachable: Signal<readonly string[]>;
 }
 
 /** Which runners a read covers: those the Runner filter leaves, or every serving runner. */
@@ -80,10 +82,11 @@ interface Tagged<T> {
   readonly value: T;
 }
 
-/** One fan-out's state: each runner's answer by id, and whether any runner is still pending
- * or every runner failed. */
+/** One fan-out's state: each runner's answer by id, the ids of the runners whose read failed,
+ * and whether any runner is still pending or every runner failed. */
 interface FanOut<T> {
   readonly byRunner: ReadonlyMap<string, T>;
+  readonly failed: readonly string[];
   readonly anyPending: boolean;
   readonly allFailed: boolean;
 }
@@ -107,25 +110,30 @@ function injectFanOut<TBody, T = TBody>(
   owners: Signal<readonly RunnerOwner[]>,
   options: (runnerId: string) => FanOutOptions<TBody, T>,
 ): Signal<FanOut<T>> {
-  return injectQueries(() => ({
-    queries: owners().map((owner) => {
-      const { select, ...read } = options(owner.runnerId);
-      return {
-        ...read,
-        select: (body: TBody): Tagged<T> => ({ runnerId: owner.runnerId, value: select ? select(body) : (body as unknown as T) }),
-      };
-    }),
-    // `combine` is handed the observers' plain results; the experimental typing names them
-    // signal proxies, so the results are read as what they are.
-    combine: (results) => {
-      const plain = results as unknown as readonly QueryObserverResult<Tagged<T>>[];
-      return {
-        byRunner: new Map(plain.flatMap((result) => (result.data ? [[result.data.runnerId, result.data.value] as const] : []))),
-        anyPending: plain.some((result) => result.isPending),
-        allFailed: plain.length > 0 && plain.every((result) => result.isError),
-      };
-    },
-  }));
+  return injectQueries(() => {
+    const covered = owners();
+    return {
+      queries: covered.map((owner) => {
+        const { select, ...read } = options(owner.runnerId);
+        return {
+          ...read,
+          select: (body: TBody): Tagged<T> => ({ runnerId: owner.runnerId, value: select ? select(body) : (body as unknown as T) }),
+        };
+      }),
+      // `combine` is handed the observers' plain results; the experimental typing names them
+      // signal proxies, so the results are read as what they are.
+      combine: (results) => {
+        const plain = results as unknown as readonly QueryObserverResult<Tagged<T>>[];
+        return {
+          byRunner: new Map(plain.flatMap((result) => (result.data ? [[result.data.runnerId, result.data.value] as const] : []))),
+          // A failed result carries no tagged answer, so its runner is the one at its position.
+          failed: plain.flatMap((result, index) => (result.isError && covered[index] ? [covered[index].runnerId] : [])),
+          anyPending: plain.some((result) => result.isPending),
+          allFailed: plain.length > 0 && plain.every((result) => result.isError),
+        };
+      },
+    };
+  });
 }
 
 /** `owners`' answers in `fanOut`, in the owners' order, each beside its runner. */
@@ -145,6 +153,7 @@ export function injectPanelDashboards(scope: RunnerScope = 'scoped'): MergedRead
     data: computed(() => answers(owners(), fanOut()).map(({ owner, value }) => ({ owner, dashboard: value }))),
     isPending: computed(() => runners.pending() || fanOut().anyPending),
     isError: computed(() => fanOut().allFailed),
+    unreachable: computed(() => fanOut().failed),
   };
 }
 
@@ -198,6 +207,7 @@ export function injectPanelLeases(options: PanelLeasesOptions = {}): MergedRead<
     data: computed(() => (options.byProject === false ? all() : inProject(all(), filters.project()))),
     isPending: computed(() => runners.pending() || fanOut().anyPending),
     isError: computed(() => fanOut().allFailed),
+    unreachable: computed(() => fanOut().failed),
   };
 }
 
@@ -221,6 +231,7 @@ function injectDashboardItems<TBody, T extends { readonly project_id: string | n
     }),
     isPending: computed(() => runners.pending() || fanOut().anyPending),
     isError: computed(() => fanOut().allFailed),
+    unreachable: computed(() => fanOut().failed),
   };
 }
 

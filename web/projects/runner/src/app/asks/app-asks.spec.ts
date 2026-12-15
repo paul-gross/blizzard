@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
-import { type RequestClientStub, hostRunnerView, runnerDashboardView, runnerAskView, settle, stubRunnerClient } from 'fleet/testing';
+import { type RequestClientStub, hostRunnerView, runnerDashboardView, runnerAskView, settle, stubError, stubRunnerClient } from 'fleet/testing';
 import { vi } from 'vitest';
 
 import { LocalAsks } from './app-asks';
@@ -114,6 +114,57 @@ describe('LocalAsks', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('with one of the host’s runners unreachable', () => {
+    /** Render `LocalAsks` over `rn_1` (`r1`) and `rn_2` (`r2`), each with one ask open; `rn_2`'s dashboard answers 503
+     * while `down.rn_2` holds. */
+    async function renderWithDown(down: { rn_2: boolean }) {
+      stub = stubRunnerClient({
+        'GET /api/host/runners': () => ({ items: [hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')] }),
+        'GET /api/host/environments': () => ({ workspaces: [] }),
+        'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
+          runner_id === 'rn_2' && down.rn_2
+            ? stubError(503, { detail: 'runner unreachable' })
+            : dashboardBody([{ ...ASK, question_id: `q-of-${runner_id}` }]),
+        'GET /runners/{runner_id}/api/leases': () => ({ items: [] }),
+      });
+      await TestBed.configureTestingModule({
+        imports: [LocalAsks],
+        providers: [
+          provideZonelessChangeDetection(),
+          provideRouter([]),
+          provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(LocalAsks);
+      await settle(fixture);
+      return { el: fixture.nativeElement as HTMLElement, fixture };
+    }
+
+    function notices(el: HTMLElement): string[] {
+      return [...el.querySelectorAll('[data-testid="asks-unreachable"]')].map((line) => line.textContent?.trim() ?? '');
+    }
+
+    it('names the runner whose asks are not shown beside the others’ rows', async () => {
+      const { el } = await renderWithDown({ rn_2: true });
+
+      expect([...el.querySelectorAll('[data-testid="ask-row"]')].map((row) => row.getAttribute('data-question-id'))).toEqual(['q-of-rn_1']);
+      expect(notices(el)).toEqual(['runner r2 unreachable — its asks aren’t shown']);
+    });
+
+    it('flags the runner’s earlier asks as possibly stale once its read fails after answering', async () => {
+      const down = { rn_2: false };
+      const { el, fixture } = await renderWithDown(down);
+      expect(notices(el)).toEqual([]);
+
+      down.rn_2 = true;
+      await TestBed.inject(QueryClient).refetchQueries();
+      await settle(fixture);
+
+      expect([...el.querySelectorAll('[data-testid="ask-row"]')]).toHaveLength(2);
+      expect(notices(el)).toEqual(['runner r2 unreachable — its asks may be stale']);
     });
   });
 });

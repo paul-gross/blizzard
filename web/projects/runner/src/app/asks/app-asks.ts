@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { asyncState, injectNowSignal } from 'fleet/core';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
 import { type AskRow, LocalAsksView } from './app-asks-view';
 import { askRows } from './app-asks.model';
-import { injectPanelAsks } from '../core/panel-reads';
+import { injectPanelAsks, injectPanelRunners } from '../core/panel-reads';
+import { unreachableNotices } from '../core/panel-reads.model';
 
 /**
  * The app-asks panel **container** — "answers live at the hub": every ask still
@@ -17,7 +18,7 @@ import { injectPanelAsks } from '../core/panel-reads';
 @Component({
   selector: 'app-asks',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, LocalAsksView],
+  imports: [KitAsyncState, KitErrorLine, LocalAsksView],
   templateUrl: './app-asks.html',
   styleUrl: './app-asks.css',
 })
@@ -25,6 +26,11 @@ export class LocalAsks {
   protected readonly query = injectPanelAsks();
 
   protected readonly asks = this.query.data;
+
+  private readonly runners = injectPanelRunners();
+
+  /** One line per runner whose asks could not be read, so the rows — or "no open asks" — never pass for the whole. */
+  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.asks(), 'asks'));
 
   /** The async triad's resolved state — loading/error take precedence, then
    * no open asks, else the ask rows render. */
