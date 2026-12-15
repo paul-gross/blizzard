@@ -31,15 +31,15 @@ def test_instant_ties_page_once_each_newest_first(migrated_hub: MigratedHub, sto
             at=T0 + timedelta(seconds=n // 4),
         )
 
-    def walk(**filters: str) -> list[OperationalEvent]:
+    def walk(kind: str | None = None) -> list[OperationalEvent]:
         walked: list[OperationalEvent] = []
         before: EventPosition | None = None
         while True:
-            page = store.events.list_events(before=before, limit=5, **filters)
+            page = store.events.list_events(before=before, limit=5, kind=kind)
             walked += page
             if len(page) < 5:
                 return walked
             before = EventPosition(page[-1].recorded_at, page[-1].id)
 
     assert [e.message for e in walk()] == [f"m{n}" for n in reversed(range(12))]
-    assert [e.message for e in walk(kind="worker-lost")] == ["m9", "m6", "m3", "m0"]
+    assert [e.message for e in walk("worker-lost")] == ["m9", "m6", "m3", "m0"]
