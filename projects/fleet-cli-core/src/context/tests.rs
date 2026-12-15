@@ -405,10 +405,13 @@ fn packaged_catalog_matches_its_sources() {
     }
 }
 
+/// Asserts each needle survives in the topic's prose, wherever the formatter wraps its lines.
 fn mentions(path: &str, needles: &[&str]) {
     let body = CATALOG.resolve(Some(path)).unwrap().body;
+    let flatten = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let prose = flatten(body);
     for needle in needles {
-        assert!(body.contains(needle), "{path} lost `{needle}`");
+        assert!(prose.contains(&flatten(needle)), "{path} lost `{needle}`");
     }
 }
 
