@@ -49,16 +49,16 @@ winter hub item create --title <title> --body-file <path> --project <project-id>
 
 ## Shape before promoting
 
-Group, then declare prerequisites, then promote. Each step is refused on a claimed or finished chunk, and none is an
-ordering operation.
+Group, then declare prerequisites, then promote: grouping and new dependencies are refused once a chunk is claimed or
+finished, and a promoted chunk can be claimed at once.
 
-| Command                                  | Choose it when                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `chunk group <chunk-id> <merge-id>...`   | Unclaimed chunks in one project should become one unit; the first keeps its status and gains their items.    |
-| `chunk depend <chunk-id> <prerequisite>` | One chunk truly cannot start until another is done; the dependent comes first. Refused if it closes a cycle. |
-| `chunk release-dependency`               | A declared prerequisite turns out not to be one.                                                             |
-| `chunk promote <chunk-id>`               | The work is approved and prepared; it joins the ready queue, claimable by a runner.                          |
-| `chunk demote <chunk-id>`                | A ready, unclaimed chunk should return to the backlog.                                                       |
+| Command                                  | Choose it when                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `chunk group <chunk-id> <merge-id>...`   | Unclaimed chunks in one project should become one unit; the first keeps its status and gains their items.     |
+| `chunk depend <chunk-id> <prerequisite>` | `<chunk-id>` truly cannot start until `<prerequisite>` is done; it waits on it. Refused if it closes a cycle. |
+| `chunk release-dependency`               | A declared prerequisite turns out not to be one.                                                              |
+| `chunk promote <chunk-id>`               | The work is approved and prepared; it joins the ready queue at the tail, or right after `--after`.            |
+| `chunk demote <chunk-id>`                | A ready chunk not yet claimed, delivering or waiting on a human should return to the backlog.                 |
 
 <!-- context-example: syntax-only -->
 
