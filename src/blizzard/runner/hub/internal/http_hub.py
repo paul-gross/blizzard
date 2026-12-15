@@ -24,7 +24,9 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from blizzard import __version__
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.queue_policy import QueueMatchPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.roles import adapter_model
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.foundation.untyped import as_table
 from blizzard.runner.environments.provider import WorktreeTarget
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
@@ -204,7 +206,7 @@ def _claim_refusal(body: dict[str, Any], chunk_id: str) -> RouteClaimOutcome | N
     wire = model.model_validate(body)
     if isinstance(wire, (route_wire.RouteClaimTerminalProblem, route_wire.RouteClaimNotReadyProblem)):
         return RouteClaimOutcome(
-            denied_terminal=TerminalDenial(chunk_id=chunk_id, status=wire.chunk_status, detail=wire.detail)
+            denied_terminal=TerminalDenial(chunk_id=chunk_id, status=str(wire.chunk_status), detail=wire.detail)
         )
     if isinstance(wire, route_wire.RouteClaimDependencyProblem):
         return RouteClaimOutcome(
@@ -308,7 +310,9 @@ class HttpHubClient:
             shell_checks=claim.shell_checks,
             repository_targets=[
                 ClaimedRepositoryTarget(
-                    repository_id=target.repository_id, base_branch=target.base_branch, history=target.history
+                    repository_id=target.repository_id,
+                    base_branch=target.base_branch,
+                    history=RepositoryHistory(target.history),
                 )
                 for target in claim.repository_targets
             ]
@@ -1074,16 +1078,17 @@ def _plan_refusal(response: httpx2.Response) -> HubClientError:
 
 
 def _candidate(item: plan_wire.Candidate) -> Candidate:
-    if item.policy not in ("always", "changed"):
+    policy = item.policy
+    if isinstance(policy, Unrecognized):
         raise HubClientError("Unsupported check selection policy")
     target = _repository_target(item.target) if item.target is not None else None
     if target is None:
-        if item.origins or item.repository_name is not None or item.policy != "always":
+        if item.origins or item.repository_name is not None or policy != "always":
             raise HubClientError("Inconsistent workspace check target")
     elif not item.origins or not item.repository_name:
         raise HubClientError("Incomplete repository check target")
     return Candidate(
-        item.slug, item.command, item.policy, target, tuple(item.origins), item.repository_name, item.timeout_seconds
+        item.slug, item.command, policy, target, tuple(item.origins), item.repository_name, item.timeout_seconds
     )
 
 

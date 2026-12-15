@@ -1652,7 +1652,7 @@ export type Candidate = {
     /**
      * Policy
      */
-    policy: string;
+    policy: 'always' | 'changed';
     /**
      * Repository Name
      */
@@ -3732,10 +3732,7 @@ export type ClaimedRepositoryTarget = {
      * Base Branch
      */
     base_branch: string;
-    /**
-     * History
-     */
-    history?: string | null;
+    history?: RepositoryHistoryName | null;
     /**
      * Repository Id
      */
@@ -15435,10 +15432,7 @@ export type RouteClaimIncompatibleProblem = {
  * A claim denied for now.
  */
 export type RouteClaimNotReadyProblem = {
-    /**
-     * Chunk Status
-     */
-    chunk_status: string;
+    chunk_status: ChunkStatus;
     /**
      * Detail
      */
@@ -15527,10 +15521,7 @@ export type RouteClaimResponse = {
  * A claim denial for a terminal chunk.
  */
 export type RouteClaimTerminalProblem = {
-    /**
-     * Chunk Status
-     */
-    chunk_status: string;
+    chunk_status: ChunkStatus;
     /**
      * Detail
      */

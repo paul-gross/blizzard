@@ -12,7 +12,7 @@ from contextlib import suppress
 from dataclasses import asdict
 from pathlib import Path
 
-from blizzard.foundation.clock import IMonotonicClock, resolve_monotonic_clock
+from blizzard.foundation.clock import IMonotonicClock, SystemMonotonicClock
 from blizzard.runner.process.check_tail import CapturedExit, CheckTail
 from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
 from blizzard.runner.process.child_processes import IChildProcesses, ISpawnedChild, Stream
@@ -232,7 +232,7 @@ if __name__ == "__main__":
         if owner_fd != 3:
             os.dup2(owner_fd, 3, inheritable=False)
             os.close(owner_fd)
-        clock = resolve_monotonic_clock()
+        clock = SystemMonotonicClock()
         # Only the profile's names travel on argv. Values come from the filtered launch environment.
         env = AllowlistedEnv.of(sys.argv[3:]).tool().for_check()
         _serve(3, Path(sys.argv[2]), clock, SubprocessChildProcesses(clock), env)

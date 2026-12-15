@@ -147,3 +147,11 @@ def test_schema_snapshot_tells_constraint_shapes_and_names_apart(
         finally:
             engine.dispose()
     assert snapshots[0] != snapshots[1]
+
+
+def test_a_percent_encoded_store_url_does_not_break_alembic_config(tmp_path: Path) -> None:
+    from blizzard.foundation.store.migrations import MigrationRunner
+
+    runner = MigrationRunner(script_location=tmp_path, url="postgresql://user:p%40ss@host/db")
+
+    assert runner.script_head() is None

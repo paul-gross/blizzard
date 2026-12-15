@@ -10,7 +10,9 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel
 
+from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.claim_denials import ClaimDenialReason
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.envelope import NodeEnvelope
 from blizzard.wire.problem import ProblemDetails
@@ -22,7 +24,7 @@ class ClaimedRepositoryTarget(BaseModel):
 
     repository_id: str
     base_branch: str
-    history: str | None = None
+    history: RepositoryHistory | None = None
 
 
 class RouteClaim(BaseModel):
@@ -98,13 +100,13 @@ class RouteClaimConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:cla
 class RouteClaimTerminalProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-terminal"]]):
     """A claim denial for a terminal chunk."""
 
-    chunk_status: str
+    chunk_status: Annotated[ChunkStatus | Unrecognized, OPEN]
 
 
 class RouteClaimNotReadyProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-not-ready"]]):
     """A claim denied for now."""
 
-    chunk_status: str
+    chunk_status: Annotated[ChunkStatus | Unrecognized, OPEN]
 
 
 class RouteClaimDependencyProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-dependency"]]):

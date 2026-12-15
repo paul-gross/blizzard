@@ -1,9 +1,14 @@
 """The command snapshot delivered only to the runner holding a shell lease."""
 
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
+from blizzard.foundation.check_definitions import CheckPolicy
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.queue import RepositoryTarget
+from blizzard.wire.vocabulary import OPEN
 
 
 class PlanRequest(BaseModel):
@@ -17,7 +22,7 @@ class Candidate(WireModel):
     slug: str
     timeout_seconds: int = Field(gt=0)
     command: str = Field(repr=False, min_length=1)
-    policy: str
+    policy: Annotated[CheckPolicy | Unrecognized, OPEN]
     target: RepositoryTarget | None
     origins: list[str]
     repository_name: str | None

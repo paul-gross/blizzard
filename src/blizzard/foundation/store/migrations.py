@@ -115,7 +115,7 @@ class MigrationRunner:
     def _config(self) -> Config:
         cfg = Config()
         cfg.set_main_option("script_location", str(self.script_location))
-        cfg.set_main_option("sqlalchemy.url", self.url)
+        cfg.set_main_option("sqlalchemy.url", self.url.replace("%", "%%"))
         if self.clock is not None:
             cfg.attributes[MIGRATION_CLOCK_ATTRIBUTE] = self.clock
         return cfg

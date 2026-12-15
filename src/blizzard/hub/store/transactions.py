@@ -3,7 +3,6 @@
 from collections.abc import Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
-from typing import cast
 
 from sqlalchemy import Connection
 
@@ -26,7 +25,7 @@ from blizzard.hub.tenancy import StoreScope, TenantId
 class _Unit:
     """A hub write unit: the shared kernel's state, scoped by the store that opened it, and its lock coverage."""
 
-    def __init__(self, state: UnitState) -> None:
+    def __init__(self, state: UnitState[ScopedConnections]) -> None:
         self.state = state
         self.chunks: frozenset[str] = frozenset()
         self.keys: frozenset[LockKey] = frozenset()
@@ -34,7 +33,7 @@ class _Unit:
 
     @property
     def store(self) -> ScopedConnections:
-        return cast(ScopedConnections, self.state.scope)
+        return self.state.scope
 
     @property
     def conn(self) -> Connection:

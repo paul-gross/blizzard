@@ -2589,8 +2589,13 @@
             "type": "array"
           },
           "policy": {
+            "enum": [
+              "always",
+              "changed"
+            ],
             "title": "Policy",
-            "type": "string"
+            "type": "string",
+            "x-blizzard-open": true
           },
           "repository_name": {
             "anyOf": [
@@ -6118,13 +6123,12 @@
           "history": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RepositoryHistoryName"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "History"
+            ]
           },
           "repository_id": {
             "title": "Repository Id",
@@ -24188,8 +24192,8 @@
         "description": "A claim denied for now.",
         "properties": {
           "chunk_status": {
-            "title": "Chunk Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ChunkStatus",
+            "x-blizzard-open": true
           },
           "detail": {
             "title": "Detail",
@@ -24306,8 +24310,8 @@
         "description": "A claim denial for a terminal chunk.",
         "properties": {
           "chunk_status": {
-            "title": "Chunk Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ChunkStatus",
+            "x-blizzard-open": true
           },
           "detail": {
             "title": "Detail",
