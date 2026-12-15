@@ -10,6 +10,7 @@ use alloc::string::String;
 pub mod artifact;
 pub mod config;
 pub mod enrollment;
+pub mod hostfile;
 pub mod pagination;
 pub mod placement;
 pub mod project;

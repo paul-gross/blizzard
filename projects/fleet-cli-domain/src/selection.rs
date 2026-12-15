@@ -65,6 +65,36 @@ pub enum SelectionError {
     InvalidId,
 }
 
+/// The one match rule: a selector names a runner by its name or its id.
+pub fn names_selector(name: Option<&str>, id: Option<&str>, selector: Option<&str>) -> bool {
+    selector.is_none_or(|s| name == Some(s) || id == Some(s))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum EntryError {
+    NoMatch,
+    Several,
+}
+
+/// Pick the one runner entry of a host file a selector names. An entry needs
+/// no registered id: a runner that has not joined its hub yet is still a
+/// runner of the file.
+pub fn select_entry<'a, T>(
+    entries: &'a [T],
+    selector: Option<&str>,
+    key: impl Fn(&T) -> (Option<&str>, Option<&str>),
+) -> Result<&'a T, EntryError> {
+    let mut found = entries.iter().filter(|e| {
+        let (name, id) = key(e);
+        names_selector(name, id, selector)
+    });
+    let entry = found.next().ok_or(EntryError::NoMatch)?;
+    if found.next().is_some() {
+        return Err(EntryError::Several);
+    }
+    Ok(entry)
+}
+
 pub fn select(
     rows: Vec<Runner>,
     selector: Option<&str>,
@@ -72,7 +102,7 @@ pub fn select(
 ) -> Result<Target, SelectionError> {
     let matches = |r: &Runner| {
         (policy != Policy::Retire || r.registration != Registration::Missing)
-            && selector.is_none_or(|s| r.name == s || r.registration.reported_id() == Some(s))
+            && names_selector(Some(&r.name), r.registration.reported_id(), selector)
     };
     let candidates: Vec<_> = rows.iter().filter(|r| matches(r)).collect();
     let row = match candidates.as_slice() {
@@ -167,6 +197,35 @@ mod tests {
             served,
             halted_reasons: vec!["bad configuration".into()],
         }
+    }
+
+    type Named = (&'static str, Option<&'static str>);
+
+    fn key(e: &Named) -> (Option<&str>, Option<&str>) {
+        (Some(e.0), e.1)
+    }
+
+    #[test]
+    fn a_host_file_entry_is_picked_by_name_or_id() {
+        let entries: [Named; 2] = [("north", Some("r1")), ("south", None)];
+        assert_eq!(select_entry(&entries, Some("north"), key), Ok(&entries[0]));
+        assert_eq!(select_entry(&entries, Some("r1"), key), Ok(&entries[0]));
+        assert_eq!(select_entry(&entries, Some("south"), key), Ok(&entries[1]));
+        assert_eq!(select_entry(&entries[1..], None, key), Ok(&entries[1]));
+    }
+
+    #[test]
+    fn a_host_file_entry_is_refused_when_none_or_several_match() {
+        let entries: [Named; 2] = [("north", None), ("south", None)];
+        assert_eq!(
+            select_entry(&entries, Some("west"), key),
+            Err(EntryError::NoMatch)
+        );
+        assert_eq!(select_entry(&entries, None, key), Err(EntryError::Several));
+        assert_eq!(
+            select_entry(&entries[..0], None, key),
+            Err(EntryError::NoMatch)
+        );
     }
 
     #[test]

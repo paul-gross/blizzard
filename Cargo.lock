@@ -1851,7 +1851,6 @@ dependencies = [
  "fleet-cli-domain",
  "serde",
  "serde_json",
- "toml",
  "url",
 ]
 

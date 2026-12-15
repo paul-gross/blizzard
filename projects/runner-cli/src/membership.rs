@@ -3,11 +3,10 @@ use crate::api::models::{
 };
 use crate::api::ports::Membership as Port;
 use crate::selection::target;
-use fleet_cli_core::{Failure, Input, segment};
+use fleet_cli_core::{Failure, Input, host, segment};
 use fleet_cli_domain::selection::{Policy, Target};
 use serde_json::json;
 use std::{
-    fs,
     io::{self, Read},
     path::Path,
 };
@@ -47,25 +46,9 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         .canonicalize()
         .map_err(|e| Failure::local(e.to_string()))?;
     let dir = root.as_path();
-    let path = dir.join("blizzard-host.toml");
-    let text = fs::read_to_string(&path)
-        .map_err(|e| Failure::local(format!("{}: {e}", path.display())))?;
-    let config: toml::Table = toml::from_str(&text)
-        .map_err(|_| Failure::local(format!("invalid host configuration in {}", path.display())))?;
-    let hub = hub_peer(
-        config
-            .get("hub_url")
-            .and_then(toml::Value::as_str)
-            .unwrap_or("http://127.0.0.1:8421"),
-    );
-    if i.command() == "add"
-        && i.var("BZ_HOST_TOKEN").is_none_or(str::is_empty)
-        && config
-            .get("host_token")
-            .and_then(toml::Value::as_str)
-            .is_none_or(str::is_empty)
-        && !dotenv_token(dir)
-    {
+    let file = host::read(dir).map_err(|e| Failure::local(e.to_string()))?;
+    let hub = hub_peer(&file.hub_url);
+    if i.command() == "add" && !file.holds_token(i.var("BZ_HOST_TOKEN"), dir) {
         return Err(Failure::local(format!(
             "this host holds no host token (BZ_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter runner init {}`",
             dir.display()
@@ -80,29 +63,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         "retire" => retire(i, c, &hub),
         _ => unreachable!(),
     }
-}
-
-fn dotenv_token(dir: &Path) -> bool {
-    fs::read_to_string(dir.join(".env"))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            let (k, v) = line
-                .strip_prefix("export ")
-                .unwrap_or(line)
-                .split_once('=')?;
-            (k.trim() == "BZ_HOST_TOKEN").then(|| {
-                !v.split(" #")
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .trim_matches(['\'', '"'])
-                    .is_empty()
-            })
-        })
-        .next_back()
-        .unwrap_or(false)
 }
 
 fn add(i: &Input, c: &Port, hub: &str) -> Result<String, Failure> {
