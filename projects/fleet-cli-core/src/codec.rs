@@ -70,6 +70,16 @@ pub fn decode(bytes: &[u8], format: Format) -> Result<Value, CodecError> {
     Ok(doc)
 }
 
+/// Read a TOML file the client only inspects and never forwards, such as the
+/// host file: any valid TOML is accepted, a date or non-finite float included.
+/// Those values read as strings or null, so a caller looks only at keys it knows.
+pub fn inspect_toml(bytes: &[u8]) -> Result<Value, CodecError> {
+    let text = std::str::from_utf8(bytes).map_err(CodecError::parse)?;
+    let table = toml::from_str::<toml::Table>(text)
+        .map_err(|e| CodecError::syntax(e.message().to_owned(), e.to_string()))?;
+    serde_json::to_value(table).map_err(CodecError::parse)
+}
+
 /// Decode one TOML literal, such as the `VALUE` of a `settings set`.
 pub fn literal(text: &str) -> Result<Value, CodecError> {
     let Value::Object(mut table) = toml_table(&format!("value = {text}"))? else {
@@ -263,6 +273,16 @@ mod tests {
     fn out_of_range_integers_and_floats_stay_lossless() {
         let input = r#"{"items":[18446744073709551617,0.2,0.5]}"#;
         assert_eq!(decode_as(input, Format::Json).unwrap().to_string(), input);
+    }
+
+    #[test]
+    fn an_inspected_toml_file_may_hold_dates_and_non_finite_floats() {
+        let doc = inspect_toml(b"a = 2026-01-01\nb = nan\nc = 1\n").unwrap();
+        assert_eq!(doc["c"], json!(1));
+        assert!(matches!(
+            inspect_toml(b"a = "),
+            Err(CodecError::Syntax { .. })
+        ));
     }
 
     #[test]

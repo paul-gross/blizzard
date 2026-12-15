@@ -2,7 +2,6 @@
 //! the defaults the config contract declares, read through the codec.
 
 use crate::codec::{self, CodecError};
-use fleet_cli_domain::config::Format;
 use fleet_cli_domain::hostfile::{Agents, Binding, Entry};
 use serde_json::Value;
 use std::{fmt, fs, path::Path};
@@ -44,15 +43,13 @@ pub fn read(dir: &Path) -> Result<HostFile, HostError> {
         path: shown,
         reason: match e {
             CodecError::Syntax { located, .. } => located,
-            CodecError::Date => "contains a TOML date or time".into(),
-            CodecError::NonFinite => "contains a non-finite number".into(),
             _ => "is not a TOML table".into(),
         },
     })
 }
 
 pub fn parse(bytes: &[u8]) -> Result<HostFile, CodecError> {
-    let doc = codec::decode(bytes, Format::Toml)?;
+    let doc = codec::inspect_toml(bytes)?;
     let string = |key: &str| doc.get(key).and_then(Value::as_str);
     Ok(HostFile {
         hub_url: string("hub_url").unwrap_or(DEFAULT_HUB_URL).to_owned(),
@@ -205,6 +202,12 @@ agents = "many"
         assert!(bare.holds_token(None, &dir));
         fs::write(dir.join(".env"), "BZ_HOST_TOKEN=\n").unwrap();
         assert!(!bare.holds_token(None, &dir));
+    }
+
+    #[test]
+    fn a_date_or_nan_elsewhere_in_the_file_does_not_stop_it_reading() {
+        let file = parse(b"created = 2026-01-01\nratio = nan\nhub_url = \"http://h\"\n").unwrap();
+        assert_eq!(file.hub_url, "http://h");
     }
 
     #[test]
