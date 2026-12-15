@@ -679,7 +679,7 @@ def claim_terminal_problem(exc: ClaimDeniedTerminal, *, instance: str) -> RouteC
         title="Claim denied: terminal chunk",
         detail="chunk is terminal",
         instance=instance,
-        chunk_status=exc.status.value,
+        chunk_status=exc.status,
         status=409,
     )
 
@@ -690,7 +690,7 @@ def claim_not_ready_problem(exc: ClaimDeniedNotReady, *, instance: str) -> Route
         title="Claim denied: chunk not ready",
         detail=str(exc),
         instance=instance,
-        chunk_status=exc.status.value,
+        chunk_status=exc.status,
         status=409,
     )
 

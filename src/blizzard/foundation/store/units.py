@@ -5,6 +5,7 @@ A store's unit of work wraps a :class:`UnitState` opened by :func:`accounted` an
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Connection, Select, event
@@ -15,15 +16,15 @@ from blizzard.foundation.store.unit_errors import GraduationError, TransactionMi
 __all__ = ["GraduationError", "TransactionMisuse", "UnitState", "accounted", "create_in_unit", "graduate"]
 
 
-class UnitState:
+@dataclass
+class UnitState[S]:
     """One open unit: its connection, the store scope that opened it, and its graduation bookkeeping."""
 
-    def __init__(self, conn: Connection, scope: object) -> None:
-        self.conn = conn
-        self.scope = scope
-        self.active = True
-        self.statements = False
-        self.graduated = False
+    conn: Connection
+    scope: S
+    active: bool = True
+    statements: bool = False
+    graduated: bool = False
 
     def account(self, *args: Any, **kwargs: Any) -> None:
         """The `before_cursor_execute` listener: a statement ran in the unit."""
@@ -31,7 +32,7 @@ class UnitState:
 
 
 @contextmanager
-def accounted(conn: Connection, scope: object) -> Generator[UnitState, None, None]:
+def accounted[S](conn: Connection, scope: S) -> Generator[UnitState[S], None, None]:
     """Track statements on ``conn`` for the block; mark the unit inactive on exit, however it exits."""
     unit = UnitState(conn, scope)
     event.listen(conn, "before_cursor_execute", unit.account)
@@ -43,7 +44,7 @@ def accounted(conn: Connection, scope: object) -> Generator[UnitState, None, Non
 
 
 def graduate(
-    unit: UnitState,
+    unit: UnitState[Any],
     acquire: Callable[[Connection], None],
     *,
     admit: Callable[[], None] | None = None,

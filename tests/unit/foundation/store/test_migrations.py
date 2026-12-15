@@ -147,3 +147,12 @@ def test_schema_snapshot_tells_constraint_shapes_and_names_apart(
         finally:
             engine.dispose()
     assert snapshots[0] != snapshots[1]
+
+
+def test_migration_config_carries_a_percent_encoded_url_through_alembic_interpolation(tmp_path: Path) -> None:
+    from blizzard.foundation.store.migrations import MigrationRunner
+
+    url = "postgresql://user:p%40ss@host/db"
+    runner = MigrationRunner(script_location=tmp_path, url=url)
+
+    assert runner._config().get_main_option("sqlalchemy.url") == url

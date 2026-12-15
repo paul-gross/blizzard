@@ -4,7 +4,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, Field
 
-from blizzard.foundation.check_definitions import CheckField, CheckPolicy, CheckScope
+from blizzard.foundation.check_definitions import CHECK_SLUG_PATTERN, CheckField, CheckPolicy, CheckScope
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.problem import ProblemDetails
@@ -12,7 +12,7 @@ from blizzard.wire.vocabulary import OPEN
 
 
 class CheckDefinitionRequest(BaseModel, extra="forbid"):
-    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    slug: str = Field(pattern=CHECK_SLUG_PATTERN)
     command: str = Field(repr=False)
     policy: CheckPolicy = "always"
 

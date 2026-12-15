@@ -296,7 +296,7 @@ def test_all_operation_problem_schemas_have_common_members() -> None:
     for name in ("RouteClaimTerminalProblem", "RouteClaimNotReadyProblem"):
         problem = components[name]
         assert "chunk_status" in problem["required"]
-        assert problem["properties"]["chunk_status"]["type"] == "string"
+        assert problem["properties"]["chunk_status"]["$ref"] == "#/components/schemas/ChunkStatus"
 
 
 def test_authorize_runtime_variants_and_planted_drift(tmp_path: Path) -> None:
