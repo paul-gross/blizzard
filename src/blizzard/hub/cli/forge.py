@@ -11,7 +11,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
-from blizzard.hub.cli.inputs import finite_seconds
+from blizzard.hub.cli.inputs import Seconds, finite_seconds
 from blizzard.hub.cli.views import Listing
 from blizzard.wire.forge import ForgeDetail, ForgesListView, ForgeSummary
 
@@ -24,18 +24,6 @@ _IF_MATCH = click.option(
 
 #: Each clearable field's ``--clear`` name and its wire key.
 _CLEARABLE = {"attempt-timeout": "attempt_timeout_seconds", "retry-delays": "retry_delays_seconds"}
-
-
-class Seconds(click.ParamType[float]):
-    """A finite number of seconds."""
-
-    name = "float"
-
-    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> float:
-        try:
-            return finite_seconds(str(value))
-        except ValueError:
-            self.fail(f"{value!r} is not a valid float.", param, ctx)
 
 
 class RetryDelays(click.ParamType[list[float]]):

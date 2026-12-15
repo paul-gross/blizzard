@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -29,3 +30,15 @@ def finite_seconds(text: str) -> float:
     if not math.isfinite(value):
         raise ValueError(text)
     return value
+
+
+class Seconds(click.ParamType[float]):
+    """A finite number of seconds."""
+
+    name = "float"
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> float:
+        try:
+            return finite_seconds(str(value))
+        except ValueError:
+            self.fail(f"{value!r} is not a valid float.", param, ctx)
