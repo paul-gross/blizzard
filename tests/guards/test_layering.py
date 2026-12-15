@@ -1079,8 +1079,8 @@ def _sibling_adapter_breaches(src_root: Path, admitted: frozenset[tuple[str, str
 
 
 def test_runner_store_adapters_do_not_import_one_another() -> None:
-    """``bzh:sibling-adapter-independence``: a runner-store adapter coordinates another repository through its own
-    ``*_locked`` member on a shared handle, never by importing the sibling adapter's module."""
+    """``bzh:sibling-adapter-independence``: a runner-store adapter coordinates another repository through the domain's
+    unit, which hands each adapter the same transaction, never by importing the sibling adapter's module."""
     breaches = _sibling_adapter_breaches(_SRC_DIR, _SIBLING_ADAPTER_IMPORTS)
     assert not breaches, f"runner-store adapters importing one another: {breaches}"
 
@@ -1113,6 +1113,515 @@ def test_the_sibling_adapter_check_admits_a_shared_helper_and_a_declared_pair(tm
 def test_the_sibling_adapter_check_fails_a_stale_declared_pair(tmp_path: Path) -> None:
     src = _plant_adapter(tmp_path, "identity_store.py", "")
     assert _sibling_adapter_breaches(src, frozenset({("identity_store", "host_hosted_runner_store")}))
+
+
+_WRITE_BUILDERS = frozenset({"insert", "update", "delete", "insert_rows", "insert_from_select"})
+_SEAM_WRITERS = frozenset(
+    {"insert_outbox_row", "insert_outbox_rows", "insert_fact_row", "replace_keyed_row", "carry_outbox_rows"}
+)
+_OUTBOX_SEAM_WRITERS = frozenset({"insert_outbox_row", "insert_outbox_rows", "carry_outbox_rows"})
+_OWNED_OUTBOX_TABLES = frozenset({"outbound_buffer", "transcript_outbound_buffer", "host_outbound_buffer"})
+_SQLALCHEMY_RECEIVERS = frozenset({"sa", "sqlalchemy"})
+_MAYBE_SET_UPDATE = "update?"
+
+#: ``(module, function)`` pairs under ``src/blizzard/runner/store/internal/`` whose writes the owner guard does not
+#: judge: the seam's own helpers, which write the table their caller names; the lock-row writer; and the declared bulk
+#: exception of ``decision:runner-transactions/bulk-transfer-exception`` — the transfer copy, the removal, and the host
+#: merge the copy reaches, with the private writers it calls; and the own-area writers handed their table at run time
+#: (a host record kind's rows and facts, a usage-limit prune). Each still writes, or the entry is stale.
+_ADMITTED_WRITERS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("base", "insert_outbox_rows"),
+        ("base", "insert_outbox_row"),
+        ("base", "insert_fact_row"),
+        ("base", "replace_keyed_row"),
+        ("base", "_advance_counter"),
+        ("base", "carry_outbox_rows"),
+        ("transactions", "lock_leases"),
+        ("runner_transfer_store", "RunnerTransferStore.copy_runner_tables"),
+        ("runner_transfer_store", "RunnerTransferStore._insert"),
+        ("runner_transfer_store", "RunnerRowRemovalStore.remove_runner_rows"),
+        ("host_ingest_store", "_merge_by_key"),
+        ("host_ingest_store", "_append"),
+        ("host_ingest_store", "_carry_workspace_rows"),
+        ("host_record_store", "_HostRecordStore._apply"),
+        ("host_record_store", "_HostRecordStore._append_fact"),
+        ("host_usage_limit_store", "_prune"),
+        ("usage_limit_store", "RunnerUsageLimitStore._prune_floor_facts"),
+    }
+)
+
+
+def _declared_table_owners(schema_file: Path) -> dict[str, str]:
+    """Each table ``schema_file`` declares, by its module-level name, mapped to its ``info={"owner": ...}`` area."""
+    owners: dict[str, str] = {}
+    for node in ast.parse(schema_file.read_text(), filename=str(schema_file)).body:
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)):
+            continue
+        if _terminal(node.value.func) != "Table" or not isinstance(node.targets[0], ast.Name):
+            continue
+        owners[node.targets[0].id] = ""
+        for keyword in node.value.keywords:
+            if keyword.arg == "info" and isinstance(keyword.value, ast.Dict):
+                for key, value in zip(keyword.value.keys, keyword.value.values, strict=True):
+                    if isinstance(key, ast.Constant) and key.value == "owner" and isinstance(value, ast.Constant):
+                        owners[node.targets[0].id] = str(value.value)
+    return owners
+
+
+def _module_area(tree: ast.Module) -> str | None:
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and [_terminal(target) for target in node.targets] == ["AREA"]
+            and isinstance(node.value, ast.Constant)
+        ):
+            return str(node.value.value)
+    return None
+
+
+def _write_sites(tree: ast.Module) -> Iterator[tuple[ast.Call, str, str | None, ast.expr | None]]:
+    """Each write ``tree`` issues, as ``(call, helper, qualified function, target expression)``: an ``insert``,
+    ``update`` or ``delete`` builder — on the table (``t.insert()``), on a store or ``sqlalchemy`` (``store.insert(t)``,
+    ``sa.delete(t)``), or a builder imported from ``sqlalchemy`` — or a seam-helper call, whose target is its
+    ``table`` argument (the third positional). ``helper`` is the seam helper's name, else ``""`` — or :data:`_MAYBE_SET_UPDATE` for an
+    ``update(...)`` on a receiver that is neither ``sqlalchemy`` nor a store, which is a builder only when handed a
+    schema table (``set.update`` and ``dict.update`` are not)."""
+    imported = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "sqlalchemy"
+        for alias in node.names
+        if alias.name in _WRITE_BUILDERS
+    }
+
+    def site(call: ast.Call, function: str | None) -> tuple[ast.Call, str, str | None, ast.expr | None] | None:
+        func = call.func
+        if isinstance(func, ast.Name) and func.id in _SEAM_WRITERS:
+            named = {keyword.arg: keyword.value for keyword in call.keywords}
+            return call, func.id, function, named.get("table", call.args[2] if len(call.args) > 2 else None)
+        if isinstance(func, ast.Name) and func.id in imported:
+            return call, "", function, call.args[0] if call.args else None
+        if isinstance(func, ast.Attribute) and func.attr in _WRITE_BUILDERS:
+            receiver = _terminal(func.value) or ""
+            if not call.args and not call.keywords:
+                return call, "", function, func.value
+            target = call.args[0] if call.args else None
+            if func.attr != "update" or receiver in _SQLALCHEMY_RECEIVERS or receiver.endswith("store"):
+                return call, "", function, target
+            return call, _MAYBE_SET_UPDATE, function, target
+        return None
+
+    def walk(node: ast.AST, scope: tuple[str, ...]) -> Iterator[tuple[ast.Call, str, str | None, ast.expr | None]]:
+        if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            scope = (*scope, node.name)
+        if isinstance(node, ast.Call):
+            found = site(node, ".".join(scope) or None)
+            if found:
+                yield found
+        for child in ast.iter_child_nodes(node):
+            yield from walk(child, scope)
+
+    yield from walk(tree, ())
+
+
+def _resolve_table(expr: ast.expr | None, aliases: Mapping[str, str], owners: Mapping[str, str]) -> str | None:
+    name = _terminal(expr) if isinstance(expr, ast.Name | ast.Attribute) else None
+    name = aliases.get(name or "", name)
+    return name if name in owners else None
+
+
+def _table_aliases(tree: ast.Module, owners: Mapping[str, str]) -> dict[str, str]:
+    """Each other name ``tree`` binds a schema table to: ``from schema import t as u`` and a plain ``u = t``."""
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            aliases |= {alias.asname: alias.name for alias in node.names if alias.asname and alias.name in owners}
+        elif (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Name | ast.Attribute)
+            and _terminal(node.value) in owners
+        ):
+            aliases[node.targets[0].id] = str(_terminal(node.value))
+    return aliases
+
+
+def _table_owner_breaches(src_root: Path, admitted: frozenset[tuple[str, str]]) -> list[str]:
+    """Each write under ``src_root``'s ``runner/store/internal/`` to a table its module's ``AREA`` does not own, read
+    against ``schema.py``'s ``info["owner"]``: a builder's target, or the table a seam helper is handed, attributed to
+    the calling module. An outbox table handed to an outbox seam helper is admitted from any area. A write whose target
+    the scan cannot resolve to a schema table is a breach unless its ``(module, function)`` is in ``admitted``, whose
+    every write is left unjudged; and each admitted entry that no longer writes is itself a breach."""
+    store = src_root / "runner" / "store"
+    internal = store / "internal"
+    owners = _declared_table_owners(store / "schema.py")
+    seen: set[tuple[str, str]] = set()
+    breaches = [f"schema table {table} declares no owner" for table, owner in owners.items() if not owner]
+    for path in sorted(internal.glob("*.py")) if internal.is_dir() else []:
+        tree = ast.parse(path.read_text(), filename=str(path))
+        area = _module_area(tree)
+        aliases = _table_aliases(tree, owners)
+        where = path.relative_to(src_root.parent)
+        for call, helper, function, target in _write_sites(tree):
+            if (path.stem, function or "") in admitted:
+                seen.add((path.stem, function or ""))
+                continue
+            table = _resolve_table(target, aliases, owners)
+            if table is None and helper == _MAYBE_SET_UPDATE:
+                continue
+            if table is None:
+                breaches.append(f"{where}:{call.lineno} — a write whose table the scan cannot resolve")
+            elif helper in _OUTBOX_SEAM_WRITERS and table in _OWNED_OUTBOX_TABLES:
+                continue
+            elif owners[table] != area:
+                breaches.append(f"{where}:{call.lineno} — area {area} writes {table}, owned by {owners[table]}")
+    breaches += [f"{m}.{f} no longer writes; drop the admitted writer" for m, f in sorted(admitted - seen)]
+    return breaches
+
+
+def test_runner_adapters_write_their_own_tables() -> None:
+    """``bzh:sibling-adapter-independence``: every runner-store write lands on a table its module's area owns, through
+    a builder or the seam; a cross-area write composes the owning adapters in the domain's unit instead. The seam's
+    helpers, the lock-row writer, and the bulk transfer copy and removal are the declared exceptions."""
+    breaches = _table_owner_breaches(_SRC_DIR, _ADMITTED_WRITERS)
+    assert not breaches, f"runner-store writes outside their area: {breaches}"
+
+
+def _runner_protocols(src_root: Path) -> set[str]:
+    """Each ``Protocol`` class declared under ``src_root``'s ``runner/``."""
+    return {
+        node.name
+        for path in _production_files(src_root / "runner")
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path)))
+        if isinstance(node, ast.ClassDef) and any(_terminal(base) == "Protocol" for base in node.bases)
+    }
+
+
+def _annotation_names(annotation: ast.expr) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(annotation):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names |= _annotation_names(ast.parse(node.value, mode="eval").body)
+        elif isinstance(node, ast.Name | ast.Attribute):
+            names.add(str(_terminal(node)))
+    return names
+
+
+def _repository_port_breaches(src_root: Path) -> list[str]:
+    """Each ``__init__`` parameter of an adapter module under ``src_root``'s ``runner/store/internal/`` annotated with
+    a ``Protocol`` declared under ``runner/`` — an adapter handed another repository's port. ``transactions.py`` opens
+    the units rather than adapting a repository, so it is not judged; a foundation protocol (``IClock``) is not a
+    runner one."""
+    internal = src_root / "runner" / "store" / "internal"
+    protocols = _runner_protocols(src_root)
+    breaches: list[str] = []
+    for path in sorted(internal.glob("*.py")) if internal.is_dir() else []:
+        if path.name == "transactions.py":
+            continue
+        where = path.relative_to(src_root.parent)
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            if not (isinstance(node, ast.FunctionDef) and node.name == "__init__"):
+                continue
+            arguments = node.args
+            for arg in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
+                for port in sorted(_annotation_names(arg.annotation) & protocols if arg.annotation else set()):
+                    breaches.append(f"{where}:{arg.lineno} — the adapter takes the runner port {port} as {arg.arg}")
+    return breaches
+
+
+def test_runner_adapters_take_no_repository_port() -> None:
+    """``bzh:sibling-adapter-independence``: a runner-store adapter is built from the store's connections alone; it
+    reaches no other repository through a port handed to its constructor — the domain composes the two in its unit."""
+    breaches = _repository_port_breaches(_SRC_DIR)
+    assert not breaches, f"runner-store adapters handed a repository port: {breaches}"
+
+
+#: The handle and locked-twin types the runner's transaction seam replaced; none may be spelled again.
+_REMOVED_HANDLE_NAMES = frozenset(
+    {
+        "IAdmissionHandle",
+        "AdmissionHandle",
+        "admission_of",
+        "IApplyHandle",
+        "ApplyHandle",
+        "apply_of",
+        "IRunnerTransferHandle",
+        "IRunnerRemovalHandle",
+        "TransferHandle",
+        "RemovalHandle",
+        "handle_of",
+        "removal_of",
+        "ILockedBrakes",
+        "_LockedBrakes",
+        "_conn_of",
+        "ILeaseUnit",
+        "IWriteLeaseLock",
+        "LeaseUnit",
+        "unit_conn",
+        "LeaseUnitMisuse",
+        "ITakeoverUnit",
+        "TakeoverUnit",
+        "takeover_unit_conn",
+        "TakeoverUnitMisuse",
+        "IRecoveryUnit",
+        "recovery_unit_conn",
+        "lock_identity_row",
+        "LeaseLockStore",
+        "RunnerAdmissionStore",
+        "HostSettingsApplyStore",
+        "IRunnerAdmission",
+        "IApplyHostSettings",
+    }
+)
+
+
+def _handle_breaches(src_root: Path) -> list[str]:
+    """Each place under ``src_root``'s ``runner/`` that spells a removed handle type, each ``def *_locked`` under
+    ``runner/store/``, and each ``*_locked`` method of a ``Protocol`` class anywhere under ``runner/``."""
+    runner = src_root / "runner"
+    breaches: list[str] = []
+    for path in _production_files(runner) if runner.is_dir() else []:
+        where = path.relative_to(src_root.parent)
+        in_store = path.is_relative_to(runner / "store")
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            line = getattr(node, "lineno", "?")
+            spelled = _names_spelled(node)
+            if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+                spelled = [node.name]
+            for name in sorted(_REMOVED_HANDLE_NAMES.intersection(spelled)):
+                breaches.append(f"{where}:{line} — spells the removed handle {name}")
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and in_store and node.name.endswith("_locked"):
+                breaches.append(f"{where}:{line} — defines the locked twin {node.name}")
+            if isinstance(node, ast.ClassDef) and any(_terminal(base) == "Protocol" for base in node.bases):
+                breaches += [
+                    f"{where}:{member.lineno} — the port {node.name} declares the locked twin {member.name}"
+                    for member in node.body
+                    if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef) and member.name.endswith("_locked")
+                ]
+    return breaches
+
+
+def test_runner_has_no_handle_or_locked_twin() -> None:
+    """A runner write joins its caller's transaction through the unit it is handed: no handle type, and no
+    ``*_locked`` twin of a store method or port member, carries a connection between repositories."""
+    breaches = _handle_breaches(_SRC_DIR)
+    assert not breaches, f"runner handles or locked twins: {breaches}"
+
+
+def _plant_runner_store(tmp_path: Path, files: Mapping[str, str]) -> Path:
+    src = tmp_path / "blizzard"
+    (src / "runner" / "store").mkdir(parents=True, exist_ok=True)
+    (src / "runner" / "store" / "schema.py").write_text(_PLANTED_OWNED_SCHEMA)
+    for rel, text in files.items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text(text)
+    return src
+
+
+_PLANTED_OWNED_SCHEMA = (
+    'leases = Table("leases", metadata, info={"scope": "runner", "owner": "leases"})\n'
+    'requeues = Table("requeues", metadata, info={"scope": "runner", "owner": "requeues"})\n'
+    'outbound_buffer = Table("outbound_buffer", metadata, info={"scope": "runner", "owner": "outbound"})\n'
+)
+_REQUEUE_AREA = 'from blizzard.runner.store.schema import leases, requeues\nAREA = "requeues"\n'
+_REQUEUE_MODULE = "runner/store/internal/requeue_store.py"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "def f(self, c):\n    c.execute(self._store.insert(leases))\n",
+        "def f(self, c):\n    c.execute(self._store.update(leases).values(x=1))\n",
+        "def f(c):\n    c.execute(sa.delete(schema.leases))\n",
+        "def f(c):\n    c.execute(leases.update())\n",
+        "def f(c):\n    c.execute(leases.delete())\n",
+        "def f(self, c):\n    c.execute(self._dest.insert(leases))\n",
+        "def f(self, c):\n    st.update(leases)\n",
+        "from sqlalchemy import delete\ndef f(c):\n    c.execute(delete(leases))\n",
+        "from blizzard.runner.store.schema import leases as ls\ndef f(self, c):\n    c.execute(self._store.insert(ls))\n",
+        "def f(self, c):\n    events = leases\n    c.execute(self._store.delete(events))\n",
+        "def f(self, c):\n    insert_fact_row(self._store, c, leases, lease_id='l')\n",
+        "def f(self, c):\n    replace_keyed_row(self._store, c, table=leases, key='k')\n",
+        "def f(self, c):\n    insert_outbox_row(self._store, c, leases, kind='k')\n",
+        "def f(self, c, table):\n    c.execute(table.delete())\n",
+        "def f(self, c):\n    c.execute(self._store.insert(self._of.rows))\n",
+        "def f(self, c, table):\n    insert_fact_row(self._store, c, table)\n",
+    ],
+)
+def test_the_owner_check_catches_every_foreign_or_unresolved_write(tmp_path: Path, body: str) -> None:
+    src = _plant_runner_store(tmp_path, {_REQUEUE_MODULE: _REQUEUE_AREA + body})
+    assert _table_owner_breaches(src, frozenset())
+
+
+def test_the_owner_check_catches_a_writing_module_without_an_area_and_a_table_without_an_owner(tmp_path: Path) -> None:
+    src = _plant_runner_store(tmp_path, {_REQUEUE_MODULE: "def f(c):\n    c.execute(requeues.insert())\n"})
+    assert _table_owner_breaches(src, frozenset())
+    src = _plant_runner_store(tmp_path, {})
+    (src / "runner" / "store" / "schema.py").write_text(
+        'requeues = Table("requeues", metadata, info={"scope": "runner"})\n'
+    )
+    assert _table_owner_breaches(src, frozenset())
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "def f(self, c):\n    c.execute(self._store.insert(requeues).values(x=1))\n",
+        "def f(c):\n    c.execute(sa.update(schema.requeues))\n",
+        "def f(c):\n    c.execute(requeues.delete())\n",
+        "def f(self, c):\n    insert_fact_row(self._store, c, requeues, chunk_id='c')\n",
+        "def f(self, c):\n    insert_outbox_row(self._store, c, outbound_buffer, kind='k')\n",
+        "def f(self, c):\n    insert_outbox_rows(self._store, c, schema.outbound_buffer, [])\n",
+        "def f(self, rows):\n    held = set()\n    held.update(rows)\n    self._cache.update(x=1)\n",
+        "def f(self):\n    return self._store.select(leases)\n",
+    ],
+)
+def test_the_owner_check_admits_own_area_writes_outbox_inserts_and_non_builders(tmp_path: Path, body: str) -> None:
+    src = _plant_runner_store(tmp_path, {_REQUEUE_MODULE: _REQUEUE_AREA + body})
+    assert _table_owner_breaches(src, frozenset()) == []
+
+
+@pytest.mark.parametrize(
+    ("rel", "text", "admitted"),
+    [
+        (
+            "runner/store/internal/base.py",
+            'AREA = "seam"\ndef insert_fact_row(store, conn, table):\n    conn.execute(store.insert(table))\n',
+            ("base", "insert_fact_row"),
+        ),
+        (
+            "runner/store/internal/transactions.py",
+            'AREA = "locks"\ndef lock_leases(store, c, t):\n    c.execute(store.update(t))\n',
+            ("transactions", "lock_leases"),
+        ),
+        (
+            "runner/store/internal/runner_transfer_store.py",
+            'AREA = "transfer"\nclass RunnerTransferStore:\n'
+            "    def copy_runner_tables(self, c):\n        c.execute(self._destination.insert(leases))\n",
+            ("runner_transfer_store", "RunnerTransferStore.copy_runner_tables"),
+        ),
+        (
+            "runner/store/internal/runner_transfer_store.py",
+            'AREA = "transfer"\nclass RunnerRowRemovalStore:\n'
+            "    def remove_runner_rows(self, c):\n        for t in T:\n            c.execute(self._store.delete(t))\n",
+            ("runner_transfer_store", "RunnerRowRemovalStore.remove_runner_rows"),
+        ),
+        (
+            "runner/store/internal/host_ingest_store.py",
+            'AREA = "host_ingest"\ndef _append(destination, table):\n    destination.execute(table.insert())\n',
+            ("host_ingest_store", "_append"),
+        ),
+        (
+            "runner/store/internal/host_record_store.py",
+            'AREA = "host_settings"\nclass _HostRecordStore:\n'
+            "    def _apply(self, c):\n        c.execute(self._of.rows.update())\n",
+            ("host_record_store", "_HostRecordStore._apply"),
+        ),
+    ],
+)
+def test_the_owner_check_admits_each_declared_writer(
+    tmp_path: Path, rel: str, text: str, admitted: tuple[str, str]
+) -> None:
+    src = _plant_runner_store(tmp_path, {rel: text})
+    assert _table_owner_breaches(src, frozenset())
+    assert _table_owner_breaches(src, frozenset({admitted})) == []
+
+
+def test_the_owner_check_fails_a_stale_admitted_writer(tmp_path: Path) -> None:
+    src = _plant_runner_store(
+        tmp_path, {"runner/store/internal/base.py": 'AREA = "seam"\ndef insert_fact_row():\n    pass\n'}
+    )
+    assert _table_owner_breaches(src, frozenset({("base", "insert_fact_row")}))
+
+
+_PLANTED_PORTS = (
+    "from typing import Protocol\n"
+    "class IWriteLeaseRecord(Protocol):\n    def write(self) -> None: ...\n"
+    "class IHostLocks(Protocol):\n    def lock(self) -> None: ...\n"
+)
+
+
+@pytest.mark.parametrize(
+    "init",
+    [
+        "def __init__(self, store: RunnerStoreConnections, leases: IWriteLeaseRecord) -> None: ...\n",
+        "def __init__(self, *, leases: ports.IWriteLeaseRecord) -> None: ...\n",
+        "def __init__(self, leases: IWriteLeaseRecord | None = None) -> None: ...\n",
+        "def __init__(self, leases: 'IWriteLeaseRecord') -> None: ...\n",
+        "def __init__(self, leases: Callable[[], IWriteLeaseRecord]) -> None: ...\n",
+    ],
+)
+def test_the_port_check_catches_an_adapter_handed_a_runner_port(tmp_path: Path, init: str) -> None:
+    src = _plant_runner_store(
+        tmp_path,
+        {"runner/ports.py": _PLANTED_PORTS, _REQUEUE_MODULE: "class RequeueStore:\n    " + init},
+    )
+    assert _repository_port_breaches(src)
+
+
+@pytest.mark.parametrize(
+    ("rel", "text"),
+    [
+        (
+            _REQUEUE_MODULE,
+            "class RequeueStore:\n    def __init__(self, store: RunnerStoreConnections, clock: IClock): ...\n",
+        ),
+        (_REQUEUE_MODULE, "class RequeueStore:\n    def record(self, leases: IWriteLeaseRecord) -> None: ...\n"),
+        (
+            "runner/store/internal/transactions.py",
+            "class Units:\n    def __init__(self, store: RunnerStoreConnections, locks: IHostLocks) -> None: ...\n",
+        ),
+        (
+            "runner/domain/service.py",
+            "class Service:\n    def __init__(self, leases: IWriteLeaseRecord) -> None: ...\n",
+        ),
+    ],
+)
+def test_the_port_check_admits_foundation_ports_methods_the_unit_seam_and_the_domain(
+    tmp_path: Path, rel: str, text: str
+) -> None:
+    src = _plant_runner_store(
+        tmp_path, {"runner/ports.py": _PLANTED_PORTS, "foundation/clock.py": "class IClock(Protocol): ...\n", rel: text}
+    )
+    assert _repository_port_breaches(src) == []
+
+
+@pytest.mark.parametrize(
+    ("rel", "text"),
+    [
+        ("runner/hosting/admission.py", "from blizzard.runner.store.handles import AdmissionHandle\n"),
+        ("runner/lifecycle/drain.py", "def f(unit):\n    return unit_conn(unit)\n"),
+        ("runner/settings/apply.py", "class HostSettingsApplyStore:\n    pass\n"),
+        ("runner/lifecycle/lease.py", "def f(x):\n    return x.handle_of\n"),
+        ("runner/lifecycle/lease.py", "def f(*, unit: ILeaseUnit) -> None: ...\n"),
+        ("runner/store/internal/lease_record_store.py", "class S:\n    def write_locked(self, conn): ...\n"),
+        ("runner/store/wiring.py", "def host_locked(conn): ...\n"),
+        (
+            "runner/hosting/ports.py",
+            "class IHosted(Protocol):\n    def host_locked(self, conn) -> None: ...\n",
+        ),
+    ],
+)
+def test_the_handle_check_catches_every_handle_and_locked_twin(tmp_path: Path, rel: str, text: str) -> None:
+    assert _handle_breaches(_plant_runner_store(tmp_path, {rel: text}))
+
+
+@pytest.mark.parametrize(
+    ("rel", "text"),
+    [
+        ("runner/host_root.py", "class Root:\n    def _attach_locked(self): ...\n"),
+        ("runner/process/internal/scratch.py", "class Dirs:\n    def _locked(self): ...\n"),
+        ("runner/hosting/ports.py", "class IHosted(Protocol):\n    def host(self, *, transaction) -> None: ...\n"),
+        ("runner/transfer/rows.py", "class RowCopy:\n    issued: dict\n"),
+        ("hub/store/handles.py", "class AdmissionHandle: ...\n"),
+    ],
+)
+def test_the_handle_check_admits_private_locks_outside_the_store_and_code_outside_the_runner(
+    tmp_path: Path, rel: str, text: str
+) -> None:
+    assert _handle_breaches(_plant_runner_store(tmp_path, {rel: text})) == []
 
 
 _OUTBOX_TABLES = frozenset({"outbound_buffer", "transcript_outbound_buffer"})

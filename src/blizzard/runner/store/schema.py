@@ -1281,7 +1281,7 @@ host_setting_changes = Table(  # append-only
     Column("diff", Text, nullable=False),  # JSON [{key, old, new}] for every key the write moved
     Column("record_kind", String, nullable=False),  # the host record's own rows are "host"
     Column("record_key", String, nullable=True),  # the record within its kind; null for the host record
-    info={"scope": "host", "transfer": HOST_TRANSFER_NONE},
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "host_settings"},
 )
 
 # --- Host outbound buffer (the host's own fact lane, per-host monotonic seq) ---
