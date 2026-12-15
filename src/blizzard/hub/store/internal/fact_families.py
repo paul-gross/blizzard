@@ -164,6 +164,7 @@ EXCLUDED: dict[str, str] = {
     "queue_positions": "a derived queue ordering, rebuilt on read",
     "flow_facts": "the flow driver's own facts",
     "chunk_repository_targets": "the branches a chunk captured to land into; read by the targets seam, never a status",
+    "runner_requeue_notes": "a note a runner reported with its own requeue; read by the chunk detail, never a status",
     "event_log": "the operational log, read by its own feed",
     "transcript_segments": "transcript storage; read by the event derivation",
     "transcript_events": "transcript storage; read by the event derivation",

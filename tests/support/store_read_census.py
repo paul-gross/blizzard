@@ -83,6 +83,7 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK, IReadChunkQueueRepository, QueueList
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from blizzard.hub.domain.chunk.ports.runner_requeues import IReadChunkRunnerRequeuesRepository
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
@@ -2227,6 +2228,15 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
     # --- questions -----------------------------------------------------------------------------
     chunk_question = "ch_hub_question"
     _mint(chunk_question, "1010", at=_ht(50))
+    with chunk_unit(store_connections, chunk_question) as unit:
+        write.runner_requeues.record_runner_requeue(
+            chunk_question,
+            runner_id=HUB_RUNNER_ID,
+            note="use the v2 schema",
+            requeued_at=_ht(53),
+            at=_ht(54),
+            transaction=unit,
+        )
     question_1 = "qn_hub_1"
     question_2 = "qn_hub_2"
     with chunk_unit(store_connections, chunk_question) as unit:
@@ -3156,6 +3166,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     ),
     (IReadChunkMovementRepository, "accepted_migration"): lambda w: w.read.movement.accepted_migration(
         w.chunk_migration, from_node_id=w.build_node_id, epoch=1
+    ),
+    (IReadChunkRunnerRequeuesRepository, "runner_requeues_for_chunk"): lambda w: (
+        w.read.runner_requeues.runner_requeues_for_chunk(w.chunk_question)
     ),
     (IReadChunkQuestionsRepository, "get_question"): lambda w: w.read.questions.get_question(w.question_1),
     (IReadChunkQuestionsRepository, "list_open_questions"): lambda w: w.read.questions.list_open_questions(),

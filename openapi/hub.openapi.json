@@ -3935,6 +3935,14 @@
               }
             ]
           },
+          "runner_requeues": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunnerRequeueView"
+            },
+            "title": "Runner Requeues",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/ChunkStatus",
             "x-blizzard-open": true
@@ -4017,6 +4025,7 @@
           "restarts",
           "resolutions",
           "requeues",
+          "runner_requeues",
           "artifacts",
           "questions",
           "awaiting_external_merge",
@@ -27204,6 +27213,37 @@
           "status"
         ],
         "title": "RunnerReinstateInterruptedProblem",
+        "type": "object"
+      },
+      "RunnerRequeueView": {
+        "description": "One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.\n``runner_name`` is null when the runner is no longer registered.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "requeued_at": {
+            "title": "Requeued At",
+            "type": "string"
+          },
+          "runner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Name"
+          }
+        },
+        "required": [
+          "requeued_at",
+          "runner_name",
+          "note"
+        ],
+        "title": "RunnerRequeueView",
         "type": "object"
       },
       "RunnerRetireInterruptedProblem": {

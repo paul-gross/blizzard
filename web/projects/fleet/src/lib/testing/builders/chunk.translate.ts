@@ -164,6 +164,7 @@ export function chunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
     resolutions: [],
     restarts: [],
     route: null,
+    runner_requeues: [],
     status_if_paused: null,
     terminal: false,
     usage: [],
@@ -360,11 +361,7 @@ export function bouncedChunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkD
 
 /** A chunk stuck with a worker that asked for a human. */
 export function escalatedChunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
-  return chunkDetail({
-    status: 'needs_human',
-    escalation: chunkEscalationView(),
-    ...overrides,
-  });
+  return chunkDetail({ status: 'needs_human', escalation: chunkEscalationView(), ...overrides });
 }
 
 /** A chunk delivered to its base branch. */

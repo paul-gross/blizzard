@@ -22,6 +22,7 @@ from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStor
 from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
+from blizzard.hub.store.internal.chunk_runner_requeues_store import ChunkRunnerRequeuesStore
 from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
 from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
 from blizzard.hub.store.scoped import ScopedConnections
@@ -47,6 +48,7 @@ class ChunkStores:
     delivery: ChunkDeliveryStore
     hub_exec: ChunkHubExecStore
     dependencies: ChunkDependenciesStore
+    runner_requeues: ChunkRunnerRequeuesStore
 
 
 def build_chunk_stores(store: ScopedConnections, clock: IClock) -> ChunkStores:
@@ -68,6 +70,7 @@ def build_chunk_stores(store: ScopedConnections, clock: IClock) -> ChunkStores:
         delivery=ChunkDeliveryStore(store),
         hub_exec=ChunkHubExecStore(store, clock),
         dependencies=ChunkDependenciesStore(store, clock),
+        runner_requeues=ChunkRunnerRequeuesStore(store),
     )
 
 

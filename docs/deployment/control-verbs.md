@@ -63,6 +63,11 @@ out changes nothing about the verb. `GET /api/chunks/{id}` carries each note bac
 resolutions — node, epoch, choice, who and when — `requeues` its hub requeues with who requeued, and `restarts` its
 restarts, each with its `note`. A resolve that loses the race drops its note along with its choice.
 
+`blizzard runner requeue <chunk> --note <text>` leaves a note the same way when a runner hands back a needs_human chunk
+it holds. The runner sends the note to the hub with its own requeue, and `GET /api/chunks/{id}` carries it back under
+`runner_requeues`, recorded under the runner's name rather than a person's. The note is not a hub requeue, so it never
+shows in `requeues`. A runner requeue that is already pending changes nothing and drops its note.
+
 The default worker instructions make answers and notes binding on later scope, acceptance, and verdict. In the packaged
 advanced-development-workflow, you can explicitly accept a named verification failure or waive a check's execution,
 including a manual check. State the exception's scope: accepting one baseline failure does not waive a new or unrelated

@@ -56,7 +56,7 @@ from blizzard.runner.hosting.ports import (
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.host_identity import IWriteHostIdentityRepository
 from blizzard.runner.hub.identity import IWriteRunnerIdentityRepository, RunnerIdentity
-from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundEnqueue, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
 from blizzard.runner.leases.asks import IWriteAskRepository
@@ -437,7 +437,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteTokenRepository, "record_lease_token"): lambda w: w.stores.tokens.record_lease_token(
         w.lease_3, "hash-lease3", _at(15)
     ),
-    (IWriteOutboundRepository, "enqueue_outbound"): lambda w: w.stores.outbound.enqueue_outbound(
+    (IWriteOutboundEnqueue, "enqueue_outbound"): lambda w: w.stores.outbound.enqueue_outbound(
         kind="lease.minted", chunk_id=w.chunk_1, lease_id=w.lease_2, payload="{}", created_at=_at(16)
     ),
     (IWriteOutboundRepository, "ack_outbound"): lambda w: w.stores.outbound.ack_outbound(

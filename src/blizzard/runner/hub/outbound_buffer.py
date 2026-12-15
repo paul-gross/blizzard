@@ -23,6 +23,7 @@ __all__ = [
     "SUBMISSION_KINDS",
     "BufferedFact",
     "IReadOutboundRepository",
+    "IWriteOutboundEnqueue",
     "IWriteOutboundRepository",
     "OutboundEventFields",
     "OutboundFactEntry",
@@ -33,6 +34,7 @@ __all__ = [
     "event_payload",
     "lease_minted_payload",
     "question_asked_payload",
+    "requeue_noted_payload",
     "submission_payload",
     "transcript_truncated_event",
 ]
@@ -167,6 +169,11 @@ def answer_delivered_payload(lease: Lease, question_id: str) -> dict[str, object
     return {"chunk_id": lease.chunk_id, "question_id": question_id}
 
 
+def requeue_noted_payload(chunk_id: str, note: str, *, at: datetime) -> dict[str, object]:
+    """The ``requeue.noted`` payload — the person's note left with the requeue marked at ``at``."""
+    return {"chunk_id": chunk_id, "note": note, "at": iso_utc(at)}
+
+
 def submission_payload(submission_json: Mapping[str, object]) -> dict[str, object]:
     """A completion's or decision's payload: the submission, already rendered to JSON."""
     return {"submission": dict(submission_json)}
@@ -248,8 +255,8 @@ class IReadOutboundRepository(Protocol):
         ...
 
 
-class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
-    """Read-write outbound-buffer store — held only by the domain."""
+class IWriteOutboundEnqueue(Protocol):
+    """The outbound buffer's append alone — for a collaborator that buffers a fact and reads nothing back."""
 
     def enqueue_outbound(
         self,
@@ -264,6 +271,10 @@ class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
         """Append a hub-bound fact to the store-and-forward buffer; return its seq. Given a ``transaction``, it joins it
         and is durable when that unit commits."""
         ...
+
+
+class IWriteOutboundRepository(IReadOutboundRepository, IWriteOutboundEnqueue, Protocol):
+    """Read-write outbound-buffer store — held only by the domain."""
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
         """Mark a buffered fact delivered — a semantic rejection acks too. An already-acked

@@ -24,3 +24,6 @@ EVENT_RECORDED = "event.recorded"
 EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED = "external_subscription_usage.sampled"
 # A sampler miss. Payload: {slug, name, missed_at, reason} only.
 EXTERNAL_SUBSCRIPTION_USAGE_MISSED = "external_subscription_usage.missed"
+# A person's note left with the runner's own requeue of a needs_human chunk. Payload: {chunk_id, note, at}, ``at``
+# the requeue mark's instant; never a hub requeue, so it moves no status.
+REQUEUE_NOTED = "requeue.noted"

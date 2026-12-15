@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
+from blizzard.hub.cli.inputs import Seconds
 from blizzard.hub.cli.views import Listing
 from blizzard.wire.work_source import WorkSourcesListView, WorkSourceSummary
 
@@ -33,10 +34,22 @@ _HOLD = click.option(
     metavar="SECONDS",
     help="How long a read work item is reused before the source is asked again, in seconds; 0 holds nothing.",
 )
+
+
+class PositiveSeconds(Seconds):
+    """A finite number of seconds above zero."""
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> float:
+        seconds = super().convert(value, param, ctx)
+        if seconds <= 0:
+            self.fail(f"{value!r} is not above 0 seconds.", param, ctx)
+        return seconds
+
+
 _TIMEOUT = click.option(
     "--timeout",
     "timeout",
-    type=float,
+    type=PositiveSeconds(),
     default=None,
     metavar="SECONDS",
     help="How long one request to the source may take, in seconds.",

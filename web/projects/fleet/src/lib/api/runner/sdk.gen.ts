@@ -392,13 +392,20 @@ export const runnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmIte
 /**
  * Requeue Chunk
  *
- * Clear a needs_human chunk's local hold.
+ * Clear a needs_human chunk's local hold, carrying the optional body's note to the hub.
  *
  * ``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries
  * no open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery
  * or release is pending.
  */
-export const requeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPost = <ThrowOnError extends boolean = false>(options: Options<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData, ThrowOnError>): RequestResult<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError> => (options.client ?? client).post<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError>({ url: '/runners/{runner_id}/api/chunks/{chunk_id}/requeues', ...options });
+export const requeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPost = <ThrowOnError extends boolean = false>(options: Options<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData, ThrowOnError>): RequestResult<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError> => (options.client ?? client).post<RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostResponses, RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors, ThrowOnError>({
+    url: '/runners/{runner_id}/api/chunks/{chunk_id}/requeues',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Resume Chunk

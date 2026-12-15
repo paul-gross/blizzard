@@ -34,8 +34,10 @@ from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull
+from blizzard.runner.operator.requeue import RequeueScope, RequeueService
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.usage.recorder import UsageRecorder
+from blizzard.wire.chunk_asks import ChunkNotesSource
 from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
@@ -55,7 +57,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.runner_units import pause_service_over
+from tests.support.runner_units import bound_runner_id, pause_service_over
 from tests.support.scaffolding import HubHarness, build_hub, chunk_rows, hub_scoped, pointer_token, report_lease
 
 _POINTER = {"source": "default", "ref": "38"}
@@ -525,3 +527,80 @@ def test_a_fresh_claim_on_an_ungated_node_spawns_as_ever(tmp_path: Path) -> None
 
     assert len(harness.spawns) == 1
     assert store.active_lease_for_chunk(chunk_id) is not None
+
+
+def _requeued_through_the_real_pull(tmp_path: Path, *, note: str | None) -> tuple[HubHarness, str]:
+    """A chunk ``r1`` claimed at the real hub and escalated in its own store, then requeued there with ``note`` and
+    carried to the hub by a real PULL tick, which drains the runner's buffer."""
+    hub = build_hub(tmp_path)
+    assert hub.client.post("/api/graphs", json={"definition_yaml": _PLAIN_YAML}).status_code == 201
+    chunk_id = hub.client.post("/api/chunks", json={"tokens": [pointer_token(_POINTER)]}).json()["chunk_id"]
+    assert hub.client.post(f"/api/chunks/{chunk_id}/promote").status_code == 202
+    claim = hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "ws1", "environment_ids": ["e1"]},
+    )
+    assert claim.status_code == 201, claim.text
+    envelope = claim.json()["envelope"]
+
+    seed_time = hub.clock.now()
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_mint(
+        new_mint(
+            NewLease(
+                lease_id="lease_1",
+                chunk_id=chunk_id,
+                graph_id=envelope["graph_id"],
+                node_id=envelope["node"]["node_id"],
+                node_name=envelope["node"]["node_name"],
+                epoch=1,
+                retries_max=2,
+                created_at=seed_time,
+            )
+        )
+    )
+    store.record_binding(
+        chunk_id=chunk_id, environment_id="e1", workdir="/ws/e1", bound_at=seed_time, workspace_id="ws1"
+    )
+    store.record_closure(
+        lease_id="lease_1",
+        chunk_id=chunk_id,
+        node_id=envelope["node"]["node_id"],
+        reason="escalated",
+        closed_at=seed_time,
+    )
+    hub.clock.advance(timedelta(seconds=1))
+    scope = RequeueScope(chunk_id=chunk_id, open_escalation=store.open_escalation_for_chunk(chunk_id))
+    RequeueService(store, store, store, store, bound_runner_id(store), hub.clock).requeue(scope, note=note)
+
+    ctx = _ctx(
+        hub,
+        store,
+        FakeProvider({"e1": "/ws/e1"}),
+        FakeProbe(alive=set()),
+        tmp_path,
+        identity=registered_identity("r1", "r1"),
+    )
+    Pull(ctx).run()
+    assert [fact.kind for fact in store.pending_outbound()] == []  # the whole buffer reached the hub
+    return hub, chunk_id
+
+
+def test_a_runner_requeue_note_reaches_the_chunks_notes_read_through_a_real_pull(tmp_path: Path) -> None:
+    hub, chunk_id = _requeued_through_the_real_pull(tmp_path, note="use the v2 schema")
+
+    detail = hub.client.get(f"/api/fleet/chunks/{chunk_id}")
+
+    assert detail.status_code == 200, detail.text
+    source = ChunkNotesSource.model_validate(detail.json())
+    assert [(r.note, r.runner_name) for r in source.runner_requeues] == [("use the v2 schema", "r1")]
+    assert source.requeues == []
+
+
+def test_a_runner_requeue_without_a_note_adds_no_row(tmp_path: Path) -> None:
+    hub, chunk_id = _requeued_through_the_real_pull(tmp_path, note=None)
+
+    detail = hub.client.get(f"/api/fleet/chunks/{chunk_id}")
+
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["runner_requeues"] == []

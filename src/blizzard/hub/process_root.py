@@ -245,6 +245,7 @@ def _register_chunk_operations(registry: RecordingRegistry, refs: store.ChunkOpe
         delivery=chunks.delivery,
         hub_exec=chunks.hub_exec,
         dependencies=chunks.dependencies,
+        runner_requeues=chunks.runner_requeues,
     )
     chunk_area.register(registry, stores=targets, submissions=refs.flows, work_items=refs.work_items)
     operations_area.register(registry, withdrawals=refs.work_items)
