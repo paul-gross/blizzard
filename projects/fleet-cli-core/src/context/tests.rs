@@ -369,18 +369,31 @@ fn packaged_catalog_matches_its_sources() {
         paths,
         [
             "connection",
+            "delivery",
             "index",
             "overview",
+            "runner-hosts",
             "work/control",
             "work/index",
             "work/inspect",
             "work/prepare",
             "work/respond",
+            "workers",
         ]
     );
     assert_eq!(CATALOG.aliases, [("work", "work/index")]);
     let root = CATALOG.resolve(None).unwrap();
-    assert_eq!(root.links, ["overview", "connection", "work/index"]);
+    assert_eq!(
+        root.links,
+        [
+            "overview",
+            "connection",
+            "work/index",
+            "delivery",
+            "workers",
+            "runner-hosts"
+        ]
+    );
     for topic in CATALOG.topics {
         let source = std::fs::read_to_string(format!(
             "{}/context/topics/{}.md",
@@ -392,10 +405,13 @@ fn packaged_catalog_matches_its_sources() {
     }
 }
 
+/// Asserts each needle survives in the topic's prose, wherever the formatter wraps its lines.
 fn mentions(path: &str, needles: &[&str]) {
     let body = CATALOG.resolve(Some(path)).unwrap().body;
+    let flatten = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let prose = flatten(body);
     for needle in needles {
-        assert!(body.contains(needle), "{path} lost `{needle}`");
+        assert!(prose.contains(&flatten(needle)), "{path} lost `{needle}`");
     }
 }
 
@@ -563,6 +579,125 @@ fn work_leaves_cover_their_contract() {
     assert!(at("winter hub chunk depend") < at("winter hub chunk promote"));
 }
 
+#[test]
+fn delivery_workers_and_hosts_pin_their_distinctions() {
+    mentions(
+        "delivery",
+        &[
+            "`merge-on-checks`",
+            "`fast-forward`",
+            "`park`",
+            "## Policy, checks and mergeability",
+            "A successful read with no checks at all is not green",
+            "## An external merge is not graph completion",
+            "lands that repository's code and nothing else",
+            "only its terminal node makes it `done`",
+            "`events` shows what happened to the chunk",
+            "needs the operator's authority",
+        ],
+    );
+    mentions(
+        "workers",
+        &[
+            "## Assignment versus participation",
+            "arrive in its execution context",
+            "Leased fleet worker",
+            "Human operator or interactive assistant",
+            "never a lease",
+            "does not become one",
+            "`Worker:`",
+            "never names a graph's artifacts or reproduces a step's prompt",
+        ],
+    );
+    mentions(
+        "runner-hosts",
+        &[
+            "## Remote availability versus host-local control",
+            "`winter hub runner-host list`",
+            "`winter runner status`",
+            "only the machine responsible for it has",
+            "## Restarts reach every worker",
+            "interrupts every runner it hosts and every worker session they spawned",
+            "halts at its next step boundary",
+            "Never restart a host",
+            "hand off",
+        ],
+    );
+}
+
+/// Topic prose teaches interfaces with placeholders; deployed identifiers, credentials and records stay out.
+#[test]
+fn topics_carry_no_deployment_identifiers_or_runtime_records() {
+    let forbidden = [
+        "ch_01",
+        "rn_01",
+        "lease_01",
+        "wsrc_",
+        "rh_01",
+        "ghp_",
+        "github_pat_",
+        "Bearer ",
+        "BLIZZARD_",
+        "\"kind\":",
+        "127.0.0.1",
+        "grosscode",
+    ];
+    for topic in CATALOG.topics {
+        for needle in forbidden {
+            assert!(
+                !topic.body.contains(needle),
+                "{} carries `{needle}`",
+                topic.path
+            );
+        }
+        for example in extract(topic.path, topic.body).unwrap() {
+            assert_eq!(
+                example.mode,
+                ExampleMode::SyntaxOnly,
+                "{}: {:?}",
+                topic.path,
+                example.argv
+            );
+            for arg in &example.argv {
+                if let Some(url) = arg.strip_prefix("https://") {
+                    assert!(
+                        url.ends_with(".invalid"),
+                        "{}: real destination {arg}",
+                        topic.path
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Every route lands on a packaged topic, so a corpus without the work branch advertises no work request.
+#[test]
+fn routes_resolve_without_unbuilt_branches() {
+    for topic in CATALOG.topics {
+        for link in topic.links {
+            assert!(
+                CATALOG.resolve(Some(link)).is_ok(),
+                "{} → {link}",
+                topic.path
+            );
+        }
+    }
+    if CATALOG.resolve(Some("work")).is_err() {
+        assert!(CATALOG.topics.iter().all(|t| {
+            !t.links
+                .iter()
+                .any(|l| *l == "work" || l.starts_with("work/"))
+        }));
+        assert!(
+            CATALOG
+                .topics
+                .iter()
+                .all(|t| !t.body.contains("context work ") && !t.body.contains("context work`"))
+        );
+    }
+}
+
 fn grammar(role: &str) -> Catalog {
     load(match role {
         "hub" => include_str!("../../../hub-cli/commands.json"),
@@ -595,7 +730,35 @@ fn every_marked_example_matches_its_named_role() {
             seen += 1;
         }
     }
-    assert!(seen >= 26, "{seen}");
+    assert!(seen >= 36, "{seen}");
+}
+
+/// Commands named inline in prose, such as a table's `winter runner status`, hold to their role's grammar too.
+#[test]
+fn inline_commands_match_their_named_role() {
+    let mut seen = 0;
+    for topic in CATALOG.topics {
+        let mut fenced = false;
+        let prose = topic.body.lines().filter(|line| {
+            fenced ^= line.starts_with("```");
+            !fenced && !line.starts_with("```")
+        });
+        for span in prose.flat_map(|line| line.split('`').skip(1).step_by(2)) {
+            let Some(rest) = span.strip_prefix("winter ") else {
+                continue;
+            };
+            if matches!(rest, "hub" | "runner")
+                || rest.ends_with("--version")
+                || rest.ends_with("--help")
+                || rest.ends_with(" context")
+            {
+                continue;
+            }
+            check(span).unwrap_or_else(|e| panic!("{}: `{span}`: {}", topic.path, e.message()));
+            seen += 1;
+        }
+    }
+    assert!(seen >= 10, "{seen}");
 }
 
 #[test]
