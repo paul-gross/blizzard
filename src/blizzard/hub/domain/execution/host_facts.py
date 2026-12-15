@@ -5,6 +5,7 @@ mark**, which each fact's own unit advances by compare-and-set. A host's lane ca
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,7 +17,6 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.execution.facts import PushedFact
 from blizzard.hub.domain.execution.questions import parse_instant
 from blizzard.hub.domain.execution.usage_facts import (
-    external_usage_windows_json,
     subscription_identity,
     usage_fingerprint,
     usage_miss_reason,
@@ -140,7 +140,7 @@ class HostFactIngestService:
             slug, name = identity
             sampled_at = parse_instant(fact.sampled_at, now)
             fingerprint = usage_fingerprint(fact)
-            windows_json = external_usage_windows_json(fact.windows, owner_id=host_id, slug=slug)
+            windows_json = json.dumps(fact.windows)
             return _Landing(
                 slug=slug,
                 write=lambda transaction: self._hosts.record_external_usage(

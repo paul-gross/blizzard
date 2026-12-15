@@ -18,7 +18,7 @@ from blizzard.foundation.fact_payloads import UsageMissed, UsageSampled
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.foundation.usage_windows import admit_usage_window
+from blizzard.foundation.usage_windows import UsageWindowEntry, admit_usage_window
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageSnapshot,
@@ -313,16 +313,9 @@ def _sampled_payload(
     labels) and the outbound report. ``slug`` and ``name`` are the declared subscription's; ``fingerprint`` is its
     account's one-way identity or ``null``. A window the hub's fact model would refuse is dropped here, so both carry
     the same complete windows."""
-    windows: list[dict[str, object]] = []
+    windows: list[UsageWindowEntry] = []
     for window in snapshot.windows:
-        admitted = admit_usage_window(
-            {
-                "window": window.window,
-                "utilization_pct": window.utilization_pct,
-                "resets_at": iso_utc(window.resets_at),
-                "window_seconds": window.window_seconds,
-            }
-        )
+        admitted = admit_usage_window(asdict(window))
         if isinstance(admitted, str):
             _log.warning(
                 "dropped malformed external usage window", slug=subscription.slug, window=window.window, reason=admitted
@@ -334,7 +327,7 @@ def _sampled_payload(
             slug=subscription.slug,
             name=subscription.name,
             sampled_at=iso_utc(snapshot.sampled_at),
-            windows=list(windows),
+            windows=windows,
             fingerprint=snapshot.fingerprint,
         )
     )

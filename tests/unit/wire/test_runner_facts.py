@@ -92,3 +92,25 @@ def test_persisted_fact_integers_fit_both_stores(kind: str) -> None:
                 {"facts": [{"seq": 1, "kind": kind, "payload": {**payload, key: value}}]}
             )
             assert isinstance(batch.facts[0], RawFact) == (value < -(2**31) or value >= 2**31), (key, value)
+
+
+def test_skew_checker_reaches_subscription_window_entries() -> None:
+    app = FastAPI()
+
+    @app.post("/api/fleet/events")
+    def push(batch: RunnerFactBatch) -> None: ...
+
+    base = app.openapi()
+    schemas = base["components"]["schemas"]
+    items = schemas["UsageSampled"]["properties"]["windows"]["items"]
+    window = items["$ref"].split("/")[-1]
+    assert set(schemas[window]["required"]) == {"window", "utilization_pct", "window_seconds", "resets_at"}
+    head = deepcopy(base)
+    entry = head["components"]["schemas"][window]
+    entry["properties"]["account_scope"] = {"type": "string"}
+    assert not classify_spec_diff(base, head)
+    entry["required"].append("account_scope")
+    assert any(
+        v.where == f"{window}.account_scope" and v.reason == "request property became required"
+        for v in classify_spec_diff(base, head)
+    )

@@ -8,6 +8,7 @@ the injected clock."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -37,7 +38,6 @@ from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN, RouteToke
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.execution.questions import parse_instant
 from blizzard.hub.domain.execution.usage_facts import (
-    external_usage_windows_json,
     subscription_identity,
     usage_fingerprint,
     usage_miss_reason,
@@ -547,7 +547,7 @@ class FactIngestService:
             return None
         slug, name = identity
         if isinstance(fact, bodies.UsageSampled):
-            windows_json = external_usage_windows_json(fact.windows, owner_id=runner_id, slug=slug)
+            windows_json = json.dumps(fact.windows)
             sampled_at = parse_instant(fact.sampled_at, now)
             fingerprint = usage_fingerprint(fact)
             return _Landing(

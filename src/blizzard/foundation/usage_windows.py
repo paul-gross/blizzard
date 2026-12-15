@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TypeGuard
+from typing import TypedDict, TypeGuard
 
 from blizzard.foundation.instants import as_utc, epoch_millis_instant, epoch_seconds_instant, iso_instant, iso_utc
 from blizzard.foundation.roles import domain_model
@@ -12,6 +12,15 @@ from blizzard.foundation.untyped import as_mapping
 
 # A Unix timestamp past this many seconds is read as milliseconds.
 _MILLISECONDS_ABOVE = 2e10
+
+
+class UsageWindowEntry(TypedDict):
+    """The normalized window a sample carries and the hub stores."""
+
+    window: str
+    utilization_pct: float
+    resets_at: str
+    window_seconds: int
 
 
 @domain_model
@@ -25,7 +34,7 @@ class AdmittedUsageWindow:
     window_seconds: int
 
     @property
-    def stored(self) -> dict[str, object]:
+    def stored(self) -> UsageWindowEntry:
         """The window's JSON object, its reset an ISO-8601 UTC instant."""
         return {
             "window": self.window,

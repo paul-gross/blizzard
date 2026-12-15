@@ -88,6 +88,28 @@ def _push(hub: HubHarness, host: dict[str, Any], *facts: dict[str, Any]) -> dict
     return resp.json()
 
 
+def test_host_sample_keeps_valid_windows_and_ignores_unknown_entry_keys(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    host = _host(hub)
+    sample = _sample(1)
+    valid = sample["payload"]["windows"][0]
+    sample["payload"]["windows"] = [
+        {"window": "incomplete"},
+        {**valid, "resets_at": "2026-10-13T14:00:00+02:00", "future": True},
+        None,
+        {**valid, "window_seconds": False},
+    ]
+    assert _push(hub, host, sample)["applied"] == [1]
+    view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
+    assert view["subscription_usage"][0]["windows"] == [valid]
+
+    empty = _sample(2)
+    del empty["payload"]["windows"]
+    assert _push(hub, host, empty)["applied"] == [2]
+    view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
+    assert view["subscription_usage"][0]["windows"] == []
+
+
 def test_a_batch_is_applied_once_and_a_replay_is_reacknowledged(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     host = _host(hub)

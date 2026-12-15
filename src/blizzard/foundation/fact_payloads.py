@@ -7,16 +7,27 @@ from typing import Annotated
 
 from pydantic import BeforeValidator, Field, FiniteFloat, Strict
 
+from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.untyped import as_list, as_table
+from blizzard.foundation.usage_windows import UsageWindowEntry, admit_usage_window
+
+_log = get_logger("blizzard.fact_payloads")
 
 
 def _optional_string(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _windows(value: object) -> list[object]:
-    return as_list(value) or []
+def _windows(value: object) -> list[UsageWindowEntry]:
+    windows: list[UsageWindowEntry] = []
+    for entry in as_list(value) or []:
+        admitted = admit_usage_window(entry)
+        if isinstance(admitted, str):
+            _log.warning("dropped malformed external usage window", reason=admitted)
+            continue
+        windows.append(admitted.stored)
+    return windows
 
 
 # PostgreSQL INTEGER is the narrower of the two stores' signed integer columns.
@@ -118,7 +129,9 @@ class UsageSampled:
     slug: str | None = None
     name: str | None = None
     sampled_at: _OptionalString = None
-    windows: Annotated[list[object], BeforeValidator(_windows)] = field(default_factory=list[object])
+    windows: Annotated[list[UsageWindowEntry], BeforeValidator(_windows)] = field(
+        default_factory=list[UsageWindowEntry]
+    )
     fingerprint: _OptionalString = None
 
 

@@ -2,30 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 from blizzard.foundation import fact_payloads as bodies
-from blizzard.foundation.logging import get_logger
-from blizzard.hub.domain.runners.registration import ExternalSubscriptionUsageWindow
 
-_log = get_logger("blizzard.hub.usage_facts")
 _FINGERPRINT = re.compile(r"[0-9a-f]{64}")
-
-
-def external_usage_windows_json(raw: list[object], *, owner_id: str, slug: str) -> str:
-    """The complete usage windows from a fact; malformed entries are omitted at intake.
-
-    Instants are normalized to UTC here, so a naive or offset ``resets_at`` is stored
-    already-UTC rather than repaired on every later read (``bzh:utc-instants``)."""
-    windows: list[dict[str, object]] = []
-    for entry in raw:
-        window = ExternalSubscriptionUsageWindow.admitted(entry)
-        if isinstance(window, str):
-            _log.warning("dropped malformed external usage window", owner_id=owner_id, slug=slug, reason=window)
-            continue
-        windows.append(window.stored)
-    return json.dumps(windows)
 
 
 def subscription_identity(fact: bodies.UsageSampled | bodies.UsageMissed) -> tuple[str, str] | None:

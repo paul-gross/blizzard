@@ -21039,7 +21039,7 @@ export type UsageSampled = {
     /**
      * Windows
      */
-    windows?: Array<unknown>;
+    windows?: Array<UsageWindowEntry>;
 };
 
 /**
@@ -21055,6 +21055,30 @@ export type UsageSampledFact = {
      * Seq
      */
     seq: number;
+};
+
+/**
+ * UsageWindowEntry
+ *
+ * The normalized window a sample carries and the hub stores.
+ */
+export type UsageWindowEntry = {
+    /**
+     * Resets At
+     */
+    resets_at: string;
+    /**
+     * Utilization Pct
+     */
+    utilization_pct: number;
+    /**
+     * Window
+     */
+    window: string;
+    /**
+     * Window Seconds
+     */
+    window_seconds: number;
 };
 
 /**

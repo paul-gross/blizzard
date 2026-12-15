@@ -32908,7 +32908,9 @@
             "title": "Slug"
           },
           "windows": {
-            "items": {},
+            "items": {
+              "$ref": "#/components/schemas/UsageWindowEntry"
+            },
             "title": "Windows",
             "type": "array"
           }
@@ -32939,6 +32941,35 @@
           "payload"
         ],
         "title": "UsageSampledFact",
+        "type": "object"
+      },
+      "UsageWindowEntry": {
+        "description": "The normalized window a sample carries and the hub stores.",
+        "properties": {
+          "resets_at": {
+            "title": "Resets At",
+            "type": "string"
+          },
+          "utilization_pct": {
+            "title": "Utilization Pct",
+            "type": "number"
+          },
+          "window": {
+            "title": "Window",
+            "type": "string"
+          },
+          "window_seconds": {
+            "title": "Window Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window",
+          "utilization_pct",
+          "resets_at",
+          "window_seconds"
+        ],
+        "title": "UsageWindowEntry",
         "type": "object"
       },
       "UseResultView": {
