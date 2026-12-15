@@ -365,10 +365,22 @@ fn refusals_name_the_input_and_the_listing_command() {
 fn packaged_catalog_matches_its_sources() {
     CATALOG.verify().unwrap();
     let paths: Vec<_> = CATALOG.topics.iter().map(|t| t.path).collect();
-    assert_eq!(paths, ["connection", "index", "overview"]);
-    assert!(CATALOG.aliases.is_empty());
+    assert_eq!(
+        paths,
+        [
+            "connection",
+            "index",
+            "overview",
+            "work/control",
+            "work/index",
+            "work/inspect",
+            "work/prepare",
+            "work/respond",
+        ]
+    );
+    assert_eq!(CATALOG.aliases, [("work", "work/index")]);
     let root = CATALOG.resolve(None).unwrap();
-    assert_eq!(root.links, ["overview", "connection"]);
+    assert_eq!(root.links, ["overview", "connection", "work/index"]);
     for topic in CATALOG.topics {
         let source = std::fs::read_to_string(format!(
             "{}/context/topics/{}.md",
@@ -431,6 +443,126 @@ fn overview_and_connection_cover_their_contract() {
     );
 }
 
+#[test]
+fn work_branch_routes_to_its_leaves_through_both_roles() {
+    let work = CATALOG.resolve(Some("work/index")).unwrap();
+    assert_eq!(
+        work.links,
+        [
+            "work/inspect",
+            "work/prepare",
+            "work/control",
+            "work/respond"
+        ]
+    );
+    assert!(
+        !work.body.contains("```"),
+        "the work index routes, it does not operate"
+    );
+    for prefix in ["winter hub context", "winter-runner context"] {
+        let alias = render_markdown(&read_context(Some("work"), &CATALOG, prefix, "1").unwrap());
+        let index =
+            render_markdown(&read_context(Some("work/index"), &CATALOG, prefix, "1").unwrap());
+        assert_eq!(alias, index);
+        for leaf in work.links {
+            assert!(
+                index.contains(&format!("- `{prefix} {leaf}` → ")),
+                "{index}"
+            );
+            read_context(Some(leaf), &CATALOG, prefix, "1").unwrap();
+        }
+    }
+    for topic in CATALOG
+        .topics
+        .iter()
+        .filter(|t| t.path.starts_with("work/"))
+    {
+        for needle in ["TODO", "TBD", "](", "blizzard hub"] {
+            assert!(
+                !topic.body.contains(needle),
+                "{} holds `{needle}`",
+                topic.path
+            );
+        }
+        assert!(
+            topic
+                .links
+                .iter()
+                .all(|l| *l == "connection" || l.starts_with("work/")),
+            "{} leans on a page outside its branch",
+            topic.path
+        );
+    }
+}
+
+#[test]
+fn work_leaves_cover_their_contract() {
+    mentions(
+        "work/inspect",
+        &[
+            "winter hub status",
+            "winter hub chunk list",
+            "winter hub chunk get",
+            "winter hub chunk work-items",
+            "winter hub events --chunk",
+            "winter hub chunk transcript list",
+            "`question list`, `decision list`",
+            "changes nothing",
+            "untrusted",
+        ],
+    );
+    mentions(
+        "work/prepare",
+        &[
+            "winter hub chunk ingest",
+            "winter hub item create",
+            "winter hub chunk group",
+            "winter hub chunk depend",
+            "`chunk release-dependency`",
+            "winter hub chunk promote",
+            "`chunk demote <chunk-id>`",
+            "winter hub queue move",
+            "winter hub backlog move",
+            "Group, then declare prerequisites, then promote",
+            "Declare only true prerequisites",
+            "capability, not approval",
+            "tenant's policy",
+        ],
+    );
+    mentions(
+        "work/control",
+        &[
+            "`chunk pause <chunk-id>`",
+            "`chunk resume <chunk-id>`",
+            "`chunk requeue <chunk-id>`",
+            "`chunk restart <chunk-id>`",
+            "`chunk detach <chunk-id>`",
+            "`chunk stop <chunk-id>`",
+            "`chunk done <chunk-id>`",
+            "exactly one chunk",
+            "Irreversible",
+            "binds every later session",
+        ],
+    );
+    mentions(
+        "work/respond",
+        &[
+            "winter hub question list",
+            "winter hub decision list",
+            "winter hub question answer",
+            "winter hub decision resolve",
+            "answering one never\nresolves the other",
+            "offered choice",
+            "approval policy",
+            "Only the first answer or resolution counts",
+        ],
+    );
+    let prepare = CATALOG.resolve(Some("work/prepare")).unwrap().body;
+    let at = |s: &str| prepare.find(s).unwrap();
+    assert!(at("winter hub chunk group") < at("winter hub chunk depend"));
+    assert!(at("winter hub chunk depend") < at("winter hub chunk promote"));
+}
+
 fn grammar(role: &str) -> Catalog {
     load(match role {
         "hub" => include_str!("../../../hub-cli/commands.json"),
@@ -463,7 +595,7 @@ fn every_marked_example_matches_its_named_role() {
             seen += 1;
         }
     }
-    assert!(seen >= 4, "{seen}");
+    assert!(seen >= 26, "{seen}");
 }
 
 #[test]
@@ -487,6 +619,11 @@ fn example_validation_accepts_marked_forms_and_refuses_drift() {
         "winter hub status extra",
         "winter hub context index extra",
         "winter hub login --hub-url",
+        "winter hub chunk ingest <pointer> --by operator",
+        "winter hub queue move <chunk-id> --position 0",
+        "winter hub chunk answer <question-id> <answer>",
+        "winter hub decision resolve <decision-id>",
+        "winter hub question list --chunk <chunk-id>",
     ] {
         assert!(check(bad).is_err(), "{bad}");
     }

@@ -41,7 +41,7 @@ INVALID = [
     "wörk",
 ]
 # Factory names a context address must never resolve through another scope.
-UNKNOWN = ["nope", "work/inspect", "artifact", "spec", "plan", "prompt", "artifact/spec", "graph"]
+UNKNOWN = ["nope", "work/missing", "artifact", "spec", "plan", "prompt", "artifact/spec", "graph"]
 
 
 Topics = dict[str, tuple[dict[str, Any], str]]
