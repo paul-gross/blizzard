@@ -21,7 +21,7 @@ just before acting. Each acts on exactly one chunk.
 | `chunk restart <chunk-id>` | Stops the running worker and re-enters at a node on a fresh session now, closing any open decision undecided. `--node` or `--to-graph` can skip work. |
 | `chunk detach <chunk-id>`  | Releases the runner's claim; the chunk stays at its node. Clears no escalation or other hold.                                                         |
 | `chunk stop <chunk-id>`    | Abandons the chunk for good and releases its claim. Irreversible; it never runs again and undoes nothing already landed.                              |
-| `chunk done <chunk-id>`    | Hand-completes the chunk from any status, skipping its remaining steps and releasing its work items. Not proof of delivery.                           |
+| `chunk done <chunk-id>`    | Hand-completes the chunk from any status, skipping its remaining steps and making its work items eligible for closure. Not proof of delivery.         |
 
 Prefer the smallest control that fixes the problem. A note on requeue or restart binds every later session, so state the
 actual resolution:

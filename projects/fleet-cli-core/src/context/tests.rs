@@ -518,7 +518,7 @@ fn work_leaves_cover_their_contract() {
             "winter hub item create",
             "winter hub chunk group",
             "winter hub chunk depend",
-            "`chunk release-dependency`",
+            "`chunk release-dependency <chunk-id> <prerequisite>`",
             "winter hub chunk promote",
             "`chunk demote <chunk-id>`",
             "winter hub queue move",
