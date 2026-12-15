@@ -3,6 +3,7 @@ title: Connection
 when_to_read: Before your first fleet call, or when the target, sign-in or installed client is unclear
 links:
   - overview
+  - work
 ---
 
 # Connection
@@ -30,7 +31,7 @@ winter hub status --project <project-id> --tenant <tenant-id> --hub-url https://
 Confirm the returned project and repositories match the task before going further. Commands addressing a chunk by id
 take the tenant but not the project, so read the chunk and check its project before you change it.
 
-<!-- context-example: syntax-only -->
+<!-- context-example: read-only-fixture -->
 
 ```sh
 winter hub chunk get <chunk-id> --tenant <tenant-id> --hub-url https://factory.example.invalid
@@ -94,7 +95,8 @@ install, scan siblings, or substitute localhost. A leased worker takes its assig
 | Authentication                     | <secure sign-in instructions; no committed token>      |
 ```
 
-Apply the binding through the options above: `--hub-url`, `--tenant` and `--project` on each call.
+Apply the binding through the options above: `--hub-url`, `--tenant` and `--project` on each call. Once applied,
+continue with `work` to inspect a chunk and with `delivery` to follow it from its status to the evidence of its landing.
 
 ## When setup is missing
 
