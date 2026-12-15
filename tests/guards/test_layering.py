@@ -1250,8 +1250,8 @@ def _table_aliases(tree: ast.Module, owners: Mapping[str, str]) -> dict[str, str
 
 def _table_owner_breaches(src_root: Path, admitted: frozenset[tuple[str, str]]) -> list[str]:
     """Each write under ``src_root``'s ``runner/store/internal/`` to a table its module's ``AREA`` does not own, read
-    against ``schema.py``'s ``info["owner"]``: a builder's target, or the table a seam helper is handed, attributed to
-    the calling module. An outbox table handed to an outbox seam helper is admitted from any area. A write whose target
+    against ``src/blizzard/runner/store/schema.py``'s ``info["owner"]``: a builder's target, or the table a seam helper
+    is handed, attributed to the calling module. An outbox table handed to an outbox seam helper is admitted from any area. A write whose target
     the scan cannot resolve to a schema table is a breach unless its ``(module, function)`` is in ``admitted``, whose
     every write is left unjudged; and each admitted entry that no longer writes is itself a breach."""
     store = src_root / "runner" / "store"
@@ -1311,9 +1311,9 @@ def _annotation_names(annotation: ast.expr) -> set[str]:
 
 def _repository_port_breaches(src_root: Path) -> list[str]:
     """Each ``__init__`` parameter of an adapter module under ``src_root``'s ``runner/store/internal/`` annotated with
-    a ``Protocol`` declared under ``runner/`` — an adapter handed another repository's port. ``transactions.py`` opens
-    the units rather than adapting a repository, so it is not judged; a foundation protocol (``IClock``) is not a
-    runner one."""
+    a ``Protocol`` declared under ``runner/`` — an adapter handed another repository's port.
+    ``src/blizzard/runner/store/internal/transactions.py`` opens the units rather than adapting a repository, so it is
+    not judged; a foundation protocol (``IClock``) is not a runner one."""
     internal = src_root / "runner" / "store" / "internal"
     protocols = _runner_protocols(src_root)
     breaches: list[str] = []
