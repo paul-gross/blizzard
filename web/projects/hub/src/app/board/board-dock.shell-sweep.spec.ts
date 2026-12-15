@@ -72,7 +72,7 @@ const ROUTES: Parameters<typeof stubHubClient>[0] = {
   'GET /api/runners': () => ({ runners: [] }),
   'GET /api/hosts': () => ({ hosts: [] }),
   'GET /api/projects': () => ({ projects: [] }),
-  'GET /api/events': () => ({ events: [] }),
+  'GET /api/events': () => ({ events: [], next_cursor: null }),
   'GET /api/activity': () => ({ activity: [] }),
 };
 

@@ -28,6 +28,7 @@ from blizzard.hub.domain.chunk.model import (
     DEFAULT_EVENT_LIST_LIMIT,
     OWN_OCCURRENCE_RELEASE_CAUSES,
     ActivityEntry,
+    EventPosition,
     LoggedActivity,
     OperationalEvent,
     RouteReleaseCause,
@@ -463,6 +464,9 @@ class ChunkEventsStore:
         runner_id: str | None = None,
         chunk_id: str | None = None,
         since: datetime | None = None,
+        until: datetime | None = None,
+        kind: str | None = None,
+        before: EventPosition | None = None,
         limit: int = DEFAULT_EVENT_LIST_LIMIT,
         lens: FeedLens | None = None,
     ) -> list[OperationalEvent]:
@@ -476,6 +480,17 @@ class ChunkEventsStore:
                 stmt = stmt.where(s.event_log.c.chunk_id == chunk_id)
             if since is not None:
                 stmt = stmt.where(s.event_log.c.recorded_at >= since)
+            if until is not None:
+                stmt = stmt.where(s.event_log.c.recorded_at < until)
+            if kind is not None:
+                stmt = stmt.where(s.event_log.c.kind == kind)
+            if before is not None:
+                stmt = stmt.where(
+                    or_(
+                        s.event_log.c.recorded_at < before.recorded_at,
+                        and_(s.event_log.c.recorded_at == before.recorded_at, s.event_log.c.id < before.id),
+                    )
+                )
             return [
                 OperationalEvent(
                     id=row.id,

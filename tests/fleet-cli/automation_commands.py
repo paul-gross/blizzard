@@ -235,10 +235,39 @@ def check(binary: list[str]) -> None:
         [
             Call(
                 "/api/events?severity=warning&since=2026-01-01T00%3A00%3A00%2B00%3A00&limit=2&project=demo",
-                {"events": []},
+                {"events": [], "next_cursor": None},
             )
         ],
         "no events\n",
+    )
+    row = {
+        "id": 7,
+        "recorded_at": "2026-01-02T00:00:00Z",
+        "severity": "warning",
+        "kind": "worker-lost",
+        "runner_id": "r1",
+        "runner_name": None,
+        "chunk_id": "ch_a",
+        "lease_id": None,
+        "node_name": None,
+        "message": "lost",
+        "detail": None,
+    }
+    older = dict(row, id=6, message="older")
+    events = "/api/events?kind=worker-lost&limit=1000"
+    event_pages = [
+        Call(events, {"events": [row], "next_cursor": "+/="}),
+        Call(events + "&cursor=%2B%2F%3D", {"events": [older], "next_cursor": None}),
+    ]
+    case(
+        "events --all --kind worker-lost --json",
+        event_pages,
+        json.dumps([row, older]) + "\n",
+    )
+    case(
+        "events --kind worker-lost --limit 1",
+        [Call("/api/events?kind=worker-lost&limit=1", {"events": [row], "next_cursor": "more"})],
+        "2026-01-02T00:00:00Z  warning  worker-lost runner=r1 chunk=ch_a  lost\nnext cursor: more\n",
     )
     counts = {"counts": [{"key": "lib/é", "count": 3, "graph_name": None, "node_name": None}]}
     query = (

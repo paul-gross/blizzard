@@ -2979,8 +2979,16 @@ event_log = Table(
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_event_log_tenant_id"), nullable=False),
 )
 
-# The read's own sort key (newest-first) — indexed so ordering never scans the table.
-Index("ix_event_log_tenant_recorded_at", event_log.c.tenant_id, event_log.c.recorded_at)
+# The read's own sort key (newest-first, ``id`` the tiebreak) — indexed so a keyset page seeks its position, and
+# per kind so a filter on a rare kind seeks rather than walking the tenant's history.
+Index("ix_event_log_tenant_recorded_at_id", event_log.c.tenant_id, event_log.c.recorded_at, event_log.c.id)
+Index(
+    "ix_event_log_tenant_kind_recorded_at_id",
+    event_log.c.tenant_id,
+    event_log.c.kind,
+    event_log.c.recorded_at,
+    event_log.c.id,
+)
 
 # The hub's own occurrences — its exports, startup, migration check, and tenant teardowns —
 # which concern no tenant, chunk, or runner. Read only by hub administrators.

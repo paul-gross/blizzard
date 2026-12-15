@@ -9,15 +9,23 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
 from sqlalchemy import Connection, Engine, insert
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.event_log import EventLogSeverity
 from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
-from blizzard.hub.domain.chunk.model import EscalationOpen, EventFeed, OperationalEvent, decide_close_enqueue
+from blizzard.hub.domain.chunk.model import (
+    EscalationOpen,
+    EventFeed,
+    EventPosition,
+    OperationalEvent,
+    decide_close_enqueue,
+)
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from blizzard.hub.domain.kernel.pagination import MalformedCursor, encode_cursor
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
 from tests.support.chunk_stores import ChunkStores
@@ -500,3 +508,89 @@ def test_activity_events_since_narrows_an_unknown_severity_by_its_kind_and_an_un
         "mystery-kind": EventLogSeverity.CRITICAL,
     }
     assert all(type(severity) is EventLogSeverity for severity in by_kind.values())
+
+
+def _record(store: ChunkStores, *, kind: str, message: str, at: datetime) -> None:
+    store.events.record_event(
+        severity=EventLogSeverity.WARNING,
+        kind=kind,
+        runner_id="r1",
+        chunk_id=None,
+        lease_id=None,
+        node_name=None,
+        message=message,
+        detail=None,
+        at=at,
+    )
+
+
+def test_list_events_keyset_pages_walk_every_row_once_including_instant_ties(tmp_path: Path) -> None:
+    store, _, _clock = _store(tmp_path)
+    for n in range(10):
+        _record(store, kind="worker-lost" if n % 2 else "attempt-failed", message=f"m{n}", at=_at(n // 4))
+    walked: list[OperationalEvent] = []
+    before: EventPosition | None = None
+    while True:
+        page = store.events.list_events(before=before, limit=3)
+        walked += page
+        if len(page) < 3:
+            break
+        before = EventPosition(page[-1].recorded_at, page[-1].id)
+    assert [e.message for e in walked] == [f"m{n}" for n in reversed(range(10))]
+    assert len({e.id for e in walked}) == 10
+
+
+def test_list_events_until_is_exclusive_and_kind_is_exact_and_both_compose_with_the_keyset(tmp_path: Path) -> None:
+    store, _, _clock = _store(tmp_path)
+    for n in range(8):
+        _record(store, kind="worker-lost" if n % 2 else "attempt-failed", message=f"m{n}", at=_at(n))
+    assert [e.message for e in store.events.list_events(until=_at(3))] == ["m2", "m1", "m0"]
+    assert [e.message for e in store.events.list_events(kind="worker-lost")] == ["m7", "m5", "m3", "m1"]
+    assert store.events.list_events(kind="worker-") == []
+    newest = store.events.list_events(kind="worker-lost", limit=2)[-1]
+    older = store.events.list_events(
+        kind="worker-lost", until=_at(7), before=EventPosition(newest.recorded_at, newest.id), limit=5
+    )
+    assert [e.message for e in older] == ["m3", "m1"]
+
+
+def test_event_position_cursor_round_trips_and_refuses_what_no_page_minted() -> None:
+    position = EventPosition(_at(7), -3)
+    assert EventPosition.decode(position.cursor()) == position
+    for bad in (
+        "",
+        "x",
+        "W10",
+        encode_cursor("not-a-time", 1),
+        encode_cursor(7, 1),
+        encode_cursor("2026-01-01T00:00:00Z", "1"),
+    ):
+        with pytest.raises(MalformedCursor):
+            EventPosition.decode(bad)
+
+
+def test_event_feed_page_sets_a_cursor_only_when_a_further_row_exists() -> None:
+    def row(id: int) -> OperationalEvent:
+        return OperationalEvent(
+            id=id,
+            recorded_at=_at(id),
+            severity=EventLogSeverity.INFO,
+            kind="k",
+            runner_id=None,
+            chunk_id=None,
+            lease_id=None,
+            node_name=None,
+            message="m",
+            detail=None,
+        )
+
+    escalation = EscalationOpen(escalation_id=1, chunk_id="ch", recorded_at=_at(2), takeover_command="")
+    full = EventFeed.page([row(3), row(1)], [escalation], limit=3)
+    assert [e.id for e in full.rows] == [3, -1, 1]
+    assert full.next_cursor is None
+    cut = EventFeed.page([row(3), row(1)], [escalation], limit=2)
+    assert [e.id for e in cut.rows] == [3, -1]
+    assert cut.next_cursor is not None
+    assert EventPosition.decode(cut.next_cursor) == EventPosition(_at(2), -1)
+    assert not escalation.matches(before=EventPosition(_at(2), -1))
+    assert escalation.matches(before=EventPosition(_at(2), 0))

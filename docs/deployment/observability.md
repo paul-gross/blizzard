@@ -172,14 +172,18 @@ switching.
 
 ## Reading the feed
 
-`GET /api/events` returns the log newest first, filterable by severity, runner_id, chunk_id, and since, with a bounded
-default page — the cap keeps the newest rows, whatever their severity. The board's Events tab renders the feed live over
-the SSE spine (`/api/events/stream`), each row linking to its chunk. A chunk's page links to its own events, and
-`/events?chunk=<id>` deep-links the Events tab filtered to that chunk server-side. `blizzard hub events` reads the same
-feed from the command line, with `--severity`, `--runner`, `--chunk`, `--since`, and `--limit` mapping onto the route's
-filters and `--json` printing the raw rows, `detail` included. A chunk's timeline interleaves its bounces, with their
-cause, and its restarts, with who restarted it and from where to where, among its transitions and migrations in time
-order.
+`GET /api/events` returns the log newest first, filterable by severity, runner_id, chunk_id, kind, since (inclusive),
+and until (exclusive), one page at a time: the default page is the newest 200 rows, `limit` reaches 1000, and
+`next_cursor` — `null` exactly on the last page — is the `cursor` of the next, older page, so following it reads every
+row once, open escalations interleaved. `kind` is an exact match and an unknown kind is an empty page;
+`kind=needs-human` reads only the open escalations. The board's Events tab renders the feed live over the SSE spine
+(`/api/events/stream`), each row linking to its chunk. A chunk's page links to its own events, and `/events?chunk=<id>`
+deep-links the Events tab filtered to that chunk server-side. `blizzard hub events` reads the same feed from the command
+line, with `--severity`, `--runner`, `--chunk`, `--kind`, `--since`, `--until`, and `--limit` mapping onto the route's
+filters. One call reads one page and prints its next cursor for `--cursor`; `--all` follows the cursor through every
+page instead and is refused beside `--cursor` or `--limit`. `--json` prints the raw rows, `detail` included. A chunk's
+timeline interleaves its bounces, with their cause, and its restarts, with who restarted it and from where to where,
+among its transitions and migrations in time order.
 
 `GET /api/activity` is a second read the Activity feed at the foot of the board's right rail backfills from on page
 load, merging durable chunk occurrences (including distinct claims and node transitions), questions and decisions,
@@ -197,9 +201,9 @@ Every bulk list the hub serves — `GET /api/chunks`, `/api/queue`, `/api/backlo
 used: an optional `cursor` and a `limit` (`ge=1, le=1000`, default 200 — an over-ceiling or zero `limit` is refused with
 a `422`, never silently clamped). The response is an envelope carrying the page's rows alongside `next_cursor`, which is
 `null` exactly on the last page; a caller wanting every row follows it to exhaustion. An undecodable `cursor` is a `422`
-naming `"malformed cursor"`. `GET /api/events` and `GET /api/activity` instead cap `limit` at 200 (also their default)
-and predate the cursor/`next_cursor` half of the contract — each is its own bounded, recency-ordered window, not a walk
-over the full backing set.
+naming `"malformed cursor"`. `GET /api/events` takes the same contract. `GET /api/activity` instead caps `limit` at 200
+(also its default) and predates the cursor/`next_cursor` half of it — a bounded, recency-ordered window, not a walk over
+the full backing set.
 
 `GET /api/chunks?board_window=true` is the board's own read: it keeps `done` chunks finished within 48 hours **or**
 among the 10 most recently finished `done` chunks across the requested scope. The scope is the tenant, or the selected

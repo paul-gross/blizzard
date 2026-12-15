@@ -13,6 +13,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import (
     DEFAULT_EVENT_LIST_LIMIT,
     ActivityEntry,
+    EventPosition,
     LoggedActivity,
     OperationalEvent,
 )
@@ -40,13 +41,17 @@ class IReadChunkEventsRepository(Protocol):
         runner_id: str | None = None,
         chunk_id: str | None = None,
         since: datetime | None = None,
+        until: datetime | None = None,
+        kind: str | None = None,
+        before: EventPosition | None = None,
         limit: int = DEFAULT_EVENT_LIST_LIMIT,
         lens: FeedLens | None = None,
     ) -> list[OperationalEvent]:
-        """The operational event log, newest first (``recorded_at`` desc, ``id`` desc
-        tiebreak), filtered by whichever of ``severity``/``runner_id``/``chunk_id``/``since``/``lens``
-        is given and bounded by ``limit`` — the cap keeps the newest rows, whatever their
-        severity."""
+        """One keyset page of the operational event log, newest first (``recorded_at`` desc, ``id`` desc
+        tiebreak), filtered by whichever of ``severity``/``runner_id``/``chunk_id``/``since``/``until``/``kind``/
+        ``lens`` is given — ``since`` inclusive, ``until`` exclusive, ``kind`` an exact match — and, when
+        ``before`` is given, only the rows strictly older than that position. At most ``limit`` rows: the cap
+        keeps the newest, whatever their severity."""
         ...
 
     def activity_facts_since(

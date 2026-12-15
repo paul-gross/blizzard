@@ -21,6 +21,7 @@ from tests.support.scaffolding import (
     build_hub,
     chunk_stores,
     chunk_unit,
+    count_queries,
     count_rows_read,
     hub_store_connections,
     seed_chunk,
@@ -284,8 +285,8 @@ def test_a_filter_applies_before_the_limit_truncates(tmp_path: Path) -> None:
 
 def test_limit_above_the_cap_is_refused(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    assert hub.client.get("/api/events", params={"limit": 200}).status_code == 200
-    assert hub.client.get("/api/events", params={"limit": 201}).status_code == 422
+    assert hub.client.get("/api/events", params={"limit": 1000}).status_code == 200
+    assert hub.client.get("/api/events", params={"limit": 1001}).status_code == 422
 
 
 def test_malformed_since_422s(tmp_path: Path) -> None:
@@ -379,3 +380,138 @@ def test_noncritical_and_runner_filtered_events_skip_escalation_store(
     resolve_default_tenant_with(hub, monkeypatch, {OpenEscalationReads: NoEscalations()})
     assert _events(hub, severity="warning") == []
     assert _events(hub, runner_id="r1") == []
+
+
+def _seed_burst(hub: HubHarness, *, rows: int, ties: bool = False, kinds: tuple[str, ...] = ("worker-no-progress",)):
+    """``rows`` event-log rows — optionally several sharing each instant — and one open escalation mid-burst."""
+    store = chunk_stores(hub.engine, hub.clock)
+    t0 = hub.clock.now()
+    with hub.engine.begin() as conn:
+        seed_graph(conn, "gr_1", at=t0)
+        seed_chunk(conn, "ch_a", graph_id="gr_1", at=t0)
+    for n in range(rows):
+        store.events.record_event(
+            severity=EventLogSeverity.WARNING,
+            kind=kinds[n % len(kinds)],
+            runner_id="r1",
+            chunk_id="ch_a",
+            lease_id=None,
+            node_name=None,
+            message=f"row-{n}",
+            detail=None,
+            at=t0 + timedelta(seconds=n // 3 if ties else n),
+        )
+    with chunk_unit(hub_store_connections(hub.engine), "ch_a") as unit:
+        store.escalations.record_escalation(
+            "ch_a",
+            epoch=1,
+            takeover_command="resume",
+            at=t0 + timedelta(seconds=(rows // 3 if ties else rows) // 2),
+            admission=EpochAdmission.AT_OR_ABOVE,
+            terminal=False,
+            cause=None,
+            detail=None,
+            transaction=unit,
+        )
+    return t0
+
+
+def _walk(hub: HubHarness, **params: str | int) -> list[list[dict[str, object]]]:
+    pages: list[list[dict[str, object]]] = []
+    cursor: str | None = None
+    while True:
+        query = {**params, **({"cursor": cursor} if cursor else {})}
+        resp = hub.client.get("/api/events", params=query)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        pages.append(body["events"])
+        cursor = body.get("next_cursor")
+        if cursor is None:
+            return pages
+        assert len(pages) < 100
+
+
+@pytest.mark.parametrize("ties", [False, True])
+def test_following_next_cursor_reads_every_row_and_escalation_once_newest_first(tmp_path: Path, ties: bool) -> None:
+    hub = build_hub(tmp_path)
+    _seed_burst(hub, rows=25, ties=ties)
+    pages = _walk(hub, limit=7)
+    assert [len(p) for p in pages] == [7, 7, 7, 5]
+    rows = [row for page in pages for row in page]
+    ids = [row["id"] for row in rows]
+    assert len(ids) == len(set(ids)) == 26
+    assert sum(1 for row in rows if row["kind"] == "needs-human") == 1
+    stamps = [(row["recorded_at"], row["id"]) for row in rows]
+    assert stamps == sorted(stamps, reverse=True)
+
+
+def test_an_exact_final_page_carries_no_next_cursor(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _seed_burst(hub, rows=5)
+    body = hub.client.get("/api/events", params={"limit": 6}).json()
+    assert len(body["events"]) == 6
+    assert body.get("next_cursor") is None
+    assert hub.client.get("/api/events", params={"limit": 5}).json()["next_cursor"] is not None
+
+
+def test_no_cursor_returns_the_newest_default_page(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _seed_burst(hub, rows=205)
+    page = hub.client.get("/api/events").json()
+    assert len(page["events"]) == 200
+    assert page["next_cursor"] is not None
+    assert page["events"][0]["message"] == "row-204"
+
+
+def test_until_is_exclusive_and_kind_is_an_exact_match(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    t0 = _seed_burst(hub, rows=10, kinds=("worker-no-progress", "attempt-failed"))
+    until = iso_utc(t0 + timedelta(seconds=4))
+    older = [row for page in _walk(hub, until=until) for row in page]
+    assert {row["message"] for row in older if row["kind"] != "needs-human"} == {f"row-{n}" for n in range(4)}
+    kinds = [row for page in _walk(hub, kind="attempt-failed", limit=2) for row in page]
+    assert {row["kind"] for row in kinds} == {"attempt-failed"}
+    assert len(kinds) == 5
+    assert _events(hub, kind="no-such-kind") == []
+
+
+def test_kind_needs_human_selects_only_the_escalations_and_filters_hold_per_page(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    t0 = _seed_burst(hub, rows=10)
+    assert [row["kind"] for row in _events(hub, kind="needs-human")] == ["needs-human"]
+    # The escalation sits at second 5; paging past it leaves it out, and `until` bounds it too.
+    rows = [row for page in _walk(hub, limit=3, until=iso_utc(t0 + timedelta(seconds=5))) for row in page]
+    assert all(row["kind"] != "needs-human" for row in rows)
+    assert len(rows) == 5
+
+
+def test_a_malformed_cursor_is_the_declared_422_problem(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    for cursor in ("not-a-cursor", "W10", "WyJ4IiwxXQ"):
+        resp = hub.client.get("/api/events", params={"cursor": cursor})
+        assert resp.status_code == 422, resp.text
+        assert resp.headers["content-type"].startswith("application/problem+json")
+
+
+def test_a_pages_statement_count_is_flat_as_the_log_grows(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _seed_burst(hub, rows=5)
+
+    def page() -> None:
+        assert hub.client.get("/api/events", params={"limit": 3}).status_code == 200
+
+    small = count_queries(hub.engine, page)
+    store = chunk_stores(hub.engine, hub.clock)
+    for n in range(60):
+        store.events.record_event(
+            severity=EventLogSeverity.INFO,
+            kind="attempt-abandoned",
+            runner_id="r1",
+            chunk_id=None,
+            lease_id=None,
+            node_name=None,
+            message=f"more-{n}",
+            detail=None,
+            at=hub.clock.now() + timedelta(seconds=100 + n),
+        )
+    assert count_queries(hub.engine, page) == small

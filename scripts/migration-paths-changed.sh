@@ -36,6 +36,7 @@ paths=(
   # Tests outside the migration trees that take the backend-selecting fixtures.
   tests/component/test_store_backend_fixtures.py
   tests/component/runner/store/test_host_lock_store.py
+  tests/component/hub/store/internal/test_chunk_events_store_keyset.py
   # Gate wiring.
   .github/workflows/pr.yml
   .github/workflows/migration-backends.yml

@@ -217,6 +217,18 @@ _HOT_PATH_INDEX_SEARCHES = (
         "ix_decisions_tenant_project_submitted_at_decision_id",
     ),
     (
+        "event_log keyset page",
+        "SELECT * FROM event_log WHERE tenant_id = 'ten_index' AND (recorded_at < '2026-01-01' OR "
+        "(recorded_at = '2026-01-01' AND id < 5)) ORDER BY recorded_at DESC, id DESC LIMIT 11",
+        "ix_event_log_tenant_recorded_at_id",
+    ),
+    (
+        "event_log keyset page of one kind",
+        "SELECT * FROM event_log WHERE tenant_id = 'ten_index' AND kind = 'worker-lost' AND (recorded_at < "
+        "'2026-01-01' OR (recorded_at = '2026-01-01' AND id < 5)) ORDER BY recorded_at DESC, id DESC LIMIT 11",
+        "ix_event_log_tenant_kind_recorded_at_id",
+    ),
+    (
         "close_intents pending",
         "SELECT chunk_id, source, ref FROM close_intents WHERE retired_at IS NULL ORDER BY id",
         "ix_close_intents_pending",

@@ -6730,13 +6730,18 @@ export type EventView = {
 /**
  * EventsResponse
  *
- * The operational event feed, newest first (bounded).
+ * One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older
+ * page; it is null on the last page.
  */
 export type EventsResponse = {
     /**
      * Events
      */
     events: Array<EventView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
 };
 
 /**
@@ -26477,6 +26482,18 @@ export type ListEventsApiEventsGetData = {
          * Since
          */
         since?: string | null;
+        /**
+         * Until
+         */
+        until?: string | null;
+        /**
+         * Kind
+         */
+        kind?: string | null;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
         /**
          * Limit
          */
