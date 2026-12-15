@@ -515,6 +515,10 @@
         "argument": true
       },
       {
+        "key": "note",
+        "help": "A note reaching every later session on the chunk, recorded under this runner."
+      },
+      {
         "key": "dir",
         "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
         "env": "BZ_RUNNER_DIR",

@@ -44,22 +44,26 @@ pub(crate) fn run(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Fail
             Terminal::install(clock)
         }),
         "requeue" => {
-            c.request("POST", format!("{path}/requeues"))
-                .send()
-                .map_err(|e| match e {
-                    Failure::Refusal(p)
-                        if matches!(
-                            p.kind.as_str(),
-                            "chunk-not-requeueable" | "requeue-blocked-by-takeover"
-                        ) =>
-                    {
-                        Failure::local(format!(
-                            "requeue: chunk {chunk} was not requeued: {}",
-                            p.words.unwrap_or_default()
-                        ))
-                    }
-                    other => crate::operator::refused(c, other),
-                })?;
+            let req = c.request("POST", format!("{path}/requeues"));
+            match i.arg("note") {
+                Some(note) => req.json(json!({ "note": note })),
+                None => req,
+            }
+            .send()
+            .map_err(|e| match e {
+                Failure::Refusal(p)
+                    if matches!(
+                        p.kind.as_str(),
+                        "chunk-not-requeueable" | "requeue-blocked-by-takeover"
+                    ) =>
+                {
+                    Failure::local(format!(
+                        "requeue: chunk {chunk} was not requeued: {}",
+                        p.words.unwrap_or_default()
+                    ))
+                }
+                other => crate::operator::refused(c, other),
+            })?;
             Ok(format!(
                 "requeued chunk {chunk} — a fresh attempt will spawn at its current node"
             ))
