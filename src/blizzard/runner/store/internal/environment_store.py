@@ -25,6 +25,9 @@ from blizzard.runner.store.schema import binding_releases, binding_targets, env_
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerReadTransaction
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "environments"
+
 _log = get_logger("blizzard.runner.store")
 
 

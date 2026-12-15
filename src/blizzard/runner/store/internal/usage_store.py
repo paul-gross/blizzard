@@ -35,6 +35,9 @@ from blizzard.runner.usage.repository import (
     UsageTotals,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "usage"
+
 _log = get_logger("blizzard.runner.store")
 
 

@@ -17,9 +17,9 @@ from sqlalchemy.engine import Engine
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
-from blizzard.runner.store.internal.base import replace_lease_token
 from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
 from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
+from blizzard.runner.store.internal.token_store import replace_lease_token
 from blizzard.runner.store.schema import lease_tokens, route_tokens, workspace_prompt
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store, runner_store_errors
 

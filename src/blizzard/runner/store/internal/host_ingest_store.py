@@ -35,6 +35,9 @@ from blizzard.runner.transfer.rows import (
     WorkspacePromptConflict,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_ingest"
+
 _log = get_logger("blizzard.runner.store")
 
 #: Every host-scoped table a transfer carries, a referred-to table before each table naming it.

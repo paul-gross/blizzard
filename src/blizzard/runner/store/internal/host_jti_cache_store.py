@@ -15,6 +15,9 @@ from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.store.schema import jwt_jti_seen
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "jti_cache"
+
 
 class JtiCacheRepository:
     """Read-write ``jwt_jti_seen`` adapter over ``RunnerStoreConnections``."""

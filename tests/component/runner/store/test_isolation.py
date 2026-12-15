@@ -111,11 +111,11 @@ from tests.support.runner_fakes import record_usage, runner_migration_prototype
 from tests.support.runner_units import runner_settings_unit
 from tests.support.store_read_census import GRAPH_ID, RUNNER_CENSUS, RunnerWorld, build_runner_world
 from tests.support.takeover_unit import (
+    connection_for_runner,
     record_ask_in_unit,
     record_binding_recovery_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
-    runner_locked,
 )
 
 RUNNER_A = "rn_a"
@@ -253,7 +253,20 @@ def _admit_shell(w: RunnerWorld) -> None:
     seq = w.stores.lease_record.record_mint(
         NewMint(lease, None, "lease.minted", "{}", shell=True, shell_route_id="route_shell")
     )
-    w.stores.outbound.ack_shell_mint(seq, lease.lease_id, disposition="admitted", acked_at=_at(1))
+    with w.stores.transactions.begin() as unit:
+        assert w.stores.outbound.ack_shell_mint(seq, lease.lease_id, acked_at=_at(1), transaction=unit)
+
+
+def _record_shell_disposition(w: RunnerWorld) -> None:
+    with w.stores.transactions.begin() as unit:
+        w.stores.lease_record.record_shell_disposition(
+            "lease_shell", disposition="admitted", at=_at(1), transaction=unit
+        )
+
+
+def _record_shell_submitted(w: RunnerWorld) -> None:
+    with w.stores.transactions.begin() as unit:
+        w.stores.lease_record.record_shell_submitted("lease_shell", at=_at(3), transaction=unit)
 
 
 def _answer_resume(w: RunnerWorld) -> int:
@@ -306,12 +319,12 @@ def _check_takeover_scope_under_lock(w: RunnerWorld) -> None:
         latest_epoch=0,
         binding_ids=(),
     )
-    with runner_locked(w.stores.takeover) as unit:
+    with connection_for_runner(w.stores.takeover) as unit:
         w.stores.takeover.takeover_scope_current(scope, transaction=unit)
 
 
 def _record_binding_release(w: RunnerWorld) -> None:
-    with runner_locked(w.stores.takeover) as unit:
+    with connection_for_runner(w.stores.takeover) as unit:
         w.stores.binding_recovery.record_binding_release(
             BindingRelease(w.chunk_1, "route-release", 2, "workspace", ("env",), (1,), "throttled", "write"),
             recorded_at=_at(1),
@@ -321,7 +334,7 @@ def _record_binding_release(w: RunnerWorld) -> None:
 
 def _engage_under_lock(w: RunnerWorld) -> None:
     """One unit locking the world's runner alone: its brake read and its fact written on it."""
-    with runner_locked(w.stores.pause) as unit:
+    with connection_for_runner(w.stores.pause) as unit:
         w.stores.pause.local_brake(transaction=unit)
         w.stores.pause.record_local_pause(
             transaction=unit,
@@ -357,9 +370,11 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteRunnerSettings, "write"): _write_settings,
     (IWriteLeaseRecordRepository, "record_mint"): _new_mint,
     (IWriteOutboundRepository, "ack_shell_mint"): _admit_shell,
+    (IWriteLeaseRecordRepository, "record_shell_disposition"): _record_shell_disposition,
     (IWriteLeaseRecordRepository, "record_shell_running"): lambda w: w.stores.lease_record.record_shell_running(
         "lease_shell", supervisor_pid=201, boot_id="boot", start_ticks=1, incarnation="current", at=_at(2)
     ),
+    (IWriteLeaseRecordRepository, "record_shell_submitted"): _record_shell_submitted,
     (IWriteLeaseRecordRepository, "record_closure"): lambda w: w.stores.lease_record.record_closure(
         lease_id=w.lease_2,
         chunk_id=w.chunk_1,

@@ -14,6 +14,9 @@ from blizzard.runner.store.internal.base import Unclosed, Unsuperseded
 from blizzard.runner.store.schema import lease_closures, overload_facts, overload_resets
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "overload"
+
 _log = get_logger("blizzard.runner.store")
 
 # A later overload fact on the same (lease, epoch) supersedes an earlier one.

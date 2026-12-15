@@ -4,15 +4,35 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from sqlalchemy import Connection
+
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.auth.tokens import IWriteTokenRepository
-from blizzard.runner.store.internal.base import replace_lease_token
+from blizzard.runner.store.internal.base import replace_keyed_row
 from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import lease_tokens, route_tokens
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerTransaction
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "tokens"
+
 _log = get_logger("blizzard.runner.store")
+
+
+def replace_lease_token(
+    store: RunnerStoreConnections, conn: Connection, lease_id: str, *, token_hash: str, minted_at: datetime
+) -> None:
+    """Mint ``lease_id``'s token on ``conn``, replacing any prior one — the one door every lease-token write passes
+    through, so a re-mint racing a first mint settles on the key (:func:`replace_keyed_row`)."""
+    replace_keyed_row(
+        store,
+        conn,
+        lease_tokens,
+        lease_tokens.c.lease_id == lease_id,
+        {"lease_id": lease_id},
+        {"token_hash": token_hash, "minted_at": minted_at},
+    )
 
 
 class TokenStore:

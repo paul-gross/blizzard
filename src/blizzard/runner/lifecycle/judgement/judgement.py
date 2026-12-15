@@ -26,7 +26,7 @@ from blizzard.runner.harness.registry import (
 from blizzard.runner.harness.session_settings import SessionSettings
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.hub.outbound import OutboundFacts
+from blizzard.runner.hub.outbound import CompletionFacts, OutboundFacts
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
 from blizzard.runner.leases.elicitation import PendingElicitation
 from blizzard.runner.leases.model import Lease
@@ -777,7 +777,7 @@ class Judgement:
             reason=normalize_transition_reason(assessment),
             reason_truncated=assessment is not None and len(assessment.strip()) > TRANSITION_REASON_MAX_LENGTH,
         )
-        return OutboundFacts(self.ctx).completion(lease, submission, at=self.ctx.clock.now(), transaction=transaction)
+        return CompletionFacts(self.ctx).completion(lease, submission, at=self.ctx.clock.now(), transaction=transaction)
 
     def _buffered(self, choice: str) -> None:
         lease = self.lease

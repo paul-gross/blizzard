@@ -36,7 +36,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_requeue_in_unit, record_takeover_in_unit, runner_locked
+from tests.support.takeover_unit import connection_for_runner, record_requeue_in_unit, record_takeover_in_unit
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -297,7 +297,7 @@ def test_recovery_replay_cleans_only_after_tenure_is_proven_ended(
     store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
     store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
     intent = BindingRecovery("ch", "lease", "route", 1, "ws1", ("new",), store.held_binding_ids("ch"))
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)
     store.record_closure(lease_id="lease", chunk_id="ch", node_id="n", reason="released", closed_at=_NOW)
     hub = FakeHub()
@@ -584,7 +584,7 @@ def test_missing_chunk_requires_definitive_read_before_cleanup(tmp_path: Path, d
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRelease("ch", "route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     if definitive:
         hub.not_found.add("ch")
@@ -619,7 +619,7 @@ def test_new_same_runner_route_never_loses_its_environment(
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     if replacement_active:
         store.record_mint(
@@ -673,7 +673,7 @@ def test_partially_overlapping_replacement_route_gets_new_fenced_recovery(tmp_pa
         harness=harness,
     )
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     BindingRecoverySweep(ctx).run()
     assert store.pending_binding_releases() == []
@@ -707,7 +707,7 @@ def test_partial_cleanup_then_overlapping_replacement_gets_fenced_recovery(tmp_p
     harness = FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None)
     ctx = make_context(store, hub=hub, provider=provider, probe=FakeProbe(), harness=harness)
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("a", "b"), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     store.record_release(chunk_id="ch", environment_id="a", released_at=_NOW)
 
@@ -751,7 +751,7 @@ def test_partial_cleanup_handoff_refuses_unrecorded_new_binding(tmp_path: Path) 
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("a", "b"), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     store.record_release(chunk_id="ch", environment_id="a", released_at=_NOW)
     store.record_binding(chunk_id="ch", environment_id="new", workdir="/new", bound_at=_NOW, workspace_id="ws1")
@@ -791,7 +791,7 @@ def test_partially_overlapping_handoff_respects_human_and_live_holds(tmp_path: P
         store.record_closure(lease_id="lease", chunk_id="ch", node_id="n", reason="escalated", closed_at=_NOW)
         if hold == "requeue":
             record_requeue_in_unit(store, chunk_id="ch", at=_NOW)
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     if hold == "active":
         store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 3, 1, _NOW)))
@@ -834,7 +834,7 @@ def test_replacement_binding_row_is_not_released_by_old_intent(tmp_path: Path) -
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     store.record_release(chunk_id="ch", environment_id="old", released_at=_NOW)
     store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
@@ -868,7 +868,7 @@ def test_duplicate_held_rows_for_reused_environment_remain_ambiguous(tmp_path: P
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
     BindingRecoverySweep(ctx).run()
@@ -882,7 +882,7 @@ def test_duplicate_only_replacement_keeps_release_intent_after_restart(tmp_path:
     for _ in range(2):
         store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
     intent = BindingRelease("ch", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"), "throttled")
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(intent, recorded_at=_NOW, transaction=unit)
     hub = FakeHub()
     hub.chunks["ch"] = ChunkState(
@@ -932,7 +932,7 @@ def test_active_recovery_handoff_leaves_replacement_lease_and_binding_untouched(
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
     )
     intent = BindingRecovery("ch", "old-lease", "old-route", 2, "ws1", ("old",), store.held_binding_ids("ch"))
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)
     store.record_closure(lease_id="old-lease", chunk_id="ch", node_id="n", reason="preempted", closed_at=_NOW)
     store.record_mint(new_mint(NewLease("replacement", "ch", "g", "n", "node", 3, 1, _NOW)))

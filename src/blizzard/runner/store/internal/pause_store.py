@@ -14,7 +14,7 @@ from blizzard.runner.store.internal.base import (
     open_pause_park,
     pause_parked_lease_ids,
 )
-from blizzard.runner.store.internal.transactions import read_in, runner_locked
+from blizzard.runner.store.internal.transactions import connection_for_runner, read_in
 from blizzard.runner.store.schema import (
     hub_control,
     local_pause_facts,
@@ -25,6 +25,9 @@ from blizzard.runner.store.schema import (
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.throttle.pause import IWritePauseRepository, LocalBrake, PausePark
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "pause"
 
 _log = get_logger("blizzard.runner.store")
 
@@ -134,7 +137,7 @@ class PauseStore:
     ) -> int:
         # Both inserts, one transaction: two would leave a `kill -9` window where the runner
         # has stopped claiming and the hub is never told.
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         conn.execute(self._store.insert(local_pause_facts).values(paused=paused, set_at=at, set_by=by, reason=reason))
         seq = insert_outbox_row(
             self._store,

@@ -51,6 +51,7 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from tests.support.shell_fixture import admit_shell
 
 
 def _origin(name: str) -> str:
@@ -142,7 +143,7 @@ def _attempt(root: Path, hub: _Hub, provider: _Provider, *, retries: int = 0) ->
     assert lease is not None
     _advance(ctx, lease)
     assert hub.check_plan_calls == []
-    store.ack_shell_mint(seq, mint.lease_id, disposition="admitted", acked_at=now)
+    admit_shell(store, store, store, seq, mint.lease_id, at=now)
     return ctx, lease
 
 

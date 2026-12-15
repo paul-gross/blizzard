@@ -13,6 +13,9 @@ from blizzard.runner.lifecycle.artifacts import IWriteGraphArtifactRepository, P
 from blizzard.runner.store.schema import graph_artifacts
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "graph_artifacts"
+
 _log = get_logger("blizzard.runner.store")
 
 

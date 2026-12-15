@@ -21,7 +21,7 @@ from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_takeover_in_unit, runner_locked
+from tests.support.takeover_unit import connection_for_runner, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 23, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"
@@ -146,7 +146,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease_but_refuses_the_as
 def test_409_names_the_recovery_while_the_chunks_binding_is_released(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         store.record_binding_release(
             BindingRelease("ch_1", "route", 2, "ws", ("e1",), (1,), "throttled"), recorded_at=_NOW, transaction=unit
         )

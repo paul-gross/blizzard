@@ -15,7 +15,7 @@ from blizzard.runner.environments.recovery import (
 )
 from blizzard.runner.leases.closure import SHELL_QUARANTINED
 from blizzard.runner.store.internal.base import pending_recovery, pending_release
-from blizzard.runner.store.internal.transactions import runner_locked
+from blizzard.runner.store.internal.transactions import connection_for_runner
 from blizzard.runner.store.schema import (
     binding_recoveries,
     binding_recovery_completions,
@@ -25,6 +25,9 @@ from blizzard.runner.store.schema import (
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "binding_recovery"
 
 
 class BindingRecoveryStore:
@@ -71,7 +74,7 @@ class BindingRecoveryStore:
     def record_binding_release(
         self, release: BindingRelease, *, recorded_at: datetime, transaction: LockedRunnerTransaction
     ) -> bool:
-        conn = runner_locked(self._store, transaction)
+        conn = connection_for_runner(self._store, transaction)
         existing = self._store.select(binding_release_intents).where(
             binding_release_intents.c.chunk_id == release.chunk_id,
             binding_release_intents.c.attempt_id == release.attempt_id,
@@ -105,7 +108,7 @@ class BindingRecoveryStore:
     ) -> None:
         if transaction is not None:
             self._complete_binding_release(
-                runner_locked(self._store, transaction),
+                connection_for_runner(self._store, transaction),
                 chunk_id=chunk_id,
                 route_id=route_id,
                 epoch=epoch,
@@ -189,7 +192,7 @@ class BindingRecoveryStore:
             binding_ids=json.dumps(recovery.binding_ids),
             recorded_at=recorded_at,
         )
-        runner_locked(self._store, transaction).execute(stmt)
+        connection_for_runner(self._store, transaction).execute(stmt)
 
     def complete_binding_recovery(
         self, *, chunk_id: str, lease_id: str, route_id: str, completed_at: datetime, attempt_id: str = ""

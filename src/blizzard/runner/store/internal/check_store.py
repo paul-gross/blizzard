@@ -11,6 +11,9 @@ from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IWriteChec
 from blizzard.runner.store.schema import check_results, checks_ran, nudge_facts
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "checks"
+
 _log = get_logger("blizzard.runner.store")
 
 

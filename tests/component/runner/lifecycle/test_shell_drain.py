@@ -14,7 +14,7 @@ from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
 from blizzard.runner.hub.client import CompletionRefused, HubClientError
-from blizzard.runner.hub.outbound import OutboundFacts
+from blizzard.runner.hub.outbound import CompletionFacts
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
 from blizzard.runner.leases.model import Lease, NewLease, NewMint
 from blizzard.runner.lifecycle import drain, shell_run
@@ -28,7 +28,7 @@ from tests.support.capture_recording import CommittedFacts, assert_buffered_unde
 from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import FakeHub, SqlAlchemyRunnerStore
 from tests.support.scaffolding import capture_statements
-from tests.support.shell_fixture import mint
+from tests.support.shell_fixture import admit_shell, mint
 
 
 def submitted(hub: FakeHub) -> tuple[LoopContext, Lease]:
@@ -49,7 +49,7 @@ def buffer_shell(ctx: LoopContext, lease: Lease) -> None:
         artifacts=[CompletionArtifact(kind=ArtifactKind.ASSET, name="check-report", content=report)],
     )
     with lease_locked(ctx.stores.transactions, lease.lease_id) as transaction:
-        OutboundFacts(ctx).completion(lease, completion, at=ctx.clock.now(), transaction=transaction)
+        CompletionFacts(ctx).completion(lease, completion, at=ctx.clock.now(), transaction=transaction)
     assert ctx.stores.lease_record.shell_phase(lease.lease_id) == "submitted"
 
 
@@ -117,7 +117,7 @@ def add_paused_shell(ctx: LoopContext, hub: FakeHub, key: str) -> None:
     seq = ctx.stores.lease_record.record_mint(
         NewMint(lease, None, LEASE_MINTED, "{}", shell=True, shell_route_id="route")
     )
-    ctx.stores.outbound.ack_shell_mint(seq, key, disposition="admitted", acked_at=at)
+    admit_shell(ctx.stores.outbound, ctx.stores.lease_record, ctx.stores.transactions, seq, key, at=at)
     active = ctx.stores.lease_record.active_lease(key)
     assert active is not None
     buffer_shell(ctx, active)

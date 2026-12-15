@@ -264,6 +264,16 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         RunnerEventType.FACT_CHANGED,
         "OutboundDrain._flush_run (runner/lifecycle/drain.py) — isolated mint disposition and ack committed.",
     ),
+    "record_shell_disposition": Published(
+        RunnerEventType.FACT_CHANGED,
+        "OutboundDrain._flush_run (runner/lifecycle/drain.py) — committed in the mint ack's unit; the ack's own "
+        "fact frame announces both.",
+    ),
+    "record_shell_submitted": Published(
+        RunnerEventType.FACT_CHANGED,
+        "CompletionFacts.completion (runner/hub/outbound.py) — committed in the completion row's unit; that row's "
+        "fact frame announces both once the unit commits.",
+    ),
     "ack_outbound_batch": Published(
         RunnerEventType.FACT_CHANGED,
         "OutboundDrain._ack_run (runner/lifecycle/drain.py) — every seq in one delivered generic-"

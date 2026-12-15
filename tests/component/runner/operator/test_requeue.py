@@ -47,7 +47,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
-from tests.support.takeover_unit import record_takeover_in_unit, runner_locked
+from tests.support.takeover_unit import connection_for_runner, record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)
@@ -128,7 +128,7 @@ def test_stale_requeue_waiting_for_recovery_is_refused(tmp_path: Path, spawn_exe
         _service(store).requeue(stale)
 
     intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws", ("other",), store.held_binding_ids("ch_1"))
-    with runner_locked(store) as unit:
+    with connection_for_runner(store) as unit:
         future = spawn_executor.submit(requeue)
         assert started.wait(5)
         store.record_binding_recovery(intent, recorded_at=_NOW, transaction=unit)

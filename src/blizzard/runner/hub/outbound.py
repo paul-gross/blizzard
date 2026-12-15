@@ -40,14 +40,18 @@ from blizzard.runner.hub.outbound_buffer import (
 )
 from blizzard.runner.leases.asks import OpenAsk
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.record import IWriteLeaseRecordRepository
 from blizzard.runner.node_steps.submissions import Completion, GateSubmission
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import IRunnerTransactions, RunnerTransaction
 from blizzard.wire.completion import CompletionSubmission
 from blizzard.wire.decision import DecisionSubmission
 
 __all__ = [
     "COMPLETION_KIND",
     "DECISION_KIND",
+    "CompletionContext",
+    "CompletionFacts",
+    "CompletionStores",
     "OutboundContext",
     "OutboundFacts",
     "OutboundStores",
@@ -70,6 +74,18 @@ class OutboundContext(Protocol):
     def clock(self) -> IClock: ...
     @property
     def events(self) -> IRunnerEventPublisher | None: ...
+
+
+class CompletionStores(OutboundStores, Protocol):
+    @property
+    def lease_record(self) -> IWriteLeaseRecordRepository: ...
+    @property
+    def transactions(self) -> IRunnerTransactions: ...
+
+
+class CompletionContext(OutboundContext, Protocol):
+    @property
+    def stores(self) -> CompletionStores: ...
 
 
 @dataclass(frozen=True)
@@ -99,15 +115,6 @@ class OutboundFacts:
         """The ``answer.delivered`` kind and rendered payload, not yet buffered. The resume commits it in the
         transaction that records the woken pid; the caller publishes after the commit via :meth:`published`."""
         return ANSWER_DELIVERED, json.dumps(answer_delivered_payload(lease, question_id))
-
-    def completion(
-        self, lease: Lease, completion: Completion, *, at: datetime, transaction: RunnerTransaction | None = None
-    ) -> int:
-        """Buffered as the wire body the drain later submits, so a row written before a redeploy
-        drains unchanged after it. Given a ``transaction`` the row joins it and is not yet announced: the
-        caller announces it via :meth:`published` once that unit commits. Answers the row's seq."""
-        payload = submission_payload(completion_submission(completion).model_dump(mode="json"))
-        return self._enqueue(COMPLETION_KIND, lease.chunk_id, lease.lease_id, payload, at, transaction)
 
     def decision(
         self, lease: Lease, gate: GateSubmission, *, at: datetime, transaction: RunnerTransaction | None = None
@@ -197,6 +204,35 @@ class OutboundFacts:
         if transaction is None:
             self.published(seq, kind, chunk_id, lease_id)
         return seq
+
+
+@dataclass(frozen=True)
+class CompletionFacts(OutboundFacts):
+    """:class:`OutboundFacts` that also buffers a completion, which carries its shell attempt's ``submitted`` marker
+    into the same unit as its outbound row."""
+
+    ctx: CompletionContext
+
+    def completion(
+        self, lease: Lease, completion: Completion, *, at: datetime, transaction: RunnerTransaction | None = None
+    ) -> int:
+        """Buffered as the wire body the drain later submits, so a row written before a redeploy
+        drains unchanged after it. Given a ``transaction`` the row joins it and is not yet announced: the
+        caller announces it via :meth:`published` once that unit commits. Answers the row's seq."""
+        payload = submission_payload(completion_submission(completion).model_dump(mode="json"))
+        if transaction is not None:
+            return self._completion_in(lease, payload, at, transaction)
+        with self.ctx.stores.transactions.begin() as unit:
+            seq = self._completion_in(lease, payload, at, unit)
+        self.published(seq, COMPLETION_KIND, lease.chunk_id, lease.lease_id)
+        return seq
+
+    def _completion_in(
+        self, lease: Lease, payload: Mapping[str, object], at: datetime, transaction: RunnerTransaction
+    ) -> int:
+        """The completion's outbound row and its shell attempt's ``submitted`` marker, in one unit."""
+        self.ctx.stores.lease_record.record_shell_submitted(lease.lease_id, at=at, transaction=transaction)
+        return self._enqueue(COMPLETION_KIND, lease.chunk_id, lease.lease_id, payload, at, transaction)
 
 
 def buffered_completion(fact: BufferedFact) -> Completion:

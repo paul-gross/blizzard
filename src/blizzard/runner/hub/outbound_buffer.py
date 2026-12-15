@@ -270,7 +270,12 @@ class IWriteOutboundRepository(IReadOutboundRepository, Protocol):
         fact keeps its first ``acked_at`` (:data:`OUTBOUND_TRANSITIONS`)."""
         ...
 
-    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None: ...
+    def ack_shell_mint(
+        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        """Mark a shell mint's fact delivered; answer whether this call moved its row. Given a ``transaction``, it
+        joins it, so the caller records the attempt's disposition in the same unit only when the ack moved a row."""
+        ...
 
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:
         """Mark every seq in ``seqs`` delivered, in one transaction, so a

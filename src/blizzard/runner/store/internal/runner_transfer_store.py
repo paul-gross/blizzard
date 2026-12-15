@@ -32,6 +32,9 @@ from blizzard.runner.transfer.rows import (
     RowCopy,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "transfer"
+
 _log = get_logger("blizzard.runner.store")
 
 #: Every runner-scoped table of the schema, a referred-to table before each table naming it.

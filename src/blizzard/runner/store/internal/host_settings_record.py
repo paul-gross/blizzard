@@ -15,6 +15,9 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.settings_record.vocabulary import Door, Entry, FieldChange, Op
 from blizzard.runner.store.schema import host_setting_changes, host_setting_entries, host_settings
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_settings"
+
 _ROW = 1
 
 

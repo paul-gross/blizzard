@@ -18,6 +18,9 @@ from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerTransaction
 from blizzard.runner.usage.repository import HostBufferedFact, IWriteHostLaneRepository
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_lane"
+
 _log = get_logger("blizzard.runner.store")
 
 

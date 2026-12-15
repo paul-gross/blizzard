@@ -29,7 +29,7 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
-from tests.support.takeover_unit import runner_locked
+from tests.support.takeover_unit import connection_for_runner
 
 _NOW = datetime(2026, 8, 17, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -190,7 +190,7 @@ def test_a_fault_inside_the_mint_transaction_leaves_no_lease_owner_token_or_fact
         fact_payload=mint.fact_payload,
     )
 
-    with pytest.raises(SQLAlchemyError), runner_locked(store) as transaction:
+    with pytest.raises(SQLAlchemyError), connection_for_runner(store) as transaction:
         store.record_lease_token(mint.lease.lease_id, "hash-1", _NOW, transaction=transaction)
         store.record_mint(bad, transaction=transaction)
 
@@ -198,7 +198,7 @@ def test_a_fault_inside_the_mint_transaction_leaves_no_lease_owner_token_or_fact
     assert store.lease_token_hash(mint.lease.lease_id) is None
     assert store.pending_outbound() == []
 
-    with runner_locked(store) as transaction:
+    with connection_for_runner(store) as transaction:
         seq = store.record_mint(mint, transaction=transaction)
         store.record_lease_token(mint.lease.lease_id, "hash-1", _NOW, transaction=transaction)
     lease = store.lease(mint.lease.lease_id)

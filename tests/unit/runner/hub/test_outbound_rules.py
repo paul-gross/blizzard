@@ -262,7 +262,9 @@ class _RecordingOutbound:
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
         raise NotImplementedError
 
-    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None:
+    def ack_shell_mint(
+        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
         raise NotImplementedError
 
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:

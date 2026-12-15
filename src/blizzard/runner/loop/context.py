@@ -384,7 +384,7 @@ class LoopContext:
 
 
 if TYPE_CHECKING:
-    from blizzard.runner.hub.outbound import OutboundContext
+    from blizzard.runner.hub.outbound import CompletionContext, OutboundContext
     from blizzard.runner.lifecycle.advance import AdvanceContext
     from blizzard.runner.lifecycle.attempt import AttemptContext
     from blizzard.runner.lifecycle.binding_recovery import MismatchContext, RecoveryContext
@@ -419,6 +419,7 @@ if TYPE_CHECKING:
     from blizzard.runner.usage.context_sample import ContextSampleContext
 
     _outbound_conforms: type[OutboundContext] = LoopContext
+    _completion_conforms: type[CompletionContext] = LoopContext
 
     _transcript_pump_conforms: type[TranscriptPumpContext] = LoopContext
 

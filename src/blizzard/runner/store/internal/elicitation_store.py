@@ -18,6 +18,9 @@ from blizzard.runner.leases.elicitation import (
 from blizzard.runner.store.schema import in_flight_elicitations
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "elicitations"
+
 _log = get_logger("blizzard.runner.store")
 
 

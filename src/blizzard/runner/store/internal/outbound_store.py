@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import Connection, and_, func, or_
+from sqlalchemy import and_, func, or_
 
 from blizzard.runner.hub.outbound_buffer import (
     COMPLETION_KIND,
@@ -18,6 +18,9 @@ from blizzard.runner.store.internal.transactions import connection_in
 from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_attempt_events
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "outbound"
 
 
 class OutboundStore:
@@ -133,32 +136,23 @@ class OutboundStore:
             "created_at": created_at,
         }
 
-        def enqueue(conn: Connection) -> int:
-            if kind == COMPLETION_KIND and lease_id is not None:
-                events = shell_attempt_events
-                waiting = self._store.select(events).where(events.c.lease_id == lease_id, events.c.kind == "waiting")
-                if conn.execute(waiting).first() is not None:
-                    conn.execute(self._store.insert(events).values(lease_id=lease_id, kind="submitted", at=created_at))
+        with connection_in(self._store, transaction, "enqueue_outbound", write=True) as conn:
             return insert_outbox_row(self._store, conn, outbound_buffer, **values)
 
-        with connection_in(self._store, transaction, "enqueue_outbound", write=True) as conn:
-            return enqueue(conn)
-
-    def ack_shell_mint(self, seq: int, lease_id: str, *, disposition: str, acked_at: datetime) -> None:
-        with self._store.begin() as conn:
-            ack = conn.execute(
-                self._store.update(outbound_buffer)
-                .where(
-                    outbound_buffer.c.seq == seq,
-                    outbound_buffer.c.lease_id == lease_id,
-                    outbound_buffer.c.acked_at.is_(None),
-                )
-                .values(acked_at=acked_at)
+    def ack_shell_mint(
+        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
+    ) -> bool:
+        stmt = (
+            self._store.update(outbound_buffer)
+            .where(
+                outbound_buffer.c.seq == seq,
+                outbound_buffer.c.lease_id == lease_id,
+                outbound_buffer.c.acked_at.is_(None),
             )
-            if ack.rowcount:
-                conn.execute(
-                    self._store.insert(shell_attempt_events).values(lease_id=lease_id, kind=disposition, at=acked_at)
-                )
+            .values(acked_at=acked_at)
+        )
+        with connection_in(self._store, transaction, "ack_shell_mint", write=True) as conn:
+            return bool(conn.execute(stmt).rowcount)
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
         self.ack_outbound_batch([seq], acked_at=acked_at)

@@ -26,6 +26,9 @@ from blizzard.runner.transfer.rows import (
     IWriteCarriedHubTokenRepository,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "hub_tokens"
+
 _log = get_logger("blizzard.runner.store")
 
 

@@ -37,6 +37,9 @@ from blizzard.runner.usage.repository import (
     IWriteExternalUsageRepository,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "external_usage"
+
 _log = get_logger("blizzard.runner.store")
 
 

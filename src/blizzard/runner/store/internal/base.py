@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, Connection, Row, Select, Table, and_, join
@@ -33,7 +32,6 @@ from blizzard.runner.store.schema import (
     fact_counters,
     lease_closures,
     lease_context,
-    lease_tokens,
     leases,
     outbound_buffer,
     outbox_counters,
@@ -45,6 +43,9 @@ from blizzard.runner.store.schema import (
     transcript_outbound_buffer,
 )
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RunnerStoreConnections
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "seam"
 
 #: A fresh segment's placeholder, before its first pump read — restated rather than
 #: imported (the store never depends on the harness seam). Shared by the leases and transcripts adapters.
@@ -317,21 +318,6 @@ def replace_keyed_row(
             conn.execute(store.insert(table).values(**key, **values))
     except IntegrityError:
         conn.execute(update)
-
-
-def replace_lease_token(
-    store: RunnerStoreConnections, conn: Connection, lease_id: str, *, token_hash: str, minted_at: datetime
-) -> None:
-    """Mint ``lease_id``'s token on ``conn``, replacing any prior one — the one door every lease-token write passes
-    through, so a re-mint racing a first mint settles on the key (:func:`replace_keyed_row`)."""
-    replace_keyed_row(
-        store,
-        conn,
-        lease_tokens,
-        lease_tokens.c.lease_id == lease_id,
-        {"lease_id": lease_id},
-        {"token_hash": token_hash, "minted_at": minted_at},
-    )
 
 
 def _advance_counter(

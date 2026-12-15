@@ -18,6 +18,9 @@ from blizzard.runner.transcripts.invocation_boundaries import (
     boundary_transition_applies,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "invocation_boundaries"
+
 _log = get_logger("blizzard.runner.store")
 
 

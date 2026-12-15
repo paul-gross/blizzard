@@ -8,6 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from blizzard.runner.store.schema import store_locks
 from blizzard.runner.transactions import RunnerLockKey
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "locks"
+
 
 class HostLockStore:
     """Acquire locks for the rest of the caller's transaction."""

@@ -35,7 +35,7 @@ from blizzard.runner.store.internal.base import (
     lease_select,
     row_to_lease,
 )
-from blizzard.runner.store.internal.transactions import connection_in, lease_write_in, runner_locked
+from blizzard.runner.store.internal.transactions import connection_for_runner, connection_in, lease_write_in
 from blizzard.runner.store.schema import (
     binding_releases,
     lease_closures,
@@ -47,6 +47,9 @@ from blizzard.runner.store.schema import (
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
+
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "leases"
 
 _log = get_logger("blizzard.runner.store")
 
@@ -393,6 +396,21 @@ class LeaseRecordStore:
                 )
             )
 
+    def record_shell_submitted(self, lease_id: str, *, at: datetime, transaction: RunnerTransaction) -> None:
+        events = shell_attempt_events.c
+        waiting = self._store.select(shell_attempt_events).where(events.lease_id == lease_id, events.kind == "waiting")
+        with connection_in(self._store, transaction, "record_shell_submitted", write=True) as conn:
+            if conn.execute(waiting).first() is not None:
+                conn.execute(
+                    self._store.insert(shell_attempt_events).values(lease_id=lease_id, kind="submitted", at=at)
+                )
+
+    def record_shell_disposition(
+        self, lease_id: str, *, disposition: str, at: datetime, transaction: RunnerTransaction
+    ) -> None:
+        with connection_in(self._store, transaction, "record_shell_disposition", write=True) as conn:
+            conn.execute(self._store.insert(shell_attempt_events).values(lease_id=lease_id, kind=disposition, at=at))
+
     def record_mint(self, mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:
         # The lease, its mint owner and its `lease.minted` fact commit together or not at all: no `kill -9` can
         # leave a lease missing the owner a retry relies on.
@@ -429,7 +447,7 @@ class LeaseRecordStore:
     def _mint_connection(self, transaction: LockedRunnerTransaction | None) -> AbstractContextManager[Connection]:
         if transaction is None:
             return self._store.begin("record_mint")
-        return nullcontext(runner_locked(self._store, transaction))
+        return nullcontext(connection_for_runner(self._store, transaction))
 
     def _insert_lease(self, conn: Connection, lease: NewLease) -> None:
         insert_fact_row(

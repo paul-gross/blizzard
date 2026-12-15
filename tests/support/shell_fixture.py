@@ -1,13 +1,17 @@
 """Sessionless shell visit over real runner repositories and a scriptable hub."""
 
 from dataclasses import replace
+from datetime import datetime
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.runner.harness.adapter import WorkerHandle
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.record import IWriteLeaseRecordRepository
 from blizzard.runner.lifecycle.spawn import Environments, Spawner
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.node_steps.chunk_state import ChunkState
+from blizzard.runner.transactions import IRunnerTransactions
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -49,3 +53,18 @@ def mint(hub: FakeHub, *, retries: int = 1, url: str = "sqlite://") -> tuple[Loo
     lease = store.active_lease_for_chunk("ch")
     assert lease is not None
     return ctx, lease
+
+
+def admit_shell(
+    outbound: IWriteOutboundRepository,
+    lease_record: IWriteLeaseRecordRepository,
+    units: IRunnerTransactions,
+    seq: int,
+    lease_id: str,
+    *,
+    at: datetime,
+) -> None:
+    """The hub's admission of a shell mint, as the drain records it: the ack and its disposition in one unit."""
+    with units.begin() as unit:
+        if outbound.ack_shell_mint(seq, lease_id, acked_at=at, transaction=unit):
+            lease_record.record_shell_disposition(lease_id, disposition="admitted", at=at, transaction=unit)

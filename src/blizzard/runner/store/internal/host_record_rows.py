@@ -21,6 +21,9 @@ from blizzard.runner.store.schema import (
     host_workspaces,
 )
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "host_settings"
+
 
 @dataclass(frozen=True)
 class HostRecordRows:

@@ -20,6 +20,9 @@ from blizzard.runner.store.internal.base import insert_outbox_row
 from blizzard.runner.store.schema import execution_observations, outbound_buffer
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
+#: The area whose tables this module writes, matched against each table's ``info["owner"]``.
+AREA = "execution_observations"
+
 _log = get_logger("blizzard.runner.store")
 
 
