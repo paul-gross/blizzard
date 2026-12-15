@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1400_node_nudges",
+  "head_revision": "20261215_1000_event_log_keyset_indexes",
   "store": "hub",
   "tables": {
     "answer_deliveries": {

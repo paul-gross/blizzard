@@ -21,7 +21,7 @@ src/blizzard/hub/api/credentials.py 8 4873b3d4dedbcfc7245a39ead180d9ef0eadf47b73
 src/blizzard/hub/api/decisions.py 6 2c32b27ecace4744f17591e0cb8e2aa58247ce790e9ed8fdfdf950ed93283ac4
 src/blizzard/hub/api/egress.py 8 821a2540375f9df700073787db78218f159bb552d84fe5eec0fa07a20aee44f9
 src/blizzard/hub/api/env_timeline.py 4 990bd480d409dd36ba63c19f40d9f67e3eeb00df569de47c091d42ad5e83bb10
-src/blizzard/hub/api/events.py 4 959bf13106002a0bc819a66ba6cb6a5bdc191d959fc04279d46451faa586a057
+src/blizzard/hub/api/events.py 5 077f06e4f15ae69bbc7cfbc265ac4e06dc698cff5edfcffaeb82ebb10d417630
 src/blizzard/hub/api/findings.py 9 326632cf8e74dfcad049924226ad1e277ded33e8acb894387c6f9fd678cdf1dd
 src/blizzard/hub/api/flag_guard.py 1 3d0d4fecbc707edd6c2fb2a2a4fab600a3bd6f65f4af2cf9a0d6dc26dcd7f2e5
 src/blizzard/hub/api/flags.py 1 b8966a5042c3abe58f354abebe5f9a9266af79b1f663eb9c50e523900437a25f

@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Annotated
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
@@ -26,15 +27,17 @@ from blizzard.foundation.event_log import EventLogSeverity
 from blizzard.foundation.events.stream import Cursor, CursorRefused, Stream
 from blizzard.foundation.instants import as_utc, iso_utc
 from blizzard.foundation.roles import dto
+from blizzard.hub.api import problems
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import PresentedSession, RequestTenant, require, tenant_bound
+from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import QueryProject
 from blizzard.hub.api.resolution import shutdown_event
 from blizzard.hub.auth.models import ResolvedIdentity
 from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
-from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, OperationalEvent
+from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, EventPosition, OperationalEvent
 from blizzard.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
-from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT
+from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.events.broker import EventBroker
@@ -45,7 +48,7 @@ from blizzard.wire.events import EventsResponse, EventView
 router = APIRouter(prefix="/api", tags=["meta"], dependencies=[Depends(tenant_bound)])
 
 RESERVED_COMMENT = ": blizzard hub event stream\n\n"
-# These two reads are bounded below the hub's general list maximum: 200 is a real ceiling here.
+# The activity read is bounded below the hub's general list maximum: 200 is a real ceiling here.
 FEED_MAX_LIMIT = 200
 
 
@@ -136,9 +139,13 @@ class Events:
     rows: Sequence[OperationalEvent]
     #: The rows' runners' registered names, keyed by runner id.
     runner_names: Mapping[str, str]
+    #: The cursor of the next page, ``None`` on the last one.
+    next_cursor: str | None = None
 
     def response(self) -> EventsResponse:
-        return EventsResponse(events=[_event_view(row, self.runner_names) for row in self.rows])
+        return EventsResponse(
+            events=[_event_view(row, self.runner_names) for row in self.rows], next_cursor=self.next_cursor
+        )
 
 
 @router.get(
@@ -155,22 +162,35 @@ def list_events(
     runner_id: Annotated[str | None, Query()] = None,
     chunk_id: Annotated[str | None, Query()] = None,
     since: Annotated[datetime | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=FEED_MAX_LIMIT)] = DEFAULT_LIMIT,
+    until: Annotated[datetime | None, Query()] = None,
+    kind: Annotated[str | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     project: QueryProject = None,
 ) -> EventsResponse:
-    """The ``event_log`` unified with open escalations, newest first, bounded.
+    """One page of the ``event_log`` unified with open escalations, newest first.
 
-    The ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``project`` filters apply to both halves, the
-    event log and the open escalations alike. Under ``project``, a row naming a chunk is kept when the chunk is the
-    project's, a row naming only a runner when that runner serves it, and a row naming neither always. A tz-naive
-    ``since`` is coerced to UTC so the escalations' aware ``recorded_at`` comparison never raises against it."""
+    The ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to
+    both halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and
+    ``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk
+    is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
+    neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
+    comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page."""
+    try:
+        before = EventPosition.decode(cursor) if cursor is not None else None
+    except MalformedCursor as exc:
+        raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
     since_utc = as_utc(since) if since is not None else None
+    until_utc = as_utc(until) if until is not None else None
     events = events_reads.list_events(
         severity=severity,
         runner_id=runner_id,
         chunk_id=chunk_id,
         since=since_utc,
-        limit=limit,
+        until=until_utc,
+        kind=kind,
+        before=before,
+        limit=limit + 1,
         lens=_feed_lens(registry, project),
     )
     # Escalations project as critical, runner-less events. Without a chunk filter, their
@@ -179,13 +199,21 @@ def list_events(
         [
             e
             for e in open_escalations.list_open_escalations(project=project, chunk_id=chunk_id)
-            if e.matches(severity=severity, runner_id=runner_id, chunk_id=chunk_id, since=since_utc)
+            if e.matches(
+                severity=severity,
+                runner_id=runner_id,
+                chunk_id=chunk_id,
+                since=since_utc,
+                until=until_utc,
+                kind=kind,
+                before=before,
+            )
         ]
         if (severity is None or severity is EventLogSeverity.CRITICAL) and runner_id is None
         else []
     )
-    rows = EventFeed.of(events, escalations).rows[:limit]
-    return Events(rows, _runner_names(registry, (row.runner_id for row in rows))).response()
+    feed = EventFeed.page(events, escalations, limit=limit)
+    return Events(feed.rows, _runner_names(registry, (row.runner_id for row in feed.rows)), feed.next_cursor).response()
 
 
 def _activity_view(row: ActivityEntry, runner_names: Mapping[str, str]) -> ActivityView:
