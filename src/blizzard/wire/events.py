@@ -37,7 +37,7 @@ class EventView(WireModel):
 
 class EventsResponse(WireModel):
     """One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older
-    page; it is absent on the last page."""
+    page; it is null on the last page."""
 
     events: list[EventView] = []
     next_cursor: str | None = None

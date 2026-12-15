@@ -11260,7 +11260,7 @@
         "type": "object"
       },
       "EventsResponse": {
-        "description": "One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older\npage; it is absent on the last page.",
+        "description": "One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older\npage; it is null on the last page.",
         "properties": {
           "events": {
             "default": [],

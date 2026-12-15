@@ -1,6 +1,6 @@
 use crate::api::models::*;
 use crate::api::ports::Diagnostics as Port;
-use crate::listing::{list as listing, show};
+use crate::listing::{Cursor, list as listing, show};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use fleet_cli_core::{Failure, Input, output};
 use serde_json::{Value, json};
@@ -66,53 +66,104 @@ fn limit(i: &Input) -> Result<Option<i64>, Failure> {
 }
 
 fn feed(i: &Input, c: &Port) -> Result<String, Failure> {
-    let mut request = c.request("GET", "/api/events");
-    for (flag, key) in [
-        ("severity", "severity"),
-        ("runner", "runner_id"),
-        ("chunk", "chunk_id"),
-    ] {
-        if let Some(value) = i.arg(flag) {
-            request = request.query(key, value)
+    let all = i.has("all");
+    for flag in ["cursor", "limit"] {
+        if all && i.given(flag) {
+            return Err(Failure::usage(format!(
+                "--all is incompatible with --{flag}"
+            )));
         }
     }
-    if let Some(since) = i.arg("since") {
-        request = request.query("since", iso(instant(since)?));
-    }
-    if let Some(n) = limit(i)? {
-        request = request.query("limit", n);
-    }
-    if let Some(project) = i.arg("project") {
-        request = request.query("project", project);
-    }
-    let body = request.decode::<EventsResponse>()?;
-    if i.has("json") {
-        return Ok(output(&body.raw));
-    }
-    Ok(listing(&body.value.events, "no events", |r| {
-        let mut line = format!("{}  {:<8} {}", r.recorded_at, r.severity, r.kind);
-        for (key, name) in [
-            (&r.runner_id, "runner"),
-            (&r.chunk_id, "chunk"),
-            (&r.node_name, "node"),
+    let mut cursor = Cursor::new();
+    let mut raw = Vec::new();
+    let mut lines = Vec::new();
+    loop {
+        let mut request = c.request("GET", "/api/events");
+        for (flag, key) in [
+            ("severity", "severity"),
+            ("runner", "runner_id"),
+            ("chunk", "chunk_id"),
+            ("kind", "kind"),
         ] {
-            let v = label(key, "");
-            if !v.is_empty() {
-                line += &format!(" {name}={v}")
+            if let Some(value) = i.arg(flag) {
+                request = request.query(key, value)
             }
         }
-        line += &format!("  {}", r.message);
-        if let Some(explanation) = r
-            .detail
-            .as_ref()
-            .and_then(|d| d.get("detail"))
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-        {
-            line += &format!(" ({explanation})")
+        for flag in ["since", "until"] {
+            if let Some(value) = i.arg(flag) {
+                request = request.query(flag, iso(instant(value)?));
+            }
         }
-        line
-    }))
+        if all {
+            request = request.query("limit", 1000);
+            if let Some(token) = cursor.current() {
+                request = request.query("cursor", token);
+            }
+        } else {
+            if let Some(n) = limit(i)? {
+                request = request.query("limit", n);
+            }
+            if let Some(token) = i.arg("cursor") {
+                request = request.query("cursor", token);
+            }
+        }
+        if let Some(project) = i.arg("project") {
+            request = request.query("project", project);
+        }
+        let mut body = request.decode::<EventsResponse>()?;
+        let next = body.value.next_cursor.take();
+        if !all {
+            if i.has("json") {
+                return Ok(output(&body.raw));
+            }
+            let mut text = listing(&body.value.events, "no events", event_line);
+            if let Some(token) = next {
+                text += &format!("\nnext cursor: {token}")
+            }
+            return Ok(text);
+        }
+        let invalid = || Failure::local("invalid page from /api/events");
+        if i.has("json") {
+            raw.append(body.raw["events"].as_array_mut().ok_or_else(invalid)?);
+        } else {
+            lines.extend(body.value.events.iter().map(event_line));
+        }
+        if !cursor.advance(next, invalid)? {
+            break;
+        }
+    }
+    Ok(if i.has("json") {
+        output(&Value::Array(raw))
+    } else if lines.is_empty() {
+        "no events".into()
+    } else {
+        lines.join("\n")
+    })
+}
+
+fn event_line(r: &EventView) -> String {
+    let mut line = format!("{}  {:<8} {}", r.recorded_at, r.severity, r.kind);
+    for (key, name) in [
+        (&r.runner_id, "runner"),
+        (&r.chunk_id, "chunk"),
+        (&r.node_name, "node"),
+    ] {
+        let v = label(key, "");
+        if !v.is_empty() {
+            line += &format!(" {name}={v}")
+        }
+    }
+    line += &format!("  {}", r.message);
+    if let Some(explanation) = r
+        .detail
+        .as_ref()
+        .and_then(|d| d.get("detail"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        line += &format!(" ({explanation})")
+    }
+    line
 }
 
 fn derive(i: &Input, c: &Port) -> Result<String, Failure> {

@@ -7012,7 +7012,7 @@ export type EventView = {
  * EventsResponse
  *
  * One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older
- * page; it is absent on the last page.
+ * page; it is null on the last page.
  */
 export type EventsResponse = {
     /**
