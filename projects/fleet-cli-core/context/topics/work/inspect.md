@@ -5,6 +5,7 @@ links:
   - work/control
   - work/respond
   - connection
+  - delivery
 ---
 
 # Inspect work
@@ -43,6 +44,9 @@ winter hub chunk work-items <chunk-id> --tenant <tenant-id> --hub-url https://fa
 
 Confirm the chunk's project, graph and current node, status, holding runner, dependencies and work items. A chunk can
 carry several items; one repository's landing does not settle all of them.
+
+A chunk standing at its delivery node, waiting to land or bounced from a landing is a delivery question: continue with
+`delivery`.
 
 ## Follow the evidence
 

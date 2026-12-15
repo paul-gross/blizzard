@@ -504,7 +504,7 @@ fn work_branch_routes_to_its_leaves_through_both_roles() {
             topic
                 .links
                 .iter()
-                .all(|l| *l == "connection" || l.starts_with("work/")),
+                .all(|l| matches!(*l, "connection" | "delivery") || l.starts_with("work/")),
             "{} leans on a page outside its branch",
             topic.path
         );
@@ -625,6 +625,57 @@ fn delivery_workers_and_hosts_pin_their_distinctions() {
     );
 }
 
+/// The only examples a controlled scenario may execute: reads the diagnosis walkthrough issues.
+const READ_ONLY_FIXTURES: [(&str, &str); 1] = [("connection", "chunk get")];
+
+/// The diagnosis walkthrough reaches delivery evidence by following advertised routes from the root.
+#[test]
+fn adoption_walkthrough_follows_advertised_routes() {
+    let route = [
+        "index",
+        "connection",
+        "work/index",
+        "work/inspect",
+        "delivery",
+    ];
+    for pair in route.windows(2) {
+        let from = CATALOG.resolve(Some(pair[0])).unwrap();
+        let to = CATALOG.resolve(Some(pair[1])).unwrap();
+        assert!(
+            from.links
+                .iter()
+                .any(|l| CATALOG.resolve(Some(l)).unwrap().path == to.path),
+            "{} does not route to {}",
+            pair[0],
+            pair[1]
+        );
+    }
+    let fixtures: Vec<_> = CATALOG
+        .topics
+        .iter()
+        .flat_map(|t| extract(t.path, t.body).unwrap())
+        .filter(|e| e.mode == ExampleMode::ReadOnlyFixture)
+        .collect();
+    assert_eq!(fixtures.len(), 1, "{fixtures:?}");
+    assert_eq!(fixtures[0].argv[..4], ["winter", "hub", "chunk", "get"]);
+    mentions(
+        "connection",
+        &[
+            "Participation grants neither operator authority nor a fleet-worker assignment",
+            "not a client configuration format, and the client never reads them",
+            "continue with `work`",
+        ],
+    );
+    mentions(
+        "index",
+        &["reads nothing from a hub, a runner or your workspace"],
+    );
+    mentions(
+        "work/inspect",
+        &["is a delivery question: continue with `delivery`"],
+    );
+}
+
 /// Topic prose teaches interfaces with placeholders; deployed identifiers, credentials and records stay out.
 #[test]
 fn topics_carry_no_deployment_identifiers_or_runtime_records() {
@@ -651,13 +702,15 @@ fn topics_carry_no_deployment_identifiers_or_runtime_records() {
             );
         }
         for example in extract(topic.path, topic.body).unwrap() {
-            assert_eq!(
-                example.mode,
-                ExampleMode::SyntaxOnly,
-                "{}: {:?}",
-                topic.path,
-                example.argv
-            );
+            if example.mode == ExampleMode::ReadOnlyFixture {
+                assert!(
+                    READ_ONLY_FIXTURES
+                        .contains(&(topic.path, example.argv[2..4].join(" ").as_str())),
+                    "{}: {:?} is not an allowlisted read",
+                    topic.path,
+                    example.argv
+                );
+            }
             for arg in &example.argv {
                 if let Some(url) = arg.strip_prefix("https://") {
                     assert!(
