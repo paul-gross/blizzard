@@ -7,11 +7,14 @@ the CLI wired together through the genuine ``build_hosted_app_over_process`` com
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx2
 import pytest
 
+from blizzard.foundation.fact_kinds import REQUEUE_NOTED
 from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
@@ -20,11 +23,14 @@ from tests.support.runner_cli_home import init_runner_home, registered_store, se
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
-from tests.support.worker_http import bind_local_only
+from tests.support.worker_http import bind_local_only, bind_transport
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
+_RUNNERS: list[dict[str, object]] = [
+    {"runner_id": "rn_a", "name": "alpha", "state": "serving", "served": True, "halted_reasons": []}
+]
 
 
 def _seed_escalated_chunk(store: SqlAlchemyRunnerStore) -> None:
@@ -128,3 +134,62 @@ def test_requeue_refuses_a_needs_human_chunk_holding_no_environment(tmp_path: Pa
     assert result.exit_code == 1
     assert "requeue: chunk ch_1 was not requeued: " in result.output
     assert "requeue it at the hub" in result.output
+
+
+def _noted(store: SqlAlchemyRunnerStore) -> list[str]:
+    return [json.loads(fact.payload)["note"] for fact in store.pending_outbound() if fact.kind == REQUEUE_NOTED]
+
+
+def test_requeue_with_a_note_carries_it_toward_the_hub(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    store = registered_store(root)
+    _seed_escalated_chunk(store)
+
+    with serve_local_api(root):
+        result = bind_local_only().runner.invoke(
+            runner_group, ["requeue", "ch_1", "--note", "use the v2 schema", "--dir", str(root)]
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "requeued chunk ch_1" in result.output
+    assert _noted(store) == ["use the v2 schema"]
+
+
+def test_requeue_without_a_note_buffers_none(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    store = registered_store(root)
+    _seed_escalated_chunk(store)
+
+    with serve_local_api(root):
+        result = bind_local_only().runner.invoke(runner_group, ["requeue", "ch_1", "--dir", str(root)])
+
+    assert result.exit_code == 0, result.output
+    assert _noted(store) == []
+
+
+def _requests_sent(*arguments: str) -> list[tuple[str, bytes, str | None]]:
+    """Each request ``runner requeue ch_1 *arguments`` sends to a host of runner ``alpha``: path, body bytes, and
+    content type."""
+    sent: list[tuple[str, bytes, str | None]] = []
+
+    def route(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/host/runners":
+            return httpx2.Response(200, json={"items": _RUNNERS})
+        sent.append((request.url.path, request.content, request.headers.get("content-type")))
+        return httpx2.Response(202, json={"chunk_id": "ch_1", "requeued": True})
+
+    result = bind_transport(route).runner.invoke(
+        runner_group, ["requeue", "ch_1", "--runner-url", "http://host", *arguments]
+    )
+    assert result.exit_code == 0, result.output
+    return sent
+
+
+def test_requeue_sends_a_body_only_when_a_note_is_given() -> None:
+    assert _requests_sent() == [("/runners/rn_a/api/chunks/ch_1/requeues", b"", None)]
+    [(path, body, content_type)] = _requests_sent("--note", "use the v2 schema")
+    assert (path, json.loads(body), content_type) == (
+        "/runners/rn_a/api/chunks/ch_1/requeues",
+        {"note": "use the v2 schema"},
+        "application/json",
+    )

@@ -7,18 +7,21 @@ FILL against a pending mark spawns a fresh attempt — new lease, epoch, carried
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from concurrent.futures import Executor
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
+from typing import Any
 
 import pytest
 from sqlalchemy import Row, Select, create_engine, select
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.fact_kinds import REQUEUE_NOTED
 from blizzard.runner.environments.recovery import BindingRecovery
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -60,7 +63,7 @@ def _store(tmp_path: Path) -> SqlAlchemyRunnerStore:
 
 
 def _service(store: SqlAlchemyRunnerStore, *, clock: FixedClock | None = None) -> RequeueService:
-    return RequeueService(store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
+    return RequeueService(store, store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
 
 
 def _scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> RequeueScope:
@@ -435,3 +438,79 @@ def test_a_requeue_asked_while_one_is_pending_changes_nothing(tmp_path: Path) ->
         == 2
     )
     assert hub.claims == []
+
+
+# The person's note — buffered for the hub in the mark's own unit
+
+
+def _requeue_notes(store: SqlAlchemyRunnerStore) -> list[dict[str, object]]:
+    return [json.loads(fact.payload) for fact in store.pending_outbound() if fact.kind == REQUEUE_NOTED]
+
+
+def test_a_noted_requeue_buffers_the_note_with_the_mark(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+
+    _service(store).requeue(_scope(store), note="use the v2 schema")
+
+    assert store.pending_requeue_chunk_ids() == {"ch_1"}
+    assert _requeue_notes(store) == [
+        {"chunk_id": "ch_1", "note": "use the v2 schema", "at": "2026-07-17T13:00:00+00:00"}
+    ]
+
+
+@pytest.mark.parametrize("note", [None, "", "   "], ids=["omitted", "empty", "blank"])
+def test_a_requeue_without_a_note_buffers_nothing(tmp_path: Path, note: str | None) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+
+    _service(store).requeue(_scope(store), note=note)
+
+    assert store.pending_requeue_chunk_ids() == {"ch_1"}
+    assert _requeue_notes(store) == []
+
+
+def test_a_note_sent_with_a_pending_requeue_is_dropped(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+    _service(store).requeue(_scope(store))
+
+    _service(store, clock=FixedClock(_EVEN_LATER)).requeue(_scope(store), note="too late")
+
+    assert _requeue_notes(store) == []
+
+
+def test_a_refused_requeue_buffers_no_note(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+    store.record_release(chunk_id="ch_1", environment_id="e1", released_at=_NOW)
+
+    with pytest.raises(ChunkNotRequeueable):
+        _service(store).requeue(_scope(store), note="use the v2 schema")
+
+    assert _requeue_notes(store) == []
+
+
+class _FailingAfterAppend:
+    """The outbound append that writes its row, then fails — the unit it joined must roll back whole."""
+
+    def __init__(self, store: SqlAlchemyRunnerStore) -> None:
+        self._store = store
+
+    def enqueue_outbound(self, **fields: Any) -> int:
+        self._store.enqueue_outbound(**fields)
+        raise RuntimeError("the append failed")
+
+
+def test_the_note_and_the_mark_commit_together(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+    service = RequeueService(
+        store, _FailingAfterAppend(store), store, store, bound_runner_id(store), FixedClock(_LATER)
+    )
+
+    with pytest.raises(RuntimeError):
+        service.requeue(_scope(store), note="use the v2 schema")
+
+    assert store.pending_requeue_chunk_ids() == set()
+    assert _requeue_notes(store) == []

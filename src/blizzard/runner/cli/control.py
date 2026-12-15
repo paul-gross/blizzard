@@ -424,13 +424,20 @@ def clear_floor(
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("chunk_id")
-def requeue(chunk_id: str, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
+@click.option(
+    "--note", default=None, help="A note reaching every later session on the chunk, recorded under this runner."
+)
+def requeue(
+    chunk_id: str, note: str | None, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor
+) -> None:
     """Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current
     node, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the
     hub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when
     this runner holds no environment for it; repeating a pending requeue changes nothing."""
     with door("requeue") as daemon:
-        resp = daemon.send("post", f"/api/chunks/{chunk_id}/requeues")
+        resp = daemon.send(
+            "post", f"/api/chunks/{chunk_id}/requeues", json_body={"note": note} if note is not None else None
+        )
         if (reading := daemon.refusal(resp)) is not None:
             if reading.type in (REQUEUE_BLOCKED_BY_TAKEOVER, CHUNK_NOT_REQUEUEABLE):
                 raise click.ClickException(f"requeue: chunk {chunk_id} was not requeued: {reading.message}")

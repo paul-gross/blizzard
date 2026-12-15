@@ -54,6 +54,17 @@ def test_an_escalated_chunk_holding_an_environment_gets_its_mark() -> None:
     assert requeue_mark(_SCOPE, _facts(), at=_AT) == RequeueMark(chunk_id="ch_1", at=_AT)
 
 
+def test_the_mark_carries_the_persons_note() -> None:
+    assert requeue_mark(_SCOPE, _facts(), at=_AT, note="use the v2 schema") == RequeueMark(
+        chunk_id="ch_1", at=_AT, note="use the v2 schema"
+    )
+
+
+@pytest.mark.parametrize("note", ["", "  \n\t"])
+def test_a_blank_note_is_no_note(note: str) -> None:
+    assert requeue_mark(_SCOPE, _facts(), at=_AT, note=note) == RequeueMark(chunk_id="ch_1", at=_AT)
+
+
 def test_a_shell_quarantine_does_not_refuse_the_requeue() -> None:
     assert requeue_mark(_SCOPE, replace(_facts(), shell_quarantined=True), at=_AT) == RequeueMark(
         chunk_id="ch_1", at=_AT

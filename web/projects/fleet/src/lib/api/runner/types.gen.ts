@@ -808,6 +808,10 @@ export type ChunkDetail = {
      */
     restarts: Array<RestartView>;
     route: RouteView | null;
+    /**
+     * Runner Requeues
+     */
+    runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
     /**
@@ -4682,6 +4686,40 @@ export type RunnerProblem = {
 };
 
 /**
+ * RunnerRequeueRequest
+ *
+ * The optional body of ``POST /chunks/{id}/requeues`` — a ``note`` reaching every later session on the chunk
+ * through the hub. No body, or a blank note, is no note.
+ */
+export type RunnerRequeueRequest = {
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * RunnerRequeueView
+ *
+ * One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.
+ * ``runner_name`` is null when the runner is no longer registered.
+ */
+export type RunnerRequeueView = {
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Requeued At
+     */
+    requeued_at: string;
+    /**
+     * Runner Name
+     */
+    runner_name: string | null;
+};
+
+/**
  * RunnerSpendsSubscription
  *
  * The ``detail`` of a runner's refused floor clear: ``slug`` names the subscription whose floor to clear instead;
@@ -7482,7 +7520,10 @@ export type RunnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmItem
 export type RunnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmItemsGetResponse = RunnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmItemsGetResponses[keyof RunnerGetPmItemsDeprecatedAliasRunnersRunnerIdApiChunksChunkIdPmItemsGetResponses];
 
 export type RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData = {
-    body?: never;
+    /**
+     * Request
+     */
+    body?: RunnerRequeueRequest | null;
     path: {
         /**
          * Chunk Id

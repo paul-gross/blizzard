@@ -1283,6 +1283,14 @@
               }
             ]
           },
+          "runner_requeues": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunnerRequeueView"
+            },
+            "title": "Runner Requeues",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/ChunkStatus",
             "x-blizzard-open": true
@@ -1365,6 +1373,7 @@
           "restarts",
           "resolutions",
           "requeues",
+          "runner_requeues",
           "artifacts",
           "questions",
           "awaiting_external_merge",
@@ -7847,6 +7856,55 @@
         "title": "RunnerProblem",
         "type": "object"
       },
+      "RunnerRequeueRequest": {
+        "description": "The optional body of ``POST /chunks/{id}/requeues`` \u2014 a ``note`` reaching every later session on the chunk\nthrough the hub. No body, or a blank note, is no note.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "RunnerRequeueRequest",
+        "type": "object"
+      },
+      "RunnerRequeueView": {
+        "description": "One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.\n``runner_name`` is null when the runner is no longer registered.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "requeued_at": {
+            "title": "Requeued At",
+            "type": "string"
+          },
+          "runner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Name"
+          }
+        },
+        "required": [
+          "requeued_at",
+          "runner_name",
+          "note"
+        ],
+        "title": "RunnerRequeueView",
+        "type": "object"
+      },
       "RunnerSpendsSubscription": {
         "description": "The ``detail`` of a runner's refused floor clear: ``slug`` names the subscription whose floor to clear instead;\n``message`` says so in the operator's words.",
         "properties": {
@@ -12538,7 +12596,7 @@
     },
     "/runners/{runner_id}/api/chunks/{chunk_id}/requeues": {
       "post": {
-        "description": "Clear a needs_human chunk's local hold.\n\n``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries\nno open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery\nor release is pending.",
+        "description": "Clear a needs_human chunk's local hold, carrying the optional body's note to the hub.\n\n``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries\nno open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery\nor release is pending.",
         "operationId": "requeue_chunk_runners__runner_id__api_chunks__chunk_id__requeues_post",
         "parameters": [
           {
@@ -12562,6 +12620,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunnerRequeueRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

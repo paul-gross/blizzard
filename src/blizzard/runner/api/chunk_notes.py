@@ -57,6 +57,10 @@ def _rows(source: ChunkNotesSource) -> list[ChunkNoteView]:
             if q.note
         ),
         *(
+            ChunkNoteView(kind="requeue", note=q.note, by=q.runner_name, recorded_at=q.requeued_at)
+            for q in source.runner_requeues
+        ),
+        *(
             ChunkNoteView(
                 kind="restart",
                 note=s.note,

@@ -1,10 +1,17 @@
-"""Requeue wire body: the response to clearing a chunk's local hold."""
+"""Requeue wire bodies: the optional request that clears a chunk's local hold, and its response."""
 
 from __future__ import annotations
 
 from typing import Final
 
 from pydantic import BaseModel
+
+
+class RunnerRequeueRequest(BaseModel):
+    """The optional body of ``POST /chunks/{id}/requeues`` — a ``note`` reaching every later session on the chunk
+    through the hub. No body, or a blank note, is no note."""
+
+    note: str | None = None
 
 
 class RequeueResponse(BaseModel):

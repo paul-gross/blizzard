@@ -13,7 +13,7 @@ from blizzard.runner.api.chunk_scope import requeue_scope
 from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.operator.requeue import ChunkNotRequeueable, RequeueBlockedByOpenTakeover, RequeueService
-from blizzard.wire.requeue import RequeueResponse
+from blizzard.wire.requeue import RequeueResponse, RunnerRequeueRequest
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
@@ -34,15 +34,16 @@ def requeue_chunk(
     chunk_id: str,
     service: FromDishka[RequeueService],
     escalations: FromDishka[IReadEscalationRepository],
+    request: RunnerRequeueRequest | None = None,
 ) -> RequeueResponse | JSONResponse:
-    """Clear a needs_human chunk's local hold.
+    """Clear a needs_human chunk's local hold, carrying the optional body's note to the hub.
 
     ``409`` while the chunk's takeover is still open (end the interactive session first), while the chunk carries
     no open escalation (nothing needs_human to clear) or holds no environment here, or while its binding recovery
     or release is pending."""
     scope = requeue_scope(chunk_id, escalations=escalations)
     try:
-        service.requeue(scope)
+        service.requeue(scope, note=request.note if request is not None else None)
     except RequeueBlockedByOpenTakeover as exc:
         return problem(status.HTTP_409_CONFLICT, "requeue_blocked_by_takeover", str(exc))
     except ChunkNotRequeueable as exc:

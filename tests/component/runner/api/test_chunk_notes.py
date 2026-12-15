@@ -16,6 +16,7 @@ import pytest
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.leases.model import NewLease
+from blizzard.wire.chunk_asks import ChunkNotesSource
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, no_retry_clock
@@ -171,6 +172,28 @@ def test_noted_resolve_requeue_and_restart_reach_chunk_notes_oldest_first(tmp_pa
     assert (rows[1]["node"], rows[1]["choice"], rows[1]["by"]) == (None, None, "operator")
     assert (rows[2]["node"], rows[2]["by"]) == ("build", "operator")
     assert [r["recorded_at"] for r in rows] == sorted(r["recorded_at"] for r in rows)
+
+
+def test_a_runner_requeue_note_is_a_requeue_row_naming_the_runner_in_time_order(tmp_path: Path) -> None:
+    chunk_id, detail = _hub_detail(tmp_path, ("first", "second", "third"))
+    [resolution] = ChunkNotesSource.model_validate(detail).resolutions
+    resolved_at = datetime.fromisoformat(resolution.resolved_at)
+    between = (resolved_at + timedelta(milliseconds=500)).isoformat()
+    detail = {
+        **detail,
+        "runner_requeues": [{"requeued_at": between, "runner_name": "builder", "note": "use the v2 schema"}],
+    }
+
+    with runner_client(_runner_serving(tmp_path, chunk_id, detail)) as client:
+        resp = client.get("/api/leases/lease_1/notes", headers=_HEADERS)
+
+    assert resp.status_code == 200, resp.text
+    assert [(r["kind"], r["by"], r["note"]) for r in resp.json()] == [
+        ("resolution", "operator", "first"),
+        ("requeue", "builder", "use the v2 schema"),
+        ("requeue", "operator", "second"),
+        ("restart", "operator", "third"),
+    ]
 
 
 def test_history_shows_a_row_per_resolution_requeue_and_restart(tmp_path: Path) -> None:
