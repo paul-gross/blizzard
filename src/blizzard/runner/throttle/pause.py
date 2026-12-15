@@ -284,13 +284,9 @@ class IWritePauseRepository(IReadPauseRepository, Protocol):
         reason: str | None = None,
         transaction: LockedRunnerTransaction,
     ) -> int:
-        """Append a local pause/start fact **and** its hub-bound report, atomically,
-        and return the buffered report's seq. Appends rather than upserts:
-        a locally-minted fact, not a mirror; taking the buffer entry here makes the
-        brake and its report crash-atomic (``tests/component/runner/test_ingest_and_pause_verbs.py``).
-        ``reason`` is stored alongside the fact so :meth:`~IReadPauseRepository.local_pause_reason`
-        can read it back locally, not only through the hub-bound report. ``transaction`` locks this runner's key, so the
-        fact commits or rolls back with the brake read that decided it."""
+        """Append a local pause/start fact and its hub-bound report on ``transaction``, which locks this runner's key,
+        and return the report's seq (``tests/component/runner/test_ingest_and_pause_verbs.py``). ``reason`` is what
+        :meth:`~IReadPauseRepository.local_pause_reason` reads back."""
         ...
 
     def record_pause_park(

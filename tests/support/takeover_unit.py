@@ -1,5 +1,5 @@
-"""Record a takeover, ask, requeue, local pause or binding intent the way a test seeds one: inside a unit over the adapter's own
-connections that locks its bound runner's key, opened and committed for the call."""
+"""Record a takeover, ask, requeue, local pause or binding intent the way a test seeds one: inside a unit over the
+adapter's own connections that locks its bound runner's key, opened and committed for the call."""
 
 from __future__ import annotations
 
