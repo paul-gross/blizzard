@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.fact_kinds import REQUEUE_NOTED
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.hub.outbound_buffer import IEnqueueOutbound, requeue_noted_payload
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundEnqueue, requeue_noted_payload
 from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IReadChunkHolds
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
 from blizzard.runner.transactions import IRunnerTransactions, runner_lock
@@ -158,7 +158,7 @@ class RequeueService:
     def __init__(
         self,
         store: IWriteRequeueRepository,
-        outbound: IEnqueueOutbound,
+        outbound: IWriteOutboundEnqueue,
         holds: IReadChunkHolds,
         transactions: IRunnerTransactions,
         runner_id: str,

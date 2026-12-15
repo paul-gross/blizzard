@@ -22,8 +22,8 @@ __all__ = [
     "OUTBOUND_TRANSITIONS",
     "SUBMISSION_KINDS",
     "BufferedFact",
-    "IEnqueueOutbound",
     "IReadOutboundRepository",
+    "IWriteOutboundEnqueue",
     "IWriteOutboundRepository",
     "OutboundEventFields",
     "OutboundFactEntry",
@@ -255,7 +255,7 @@ class IReadOutboundRepository(Protocol):
         ...
 
 
-class IEnqueueOutbound(Protocol):
+class IWriteOutboundEnqueue(Protocol):
     """The outbound buffer's append alone — for a collaborator that buffers a fact and reads nothing back."""
 
     def enqueue_outbound(
@@ -273,7 +273,7 @@ class IEnqueueOutbound(Protocol):
         ...
 
 
-class IWriteOutboundRepository(IReadOutboundRepository, IEnqueueOutbound, Protocol):
+class IWriteOutboundRepository(IReadOutboundRepository, IWriteOutboundEnqueue, Protocol):
     """Read-write outbound-buffer store — held only by the domain."""
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:
