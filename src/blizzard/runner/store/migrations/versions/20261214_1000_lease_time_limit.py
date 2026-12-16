@@ -18,5 +18,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    columns = sa.inspect(op.get_bind()).get_columns("lease_context")
+    if not any(column["name"] == "time_limit_seconds" for column in columns):
+        return
+    copy = "_alembic_tmp_lease_context"[:50]
+    if sa.inspect(op.get_bind()).has_table(copy):
+        op.drop_table(copy)
     with op.batch_alter_table("lease_context") as batch:
         batch.drop_column("time_limit_seconds")

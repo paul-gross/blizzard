@@ -18,6 +18,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    columns = sa.inspect(op.get_bind()).get_columns("shell_attempt_events")
+    if not any(column["name"] == "incarnation" for column in columns):
+        return
     active = (
         op.get_bind()
         .execute(
@@ -30,5 +33,8 @@ def downgrade() -> None:
     )
     if active is not None:
         raise RuntimeError("Drain active shell supervisors before dropping cleanup identities")
+    copy = "_alembic_tmp_shell_attempt_events"[:50]
+    if sa.inspect(op.get_bind()).has_table(copy):
+        op.drop_table(copy)
     with op.batch_alter_table("shell_attempt_events") as batch:
         batch.drop_column("incarnation")

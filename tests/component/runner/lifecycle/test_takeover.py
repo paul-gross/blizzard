@@ -54,9 +54,11 @@ from blizzard.runner.lifecycle.takeover import (
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.child_env import AllowlistedEnv
+from blizzard.runner.store.schema import lease_tokens
 from blizzard.runner.transactions import runner_lock
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
+from tests.support.lease_lock_spy import locked_leases
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -273,6 +275,33 @@ def test_stale_takeover_scope_cannot_open_after_requeue(tmp_path: Path) -> None:
     record_requeue_in_unit(store, chunk_id="ch_1", at=_NOW)
     with pytest.raises(ChunkNotTakeable):
         _two_workspace_service(store).open(stale, force=False)
+
+
+def test_the_takeover_unit_locks_the_reference_lease(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    scope = _open_scope(store)
+    locked = locked_leases(monkeypatch)
+    _service(store).open(scope, force=False)
+    assert locked == [["lease_1"]]
+
+
+def test_a_lease_change_between_the_scope_and_the_unit_refuses_the_open_and_writes_nothing(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    scope = _open_scope(store)
+    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW)
+    store.record_mint(new_mint(NewLease("lease_2", "ch_1", "gr_1", "nd_build", "build", 2, 2, _NOW)))
+    session = SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-b")
+    store.record_spawn("lease_2", pid=200, process_start_time="start-200", session=session, spawned_at=_NOW)
+    written = store.pending_outbound()
+
+    with pytest.raises(ChunkNotTakeable):
+        _service(store).open(scope, force=True)
+    assert store.open_takeovers() == []
+    assert store.pending_outbound() == written
+    assert store.connections.all(store.connections.select(lease_tokens)) == []
 
 
 def test_takeover_refuses_a_shell_quarantined_chunk_and_records_nothing(tmp_path: Path) -> None:

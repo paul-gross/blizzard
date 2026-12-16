@@ -12,6 +12,7 @@ from blizzard.runner.lifecycle.spawn import Environments, Spawner
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.transactions import IRunnerTransactions
+from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -65,6 +66,6 @@ def admit_shell(
     at: datetime,
 ) -> None:
     """The hub's admission of a shell mint, as the drain records it: the ack and its disposition in one unit."""
-    with units.begin() as unit:
+    with lease_locked(units, lease_id) as unit:
         if outbound.ack_shell_mint(seq, lease_id, acked_at=at, transaction=unit):
             lease_record.record_shell_disposition(lease_id, disposition="admitted", at=at, transaction=unit)

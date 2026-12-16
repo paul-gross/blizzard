@@ -671,14 +671,10 @@ class TakeoverService:
         lease_token, token_hash = LeaseToken.mint()
         kills = live and active is not None
 
-        # Fact-before-command (bzh:crash-point-registry): the whole decision — the takeover, the fence fact for
-        # a live entry, the re-minted token, and the entry itself when nothing is left to kill — commits
-        # in one unit before anything is killed or returned. The unit locks the runner's key, the lock every lease
-        # mint, requeue, ask and binding recovery of this runner takes, so the admission is re-derived here on what
-        # they last committed: two opens that both passed admission serialize and the later one is refused, and the
-        # fence sits above every epoch a mint has taken.
+        # Fact-before-command (bzh:crash-point-registry): the decision commits whole before any kill, re-admitted
+        # under the runner key and the reference lease, so no write lands on a lease this unit does not lock.
         with self._transactions.begin() as unit:
-            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)], leases=[reference.lease_id])
             admission = self._admitted_under_lock(scope, admission, force=force, transaction=locked)
             fence_epoch = admission.fence_epoch
             fence_payload = None
@@ -750,10 +746,11 @@ class TakeoverService:
         force: bool,
         transaction: LockedRunnerTransaction,
     ) -> TakeoverAdmission:
-        """Re-admit ``scope`` on what ``transaction`` reads under the runner's lock — the open takeover, a pending
-        recovery or release, the held bindings and active lease, liveness, a buffered submission, a pending requeue
-        and the chunk's latest epoch — and derive the fence from it. Raise the refusal, or
-        :class:`ChunkNotTakeable` when the session or liveness admitted before the unit has changed."""
+        """Re-admit ``scope`` on what ``transaction`` reads under the runner's and the admitted reference lease's
+        locks — the open takeover, a pending recovery or release, the held bindings and active lease, liveness, a
+        buffered submission, a pending requeue and the chunk's latest epoch — and derive the fence from it. Raise the
+        refusal, or :class:`ChunkNotTakeable` when the reference lease, session or liveness admitted before the unit
+        has changed, so no write lands on a lease the unit does not lock."""
         chunk_id = scope.chunk_id
         refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, transaction=transaction))
         facts = self._takeover.hold_facts(chunk_id, transaction=transaction)

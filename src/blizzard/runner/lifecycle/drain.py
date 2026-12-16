@@ -190,11 +190,12 @@ class OutboundDrain:
                 return False  # an incomplete reply does not authorize this or any later sequence
             acked_at = self.ctx.clock.now()
             with self.ctx.stores.transactions.begin() as unit:
+                locked = unit.lock_set(leases=[fact.lease_id])
                 if self.ctx.stores.outbound.ack_shell_mint(
-                    fact.seq, fact.lease_id, acked_at=acked_at, transaction=unit
+                    fact.seq, fact.lease_id, acked_at=acked_at, transaction=locked
                 ):
                     self.ctx.stores.lease_record.record_shell_disposition(
-                        fact.lease_id, disposition=disposition, at=acked_at, transaction=unit
+                        fact.lease_id, disposition=disposition, at=acked_at, transaction=locked
                     )
             self._publish_ack(fact)
             return True

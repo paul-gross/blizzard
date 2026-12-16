@@ -33,3 +33,38 @@ def test_old_supervisor_is_unproven_and_active_proof_cannot_be_dropped(runner_ho
     assert "incarnation" not in {c["name"] for c in sa.inspect(engine).get_columns("shell_attempt_events")}
     migration.upgrade(_REVISION)
     engine.dispose()
+
+
+@pytest.mark.migration_backend_only(
+    "sqlite", reason="PostgreSQL DDL is transactional, so only SQLite keeps a partial downgrade"
+)
+@pytest.mark.parametrize(
+    "partial",
+    [
+        "ALTER TABLE shell_attempt_events DROP COLUMN incarnation",
+        "CREATE TABLE _alembic_tmp_shell_attempt_events (lease_id VARCHAR)",
+    ],
+    ids=["column-gone", "stale-copy"],
+)
+def test_a_downgrade_re_run_from_a_partial_state_completes(runner_host: RunnerHost, partial: str) -> None:
+    config = runner_host(_REVISION)
+    migration = runtime.migration_runner(config)
+    engine = create_engine_from_url(config.db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO shell_attempt_events (runner_id, lease_id, kind, at) VALUES ('r','l','admitted',:at)"
+                ),
+                {"at": T0.isoformat()},
+            )
+            conn.execute(sa.text(partial))
+        migration.downgrade(_PARENT)
+        assert migration.current_revision() == _PARENT
+        inspector = sa.inspect(engine)
+        assert not inspector.has_table("_alembic_tmp_shell_attempt_events")
+        assert "incarnation" not in {c["name"] for c in inspector.get_columns("shell_attempt_events")}
+        with engine.connect() as conn:
+            assert conn.execute(sa.text("SELECT lease_id, kind FROM shell_attempt_events")).all() == [("l", "admitted")]
+    finally:
+        engine.dispose()

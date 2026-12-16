@@ -402,8 +402,9 @@ including stale pass rejection.
 `scripts/check_runner_uow_postgres.py` (`blizzard:postgres-runner-uow-concurrency`) gives each case its own runner store
 migrated to head and races, one connection per thread: the lease, hosting and key locks, overlapping lock sets named in
 different orders, the runner settings compare-and-set and its rollback, the first host settings write and host record
-create, attachment declaration against the judgement capture in both orders, the graph artifact, lease token and
-workspace prompt first writes, and the first allocation of the outbox and fact counters.
+create, attachment declaration against the judgement capture in both orders, an ask against the attempt close and a
+takeover open against the capture in both orders, the drain's shell-mint disposition behind a lease writer, the graph
+artifact, lease token and workspace prompt first writes, and the first allocation of the outbox and fact counters.
 
 Locally, set `BLIZZARD_UOW_POSTGRES_URL` to a Postgres server whose user may create and drop databases and run
 `uv run --extra postgres python scripts/check_hub_uow_postgres.py` or

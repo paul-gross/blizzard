@@ -275,7 +275,7 @@ class AskService:
         lease = worker.lease
         question_id = Id.mint(IdPrefix.QUESTION, self._clock).value
         with self._transactions.begin() as unit:
-            locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
+            locked = unit.lock_set(keys=[runner_lock(self._runner_id)], leases=[lease.lease_id])
             check_askable(worker, self._holds.hold_facts(lease.chunk_id, transaction=locked))
             self._store.record_ask(
                 lease_id=lease.lease_id,
