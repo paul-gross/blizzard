@@ -107,13 +107,10 @@ def test_a_miss_prints_its_own_distinguishable_reason(tmp_path: Path, reason: Sa
     assert expected in result.output
 
 
-def test_a_not_started_window_prints_by_label_beside_a_running_one(tmp_path: Path) -> None:
+def test_a_not_started_window_alone_prints_by_label_not_as_no_windows(tmp_path: Path) -> None:
     root = _runtime(tmp_path)
     _declare_credentials(root, _credentials(tmp_path, "live.json", _FAR_FUTURE_MILLIS))
-    body = {
-        "five_hour": {"utilization": 0, "resets_at": None},
-        "seven_day": {"utilization": 12, "resets_at": "2099-01-01T00:00:00+00:00"},
-    }
+    body = {"five_hour": {"utilization": 0, "resets_at": None}}
 
     def answers(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, json=body)
@@ -122,5 +119,4 @@ def test_a_not_started_window_prints_by_label_beside_a_running_one(tmp_path: Pat
 
     assert result.exit_code == 0, result.output
     assert "  5h: not started" in result.output
-    assert "  7d: 12.0% used" in result.output
     assert "(no windows reported)" not in result.output

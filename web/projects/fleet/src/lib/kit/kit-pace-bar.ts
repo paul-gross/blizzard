@@ -81,7 +81,7 @@ export class KitPaceBar {
   /** The window's limit applies but has not started — drawn as "not started", its figures unread. */
   readonly notStarted = input(false);
 
-  /** What the `blocks` variant's accessible name leads with, ahead of the window's figures — the subscription it belongs to. */
+  /** What the `blocks` variant's accessible name leads with, ahead of the window's reading — the subscription it belongs to. */
   readonly subject = input<string | null>(null);
 
   protected readonly clampedUtilization = computed(() => clampPct(this.utilizationPct()));
@@ -94,7 +94,7 @@ export class KitPaceBar {
   /** Usage is past the window's clock — on pace to exhaust the window before it resets. */
   protected readonly ahead = computed(() => !this.notStarted() && this.clampedUtilization() > this.clampedElapsed());
 
-  /** The figures, for the `blocks` variant's tooltip: "5h · 62% used · 70% of window". */
+  /** The `blocks` variant's tooltip: "5h · 62% used · 70% of window", or "5h · not started". */
   protected readonly hint = computed(() =>
     this.notStarted()
       ? `${this.label()} · not started`

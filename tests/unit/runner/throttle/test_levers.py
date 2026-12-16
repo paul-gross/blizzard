@@ -203,6 +203,12 @@ def test_unnamed_pace_admits_as_not_started_when_no_window_is_running() -> None:
     assert answer.reading == "5h: not started"
 
 
+def test_pace_naming_an_absent_window_declines_though_another_has_not_started() -> None:
+    answer = _pace(PaceSettings(window="5h"), _sample(not_started=("7d",)))
+
+    assert (answer.admits, answer.reading) == (False, "window 5h not reported")
+
+
 def test_a_window_whose_reset_has_passed_is_unread_not_a_zero() -> None:
     gone = _window("7d", 99.0, -timedelta(minutes=1), seconds=_WEEK)
 
