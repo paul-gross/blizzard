@@ -47,7 +47,8 @@ module and places each test; `file` places the test modules a walk of the run's 
 before import, every module another shard owns, so a shard pays to import only its own modules. A module the walk does
 not find keeps a stable-hash owner. The pytest tier splits by `file`, across its many modules; the service tier's Python
 half splits by `test`, since a few of its modules hold most of its tests. The Playwright pool's unit is the (project,
-spec file) pair, run through `mise run playwright-shard`, never Playwright's own `--shard`. A test that carries no tier
+spec file) pair, run through `mise run playwright-shard`, never Playwright's own `--shard`. Each service Playwright
+shard runs one worker so independent daemon stacks do not compete for the same runner's CPU. A test that carries no tier
 marker fails collection in whichever shard collects it. A `*-result` job reports each sharded tier under its single
 check name — `gate / pytest (unit + component)`, `upper-tiers / service tier (blizzard:service-test)` — so a
 required-check list names the tier, not its shard count. The runner refusal aggregate coverage census
