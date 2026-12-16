@@ -1600,6 +1600,18 @@
           "type": "text"
         },
         {
+          "help": "A note reaching every later session on the chunk, recorded under this runner.",
+          "hidden": false,
+          "kind": "option",
+          "name": "note",
+          "opts": [
+            "--note"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
           "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
           "hidden": false,
           "kind": "option",

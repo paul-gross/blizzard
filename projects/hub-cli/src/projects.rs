@@ -7,7 +7,7 @@ use crate::listing::render;
 use fleet_cli_core::{Answer, Failure, Input, output, segment};
 use fleet_cli_domain::{
     ProjectId,
-    project::{self, ProjectSource},
+    project::{self, ProjectSource, ReadError},
 };
 use serde_json::{Value, json};
 
@@ -41,38 +41,32 @@ impl ProjectSource for ProjectReader<'_> {
         Ok((answer, owner))
     }
 
-    fn sources(&self, owner: &ProjectId) -> Result<Self::Sources, Failure> {
+    fn sources(&self, _: &ProjectId) -> Result<(Self::Sources, Vec<String>), Failure> {
         let answer = self
             .port
             .request("GET", self.sub("source-links"))
             .decode::<SourceLinksView>()?;
-        if !owner.owns_all(
-            answer
-                .value
-                .source_links
-                .iter()
-                .map(|row| row.project_id.as_str()),
-        ) {
-            return Err(self.inconsistent(&self.sub("source-links")));
-        }
-        Ok(answer)
+        let owners = answer
+            .value
+            .source_links
+            .iter()
+            .map(|row| row.project_id.clone())
+            .collect();
+        Ok((answer, owners))
     }
 
-    fn repositories(&self, owner: &ProjectId) -> Result<Self::Repositories, Failure> {
+    fn repositories(&self, _: &ProjectId) -> Result<(Self::Repositories, Vec<String>), Failure> {
         let answer = self
             .port
             .request("GET", self.sub("repository-links"))
             .decode::<RepositoryLinksView>()?;
-        if !owner.owns_all(
-            answer
-                .value
-                .repository_links
-                .iter()
-                .map(|row| row.project_id.as_str()),
-        ) {
-            return Err(self.inconsistent(&self.sub("repository-links")));
-        }
-        Ok(answer)
+        let owners = answer
+            .value
+            .repository_links
+            .iter()
+            .map(|row| row.project_id.clone())
+            .collect();
+        Ok((answer, owners))
     }
 }
 
@@ -167,13 +161,18 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         format!("{root}/{}", segment(target)?)
     };
     if verb == "get" && kind == "project" {
+        let reader = ProjectReader {
+            port: c,
+            path: &path,
+        };
         let project::Detail {
             mut project,
             mut sources,
             mut repositories,
-        } = project::read(&ProjectReader {
-            port: c,
-            path: &path,
+        } = project::read(&reader).map_err(|e| match e {
+            ReadError::Source(failure) => failure,
+            ReadError::MixedSources => reader.inconsistent(&reader.sub("source-links")),
+            ReadError::MixedRepositories => reader.inconsistent(&reader.sub("repository-links")),
         })?;
         return Ok(if i.has("json") {
             project.raw["source_links"] = sources.raw["source_links"].take();

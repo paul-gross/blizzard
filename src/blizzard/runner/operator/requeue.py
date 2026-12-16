@@ -1,11 +1,13 @@
 """The operator requeue — ``blizzard runner requeue <chunk-id>``.
 
-The explicit hand-back after a human worked a needs_human chunk interactively. Appends the clearing fact
-only (``bzh:crash-exemptions-runner``); the route is never released and the retry budget is **carried, not
-reset**: a requeue buys exactly one more try. :meth:`RequeueScope.standing` says when it is legal."""
+The explicit hand-back after a human worked a needs_human chunk interactively. Appends the clearing fact, and with it
+the person's note bound for the hub, in one unit (``bzh:crash-exemptions-runner``); the route is never released and the
+retry budget is **carried, not reset**: a requeue buys exactly one more try. :meth:`RequeueScope.standing` says when
+it is legal."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -14,7 +16,9 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.fact_kinds import REQUEUE_NOTED
 from blizzard.foundation.roles import domain_model
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundEnqueue, requeue_noted_payload
 from blizzard.runner.leases.chunk_hold import ChunkHoldFacts, IReadChunkHolds
 from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
 from blizzard.runner.transactions import IRunnerTransactions, runner_lock
@@ -124,48 +128,65 @@ class RequeueScope:
 @domain_model
 @dataclass(frozen=True)
 class RequeueMark:
-    """The clearing fact a legal requeue writes."""
+    """The clearing fact a legal requeue writes, and the person's note it carries to the hub — ``None`` when none
+    was left, or it was blank."""
 
     chunk_id: str
     at: datetime
+    note: str | None = None
 
 
-def requeue_mark(scope: RequeueScope, facts: ChunkHoldFacts, *, at: datetime) -> RequeueMark | None:
-    """The mark that clears ``scope``'s local needs_human hold at ``at``; ``None`` where a requeue is already pending;
-    or the :class:`RequeueError` its :meth:`~RequeueScope.standing` raises."""
+def requeue_mark(
+    scope: RequeueScope, facts: ChunkHoldFacts, *, at: datetime, note: str | None = None
+) -> RequeueMark | None:
+    """The mark that clears ``scope``'s local needs_human hold at ``at``, carrying ``note`` unless it is blank; ``None``
+    where a requeue is already pending, so its note is dropped; or the :class:`RequeueError` its
+    :meth:`~RequeueScope.standing` raises."""
     standing = scope.standing(facts)
     refusal = REQUEUE_REFUSALS[standing]
     if refusal is not None:
         raise refusal(_REFUSAL_TEXT[standing].format(chunk_id=scope.chunk_id))
     if standing is RequeueStanding.PENDING:
         return None
-    return RequeueMark(chunk_id=scope.chunk_id, at=at)
+    return RequeueMark(chunk_id=scope.chunk_id, at=at, note=note if note is not None and note.strip() else None)
 
 
 class RequeueService:
-    """Composition-root-wired: the requeue store, the chunk-hold reads, the runner's units and the key they lock, and
-    the clock."""
+    """Composition-root-wired: the requeue store, the outbound buffer's append, the chunk-hold reads, the runner's units
+    and the key they lock, and the clock."""
 
     def __init__(
         self,
         store: IWriteRequeueRepository,
+        outbound: IWriteOutboundEnqueue,
         holds: IReadChunkHolds,
         transactions: IRunnerTransactions,
         runner_id: str,
         clock: IClock,
     ) -> None:
         self._store = store
+        self._outbound = outbound
         self._holds = holds
         self._transactions = transactions
         self._runner_id = runner_id
         self._clock = clock
 
-    def requeue(self, scope: RequeueScope) -> None:
+    def requeue(self, scope: RequeueScope, *, note: str | None = None) -> None:
         """Clear ``scope.chunk_id``'s local needs_human hold, or raise the ``409``-mapped
         refusal :func:`requeue_mark` names. ``scope`` is already resolved by the caller
-        (``bzh:domain-takes-objects``)."""
+        (``bzh:domain-takes-objects``). The mark's note is buffered for the hub in the unit that writes the mark."""
         with self._transactions.begin() as unit:
             locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
-            mark = requeue_mark(scope, self._holds.hold_facts(scope.chunk_id, transaction=locked), at=self._clock.now())
+            facts = self._holds.hold_facts(scope.chunk_id, transaction=locked)
+            mark = requeue_mark(scope, facts, at=self._clock.now(), note=note)
             if mark is not None:
                 self._store.record_requeue(chunk_id=mark.chunk_id, at=mark.at, transaction=locked)
+                if mark.note is not None:
+                    self._outbound.enqueue_outbound(
+                        kind=REQUEUE_NOTED,
+                        chunk_id=mark.chunk_id,
+                        lease_id=None,
+                        payload=json.dumps(requeue_noted_payload(mark.chunk_id, mark.note, at=mark.at)),
+                        created_at=mark.at,
+                        transaction=locked,
+                    )

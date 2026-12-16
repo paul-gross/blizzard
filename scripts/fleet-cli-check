@@ -20,6 +20,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 .venv/bin/python tests/fleet-cli/compare.py "$mode" "${roles[@]}"
+.venv/bin/python tests/fleet-cli/context.py slice "${roles[@]}"
 # Both roles share argument parsing, response validation and transport.
 .venv/bin/python tests/fleet-cli/refusals.py
 .venv/bin/python tests/fleet-cli/successes.py
@@ -37,6 +38,7 @@ for role in "${roles[@]}"; do
 done
 if [[ $mode == full ]]; then
   .venv/bin/python tests/fleet-cli/contracts.py
+  .venv/bin/python tests/fleet-cli/context.py full
   cargo build --locked -p fleet-cli-core --example handoff-probe
   .venv/bin/python tests/fleet-cli/handoff.py
   node tests/fleet-cli/routes.mjs

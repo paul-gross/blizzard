@@ -1554,7 +1554,7 @@ export type Candidate = {
     /**
      * Policy
      */
-    policy: string;
+    policy: 'always' | 'changed';
     /**
      * Repository Name
      */
@@ -2260,6 +2260,10 @@ export type ChunkDetail = {
      */
     restarts: Array<RestartView>;
     route: RouteView | null;
+    /**
+     * Runner Requeues
+     */
+    runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
     /**
@@ -3547,10 +3551,7 @@ export type ClaimedRepositoryTarget = {
      * Base Branch
      */
     base_branch: string;
-    /**
-     * History
-     */
-    history?: string | null;
+    history?: RepositoryHistoryName | null;
     /**
      * Repository Id
      */
@@ -6733,13 +6734,18 @@ export type EventView = {
 /**
  * EventsResponse
  *
- * The operational event feed, newest first (bounded).
+ * One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older
+ * page; it is null on the last page.
  */
 export type EventsResponse = {
     /**
      * Events
      */
     events: Array<EventView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
 };
 
 /**
@@ -14745,10 +14751,7 @@ export type RouteClaimIncompatibleProblem = {
  * A claim denied for now.
  */
 export type RouteClaimNotReadyProblem = {
-    /**
-     * Chunk Status
-     */
-    chunk_status: string;
+    chunk_status: ChunkStatus;
     /**
      * Detail
      */
@@ -14837,10 +14840,7 @@ export type RouteClaimResponse = {
  * A claim denial for a terminal chunk.
  */
 export type RouteClaimTerminalProblem = {
-    /**
-     * Chunk Status
-     */
-    chunk_status: string;
+    chunk_status: ChunkStatus;
     /**
      * Detail
      */
@@ -16564,6 +16564,27 @@ export type RunnerReinstateInterruptedProblem = {
      */
     type: 'urn:blizzard:problem:runner-reinstate-interrupted';
     [key: string]: unknown;
+};
+
+/**
+ * RunnerRequeueView
+ *
+ * One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.
+ * ``runner_name`` is null when the runner is no longer registered.
+ */
+export type RunnerRequeueView = {
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Requeued At
+     */
+    requeued_at: string;
+    /**
+     * Runner Name
+     */
+    runner_name: string | null;
 };
 
 /**
@@ -26486,6 +26507,18 @@ export type ListEventsApiEventsGetData = {
          * Since
          */
         since?: string | null;
+        /**
+         * Until
+         */
+        until?: string | null;
+        /**
+         * Kind
+         */
+        kind?: string | null;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
         /**
          * Limit
          */

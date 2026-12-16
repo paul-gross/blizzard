@@ -1,6 +1,9 @@
 pub mod clock;
+pub mod codec;
 mod document;
+pub mod host;
 pub use document::Document;
+pub mod context;
 mod contract;
 pub mod endpoint;
 mod grammar;

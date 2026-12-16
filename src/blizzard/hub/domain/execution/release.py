@@ -23,8 +23,36 @@ class ReleaseRefusalKind(StrEnum):
     NOT_HOLDER = "not-holder"
     #: The chunk's derived status is not one :attr:`ChunkVerb.RELEASE` is legal from.
     NOT_RUNNING = "not-running"
-    #: The chunk has moved past the epoch the caller last saw it at.
-    STALE = "stale"
+    STALE_EPOCH = "stale-epoch"
+    MOVED_ROUTE = "moved-route"
+    CHANGED_BINDING = "changed-binding"
+    COMPLETE_BINDING = "complete-binding"
+
+
+_RELEASE_DETAILS = {
+    ReleaseRefusalKind.NOT_HOLDER: "release refused: not-holder",
+    ReleaseRefusalKind.NOT_RUNNING: "release refused: not-running",
+    ReleaseRefusalKind.STALE_EPOCH: "release refused: stale",
+    ReleaseRefusalKind.MOVED_ROUTE: "route observation changed",
+    ReleaseRefusalKind.CHANGED_BINDING: "route observation changed",
+    ReleaseRefusalKind.COMPLETE_BINDING: "route observation changed",
+}
+_INCOMPLETE_DETAILS = {
+    ReleaseRefusalKind.NOT_HOLDER: "route not held",
+    ReleaseRefusalKind.NOT_RUNNING: "recovery refused",
+    ReleaseRefusalKind.STALE_EPOCH: "stale epoch",
+    ReleaseRefusalKind.MOVED_ROUTE: "binding observation changed",
+    ReleaseRefusalKind.CHANGED_BINDING: "binding observation changed",
+    ReleaseRefusalKind.COMPLETE_BINDING: "binding observation changed",
+}
+_DORMANT_DETAILS = {
+    ReleaseRefusalKind.NOT_HOLDER: "route not held",
+    ReleaseRefusalKind.NOT_RUNNING: "recovery refused",
+    ReleaseRefusalKind.STALE_EPOCH: "binding observation changed",
+    ReleaseRefusalKind.MOVED_ROUTE: "binding observation changed",
+    ReleaseRefusalKind.CHANGED_BINDING: "binding observation changed",
+    ReleaseRefusalKind.COMPLETE_BINDING: "binding observation changed",
+}
 
 
 class ReleaseRefused(Exception):
@@ -79,16 +107,16 @@ def refuse_release(
     ):
         return ReleaseRefusalKind.NOT_RUNNING
     if epoch != (facts.latest_epoch() or 0):
-        return ReleaseRefusalKind.STALE
+        return ReleaseRefusalKind.STALE_EPOCH
     if expected_route_id is not None and route.route_id != expected_route_id:
-        return ReleaseRefusalKind.STALE
+        return ReleaseRefusalKind.MOVED_ROUTE
     if observed_binding is not None and not observed_binding.matches(route):
-        return ReleaseRefusalKind.STALE
+        return ReleaseRefusalKind.CHANGED_BINDING
     route_workspace_ids: frozenset[str | None] = frozenset([route.workspace_id])
     if verb == ChunkVerb.RELEASE_INCOMPLETE_BINDING and (
         frozenset(route.environment_ids) == local_environment_ids and local_workspace_ids == route_workspace_ids
     ):
-        return ReleaseRefusalKind.STALE
+        return ReleaseRefusalKind.COMPLETE_BINDING
     return None
 
 
@@ -140,9 +168,7 @@ class ReleaseService:
                 route, facts, runner_id=runner_id, epoch=epoch, expected_route_id=expected_route_id
             )
             if refusal is not None:
-                if refusal is ReleaseRefusalKind.STALE and epoch == (facts.latest_epoch() or 0):
-                    raise ReleaseRefused(chunk.chunk_id, refusal, "route observation changed")
-                raise ReleaseRefused(chunk.chunk_id, refusal, f"release refused: {refusal}")
+                raise ReleaseRefused(chunk.chunk_id, refusal, _RELEASE_DETAILS[refusal])
             return self._route.record_route_released(
                 chunk.chunk_id,
                 at=self._clock.now(),
@@ -188,15 +214,7 @@ class ReleaseService:
                 local_workspace_ids=frozenset(local_workspace_ids),
             )
             if refusal is not None:
-                detail = (
-                    "route not held"
-                    if refusal is ReleaseRefusalKind.NOT_HOLDER
-                    else "recovery refused"
-                    if refusal is ReleaseRefusalKind.NOT_RUNNING
-                    else "stale epoch"
-                    if epoch != (facts.latest_epoch() or 0)
-                    else "binding observation changed"
-                )
+                detail = _INCOMPLETE_DETAILS[refusal]
                 raise ReleaseRefused(chunk.chunk_id, refusal, detail)
             return self._route.record_route_released(
                 chunk.chunk_id,
@@ -230,11 +248,7 @@ class ReleaseService:
                 observed_binding=ObservedBinding(route_id, workspace_id, frozenset(environment_ids)),
             )
             if refusal is not None:
-                detail = {
-                    ReleaseRefusalKind.NOT_HOLDER: "route not held",
-                    ReleaseRefusalKind.NOT_RUNNING: "recovery refused",
-                    ReleaseRefusalKind.STALE: "binding observation changed",
-                }[refusal]
+                detail = _DORMANT_DETAILS[refusal]
                 raise ReleaseRefused(chunk.chunk_id, refusal, detail)
             return self._route.record_route_released(
                 chunk.chunk_id,

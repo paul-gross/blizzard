@@ -2632,8 +2632,13 @@
             "type": "array"
           },
           "policy": {
+            "enum": [
+              "always",
+              "changed"
+            ],
             "title": "Policy",
-            "type": "string"
+            "type": "string",
+            "x-blizzard-open": true
           },
           "repository_name": {
             "anyOf": [
@@ -3973,6 +3978,14 @@
               }
             ]
           },
+          "runner_requeues": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunnerRequeueView"
+            },
+            "title": "Runner Requeues",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/ChunkStatus",
             "x-blizzard-open": true
@@ -4055,6 +4068,7 @@
           "restarts",
           "resolutions",
           "requeues",
+          "runner_requeues",
           "artifacts",
           "questions",
           "awaiting_external_merge",
@@ -6161,13 +6175,12 @@
           "history": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RepositoryHistoryName"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "History"
+            ]
           },
           "repository_id": {
             "title": "Repository Id",
@@ -11491,7 +11504,7 @@
         "type": "object"
       },
       "EventsResponse": {
-        "description": "The operational event feed, newest first (bounded).",
+        "description": "One page of the operational event feed, newest first. ``next_cursor`` is the ``cursor`` of the next, older\npage; it is null on the last page.",
         "properties": {
           "events": {
             "default": [],
@@ -11500,10 +11513,22 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
-          "events"
+          "events",
+          "next_cursor"
         ],
         "title": "EventsResponse",
         "type": "object"
@@ -18566,6 +18591,7 @@
             "external_subscription_usage.sampled": "#/components/schemas/UsageSampledFact",
             "lease.minted": "#/components/schemas/LeaseMintedFact",
             "question.asked": "#/components/schemas/QuestionAskedFact",
+            "requeue.noted": "#/components/schemas/RequeueNotedFact",
             "runner.locally_paused": "#/components/schemas/RunnerPausedFact",
             "runner.locally_resumed": "#/components/schemas/RunnerResumedFact",
             "usage.recorded": "#/components/schemas/UsageRecordedFact"
@@ -18584,6 +18610,9 @@
           },
           {
             "$ref": "#/components/schemas/AnswerDeliveredFact"
+          },
+          {
+            "$ref": "#/components/schemas/RequeueNotedFact"
           },
           {
             "$ref": "#/components/schemas/RunnerPausedFact"
@@ -24150,6 +24179,66 @@
         "title": "RepositoryTarget",
         "type": "object"
       },
+      "RequeueNoted": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "chunk_id"
+        ],
+        "title": "RequeueNoted",
+        "type": "object"
+      },
+      "RequeueNotedFact": {
+        "properties": {
+          "kind": {
+            "const": "requeue.noted",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RequeueNoted"
+          },
+          "seq": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "payload"
+        ],
+        "title": "RequeueNotedFact",
+        "type": "object"
+      },
       "RequeueView": {
         "description": "One hub requeue on the chunk. ``requeued_by`` is who requeued it, null when no requeuer is recorded.",
         "properties": {
@@ -24723,8 +24812,8 @@
         "description": "A claim denied for now.",
         "properties": {
           "chunk_status": {
-            "title": "Chunk Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ChunkStatus",
+            "x-blizzard-open": true
           },
           "detail": {
             "title": "Detail",
@@ -24841,8 +24930,8 @@
         "description": "A claim denial for a terminal chunk.",
         "properties": {
           "chunk_status": {
-            "title": "Chunk Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ChunkStatus",
+            "x-blizzard-open": true
           },
           "detail": {
             "title": "Detail",
@@ -27735,6 +27824,37 @@
           "status"
         ],
         "title": "RunnerReinstateInterruptedProblem",
+        "type": "object"
+      },
+      "RunnerRequeueView": {
+        "description": "One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.\n``runner_name`` is null when the runner is no longer registered.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "requeued_at": {
+            "title": "Requeued At",
+            "type": "string"
+          },
+          "runner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Name"
+          }
+        },
+        "required": [
+          "requeued_at",
+          "runner_name",
+          "note"
+        ],
+        "title": "RunnerRequeueView",
         "type": "object"
       },
       "RunnerResumedFact": {
@@ -48009,7 +48129,7 @@
     },
     "/api/events": {
       "get": {
-        "description": "The ``event_log`` unified with open escalations, newest first, bounded.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``project`` filters apply to both halves, the\nevent log and the open escalations alike. Under ``project``, a row naming a chunk is kept when the chunk is the\nproject's, a row naming only a runner when that runner serves it, and a row naming neither always. A tz-naive\n``since`` is coerced to UTC so the escalations' aware ``recorded_at`` comparison never raises against it.",
+        "description": "One page of the ``event_log`` unified with open escalations, newest first.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to\nboth halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and\n``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk\nis kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming\nneither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``\ncomparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.",
         "operationId": "list_events_api_events_get",
         "parameters": [
           {
@@ -48079,11 +48199,60 @@
           },
           {
             "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 200,
-              "maximum": 200,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -48162,6 +48331,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedCursorProblem"
                 }
               }
             },

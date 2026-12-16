@@ -27,7 +27,7 @@ from blizzard.hub.delivery.actions.landing.checks import (
 )
 from blizzard.hub.delivery.actions.landing.findings import FAILED, FOREIGN, REFUSED_RECORD, WAIT, DeliveryCause
 from blizzard.hub.delivery.actions.landing.head_gate import gate_head
-from blizzard.hub.delivery.actions.landing.history import Shape, shape
+from blizzard.hub.delivery.actions.landing.history import Shape, required_method, shape
 from blizzard.hub.delivery.actions.landing.history import methods as history_methods
 from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -382,7 +382,7 @@ class PullRequest:
                     ActionEscalation(
                         EscalationCause.FORGE_CONFIG,
                         f"{self}: {self.target.record.history} history requires "
-                        f"{'squash' if self.target.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                        f"{required_method(self.target.record.history)}; "
                         f"allowed methods: {options.describe()}",
                     )
                 )
@@ -595,7 +595,7 @@ async def _routed(pull: PullRequest) -> RepoState:
                 ActionEscalation(
                     EscalationCause.FORGE_CONFIG,
                     f"{pull}: {repo.record.history} history requires "
-                    f"{'squash' if repo.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                    f"{required_method(repo.record.history)}; "
                     f"allowed methods: {strict_options.describe()}",
                 )
             )
@@ -654,7 +654,7 @@ async def _routed(pull: PullRequest) -> RepoState:
                     ActionEscalation(
                         EscalationCause.FORGE_CONFIG,
                         f"{pull}: {repo.record.history} history requires "
-                        f"{'squash' if repo.record.history == RepositoryHistory.SINGLE_COMMIT else 'rebase'}; "
+                        f"{required_method(repo.record.history)}; "
                         f"allowed methods: {options.describe()}",
                     )
                 )

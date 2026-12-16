@@ -25,13 +25,21 @@ from blizzard.foundation.fact_kinds import (
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.event_log import EventLogService, LoggedEvent
-from blizzard.hub.domain.chunk.model import PROJECTED_EVENT_KINDS, Chunk, ChunkFacts, NodeQuestion, QuestionDelivery
+from blizzard.hub.domain.chunk.model import (
+    PROJECTED_EVENT_KINDS,
+    Chunk,
+    ChunkFacts,
+    NodeQuestion,
+    QuestionDelivery,
+    person_note,
+)
 from blizzard.hub.domain.chunk.ports.escalations import EscalationWrite, IWriteChunkEscalationsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
+from blizzard.hub.domain.chunk.ports.runner_requeues import IWriteChunkRunnerRequeuesRepository
 from blizzard.hub.domain.chunk.ports.usage import IWriteChunkUsageRepository
 from blizzard.hub.domain.chunk.terminal import terminal_under_lock
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN, RouteToken
@@ -125,6 +133,14 @@ class _DeliveryRefusal:
 
 @domain_model
 @dataclass(frozen=True)
+class _HolderRefusal:
+    """A chunk-scoped fact from a runner that does not hold the chunk's live route, read under its chunk's lock."""
+
+    chunk_id: str
+
+
+@domain_model
+@dataclass(frozen=True)
 class _Landing:
     """An admitted fact's unfenced write. ``write`` runs in the unit that advances the mark and answers the row id
     the ack carries, or the event it logged (whose row id the ack carries); ``committed`` runs on what ``write``
@@ -142,7 +158,7 @@ class _LockedLanding:
     the token that unit locked, and may answer the fence's refusal or a delivery refusal decided from reads on it."""
 
     locks: str
-    write: Callable[[LockedTransaction], _Written | FenceRefusal | _DeliveryRefusal]
+    write: Callable[[LockedTransaction], _Written | FenceRefusal | _DeliveryRefusal | _HolderRefusal]
     committed: Callable[[_Written], object] | None = None
 
 
@@ -176,6 +192,7 @@ class FactIngestService:
         escalations: IWriteChunkEscalationsRepository,
         questions: IWriteChunkQuestionsRepository,
         usage: IWriteChunkUsageRepository,
+        runner_requeues: IWriteChunkRunnerRequeuesRepository,
         events: EventLogService,
         fleet: FleetService,
         retired: RetiredRunnerGuard,
@@ -188,6 +205,7 @@ class FactIngestService:
         self._escalations = escalations
         self._questions = questions
         self._usage = usage
+        self._runner_requeues = runner_requeues
         self._events = events
         self._fleet = fleet
         self._retired = retired
@@ -336,7 +354,7 @@ class FactIngestService:
             return False, None
         with self._transactions.begin() as unit:
             transaction: Transaction
-            written: _Written | FenceRefusal | _DeliveryRefusal
+            written: _Written | FenceRefusal | _DeliveryRefusal | _HolderRefusal
             if isinstance(landing, _LockedLanding):
                 locked = unit.lock_chunks([landing.locks])
                 transaction, written = locked, landing.write(locked)
@@ -347,6 +365,9 @@ class FactIngestService:
                 return self._fenced(fact.kind, landing.locks, written)
             if isinstance(written, _DeliveryRefusal):
                 _log.warning("answer delivery rejected", question_id=written.question_id, detail=written.detail)
+                return False, None
+            if isinstance(written, _HolderRefusal):
+                _log.warning("fact from a runner not holding the route", kind=fact.kind, chunk_id=written.chunk_id)
                 return False, None
             self._route.set_runner_high_water(
                 runner_id, seq=fact.seq, expected=expected, at=now, transaction=transaction
@@ -403,6 +424,8 @@ class FactIngestService:
             )
         if isinstance(fact, bodies.EventRecorded):
             return self._event_landing(runner_id, fact, chunks=chunks, runner_name=runner_name, now=now)
+        if isinstance(fact, bodies.RequeueNoted):
+            return self._requeue_note_landing(runner_id, fact, now=now)
         if isinstance(fact, bodies.AnswerDelivered):
             # Records that the resume-with-answer ran; derives no status of its own.
             return self._answer_landing(fact.question_id, fact.chunk_id, now=now)
@@ -583,6 +606,26 @@ class FactIngestService:
                 "runner external usage miss landed", runner_id=runner_id, slug=slug, reason=reason, missed_at=missed_at
             ),
         )
+
+    def _requeue_note_landing(self, runner_id: str, fact: bodies.RequeueNoted, *, now: datetime) -> _LockedLanding:
+        """A runner requeue's note, under its chunk's row lock: refused unless ``runner_id`` holds the chunk's live
+        route, read under that lock. A blank note writes nothing but still advances the mark. Recorded apart from
+        the hub's own requeues, so it derives no status, closes no escalation and spends no retry."""
+        chunk_id = fact.chunk_id
+        note = person_note(fact.note)
+        requeued_at = parse_instant(fact.at, now)
+
+        def write(transaction: LockedTransaction) -> _HolderRefusal | None:
+            route = self._route.route_of(chunk_id, transaction=transaction)
+            if route is None or route.runner_id != runner_id:
+                return _HolderRefusal(chunk_id)
+            if note is not None:
+                self._runner_requeues.record_runner_requeue(
+                    chunk_id, runner_id=runner_id, note=note, requeued_at=requeued_at, at=now, transaction=transaction
+                )
+            return None
+
+        return _LockedLanding(locks=chunk_id, write=write)
 
     def _answer_landing(self, question_id: str, chunk_id: str, *, now: datetime) -> _LockedLanding:
         """An ``answer.delivered`` as :meth:`NodeQuestion.delivery` decides, inside the unit that locks the reported

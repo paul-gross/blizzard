@@ -16,6 +16,7 @@ from blizzard.hub.domain.config.check_definitions import (
     IReadCheckRepository,
     IWriteCheckRepository,
     ProjectChecks,
+    checks_owner_lock,
 )
 from blizzard.hub.domain.kernel.transactions import IHubReadUnits, IHubTransactions
 from blizzard.hub.store.schema import projects
@@ -86,6 +87,7 @@ def test_rollback_discards_local_definition_revision_and_history(tmp_path: Path)
         OP, kind, project, 1, ChangeOp.EDIT, edit.diff(before), hub.default_adapter(IClock).now(), project_id=project
     )
     with pytest.raises(RuntimeError, match="abort"), hub.default_adapter(IHubTransactions).begin() as tx:
+        tx = tx.lock_set(keys=[checks_owner_lock(owner)])
         current = checks.for_update(owner, tx)
         saved = checks.replace_local(owner, current.revision, edit.apply(current, owner.scope()), change, tx)
         assert saved.revision == 1

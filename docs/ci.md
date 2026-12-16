@@ -629,12 +629,14 @@ Use rustup on PATH (`rust-toolchain.toml` selects Rust, Clippy and rustfmt), Nod
 and sibling blizzard-mock environments and `npm ci` in `tests/`. `scripts/fleet-cli-setup` builds both clients locked
 and the pinned Winter launcher from GitHub or a local git checkout via `WINTER_SOURCE`. Playwright prepares these lazily
 on first fixture use. `cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds
-lint, registration drift and scripted comparisons. Append `hub` or `runner` to narrow the role-specific suites; both
-roles still run the shared success and refusal comparisons. Full also checks schema drift, packaging, handoff and the
-three isolated service specs. Use `scripts/fleet-cli-package hub` or `scripts/fleet-cli-package runner` after setup with
+lint, registration drift, scripted comparisons and offline `context` reads against a peer that must stay silent. Append
+`hub` or `runner` to narrow the role-specific suites; both roles still run the shared success and refusal comparisons.
+Full also checks schema drift, packaging, handoff, the packaged usage guide of each role alone and the three isolated
+service specs. Use `scripts/fleet-cli-package hub` or `scripts/fleet-cli-package runner` after setup with
 `XDG_CACHE_HOME` set to the destination cache; select the printed version under `[versions]` in `.winterrc`. To build a
 single executable, use `cargo build --locked -p winter-hub` or `cargo build --locked -p winter-runner`. The executable
-in `target/debug/` embeds its command catalog and API schemas. Runner also embeds the packaged Winter workspace prompt.
+in `target/debug/` embeds its command catalog, API schemas and the usage guide compiled from the Markdown in
+`projects/fleet-cli-core/context/topics/`. Runner also embeds the packaged Winter workspace prompt.
 
 The inventory checks 195 Hub commands, 60 Runner commands, 58 hidden aliases and 22 exclusions against Click. Help and
 grammar checks establish command availability. Scripted peers compare 447 successful command and output-mode cases and

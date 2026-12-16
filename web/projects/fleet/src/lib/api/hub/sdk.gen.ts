@@ -1096,12 +1096,14 @@ export const envTimelineStepTranscriptApiEnvTimelineStepTranscriptGet = <ThrowOn
 /**
  * List Events
  *
- * The ``event_log`` unified with open escalations, newest first, bounded.
+ * One page of the ``event_log`` unified with open escalations, newest first.
  *
- * The ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``project`` filters apply to both halves, the
- * event log and the open escalations alike. Under ``project``, a row naming a chunk is kept when the chunk is the
- * project's, a row naming only a runner when that runner serves it, and a row naming neither always. A tz-naive
- * ``since`` is coerced to UTC so the escalations' aware ``recorded_at`` comparison never raises against it.
+ * The ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to
+ * both halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and
+ * ``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk
+ * is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
+ * neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
+ * comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
  */
 export const listEventsApiEventsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEventsApiEventsGetData, ThrowOnError>): RequestResult<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError>({ url: '/api/events', ...options });
 

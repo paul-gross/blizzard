@@ -86,6 +86,14 @@ class AnswerDelivered:
 
 @domain_model
 @dataclass(frozen=True, kw_only=True)
+class RequeueNoted:
+    chunk_id: str
+    note: str | None = None
+    at: _OptionalString = None
+
+
+@domain_model
+@dataclass(frozen=True, kw_only=True)
 class PauseReported:
     by: str = "operator"
     at: _OptionalString = None
@@ -145,5 +153,12 @@ class UsageMissed:
 
 
 type FactPayload = (
-    FencedPayload | AnswerDelivered | PauseReported | UsageRecorded | EventRecorded | UsageSampled | UsageMissed
+    FencedPayload
+    | AnswerDelivered
+    | RequeueNoted
+    | PauseReported
+    | UsageRecorded
+    | EventRecorded
+    | UsageSampled
+    | UsageMissed
 )

@@ -71,7 +71,25 @@ def test_a_held_chunk_not_running_is_refused(facts: ChunkFacts) -> None:
 
 @pytest.mark.parametrize("epoch", [0, 2])
 def test_an_epoch_other_than_the_latest_is_stale(epoch: int) -> None:
-    assert refuse_release(_ROUTE, _running(epoch=1), runner_id="rn_1", epoch=epoch) is ReleaseRefusalKind.STALE
+    assert refuse_release(_ROUTE, _running(epoch=1), runner_id="rn_1", epoch=epoch) is ReleaseRefusalKind.STALE_EPOCH
+
+
+def test_route_and_binding_refusals_keep_their_distinct_causes() -> None:
+    assert (
+        refuse_release(_ROUTE, _running(), runner_id="rn_1", epoch=1, expected_route_id="old")
+        is ReleaseRefusalKind.MOVED_ROUTE
+    )
+    assert (
+        refuse_release(
+            _ROUTE,
+            _running(),
+            runner_id="rn_1",
+            epoch=1,
+            verb=ChunkVerb.RELEASE_ACTIVE_DORMANT,
+            observed_binding=ObservedBinding("old", "old", frozenset()),
+        )
+        is ReleaseRefusalKind.CHANGED_BINDING
+    )
 
 
 @pytest.mark.parametrize("verb", [ChunkVerb.RELEASE_INCOMPLETE_BINDING, ChunkVerb.RELEASE_ACTIVE_DORMANT])
@@ -132,7 +150,7 @@ def test_recovery_binding_is_unordered_and_incomplete_must_really_differ() -> No
             local_environment_ids=frozenset(["b", "a"]),
             local_workspace_ids=frozenset(["ws_1"]),
         )
-        is ReleaseRefusalKind.STALE
+        is ReleaseRefusalKind.COMPLETE_BINDING
     )
 
 

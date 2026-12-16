@@ -17,6 +17,7 @@ _MINIMAL: dict[str, dict[str, object]] = {
     "escalation.recorded": {"chunk_id": "c", "epoch": 1},
     "question.asked": {"chunk_id": "c", "epoch": 1, "question_id": "q", "question": "Which?"},
     "answer.delivered": {"chunk_id": "c", "question_id": "q"},
+    "requeue.noted": {"chunk_id": "c"},
     "runner.locally_paused": {},
     "runner.locally_resumed": {},
     "usage.recorded": {

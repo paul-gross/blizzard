@@ -202,6 +202,10 @@ _CLOCK_COMPOSITION_ROOTS: dict[Path, str] = {
     _RUNNER_DIR / "app.py": "build_hosted_app — the runner's served-app composition root",
     _RUNNER_DIR / "composition.py": "build_host_process and its stores — the runner host's process graph",
     _RUNNER_DIR / "host_root.py": "open_standalone — the standalone opener's host of one",
+    _RUNNER_DIR
+    / "process"
+    / "internal"
+    / "check_worker.py": "the check subreaper's `__main__` — a standalone process root with no serving host's clock to inherit",
     _HUB_DIR / "cli" / "local_collaborators.py": "HubLocalCollaborators — the local verbs' carrier root",
     _HUB_DIR / "cli" / "traces.py": "a short-lived CLI process's own composition root",
     _HUB_DIR / "cli" / "egress.py": "a short-lived CLI process's own composition root",

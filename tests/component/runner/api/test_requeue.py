@@ -6,12 +6,15 @@ the store-derivation it delegates to :class:`RequeueService`.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
 from httpx2 import Response
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.fact_kinds import REQUEUE_NOTED
 from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.runner.config import RunnerConfig
@@ -36,7 +39,7 @@ _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)  # strictly after the seede
 def _app_with_requeue(tmp_path: Path, *, clock: FixedClock | None = None):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    service = RequeueService(store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
+    service = RequeueService(store, store, store, store, bound_runner_id(store), clock or FixedClock(_LATER))
 
     def overrides(registry: RecordingRegistry) -> OverrideSet:
         replaced = OverrideSet(registry)
@@ -202,3 +205,36 @@ def test_requeue_while_the_chunks_binding_is_released_is_409_naming_it(tmp_path:
     _assert_refused(resp, CHUNK_NOT_REQUEUEABLE)
     assert "is recovering or releasing its binding" in resp.json()["detail"]
     assert store.pending_requeue_chunk_ids() == set()
+
+
+def _noted(store: SqlAlchemyRunnerStore) -> list[dict[str, object]]:
+    return [json.loads(fact.payload) for fact in store.pending_outbound() if fact.kind == REQUEUE_NOTED]
+
+
+def test_a_requeue_body_carries_its_note_to_the_hub_buffer(tmp_path: Path) -> None:
+    app, store = _app_with_requeue(tmp_path)
+    _seed_escalated_chunk(store)
+
+    with runner_client(app) as client:
+        resp = client.post("/api/chunks/ch_1/requeues", json={"note": "use the v2 schema"})
+
+    assert resp.status_code == 202, resp.text
+    assert resp.json() == {"chunk_id": "ch_1", "requeued": True}
+    assert _noted(store) == [{"chunk_id": "ch_1", "note": "use the v2 schema", "at": "2026-07-17T13:00:00+00:00"}]
+
+
+@pytest.mark.parametrize("body", [None, {}, {"note": None}, {"note": " "}], ids=["none", "empty", "null", "blank"])
+def test_a_requeue_without_a_note_buffers_none(tmp_path: Path, body: dict[str, object] | None) -> None:
+    app, store = _app_with_requeue(tmp_path)
+    _seed_escalated_chunk(store)
+
+    with runner_client(app) as client:
+        resp = (
+            client.post("/api/chunks/ch_1/requeues", json=body)
+            if body is not None
+            else client.post("/api/chunks/ch_1/requeues")
+        )
+
+    assert resp.status_code == 202, resp.text
+    assert "ch_1" in store.pending_requeue_chunk_ids()
+    assert _noted(store) == []

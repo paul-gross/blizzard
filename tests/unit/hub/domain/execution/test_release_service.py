@@ -151,7 +151,7 @@ def test_fenced_release_refuses_a_replacement_route_under_the_lock() -> None:
     service, repo, transactions = _service(route=replace(_ROUTE, route_id="replacement"))
     with pytest.raises(ReleaseRefused) as refused:
         _release(service, expected_route_id="observed")
-    assert refused.value.kind is ReleaseRefusalKind.STALE
+    assert refused.value.kind is ReleaseRefusalKind.MOVED_ROUTE
     assert repo.released == []
     assert transactions.locked_ids == [["chk_1"]]
 
@@ -160,7 +160,7 @@ def test_fenced_release_refuses_a_replacement_route_under_the_lock() -> None:
     ("overrides", "kind"),
     [
         ({"runner_id": "rn_2", "route_token_mode": ROUTE_TOKEN_WARN}, ReleaseRefusalKind.NOT_HOLDER),
-        ({"epoch": 0}, ReleaseRefusalKind.STALE),
+        ({"epoch": 0}, ReleaseRefusalKind.STALE_EPOCH),
     ],
     ids=["not-holder", "stale"],
 )

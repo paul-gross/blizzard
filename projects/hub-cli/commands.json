@@ -2299,7 +2299,7 @@
   },
   "events": {
     "area": "diagnostics",
-    "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.",
+    "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
     "params": [
       {
         "key": "severity",
@@ -2324,11 +2324,29 @@
         "kind": "datetime"
       },
       {
+        "key": "until",
+        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+        "kind": "datetime"
+      },
+      {
+        "key": "kind",
+        "help": "Only events of this exact kind; needs-human reads only the escalations."
+      },
+      {
         "key": "limit",
-        "help": "Max rows (1-200, default 200).",
+        "help": "Rows per page (1-1000, default 200).",
         "kind": "integer range",
         "min": 1,
-        "max": 200
+        "max": 1000
+      },
+      {
+        "key": "cursor",
+        "help": "Resume from a prior page's next cursor; one call reads one page."
+      },
+      {
+        "key": "all",
+        "flag": true,
+        "help": "Read every page, newest first."
       },
       {
         "key": "project",

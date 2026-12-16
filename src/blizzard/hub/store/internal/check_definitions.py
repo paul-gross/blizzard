@@ -21,9 +21,10 @@ from blizzard.hub.domain.config.check_definitions import (
     ProjectChecks,
     RepositoryChecks,
     StaleChecks,
+    checks_owner_lock,
     collection,
 )
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 
 # Appends the config audit record on the caller's connection, atomically with the write.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
@@ -143,8 +144,8 @@ class CheckDefinitionStore:
     def __init__(self, store: ScopedConnections) -> None:
         self._store = store
 
-    def for_project(self, project_id: str, tx: ReadTransaction | None = None) -> ProjectChecks:
-        with connection_in(self._store, tx, "project_checks") as conn:
+    def for_project(self, project_id: str, transaction: ReadTransaction | None = None) -> ProjectChecks:
+        with connection_in(self._store, transaction, "project_checks") as conn:
             rows = conn.execute(_snapshot(statements_of(conn), project_id)).all()
         if not rows:
             raise CheckNotFound
@@ -171,10 +172,8 @@ class CheckDefinitionStore:
         with self._store.read("get_checks") as conn:
             return _read(conn, owner)
 
-    def for_update(self, owner: CheckOwner, transaction: Transaction) -> Collection:
-        conn = connection_for(self._store, transaction)
-        table, key = _key(owner)
-        conn.execute(statements_of(conn).update(table).where(key).values(checks_revision=table.c.checks_revision))
+    def for_update(self, owner: CheckOwner, transaction: LockedTransaction) -> Collection:
+        conn = connection_for(self._store, transaction, key=checks_owner_lock(owner))
         return _read(conn, owner)
 
     def replace_local(

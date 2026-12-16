@@ -9,7 +9,6 @@ publish.workspace = true
 fleet-cli-domain.workspace = true
 fleet-cli-core.workspace = true
 chrono.workspace = true
-toml.workspace = true
 url.workspace = true
 serde.workspace = true
 serde_json.workspace = true

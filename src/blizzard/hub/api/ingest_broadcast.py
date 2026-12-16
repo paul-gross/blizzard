@@ -14,6 +14,7 @@ from blizzard.foundation.fact_kinds import (
     EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
     LEASE_MINTED,
     QUESTION_ASKED,
+    REQUEUE_NOTED,
     RUNNER_LOCALLY_PAUSED,
     RUNNER_LOCALLY_RESUMED,
     USAGE_RECORDED,
@@ -54,7 +55,7 @@ RUNNER_ARM_BY_FACT_KIND: dict[str, _RunnerArm] = {
 
 #: The chunk-scoped fact kinds — each routed through the chunk arm on its payload's ``chunk_id``.
 CHUNK_SCOPED_FACT_KINDS = frozenset(
-    {LEASE_MINTED, ESCALATION_RECORDED, QUESTION_ASKED, ANSWER_DELIVERED, USAGE_RECORDED}
+    {LEASE_MINTED, ESCALATION_RECORDED, QUESTION_ASKED, ANSWER_DELIVERED, USAGE_RECORDED, REQUEUE_NOTED}
 )
 
 
@@ -114,7 +115,9 @@ class IngestBroadcast:
         a runner-scoped kind or a chunk-scoped payload missing its id."""
         if fact.kind in RUNNER_ARM_BY_FACT_KIND:
             return None
-        if isinstance(fact.payload, bodies.FencedPayload | bodies.AnswerDelivered | bodies.UsageRecorded):
+        if isinstance(
+            fact.payload, bodies.FencedPayload | bodies.AnswerDelivered | bodies.RequeueNoted | bodies.UsageRecorded
+        ):
             return fact.payload.chunk_id
         return None
 

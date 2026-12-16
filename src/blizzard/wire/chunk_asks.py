@@ -13,7 +13,14 @@ from pydantic import BaseModel
 from blizzard.foundation.chunk_note_kinds import ChunkNoteKind
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
-from blizzard.wire.chunk import MigrationView, RequeueView, ResolutionView, RestartView, TransitionView
+from blizzard.wire.chunk import (
+    MigrationView,
+    RequeueView,
+    ResolutionView,
+    RestartView,
+    RunnerRequeueView,
+    TransitionView,
+)
 from blizzard.wire.question import QuestionView
 from blizzard.wire.vocabulary import OPEN
 
@@ -60,9 +67,10 @@ class ChunkNoteView(WireModel):
 
 
 class ChunkNotesSource(BaseModel):
-    """The resolutions, requeues and restarts slice of a hub ``ChunkDetail`` payload — never a
+    """The resolutions, requeues, runner requeues and restarts slice of a hub ``ChunkDetail`` payload — never a
     response model, and each list defaulted as the hub's own detail defaults it."""
 
     resolutions: list[ResolutionView] = []
     requeues: list[RequeueView] = []
+    runner_requeues: list[RunnerRequeueView] = []
     restarts: list[RestartView] = []

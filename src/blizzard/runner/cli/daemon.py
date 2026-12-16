@@ -101,6 +101,9 @@ class RunnerDaemon:
                 "--dir and --runner-url are mutually exclusive: --dir names the socket, --runner-url TCP"
             )
         if runner_url is not None and url_source is not None and (directory is None or url_source > dir_source):
+            if not runner_url.lower().startswith(("http://", "https://")):
+                # Neither the URL nor its scheme is shown: a scheme-less ``user:password@host`` parses its user as one.
+                raise click.ClickException(f"{verb}: the runner URL must start with http:// or https://")
             try:
                 client = door.client_factory(
                     base_url=runner_url, timeout=LOCAL_CLIENT_TIMEOUT, headers=door.trace.headers()

@@ -172,7 +172,7 @@ function hubRoutes(me: typeof OPERATOR_ME_RESPONSE = OPERATOR_ME_RESPONSE): HubR
     'GET /api/hosts': () => ({ hosts: [] }),
     'GET /api/projects': () => ({ projects: [] }),
     'GET /api/chunks/{chunk_id}/work-items': () => ({ items: [] }),
-    'GET /api/events': () => ({ events: [] }),
+    'GET /api/events': () => ({ events: [], next_cursor: null }),
     'GET /api/activity': () => ({ activity: [] }),
     'GET /api/chunks/{chunk_id}': (_request, { chunk_id }) =>
       chunk_id === GONE ? stubError(404, { detail: 'not found' }) : DETAIL(chunk_id),

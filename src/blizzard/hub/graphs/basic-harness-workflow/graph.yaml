@@ -48,6 +48,8 @@ entry: build
 #   prerelease
 #             the `pre-release` node's own lineage, on the advanced tier. BOUNDED,
 #             across the deliver-conflict loop.
+#   retro     the closing retrospective, on the basic tier and fresh every entry, so no
+#             `rotate:` block. The pool pins the tier every entry.
 #
 # Every pool carries the same `compaction_window` as a ceiling sitting
 # above the bounded lineages' own `rotate:` bounds, and inert on `gate`'s unbounded one
@@ -84,6 +86,8 @@ sessions:
       max_invocations: 12
       max_context_tokens: 300000
       max_transcript_bytes: 10000000
+  retro:
+    model: ["blizzard:basic"]
 
 nodes:
   build:
@@ -234,10 +238,8 @@ nodes:
   retrospective:
     executor: runner
     prompt: ./prompts/retrospective.md
-    session: resume:prerelease  # explicit: `deliver` is a hub node with no session,
-      # so the chunk's most-recent session is `pre-release`'s own. Unlike `bas-dwf`, that
-      # lineage never saw build or iterate — it only ever entered cold — so this node
-      # leans on the chunk's asset trail and `chunk history`, not on lineage memory.
+    session: fresh:retro  # cold, on a pinned tier: the journey is reconstructed from
+      # the asset trail and `chunk history`, not from a resumed conversation.
     produces:
       - retrospective
     judgement:

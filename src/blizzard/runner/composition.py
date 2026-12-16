@@ -1561,12 +1561,13 @@ def runner_takeover(
 
 def runner_requeue(
     requeue: IWriteRequeueRepository,
+    outbound: IWriteOutboundRepository,
     holds: IReadChunkHolds,
     transactions: IRunnerTransactions,
     runner: IRunnerLockOwner,
     clock: IClock,
 ) -> RequeueService:
-    return RequeueService(requeue, holds, transactions, runner.runner_id, clock)
+    return RequeueService(requeue, outbound, holds, transactions, runner.runner_id, clock)
 
 
 def runner_attachments(

@@ -82,6 +82,7 @@ def _service(engine: sa.Engine, clock: FixedClock) -> FactIngestService:
         escalations=chunks.escalations,
         questions=chunks.questions,
         usage=chunks.usage,
+        runner_requeues=chunks.runner_requeues,
         events=event_log,
         fleet=fleet,
         retired=retired,

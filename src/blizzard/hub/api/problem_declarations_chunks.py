@@ -45,6 +45,7 @@ CHUNKS_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     *(ProblemDeclaration(method, path, 404, ChunkNotFoundProblem) for method, path in _CHUNK_WRITES),
     ProblemDeclaration("POST", "/api/questions", 404, ChunkNotFoundProblem),
     ProblemDeclaration("GET", "/api/chunks", 422, MalformedCursorProblem),
+    ProblemDeclaration("GET", "/api/events", 422, MalformedCursorProblem),
     ProblemDeclaration("GET", "/api/findings", 422, MalformedCursorProblem),
     ProblemDeclaration("GET", "/api/projects/{project}/findings", 422, MalformedCursorProblem),
     # Ingest.

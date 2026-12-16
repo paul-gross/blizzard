@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -13,6 +11,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
+from blizzard.hub.cli.inputs import Seconds, finite_seconds
 from blizzard.hub.cli.views import Listing
 from blizzard.wire.forge import ForgeDetail, ForgesListView, ForgeSummary
 
@@ -27,30 +26,6 @@ _IF_MATCH = click.option(
 _CLEARABLE = {"attempt-timeout": "attempt_timeout_seconds", "retry-delays": "retry_delays_seconds"}
 
 
-#: The number spelling every client of the hub accepts: a plain decimal, no digit separators or base prefixes.
-_DECIMAL = re.compile(r"\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*", re.ASCII)
-
-
-def _finite(text: str) -> float:
-    """``text`` as a finite number of seconds; ``inf`` and ``nan`` have no JSON form to send."""
-    value = float(text) if _DECIMAL.fullmatch(text) else math.nan
-    if not math.isfinite(value):
-        raise ValueError(text)
-    return value
-
-
-class Seconds(click.ParamType[float]):
-    """A finite number of seconds."""
-
-    name = "float"
-
-    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> float:
-        try:
-            return _finite(str(value))
-        except ValueError:
-            self.fail(f"{value!r} is not a valid float.", param, ctx)
-
-
 class RetryDelays(click.ParamType[list[float]]):
     """Retry waits as text: ``none`` for no retry, else comma-separated seconds (``1,3``)."""
 
@@ -61,7 +36,7 @@ class RetryDelays(click.ParamType[list[float]]):
         if text.lower() == "none":
             return []
         try:
-            return [_finite(part) for part in text.split(",")]
+            return [finite_seconds(part) for part in text.split(",")]
         except ValueError:
             self.fail(f"{value!r} is not 'none' or comma-separated seconds such as 1,3", param, ctx)
 

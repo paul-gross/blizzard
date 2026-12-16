@@ -43,6 +43,13 @@ daemon-spawned-worker concern. The takeover ends when you exit — the CLI PATCH
 the chunk reaches a terminal status; the end-PATCH is idempotent, so a session stopped from the board mid-takeover exits
 cleanly.
 
+## Handing the chunk back
+
+Once you have worked a needs_human chunk, end the session and hand the chunk back to its runner with
+`blizzard runner requeue <chunk_id>`: one more try at its current node, with its retry budget carried over. Add
+`--note <text>` to tell the next session what you changed or decided. The note reaches every later session on the chunk
+as a `requeue` note, recorded under the runner's name ([control-verbs.md](../control-verbs.md#notes-to-later-sessions)).
+
 ## A stranded takeover
 
 A client that dies mid-session (a dropped SSH connection) can leave its takeover open, and `blizzard runner requeue` is

@@ -1,6 +1,10 @@
 use super::*;
 use crate::api::models::{AdminGraphSyncResponse, GraphSummaryView, GraphView};
-use serde_yaml::Value as Yaml;
+use fleet_cli_core::{
+    Document,
+    codec::{self, CodecError},
+};
+use fleet_cli_domain::config::Format;
 use std::{fs, io, path::Path};
 
 pub(super) fn request(i: &Input, c: &Port, verb: &str) -> Response {
@@ -77,72 +81,54 @@ fn mint(i: &Input, c: &Port) -> Result<Answer<GraphView>, Failure> {
     }
 }
 
-fn check_toml(v: &toml::Value) -> Result<(), String> {
-    match v {
-        toml::Value::Table(map) => map.values().try_for_each(check_toml),
-        toml::Value::Array(items) => items.iter().try_for_each(check_toml),
-        toml::Value::Datetime(_) => Err("unsupported TOML value: datetime".into()),
-        toml::Value::Float(n) if !n.is_finite() => Err("nonfinite floats are not supported".into()),
-        _ => Ok(()),
-    }
-}
-
 fn load(path: &Path) -> Result<String, String> {
     let extension = path
         .extension()
         .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    if !matches!(extension.as_str(), "yaml" | "yml" | "json" | "toml") {
-        return Err("unsupported extension; expected one of .yaml, .yml, .json, .toml".into());
-    }
-    let source = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    // Deserialize through YAML's duplicate-rejecting mapping for both YAML and JSON.
-    let mut doc: Yaml = match extension.as_str() {
-        "json" => serde_json::from_str(&source).map_err(|e| e.to_string())?,
-        "toml" => {
-            let parsed: toml::Value = toml::from_str(&source).map_err(|e| e.to_string())?;
-            check_toml(&parsed)?;
-            serde_yaml::to_value(parsed).map_err(|e| e.to_string())?
-        }
-        _ => serde_yaml::from_str(&source).map_err(|e| e.to_string())?,
-    };
+        .unwrap_or_default();
+    let format = Format::from_extension(extension)
+        .ok_or("unsupported extension; expected one of .yaml, .yml, .json, .toml")?;
+    let source = fs::read(path).map_err(|e| e.to_string())?;
+    let mut doc = codec::decode(&source, format).map_err(|e| match e {
+        CodecError::Syntax { located, .. } => located,
+        CodecError::Date => "unsupported TOML value: datetime".into(),
+        CodecError::NonFinite => "nonfinite floats are not supported".into(),
+        CodecError::NonStringKey => "contains a non-string key".into(),
+        CodecError::Tagged(tag) => format!("unsupported YAML tag {tag}"),
+        CodecError::NotMapping | CodecError::NotSingle => "document root must be a mapping".into(),
+    })?;
     let root = doc
-        .as_mapping_mut()
+        .as_object_mut()
         .ok_or_else(|| "document root must be a mapping".to_owned())?;
     let base = path.parent().unwrap_or(Path::new("."));
-    let artifacts = root.remove("artifacts");
+    let artifacts = root.shift_remove("artifacts");
     inline(&mut doc, base)?;
     if let Some(mut artifacts) = artifacts.filter(|a| !a.is_null()) {
-        if let Some(entries) = artifacts.as_mapping_mut() {
+        if let Some(entries) = artifacts.as_object_mut() {
             for (key, value) in entries {
                 if let Some(reference) = value.as_str() {
                     let file = base.join(reference);
-                    *value = Yaml::String(fs::read_to_string(&file).map_err(|_| {
-                        format!(
-                            "artifact `{}`: no file at `{}`",
-                            key.as_str().unwrap_or_default(),
-                            file.display()
-                        )
+                    *value = Value::String(fs::read_to_string(&file).map_err(|_| {
+                        format!("artifact `{key}`: no file at `{}`", file.display())
                     })?);
                 }
             }
         }
         doc["artifacts"] = artifacts;
     }
-    serde_yaml::to_string(&doc).map_err(|e| e.to_string())
+    serde_yaml::to_string(&Document(&doc)).map_err(|e| e.to_string())
 }
-fn inline(node: &mut Yaml, base: &Path) -> Result<(), String> {
+fn inline(node: &mut Value, base: &Path) -> Result<(), String> {
     match node {
-        Yaml::Mapping(map) => {
+        Value::Object(map) => {
             for (key, value) in map {
-                if matches!(key.as_str(), Some("prompt" | "prompt_addendum"))
+                if matches!(key.as_str(), "prompt" | "prompt_addendum")
                     && let Some(text) = value.as_str()
                     && !text.contains('\n')
                     && (text.starts_with("./") || text.starts_with("../") || text.ends_with(".md"))
                 {
                     let path = base.join(text);
-                    *value = Yaml::String(
+                    *value = Value::String(
                         fs::read_to_string(&path)
                             .map_err(|e| format!("{}: {e}", path.display()))?,
                     );
@@ -151,12 +137,11 @@ fn inline(node: &mut Yaml, base: &Path) -> Result<(), String> {
                 }
             }
         }
-        Yaml::Sequence(items) => {
+        Value::Array(items) => {
             for item in items {
                 inline(item, base)?;
             }
         }
-        Yaml::Tagged(tag) => return Err(format!("unsupported YAML tag {}", tag.tag)),
         _ => {}
     }
     Ok(())
@@ -283,4 +268,35 @@ fn detail(v: &GraphView) -> String {
         ));
     }
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn graph_file(body: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("hub-graph-{:032x}", rand::random::<u128>()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("graph.json");
+        fs::write(&file, body).unwrap();
+        file
+    }
+
+    #[test]
+    fn a_json_float_survives_into_the_minted_yaml() {
+        let file = graph_file(r#"{"name":"g","ratio":0.5}"#);
+        let yaml = load(&file).unwrap();
+        let back: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap();
+        assert_eq!(back["ratio"].as_f64(), Some(0.5));
+        assert!(!yaml.contains("serde_json::private"), "{yaml}");
+    }
+
+    #[test]
+    fn a_non_finite_json_number_is_refused_before_any_request() {
+        let file = graph_file(r#"{"name":"g","ratio":1e999}"#);
+        assert_eq!(
+            load(&file).unwrap_err(),
+            "nonfinite floats are not supported"
+        );
+    }
 }

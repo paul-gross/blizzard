@@ -229,7 +229,7 @@ def _seed_escalated(store: SqlAlchemyRunnerStore) -> RequeueScope:
 
 
 def _requeue(store: SqlAlchemyRunnerStore) -> RequeueService:
-    return RequeueService(store, store, store, bound_runner_id(store), FixedClock(_LATER))
+    return RequeueService(store, store, store, store, bound_runner_id(store), FixedClock(_LATER))
 
 
 def test_a_requeue_waiting_on_a_takeover_open_leaves_no_pending_mark(

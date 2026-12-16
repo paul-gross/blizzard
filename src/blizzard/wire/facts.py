@@ -42,6 +42,12 @@ class AnswerDeliveredFact(BaseModel):
     payload: bodies.AnswerDelivered
 
 
+class RequeueNotedFact(BaseModel):
+    seq: bodies.StoredFactInteger
+    kind: Literal["requeue.noted"]
+    payload: bodies.RequeueNoted
+
+
 class RunnerPausedFact(BaseModel):
     seq: bodies.StoredFactInteger
     kind: Literal["runner.locally_paused"]
@@ -83,6 +89,7 @@ type KnownFact = Annotated[
     | EscalationRecordedFact
     | QuestionAskedFact
     | AnswerDeliveredFact
+    | RequeueNotedFact
     | RunnerPausedFact
     | RunnerResumedFact
     | UsageRecordedFact

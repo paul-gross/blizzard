@@ -3,11 +3,11 @@ use crate::api::models::{
 };
 use crate::api::ports::Membership as Port;
 use crate::selection::target;
-use fleet_cli_core::{Failure, Input, segment};
+use fleet_cli_core::{Failure, Input, host, segment};
+use fleet_cli_domain::membership::{AddError, plan_add};
 use fleet_cli_domain::selection::{Policy, Target};
 use serde_json::json;
 use std::{
-    fs,
     io::{self, Read},
     path::Path,
 };
@@ -47,25 +47,9 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         .canonicalize()
         .map_err(|e| Failure::local(e.to_string()))?;
     let dir = root.as_path();
-    let path = dir.join("blizzard-host.toml");
-    let text = fs::read_to_string(&path)
-        .map_err(|e| Failure::local(format!("{}: {e}", path.display())))?;
-    let config: toml::Table = toml::from_str(&text)
-        .map_err(|_| Failure::local(format!("invalid host configuration in {}", path.display())))?;
-    let hub = hub_peer(
-        config
-            .get("hub_url")
-            .and_then(toml::Value::as_str)
-            .unwrap_or("http://127.0.0.1:8421"),
-    );
-    if i.command() == "add"
-        && i.var("BZ_HOST_TOKEN").is_none_or(str::is_empty)
-        && config
-            .get("host_token")
-            .and_then(toml::Value::as_str)
-            .is_none_or(str::is_empty)
-        && !dotenv_token(dir)
-    {
+    let file = host::read(dir).map_err(|e| Failure::local(e.to_string()))?;
+    let hub = hub_peer(&file.hub_url);
+    if i.command() == "add" && !file.holds_token(i.var("BZ_HOST_TOKEN"), dir) {
         return Err(Failure::local(format!(
             "this host holds no host token (BZ_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter runner init {}`",
             dir.display()
@@ -80,29 +64,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         "retire" => retire(i, c, &hub),
         _ => unreachable!(),
     }
-}
-
-fn dotenv_token(dir: &Path) -> bool {
-    fs::read_to_string(dir.join(".env"))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            let (k, v) = line
-                .strip_prefix("export ")
-                .unwrap_or(line)
-                .split_once('=')?;
-            (k.trim() == "BZ_HOST_TOKEN").then(|| {
-                !v.split(" #")
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .trim_matches(['\'', '"'])
-                    .is_empty()
-            })
-        })
-        .next_back()
-        .unwrap_or(false)
 }
 
 fn add(i: &Input, c: &Port, hub: &str) -> Result<String, Failure> {
@@ -122,61 +83,50 @@ fn add(i: &Input, c: &Port, hub: &str) -> Result<String, Failure> {
         .filter(|r| r.state != "retired")
         .map(|r| r.workspace_id.as_str())
         .collect();
-    let projects = i.many("project");
-    let count = projects.len();
-    let mut workspaces = i.many("workspace");
-    if workspaces.is_empty() {
-        if active.len() != 1 {
-            return Err(Failure::local(format!(
+    let anthropic = subscriptions
+        .iter()
+        .any(|r| r.slug == "anthropic" && r.state != "retired");
+    let plan = plan_add(
+        &active,
+        anthropic,
+        &i.many("project"),
+        &i.many("workspace"),
+        &i.many("agents"),
+    )
+    .map_err(|e| {
+        let listed = |names: &[String]| {
+            if names.is_empty() {
+                "none".to_owned()
+            } else {
+                names.join(", ")
+            }
+        };
+        Failure::local(match e {
+            AddError::WorkspaceUnnamed { active } => format!(
                 "this host declares {} workspaces ({}); name the one each --project runs in with --workspace",
                 active.len(),
-                if active.is_empty() {
-                    "none".into()
-                } else {
-                    active.join(", ")
-                }
-            )));
-        }
-        workspaces.push(active[0])
-    }
-    for ws in &workspaces {
-        if !active.contains(ws) {
-            return Err(Failure::local(format!(
-                "--workspace '{ws}' is not a workspace this host declares ({})",
+                listed(&active)
+            ),
+            AddError::WorkspaceUnknown { given, active } => format!(
+                "--workspace '{given}' is not a workspace this host declares ({})",
                 active.join(", ")
-            )));
-        }
-    }
-    if workspaces.len() != 1 && workspaces.len() != count {
-        return Err(Failure::local(format!(
-            "give --workspace once, or once per --project ({count})"
-        )));
-    }
-    let bindings: Vec<_> = projects
-        .iter()
-        .enumerate()
-        .map(|(n, p)| json!({"project":p,"workspace":workspaces[n%workspaces.len()]}))
-        .collect();
-    let agents = i.many("agents");
-    if agents.len() > 1 && agents.len() != count {
-        return Err(Failure::local(format!(
-            "give --agents once, or once per --project ({count})"
-        )));
-    }
-    let total = agents
-        .iter()
-        .try_fold(0u64, |sum, s| {
-            s.parse::<u64>()
-                .ok()
-                .filter(|n| *n > 0)
-                .and_then(|n| sum.checked_add(n))
+            ),
+            AddError::WorkspaceCount { projects } => {
+                format!("give --workspace once, or once per --project ({projects})")
+            }
+            AddError::AgentsCount { projects } => {
+                format!("give --agents once, or once per --project ({projects})")
+            }
+            AddError::AgentsInvalid => "invalid --agents count".to_owned(),
         })
-        .ok_or_else(|| Failure::local("invalid --agents count"))?;
-    let mut settings = json!({"agents":total.max(1)});
-    if subscriptions
+    })?;
+    let bindings: Vec<_> = plan
+        .bindings
         .iter()
-        .any(|r| r.slug == "anthropic" && r.state != "retired")
-    {
+        .map(|b| json!({"project":b.project,"workspace":b.workspace}))
+        .collect();
+    let mut settings = json!({"agents":plan.agents});
+    if plan.anthropic {
         settings["subscription"] = json!("anthropic")
     }
     let result = c

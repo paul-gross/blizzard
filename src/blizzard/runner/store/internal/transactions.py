@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
-from typing import cast
 
 from sqlalchemy import Connection
 
@@ -35,7 +34,7 @@ class _Unit:
     """A runner write unit: the shared kernel's state, scoped by the connections that opened it, and its lock
     coverage."""
 
-    def __init__(self, state: UnitState, *, covers_all: bool = False) -> None:
+    def __init__(self, state: UnitState[RunnerStoreConnections], *, covers_all: bool = False) -> None:
         self.state = state
         self.covers_all = covers_all
         self.keys: frozenset[RunnerLockKey] = frozenset()
@@ -43,7 +42,7 @@ class _Unit:
 
     @property
     def store(self) -> RunnerStoreConnections:
-        return cast(RunnerStoreConnections, self.state.scope)
+        return self.state.scope
 
     def covers_key(self, key: RunnerLockKey) -> bool:
         return self.covers_all or key in self.keys

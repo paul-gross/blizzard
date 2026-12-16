@@ -126,7 +126,7 @@ def test_settings_shows_the_message_then_each_failing_setting_then_the_type() ->
     assert result.output == (f"Error: settings get: the runner's reason: {json.dumps(body['errors'])} ({_UNKNOWN})\n")
 
 
-@pytest.mark.parametrize("url", ["http://user:sekret@runner.local:8500", "user:sekret@runner.local:8500"])
+@pytest.mark.parametrize("url", ["http://user:sekret@runner.local:8500", "HTTP://user:sekret@runner.local:8500"])
 def test_a_connection_failure_prints_no_password(url: str) -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ConnectError("no route to http://user:sekret@runner.local:8500/api/host/runners")
@@ -147,6 +147,21 @@ def test_an_unparseable_url_is_refused_without_any_of_it(url: str) -> None:
 
     assert result.exit_code == 1, result.output
     assert result.output == "Error: status: the runner URL is not a valid URL\n"
+
+
+@pytest.mark.parametrize(
+    "url", ["SeCrEt:@runner.local:8500", "user:sekret@runner.local:8500", "ftp://user:sekret@runner.local:21"]
+)
+def test_a_url_of_another_scheme_is_refused_before_any_request_without_any_of_it(url: str) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("no request is made")
+
+    result = bind_transport(handler).runner.invoke(runner_group, ["status", "--runner-url", url])
+
+    assert result.exit_code == 1, result.output
+    assert result.output == "Error: status: the runner URL must start with http:// or https://\n"
+    assert "sekret" not in result.output.lower()
+    assert "secret" not in result.output.lower()
 
 
 @pytest.mark.parametrize(

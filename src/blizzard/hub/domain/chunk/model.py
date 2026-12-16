@@ -22,6 +22,7 @@ from blizzard.foundation.completion_gates import ChecksGate
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind, EventLogSeverity
 from blizzard.foundation.hub_event_types import ActivityChunkChangeCause
 from blizzard.foundation.ids import Id, IdPrefix
+from blizzard.foundation.instants import as_utc, iso_utc
 from blizzard.foundation.migration_source import MigrationSource
 from blizzard.foundation.node_steps import Executor
 from blizzard.foundation.roles import domain_model
@@ -29,6 +30,7 @@ from blizzard.foundation.work_items import WorkItemClosure
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, Node
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
+from blizzard.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.runners.registration import RecordedPause
 from blizzard.hub.domain.urgency.model import UrgencyId
@@ -786,17 +788,28 @@ class EscalationOpen:
         runner_id: str | None = None,
         chunk_id: str | None = None,
         since: datetime | None = None,
+        until: datetime | None = None,
+        kind: str | None = None,
+        before: EventPosition | None = None,
     ) -> bool:
         """Whether this escalation survives the event feed's filters, read as the row it projects
-        into: it carries the ``needs-human`` severity and names no runner, so a ``severity`` filter
-        for any other severity, or any ``runner_id`` filter, excludes it. ``since`` must be aware."""
+        into: it carries the ``needs-human`` severity and kind and names no runner, so a ``severity`` filter
+        for any other severity, a ``kind`` other than ``needs-human``, or any ``runner_id`` filter, excludes it.
+        ``since`` is inclusive, ``until`` exclusive, and ``before`` keeps only a row strictly older than that
+        feed position. The instants must be aware."""
         if severity is not None and severity != EVENT_LOG_SEVERITY[_EVENT_NEEDS_HUMAN]:
+            return False
+        if kind is not None and kind != _EVENT_NEEDS_HUMAN:
             return False
         if runner_id is not None:
             return False
         if chunk_id is not None and chunk_id != self.chunk_id:
             return False
-        return since is None or self.recorded_at >= since
+        if since is not None and self.recorded_at < since:
+            return False
+        if until is not None and self.recorded_at >= until:
+            return False
+        return before is None or before.is_after(self.recorded_at, -self.escalation_id)
 
 
 #: Default cap on ``list_events`` — an unbounded read of an append-only table is an unbounded response.
@@ -811,18 +824,71 @@ PROJECTED_EVENT_KINDS: frozenset[EventLogKind] = frozenset({_EVENT_NEEDS_HUMAN})
 
 @domain_model
 @dataclass(frozen=True)
+class EventPosition:
+    """A position in the event feed's total order — ``(recorded_at, id)``, newest first. A projected escalation's
+    negative ``id`` keeps the order total across the merged feed."""
+
+    recorded_at: datetime
+    id: int
+
+    def is_after(self, recorded_at: datetime, id: int) -> bool:
+        """Whether the row ``(recorded_at, id)`` lies strictly beyond this position — strictly older."""
+        return (recorded_at, id) < (self.recorded_at, self.id)
+
+    def cursor(self) -> str:
+        return encode_cursor(iso_utc(self.recorded_at), self.id)
+
+    @classmethod
+    def decode(cls, cursor: str) -> EventPosition:
+        """The position a feed page's cursor names; :class:`MalformedCursor` for a string no page minted."""
+        parts = decode_cursor(cursor)
+        if (
+            len(parts) != 2
+            or not isinstance(parts[0], str)
+            or isinstance(parts[1], bool)
+            or not isinstance(parts[1], int)
+        ):
+            raise MalformedCursor(cursor)
+        try:
+            return cls(as_utc(datetime.fromisoformat(parts[0])), parts[1])
+        except ValueError:
+            raise MalformedCursor(cursor) from None
+
+
+@domain_model
+@dataclass(frozen=True)
 class EventFeed:
     """``event_log`` rows unified with every currently-open escalation.
 
-    Sorted newest ``recorded_at`` first, ``id`` descending as the tiebreak, whatever the severity."""
+    Sorted newest ``recorded_at`` first, ``id`` descending as the tiebreak, whatever the severity.
+    ``next_cursor`` names the last row of a page a further matching row follows, and is ``None`` on the last page."""
 
     rows: list[OperationalEvent]
+    next_cursor: str | None = None
 
     @classmethod
     def of(cls, events: list[OperationalEvent], escalations: list[EscalationOpen]) -> EventFeed:
         projected = [cls._projected(esc) for esc in escalations]
         merged = [*events, *projected]
         return cls(sorted(merged, key=lambda e: (e.recorded_at, e.id), reverse=True))
+
+    @staticmethod
+    def over_read(limit: int) -> int:
+        """How many event-log rows :meth:`page` needs for a page of ``limit`` — one past the page, so a further row
+        is seen without being returned."""
+        return limit + 1
+
+    @classmethod
+    def page(cls, events: list[OperationalEvent], escalations: list[EscalationOpen], *, limit: int) -> EventFeed:
+        """One page of at most ``limit`` rows over ``events`` — which must hold the :meth:`over_read` newest
+        matching rows past the page's position — merged with ``escalations`` under the same predicates. A cursor
+        is set exactly when a row beyond the page exists."""
+        merged = cls.of(events, escalations).rows
+        rows = merged[:limit]
+        if len(merged) <= limit:
+            return cls(rows)
+        last = rows[-1]
+        return cls(rows, EventPosition(last.recorded_at, last.id).cursor())
 
     @staticmethod
     def _projected(esc: EscalationOpen) -> OperationalEvent:

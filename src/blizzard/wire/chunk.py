@@ -427,6 +427,15 @@ class RequeueView(WireModel):
     note: str | None = None
 
 
+class RunnerRequeueView(WireModel):
+    """One note a person left with a runner's own requeue of the chunk, recorded under the runner that requeued it.
+    ``runner_name`` is null when the runner is no longer registered."""
+
+    requeued_at: str
+    runner_name: str | None = None
+    note: str
+
+
 class IntendedMigrationView(WireModel):
     """A chunk's standing migration intent — editable at any non-terminal status and
     consulted, never applied eagerly, at the chunk's next transition. ``graph_name`` is resolved
@@ -702,6 +711,8 @@ class ChunkDetail(WireModel):
     # The chunk's gate resolutions and hub requeues, oldest first — who resolved or requeued, and their note.
     resolutions: list[ResolutionView] = []
     requeues: list[RequeueView] = []
+    # The notes left with the chunk's runner requeues, oldest first — never a hub requeue, so they move no status.
+    runner_requeues: list[RunnerRequeueView] = []
     artifacts: list[ArtifactView] = []
     # The chunk's questions, oldest first — open *and* answered, an answered one still
     # carrying its return trail.

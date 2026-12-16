@@ -679,7 +679,7 @@ def claim_terminal_problem(exc: ClaimDeniedTerminal, *, instance: str) -> RouteC
         title="Claim denied: terminal chunk",
         detail="chunk is terminal",
         instance=instance,
-        chunk_status=exc.status.value,
+        chunk_status=exc.status,
         status=409,
     )
 
@@ -690,7 +690,7 @@ def claim_not_ready_problem(exc: ClaimDeniedNotReady, *, instance: str) -> Route
         title="Claim denied: chunk not ready",
         detail=str(exc),
         instance=instance,
-        chunk_status=exc.status.value,
+        chunk_status=exc.status,
         status=409,
     )
 
@@ -812,7 +812,10 @@ def release_not_holder_problem(exc: ReleaseRefused, *, instance: str) -> RouteNo
 def release_problem(exc: ReleaseRefused, *, instance: str) -> ReleaseProblem | None:
     """Map only 409 release refusals; not-holder remains the distinct 403 path."""
     reason = {
-        ReleaseRefusalKind.STALE: ReleaseRefusalReason.STALE,
+        ReleaseRefusalKind.STALE_EPOCH: ReleaseRefusalReason.STALE,
+        ReleaseRefusalKind.MOVED_ROUTE: ReleaseRefusalReason.STALE,
+        ReleaseRefusalKind.CHANGED_BINDING: ReleaseRefusalReason.STALE,
+        ReleaseRefusalKind.COMPLETE_BINDING: ReleaseRefusalReason.STALE,
         ReleaseRefusalKind.NOT_RUNNING: ReleaseRefusalReason.NOT_RUNNING,
     }.get(exc.kind)
     if reason is None:

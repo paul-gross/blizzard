@@ -23,7 +23,7 @@ describe('injectHubEventsQuery under the project lens', () => {
   let stub: RequestClientStub;
 
   beforeEach(async () => {
-    stub = stubHubClient({ 'GET /api/events': () => ({ events: [] }) });
+    stub = stubHubClient({ 'GET /api/events': () => ({ events: [], next_cursor: null }) });
     await TestBed.configureTestingModule({
       imports: [TestEventsQueryHost],
       providers: [
