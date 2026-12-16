@@ -74,7 +74,7 @@ def layout(role: str, target: str, executable: bytes, license_text: bytes, notic
     ]
 
 
-def _encode(members: list[Member]) -> bytes:
+def encode(members: list[Member]) -> bytes:
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         for member in members:
@@ -120,7 +120,7 @@ def pack(target: str, work: Path, out: Path, license_path: Path) -> None:
     for role in ROLES:
         members = layout(role, target, _input(work / "bin" / role, executable=True), license_text, notices)
         name = archive_name(role, target)
-        data = _encode(members)
+        data = encode(members)
         (out / name).write_bytes(data)
         (out / (name + ".sha256")).write_bytes(checksum_line(name, data))
         staged[name] = members

@@ -15,6 +15,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
 import fleet_archive
+import fleet_formula
 import fleet_notices
 import fleet_smoke
 import fleet_workspace
@@ -25,6 +26,7 @@ NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.[1-9][0-9]*)?")
 RUN_ID = re.compile(r"[1-9][0-9]*")
 COMMIT = re.compile(r"[0-9a-f]{40}")
+REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9._-]*")
 
 
 def native_target() -> str:
@@ -141,6 +143,17 @@ def collect(run_id: str, version: str, commit: str, incoming: Path, dest: Path) 
     fleet_archive.collect(run_id, version, commit, incoming, dest)
 
 
+def formula(repository: str, version: str, target: str, out: Path) -> None:
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    if not REPOSITORY.fullmatch(repository):
+        raise ValueError(f"invalid repository: {repository!r}")
+    host = native_target()
+    if target != host:
+        raise ValueError(f"target: expected native target {host}")
+    fleet_formula.prove(repository, version, target, outside_checkout("out", out))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
@@ -150,6 +163,7 @@ def main() -> int:
         ("check", ("target", "out")),
         ("smoke", ("version", "target", "out")),
         ("collect", ("run_id", "version", "commit", "incoming", "dest")),
+        ("formula", ("repository", "version", "target", "out")),
     ):
         command = commands.add_parser(stage)
         for argument in arguments:
@@ -166,10 +180,15 @@ def main() -> int:
             smoke(args.version, args.target, args.out)
         elif args.stage == "check":
             check(args.target, args.out)
-        else:
+        elif args.stage == "collect":
             collect(args.run_id, args.version, args.commit, args.incoming, args.dest)
+        else:
+            formula(args.repository, args.version, args.target, args.out)
     except fleet_archive.ArchiveError as error:
         print(f"{args.stage} {error.target or target} {error.subject}: {error}", file=sys.stderr)
+        return 1
+    except fleet_formula.FormulaError as error:
+        print(f"{args.stage} {target} {error.subject}: {error}", file=sys.stderr)
         return 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"{args.stage} {target} {subject}: {error}", file=sys.stderr)
