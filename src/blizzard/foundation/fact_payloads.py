@@ -5,14 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Annotated
 
-from pydantic import BeforeValidator, Field, FiniteFloat, Strict
+from pydantic import BeforeValidator, Field, FiniteFloat, PlainValidator, Strict
 
-from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.untyped import as_list, as_table
 from blizzard.foundation.usage_windows import UsageWindowEntry, admit_usage_window
 
-_log = get_logger("blizzard.fact_payloads")
+
+class _AdmittedWindows(list[UsageWindowEntry]):
+    """Carry admission diagnostics to intake without adding fields to the wire."""
+
+    dropped: tuple[str, ...] = ()
 
 
 def _optional_string(value: object) -> str | None:
@@ -20,13 +23,15 @@ def _optional_string(value: object) -> str | None:
 
 
 def _windows(value: object) -> list[UsageWindowEntry]:
-    windows: list[UsageWindowEntry] = []
+    windows = _AdmittedWindows()
+    dropped: list[str] = []
     for entry in as_list(value) or []:
         admitted = admit_usage_window(entry)
         if isinstance(admitted, str):
-            _log.warning("dropped malformed external usage window", reason=admitted)
+            dropped.append(admitted)
             continue
         windows.append(admitted.stored)
+    windows.dropped = tuple(dropped)
     return windows
 
 
@@ -137,10 +142,14 @@ class UsageSampled:
     slug: str | None = None
     name: str | None = None
     sampled_at: _OptionalString = None
-    windows: Annotated[list[UsageWindowEntry], BeforeValidator(_windows)] = field(
-        default_factory=list[UsageWindowEntry]
-    )
+    windows: Annotated[
+        list[UsageWindowEntry], PlainValidator(_windows, json_schema_input_type=list[UsageWindowEntry])
+    ] = field(default_factory=list[UsageWindowEntry])
     fingerprint: _OptionalString = None
+
+    @property
+    def dropped_windows(self) -> tuple[str, ...]:
+        return self.windows.dropped if isinstance(self.windows, _AdmittedWindows) else ()
 
 
 @domain_model

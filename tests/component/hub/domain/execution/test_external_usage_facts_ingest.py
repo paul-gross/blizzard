@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
+from structlog.testing import capture_logs
 
 from blizzard import __version__
 from blizzard.foundation.clock import FixedClock
@@ -434,44 +435,51 @@ def test_malformed_usage_windows_are_omitted_and_a_later_valid_empty_sample_rend
     hub = build_hub(tmp_path)
     assert hub.client.post("/api/fleet/runners", json={"runner_id": "r1", "workspace_id": "w1"}).status_code == 201
     valid_window = _payload(slug="anthropic", sampled_at=_T0, utilization_pct=42.5)["windows"][0]
-    malformed = hub.client.post(
-        "/api/fleet/events",
-        json={
-            "runner_id": "r1",
-            "facts": [
-                {
-                    "seq": 1,
-                    "kind": "external_subscription_usage.sampled",
-                    "payload": {
-                        "slug": "anthropic",
-                        "name": "Anthropic",
-                        "sampled_at": _T0.isoformat(),
-                        "windows": [
-                            valid_window,
-                            {"window": "7d", "utilization_pct": 10.0},
-                            {
-                                "window": "1h",
-                                "utilization_pct": "not-a-number",
-                                "resets_at": "2026-08-01T13:00:00+00:00",
-                                "window_seconds": 3600,
-                            },
-                            {
-                                "window": "daily",
-                                "utilization_pct": 20.0,
-                                "resets_at": "not-an-instant",
-                                "window_seconds": 86400,
-                            },
-                            {
-                                "window": "zero",
-                                "utilization_pct": 20.0,
-                                "resets_at": "2026-08-01T12:00:00+00:00",
-                                "window_seconds": 0,
-                            },
-                        ],
-                    },
-                }
-            ],
-        },
+    batch = {
+        "runner_id": "r1",
+        "facts": [
+            {
+                "seq": 1,
+                "kind": "external_subscription_usage.sampled",
+                "payload": {
+                    "slug": "anthropic",
+                    "name": "Anthropic",
+                    "sampled_at": _T0.isoformat(),
+                    "windows": [
+                        valid_window,
+                        {"window": "7d", "utilization_pct": 10.0},
+                        {
+                            "window": "1h",
+                            "utilization_pct": "not-a-number",
+                            "resets_at": "2026-08-01T13:00:00+00:00",
+                            "window_seconds": 3600,
+                        },
+                        {
+                            "window": "daily",
+                            "utilization_pct": 20.0,
+                            "resets_at": "not-an-instant",
+                            "window_seconds": 86400,
+                        },
+                        {
+                            "window": "zero",
+                            "utilization_pct": 20.0,
+                            "resets_at": "2026-08-01T12:00:00+00:00",
+                            "window_seconds": 0,
+                        },
+                    ],
+                },
+            }
+        ],
+    }
+    with capture_logs() as logs:
+        malformed = hub.client.post("/api/fleet/events", json=batch)
+        replay = hub.client.post("/api/fleet/events", json=batch)
+    assert replay.json()["already_applied"] == [1]
+    warnings = [row for row in logs if row["event"] == "dropped malformed external usage window"]
+    assert len(warnings) == 4
+    assert all(
+        row["runner_id"] == "r1" and row["slug"] == "anthropic" and row["seq"] == 1 and row["reason"]
+        for row in warnings
     )
     assert malformed.status_code == 200, malformed.text
     assert malformed.json()["applied"] == [1]

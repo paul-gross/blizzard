@@ -98,6 +98,15 @@ class HostFactIngestService:
                 continue
             mark = fact.seq
             applied.append(fact.seq)
+            if isinstance(fact.payload, bodies.UsageSampled):
+                for reason in fact.payload.dropped_windows:
+                    _log.warning(
+                        "dropped malformed external usage window",
+                        host_id=host.host_id,
+                        slug=fact.payload.slug,
+                        seq=fact.seq,
+                        reason=reason,
+                    )
             slugs.add(slug)
 
         _log.info(

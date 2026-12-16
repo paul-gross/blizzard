@@ -275,6 +275,15 @@ class FactIngestService:
                 continue
             mark = fact.seq
             applied.append(fact.seq)
+            if isinstance(fact.payload, bodies.UsageSampled):
+                for reason in fact.payload.dropped_windows:
+                    _log.warning(
+                        "dropped malformed external usage window",
+                        runner_id=runner_id,
+                        slug=fact.payload.slug,
+                        seq=fact.seq,
+                        reason=reason,
+                    )
             if row_id is not None:
                 row_id_by_seq[fact.seq] = row_id
 
