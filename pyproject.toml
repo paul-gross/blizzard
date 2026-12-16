@@ -265,6 +265,7 @@ also_copy = [
     "scripts/conditional-proof-result.sh",
     "scripts/trailers.sh",
     "scripts/borrowed-proof.sh",
+    "scripts/borrowed_proof.py",
     "scripts/build-wheel.sh",
     "scripts/check-version-tag.sh",
     "scripts/export-requirements.sh",

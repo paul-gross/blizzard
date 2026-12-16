@@ -490,7 +490,10 @@ def test_proof_runs_first_and_alone_holds_the_actions_scope() -> None:
     assert "env" not in jobs["proof"]
     assert [name for name, job in jobs.items() if "actions" in (job.get("permissions") or {})] == ["proof"]
     steps = jobs["proof"]["steps"]
-    assert steps[0]["with"]["sparse-checkout"] == "scripts/borrowed-proof.sh"
+    assert steps[0]["with"]["sparse-checkout"].splitlines() == [
+        "scripts/borrowed-proof.sh",
+        "scripts/borrowed_proof.py",
+    ]
     assert steps[1]["env"] == {"GH_TOKEN": "${{ github.token }}"}
     assert "borrowed-proof.sh" in steps[1]["run"] and '>> "$GITHUB_OUTPUT"' in steps[1]["run"]
     assert jobs["proof"]["outputs"] == {

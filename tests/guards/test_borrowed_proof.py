@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -89,9 +90,33 @@ def test_latest_numeric_candidate_borrows(scenario: tuple[Path, dict[str, str]])
     result = run(scenario)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "borrowed=true\n"
-    calls = Path(scenario[1]["BORROWED_PROOF_CALLS"]).read_text()
-    assert "releases/tags/v1.2.0-rc.10" in calls
-    assert "status=success" not in calls
+    calls: list[list[str]] = [
+        json.loads(line) for line in Path(scenario[1]["BORROWED_PROOF_CALLS"]).read_text().splitlines()
+    ]
+    endpoints = [arg for call in calls for arg in call if arg.startswith("repos/")]
+    assert "repos/o/r/releases/tags/v1.2.0-rc.10" in endpoints
+    runs = [urlsplit(endpoint) for endpoint in endpoints if "/actions/workflows/release.yml/runs?" in endpoint]
+    assert len(runs) == 1
+    query = parse_qs(runs[0].query)
+    assert query["head_sha"] == [scenario[1]["BORROWED_PROOF_COMMIT"]]
+    assert query["event"] == ["push"]
+    assert "status" not in query
+
+
+@pytest.mark.parametrize(("status", "conclusion"), [("completed", "failure"), ("in_progress", None)])
+def test_newer_unusable_run_cannot_be_masked_by_older_green_run(
+    scenario: tuple[Path, dict[str, str]], status: str, conclusion: str | None
+) -> None:
+    root, _ = scenario
+    data = load(root, "runs.json")
+    latest = {**data["workflow_runs"][-1], "id": 111, "status": status, "conclusion": conclusion}
+    data["workflow_runs"].insert(0, latest)
+    data["total_count"] += 1
+    write(root, "runs.json", data)
+    result = run(scenario)
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert "candidate run not successful" in result.stderr
 
 
 def test_slurped_multiple_pages_are_examined(scenario: tuple[Path, dict[str, str]]) -> None:
