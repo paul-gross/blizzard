@@ -3,6 +3,7 @@
 import hashlib
 import io
 import lzma
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -334,3 +335,187 @@ def test_command_line_packs_checks_and_reports_failures(work: Path, tmp_path: Pa
     assert nested.returncode == 1 and "disjoint" in nested.stderr
     bad = _run("pack", "v1.2.3", _TARGET, work, tmp_path / "other", cwd=checkout)
     assert bad.returncode == 1 and "invalid Fleet version" in bad.stderr
+
+
+# --- collect -----------------------------------------------------------------------------------------------------------
+
+_RUN_ID, _COMMIT, _VERSION = "4711", "c0" * 20, "1.2.3-rc.2"
+
+
+@pytest.fixture
+def incoming(work: Path, license_path: Path, tmp_path: Path) -> Path:
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    for target in TARGETS:
+        directory = incoming / fleet_archive.staged_name(_RUN_ID, _COMMIT, _VERSION, target)
+        _pack(target, work, license_path).rename(directory)
+    return incoming
+
+
+def _staged(incoming: Path, target: str) -> Path:
+    return incoming / f"fleet-clients-{_RUN_ID}-{_COMMIT}-{_VERSION}-{target}"
+
+
+def _collect(incoming: Path, dest: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
+    cwd.mkdir(exist_ok=True)
+    return _run("collect", _RUN_ID, _VERSION, _COMMIT, incoming, dest, cwd=cwd)
+
+
+def test_collect_copies_all_sixteen_files_unchanged(incoming: Path, tmp_path: Path) -> None:
+    dest = tmp_path / "runner-temp" / "checked"
+
+    collected = _collect(incoming, dest, tmp_path / "checkout")
+
+    assert collected.returncode == 0, collected.stderr
+    sources = {path.name: path.read_bytes() for path in incoming.glob("*/*")}
+    assert len(sources) == 16
+    assert {path.name: path.read_bytes() for path in dest.iterdir()} == sources
+    assert list(dest.parent.iterdir()) == [dest]
+
+
+def _renamed(old: str, new: str) -> Callable[[Path], object]:
+    def damage(incoming: Path) -> None:
+        directory = _staged(incoming, TARGETS[-1])
+        directory.rename(incoming / directory.name.replace(old, new))
+
+    return damage
+
+
+def _duplicated(incoming: Path) -> None:
+    source = _staged(incoming, TARGETS[-1])
+    shutil.copytree(source, incoming / source.name.replace(_RUN_ID, "4712"))
+
+
+def _swapped(incoming: Path) -> None:
+    first, last = _staged(incoming, TARGETS[0]), _staged(incoming, TARGETS[-1])
+    spare = incoming.parent / "spare"
+    first.rename(spare)
+    last.rename(first)
+    spare.rename(last)
+
+
+def _collided(incoming: Path) -> None:
+    for path in _staged(incoming, TARGETS[0]).iterdir():
+        shutil.copy(path, _staged(incoming, TARGETS[-1]) / path.name)
+
+
+def _linked_directory(incoming: Path) -> None:
+    directory = _staged(incoming, TARGETS[-1])
+    real = incoming.parent / "real"
+    directory.rename(real)
+    directory.symlink_to(real)
+
+
+def _missing_bundle(incoming: Path) -> None:
+    shutil.rmtree(_staged(incoming, TARGETS[-1]))
+
+
+def _stray_incoming(incoming: Path) -> None:
+    (incoming / "stray").touch()
+
+
+def _in_last(damage: Callable[[Path], None]) -> Callable[[Path], None]:
+    """Damage the last target's bundle, so every earlier bundle has already passed its check."""
+
+    def apply(incoming: Path) -> None:
+        damage(_staged(incoming, TARGETS[-1]))
+
+    return apply
+
+
+def _corrupt(directory: Path) -> None:
+    name = f"winter-hub-{TARGETS[-1]}.tar.xz"
+    (directory / name).write_bytes(b"not xz")
+    (directory / (name + ".sha256")).write_bytes(fleet_archive.checksum_line(name, b"not xz"))
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        _renamed(_RUN_ID, "4712"),
+        _renamed(_COMMIT, "d1" * 20),
+        _renamed(_VERSION, "1.2.3"),
+        _renamed(TARGETS[-1], "riscv64gc-unknown-linux-musl"),
+        _duplicated,
+        _swapped,
+        _collided,
+        _linked_directory,
+        _missing_bundle,
+        _stray_incoming,
+        _in_last(lambda directory: (directory / "stray").touch()),
+        _in_last(lambda directory: (directory / f"winter-runner-{TARGETS[-1]}.tar.xz").unlink()),
+        _in_last(_corrupt),
+    ],
+    ids=[
+        "other run",
+        "other commit",
+        "other version",
+        "other target",
+        "duplicate bundle",
+        "swapped targets",
+        "colliding files",
+        "linked directory",
+        "missing bundle",
+        "extra incoming file",
+        "extra bundle file",
+        "incomplete bundle",
+        "corrupt bundle",
+    ],
+)
+def test_collect_leaves_nothing_behind_when_refusing(
+    incoming: Path, tmp_path: Path, damage: Callable[[Path], object]
+) -> None:
+    damage(incoming)
+    dest = tmp_path / "runner-temp" / "checked"
+
+    refused = _collect(incoming, dest, tmp_path / "checkout")
+
+    assert refused.returncode == 1, refused.stderr
+    assert refused.stderr.startswith("collect ")
+    assert not dest.parent.exists()
+
+
+def test_collect_names_the_refused_target_and_file(incoming: Path, tmp_path: Path) -> None:
+    _corrupt(_staged(incoming, TARGETS[-1]))
+    refused = _collect(incoming, tmp_path / "checked", tmp_path / "checkout")
+    assert refused.stderr.startswith(
+        f"collect {TARGETS[-1]} winter-hub-{TARGETS[-1]}.tar.xz: truncated or trailing xz data\n"
+    )
+
+
+def test_collect_leaves_nothing_behind_when_a_copy_fails(
+    incoming: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copies: list[object] = []
+
+    def fail_late(source: Path, target: Path) -> None:
+        if len(copies) == 9:
+            raise OSError("disk full")
+        copies.append(target.write_bytes(source.read_bytes()))
+
+    monkeypatch.setattr(fleet_archive.shutil, "copyfile", fail_late)
+    dest = tmp_path / "runner-temp" / "checked"
+    with pytest.raises(OSError, match="disk full"):
+        fleet_archive.collect(_RUN_ID, _VERSION, _COMMIT, incoming, dest)
+    assert list(dest.parent.iterdir()) == []
+
+
+def test_collect_refuses_bad_arguments(incoming: Path, tmp_path: Path) -> None:
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    dest = tmp_path / "checked"
+    for arguments, reason in (
+        (("0", _VERSION, _COMMIT, incoming, dest), "invalid run ID"),
+        ((_RUN_ID, "v1.2.3", _COMMIT, incoming, dest), "invalid Fleet version"),
+        ((_RUN_ID, _VERSION, "c0ffee", incoming, dest), "invalid commit"),
+        ((_RUN_ID, _VERSION, _COMMIT, incoming, checkout / "checked"), "outside the checkout"),
+        ((_RUN_ID, _VERSION, _COMMIT, incoming, incoming / "checked"), "disjoint"),
+    ):
+        refused = _run("collect", *arguments, cwd=checkout)
+        assert refused.returncode == 1 and reason in refused.stderr, refused.stderr
+    assert not dest.exists()
+
+    dest.mkdir()
+    occupied = _collect(incoming, dest, checkout)
+    assert occupied.returncode == 1 and "destination must not exist" in occupied.stderr
+    assert list(dest.iterdir()) == []

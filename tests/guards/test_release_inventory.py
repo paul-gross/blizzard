@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import fleet_archive
 from tests.support.repo_files import repo_root
 
 _SCRIPT = repo_root() / "scripts" / "release-inventory.sh"
@@ -93,6 +94,49 @@ def test_compat_breaks_is_attached_and_summed_only_when_the_path_exists(tmp_path
     assert _run("0.7.0", wheel, _DIGEST, without, "--compat-breaks", tmp_path / "missing.json").returncode == 0
     assert not (without / "compat-breaks.json").exists()
     assert "compat-breaks.json" not in (without / "SHA256SUMS").read_text()
+
+
+def _checked_clients(tmp_path: Path) -> Path:
+    """The collector's output for four fixture bundles."""
+    work = tmp_path / "work"
+    (work / "bin").mkdir(parents=True)
+    for role in fleet_archive.ROLES:
+        (work / "bin" / role).write_bytes(role.encode())
+        (work / "bin" / role).chmod(0o755)
+    (work / "THIRD-PARTY-NOTICES.md").write_text("notices")
+    (tmp_path / "LICENSE").write_text("license")
+    incoming = tmp_path / "incoming"
+    for target in fleet_archive.TARGETS:
+        directory = incoming / fleet_archive.staged_name("1", "a" * 40, "0.7.0", target)
+        directory.mkdir(parents=True)
+        fleet_archive.pack(target, work, directory, tmp_path / "LICENSE")
+    checked = tmp_path / "checked"
+    fleet_archive.collect("1", "0.7.0", "a" * 40, incoming, checked)
+    return checked
+
+
+def test_pre_staged_client_files_are_attached_unchanged_and_each_summed_once(tmp_path: Path) -> None:
+    wheel = _wheel(tmp_path, "0.7.0")
+    report = tmp_path / "compat-breaks.json"
+    report.write_text("[]")
+    clients = {path.name: path.read_bytes() for path in _checked_clients(tmp_path).iterdir()}
+    original, expanded = tmp_path / "original", tmp_path / "expanded"
+    expanded.mkdir()
+    for name, data in clients.items():
+        (expanded / name).write_bytes(data)
+
+    for out in (original, expanded):
+        result = _run("0.7.0", wheel, _DIGEST, out, "--compat-breaks", report)
+        assert result.returncode == 0, result.stderr
+
+    assets = {path.name for path in original.iterdir()}
+    assert len(clients) == 16 and not assets & set(clients)
+    assert {path.name for path in expanded.iterdir()} == assets | set(clients)
+    assert {name: (expanded / name).read_bytes() for name in clients} == clients
+    names = [line.split("  ", 1)[1] for line in (expanded / "SHA256SUMS").read_text().splitlines()]
+    assert names == sorted((assets | set(clients)) - {"SHA256SUMS"})
+    check = subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=expanded, capture_output=True, text=True)
+    assert check.returncode == 0, check.stderr
 
 
 @pytest.mark.parametrize("digest", ["", "sha256:abc", "sha256:" + "AB" * 32, "md5:" + "ab" * 32, "ab" * 32])

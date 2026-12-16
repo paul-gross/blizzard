@@ -1,10 +1,12 @@
-"""Pack and check the per-role Fleet client archives without executing their contents."""
+"""Pack, check and collect the per-role Fleet client archives without executing their contents."""
 
 import hashlib
 import io
 import lzma
 import re
+import shutil
 import tarfile
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +27,9 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 class ArchiveError(Exception):
-    """A pack or check refusal naming the file or role it concerns."""
+    """A pack, check or collect refusal naming the file or role it concerns."""
+
+    target: str | None = None  # set where one stage covers several targets
 
     def __init__(self, subject: str, reason: str) -> None:
         super().__init__(reason)
@@ -213,3 +217,34 @@ def check(target: str, out: Path) -> dict[str, list[Member]]:
         _check_layout(name, role, target, members)
         checked[name] = members
     return checked
+
+
+def staged_name(run_id: str, commit: str, version: str, target: str) -> str:
+    """The Actions artifact, and so the incoming directory, holding one run's bundle(target)."""
+    return f"fleet-clients-{run_id}-{commit}-{version}-{target}"
+
+
+def collect(run_id: str, version: str, commit: str, incoming: Path, dest: Path) -> None:
+    """Check every target's bundle under `incoming`, then create `dest` holding all their pairs, or nothing."""
+    if dest.exists():
+        raise ArchiveError(str(dest), "destination must not exist")
+    directories = {staged_name(run_id, commit, version, target): target for target in TARGETS}
+    present = {path.name: path for path in incoming.iterdir()}
+    if set(present) != set(directories):
+        raise ArchiveError(str(incoming), f"expected exactly {sorted(directories)}, found {sorted(present)}")
+    for name, target in directories.items():
+        try:
+            if present[name].is_symlink() or not present[name].is_dir():
+                raise ArchiveError(name, "not a directory")
+            check(target, present[name])
+        except ArchiveError as error:
+            error.target = target
+            raise
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as scratch:
+        staged = Path(scratch) / "checked"
+        staged.mkdir()
+        for name, target in directories.items():
+            for file in bundle(target):
+                shutil.copyfile(present[name] / file, staged / file)
+        staged.rename(dest)
