@@ -47,7 +47,8 @@ module and places each test; `file` places the test modules a walk of the run's 
 before import, every module another shard owns, so a shard pays to import only its own modules. A module the walk does
 not find keeps a stable-hash owner. The pytest tier splits by `file`, across its many modules; the service tier's Python
 half splits by `test`, since a few of its modules hold most of its tests. The Playwright pool's unit is the (project,
-spec file) pair, run through `mise run playwright-shard`, never Playwright's own `--shard`. A test that carries no tier
+spec file) pair, run through `mise run playwright-shard`, never Playwright's own `--shard`. Each service Playwright
+shard runs one worker so independent daemon stacks do not compete for the same runner's CPU. A test that carries no tier
 marker fails collection in whichever shard collects it. A `*-result` job reports each sharded tier under its single
 check name — `gate / pytest (unit + component)`, `upper-tiers / service tier (blizzard:service-test)` — so a
 required-check list names the tier, not its shard count. The runner refusal aggregate coverage census
@@ -529,21 +530,37 @@ annotation rather than recomputing it. Unlike the release fan-out, the dev tags 
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) (tag `v*`) opens with `proof`, which asks
 [`scripts/borrowed-proof.sh`](../scripts/borrowed-proof.sh), unit-tested by `tests/guards/test_borrowed_proof.py`,
-whether the tag's commit already carries a successful `release` run of a `vX.Y.Z-rc.K` tag of the same version. If it
-does, the proof is *borrowed*: `gate`, `upper-tiers`, and `isolation-cross-check` are skipped and the run goes on to
-build. A promotion `vX.Y.0` with no such run is refused, failing the run before anything is built; a patch `vX.Y.P` has
-no candidate to borrow from, so it runs the full suite; a candidate never borrows. `proof` is the only job holding
-`actions: read`, with `contents: read` and nothing else. `wheel` checks out full history so `check-version-tag.sh` can
-hold the commit to `origin/release/X.Y`. Unless the proof is borrowed, the run executes the full suite — gate, the
-`compat` backstop, and `upper-tiers` called with `full_suite: true` and the **full** crash sweep (service tier, crash
-sweep, ui, journey, the shell sweep and the two smokes) — builds the wheel once in `wheel`, rehearses the upgrade to it
-on an `-rc.` tag alone, proves the store baseline on a candidate or patch tag, then runs three jobs. `flag-lifecycle`
-(`release / flag lifecycle`) runs `blizzard-flag-lifecycle tag` with full history before any build, on every tag — a
-stable tag's borrowed-proof run included, which skips `gate` — and `build` waits on it. `compat`
-(`release / compatibility against supported releases`) runs `blizzard-compat --tag <version>` before any build: it
-judges the tag's tree against each supported release over that release's own `R..HEAD` range, fails a break the version
-does not admit, and uploads `compat-breaks.json`, which `build` fetches to the repository root. `wheel` checks the
-version against the tag and builds the wheel with the embedded frontend and its hashed requirements; `rehearsal`
+whether a stable tag can borrow its candidate's proof. A borrowed proof skips `gate`, `upper-tiers`, and
+`isolation-cross-check`; candidates always run the full suite. The decision binds the event repository, the peeled tag
+commit and checked-out `HEAD`, and reads that commit's root `fleet-cli-release.toml` marker to determine whether the
+tree supports native clients. An unknown tree or invalid marker type fails closed.
+
+For a stable tag, select the highest **numeric** `-rc.N` tag of that exact version before evaluating proof; never fall
+back to an older candidate. Its peeled commit must equal the event commit, and its exact GitHub Release must be
+published, non-draft and a prerelease. The latest `release.yml` push run for that exact tag and commit must be completed
+successfully, including the completed successful job
+`verify the published release from outside (scripts/verify-release.sh)`. On a marked tree, the run must also be attempt
+1, with exactly one completed successful `client-install (Q)` job for each native matrix target, and a nonempty UTF-8
+release body. Proof exports the selected tag and the SHA-256 digest of its body for a marked promotion.
+
+A `.0` promotion and a marked patch require that proof. An unmarked patch may run the full suite directly only when no
+matching candidate exists; an existing candidate that fails proof is a refusal. API errors or incomplete pagination fail
+closed. Read-only checks cannot certify that no draft exists.
+
+For an offline pre-build replay, use
+[`blizzard:manual-candidate-proof`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard/manual.md#blizzardmanual-candidate-proof).
+
+`proof` is the only job holding `actions: read`, with `contents: read` and nothing else. `wheel` checks out full history
+so `check-version-tag.sh` can hold the commit to `origin/release/X.Y`. Unless the proof is borrowed, the run executes
+the full suite — gate, the `compat` backstop, and `upper-tiers` called with `full_suite: true` and the **full** crash
+sweep (service tier, crash sweep, ui, journey, the shell sweep and the two smokes) — builds the wheel once in `wheel`,
+rehearses the upgrade to it on an `-rc.` tag alone, proves the store baseline on a candidate or patch tag, then runs
+three jobs. `flag-lifecycle` (`release / flag lifecycle`) runs `blizzard-flag-lifecycle tag` with full history before
+any build, on every tag — a stable tag's borrowed-proof run included, which skips `gate` — and `build` waits on it.
+`compat` (`release / compatibility against supported releases`) runs `blizzard-compat --tag <version>` before any build:
+it judges the tag's tree against each supported release over that release's own `R..HEAD` range, fails a break the
+version does not admit, and uploads `compat-breaks.json`, which `build` fetches to the repository root. `wheel` checks
+the version against the tag and builds the wheel with the embedded frontend and its hashed requirements; `rehearsal`
 upgrades each supported release to that wheel and is skipped on a stable tag. `build`, which waits on both and runs only
 when nothing it needs failed, takes that same wheel, pushes a multi-arch (`linux/amd64` + `linux/arm64`) hub image to
 GHCR, signs it keylessly by its manifest-list digest (`cosign sign --yes --recursive`), attests its build provenance,

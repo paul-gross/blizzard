@@ -225,6 +225,7 @@ also_copy = [
     ".vale.ini",
     "styles",
     "tests/fixtures/route_clause",
+    "tests/fixtures/borrowed-proof",
     # The version-3 export's goldens.
     "tests/fixtures/config_export_v3",
     "tests/fixtures/ui_surface",
@@ -264,6 +265,7 @@ also_copy = [
     "scripts/conditional-proof-result.sh",
     "scripts/trailers.sh",
     "scripts/borrowed-proof.sh",
+    "scripts/borrowed_proof.py",
     "scripts/build-wheel.sh",
     "scripts/check-version-tag.sh",
     "scripts/export-requirements.sh",

@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Offline gh API replay. Unknown calls fail closed; no network or credentials are used."""
+
+import fnmatch
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(os.environ["BORROWED_PROOF_FIXTURE"])
+args = sys.argv[1:]
+with open(os.environ["BORROWED_PROOF_CALLS"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(args) + "\n")
+if not args or args[0] != "api" or any(a in ("-X", "--method", "-f", "-F", "--input") for a in args):
+    sys.exit("fixture gh: only read-only api requests are supported")
+endpoint = next((a for a in args[1:] if a.startswith("repos/")), "")
+path = endpoint.split("?", 1)[0]
+manifest = json.loads((root / "routes.json").read_text())
+route = next((r for r in manifest if fnmatch.fnmatchcase(path, r["path"])), None)
+if route is None:
+    sys.exit(f"fixture gh: unexpected request: {args!r}")
+
+
+def read_body(name):
+    return (
+        (root / name)
+        .read_text()
+        .replace("@COMMIT@", os.environ["BORROWED_PROOF_COMMIT"])
+        .replace("@TAG@", os.environ["GITHUB_REF_NAME"])
+    )
+
+
+body = read_body(route.get("body", route.get("pages", [""])[0]))
+if route.get("exit", 0):
+    sys.stderr.write(body)
+    sys.exit(route["exit"])
+if "--jq" in args or "-q" in args:
+    flag = "--jq" if "--jq" in args else "-q"
+    result = subprocess.run(["jq", "-r", args[args.index(flag) + 1]], input=body, text=True, check=False)
+    sys.exit(result.returncode)
+if "--paginate" in args:
+    pages = route.get("pages", [route["body"]]) if "body" in route else route["pages"]
+    decoded = []
+    for page in pages:
+        if isinstance(page, dict):
+            sys.exit(page.get("error", "fixture gh: page failure"))
+        decoded.append(json.loads(read_body(page)))
+    if "--slurp" in args:
+        sys.stdout.write(json.dumps(decoded))
+    else:
+        sys.stdout.write("".join(json.dumps(page) for page in decoded))
+else:
+    sys.stdout.write(body)

@@ -1,0 +1,121 @@
+{
+  "total_count": 16,
+  "jobs": [
+    {
+      "id": 10900,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "borrow the candidate's proof, or refuse",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10901,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "gate",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10902,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "compatibility against supported releases",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10903,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "flag lifecycle",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10904,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "upper-tiers",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10905,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "isolation-cross-check",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10906,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "build the release wheel",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10907,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "rehearsal",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10908,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "store-baseline",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10909,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "build the image, sign and attest, assemble the inventory",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10910,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "publish GitHub Release with every file attached",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 10911,
+      "run_id": 109,
+      "run_attempt": 1,
+      "name": "verify the published release from outside (scripts/verify-release.sh)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "client-install (x86_64-unknown-linux-musl)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "client-install (aarch64-unknown-linux-musl)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "client-install (x86_64-apple-darwin)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "client-install (aarch64-apple-darwin)",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

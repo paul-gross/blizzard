@@ -1,0 +1,16 @@
+[
+  {
+    "ref": "refs/tags/v1.2.0-rc.9",
+    "object": {
+      "sha": "@COMMIT@",
+      "type": "commit"
+    }
+  },
+  {
+    "ref": "refs/tags/v1.2.0-rc.10",
+    "object": {
+      "sha": "@COMMIT@",
+      "type": "commit"
+    }
+  }
+]

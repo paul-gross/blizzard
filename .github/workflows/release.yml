@@ -2,8 +2,8 @@
 #
 # Pushing a `v*` tag builds a release. `flag-lifecycle` and `compat` judge the tag's tree against the
 # supported releases before any build, borrowed proof included. `proof` runs first: a stable tag whose commit carries a
-# green candidate (`vX.Y.Z-rc.K`) run borrows it and skips the full suite, a promotion without one
-# is refused, and a patch runs the suite. Otherwise the full suite runs, the
+# verified newest candidate (`vX.Y.Z-rc.K`) run borrows it and skips the full suite. Required
+# proof is refused if unavailable; an unmarked patch without a candidate runs the suite. The
 # wheel is built with the embedded frontend, and a GitHub Release is published
 # from the tag. Prerelease candidates are `v*-rc.*` tags; on those alone, the
 # upgrade rehearsal (rehearsal.yml) upgrades each supported release to the wheel
@@ -38,24 +38,27 @@ permissions:
 jobs:
   proof:
     name: borrow the candidate's proof, or refuse
-    # First, so a refusal fails the run before anything is built. A stable tag whose commit carries
-    # a green `vX.Y.Z-rc.K` run borrows it and skips the full suite; a promotion without one is
-    # refused; a patch has no candidate and runs the suite. The only job holding `actions: read`.
+    # First, so a refusal fails before anything is built. See docs/ci.md for proof policy.
+    # The only job holding `actions: read`.
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     outputs:
       borrowed: ${{ steps.proof.outputs.borrowed }}
-    env:
-      GH_TOKEN: ${{ github.token }}
+      candidate_tag: ${{ steps.proof.outputs.candidate_tag }}
+      notes_sha256: ${{ steps.proof.outputs.notes_sha256 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          sparse-checkout: scripts/borrowed-proof.sh
+          sparse-checkout: |
+            scripts/borrowed-proof.sh
+            scripts/borrowed_proof.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./scripts/borrowed-proof.sh "${GITHUB_REF_NAME}" "${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
   gate:

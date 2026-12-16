@@ -1,0 +1,58 @@
+[
+  {
+    "path": "repos/o/r/git/ref/tags/*",
+    "body": "event.json"
+  },
+  {
+    "path": "repos/o/r/git/commits/*",
+    "body": "commit.json"
+  },
+  {
+    "path": "repos/o/r/git/trees/*",
+    "body": "tree.json"
+  },
+  {
+    "path": "repos/o/r/releases",
+    "body": "releases.json"
+  },
+  {
+    "path": "repos/o/r/git/matching-refs/tags/*",
+    "body": "refs.json"
+  },
+  {
+    "path": "repos/o/r/actions/workflows/release.yml/runs",
+    "body": "runs.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/109/attempts/1/jobs",
+    "body": "jobs-109.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/110/attempts/1/jobs",
+    "body": "jobs-110.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/109/jobs",
+    "body": "jobs-109.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/110/jobs",
+    "body": "jobs-110.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/109*",
+    "body": "run-109.json"
+  },
+  {
+    "path": "repos/o/r/actions/runs/110*",
+    "body": "run-110.json"
+  },
+  {
+    "path": "repos/o/r/releases/tags/v1.2.0-rc.9",
+    "body": "release-9.json"
+  },
+  {
+    "path": "repos/o/r/releases/tags/v1.2.0-rc.10",
+    "body": "release-10.json"
+  }
+]

@@ -94,7 +94,7 @@ def test_playwright_uv_bootstrap_has_a_pinned_alternate_source_without_weakening
     assert not execution.get("continue-on-error", False)
     assert execution["run"] == (
         "cd blizzard && mise run playwright-shard -- --project='service-*' --project=harness --project=harness-auth"
-        " --project=harness-runner --project=harness-actions --shard=${{ matrix.shard }}/${{ matrix.shards }}"
+        " --project=harness-runner --project=harness-actions --workers=1 --shard=${{ matrix.shard }}/${{ matrix.shards }}"
     )
 
 
