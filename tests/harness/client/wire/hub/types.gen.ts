@@ -623,6 +623,35 @@ export type AnalyticsSpendView = {
 };
 
 /**
+ * AnswerDelivered
+ */
+export type AnswerDelivered = {
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Question Id
+     */
+    question_id: string;
+};
+
+/**
+ * AnswerDeliveredFact
+ */
+export type AnswerDeliveredFact = {
+    /**
+     * Kind
+     */
+    kind: 'answer.delivered';
+    payload: AnswerDelivered;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
  * AnswerRequest
  *
  * The body of ``POST /questions/{id}/answer`` — the human's answer.
@@ -6640,6 +6669,59 @@ export type ErrandState = 'due' | 'running' | 'waiting' | 'stopped';
 export type EscalationCause = 'retries-exhausted' | 'owner-unresolvable' | 'no-acceptable-harness' | 'harness-version-changed' | 'spend-cap' | 'bounce-cap' | 'migration-target-unresolvable' | 'shell-handoff-refused' | 'hub-action-missing' | 'hub-action-stuck' | 'unroutable-outcome' | 'forge-auth' | 'forge-config' | 'forge-capability-missing' | 'change-closed' | 'branch-protected' | 'merge-method-refused' | 'missing-checks' | 'park-timeout' | 'escalate-choice';
 
 /**
+ * EscalationRecorded
+ */
+export type EscalationRecorded = {
+    /**
+     * Cause
+     */
+    cause?: string | null;
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Lease Id
+     */
+    lease_id?: string | null;
+    /**
+     * Route Token
+     */
+    route_token?: string | null;
+    /**
+     * Takeover Command
+     */
+    takeover_command?: string;
+    /**
+     * Wrapped Takeover Command
+     */
+    wrapped_takeover_command?: string;
+};
+
+/**
+ * EscalationRecordedFact
+ */
+export type EscalationRecordedFact = {
+    /**
+     * Kind
+     */
+    kind: 'escalation.recorded';
+    payload: EscalationRecorded;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
  * EventLogSeverity
  *
  * The closed severity vocabulary.
@@ -6675,6 +6757,57 @@ export type EventLoggedPayload = {
      */
     runner_name?: string | null;
     severity: EventLogSeverity;
+};
+
+/**
+ * EventRecorded
+ */
+export type EventRecorded = {
+    /**
+     * Chunk Id
+     */
+    chunk_id?: string | null;
+    /**
+     * Detail
+     */
+    detail?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Lease Id
+     */
+    lease_id?: string | null;
+    /**
+     * Message
+     */
+    message?: string;
+    /**
+     * Node Name
+     */
+    node_name?: string | null;
+    /**
+     * Severity
+     */
+    severity: string;
+};
+
+/**
+ * EventRecordedFact
+ */
+export type EventRecordedFact = {
+    /**
+     * Kind
+     */
+    kind: 'event.recorded';
+    payload: EventRecorded;
+    /**
+     * Seq
+     */
+    seq: number;
 };
 
 /**
@@ -11025,6 +11158,30 @@ export type KeptByView = {
     next_moment: string | null;
 };
 
+export type KnownFact = ({
+    kind: 'lease.minted';
+} & LeaseMintedFact) | ({
+    kind: 'escalation.recorded';
+} & EscalationRecordedFact) | ({
+    kind: 'question.asked';
+} & QuestionAskedFact) | ({
+    kind: 'answer.delivered';
+} & AnswerDeliveredFact) | ({
+    kind: 'requeue.noted';
+} & RequeueNotedFact) | ({
+    kind: 'runner.locally_paused';
+} & RunnerPausedFact) | ({
+    kind: 'runner.locally_resumed';
+} & RunnerResumedFact) | ({
+    kind: 'usage.recorded';
+} & UsageRecordedFact) | ({
+    kind: 'event.recorded';
+} & EventRecordedFact) | ({
+    kind: 'external_subscription_usage.sampled';
+} & UsageSampledFact) | ({
+    kind: 'external_subscription_usage.missed';
+} & UsageMissedFact);
+
 /**
  * LandedRepoView
  *
@@ -11254,6 +11411,43 @@ export type LastTenantProblem = {
      */
     type: 'urn:blizzard:problem:last-tenant';
     [key: string]: unknown;
+};
+
+/**
+ * LeaseMinted
+ */
+export type LeaseMinted = {
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Lease Id
+     */
+    lease_id?: string | null;
+    /**
+     * Route Token
+     */
+    route_token?: string | null;
+};
+
+/**
+ * LeaseMintedFact
+ */
+export type LeaseMintedFact = {
+    /**
+     * Kind
+     */
+    kind: 'lease.minted';
+    payload: LeaseMinted;
+    /**
+     * Seq
+     */
+    seq: number;
 };
 
 /**
@@ -12401,6 +12595,24 @@ export type OperationResultView = {
 };
 
 /**
+ * PauseReported
+ */
+export type PauseReported = {
+    /**
+     * At
+     */
+    at?: string | null;
+    /**
+     * By
+     */
+    by?: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
  * PauseView
  *
  * An open pause on a chunk — who set it and when, present only while ``paused=True``
@@ -13207,6 +13419,71 @@ export type QuestionAsked = {
 };
 
 /**
+ * QuestionAskedFact
+ */
+export type QuestionAskedFact = {
+    /**
+     * Kind
+     */
+    kind: 'question.asked';
+    payload: QuestionAskedFactPayload;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
+ * QuestionAskedFactPayload
+ */
+export type QuestionAskedFactPayload = {
+    /**
+     * Asked At
+     */
+    asked_at?: string | null;
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Harness Id
+     */
+    harness_id?: string | null;
+    /**
+     * Lease Id
+     */
+    lease_id?: string | null;
+    /**
+     * Node Id
+     */
+    node_id?: string | null;
+    /**
+     * Options
+     */
+    options?: Array<string>;
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Question Id
+     */
+    question_id: string;
+    /**
+     * Route Token
+     */
+    route_token?: string | null;
+    /**
+     * Session Id
+     */
+    session_id?: string | null;
+};
+
+/**
  * QuestionAskedPayload
  */
 export type QuestionAskedPayload = {
@@ -13563,6 +13840,26 @@ export type QueueReplaceRequest = {
      * Chunk Ids
      */
     chunk_ids: Array<string>;
+};
+
+/**
+ * RawFact
+ *
+ * Unknown kind or malformed body: admission belongs to the individual sequence.
+ */
+export type RawFact = {
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Payload
+     */
+    payload?: unknown;
+    /**
+     * Seq
+     */
+    seq: number;
 };
 
 /**
@@ -14368,6 +14665,39 @@ export type RepositoryTarget = {
      * Repository Slug
      */
     repository_slug: string;
+};
+
+/**
+ * RequeueNoted
+ */
+export type RequeueNoted = {
+    /**
+     * At
+     */
+    at?: string | null;
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * RequeueNotedFact
+ */
+export type RequeueNotedFact = {
+    /**
+     * Kind
+     */
+    kind: 'requeue.noted';
+    payload: RequeueNoted;
+    /**
+     * Seq
+     */
+    seq: number;
 };
 
 /**
@@ -15904,30 +16234,7 @@ export type RunnerEnrollmentResponse = {
     token: string;
 };
 
-/**
- * RunnerFact
- *
- * One buffered runner fact: its per-runner seq, its kind, and its payload.
- *
- * ``payload`` is the kind-specific body, kept open so a new fact kind needs no wire change;
- * every chunk-scoped kind carries ``route_token``, stamped at enqueue.
- */
-export type RunnerFact = {
-    /**
-     * Kind
-     */
-    kind: string;
-    /**
-     * Payload
-     */
-    payload?: {
-        [key: string]: unknown;
-    };
-    /**
-     * Seq
-     */
-    seq: number;
-};
+export type RunnerFact = KnownFact | RawFact;
 
 /**
  * RunnerFactAck
@@ -16271,6 +16578,21 @@ export type RunnerPauseRequest = {
 };
 
 /**
+ * RunnerPausedFact
+ */
+export type RunnerPausedFact = {
+    /**
+     * Kind
+     */
+    kind: 'runner.locally_paused';
+    payload?: PauseReported;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
  * RunnerRegistrationRequest
  *
  * Register the calling runner — the one its bearer token was issued to; a stray ``runner_id``
@@ -16585,6 +16907,21 @@ export type RunnerRequeueView = {
      * Runner Name
      */
     runner_name: string | null;
+};
+
+/**
+ * RunnerResumedFact
+ */
+export type RunnerResumedFact = {
+    /**
+     * Kind
+     */
+    kind: 'runner.locally_resumed';
+    payload?: PauseReported;
+    /**
+     * Seq
+     */
+    seq: number;
 };
 
 /**
@@ -19777,6 +20114,185 @@ export type UrgencyView = {
 };
 
 export type UsageKind = 'spawn' | 'resume' | 'judge';
+
+/**
+ * UsageMissed
+ */
+export type UsageMissed = {
+    /**
+     * Missed At
+     */
+    missed_at?: string | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Slug
+     */
+    slug?: string | null;
+};
+
+/**
+ * UsageMissedFact
+ */
+export type UsageMissedFact = {
+    /**
+     * Kind
+     */
+    kind: 'external_subscription_usage.missed';
+    payload: UsageMissed;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
+ * UsageRecorded
+ */
+export type UsageRecorded = {
+    /**
+     * Cache Create Tokens
+     */
+    cache_create_tokens: number;
+    /**
+     * Cache Read Tokens
+     */
+    cache_read_tokens: number;
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Cost Usd
+     */
+    cost_usd?: number | null;
+    /**
+     * Effort
+     */
+    effort?: string | null;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Estimated Cost Usd
+     */
+    estimated_cost_usd?: number | null;
+    /**
+     * Harness Id
+     */
+    harness_id?: string | null;
+    /**
+     * Harness Version
+     */
+    harness_version?: string | null;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+};
+
+/**
+ * UsageRecordedFact
+ */
+export type UsageRecordedFact = {
+    /**
+     * Kind
+     */
+    kind: 'usage.recorded';
+    payload: UsageRecorded;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
+ * UsageSampled
+ */
+export type UsageSampled = {
+    /**
+     * Fingerprint
+     */
+    fingerprint?: string | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Sampled At
+     */
+    sampled_at?: string | null;
+    /**
+     * Slug
+     */
+    slug?: string | null;
+    /**
+     * Windows
+     */
+    windows?: Array<UsageWindowEntry>;
+};
+
+/**
+ * UsageSampledFact
+ */
+export type UsageSampledFact = {
+    /**
+     * Kind
+     */
+    kind: 'external_subscription_usage.sampled';
+    payload: UsageSampled;
+    /**
+     * Seq
+     */
+    seq: number;
+};
+
+/**
+ * UsageWindowEntry
+ *
+ * The normalized window a sample carries and the hub stores.
+ */
+export type UsageWindowEntry = {
+    /**
+     * Resets At
+     */
+    resets_at: string;
+    /**
+     * Utilization Pct
+     */
+    utilization_pct: number;
+    /**
+     * Window
+     */
+    window: string;
+    /**
+     * Window Seconds
+     */
+    window_seconds: number;
+};
 
 /**
  * UseResultView
