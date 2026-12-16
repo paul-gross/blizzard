@@ -254,13 +254,15 @@ def _admit_shell(w: RunnerWorld) -> None:
         NewMint(lease, None, "lease.minted", "{}", shell=True, shell_route_id="route_shell")
     )
     with w.stores.transactions.begin() as unit:
-        assert w.stores.outbound.ack_shell_mint(seq, lease.lease_id, acked_at=_at(1), transaction=unit)
+        transaction = unit.lock_set(leases=[lease.lease_id])
+        assert w.stores.outbound.ack_shell_mint(seq, lease.lease_id, acked_at=_at(1), transaction=transaction)
 
 
 def _record_shell_disposition(w: RunnerWorld) -> None:
     with w.stores.transactions.begin() as unit:
+        transaction = unit.lock_set(leases=["lease_shell"])
         w.stores.lease_record.record_shell_disposition(
-            "lease_shell", disposition="admitted", at=_at(1), transaction=unit
+            "lease_shell", disposition="admitted", at=_at(1), transaction=transaction
         )
 
 

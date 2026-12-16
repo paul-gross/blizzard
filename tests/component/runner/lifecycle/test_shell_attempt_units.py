@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 import pytest
 
 from blizzard.foundation.fact_kinds import LEASE_MINTED
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.hub.client import FactPushAck, PushedFact
 from blizzard.runner.hub.outbound import CompletionFacts
 from blizzard.runner.leases.model import Lease, NewLease, NewMint
@@ -104,3 +105,16 @@ def test_a_completion_unit_that_raises_rolls_back_both_rows() -> None:
         raise _Interrupted
     assert not ctx.stores.outbound.submission_buffered(lease.lease_id)
     assert _journal(hub, lease.lease_id) == {"waiting"}
+
+
+def test_the_mint_disposition_writes_refuse_a_unit_that_does_not_lock_the_lease() -> None:
+    hub = FakeHub()
+    ctx, lease = mint(hub)
+    [fact] = [e for e in ctx.stores.outbound.pending_outbound() if e.kind == LEASE_MINTED]
+    now = ctx.clock.now()
+    with pytest.raises(TransactionMisuse), ctx.stores.transactions.begin() as unit:
+        ctx.stores.outbound.ack_shell_mint(fact.seq, lease.lease_id, acked_at=now, transaction=unit)
+    with pytest.raises(TransactionMisuse), ctx.stores.transactions.begin() as unit:
+        ctx.stores.lease_record.record_shell_disposition(
+            lease.lease_id, disposition="admitted", at=now, transaction=unit
+        )

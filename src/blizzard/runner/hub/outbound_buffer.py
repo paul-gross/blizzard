@@ -298,8 +298,9 @@ class IWriteOutboundRepository(IReadOutboundRepository, IWriteOutboundEnqueue, P
     def ack_shell_mint(
         self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
     ) -> bool:
-        """Mark a shell mint's fact delivered; answer whether this call moved its row. Given a ``transaction``, it
-        joins it, so the caller records the attempt's disposition in the same unit only when the ack moved a row."""
+        """Mark a shell mint's fact delivered; answer whether this call moved its row. Given a ``transaction`` —
+        which locks ``lease_id`` — it joins it, so the caller records the attempt's disposition in the same unit only
+        when the ack moved a row."""
         ...
 
     def ack_outbound_batch(self, seqs: list[int], *, acked_at: datetime) -> None:

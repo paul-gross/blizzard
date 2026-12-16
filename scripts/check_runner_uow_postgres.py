@@ -16,6 +16,7 @@ import threading
 import time
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
@@ -26,19 +27,33 @@ from structlog import get_logger
 
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
 from blizzard.foundation.settings_record.vocabulary import Change
+from blizzard.runner.harness.adapter import WorkerHandle
+from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
-from blizzard.runner.leases.model import Lease, NewLease
+from blizzard.runner.leases.asks import AskOnClosedLease, AskService
+from blizzard.runner.leases.model import Lease, NewLease, NewMint
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
+from blizzard.runner.lifecycle.drain import OutboundDrain
+from blizzard.runner.lifecycle.takeover import (
+    SubmissionPending,
+    TakeoverHeldReads,
+    TakeoverOpenScope,
+    TakeoverService,
+)
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
 from blizzard.runner.runtime import runner_store_migrations
 from blizzard.runner.store import schema as s
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.attachment_store import AttachmentStore
 from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
 from blizzard.runner.store.internal.host_lock_store import HostLockStore
@@ -94,10 +109,10 @@ class _Store:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
         self.locks = _ObservedLocks()
-        self._errors = RunnerStoreErrorFactory(get_logger("runner_uow_postgres"))
+        self.errors = RunnerStoreErrorFactory(get_logger("runner_uow_postgres"))
 
     def connections(self, runner_id: str | None = None) -> RunnerStoreConnections:
-        return RunnerStoreConnections(self.engine, self._errors, runner_id)
+        return RunnerStoreConnections(self.engine, self.errors, runner_id)
 
     def host_units(self) -> RunnerTransactions:
         return RunnerTransactions(self.connections(), self.locks)
@@ -494,6 +509,197 @@ def _case_declaration_then_capture(store: _Store) -> None:
         raise RuntimeError(f"the capture behind the attachment read {read}")
 
 
+def _seed_bound_lease(store: _Store) -> Lease:
+    """A spawned, bound lease with a session: what an ask and a takeover decide on."""
+    from tests.support.runner_fakes import SqlAlchemyRunnerStore
+
+    lease = _seed_lease(store, "lease_proof")
+    facade = SqlAlchemyRunnerStore(store.engine, store.errors, _A)
+    facade.record_spawn(
+        lease.lease_id,
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-proof"),
+        spawned_at=_NOW,
+    )
+    facade.record_binding(
+        chunk_id=lease.chunk_id, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1"
+    )
+    seeded = facade.active_lease(lease.lease_id)
+    assert seeded is not None
+    return seeded
+
+
+def _closing(store: _Store, lease: Lease, gate: _Gate | None = None) -> Callable[[], None]:
+    """The attempt close's unit: the closure written under the lease's lock."""
+    records = LeaseRecordStore(store.connections(_A))
+
+    def close(unit: LockedRunnerTransaction) -> None:
+        records.record_closure(
+            lease_id=lease.lease_id,
+            chunk_id=lease.chunk_id,
+            node_id=lease.node_id,
+            reason="released",
+            closed_at=_NOW,
+            transaction=unit,
+        )
+        if gate is not None:
+            gate.hold()
+
+    return _writing(store.units(_A), close, leases=[lease.lease_id])
+
+
+class _HoldingAsks(AskStore):
+    """The production ask store, holding its unit open once the row is written."""
+
+    def __init__(self, store: RunnerStoreConnections, gate: _Gate) -> None:
+        super().__init__(store)
+        self._gate = gate
+
+    def record_ask(self, **ask: Any) -> None:
+        super().record_ask(**ask)
+        self._gate.hold()
+
+
+def _asking(store: _Store, asks: AskStore, lease: Lease) -> Callable[[], None]:
+    from tests.support.runner_fakes import SqlAlchemyRunnerStore
+
+    holds = SqlAlchemyRunnerStore(store.engine, store.errors, _A)
+    service = AskService(asks, holds, store.units(_A), _A, _CLOCK)
+
+    def ask() -> None:
+        service.record_ask(WorkerLease(lease, active=True), question="which way?", options=[])
+
+    return ask
+
+
+def _case_closure_then_ask(store: _Store) -> None:
+    lease, gate = _seed_bound_lease(store), _Gate()
+    ask = _asking(store, AskStore(store.connections(_A)), lease)
+    failure = _held_pair(store, gate, _closing(store, lease, gate), ask)
+    if not isinstance(failure, AskOnClosedLease):
+        raise RuntimeError("an ask behind the closure was not refused") from failure
+    if store.rows(s.asks):
+        raise RuntimeError(f"expected no ask, got {store.rows(s.asks)}")
+
+
+def _case_ask_then_closure(store: _Store) -> None:
+    lease, gate = _seed_bound_lease(store), _Gate()
+    ask = _asking(store, _HoldingAsks(store.connections(_A), gate), lease)
+    _raise_if(_held_pair(store, gate, ask, _closing(store, lease)))
+    asked = [row.lease_id for row in store.rows(s.asks)]
+    closed = [row.lease_id for row in store.rows(s.lease_closures)]
+    if asked != [lease.lease_id] or closed != [lease.lease_id]:
+        raise RuntimeError(f"expected the ask and then the closure, got asks {asked} and closures {closed}")
+
+
+class _HoldingEpochs(LeaseRecordStore):
+    """The production lease store, holding the takeover's unit open at its last read, before it has written a row the
+    capture could queue behind instead of the lease."""
+
+    def __init__(self, store: RunnerStoreConnections, gate: _Gate) -> None:
+        super().__init__(store)
+        self._gate = gate
+
+    def latest_epoch(self, *args: Any, **kwargs: Any) -> int:
+        epoch = super().latest_epoch(*args, **kwargs)
+        self._gate.hold()
+        return epoch
+
+
+def _forcing_takeover(store: _Store, lease: Lease, records: LeaseRecordStore) -> Callable[[], None]:
+    """A forced takeover open over ``lease``, its scope resolved now, before either writer runs."""
+    from tests.support.runner_fakes import (
+        FakeHarness,
+        FakeProbe,
+        FakeProvider,
+        SqlAlchemyRunnerStore,
+        single_workspace,
+    )
+
+    facade = SqlAlchemyRunnerStore(store.engine, store.errors, _A)
+    scope = TakeoverOpenScope(
+        chunk_id=lease.chunk_id,
+        open_takeover=None,
+        bindings=facade.bindings_for_chunk(lease.chunk_id),
+        active_lease=lease,
+        latest_lease_with_session=facade.latest_lease_with_session_for_chunk(lease.chunk_id),
+        latest_epoch=facade.latest_epoch(lease.chunk_id),
+        workspace_id="ws1",
+        binding_ids=facade.held_binding_ids(lease.chunk_id),
+    )
+    harness = FakeHarness(handle=WorkerHandle("unused", 1, "1", 1), verdict=None)
+    service = TakeoverService(
+        _CLOCK,
+        FakeProbe(),
+        takeover=facade,
+        held=TakeoverHeldReads(leases=records, asks=facade, outbound=facade, tokens=facade),
+        transactions=store.units(_A),
+        runner_id=_A,
+        elicitations=facade,
+        local_api_url="http://127.0.0.1:8431",
+        workspaces=single_workspace(FakeProvider({})),
+        harnesses_for_lease=lambda _: HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
+    )
+
+    def take_over() -> None:
+        service.open(scope, force=True)
+
+    return take_over
+
+
+def _case_capture_then_takeover(store: _Store) -> None:
+    lease, gate = _seed_bound_lease(store), _Gate()
+    takeover = _forcing_takeover(store, lease, LeaseRecordStore(store.connections(_A)))
+    capture, _ = _capture(store, lease, gate)
+    failure = _held_pair(store, gate, capture, takeover)
+    if not isinstance(failure, SubmissionPending):
+        raise RuntimeError("a forced takeover behind the capture was not refused") from failure
+    if store.rows(s.takeovers) or store.rows(s.lease_tokens):
+        raise RuntimeError("the refused takeover wrote a row")
+
+
+def _case_takeover_then_capture(store: _Store) -> None:
+    lease, gate = _seed_bound_lease(store), _Gate()
+    takeover = _forcing_takeover(store, lease, _HoldingEpochs(store.connections(_A), gate))
+    capture, _ = _capture(store, lease)
+    _raise_if(_held_pair(store, gate, takeover, capture))
+    taken = [row.lease_id for row in store.rows(s.takeovers)]
+    buffered = [row.kind for row in sorted(store.rows(s.outbound_buffer), key=lambda row: row.seq)]
+    if taken != [lease.lease_id] or buffered != [LEASE_MINTED, LEASE_MINTED, COMPLETION_KIND]:
+        raise RuntimeError(f"expected the fence ahead of the completion, got {taken} and {buffered}")
+
+
+def _case_lease_writer_then_shell_disposition(store: _Store) -> None:
+    from tests.support.runner_fakes import (
+        FakeHarness,
+        FakeHub,
+        FakeProbe,
+        FakeProvider,
+        SqlAlchemyRunnerStore,
+        make_context,
+    )
+
+    new = NewLease("lease_shell", "ch_shell", "gr_proof", "nd_proof", "check", 1, 0, _NOW)
+    mint = NewMint(new, None, LEASE_MINTED, "{}", shell=True, shell_route_id="route_proof")
+    LeaseRecordStore(store.connections(_A)).record_mint(mint)
+    facade = SqlAlchemyRunnerStore(store.engine, store.errors, _A)
+    ctx = make_context(
+        facade,
+        hub=FakeHub(default_runner_id=_A),
+        provider=FakeProvider({}),
+        harness=FakeHarness(handle=WorkerHandle("unused", 1, "1", 1), verdict=None),
+        probe=FakeProbe(),
+    )
+    ctx = replace(ctx, stores=replace(ctx.stores, transactions=store.units(_A)))
+    units, gate = store.units(_A), _Gate()
+    holder = _holding(units, gate, leases=[new.lease_id])
+    _raise_if(_held_pair(store, gate, holder, OutboundDrain(ctx).run))
+    kinds = sorted(row.kind for row in store.rows(s.shell_attempt_events))
+    if kinds != ["admitted", "waiting"]:
+        raise RuntimeError(f"expected the disposition behind the lease writer, got {kinds}")
+
+
 @contextmanager
 def _meeting_at_first_savepoint(engine: Engine, writers: int) -> Generator[list[str]]:
     """Hold each writer at its first savepoint until all are there; yields the writers that rolled one back."""
@@ -609,6 +815,11 @@ _CASES: dict[str, Callable[[_Store], None]] = {
     "overlapping sets, declared order": _case_overlapping_sets,
     "declaration vs. capture, capture first": _case_capture_then_declaration,
     "declaration vs. capture, declaration first": _case_declaration_then_capture,
+    "ask vs. closure, closure first": _case_closure_then_ask,
+    "ask vs. closure, ask first": _case_ask_then_closure,
+    "takeover vs. capture, capture first": _case_capture_then_takeover,
+    "takeover vs. capture, takeover first": _case_takeover_then_capture,
+    "shell disposition behind a lease writer": _case_lease_writer_then_shell_disposition,
     "graph artifact first write": _case_graph_artifact_first_write,
     "lease token re-mint": _case_lease_token_re_mint,
     "workspace prompt first set": _case_workspace_prompt_first_set,

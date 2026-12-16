@@ -408,7 +408,7 @@ class LeaseRecordStore:
     def record_shell_disposition(
         self, lease_id: str, *, disposition: str, at: datetime, transaction: RunnerTransaction
     ) -> None:
-        with connection_in(self._store, transaction, "record_shell_disposition", write=True) as conn:
+        with lease_write_in(self._store, transaction, lease_id, "record_shell_disposition") as conn:
             conn.execute(self._store.insert(shell_attempt_events).values(lease_id=lease_id, kind=disposition, at=at))
 
     def record_mint(self, mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:

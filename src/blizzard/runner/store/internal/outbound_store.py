@@ -14,7 +14,7 @@ from blizzard.runner.hub.outbound_buffer import (
     OutboundFactEntry,
 )
 from blizzard.runner.store.internal.base import insert_outbox_row
-from blizzard.runner.store.internal.transactions import connection_in
+from blizzard.runner.store.internal.transactions import connection_in, lease_write_in
 from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_attempt_events
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
@@ -151,7 +151,7 @@ class OutboundStore:
             )
             .values(acked_at=acked_at)
         )
-        with connection_in(self._store, transaction, "ack_shell_mint", write=True) as conn:
+        with lease_write_in(self._store, transaction, lease_id, "ack_shell_mint") as conn:
             return bool(conn.execute(stmt).rowcount)
 
     def ack_outbound(self, seq: int, *, acked_at: datetime) -> None:

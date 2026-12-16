@@ -166,7 +166,8 @@ class IWriteLeaseRecordRepository(IReadChunkLeaseRepository, Protocol):
     def record_shell_disposition(
         self, lease_id: str, *, disposition: str, at: datetime, transaction: RunnerTransaction
     ) -> None:
-        """Record the hub's disposition of a shell attempt's mint, in ``transaction`` beside the ack of its fact."""
+        """Record the hub's disposition of a shell attempt's mint, in ``transaction`` — which locks ``lease_id`` —
+        beside the ack of its fact."""
         ...
 
     def record_mint(self, mint: NewMint, *, transaction: LockedRunnerTransaction | None = None) -> int:
