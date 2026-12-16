@@ -149,6 +149,9 @@ class UsageSampled:
 
     @property
     def dropped_windows(self) -> tuple[str, ...]:
+        return self._dropped_windows()
+
+    def _dropped_windows(self) -> tuple[str, ...]:
         return self.windows.dropped if isinstance(self.windows, _AdmittedWindows) else ()
 
 
