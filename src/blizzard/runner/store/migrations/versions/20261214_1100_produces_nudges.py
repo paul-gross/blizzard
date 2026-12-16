@@ -22,5 +22,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     for table, column in _COLUMNS:
+        if not any(existing["name"] == column for existing in sa.inspect(op.get_bind()).get_columns(table)):
+            continue
+        copy = f"_alembic_tmp_{table}"[:50]
+        if sa.inspect(op.get_bind()).has_table(copy):
+            op.drop_table(copy)
         with op.batch_alter_table(table) as batch:
             batch.drop_column(column)

@@ -43,3 +43,41 @@ def test_existing_rows_read_no_budget_and_no_generation(runner_host: RunnerHost)
             assert conn.execute(sa.text("SELECT epoch FROM nudge_facts")).scalar_one() == 1
     finally:
         engine.dispose()
+
+
+@pytest.mark.migration_backend_only(
+    "sqlite", reason="PostgreSQL DDL is transactional, so only SQLite keeps a partial downgrade"
+)
+@pytest.mark.parametrize(
+    "partial",
+    [
+        "ALTER TABLE lease_context DROP COLUMN nudges",
+        "ALTER TABLE nudge_facts DROP COLUMN exit_generation",
+        "CREATE TABLE _alembic_tmp_lease_context (lease_id VARCHAR)",
+        "CREATE TABLE _alembic_tmp_nudge_facts (lease_id VARCHAR)",
+    ],
+    ids=["first-column-gone", "second-column-gone", "first-stale-copy", "second-stale-copy"],
+)
+def test_a_downgrade_re_run_from_a_partial_state_completes(runner_host: RunnerHost, partial: str) -> None:
+    config = runner_host(_REVISION)
+    migration = runtime.migration_runner(config)
+    engine = create_engine_from_url(config.db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO nudge_facts (runner_id, lease_id, epoch, nudged_at) "
+                    "VALUES ('r','l',1,'2026-01-01 00:00:00')"
+                )
+            )
+            conn.execute(sa.text(partial))
+        migration.downgrade(_PARENT)
+        assert migration.current_revision() == _PARENT
+        inspector = sa.inspect(engine)
+        for table, column in (("lease_context", "nudges"), ("nudge_facts", "exit_generation")):
+            assert column not in {c["name"] for c in inspector.get_columns(table)}
+            assert not inspector.has_table(f"_alembic_tmp_{table}")
+        with engine.connect() as conn:
+            assert conn.execute(sa.text("SELECT lease_id, epoch FROM nudge_facts")).all() == [("l", 1)]
+    finally:
+        engine.dispose()

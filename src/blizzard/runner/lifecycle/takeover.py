@@ -671,13 +671,8 @@ class TakeoverService:
         lease_token, token_hash = LeaseToken.mint()
         kills = live and active is not None
 
-        # Fact-before-command (bzh:crash-point-registry): the whole decision — the takeover, the fence fact for
-        # a live entry, the re-minted token, and the entry itself when nothing is left to kill — commits
-        # in one unit before anything is killed or returned. The unit locks the runner's key, the lock every lease
-        # mint, requeue, ask and binding recovery of this runner takes, and the reference lease, the lock its closure,
-        # its judgement capture and its other writes take, so the admission is re-derived here on what they last
-        # committed: two opens that both passed admission serialize and the later one is refused, and the fence sits
-        # above every epoch a mint has taken.
+        # Fact-before-command (bzh:crash-point-registry): the decision commits whole before any kill, re-admitted
+        # under the runner key and the reference lease, so no write lands on a lease this unit does not lock.
         with self._transactions.begin() as unit:
             locked = unit.lock_set(keys=[runner_lock(self._runner_id)], leases=[reference.lease_id])
             admission = self._admitted_under_lock(scope, admission, force=force, transaction=locked)

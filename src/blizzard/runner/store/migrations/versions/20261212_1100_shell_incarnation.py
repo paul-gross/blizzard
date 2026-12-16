@@ -18,10 +18,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    inspector = sa.inspect(op.get_bind())
-    if not inspector.has_table("shell_attempt_events"):
-        return
-    if not any(column["name"] == "incarnation" for column in inspector.get_columns("shell_attempt_events")):
+    columns = sa.inspect(op.get_bind()).get_columns("shell_attempt_events")
+    if not any(column["name"] == "incarnation" for column in columns):
         return
     active = (
         op.get_bind()

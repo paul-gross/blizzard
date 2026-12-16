@@ -3,4 +3,5 @@ kind: fixed
 surfaces: [cli, store]
 ---
 
-A `blizzard runner migrate --down` that failed partway through on SQLite can now be re-run to completion.
+On SQLite, a `blizzard runner migrate --down` that failed while removing the runner store's shell-step, check-timeout,
+time-limit or nudge-budget changes can now be re-run past them.
