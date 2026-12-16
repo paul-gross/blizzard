@@ -70,12 +70,15 @@ class ExternalSubscriptionUsageWindow:
 class ExternalSubscriptionUsageSnapshot:
     """One sample of every window a declared subscription's account reported at ``sampled_at``, the injected clock's
     instant. ``windows`` holds one entry per window with usable data — never a fabricated zero; ``unlimited``, each
-    window the provider explicitly reported as imposing no limit, never inferred from an absent one; ``fingerprint``,
+    window the provider explicitly reported as imposing no limit, never inferred from an absent one; ``not_started``,
+    each window the provider reported with a utilization but no reset — a limit that applies but whose period has not
+    started, so nothing is spent in it; ``fingerprint``,
     the one-way identity of the provider account behind the sample, ``None`` when the credential does not name it."""
 
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
     unlimited: tuple[str, ...] = ()
+    not_started: tuple[str, ...] = ()
     fingerprint: str | None = None
 
 

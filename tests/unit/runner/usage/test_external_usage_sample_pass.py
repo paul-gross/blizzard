@@ -329,6 +329,22 @@ def test_a_no_limit_window_reaches_the_levers_sample_and_never_the_hubs_report(t
     assert set(report) == {"slug", "name", "sampled_at", "windows", "fingerprint"}
 
 
+def test_a_not_started_only_sample_reaches_the_levers_and_reports_no_windows_to_the_hub(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    sampler = FakeSubscriptionSampler(
+        snapshot=ExternalSubscriptionUsageSnapshot(sampled_at=_NOW, windows=(), not_started=("5h",))
+    )
+    ctx = _ctx(store, sampler=sampler, clock=FixedClock(_NOW))
+
+    ctx.run()
+
+    sample = store.latest_external_usage_samples_by_slug((_SLUG,))[_SLUG]
+    assert sample.not_started == ("5h",)
+    report = json.loads(next(f.payload for f in store.pending_outbound() if f.kind == _SAMPLED_KIND))
+    assert report["windows"] == []
+    assert set(report) == {"slug", "name", "sampled_at", "windows", "fingerprint"}
+
+
 # AC 3 — a miss writes a NULL-payload attempt row and enqueues a `missed` report, never a `sampled` one.
 # --------------------------------------------------------------------------- #
 

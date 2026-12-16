@@ -110,13 +110,15 @@ class AnthropicSubscriptionSampler:
             )
             return SampleMiss(SampleMissReason.RESPONSE_UNPARSEABLE)
         windows = self._parse_usage_windows(body)
-        if not windows:
+        not_started = self._not_started_windows(body)
+        if not windows and not not_started:
             _log.warning("external subscription usage sample failed: no parseable windows in response")
             return SampleMiss(SampleMissReason.RESPONSE_UNPARSEABLE)
         return ExternalSubscriptionUsageSnapshot(
             sampled_at=self._clock.now(),
             windows=tuple(windows),
             unlimited=self._unlimited_windows(body),
+            not_started=not_started,
             fingerprint=fingerprint,
         )
 
@@ -125,6 +127,20 @@ class AnthropicSubscriptionSampler:
         """The label of every window ``body`` carries as an explicit ``null`` — the plan imposes no such limit, as the
         top plan reports ``five_hour: null``. An absent key is not one: it says nothing about the plan."""
         return tuple(label for key, label, _ in _USAGE_WINDOW_SPECS if key in body and body[key] is None)
+
+    @staticmethod
+    def _not_started_windows(body: dict[str, object]) -> tuple[str, ...]:
+        """The label of every window ``body`` reports with a numeric ``utilization`` and an explicit ``null``
+        ``resets_at`` — a limit the plan imposes whose period has not started. An absent ``resets_at`` key is not
+        one: it says nothing about the window."""
+        labels: list[str] = []
+        for key, label, _ in _USAGE_WINDOW_SPECS:
+            entry = as_table(body.get(key))
+            if entry is None or "resets_at" not in entry or entry["resets_at"] is not None:
+                continue
+            if isinstance(entry.get("utilization"), int | float):
+                labels.append(label)
+        return tuple(labels)
 
     def _read_credential(self) -> tuple[str, str | None] | SampleMiss:
         """The OAuth token and account fingerprint, from one read, or why not; a missing fingerprint never fails it.

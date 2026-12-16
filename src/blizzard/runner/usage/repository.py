@@ -103,13 +103,15 @@ class ExternalUsageAttemptSummary:
 @domain_model
 @dataclass(frozen=True)
 class ExternalUsageSampleSummary:
-    """This ``slug``'s own newest sampled snapshot: when it was sampled, its windows, and the labels of the windows its
-    provider reported as imposing no limit."""
+    """This ``slug``'s own newest sampled snapshot: when it was sampled, its windows, the labels of the windows its
+    provider reported as imposing no limit, and the labels of the windows it reported as not started — a limit that
+    applies but whose period has not begun."""
 
     slug: str
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
     unlimited: tuple[str, ...] = ()
+    not_started: tuple[str, ...] = ()
 
 
 @domain_model

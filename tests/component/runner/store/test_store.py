@@ -6,6 +6,7 @@ assert the SQL derivations the loop relies on, against a real tmp sqlite store.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -478,3 +479,21 @@ def test_a_nudge_fact_is_recorded_once_per_exited_generation(tmp_path: Path):
 
     store.record_nudge_fired(lease_id="lease_1", epoch=1, exit_generation=2, at=_NOW)
     assert store.nudged_generations("lease_1", 1) == [1, 2]
+
+
+def test_a_stored_samples_not_started_labels_read_back_and_a_payload_without_them_reads_none(tmp_path: Path):
+    store = _store(tmp_path)
+    with_labels = json.dumps({"windows": [], "not_started": ["5h"]})
+    store.record_external_usage_attempt(
+        slug="anthropic", sampled_at=_NOW, payload=with_labels, report_kind="", report_payload=""
+    )
+    store.record_external_usage_attempt(
+        slug="openai", sampled_at=_NOW, payload=json.dumps({"windows": []}), report_kind="", report_payload=""
+    )
+
+    newest = store.latest_external_usage_samples_by_slug(("anthropic", "openai"))
+    at_now = store.external_usage_sample_at("anthropic", _NOW)
+
+    assert newest["anthropic"].not_started == ("5h",)
+    assert at_now is not None and at_now.not_started == ("5h",)
+    assert newest["openai"].not_started == ()

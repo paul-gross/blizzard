@@ -281,11 +281,14 @@ class ExternalUsageSamplePass:
         else:
             sampled = _sampled_payload(subscription, result)
             report_payload = json.dumps(sampled)
-            # The no-limit labels stay on the host: the levers read them from the stored attempt, and the hub's report
-            # keeps its shape.
-            payload = (
-                json.dumps({**sampled, "unlimited": list(result.unlimited)}) if result.unlimited else report_payload
-            )
+            # The no-limit and not-started labels stay on the host: the levers read them from the stored attempt, and
+            # the hub's report keeps its shape.
+            host_only: dict[str, object] = {}
+            if result.unlimited:
+                host_only["unlimited"] = list(result.unlimited)
+            if result.not_started:
+                host_only["not_started"] = list(result.not_started)
+            payload = json.dumps({**sampled, **host_only}) if host_only else report_payload
         self._sink.record(
             slug=attempt.slug,
             sampled_at=attempt.sampled_at,
@@ -309,10 +312,10 @@ def _miss_payload(
 def _sampled_payload(
     subscription: SampledSubscription, snapshot: ExternalSubscriptionUsageSnapshot
 ) -> dict[str, object]:
-    """The stable JSON shape for a sampled snapshot, shared by the stored ``payload`` (which adds any ``unlimited``
-    labels) and the outbound report. ``slug`` and ``name`` are the declared subscription's; ``fingerprint`` is its
-    account's one-way identity or ``null``. A window the hub's fact model would refuse is dropped here, so both carry
-    the same complete windows."""
+    """The stable JSON shape for a sampled snapshot, shared by the stored ``payload`` (which adds any ``unlimited`` and
+    ``not_started`` labels) and the outbound report. ``slug`` and ``name`` are the declared subscription's;
+    ``fingerprint`` is its account's one-way identity or ``null``. A window the hub's fact model would refuse is
+    dropped here, so both carry the same complete windows."""
     windows: list[UsageWindowEntry] = []
     for window in snapshot.windows:
         admitted = admit_usage_window(asdict(window))

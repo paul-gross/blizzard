@@ -216,6 +216,62 @@ def test_an_unparseable_or_absent_window_says_nothing_about_the_plan(tmp_path: P
         assert snapshot.unlimited == ()
 
 
+def test_a_window_with_utilization_and_a_null_reset_is_not_started_and_not_a_running_window(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    creds = _write_credentials(tmp_path / ".credentials.json", expires_at_ms=_future_expiry_ms(clock))
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            json={
+                "five_hour": {"utilization": 0, "resets_at": None},
+                "seven_day": {"utilization": 12.0, "resets_at": "2026-08-01T18:00:00Z"},
+            },
+        )
+
+    snapshot = _sampler(creds, handler, clock=clock).sample()
+
+    assert isinstance(snapshot, ExternalSubscriptionUsageSnapshot)
+    assert [w.window for w in snapshot.windows] == ["7d"]
+    assert snapshot.not_started == ("5h",)
+
+
+def test_a_body_whose_only_window_is_not_started_is_a_sample_not_a_miss(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    creds = _write_credentials(tmp_path / ".credentials.json", expires_at_ms=_future_expiry_ms(clock))
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": None})
+
+    snapshot = _sampler(creds, handler, clock=clock).sample()
+
+    assert isinstance(snapshot, ExternalSubscriptionUsageSnapshot)
+    assert snapshot.windows == ()
+    assert snapshot.not_started == ("5h",)
+
+
+@pytest.mark.parametrize(
+    "five_hour",
+    [{"utilization": 0}, {"utilization": None, "resets_at": None}, {"utilization": "0", "resets_at": None}],
+    ids=["no-reset-key", "null-utilization", "non-numeric-utilization"],
+)
+def test_a_window_without_a_null_reset_beside_numeric_utilization_is_not_not_started(
+    tmp_path: Path, five_hour: object
+) -> None:
+    clock = FixedClock(_NOW)
+    creds = _write_credentials(tmp_path / ".credentials.json", expires_at_ms=_future_expiry_ms(clock))
+    seven_day = {"utilization": 87.0, "resets_at": "2026-08-01T18:00:00Z"}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"five_hour": five_hour, "seven_day": seven_day})
+
+    snapshot = _sampler(creds, handler, clock=clock).sample()
+
+    assert isinstance(snapshot, ExternalSubscriptionUsageSnapshot)
+    assert [w.window for w in snapshot.windows] == ["7d"]
+    assert snapshot.not_started == ()
+
+
 # resets_at: epoch seconds and ISO-8601 coerce to the same instant.
 
 

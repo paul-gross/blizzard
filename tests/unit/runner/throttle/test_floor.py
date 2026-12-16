@@ -57,8 +57,10 @@ def _window(pct: float, resets_at: datetime, *, label: str = "five_hour") -> Ext
     )
 
 
-def _sample(at: datetime, *windows: ExternalSubscriptionUsageWindow) -> ExternalUsageSampleSummary:
-    return ExternalUsageSampleSummary(slug=_SLUG, sampled_at=at, windows=windows)
+def _sample(
+    at: datetime, *windows: ExternalSubscriptionUsageWindow, not_started: tuple[str, ...] = ()
+) -> ExternalUsageSampleSummary:
+    return ExternalUsageSampleSummary(slug=_SLUG, sampled_at=at, windows=windows, not_started=not_started)
 
 
 def _floor(
@@ -165,6 +167,21 @@ def test_a_sample_since_the_reset_in_a_new_period_under_the_line_opens() -> None
     opened = _sample(_RESET + timedelta(minutes=2), _window(1.0, _RESET + timedelta(hours=5)))
 
     assert _floor(now=_RESET + timedelta(minutes=3), mark=_mark(), sample=opened).admits
+
+
+@pytest.mark.parametrize(
+    "running",
+    [(), (_window(20.0, _RESET + timedelta(days=3), label="seven_day"),)],
+    ids=["alone", "beside-a-running-window"],
+)
+def test_a_not_started_held_window_neither_lifts_a_mark_early_nor_withholds_the_evidence(
+    running: tuple[ExternalSubscriptionUsageWindow, ...],
+) -> None:
+    before = _sample(_MARKED + timedelta(minutes=30), *running, not_started=("five_hour",))
+    since = _sample(_RESET + timedelta(minutes=2), *running, not_started=("five_hour",))
+
+    assert not _floor(now=_MARKED + timedelta(minutes=31), mark=_mark(), sample=before).admits
+    assert _floor(now=_RESET + timedelta(minutes=3), mark=_mark(), sample=since).admits
 
 
 def test_a_sample_still_reporting_the_passed_period_is_no_evidence() -> None:
