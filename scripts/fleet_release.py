@@ -170,7 +170,7 @@ def main() -> int:
             command.add_argument(argument, type=Path if argument in {"work", "out", "incoming", "dest"} else str)
     args = parser.parse_args()
     target = getattr(args, "target", "all-targets")  # collect spans every target
-    subject = "winter-hub/winter-runner"
+    subject = fleet_archive.BOTH_ROLES
     try:
         if args.stage == "build":
             build(args.version, args.target, args.work)

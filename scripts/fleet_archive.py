@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROLES = ("winter-hub", "winter-runner")
+BOTH_ROLES = "/".join(ROLES)
 TARGETS = (
     "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-musl",

@@ -20,11 +20,10 @@ LINUX_BREW = Path("/home/linuxbrew/.linuxbrew/bin/brew")
 BASH = "/bin/bash"
 TAP_OWNER = "fleet-formula-proof"
 _EPHEMERAL_CI = {"CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
-_BOTH = "/".join(fleet_archive.ROLES)
 
 
 class FormulaError(Exception):
-    """A formula proof failure naming the step and the role it concerns."""
+    """A formula proof failure naming the step and its subject: one role, both roles, or a staged archive."""
 
     def __init__(self, subject: str, step: str, reason: str) -> None:
         super().__init__(f"{step}: {reason}")
@@ -67,27 +66,24 @@ def rewrite(role: str, text: str, url: str, local: str, digest: str) -> str:
 def _require_ephemeral_ci() -> None:
     wrong = [f"{name}={value}" for name, value in _EPHEMERAL_CI.items() if os.environ.get(name) != value]
     if wrong:
-        raise FormulaError(_BOTH, "refused", f"runs only on an ephemeral CI runner; requires {', '.join(wrong)}")
+        raise FormulaError(
+            fleet_archive.BOTH_ROLES, "refused", f"runs only on an ephemeral CI runner; requires {', '.join(wrong)}"
+        )
 
 
-def _run(subject: str, step: str, argv: list[str], env: dict[str, str], cwd: Path) -> None:
+def _run(subject: str, step: str, argv: list[str], env: dict[str, str], cwd: Path, *, capture: bool = False) -> bytes:
+    """Run one step's command, returning its stdout when `capture` and leaving it on the log otherwise."""
     try:
-        subprocess.run(argv, env=env, cwd=cwd, check=True)
+        done = subprocess.run(argv, env=env, cwd=cwd, stdout=subprocess.PIPE if capture else None, check=True)
     except (OSError, subprocess.CalledProcessError) as error:
         raise FormulaError(subject, step, str(error)) from error
-
-
-def _output(subject: str, step: str, argv: list[str], env: dict[str, str], cwd: Path) -> bytes:
-    try:
-        return subprocess.run(argv, env=env, cwd=cwd, stdout=subprocess.PIPE, check=True).stdout
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise FormulaError(subject, step, str(error)) from error
+    return done.stdout or b""
 
 
 def _find(tool: str) -> str:
     found = shutil.which(tool)
     if found is None:
-        raise FormulaError(_BOTH, "setup", f"{tool} is not on PATH")
+        raise FormulaError(fleet_archive.BOTH_ROLES, "setup", f"{tool} is not on PATH")
     return os.path.abspath(found)
 
 
@@ -97,12 +93,18 @@ def _homebrew(target: str, env: dict[str, str], scratch: Path) -> str:
         return _find("brew")
     installer = scratch / "install.sh"
     bounds = ["--connect-timeout", "10", "--max-time", "120"]
-    _run(_BOTH, "setup", [_find("curl"), "-fsSL", *bounds, "-o", str(installer), INSTALLER_URL], env, scratch)
+    _run(
+        fleet_archive.BOTH_ROLES,
+        "setup",
+        [_find("curl"), "-fsSL", *bounds, "-o", str(installer), INSTALLER_URL],
+        env,
+        scratch,
+    )
     if not installer.is_file() or hashlib.sha256(installer.read_bytes()).hexdigest() != INSTALLER_SHA256:
-        raise FormulaError(_BOTH, "setup", "the Homebrew installer does not match its pinned digest")
+        raise FormulaError(fleet_archive.BOTH_ROLES, "setup", "the Homebrew installer does not match its pinned digest")
     unattended = {name: value for name, value in env.items() if name != "INTERACTIVE"}
     unattended["NONINTERACTIVE"] = "1"
-    _run(_BOTH, "setup", [BASH, str(installer)], unattended, scratch)
+    _run(fleet_archive.BOTH_ROLES, "setup", [BASH, str(installer)], unattended, scratch)
     return str(LINUX_BREW)
 
 
@@ -120,20 +122,20 @@ def _exercise(role: str, version: str, brew: str, older: str, newer: str, env: d
     tap = f"{TAP_OWNER}/{role}"
     name = f"{tap}/{role}"
 
-    def run(step: str, *arguments: str) -> None:
-        _run(role, step, [brew, *arguments], env, scratch)
+    def brewed(step: str, *arguments: str, capture: bool = False) -> bytes:
+        return _run(role, step, [brew, *arguments], env, scratch, capture=capture)
 
-    def read(step: str, *argv: str) -> bytes:
-        return _output(role, step, list(argv), env, scratch)
+    def installed(step: str, argument: str) -> bytes:
+        return _run(role, step, [str(executable), argument], env, scratch, capture=True)
 
-    def expect_version(step: str, executable: Path, expected: str) -> None:
-        reported = read(step, str(executable), "--version")
+    def expect_version(step: str, expected: str) -> None:
+        reported = installed(step, "--version")
         if reported != f"{role} {expected}\n".encode():
             raise FormulaError(role, step, f"expected version {expected}, got {reported!r}")
 
-    run("tap", "tap-new", "--no-git", tap)
-    repository = Path(os.fsdecode(read("tap", brew, "--repository", tap)).strip())
-    executable = Path(os.fsdecode(read("tap", brew, "--prefix")).strip()) / "bin" / role
+    brewed("tap", "tap-new", "--no-git", tap)
+    repository = Path(os.fsdecode(brewed("tap", "--repository", tap, capture=True)).strip())
+    executable = Path(os.fsdecode(brewed("tap", "--prefix", capture=True)).strip()) / "bin" / role
     placed = repository / "Formula" / f"{role}.rb"
 
     def place(step: str, text: str) -> None:
@@ -144,12 +146,12 @@ def _exercise(role: str, version: str, brew: str, older: str, newer: str, env: d
             raise FormulaError(role, step, str(error)) from error
 
     place("fixture", older)
-    run("fixture", "install", name)
-    expect_version("fixture", executable, FIXTURE_VERSION)
+    brewed("fixture", "install", name)
+    expect_version("fixture", FIXTURE_VERSION)
     place("upgrade", newer)
-    run("upgrade", "upgrade", name)
-    expect_version("upgrade", executable, version)
-    usage = read("help", str(executable), "--help")
+    brewed("upgrade", "upgrade", name)
+    expect_version("upgrade", version)
+    usage = installed("help", "--help")
     if f"Usage: {role} ".encode() not in usage:
         raise FormulaError(role, "help", f"no usage line for {role}")
     marker = Path(env["XDG_CACHE_HOME"]) / "winter" / "versions" / f"{role}-marker"
@@ -158,12 +160,12 @@ def _exercise(role: str, version: str, brew: str, older: str, newer: str, env: d
         marker.write_text(version)
     except OSError as error:
         raise FormulaError(role, "marker", str(error)) from error
-    run("uninstall", "uninstall", "--force", name)
+    brewed("uninstall", "uninstall", "--force", name)
     if os.path.lexists(executable):
         raise FormulaError(role, "uninstall", f"{executable} remains")
     if not marker.is_file():
         raise FormulaError(role, "marker", "uninstall removed the launcher cache marker")
-    run("untap", "untap", tap)
+    brewed("untap", "untap", tap)
 
 
 def prove(repository: str, version: str, target: str, out: Path) -> None:

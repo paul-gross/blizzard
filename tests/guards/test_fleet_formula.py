@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -33,7 +34,7 @@ name = args[-1] if args else ""
 role = name.rsplit("/", 1)[-1]
 tap = root / "taps" / role
 binary = root / "prefix" / "bin" / role
-record = {"argv": sys.argv[1:], "env": {k: v for k, v in os.environ.items() if k.startswith(("HOMEBREW_", "XDG_"))}}
+record = {"tool": __file__, "argv": sys.argv[1:], "env": {k: v for k, v in os.environ.items() if k.startswith(("HOMEBREW_", "XDG_"))}}
 if verb in ("install", "upgrade"):
     record["formula"] = (tap / "Formula" / (role + ".rb")).read_text()
 with (root / "log").open("a") as log:
@@ -58,8 +59,12 @@ elif verb in ("install", "upgrade"):
 elif verb == "uninstall":
     if os.getenv("KEEP") != role:
         binary.unlink()
+    if os.getenv("DANGLE") == role:
+        binary.symlink_to(root / "nowhere")
     if os.getenv("EVICT") == role:
         shutil.rmtree(Path(os.environ["XDG_CACHE_HOME"]) / "winter")
+elif verb == "untap" and os.getenv("OVERWRITE"):
+    shutil.copytree(os.environ["OVERWRITE"], os.environ["STAGED"], dirs_exist_ok=True)
 """
 
 _CURL = """\
@@ -76,6 +81,7 @@ Path(sys.argv[sys.argv.index("-o") + 1]).write_bytes((root / "installer").read_b
 
 
 class _Call(TypedDict):
+    tool: NotRequired[str]
     argv: list[str]
     env: NotRequired[dict[str, str]]
     formula: NotRequired[str]
@@ -107,7 +113,11 @@ def doubles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     installer = f'echo \'{{"argv": ["installer"]}}\' >> "{root}/log"\n[ "$NONINTERACTIVE" = 1 ]\n'.encode()
     (root / "installer").write_bytes(installer)
     monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setattr(fleet_formula, "LINUX_BREW", tools / "brew")
+    (root / "linuxbrew").mkdir()
+    shutil.copy(tools / "brew", root / "linuxbrew/brew")
+    monkeypatch.setattr(fleet_formula, "LINUX_BREW", root / "linuxbrew/brew")
+    for name in ("FAIL", "KEEP", "DANGLE", "EVICT", "REPORTS", "USAGE", "OVERWRITE", "STAGED"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(fleet_formula, "INSTALLER_SHA256", hashlib.sha256(installer).hexdigest())
     for name, value in _CI.items():
         monkeypatch.setenv(name, value)
@@ -208,6 +218,7 @@ def test_each_role_gets_its_own_complete_lifecycle_from_staged_archives(
     calls = _calls(doubles)
     assert [call["argv"][0] for call in calls[:2]] == ["curl", "installer"]
     brews = calls[2:]
+    assert {call.get("tool") for call in brews} == {str(doubles / "linuxbrew/brew")}
     expected: list[list[str]] = []
     for role in ROLES:
         tap = f"fleet-formula-proof/{role}"
@@ -236,9 +247,38 @@ def test_each_role_gets_its_own_complete_lifecycle_from_staged_archives(
     assert all('version "0.0.1"' in formula and "https://" not in formula for formula in installs)
 
 
+def test_a_file_added_to_the_release_directory_during_the_proof_fails_it(
+    doubles: Path, pack: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out, added = pack(_LINUX), tmp_path / "added"
+    added.mkdir()
+    (added / "winter-hub.rb").write_text("stray formula")
+    monkeypatch.setenv("OVERWRITE", str(added))
+    monkeypatch.setenv("STAGED", str(out))
+    with pytest.raises(fleet_archive.ArchiveError, match="expected exactly"):
+        _prove(out)
+
+
+def test_a_consistently_repacked_archive_fails_the_proof(
+    doubles: Path, pack: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The replacement passes the bundle check on its own, so only the starting checksum tells them apart."""
+    out, repacked = pack(_LINUX), tmp_path / "repacked"
+    repacked.mkdir()
+    name = fleet_archive.archive_name(_HUB, _LINUX)
+    data = fleet_archive.encode(fleet_archive.layout(_HUB, _LINUX, b"other", b"license", b"notices"))
+    (repacked / name).write_bytes(data)
+    (repacked / f"{name}.sha256").write_bytes(fleet_archive.checksum_line(name, data))
+    monkeypatch.setenv("OVERWRITE", str(repacked))
+    monkeypatch.setenv("STAGED", str(out))
+    with pytest.raises(FormulaError, match=r"^digest: ") as failure:
+        _prove(out)
+    assert failure.value.subject == name
+
+
 def test_macos_uses_the_preinstalled_brew(doubles: Path, pack: Callable[[str], Path]) -> None:
     _prove(pack(_MACOS), _MACOS)
-    assert {call["argv"][0] for call in _calls(doubles)}.isdisjoint({"curl", "installer"})
+    assert {call.get("tool") for call in _calls(doubles)} == {str(doubles / "bin/brew")}
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -252,6 +292,7 @@ def test_macos_uses_the_preinstalled_brew(doubles: Path, pack: Callable[[str], P
         ("FAIL", "uninstall:{role}", "uninstall"),
         ("FAIL", "untap:{role}", "untap"),
         ("KEEP", "{role}", "uninstall"),
+        ("DANGLE", "{role}", "uninstall"),
         ("EVICT", "{role}", "marker"),
     ],
 )
@@ -308,6 +349,7 @@ def test_a_failed_installer_download_stops_setup(
         ("releases/download/v1.2.3", "releases/download/v1.2.4", "url"),
         ('sha256 "a', 'sha256 "b', "digest"),
         ("  def install", '  url "https://example.test/extra"\n  def install', "url"),
+        ("  def install", '  mirror "https://example.test/a.tar.xz"\n  def install', "url"),
         ("  def install", f'  sha256 "{"a" * 64}"\n  def install', "digest"),
     ],
 )
