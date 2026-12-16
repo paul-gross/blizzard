@@ -5,25 +5,34 @@
 #
 #   <tag>  `vX.Y.Z` or `vX.Y.Z-rc.N`, a release already published on paul-gross/blizzard.
 #
+#   RELEASE_LOOKUP_REPO  where the tag and release page are read today; defaults to
+#                        paul-gross/blizzard and changes when the repository moves.
+#
 # Needs `gh` (with the `attestation` command, 2.49 or later), `cosign`, `uv`, `curl`, and
-# coreutils. It reads nothing from a repository, so it runs when copied alone into an empty
+# coreutils. It reads nothing from a checkout, so it runs when copied alone into an empty
 # directory. It exits 1 on the first failed check, naming the check, and 2 on a usage error:
 #
+#   0. tagged tree          the tag's commit and complete root tree; a regular `fleet-cli-release.toml`
+#                           of a known schema marks a release that also carries every client file
 #   1. image                the image's signature, and its version tag resolving to the same digest
 #   2. image attestations   the image's provenance, and each platform's bill of materials
-#   3. attached files       checksums, the exact file set, each file's provenance, the wheel's
-#                           bill of materials, and the requirements files' project line
+#   3. attached files       the exact file set, SHA256SUMS covering every other file once, each file's
+#                           provenance, the wheel's bill of materials, the requirements files' project
+#                           line, and on a marked tree each client sidecar and each client file's
+#                           provenance from this exact tag and commit
 #   4. install              a fresh virtualenv synced from the release's requirements file
 #
-# Every signature and attestation is checked against the one release identity, so an artifact
+# Every signature and attestation is checked against the one publisher identity the tagged tree
+# names — never the lookup repository, and never retried under another signer — so an artifact
 # from any other workflow, the `edge` channel's included, cannot satisfy a check.
 set -euo pipefail
 
-REPO="paul-gross/blizzard"
-IMAGE_REPO="paul-gross/blizzard-hub"
+LOOKUP="${RELEASE_LOOKUP_REPO:-paul-gross/blizzard}"
+MARKER="fleet-cli-release.toml"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
-IDENTITY_REGEX='^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
 SPDX_PREDICATE="https://spdx.dev/Document/v2.3"
+ROLES=(winter-hub winter-runner)
+TARGETS=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin)
 
 # The first release signed, attested, and inventoried as the contract describes; an earlier
 # tag is refused by name rather than failed on its first missing file.
@@ -58,6 +67,7 @@ at_or_after() { [ "$(version_key "$1")" -ge "$(version_key "$2")" ]; }
 [ "$#" -eq 1 ] || usage
 TAG="$1"
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || usage
+[[ "$LOOKUP" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || usage
 VERSION="${TAG#v}"
 # The wheel alone keeps the PEP 440 spelling of the version.
 PEP440="${VERSION/-rc./rc}"
@@ -81,18 +91,77 @@ mkdir -p "$FILES"
 # JSON is read by a Python that uv supplies, so the script needs no jq.
 py() { uv run --no-project --quiet python -I -c "$1" "${@:2}"; }
 
-RELEASE_URL="https://github.com/$REPO/releases/download/$TAG"
 WHEEL="blizzard-$PEP440-py3-none-any.whl"
 IMAGE_FILE="blizzard-hub-$VERSION-image.txt"
 REQ="blizzard-$VERSION-requirements.txt"
 REQ_PG="blizzard-$VERSION-requirements-pg.txt"
+
+# --- 0. the tagged tree -------------------------------------------------------------------
+
+echo "== 0. tagged tree"
+COMMIT_JSON="$(gh api "repos/$LOOKUP/commits/$TAG")" \
+  || fail "tagged tree" "$TAG cannot be resolved to a commit on $LOOKUP"
+read -r SOURCE ROOT_TREE < <(py '
+import json, re, sys
+c = json.loads(sys.argv[1])
+sha, tree = c.get("sha"), c.get("commit", {}).get("tree", {}).get("sha")
+ok = all(isinstance(v, str) and re.fullmatch(r"[0-9a-f]{40}", v) for v in (sha, tree))
+print(sha, tree) if ok else sys.exit(1)
+' "$COMMIT_JSON") || fail "tagged tree" "the commit $LOOKUP returned for $TAG names no commit and root tree"
+
+TREE_JSON="$(gh api "repos/$LOOKUP/git/trees/$ROOT_TREE")" \
+  || fail "tagged tree" "the root tree $ROOT_TREE of $TAG cannot be read from $LOOKUP"
+# Prints `absent`, or the marker's blob SHA; any other shape of the root or the entry exits 1.
+ENTRY="$(py '
+import json, re, sys
+t = json.loads(sys.argv[1])
+if t.get("truncated") is not False or not isinstance(t.get("tree"), list):
+    sys.exit("the root tree is truncated or incomplete")
+hits = [e for e in t["tree"] if isinstance(e, dict) and e.get("path") == sys.argv[2]]
+if not hits:
+    print("absent")
+elif len(hits) == 1 and hits[0].get("type") == "blob" and hits[0].get("mode") == "100644" \
+        and re.fullmatch(r"[0-9a-f]{40}", str(hits[0].get("sha"))):
+    print(hits[0]["sha"])
+else:
+    sys.exit(f"{sys.argv[2]} is not one tracked regular file: {hits}")
+' "$TREE_JSON" "$MARKER" 2>&1)" || fail "tagged tree" "$TAG's root tree: $ENTRY"
+
+# Absent pins or schema 1 mean the original publisher and its conventions; a schema this script
+# does not know fails rather than guessing who signed.
+PUBLISHER="paul-gross/blizzard"
+MARKED=false
+if [ "$ENTRY" != "absent" ]; then
+  BLOB_JSON="$(gh api "repos/$LOOKUP/git/blobs/$ENTRY")" \
+    || fail "tagged tree" "the $MARKER blob $ENTRY cannot be read from $LOOKUP"
+  SCHEMA="$(py '
+import base64, json, sys, tomllib
+b = json.loads(sys.argv[1])
+if b.get("encoding") != "base64" or not isinstance(b.get("content"), str):
+    sys.exit("not a base64 blob")
+doc = tomllib.loads(base64.b64decode(b["content"], validate=False).decode("utf-8"))
+s = doc.get("schema")
+print(s) if type(s) is int else sys.exit("no integer schema")
+' "$BLOB_JSON" 2>&1)" || fail "tagged tree" "$MARKER at $TAG cannot be read: $SCHEMA"
+  case "$SCHEMA" in
+    1) PUBLISHER="paul-gross/blizzard" ;;
+    *) fail "tagged tree" "$MARKER at $TAG declares schema $SCHEMA, which this verifier does not know" ;;
+  esac
+  MARKED=true
+fi
+echo "   $TAG is $SOURCE; publisher $PUBLISHER; clients $([ "$MARKED" = true ] && echo required || echo absent)"
+
+IMAGE_REPO="$PUBLISHER-hub"
+IDENTITY_REGEX="^https://github\\.com/${PUBLISHER//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v"
+EXACT_IDENTITY="https://github.com/$PUBLISHER/.github/workflows/release.yml@refs/tags/$TAG"
+RELEASE_URL="https://github.com/$PUBLISHER/releases/download/$TAG"
 
 cosign_verify() {
   cosign verify --certificate-oidc-issuer "$OIDC_ISSUER" --certificate-identity-regexp "$IDENTITY_REGEX" "$@"
 }
 
 attest_verify() {
-  gh attestation verify "$1" --repo "$REPO" --cert-oidc-issuer "$OIDC_ISSUER" \
+  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
     --cert-identity-regex "$IDENTITY_REGEX" "${@:2}"
 }
 
@@ -101,10 +170,16 @@ registry_token() {
     | py 'import json, sys; print(json.load(sys.stdin)["token"])'
 }
 
+# The client files alone are held to this exact tag, workflow and commit.
+attest_exact() {
+  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
+    --cert-identity "$EXACT_IDENTITY" --source-digest "$SOURCE" --source-ref "refs/tags/$TAG"
+}
+
 # --- 1. the image -------------------------------------------------------------------------
 
 echo "== 1. image"
-gh release download "$TAG" --repo "$REPO" --dir "$FILES" --pattern "$IMAGE_FILE" \
+gh release download "$TAG" --repo "$LOOKUP" --dir "$FILES" --pattern "$IMAGE_FILE" \
   || fail "image" "$IMAGE_FILE is not on the release page"
 IMAGE_REF="$(head -n1 "$FILES/$IMAGE_FILE")"
 [[ "$IMAGE_REF" =~ ^ghcr\.io/$IMAGE_REPO@(sha256:[0-9a-f]{64})$ ]] \
@@ -157,11 +232,20 @@ done
 echo "== 3. attached files"
 EXPECTED=("$WHEEL" "$REQ" "$REQ_PG" "blizzard-$VERSION.spdx.json" "$IMAGE_FILE" "SHA256SUMS"
   "blizzard-hub-$VERSION-linux-amd64.spdx.json" "blizzard-hub-$VERSION-linux-arm64.spdx.json")
-STATUS="$(gh api "repos/$REPO/compare/$COMPAT_BREAKS_COMMIT...$TAG" --jq .status)" \
+CLIENTS=()
+if [ "$MARKED" = true ]; then
+  for TARGET in "${TARGETS[@]}"; do
+    for ROLE in "${ROLES[@]}"; do
+      CLIENTS+=("$ROLE-$TARGET.tar.xz")
+    done
+  done
+fi
+for ARCHIVE in "${CLIENTS[@]}"; do EXPECTED+=("$ARCHIVE" "$ARCHIVE.sha256"); done
+STATUS="$(gh api "repos/$LOOKUP/compare/$COMPAT_BREAKS_COMMIT...$TAG" --jq .status)" \
   || fail "attached files" "cannot compare $TAG against $COMPAT_BREAKS_COMMIT"
 case "$STATUS" in ahead | identical) EXPECTED+=("compat-breaks.json") ;; esac
 
-PAGE="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | LC_ALL=C sort)" \
+PAGE="$(gh release view "$TAG" --repo "$LOOKUP" --json assets --jq '.assets[].name' | LC_ALL=C sort)" \
   || fail "attached files" "the release page for $TAG cannot be read"
 WANT="$(printf '%s\n' "${EXPECTED[@]}" | LC_ALL=C sort)"
 MISSING="$(comm -13 <(echo "$PAGE") <(echo "$WANT"))"
@@ -169,10 +253,29 @@ EXTRA="$(comm -23 <(echo "$PAGE") <(echo "$WANT"))"
 [ -z "$MISSING" ] || fail "attached files" "the release page is missing: $(echo $MISSING)"
 [ -z "$EXTRA" ] || fail "attached files" "the release page holds files outside the inventory: $(echo $EXTRA)"
 
-gh release download "$TAG" --repo "$REPO" --dir "$FILES" --clobber \
+gh release download "$TAG" --repo "$LOOKUP" --dir "$FILES" --clobber \
   || fail "attached files" "the files cannot be downloaded from $TAG"
+COVERAGE="$(py '
+import re, sys
+want = sorted(n for n in sys.argv[2:] if n != "SHA256SUMS")
+names = []
+for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
+    m = re.fullmatch(r"[0-9a-f]{64}  (\S+)", line)
+    if not m:
+        sys.exit(f"malformed line {line!r}")
+    names.append(m.group(1))
+if sorted(names) != want:
+    dup = sorted({n for n in names if names.count(n) > 1})
+    sys.exit(f"missing {sorted(set(want) - set(names))}, extra {sorted(set(names) - set(want))}, repeated {dup}")
+' "$FILES/SHA256SUMS" "${EXPECTED[@]}" 2>&1)" \
+  || fail "attached files" "SHA256SUMS does not list every other file exactly once: $COVERAGE"
 (cd "$FILES" && sha256sum -c SHA256SUMS > /dev/null) \
   || fail "attached files" "sha256sum -c SHA256SUMS fails over the downloaded files"
+
+for ARCHIVE in "${CLIENTS[@]}"; do
+  [ "$(cat "$FILES/$ARCHIVE.sha256"; echo x)" = "$(sha256sum "$FILES/$ARCHIVE" | cut -d' ' -f1)  $ARCHIVE
+x" ] || fail "attached files" "$ARCHIVE.sha256 is not exactly the archive's SHA-256, two spaces, its name and a newline"
+done
 
 for NAME in "${EXPECTED[@]}"; do
   attest_verify "$FILES/$NAME" > /dev/null \
@@ -180,6 +283,12 @@ for NAME in "${EXPECTED[@]}"; do
 done
 attest_verify "$FILES/$WHEEL" --predicate-type "$SPDX_PREDICATE" > /dev/null \
   || fail "attached files" "the wheel's bill of materials does not verify"
+for ARCHIVE in "${CLIENTS[@]}"; do
+  for NAME in "$ARCHIVE" "$ARCHIVE.sha256"; do
+    attest_exact "$FILES/$NAME" > /dev/null \
+      || fail "attached files" "$NAME carries no provenance from $EXACT_IDENTITY at $SOURCE"
+  done
+done
 
 WHEEL_SUM="$(awk -v f="$WHEEL" '$2 == f { print $1 }' "$FILES/SHA256SUMS")"
 PROJECT_LINE="blizzard @ $RELEASE_URL/$WHEEL --hash=sha256:$WHEEL_SUM"
@@ -198,4 +307,4 @@ REPORTED="$("$WORK/venv/bin/blizzard" --version)" || fail "install" "blizzard --
 [ "$REPORTED" = "blizzard, version $PEP440" ] \
   || fail "install" "blizzard --version printed '$REPORTED', expected 'blizzard, version $PEP440'"
 
-echo "OK: $TAG verified (image, image attestations, attached files, install)"
+echo "OK: $TAG verified (tagged tree, image, image attestations, attached files, install)"

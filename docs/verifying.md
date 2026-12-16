@@ -76,5 +76,9 @@ the wheel and every dependency an install fetches.
 
 [`scripts/verify-release.sh`](../scripts/verify-release.sh) `<tag>` runs every check above, plus a fresh install from
 the release's requirements file, against a published release with no checkout; it needs `gh`, `cosign`, `uv`, and
-`curl`, and refuses a tag before `v0.2.0-rc.2`. The release workflow runs it last, as its `verify` job
-([ci.md](./ci.md)).
+`curl`, and refuses a tag before `v0.2.0-rc.2`. It reads the tag's commit and complete root tree first: a tracked
+`fleet-cli-release.toml` of a known schema means the release also carries all eight Fleet client archives, each with a
+`.sha256` sidecar, attested by `release.yml` at that exact tag and commit; a tree without it is held to the original
+file set. It reads the tag and release page from `RELEASE_LOOKUP_REPO` (default `paul-gross/blizzard`) but checks every
+signature, image name and requirements URL against the publisher the tagged tree names. The release workflow runs it
+last, as its `verify` job ([ci.md](./ci.md)).

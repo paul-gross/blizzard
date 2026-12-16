@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -25,10 +26,27 @@ case "$1 $2" in
   "attestation verify")
     [ -z "${STUB_NO_ATTESTATION:-}" ] || exit 1
     [ "$3" != "--help" ] || exit 0
-    [ -z "${STUB_FAIL_ATTEST:-}" ] || [[ "$*" != *"$STUB_FAIL_ATTEST"* ]] || exit 1 ;;
+    [ -z "${STUB_FAIL_ATTEST:-}" ] || [[ "$*" != *"$STUB_FAIL_ATTEST"* ]] || exit 1
+    # The attestations the stub holds: one signer, one source commit, one tag.
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --repo) [ "$2" = "$STUB_ATTEST_REPO" ] || exit 1 ;;
+        --cert-identity) [ "$2" = "$STUB_ATTEST_IDENTITY" ] || exit 1 ;;
+        --source-digest) [ "$2" = "$STUB_ATTEST_SOURCE" ] || exit 1 ;;
+        --source-ref) [ "$2" = "$STUB_ATTEST_REF" ] || exit 1 ;;
+      esac
+      shift
+    done ;;
   "api repos/"*)
-    [ -z "${STUB_FAIL_COMPARE:-}" ] || exit 1
-    echo "${STUB_COMPARE_STATUS:-ahead}" ;;
+    case "$2" in
+      */compare/*)
+        [ -z "${STUB_FAIL_COMPARE:-}" ] || exit 1
+        echo "${STUB_COMPARE_STATUS:-ahead}" ;;
+      */commits/*) [ -z "${STUB_FAIL_COMMIT:-}" ] || exit 1; cat "$STUB_DIR/commit.json" ;;
+      */git/trees/*) [ -z "${STUB_FAIL_TREE:-}" ] || exit 1; cat "$STUB_DIR/tree.json" ;;
+      */git/blobs/*) [ -z "${STUB_FAIL_BLOB:-}" ] || exit 1; cat "$STUB_DIR/blob.json" ;;
+      *) exit 1 ;;
+    esac ;;
   "release view") cat "$STUB_DIR/page.txt" ;;
   "release download")
     pattern=""; dir=""
@@ -79,6 +97,22 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+_SOURCE = "5" * 40
+_ROOT_TREE = "7" * 40
+_MARKER_BLOB = "9" * 40
+_TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
+_CLIENTS = tuple(f"{role}-{target}.tar.xz" for target in _TARGETS for role in ("winter-hub", "winter-runner"))
+_PIN = """\
+schema = {schema}
+launcher = "0.9.0"
+source_sha = "{sha}"
+run = "https://github.com/c5xlabs/winter/actions/runs/1"
+offline = true
+[sha256]
+"x86_64-unknown-linux-musl" = "{sha64}"
+"""
+
+
 class _Release:
     def __init__(self, root: Path, version: str = _VERSION) -> None:
         self.version = version
@@ -115,6 +149,8 @@ class _Release:
             f"ghcr.io/paul-gross/blizzard-hub@{self.digest}\n"
         )
         (self.files / "compat-breaks.json").write_text("{}")
+        (self.dir / "commit.json").write_text(json.dumps({"sha": _SOURCE, "commit": {"tree": {"sha": _ROOT_TREE}}}))
+        self.tree(marker=None)
         self.sum()
 
         for name, body in {"gh": _GH, "cosign": _COSIGN, "uv": _UV, "curl": _CURL}.items():
@@ -129,7 +165,36 @@ class _Release:
             "STUB_PYTHON": sys.executable,
             "STUB_TAG_DIGEST": self.digest,
             "STUB_REPORTED_VERSION": self.pep440,
+            "STUB_ATTEST_REPO": _REPO,
+            "STUB_ATTEST_IDENTITY": f"https://github.com/{_REPO}/.github/workflows/release.yml@refs/tags/v{version}",
+            "STUB_ATTEST_SOURCE": _SOURCE,
+            "STUB_ATTEST_REF": f"refs/tags/v{version}",
         }
+
+    def tree(self, marker: dict[str, object] | None, *, truncated: object = False) -> None:
+        entries: list[dict[str, object]] = [
+            {"path": "README.md", "mode": "100644", "type": "blob", "sha": "1" * 40},
+            {"path": "scripts", "mode": "040000", "type": "tree", "sha": "2" * 40},
+        ]
+        if marker is not None:
+            entries.append(
+                {"path": "fleet-cli-release.toml", "mode": "100644", "type": "blob", "sha": _MARKER_BLOB, **marker}
+            )
+        (self.dir / "tree.json").write_text(json.dumps({"sha": _ROOT_TREE, "tree": entries, "truncated": truncated}))
+
+    def mark(self, schema: object = 1, *, clients: bool = True, entry: dict[str, object] | None = None) -> None:
+        """Make the tagged tree carry the pin file and, unless told otherwise, every client file."""
+        self.tree(marker=entry or {})
+        pin = _PIN.format(schema=schema, sha="3" * 40, sha64="4" * 64).encode()
+        (self.dir / "blob.json").write_text(
+            json.dumps({"sha": _MARKER_BLOB, "encoding": "base64", "content": base64.encodebytes(pin).decode()})
+        )
+        if clients:
+            for name in _CLIENTS:
+                body = f"archive {name}".encode()
+                (self.files / name).write_bytes(body)
+                (self.files / f"{name}.sha256").write_text(f"{_sha(body)}  {name}\n")
+        self.sum()
 
     def sum(self) -> None:
         (self.files / "SHA256SUMS").unlink(missing_ok=True)
@@ -157,11 +222,12 @@ def release(tmp_path: Path) -> _Release:
 
 
 @pytest.mark.parametrize("tag", [_TAG, "v0.2.0-rc.2", "v0.2.0-rc.3", "v1.0.0"])
-def test_a_verifiable_release_passes_all_four_checks(release: _Release, tag: str) -> None:
+def test_a_verifiable_release_passes_every_check(release: _Release, tag: str) -> None:
     release = _Release(release.dir.parent / tag, tag[1:]) if tag != _TAG else release
     result = release.run(tag)
     assert result.returncode == 0, result.stderr
     assert [line for line in result.stdout.splitlines() if line.startswith("==")] == [
+        "== 0. tagged tree",
         "== 1. image",
         "== 2. image attestations",
         "== 3. attached files",
@@ -336,3 +402,222 @@ def test_a_gh_without_attestation_is_named_before_any_check_runs(release: _Relea
     assert result.returncode == 1
     assert "no 'attestation' command" in result.stderr
     assert "== 1." not in result.stdout
+
+
+def _attest_calls(release: _Release) -> list[str]:
+    return [c for c in release.calls() if c.startswith("gh attestation verify") and "--help" not in c]
+
+
+@pytest.mark.parametrize("tag", [_TAG, "v0.2.1"])
+def test_an_unmarked_tree_passes_with_the_original_set_and_reads_no_marker(release: _Release, tag: str) -> None:
+    release = _Release(release.dir.parent / tag, tag[1:]) if tag != _TAG else release
+    result = release.run(tag)
+    assert result.returncode == 0, result.stderr
+    calls = "\n".join(release.calls())
+    assert f"gh api repos/{_REPO}/commits/{tag}" in calls
+    assert f"gh api repos/{_REPO}/git/trees/{_ROOT_TREE}" in calls
+    assert "git/blobs" not in calls
+    assert not any(".tar.xz" in c for c in _attest_calls(release))
+
+
+@pytest.mark.parametrize("tag", [_TAG, "v0.6.0-rc.1"])
+def test_a_marked_candidate_or_stable_requires_and_verifies_every_client_pair(release: _Release, tag: str) -> None:
+    release = _Release(release.dir.parent / tag, tag[1:]) if tag != _TAG else release
+    release.mark()
+    result = release.run(tag)
+    assert result.returncode == 0, result.stderr
+    exact = [c for c in _attest_calls(release) if "--cert-identity " in c]
+    assert sorted(c.split()[3].rsplit("/", 1)[1] for c in exact) == sorted(
+        [*_CLIENTS, *(f"{n}.sha256" for n in _CLIENTS)]
+    )
+    for call in exact:
+        assert f"--cert-identity https://github.com/{_REPO}/.github/workflows/release.yml@refs/tags/{tag}" in call
+        assert f"--source-digest {_SOURCE}" in call
+        assert f"--source-ref refs/tags/{tag}" in call
+
+
+def test_a_marked_tree_without_any_client_never_falls_back_to_the_original_set(release: _Release) -> None:
+    release.mark(clients=False)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "[attached files]" in result.stderr
+    assert "is missing" in result.stderr and _CLIENTS[0] in result.stderr
+
+
+@pytest.mark.parametrize("missing", [_CLIENTS[0], f"{_CLIENTS[-1]}.sha256"])
+def test_a_marked_tree_missing_one_client_file_fails(release: _Release, missing: str) -> None:
+    release.mark()
+    (release.files / missing).unlink()
+    release.sum()
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "[attached files]" in result.stderr
+    assert missing in result.stderr
+
+
+def test_client_files_on_an_unmarked_tree_are_unexpected(release: _Release) -> None:
+    release.mark()
+    release.tree(marker=None)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "outside the inventory" in result.stderr
+    assert _CLIENTS[0] in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("env", "reason"),
+    [
+        ({"STUB_FAIL_COMMIT": "1"}, "cannot be resolved"),
+        ({"STUB_FAIL_TREE": "1"}, "cannot be read"),
+        ({"STUB_FAIL_BLOB": "1"}, "blob"),
+    ],
+)
+def test_a_failed_lookup_fails_naming_the_tagged_tree_check(
+    release: _Release, env: dict[str, str], reason: str
+) -> None:
+    release.mark()
+    result = release.run(_TAG, env=env)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr
+    assert reason in result.stderr
+    assert "== 1." not in result.stdout
+
+
+@pytest.mark.parametrize("commit", [{}, {"sha": "short", "commit": {"tree": {"sha": _ROOT_TREE}}}, {"sha": _SOURCE}])
+def test_a_malformed_commit_fails_naming_the_tagged_tree_check(release: _Release, commit: dict[str, object]) -> None:
+    (release.dir / "commit.json").write_text(json.dumps(commit))
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr
+
+
+@pytest.mark.parametrize("truncated", [True, None, "false"])
+def test_a_truncated_or_incomplete_tree_fails_rather_than_reading_as_unmarked(
+    release: _Release, truncated: object
+) -> None:
+    release.tree(marker=None, truncated=truncated)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr
+    assert "truncated" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [{"type": "tree", "mode": "040000"}, {"mode": "100755"}, {"mode": "120000"}, {"type": "commit", "mode": "160000"}],
+)
+def test_a_marker_of_the_wrong_type_or_mode_fails(release: _Release, entry: dict[str, object]) -> None:
+    release.mark(entry=entry)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr
+    assert "fleet-cli-release.toml" in result.stderr
+
+
+@pytest.mark.parametrize("schema", [2, 0, '"1"'])
+def test_an_unknown_marker_schema_fails_before_choosing_a_publisher(release: _Release, schema: object) -> None:
+    release.mark(schema=schema)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr
+    assert not any(c.startswith(("cosign", "gh attestation verify oci")) for c in release.calls())
+
+
+def test_a_sum_missing_one_file_fails_even_when_the_rest_check(release: _Release) -> None:
+    release.mark()
+    sums = release.files / "SHA256SUMS"
+    sums.write_text("".join(line + "\n" for line in sums.read_text().splitlines() if _CLIENTS[3] not in line))
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "[attached files]" in result.stderr
+    assert "exactly once" in result.stderr and _CLIENTS[3] in result.stderr
+
+
+def test_a_sum_listing_a_file_twice_fails(release: _Release) -> None:
+    sums = release.files / "SHA256SUMS"
+    sums.write_text(sums.read_text() + sums.read_text().splitlines()[0] + "\n")
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "repeated" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "sidecar",
+    [
+        "{digest} {name}\n",
+        "{digest}  {name}",
+        "{upper}  {name}\n",
+        "{zero}  {name}\n",
+        "{digest}  {other}\n",
+    ],
+    ids=["one-space", "no-newline", "uppercase", "wrong-digest", "wrong-name"],
+)
+def test_a_bad_sidecar_fails_even_when_summed(release: _Release, sidecar: str) -> None:
+    release.mark()
+    name = _CLIENTS[0]
+    digest = _sha((release.files / name).read_bytes())
+    body = sidecar.format(digest=digest, upper=digest.upper(), zero="0" * 64, name=name, other=_CLIENTS[1])
+    (release.files / f"{name}.sha256").write_text(body)
+    release.sum()
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "[attached files]" in result.stderr
+    assert f"{name}.sha256" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"STUB_ATTEST_IDENTITY": f"https://github.com/{_REPO}/.github/workflows/release.yml@refs/tags/v0.1.9"},
+        {"STUB_ATTEST_IDENTITY": f"https://github.com/{_REPO}/.github/workflows/push.yml@refs/tags/{_TAG}"},
+        {"STUB_ATTEST_SOURCE": "6" * 40},
+        {"STUB_ATTEST_REF": "refs/tags/v0.1.9"},
+    ],
+    ids=["other-tag", "other-workflow", "other-commit", "other-ref"],
+)
+def test_a_valid_client_attestation_for_the_wrong_tag_workflow_or_commit_fails(
+    release: _Release, env: dict[str, str]
+) -> None:
+    release.mark()
+    result = release.run(_TAG, env=env)
+    assert result.returncode == 1
+    assert "FAIL [attached files]" in result.stderr
+    assert _CLIENTS[0] in result.stderr
+    assert len([c for c in _attest_calls(release) if "--cert-identity " in c]) == 1, "never retried as another signer"
+
+
+@pytest.mark.parametrize("marked", [False, True], ids=["unmarked", "schema-1"])
+def test_a_transferred_lookup_keeps_the_original_publisher(release: _Release, marked: bool) -> None:
+    if marked:
+        release.mark()
+    moved = "c5xlabs/winter-fleet"
+    result = release.run(_TAG, env={"RELEASE_LOOKUP_REPO": moved})
+    assert result.returncode == 0, result.stderr
+    calls = release.calls()
+    reads = [c for c in calls if c.startswith(("gh api", "gh release"))]
+    assert reads and all(f"repos/{moved}/" in c or f"--repo {moved}" in c for c in reads)
+    for call in _attest_calls(release):
+        assert f"--repo {_REPO}" in call and moved not in call
+    assert all(moved not in c for c in calls if c.startswith("cosign"))
+    assert any("repository:paul-gross/blizzard-hub:pull" in c for c in calls)
+
+
+def test_a_transferred_lookup_still_requires_the_original_embedded_wheel_url(release: _Release) -> None:
+    for name in (f"blizzard-{_VERSION}-requirements.txt", f"blizzard-{_VERSION}-requirements-pg.txt"):
+        path = release.files / name
+        path.write_text(path.read_text().replace(_REPO, "c5xlabs/winter-fleet"))
+    release.sum()
+    result = release.run(_TAG, env={"RELEASE_LOOKUP_REPO": "c5xlabs/winter-fleet"})
+    assert result.returncode == 1
+    assert "project line" in result.stderr
+
+
+@pytest.mark.parametrize("marked", [False, True], ids=["unmarked", "schema-1"])
+def test_a_publisher_attestation_under_the_lookup_repository_fails(release: _Release, marked: bool) -> None:
+    if marked:
+        release.mark()
+    result = release.run(
+        _TAG, env={"RELEASE_LOOKUP_REPO": "c5xlabs/winter-fleet", "STUB_ATTEST_REPO": "c5xlabs/winter-fleet"}
+    )
+    assert result.returncode == 1
+    assert "FAIL [image attestations]" in result.stderr
