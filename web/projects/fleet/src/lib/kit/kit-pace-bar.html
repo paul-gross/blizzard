@@ -19,7 +19,7 @@
   </div>
 } @else if (notStarted()) {
   <div class="pace-lbl" data-testid="pace-bar-label">{{ label() }}</div>
-  <div class="not-started" data-testid="pace-bar-not-started" [attr.aria-label]="label() + ' not started'">not started</div>
+  <div class="not-started" data-testid="pace-bar-not-started">not started</div>
 } @else {
   <div class="pace-lbl" data-testid="pace-bar-label">{{ label() }}</div>
   <div
