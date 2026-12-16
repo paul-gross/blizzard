@@ -164,12 +164,15 @@ hours = ["19:00-08:00"]
   sets the lead from its `from_pct` of spend onward. The lead and each taper lead accept -100 to 100 points: `-5` holds
   spend at least five points behind elapsed, so even zero spend waits through the opening five percent of a new window.
   A hold that cannot clear before reset reports the reset time. A window the provider reports as null has nothing to
-  pace, and admits.
+  pace, and admits. A window reported with no reset has not started, so nothing is spent in it: it admits and reads
+  `<window>: not started`. With no window named, pace takes the longest running window, and admits on a not-started one
+  only when none is running.
 - **Utilization** admits while every named window, or every window the sample reports when none is named, is under
   `below_pct`. It waits for the soonest reset among the windows over the line. A named window the provider reports as
   null is a limit the plan does not impose: it stands under the line and reads `<window>: no limit`. Anthropic's top
-  plan reports `five_hour: null`, so a `5h` line on that plan never holds. A named window the sample does not carry at
-  all still holds.
+  plan reports `five_hour: null`, so a `5h` line on that plan never holds. A window reported with no reset has not
+  started and has nothing spent: it stands under the line and reads `<window>: not started`. A named window the sample
+  does not carry at all still holds.
 - **Budget** admits while the runner's spend over the trailing `window_hours` is under `usd`. The spend is the one
   figure every dollar line reads, billed plus estimated. It gives no `until`: the runner waits for its oldest spend to
   age out of the window, then carries on. Unlike the ceiling, which trips and stays tripped until a person clears it,
