@@ -289,6 +289,7 @@ also_copy = [
     "scripts/fleet_notices.py",
     "scripts/fleet_workspace.py",
     "scripts/fleet_launcher.py",
+    "scripts/fleet_install.py",
     "packaging/fleet-cli",
     "packaging/fleet",
     "scripts/prose_spans.py",

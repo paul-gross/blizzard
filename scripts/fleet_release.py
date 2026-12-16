@@ -16,6 +16,7 @@ if __name__ == "__main__":
 
 import fleet_archive
 import fleet_formula
+import fleet_install
 import fleet_launcher
 import fleet_notices
 import fleet_smoke
@@ -160,6 +161,28 @@ def launcher_pins(pins: Path) -> None:
         print(line)
 
 
+def clean_install(stage: str, repository: str, version: str, target: str, out: Path, pins_path: Path) -> None:
+    pins = fleet_launcher.read_pins(pins_path)
+    if repository not in fleet_install.REPOSITORIES:
+        raise ValueError(f"expected repository {' or '.join(fleet_install.REPOSITORIES)}, got {repository!r}")
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    host = native_target()
+    if target != host:
+        raise ValueError(f"expected native target {host}")
+    out = outside_checkout("out", out)
+    if stage == "preflight":
+        # The staged bundle proves both repository modes before anything is published.
+        repositories, source, mode = (
+            fleet_install.REPOSITORIES,
+            fleet_install.loopback(version, target, out),
+            "loopback",
+        )
+    else:
+        repositories, source, mode = (repository,), fleet_install.public, "published"
+    fleet_install.clean_install(repositories, version, target, out, pins, fleet_launcher.PublicGitHub(), source, mode)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
@@ -171,6 +194,8 @@ def main() -> int:
         ("collect", ("run_id", "version", "commit", "incoming", "dest")),
         ("formula", ("repository", "version", "target", "out")),
         ("launcher-pins", ("pins",)),
+        ("preflight", ("repository", "version", "target", "out", "pins")),
+        ("install", ("repository", "version", "target", "out", "pins")),
     ):
         command = commands.add_parser(stage)
         for argument in arguments:
@@ -185,6 +210,8 @@ def main() -> int:
     try:
         if args.stage == "launcher-pins":
             launcher_pins(args.pins)
+        elif args.stage in {"preflight", "install"}:
+            clean_install(args.stage, args.repository, args.version, args.target, args.out, args.pins)
         elif args.stage == "build":
             build(args.version, args.target, args.work)
         elif args.stage == "pack":
