@@ -167,9 +167,9 @@ def _with_extra(kind: str) -> list[tuple[tarfile.TarInfo, bytes | None]]:
     return [*entries, (info, data)]
 
 
-def _replace(members: list[Member], path: str, **change: object) -> list[Member]:
+def _replace(members: list[Member], path: str, *, mode: int | None = None, data: bytes | None = None) -> list[Member]:
     return [
-        Member(m.path, change.get("mode", m.mode), change.get("data", m.data)) if m.path == path else m  # type: ignore[arg-type]
+        Member(m.path, m.mode if mode is None else mode, m.data if data is None else data) if m.path == path else m
         for m in members
     ]
 
