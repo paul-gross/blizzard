@@ -156,7 +156,7 @@ def _read_members(name: str, tar_bytes: bytes) -> list[Member]:
                     raise ArchiveError(name, f"{info.name!r}: links are not allowed")
                 if info.isdir():
                     members.append(Member(path, info.mode, None))
-                elif info.isreg():
+                elif info.type in (tarfile.REGTYPE, tarfile.AREGTYPE):
                     extracted = tar.extractfile(info)
                     assert extracted is not None
                     members.append(Member(path, info.mode, extracted.read()))

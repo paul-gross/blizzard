@@ -162,6 +162,8 @@ def _with_extra(kind: str) -> list[tuple[tarfile.TarInfo, bytes | None]]:
         info.name = f"{_HUB}/LICENSE"
     elif kind == "fifo":
         info.type, data = tarfile.FIFOTYPE, None
+    elif kind == "contiguous":
+        info.type = tarfile.CONTTYPE
     return [*entries, (info, data)]
 
 
@@ -185,6 +187,7 @@ _CASES: dict[str, tuple[Callable[[], bytes], str]] = {
     "absolute": (lambda: _xz(_raw_tar(_with_extra("absolute"))), "escapes the archive root"),
     "duplicate": (lambda: _xz(_raw_tar(_with_extra("duplicate"))), "duplicate entries"),
     "fifo": (lambda: _xz(_raw_tar(_with_extra("fifo"))), "unsupported entry type"),
+    "contiguous": (lambda: _xz(_raw_tar(_with_extra("contiguous"))), "unsupported entry type"),
     "wrong role": (lambda: _xz(_raw_tar(_entries(_members("winter-runner")))), "expected entries"),
     "lost execute": (
         lambda: _xz(_raw_tar(_entries(_replace(_members(), f"{_HUB}/winter-hub", mode=0o644)))),
