@@ -1,0 +1,7 @@
+{
+  "ref": "refs/tags/@TAG@",
+  "object": {
+    "type": "commit",
+    "sha": "@COMMIT@"
+  }
+}

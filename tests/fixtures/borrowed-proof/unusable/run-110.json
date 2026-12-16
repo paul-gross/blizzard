@@ -1,0 +1,9 @@
+{
+  "id": 110,
+  "head_branch": "v1.2.0-rc.10",
+  "head_sha": "@COMMIT@",
+  "run_attempt": 1,
+  "status": "completed",
+  "conclusion": "failure",
+  "event": "push"
+}

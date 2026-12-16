@@ -225,6 +225,7 @@ also_copy = [
     ".vale.ini",
     "styles",
     "tests/fixtures/route_clause",
+    "tests/fixtures/borrowed-proof",
     # The version-3 export's goldens.
     "tests/fixtures/config_export_v3",
     "tests/fixtures/ui_surface",

@@ -1,0 +1,12 @@
+{
+  "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "truncated": false,
+  "tree": [
+    {
+      "path": "fleet-cli-release.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc"
+    }
+  ]
+}

@@ -1,76 +1,257 @@
-"""``scripts/borrowed-proof.sh`` — whether a stable tag borrows its candidate's green run.
-Drives the real script with a stub ``gh`` on ``PATH`` that prints the head branches of the
-successful ``release`` runs at the tagged commit.
-"""
+"""Guard the sparse-checkout promotion proof against incomplete evidence."""
 
-from __future__ import annotations
-
+import hashlib
+import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.support.repo_files import repo_root
 
-_SCRIPT = repo_root() / "scripts" / "borrowed-proof.sh"
-_SHA = "a" * 40
+ROOT = repo_root()
+FIXTURES = ROOT / "tests/fixtures/borrowed-proof"
+TREE = "b" * 40
+TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
 
 
-def _run(tmp_path: Path, tag: str, run_branches: list[str]) -> subprocess.CompletedProcess[str]:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    gh = bin_dir / "gh"
-    gh.write_text(
-        '#!/usr/bin/env bash\necho "$*" > "${GH_ARGV_FILE}"\n' + "".join(f"echo {branch}\n" for branch in run_branches)
-    )
-    gh.chmod(0o755)
+def load(root: Path, name: str) -> Any:
+    return json.loads((root / name).read_text())
+
+
+def write(root: Path, name: str, data: Any) -> None:
+    (root / name).write_text(json.dumps(data))
+
+
+@pytest.fixture
+def scenario(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    root = tmp_path / "fixture"
+    shutil.copytree(FIXTURES / "complete", root)
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    routes = load(root, "routes.json")
+    routes[:0] = [
+        {"path": "repos/o/r/" + p, "body": b}
+        for p, b in [
+            ("git/ref/tags/*", "event.json"),
+            ("git/commits/*", "commit.json"),
+            ("git/trees/*", "tree.json"),
+            ("releases", "releases.json"),
+        ]
+    ]
+    write(root, "routes.json", routes)
+    write(root, "event.json", {"ref": "refs/tags/v1.2.0", "object": {"type": "commit", "sha": sha}})
+    write(root, "commit.json", {"sha": sha, "tree": {"sha": TREE}})
+    write(root, "tree.json", {"sha": TREE, "truncated": False, "tree": []})
+    for n in (9, 10):
+        data = load(root, f"release-{n}.json")
+        data.update(draft=False, prerelease=True)
+        write(root, f"release-{n}.json", data)
     env = {
         **os.environ,
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "PATH": f"{FIXTURES / 'bin'}:{os.environ['PATH']}",
+        "BORROWED_PROOF_FIXTURE": str(root),
+        "BORROWED_PROOF_COMMIT": sha,
+        "BORROWED_PROOF_CALLS": str(tmp_path / "calls"),
+        "GITHUB_REPOSITORY": "o/r",
         "GH_REPO": "o/r",
-        "GH_ARGV_FILE": str(tmp_path / "argv"),
+        "GITHUB_REF_NAME": "v1.2.0",
+        "GITHUB_REF_TYPE": "tag",
+        "GITHUB_SHA": sha,
     }
-    return subprocess.run([str(_SCRIPT), tag, _SHA], capture_output=True, text=True, env=env)
+    return root, env
 
 
-@pytest.mark.parametrize("tag", ["v0.2.0", "v0.2.3", "v1.0.0"])
-def test_a_stable_tag_with_a_green_same_version_candidate_run_borrows(tmp_path: Path, tag: str) -> None:
-    result = _run(tmp_path, tag, [tag, f"{tag}-rc.2"])
+def run(scenario: tuple[Path, dict[str, str]], tag: str = "v1.2.0") -> subprocess.CompletedProcess[str]:
+    root, env = scenario
+    env["GITHUB_REF_NAME"] = tag
+    event = load(root, "event.json")
+    event["ref"] = f"refs/tags/{tag}"
+    write(root, "event.json", event)
+    return subprocess.run(
+        [str(ROOT / "scripts/borrowed-proof.sh"), tag, env["BORROWED_PROOF_COMMIT"]],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+
+
+def mark(root: Path) -> None:
+    tree = load(root, "tree.json")
+    tree["tree"] = [{"path": "fleet-cli-release.toml", "type": "blob", "mode": "100644"}]
+    write(root, "tree.json", tree)
+
+
+def test_latest_numeric_candidate_borrows(scenario: tuple[Path, dict[str, str]]) -> None:
+    result = run(scenario)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "borrowed=true"
+    assert result.stdout == "borrowed=true\n"
+    calls = Path(scenario[1]["BORROWED_PROOF_CALLS"]).read_text()
+    assert "releases/tags/v1.2.0-rc.10" in calls
+    assert "status=success" not in calls
 
 
-def test_a_promotion_without_a_candidate_run_is_refused(tmp_path: Path) -> None:
-    result = _run(tmp_path, "v0.2.0", ["v0.2.0", "v0.3.0-rc.1"])
-    assert result.returncode != 0
-    assert "v0.2.0-rc.K" in result.stderr
-    assert result.stdout == ""
-
-
-def test_a_major_promotion_without_a_candidate_run_is_refused(tmp_path: Path) -> None:
-    assert _run(tmp_path, "v1.0.0", []).returncode != 0
-
-
-def test_a_patch_without_a_candidate_run_runs_the_full_suite(tmp_path: Path) -> None:
-    result = _run(tmp_path, "v0.2.1", ["v0.2.1"])
+def test_slurped_multiple_pages_are_examined(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    runs = load(root, "runs.json")
+    write(root, "runs-a.json", {"total_count": 2, "workflow_runs": runs["workflow_runs"][:1]})
+    write(root, "runs-b.json", {"total_count": 2, "workflow_runs": runs["workflow_runs"][1:]})
+    refs = load(root, "refs.json")
+    write(root, "refs-a.json", refs[:1])
+    write(root, "refs-b.json", refs[1:])
+    routes = load(root, "routes.json")
+    for route in routes:
+        if route.get("body") == "runs.json":
+            route["pages"] = ["runs-a.json", "runs-b.json"]
+        if route.get("body") == "refs.json":
+            route["pages"] = ["refs-a.json", "refs-b.json"]
+    write(root, "routes.json", routes)
+    result = run(scenario)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "borrowed=false"
+    assert result.stdout == "borrowed=true\n"
+    assert "releases/tags/v1.2.0-rc.10" in Path(scenario[1]["BORROWED_PROOF_CALLS"]).read_text()
 
 
-def test_a_different_versions_candidate_does_not_count(tmp_path: Path) -> None:
-    assert _run(tmp_path, "v0.2.1", ["v0.2.10-rc.1", "v0.2.1x-rc.1"]).stdout.strip() == "borrowed=false"
+def test_incomplete_slurped_pages_refused(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    runs = load(root, "runs.json")
+    write(root, "runs.json", {"total_count": 2, "workflow_runs": runs["workflow_runs"][:1]})
+    result = run(scenario)
+    assert result.returncode != 0 and result.stdout == ""
 
 
-def test_a_candidate_tag_never_borrows(tmp_path: Path) -> None:
-    result = _run(tmp_path, "v0.2.0-rc.3", ["v0.2.0-rc.2"])
+def test_failed_later_page_refused(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    routes = load(root, "routes.json")
+    for route in routes:
+        if route.get("body") == "runs.json":
+            route["pages"] = ["runs.json", {"error": "second page failed"}]
+    write(root, "routes.json", routes)
+    result = run(scenario)
+    assert result.returncode != 0 and result.stdout == ""
+
+
+def test_unrelated_run_with_null_branch_does_not_prevent_proof(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    runs = load(root, "runs.json")
+    runs["workflow_runs"].append({**runs["workflow_runs"][0], "id": 108, "head_branch": None})
+    runs["total_count"] += 1
+    write(root, "runs.json", runs)
+    result = run(scenario)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "borrowed=false"
 
 
-def test_the_runs_query_is_the_release_workflows_successful_push_runs_at_the_commit(tmp_path: Path) -> None:
-    _run(tmp_path, "v0.2.0", ["v0.2.0-rc.1"])
-    argv = (tmp_path / "argv").read_text()
-    assert "repos/o/r/actions/workflows/release.yml/runs?" in argv
-    for param in (f"head_sha={_SHA}", "event=push", "status=success"):
-        assert param in argv
+def test_github_run_search_limit_refused(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    runs = load(root, "runs.json")
+    runs["workflow_runs"] = [runs["workflow_runs"][0]] * 998 + runs["workflow_runs"]
+    runs["total_count"] = 1000
+    write(root, "runs.json", runs)
+    result = run(scenario)
+    assert result.returncode != 0 and result.stdout == ""
+
+
+def test_marked_promotion_exports_exact_body_digest(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    mark(root)
+    result = run(scenario)
+    digest = hashlib.sha256(load(root, "release-10.json")["body"].encode()).hexdigest()
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"borrowed=true\ncandidate_tag=v1.2.0-rc.10\nnotes_sha256={digest}\n"
+
+
+@pytest.mark.parametrize("tag", ["v01.2.0", "v1.2.0-rc.0", "v1.2.0-rc.01", "v1.2.0x", "v1.2"])
+def test_invalid_tags_refused_without_output(scenario: tuple[Path, dict[str, str]], tag: str) -> None:
+    result = run(scenario, tag)
+    assert result.returncode != 0 and result.stdout == ""
+
+
+def test_candidate_never_borrows(scenario: tuple[Path, dict[str, str]]) -> None:
+    result = run(scenario, "v1.2.0-rc.3")
+    assert result.returncode == 0 and result.stdout == "borrowed=false\n"
+
+
+def test_patch_without_candidate_only_unmarked(scenario: tuple[Path, dict[str, str]]) -> None:
+    root, _ = scenario
+    write(root, "refs.json", [])
+    assert run(scenario, "v1.2.1").stdout == "borrowed=false\n"
+    mark(root)
+    result = run(scenario, "v1.2.1")
+    assert result.returncode != 0 and result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "newest_failed",
+        "wrong_commit",
+        "draft",
+        "not_prerelease",
+        "missing_verify",
+        "partial_runs",
+        "partial_jobs",
+        "published",
+        "bad_tree",
+        "wrong_type",
+        "missing_install",
+        "duplicate_install",
+        "retry",
+        "empty_notes",
+        "duplicate_release",
+        "wrong_release_id",
+    ],
+)
+def test_evidence_refusals_never_emit_partial_output(scenario: tuple[Path, dict[str, str]], mutation: str) -> None:
+    root, _ = scenario
+    mark(root)
+    if mutation in ("newest_failed", "retry", "partial_runs"):
+        data = load(root, "runs.json")
+        if mutation == "newest_failed":
+            data["workflow_runs"][-1]["conclusion"] = "failure"
+        if mutation == "retry":
+            data["workflow_runs"][-1]["run_attempt"] = 2
+        if mutation == "partial_runs":
+            data["total_count"] += 1
+        write(root, "runs.json", data)
+    elif mutation == "wrong_commit":
+        data = load(root, "refs.json")
+        data[-1]["object"]["sha"] = "a" * 40
+        write(root, "refs.json", data)
+    elif mutation in ("draft", "not_prerelease", "empty_notes"):
+        data = load(root, "release-10.json")
+        data.update(
+            {"draft": {"draft": True}, "not_prerelease": {"prerelease": False}, "empty_notes": {"body": ""}}[mutation]
+        )
+        write(root, "release-10.json", data)
+    elif mutation in ("missing_verify", "partial_jobs", "missing_install", "duplicate_install"):
+        data = load(root, "jobs-110.json")
+        if mutation == "missing_verify":
+            data["jobs"] = [j for j in data["jobs"] if not j["name"].startswith("verify the published")]
+        if mutation == "missing_install":
+            data["jobs"].pop()
+        if mutation == "duplicate_install":
+            data["jobs"].append(data["jobs"][-1])
+        data["total_count"] = len(data["jobs"]) + (mutation == "partial_jobs")
+        write(root, "jobs-110.json", data)
+    elif mutation == "published":
+        write(root, "releases.json", [{"tag_name": "v1.2.0", "draft": False}])
+    elif mutation == "duplicate_release":
+        data = load(root, "releases.json")
+        data.append(dict(data[-1]))
+        write(root, "releases.json", data)
+    elif mutation == "wrong_release_id":
+        data = load(root, "releases.json")
+        data[-1]["id"] += 1
+        write(root, "releases.json", data)
+    else:
+        data = load(root, "tree.json")
+        if mutation == "bad_tree":
+            data["truncated"] = True
+        if mutation == "wrong_type":
+            data["tree"][0]["mode"] = "120000"
+        write(root, "tree.json", data)
+    result = run(scenario)
+    assert result.returncode != 0 and result.stdout == "", (mutation, result.stderr)

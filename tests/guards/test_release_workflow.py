@@ -487,12 +487,15 @@ def test_proof_runs_first_and_alone_holds_the_actions_scope() -> None:
     jobs = _workflow()["jobs"]
     assert next(iter(jobs)) == "proof"
     assert "needs" not in jobs["proof"]
-    assert jobs["proof"]["env"] == {"GH_TOKEN": "${{ github.token }}"}
+    assert "env" not in jobs["proof"]
     assert [name for name, job in jobs.items() if "actions" in (job.get("permissions") or {})] == ["proof"]
     steps = jobs["proof"]["steps"]
     assert steps[0]["with"]["sparse-checkout"] == "scripts/borrowed-proof.sh"
+    assert steps[1]["env"] == {"GH_TOKEN": "${{ github.token }}"}
     assert "borrowed-proof.sh" in steps[1]["run"] and '>> "$GITHUB_OUTPUT"' in steps[1]["run"]
-    assert jobs["proof"]["outputs"] == {"borrowed": "${{ steps.proof.outputs.borrowed }}"}
+    assert jobs["proof"]["outputs"] == {
+        name: f"${{{{ steps.proof.outputs.{name} }}}}" for name in ("borrowed", "candidate_tag", "notes_sha256")
+    }
 
 
 def test_the_flag_lifecycle_job_runs_tag_mode_before_any_build_on_every_tag() -> None:
