@@ -209,7 +209,8 @@ class HostEnvironmentListResponse(WireModel):
 
 class HostSubscriptionView(SubscriptionView):
     """One declared subscription's diagnostics, naming the runners that spend it, with its newest sampled snapshot's
-    usage ``windows`` — the hub's own window shape — and that snapshot's ``windows_sampled_at``. A miss never masks
+    usage ``windows`` — the hub's own window shape — that snapshot's ``windows_sampled_at``, and in
+    ``not_started_windows`` the labels of its windows whose limit applies but has not started. A miss never masks
     them: they stand until a newer sample replaces them. Empty, and ``None``, before a first sample."""
 
     spenders: list[str] = Field(default_factory=list)
@@ -217,6 +218,7 @@ class HostSubscriptionView(SubscriptionView):
         default_factory=lambda: list[ExternalSubscriptionUsageWindowView]()
     )
     windows_sampled_at: str | None = None
+    not_started_windows: list[str] = Field(default_factory=list)
     #: ``"credential_lapsed"`` when the newest attempt is a miss for that reason; ``None`` otherwise.
     condition: Annotated[SampleMissReason | Unrecognized, OPEN] | None = None
     #: The record's revision, an edit's ``If-Match``; ``None`` on a host keeping no records.

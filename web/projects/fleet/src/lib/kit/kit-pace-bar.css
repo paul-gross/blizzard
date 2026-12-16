@@ -116,3 +116,13 @@
 .cells.dense .cell.clock-end::after {
   right: -1.5px;
 }
+/* A window not started: its words in the gauge's place, dim as a label. */
+.not-started {
+  font-size: var(--fs-label);
+  color: var(--label-dim);
+  white-space: nowrap;
+}
+:host(:not(.blocks)) .not-started {
+  grid-row: 1 / span 2;
+  grid-column: 2 / span 2;
+}

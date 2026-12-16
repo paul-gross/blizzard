@@ -85,7 +85,7 @@ export function runnerSubscriptionPaces(
       slug: sub.slug,
       name: sub.name,
       provider: sub.provider,
-      paceBars: toPaceBars(now, sub.windows ?? []),
+      paceBars: toPaceBars(now, sub.windows ?? [], sub.not_started ?? []),
       condition: lapsed || (condition !== null && typeof condition !== 'string') ? condition : null,
       sampledAt: windowsSampledAt,
       refreshedLabel: delta === null ? null : formatRefreshedAgo(delta),

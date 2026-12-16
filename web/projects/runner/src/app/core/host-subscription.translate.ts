@@ -13,6 +13,7 @@ export function runnerSubscription(row: runnerApi.HostSubscriptionView): HostSub
     windows_sampled_at: row.windows_sampled_at ?? null,
     windows: (row.windows ?? []).map(({ window, utilization_pct, resets_at, window_seconds }) =>
       ({ window, utilization_pct, resets_at, window_seconds })),
+    not_started: [...(row.not_started_windows ?? [])],
     spenders: [...(row.spenders ?? [])], renewal_result: renewalResult(row.renewal_result),
     renewal_failure_reason: renewalFailure(row.renewal_failure_reason),
     renewal_attempted_at: row.renewal_attempted_at ?? null,

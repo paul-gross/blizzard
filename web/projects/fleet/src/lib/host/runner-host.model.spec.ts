@@ -21,6 +21,7 @@ const UNREPORTED = {
   sampled_at: null,
   spenders: [],
   windows: [],
+  not_started: [],
   windows_sampled_at: null,
   condition: null,
 } satisfies Omit<RunnerSubscription, 'slug' | 'name' | 'provider'>;
@@ -209,5 +210,14 @@ describe('runnerSubscriptionLines', () => {
       ['never', 'unsampled', null],
     ]);
     expect(lines[0].windows).toEqual([{ window: '5h', utilizationPct: 62, elapsedPct: 70 }]);
+  });
+
+  it('draws a subscription whose only window is not started as paced, its window read as not started', () => {
+    const [line] = runnerSubscriptionLines(
+      [{ ...UNREPORTED, slug: 'fresh', name: 'Fresh', provider: 'anthropic', ok: true, windows_sampled_at: '2026-07-16T11:55:00.000Z', not_started: ['5h'] }],
+      NOW,
+    );
+    expect(line).toMatchObject({ state: 'paced', note: null });
+    expect(line.windows).toEqual([{ window: '5h', utilizationPct: 0, elapsedPct: 0, notStarted: true }]);
   });
 });

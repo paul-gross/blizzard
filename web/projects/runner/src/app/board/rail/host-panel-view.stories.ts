@@ -36,3 +36,10 @@ export const Loading: Story = { args: { subscriptionsState: 'loading', poolsStat
 export const Error: Story = { args: { subscriptionsState: 'error', poolsState: 'error' } };
 export const Empty: Story = { args: { subscriptionsState: 'empty', poolsState: 'empty' } };
 export const Narrow: Story = { args: Error.args, globals: { viewport: { value: 'phone-sm', isRotated: false } } };
+const NOT_STARTED_SUBSCRIPTION = {
+  slug: 'claude', name: 'Claude', state: 'paced' as const, stale: false, age: '[1m]',
+  windows: [{ window: '5h', utilizationPct: 0, elapsedPct: 0, notStarted: true }, { window: '7d', utilizationPct: 12, elapsedPct: 40 }],
+};
+/** A subscription whose five-hour window has not started, beside its running weekly window. */
+export const NotStartedWindow: Story = { args: { subscriptions: [NOT_STARTED_SUBSCRIPTION] } };
+export const NotStartedWindowPhone: Story = { args: NotStartedWindow.args, globals: { viewport: { value: 'phone', isRotated: false } } };

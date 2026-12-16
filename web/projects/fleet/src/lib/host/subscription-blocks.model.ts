@@ -5,6 +5,8 @@ export interface PaceLine {
   readonly window: string;
   readonly utilizationPct: number;
   readonly elapsedPct: number;
+  /** The window's limit applies but has not started — drawn as "not started". */
+  readonly notStarted?: boolean;
 }
 
 /** One subscription as a line of blocks: its windows' pace lines, or why it has none. */
@@ -34,7 +36,7 @@ export function subscriptionLine(pace: SubscriptionPace): SubscriptionLine {
     slug: pace.slug,
     name: pace.name,
     state: lapsed ? 'lapsed' : paced ? 'paced' : 'unsampled',
-    windows: paced ? pace.paceBars.map(({ window, utilizationPct, elapsedPct }) => ({ window, utilizationPct, elapsedPct })) : [],
+    windows: paced ? pace.paceBars.map((bar) => ({ ...bar })) : [],
     stale: pace.freshness === 'stale',
     age: pace.refreshedTag ?? null,
   };

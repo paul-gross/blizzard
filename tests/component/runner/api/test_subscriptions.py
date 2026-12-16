@@ -53,6 +53,7 @@ def test_a_never_attempted_slug_reports_every_field_none(tmp_path: Path) -> None
                 "spenders": [DEFAULT_RUNNER_NAME],
                 "windows": [],
                 "windows_sampled_at": None,
+                "not_started_windows": [],
                 "condition": None,
                 "revision": None,
                 "state": "active",
@@ -281,3 +282,30 @@ def test_the_newest_successful_samples_windows_are_served_past_a_later_miss(tmp_
     assert (item["ok"], item["sampled_at"]) == (False, "2026-09-22T12:05:00+00:00")
     assert item["windows_sampled_at"] == "2026-09-22T12:00:00+00:00"
     assert item["windows"] == windows
+
+
+def test_the_newest_samples_not_started_windows_are_listed_by_label(tmp_path: Path) -> None:
+    client, store = _client(
+        tmp_path,
+        subscriptions=(SubscriptionDeclaration(slug="anthropic", name="Anthropic", provider=PROVIDER_ANTHROPIC),),
+    )
+    store.record_external_usage_attempt(
+        slug="anthropic",
+        sampled_at=_NOW,
+        payload=json.dumps({"windows": [], "not_started": ["7d"]}),
+        report_kind="external_subscription_usage.sampled",
+        report_payload="{}",
+    )
+    store.record_external_usage_attempt(
+        slug="anthropic",
+        sampled_at=_NOW + timedelta(minutes=5),
+        payload=json.dumps({"windows": [], "not_started": ["5h"]}),
+        report_kind="external_subscription_usage.sampled",
+        report_payload="{}",
+    )
+
+    resp = client.get("/api/host/subscriptions")
+
+    assert resp.status_code == 200, resp.text
+    item = resp.json()["items"][0]
+    assert (item["windows"], item["not_started_windows"]) == ([], ["5h"])

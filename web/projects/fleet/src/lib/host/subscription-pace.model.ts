@@ -9,6 +9,8 @@ export interface PaceBar {
   readonly window: string;
   readonly utilizationPct: number;
   readonly elapsedPct: number;
+  /** The window's limit applies but has not started: nothing spent, no clock running, its figures `0`. */
+  readonly notStarted?: boolean;
 }
 
 /** The board's own age tiers for a subscription's last good sample —
@@ -119,11 +121,14 @@ export function windowElapsedPct(nowMs: number, resetsAt: string, windowSeconds:
   return Math.min(100, Math.max(0, fraction * 100));
 }
 
-/** A subscription's windows folded to pace bars against `nowMs`. */
-export function toPaceBars(nowMs: number, windows: readonly UsageWindow[]): readonly PaceBar[] {
-  return windows.map((w) => ({
-    window: w.window,
-    utilizationPct: w.utilization_pct,
-    elapsedPct: windowElapsedPct(nowMs, w.resets_at, w.window_seconds),
-  }));
+/** A subscription's windows folded to pace bars against `nowMs`, then a not-started bar per label in `notStarted`. */
+export function toPaceBars(nowMs: number, windows: readonly UsageWindow[], notStarted: readonly string[] = []): readonly PaceBar[] {
+  return [
+    ...windows.map((w) => ({
+      window: w.window,
+      utilizationPct: w.utilization_pct,
+      elapsedPct: windowElapsedPct(nowMs, w.resets_at, w.window_seconds),
+    })),
+    ...notStarted.map((window) => ({ window, utilizationPct: 0, elapsedPct: 0, notStarted: true })),
+  ];
 }
