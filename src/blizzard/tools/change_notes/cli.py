@@ -13,6 +13,7 @@ from blizzard.tools.change_notes.contract import Failure, Note
 from blizzard.tools.change_notes.cut import CutRefused, cut
 from blizzard.tools.change_notes.flags import turned_on, working_registry
 from blizzard.tools.change_notes.guide import guide
+from blizzard.tools.change_notes.promotion import PromotionRefused, parse_candidate_release, select
 from blizzard.tools.change_notes.released import ReleasedNoteInvalid, also_in, commit_block, notes_at
 from blizzard.tools.change_notes.render import BODY_BUDGET, BodyTooLong, render
 from blizzard.tools.change_notes.schedule import due_without_removal, latest_released_schedule, release_line
@@ -148,11 +149,37 @@ def cut_command(version: str) -> None:
     default=None,
     help="compat-breaks.json: fail on a recorded break no note names, and list the recorded breaks.",
 )
-def render_command(tag: str, breaks_path: Path | None) -> None:
-    """Print the Markdown release notes TAG's tree publishes: its notes by section, then its commits."""
+@click.option(
+    "--promote-from",
+    "candidate_tag",
+    default=None,
+    help="A marked promotion: the verified candidate tag whose release body TAG publishes instead of its own render.",
+)
+@click.option("--notes-sha256", default=None, help="With --promote-from: the SHA-256 the candidate proof recorded.")
+@click.option(
+    "--candidate-release",
+    "candidate_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help="With --promote-from: the candidate's GitHub release, as GET /repos/R/releases/tags/{tag} returned it.",
+)
+def render_command(
+    tag: str,
+    breaks_path: Path | None,
+    candidate_tag: str | None,
+    notes_sha256: str | None,
+    candidate_path: Path | None,
+) -> None:
+    """Print the Markdown release notes TAG's tree publishes: its notes by section, then its commits.
+
+    A marked promotion still renders TAG, so a break no note names fails it, then prints the candidate's release body
+    unchanged in place of the render."""
     release = parse_release(tag)
     if release is None:
         raise click.UsageError(f"{tag!r} is not a release tag; expected vX.Y.Z or vX.Y.Z-rc.N")
+    promotion = (candidate_tag, notes_sha256, candidate_path)
+    if any(v is not None for v in promotion) and (None in promotion or breaks_path is None):
+        raise click.UsageError("a promotion takes --promote-from, --notes-sha256, --candidate-release and --breaks")
     version = f"{release.major}.{release.minor}.{release.patch}"
     repo = Repository(Path.cwd())
     try:
@@ -197,7 +224,11 @@ def render_command(tag: str, breaks_path: Path | None) -> None:
             named,
             BODY_BUDGET - len(introduction),
         )
-    except (GitError, ReleasedNoteInvalid, BreaksFileInvalid, CompatError, BodyTooLong) as exc:
+        if candidate_tag is not None and notes_sha256 is not None and candidate_path is not None:
+            candidate = parse_candidate_release(candidate_path.read_bytes().decode("utf-8"))
+            click.get_binary_stream("stdout").write(select(tag, candidate_tag, notes_sha256, candidate))
+            return
+    except (GitError, ReleasedNoteInvalid, BreaksFileInvalid, CompatError, BodyTooLong, PromotionRefused) as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from exc
     click.echo(text, nl=False)
