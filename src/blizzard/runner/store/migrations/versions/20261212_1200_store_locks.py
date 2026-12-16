@@ -21,4 +21,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("store_locks")
+    if sa.inspect(op.get_bind()).has_table("store_locks"):
+        op.drop_table("store_locks")

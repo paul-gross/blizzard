@@ -34,6 +34,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if not sa.inspect(op.get_bind()).has_table("shell_attempt_events"):
+        return
     active = (
         op.get_bind()
         .execute(
