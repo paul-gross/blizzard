@@ -223,3 +223,78 @@ def test_commits_reachable_from_the_ref_stay_outside_the_range(repo: _Repo, monk
 def test_an_unknown_ref_is_a_usage_error_not_a_pass(repo: _Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     result = _owed(repo, monkeypatch, "no-such-ref")
     assert result.exit_code == 2
+
+
+_PROMPT = "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_CLIENT_INPUTS = (
+    "projects/hub-cli/src/main.rs",
+    "projects/runner-cli/src/artifacts/render.rs",
+    "projects/fleet-cli-core/codegen/models.rs",
+    "projects/fleet-cli-core/context/topics/work/index.md",
+    "projects/fleet-cli-core/build.rs",
+    "projects/fleet-cli-domain/Cargo.toml",
+    "projects/hub-cli/commands.json",
+    "projects/runner-cli/bindings.json",
+    "Cargo.toml",
+    "Cargo.lock",
+    _PROMPT,
+)
+_OUTSIDE_CLIENTS = (
+    "projects/hub-cli/src/authority_tests.rs",
+    "projects/fleet-cli-core/src/context/tests.rs",
+    "projects/fleet-cli-core/examples/handoff-probe.rs",
+    "projects/other-cli/src/main.rs",
+    "rust-toolchain.toml",
+    "src/blizzard/runner/harness/prompts/samples/other/workspace-prompt.md",
+    "docs/install.md",
+)
+
+
+@pytest.mark.parametrize("path", _CLIENT_INPUTS)
+def test_a_changed_client_input_alone_owes_a_note_naming_it(
+    path: str, repo: _Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo.commit("feat(cli): change a client", {path: "changed\n"})
+    result = _owed(repo, monkeypatch)
+    assert result.exit_code == 1
+    assert f"surface-trigger: the range changes {path}" in result.output
+
+
+@pytest.mark.parametrize("path", _OUTSIDE_CLIENTS)
+def test_a_file_outside_the_client_inputs_owes_nothing(path: str, repo: _Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo.commit("test(cli): change around the clients", {path: "changed\n"})
+    assert _owed(repo, monkeypatch).exit_code == 0
+
+
+def test_a_client_change_is_satisfied_by_one_note_covering_both_roles(
+    repo: _Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {"projects/hub-cli/src/main.rs": "a\n", "projects/runner-cli/src/main.rs": "b\n", _UNRELEASED: _note()}
+    repo.commit("feat(cli): both roles", files)
+    assert _owed(repo, monkeypatch).exit_code == 0
+
+
+def test_a_client_change_honours_a_reasoned_waiver(repo: _Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    trailer = "Change-Note: none — bumps a lockfile patch with no client-visible change"
+    repo.commit("chore(cli): bump", {"Cargo.lock": "bumped\n"}, trailer=trailer)
+    result = _owed(repo, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "no client-visible change" in result.output
+
+
+def test_a_release_cut_range_is_exempt_for_client_inputs(repo: _Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo.commit("chore(release): cut 0.3.0", {_PROMPT: "cut\n"}, trailer="Release-Cut: 0.3.0")
+    result = _owed(repo, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "cut of 0.3.0" in result.output
+
+
+def test_a_breaking_client_change_still_owes_its_upgrade_text(repo: _Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo.commit(
+        "feat(cli)!: rename a verb", {"projects/runner-cli/src/main.rs": "x\n", _UNRELEASED: _note(breaking=True)}
+    )
+    result = _owed(repo, monkeypatch)
+    assert result.exit_code == 1
+    assert "breaking-pair" in result.output and "Upgrade" in result.output
+    repo.commit("docs(cli): add the upgrade", {_UNRELEASED: _note(breaking=True, upgrade=True)})
+    assert _owed(repo, monkeypatch).exit_code == 0

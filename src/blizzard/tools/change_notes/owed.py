@@ -1,8 +1,8 @@
 """When a note is owed: the judgement over a range's facts, pure.
 
-Four rules: a changed contract document owes an added or edited unreleased note (or a reasoned ``Change-Note: none``
-waiver); a ``!`` commit and a newly breaking note owe each other, and the note an ``## Upgrade`` section; a released
-note stays put outside the cut that wrote it."""
+Four rules: a changed contract document or native client input owes an added or edited unreleased note (or a reasoned
+``Change-Note: none`` waiver); a ``!`` commit and a newly breaking note owe each other, and the note an ``## Upgrade``
+section; a released note stays put outside the cut that wrote it."""
 
 from __future__ import annotations
 
@@ -20,12 +20,34 @@ WAIVER = re.compile(r"^none\s+—\s+(\S.*)$")
 WAIVER_FORM = "Change-Note: none — <reason>"
 UNRELEASED_PREFIX = f"{CHANGES_DIR}/{UNRELEASED}/"
 
+CLIENT_CRATES = ("hub-cli", "runner-cli", "fleet-cli-core", "fleet-cli-domain")
+"""The Rust crates under ``projects/`` that build the native Fleet clients, either role or both."""
+CLIENT_ROOT_FILES = frozenset({"Cargo.toml", "Cargo.lock"})
+RUNNER_PROMPT = "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+"""The Runner prompt sample ``winter runner`` embeds; a change to it alone changes what the client ships."""
+_CRATE_FILES = frozenset({"Cargo.toml", "build.rs", "commands.json", "bindings.json"})
+_CRATE_TREES = ("src/", "codegen/", "context/topics/")
+_RUST_TEST = re.compile(r"(?:^|/)(?:tests|[^/]+_tests)\.rs$")
+
+
+def is_client_input(path: str) -> bool:
+    """Whether ``path`` is a production input of a native Fleet client: a crate's sources, manifest, build script and
+    catalogs, the root Cargo files, or the embedded Runner prompt. Rust test modules and examples are not."""
+    if path in CLIENT_ROOT_FILES or path == RUNNER_PROMPT:
+        return True
+    parts = path.split("/", 2)
+    if len(parts) != 3 or parts[0] != "projects" or parts[1] not in CLIENT_CRATES:
+        return False
+    inner = parts[2]
+    if inner in _CRATE_FILES:
+        return True
+    return inner.startswith(_CRATE_TREES) and not _RUST_TEST.search(inner)
+
 
 def is_watched(path: str) -> bool:
-    """Whether a change to ``path`` changes a contract document an operator may notice.
-
-    That is every registry document but the store's."""
-    return any(d.covers(path) for d in DOCUMENTS if d.surface != STORE_SURFACE)
+    """Whether a change to ``path`` changes something an operator may notice: every registry contract document but the
+    store's, and every production input of a native Fleet client."""
+    return is_client_input(path) or any(d.covers(path) for d in DOCUMENTS if d.surface != STORE_SURFACE)
 
 
 @domain_model

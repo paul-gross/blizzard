@@ -55,6 +55,15 @@ without failing. A body over 120,000 characters, under the 125,000 a GitHub rele
 then **Changed**, then **Added** list, one at a time until it fits, each for a count and a link to the tag's
 `changes/<X.Y.Z>/`; rendering fails when it does not fit even then. Rendering a tag twice gives the same text.
 
+`render <vX.Y.Z> --breaks compat-breaks.json --promote-from <vX.Y.Z-rc.N> --notes-sha256 <hex> --candidate-release
+<release.json>`
+selects a marked promotion's notes. It renders the stable tag first, so a break no note names still fails, then prints
+the candidate's release body in its place, byte for byte. A stable tag on its candidate's commit can leave a newly
+enabled flag out of **Turned on**; the candidate's body keeps it, with its upgrade notes and commits. `release.json` is
+the candidate's `GET /repos/R/releases/tags/<tag>` response. The selector refuses a candidate of another version, a
+release with another tag, a draft or non-prerelease, an empty body, and a body whose SHA-256 differs from
+`--notes-sha256`; it never falls back to the stable render. Without `--promote-from`, `render` is unchanged.
+
 ## When a note is owed
 
 `blizzard-change-notes owed --against <ref>` judges the commits in `merge-base(HEAD, <ref>)..HEAD` and prints every
@@ -65,6 +74,21 @@ waiver it honours, then each failure with its rule and remedy.
   left out. A change an operator would not notice, such as a reordered enum or a corrected description, waives this with
   a trailer on any commit of the range: `Change-Note: none — <reason>`. The reason is required, after the em dash. A
   release cut, the range with a `Release-Cut:` trailer, is exempt.
+- **A native Fleet client input changed.** The same rule, waiver and cut exemption cover a range that changes what the
+  `winter hub` or `winter runner` client builds from, either role or both:
+
+  | Watched                                                                                   | Why                                       |
+  | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
+  | `src/`, `codegen/` and `context/topics/` under `projects/<crate>/`                        | The client's code and its help catalog.   |
+  | `Cargo.toml`, `build.rs`, `commands.json` and `bindings.json` in `projects/<crate>/`      | Its manifest, build and command tables.   |
+  | The root `Cargo.toml` and `Cargo.lock`                                                    | Shared dependencies and versions.         |
+  | `src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md`, even on its own | The Runner prompt `winter runner` embeds. |
+
+  `<crate>` is `hub-cli`, `runner-cli`, `fleet-cli-core` or `fleet-cli-domain`. Rust test modules (`tests.rs`,
+  `*_tests.rs`), `examples/`, `rust-toolchain.toml` and any other file stay outside the rule. One note may describe both
+  roles beside service changes; the cut and render treat it like any other. Waive with the same trailer only for a
+  change no client user notices, with its reason: a dependency bump with no behavior change in `Cargo.lock`, a refactor
+  that leaves every command's output alike, or a help-catalog typo fix.
 - **`!` and `breaking: true` travel together.** A commit with the `!` marker needs an added note with `breaking: true`
   and an `## Upgrade` section, and an added note with `breaking: true` needs a `!` commit. Editing an existing note to
   `breaking: true` counts as adding one. No trailer waives this.
