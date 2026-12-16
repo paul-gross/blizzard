@@ -14,6 +14,7 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
+import fleet_archive
 import fleet_notices
 import fleet_workspace
 
@@ -39,6 +40,12 @@ def copy_inputs(root: Path, tree: Path) -> None:
         shutil.copytree(root / directory, tree / directory, symlinks=True)
 
 
+def outside_checkout(name: str, path: Path) -> Path:
+    if not path.is_absolute() or path.resolve().is_relative_to(Path.cwd()):
+        raise ValueError(f"{name} must be an absolute path outside the checkout")
+    return path.resolve()
+
+
 def build(version: str, target: str, work: Path) -> None:
     if not VERSION.fullmatch(version):
         raise ValueError(f"invalid Fleet version: {version!r}")
@@ -46,9 +53,7 @@ def build(version: str, target: str, work: Path) -> None:
     if target != host:
         raise ValueError(f"expected native target {host}")
     root = Path.cwd()
-    if not work.is_absolute() or work.resolve().is_relative_to(root):
-        raise ValueError("work must be an absolute path outside the checkout")
-    work = work.resolve()
+    work = outside_checkout("work", work)
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
         raise ValueError(f"{work} must be empty")
@@ -97,18 +102,45 @@ def build(version: str, target: str, work: Path) -> None:
         binaries.rename(work / "bin")
 
 
+def pack(version: str, target: str, work: Path, out: Path) -> None:
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    work, out = outside_checkout("work", work), outside_checkout("out", out)
+    if work.is_relative_to(out) or out.is_relative_to(work):
+        raise ValueError("work and out must be disjoint")
+    out.mkdir(parents=True, exist_ok=True)
+    fleet_archive.pack(target, work, out, Path.cwd() / "LICENSE")
+
+
+def check(target: str, out: Path) -> None:
+    fleet_archive.check(target, outside_checkout("out", out))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(required=True)
-    command = commands.add_parser("build")
-    command.add_argument("version")
-    command.add_argument("target")
-    command.add_argument("work", type=Path)
+    commands = parser.add_subparsers(dest="stage", required=True)
+    for stage, arguments in (
+        ("build", ("version", "target", "work")),
+        ("pack", ("version", "target", "work", "out")),
+        ("check", ("target", "out")),
+    ):
+        command = commands.add_parser(stage)
+        for argument in arguments:
+            command.add_argument(argument, type=Path if argument in {"work", "out"} else str)
     args = parser.parse_args()
+    subject = "winter-hub/winter-runner"
     try:
-        build(args.version, args.target, args.work)
+        if args.stage == "build":
+            build(args.version, args.target, args.work)
+        elif args.stage == "pack":
+            pack(args.version, args.target, args.work, args.out)
+        else:
+            check(args.target, args.out)
+    except fleet_archive.ArchiveError as error:
+        print(f"{args.stage} {args.target} {error.subject}: {error}", file=sys.stderr)
+        return 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(f"build {args.target} winter-hub/winter-runner: {error}", file=sys.stderr)
+        print(f"{args.stage} {args.target} {subject}: {error}", file=sys.stderr)
         return 1
     return 0
 
