@@ -281,6 +281,7 @@ also_copy = [
     "tests/fixtures/canonical_origin_cases.json",
     # These test-loaded Python scripts live outside mutmut's src/ and tests/ copies.
     "scripts/fleet_archive.py",
+    "scripts/fleet_formula.py",
     "scripts/fleet_release.py",
     "scripts/fleet_smoke.py",
     "scripts/fleet_notices.py",
