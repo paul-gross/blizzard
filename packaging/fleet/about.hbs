@@ -1,0 +1,16 @@
+{{#if licenses}}
+# Third-party notices
+
+{{#each licenses}}
+## {{{name}}} ({{id}})
+
+{{#each used_by}}
+- `{{crate.name}} {{crate.version}}`
+{{/each}}
+
+```text
+{{{text}}}
+```
+
+{{/each}}
+{{/if}}
