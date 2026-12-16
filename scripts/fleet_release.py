@@ -16,6 +16,7 @@ if __name__ == "__main__":
 
 import fleet_archive
 import fleet_notices
+import fleet_smoke
 import fleet_workspace
 
 PROMPT = Path("src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md")
@@ -116,6 +117,15 @@ def check(target: str, out: Path) -> None:
     fleet_archive.check(target, outside_checkout("out", out))
 
 
+def smoke(version: str, target: str, out: Path) -> None:
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    host = native_target()
+    if target != host:
+        raise ValueError(f"expected native target {host}")
+    fleet_smoke.smoke(version, target, outside_checkout("out", out))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
@@ -123,6 +133,7 @@ def main() -> int:
         ("build", ("version", "target", "work")),
         ("pack", ("version", "target", "work", "out")),
         ("check", ("target", "out")),
+        ("smoke", ("version", "target", "out")),
     ):
         command = commands.add_parser(stage)
         for argument in arguments:
@@ -134,6 +145,8 @@ def main() -> int:
             build(args.version, args.target, args.work)
         elif args.stage == "pack":
             pack(args.version, args.target, args.work, args.out)
+        elif args.stage == "smoke":
+            smoke(args.version, args.target, args.out)
         else:
             check(args.target, args.out)
     except fleet_archive.ArchiveError as error:
