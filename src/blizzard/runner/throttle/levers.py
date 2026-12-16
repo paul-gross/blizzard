@@ -77,7 +77,9 @@ def pace_answer(
     now: datetime,
 ) -> LeverAnswer | None:
     """Whether the spent share of the paced window is within its elapsed share plus the effective lead. A named window
-    on the sample's ``unlimited`` list has nothing to pace, and admits, read as ``no limit``.
+    on the sample's ``unlimited`` list has nothing to pace, and admits, read as ``no limit``; one on its ``not_started``
+    list has nothing spent, and admits, read as ``not started``. With no window named, the longest running window is
+    paced, and only when none is running does a not-started one admit.
     ``None`` when the runner's subscription is not one the host serves: it spends none, so the lever is left out."""
     if subscription is None:
         return None
@@ -90,6 +92,10 @@ def pace_answer(
     if window is None:
         if settings.window is not None and settings.window in sample.unlimited:
             return LeverAnswer(DeclaredLever.PACE, True, f"{settings.window}: no limit", setting)
+        if settings.window is not None and settings.window in sample.not_started:
+            return LeverAnswer(DeclaredLever.PACE, True, _not_started(settings.window), setting)
+        if settings.window is None and sample.not_started:
+            return LeverAnswer(DeclaredLever.PACE, True, ", ".join(map(_not_started, sample.not_started)), setting)
         return LeverAnswer(DeclaredLever.PACE, False, _not_reported(settings.window), setting)
     if window.resets_at <= now:
         return LeverAnswer(DeclaredLever.PACE, False, _turned_over(window.window), setting)
@@ -119,8 +125,10 @@ def utilization_answer(
     subscription: LeverSubscription | None,
     now: datetime,
 ) -> LeverAnswer | None:
-    """Whether every named window (every reported one when none is named) stands under the line. A named window on the
-    sample's ``unlimited`` list stands under it, read as ``no limit``; one the sample merely lacks says no.
+    """Whether every named window (every reported one, running or not started, when none is named) stands under the
+    line. A named window on the sample's ``unlimited`` list stands under it, read as ``no limit``; one on its
+    ``not_started`` list has nothing spent and stands under it, read as ``not started``; one the sample merely lacks
+    says no.
     ``None`` when the runner's subscription is not one the host serves: it spends none, so the lever is left out."""
     if subscription is None:
         return None
@@ -132,7 +140,7 @@ def utilization_answer(
     assert sample is not None
     judged: list[ExternalSubscriptionUsageWindow | str] = []
     if settings.windows is None:
-        judged = list(sample.windows)
+        judged = [*sample.windows, *map(_not_started, sample.not_started)]
         if not judged:
             return LeverAnswer(DeclaredLever.UTILIZATION, False, "no window reported", setting)
     else:
@@ -141,7 +149,9 @@ def utilization_answer(
             if found is not None:
                 judged.append(found)
             elif label in sample.unlimited:
-                judged.append(label)
+                judged.append(f"{label}: no limit")
+            elif label in sample.not_started:
+                judged.append(_not_started(label))
             else:
                 return LeverAnswer(DeclaredLever.UTILIZATION, False, _not_reported(label), setting)
     windows = [w for w in judged if isinstance(w, ExternalSubscriptionUsageWindow)]
@@ -157,9 +167,9 @@ def utilization_answer(
 
 
 def _line_reading(judged: ExternalSubscriptionUsageWindow | str) -> str:
-    """One judged window's figure, or ``<label>: no limit`` for a window the plan does not impose."""
+    """One judged window's figure, or the reading already given a window with none to judge."""
     if isinstance(judged, str):
-        return f"{judged}: no limit"
+        return judged
     return f"{judged.window}: {judged.utilization_pct:.0f}%"
 
 
@@ -208,6 +218,11 @@ def _not_reported(label: str | None) -> str:
 
 def _turned_over(label: str) -> str:
     return f"window {label} has reset since its sample"
+
+
+def _not_started(label: str) -> str:
+    """The reading of a window whose limit applies but whose period has not started."""
+    return f"{label}: not started"
 
 
 def _paced_window(settings: PaceSettings, sample: ExternalUsageSampleSummary) -> ExternalSubscriptionUsageWindow | None:

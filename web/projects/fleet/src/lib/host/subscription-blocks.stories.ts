@@ -39,3 +39,11 @@ export const Note: Story = {
 };
 export const NeverSampled: Story = { args: { line: { ...PACED, state: 'unsampled', windows: [], age: null } } };
 export const LongName: Story = { args: { line: { ...PACED, name: 'Claude Max — team seat on the graduated xps workstation' } } };
+/** A running weekly window beside a five-hour window whose limit applies but has not started. */
+export const NotStarted: Story = {
+  args: { line: { ...PACED, windows: [{ ...paceLine('5h', 0, 0), notStarted: true }, paceLine('7d', 12, 40)] } },
+};
+/** Every window not started: still a sampled line, never unsampled. */
+export const OnlyNotStarted: Story = {
+  args: { line: { ...PACED, windows: [{ ...paceLine('5h', 0, 0), notStarted: true }, { ...paceLine('7d', 0, 0), notStarted: true }] } },
+};

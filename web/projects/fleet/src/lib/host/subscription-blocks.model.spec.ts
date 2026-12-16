@@ -45,4 +45,12 @@ describe('subscriptionLine', () => {
     expect(subscriptionLine(pace({ freshness: 'stale' })).stale).toBe(true);
     expect(subscriptionLine(pace({ freshness: 'aging' })).stale).toBe(false);
   });
+
+  it('paces a not-started window beside a running one, and a not-started-only subscription too', () => {
+    const notStarted = { window: '5h', utilizationPct: 0, elapsedPct: 0, notStarted: true };
+    const line = subscriptionLine(pace({ paceBars: [notStarted, { window: '7d', utilizationPct: 12, elapsedPct: 40 }] }));
+    expect(line.state).toBe('paced');
+    expect(line.windows).toEqual([notStarted, { window: '7d', utilizationPct: 12, elapsedPct: 40 }]);
+    expect(subscriptionLine(pace({ paceBars: [notStarted] })).state).toBe('paced');
+  });
 });

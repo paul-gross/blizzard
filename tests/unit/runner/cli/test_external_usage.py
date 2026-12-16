@@ -105,3 +105,18 @@ def test_a_miss_prints_its_own_distinguishable_reason(tmp_path: Path, reason: Sa
 
     assert result.exit_code == 0, result.output
     assert expected in result.output
+
+
+def test_a_not_started_window_alone_prints_by_label_not_as_no_windows(tmp_path: Path) -> None:
+    root = _runtime(tmp_path)
+    _declare_credentials(root, _credentials(tmp_path, "live.json", _FAR_FUTURE_MILLIS))
+    body = {"five_hour": {"utilization": 0, "resets_at": None}}
+
+    def answers(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json=body)
+
+    result = _probe(root, bound=bind_transport(answers))
+
+    assert result.exit_code == 0, result.output
+    assert "  5h: not started" in result.output
+    assert "(no windows reported)" not in result.output

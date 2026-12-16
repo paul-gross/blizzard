@@ -442,7 +442,7 @@ allows more usage before a hold.
 ### `runner[].throttle.utilization.windows`
 
 Default: `null`. List window labels to check only those windows instead of every reported window. An unreported label
-blocks starts; a window reported as unlimited passes the check.
+blocks starts; a window reported as unlimited, or as not started, passes the check.
 
 ### `runner[].throttle.schedule.days`
 

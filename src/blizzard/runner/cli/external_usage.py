@@ -48,10 +48,12 @@ def external_usage_probe(slug: str | None, directory: str, samplers: ISamplerSel
         return
     snapshot = result
     click.echo(f"sampled at {iso_utc(snapshot.sampled_at)}")
-    if not snapshot.windows:
+    if not snapshot.windows and not snapshot.not_started:
         click.echo("  (no windows reported)")
     for window in snapshot.windows:
         click.echo(
             f"  {window.window}: {window.utilization_pct:.1f}% used, "
             f"resets at {iso_utc(window.resets_at)} (window {window.window_seconds}s)"
         )
+    for label in snapshot.not_started:
+        click.echo(f"  {label}: not started")

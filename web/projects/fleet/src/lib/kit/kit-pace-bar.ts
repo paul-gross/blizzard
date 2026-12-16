@@ -44,6 +44,9 @@ function toBlocks(clampedPct: number, count: number): number {
  * The `blocks` variant is the compact form of the same reading: `count` blocks filled to
  * the utilization, a notch where the window's clock stands, the whole line red once usage runs ahead of
  * that clock, and the figures as its tooltip.
+ *
+ * A window whose limit applies but has not started ({@link notStarted}) has nothing spent and no clock running: either
+ * variant draws its label beside the words "not started" in place of its gauge.
  */
 @Component({
   selector: 'fleet-kit-pace-bar',
@@ -75,7 +78,10 @@ export class KitPaceBar {
    * divisions (40 blocks in groups of 10 mark its quarters); `0` draws one even run. */
   readonly groupEvery = input(0);
 
-  /** What the `blocks` variant's accessible name leads with, ahead of the window's figures — the subscription it belongs to. */
+  /** The window's limit applies but has not started — drawn as "not started", its figures unread. */
+  readonly notStarted = input(false);
+
+  /** What the `blocks` variant's accessible name leads with, ahead of the window's reading — the subscription it belongs to. */
   readonly subject = input<string | null>(null);
 
   protected readonly clampedUtilization = computed(() => clampPct(this.utilizationPct()));
@@ -86,11 +92,13 @@ export class KitPaceBar {
   protected readonly denseAfter = DENSE_AFTER;
 
   /** Usage is past the window's clock — on pace to exhaust the window before it resets. */
-  protected readonly ahead = computed(() => this.clampedUtilization() > this.clampedElapsed());
+  protected readonly ahead = computed(() => !this.notStarted() && this.clampedUtilization() > this.clampedElapsed());
 
-  /** The figures, for the `blocks` variant's tooltip: "5h · 62% used · 70% of window". */
-  protected readonly hint = computed(
-    () => `${this.label()} · ${Math.round(this.clampedUtilization())}% used · ${Math.round(this.clampedElapsed())}% of window`,
+  /** The `blocks` variant's tooltip: "5h · 62% used · 70% of window", or "5h · not started". */
+  protected readonly hint = computed(() =>
+    this.notStarted()
+      ? `${this.label()} · not started`
+      : `${this.label()} · ${Math.round(this.clampedUtilization())}% used · ${Math.round(this.clampedElapsed())}% of window`,
   );
 
   protected readonly ariaLabel = computed(() => (this.subject() === null ? this.hint() : `${this.subject()} ${this.hint()}`));

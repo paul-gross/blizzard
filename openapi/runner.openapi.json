@@ -5269,7 +5269,7 @@
         "type": "object"
       },
       "HostSubscriptionView": {
-        "description": "One declared subscription's diagnostics, naming the runners that spend it, with its newest sampled snapshot's\nusage ``windows`` \u2014 the hub's own window shape \u2014 and that snapshot's ``windows_sampled_at``. A miss never masks\nthem: they stand until a newer sample replaces them. Empty, and ``None``, before a first sample.",
+        "description": "One declared subscription's diagnostics, naming the runners that spend it, with its newest sampled snapshot's\nusage ``windows`` \u2014 the hub's own window shape \u2014 that snapshot's ``windows_sampled_at``, and in\n``not_started_windows`` the labels of its windows whose limit applies but has not started. A miss never masks\nthem: they stand until a newer sample replaces them. Empty, and ``None``, before a first sample.",
         "properties": {
           "condition": {
             "anyOf": [
@@ -5296,6 +5296,13 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "not_started_windows": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Started Windows",
+            "type": "array"
           },
           "ok": {
             "anyOf": [
@@ -5425,6 +5432,7 @@
           "spenders",
           "windows",
           "windows_sampled_at",
+          "not_started_windows",
           "condition",
           "revision",
           "state",

@@ -233,4 +233,20 @@ describe('SubscriptionPaceGroup', () => {
     expect(color('c', 'subscription-pace-group-condition')).toBe('var(--red)');
     expect(color('d', 'subscription-pace-group-condition')).toBe('');
   });
+
+  it('reads a not-started window as "not started", and a not-started-only sample never as no usage windows', async () => {
+    const el = await render([
+      pace({
+        slug: 'fresh',
+        name: 'Fresh',
+        paceBars: [{ window: '5h', utilizationPct: 0, elapsedPct: 0, notStarted: true }],
+        sampledAt: '2026-07-16T11:55:00.000Z',
+      }),
+    ]);
+
+    const bar = el.querySelector('[data-testid="runner-pace-bar"][data-pace-window="5h"]');
+    expect(bar?.querySelector('[data-testid="pace-bar-not-started"]')?.textContent?.trim()).toBe('not started');
+    expect(el.querySelector('[data-testid="subscription-pace-group-unsampled"]')).toBeNull();
+    expect(el.querySelector('[data-testid="subscription-pace-group-no-sample"]')).toBeNull();
+  });
 });

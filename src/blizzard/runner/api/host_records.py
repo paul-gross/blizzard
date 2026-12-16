@@ -396,6 +396,7 @@ def subscription_list(
                 spenders=spenders.get(slug, []),
                 windows=[_window_view(w) for w in sample.windows] if sample is not None else [],
                 windows_sampled_at=iso_utc(sample.sampled_at) if sample is not None else None,
+                not_started_windows=list(sample.not_started) if sample is not None else [],
                 condition=attempt.condition() if attempt is not None else None,
                 revision=record.revision if record is not None else None,
                 state=record.state() if record is not None else "active",

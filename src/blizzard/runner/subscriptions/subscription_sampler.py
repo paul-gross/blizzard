@@ -68,14 +68,14 @@ class ExternalSubscriptionUsageWindow:
 @domain_model
 @dataclass(frozen=True)
 class ExternalSubscriptionUsageSnapshot:
-    """One sample of every window a declared subscription's account reported at ``sampled_at``, the injected clock's
-    instant. ``windows`` holds one entry per window with usable data — never a fabricated zero; ``unlimited``, each
-    window the provider explicitly reported as imposing no limit, never inferred from an absent one; ``fingerprint``,
-    the one-way identity of the provider account behind the sample, ``None`` when the credential does not name it."""
+    """One sample of a declared subscription's account at ``sampled_at``. ``windows``: each window with usable data,
+    never a fabricated zero; ``unlimited``: each explicitly reported as having no limit; ``not_started``: each with a
+    utilization but no reset, so nothing is spent; ``fingerprint``: the account's one-way identity, if named."""
 
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
     unlimited: tuple[str, ...] = ()
+    not_started: tuple[str, ...] = ()
     fingerprint: str | None = None
 
 

@@ -58,6 +58,7 @@ export function hostSubscriptionView(
     spenders: [],
     windows: [],
     windows_sampled_at: null,
+    not_started_windows: [],
     condition: null,
     ...overrides,
   };

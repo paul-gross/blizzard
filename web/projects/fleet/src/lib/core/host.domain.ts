@@ -27,6 +27,8 @@ export interface RunnerSubscription {
   readonly sampled_at: string | null;
   readonly windows_sampled_at: string | null;
   readonly windows: readonly UsageWindow[];
+  /** The labels of the newest sample's windows whose limit applies but has not started. */
+  readonly not_started: readonly string[];
   readonly spenders: readonly string[];
   readonly renewal_result: RenewalResult | null;
   readonly renewal_failure_reason: RenewalFailure | null;

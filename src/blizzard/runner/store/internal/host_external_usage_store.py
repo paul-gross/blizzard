@@ -66,6 +66,7 @@ def _sample_summary(slug: str, row: Row[Any]) -> ExternalUsageSampleSummary:
         sampled_at=as_utc(row.sampled_at),
         windows=_windows_of(decoded),
         unlimited=tuple(str(label) for label in decoded.get("unlimited", [])),
+        not_started=tuple(str(label) for label in decoded.get("not_started", [])),
     )
 
 

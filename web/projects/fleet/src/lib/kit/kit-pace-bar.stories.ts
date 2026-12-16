@@ -5,10 +5,10 @@ import { KitPaceBar } from './kit-pace-bar';
 const meta: Meta<KitPaceBar> = {
   title: 'Kit/Pace bar',
   component: KitPaceBar,
-  args: { label: '5h', utilizationPct: 32, elapsedPct: 55, variant: 'bars', count: 10, groupEvery: 0 },
+  args: { label: '5h', utilizationPct: 32, elapsedPct: 55, variant: 'bars', count: 10, groupEvery: 0, notStarted: false },
   render: (args) => ({
     props: args,
-    template: `<div style="width: 280px"><fleet-kit-pace-bar [label]="label" [utilizationPct]="utilizationPct" [elapsedPct]="elapsedPct" [variant]="variant" [count]="count" [groupEvery]="groupEvery" /></div>`,
+    template: `<div style="width: 280px"><fleet-kit-pace-bar [label]="label" [utilizationPct]="utilizationPct" [elapsedPct]="elapsedPct" [variant]="variant" [count]="count" [groupEvery]="groupEvery" [notStarted]="notStarted" /></div>`,
   }),
 };
 export default meta;
@@ -43,3 +43,7 @@ export const BlocksSpent: Story = { args: { variant: 'blocks', utilizationPct: 1
 export const BlocksOutOfRangeClamped: Story = { args: { variant: 'blocks', utilizationPct: 140, elapsedPct: -20 } };
 /** Forty blocks in groups of ten, the gaps marking the window's quarters — a subscription's pace line. */
 export const BlocksGrouped: Story = { args: { variant: 'blocks', count: 40, groupEvery: 10, utilizationPct: 62, elapsedPct: 70 } };
+/** A window whose limit applies but has not started: its words in place of the bars. */
+export const NotStarted: Story = { args: { utilizationPct: 0, elapsedPct: 0, notStarted: true } };
+/** The same, in the compact block line. */
+export const BlocksNotStarted: Story = { args: { variant: 'blocks', utilizationPct: 0, elapsedPct: 0, notStarted: true } };

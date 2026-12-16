@@ -42,9 +42,14 @@ def _week(pct: float, *, elapsed_days: float = 5.0) -> ExternalSubscriptionUsage
 
 
 def _sample(
-    *windows: ExternalSubscriptionUsageWindow, unlimited: tuple[str, ...] = (), age: timedelta = timedelta(minutes=1)
+    *windows: ExternalSubscriptionUsageWindow,
+    unlimited: tuple[str, ...] = (),
+    not_started: tuple[str, ...] = (),
+    age: timedelta = timedelta(minutes=1),
 ) -> ExternalUsageSampleSummary:
-    return ExternalUsageSampleSummary(slug=_SLUG, sampled_at=_NOW - age, windows=windows, unlimited=unlimited)
+    return ExternalUsageSampleSummary(
+        slug=_SLUG, sampled_at=_NOW - age, windows=windows, unlimited=unlimited, not_started=not_started
+    )
 
 
 @dataclass(frozen=True)
@@ -176,6 +181,34 @@ def test_a_paced_window_the_plan_imposes_no_limit_on_admits() -> None:
     assert answer.until is None
 
 
+def test_a_paced_window_that_has_not_started_admits() -> None:
+    answer = _pace(PaceSettings(window="5h"), _sample(_week(99.0), not_started=("5h",)))
+
+    assert answer.admits
+    assert answer.reading == "5h: not started"
+    assert answer.until is None
+
+
+def test_unnamed_pace_paces_the_running_window_over_a_not_started_one() -> None:
+    answer = _pace(PaceSettings(), _sample(_week(99.0), not_started=("5h",)))
+
+    assert not answer.admits
+    assert answer.reading.startswith("7d:")
+
+
+def test_unnamed_pace_admits_as_not_started_when_no_window_is_running() -> None:
+    answer = _pace(PaceSettings(), _sample(not_started=("5h",)))
+
+    assert answer.admits
+    assert answer.reading == "5h: not started"
+
+
+def test_pace_naming_an_absent_window_declines_though_another_has_not_started() -> None:
+    answer = _pace(PaceSettings(window="5h"), _sample(not_started=("7d",)))
+
+    assert (answer.admits, answer.reading) == (False, "window 5h not reported")
+
+
 def test_a_window_whose_reset_has_passed_is_unread_not_a_zero() -> None:
     gone = _window("7d", 99.0, -timedelta(minutes=1), seconds=_WEEK)
 
@@ -251,6 +284,27 @@ def test_a_named_window_the_plan_imposes_no_limit_on_admits_however_spent_the_re
     assert answer.admits
     assert answer.reading == "5h: no limit"
     assert answer.until is None
+
+
+def test_a_named_utilization_window_that_has_not_started_admits() -> None:
+    answer = _line(UtilizationSettings(below_pct=85.0, windows=("5h",)), _sample(_week(12.0), not_started=("5h",)))
+
+    assert answer.admits
+    assert answer.reading == "5h: not started"
+
+
+def test_an_unnamed_utilization_line_judges_running_and_not_started_windows() -> None:
+    answer = _line(UtilizationSettings(below_pct=95.0), _sample(_week(10.0), not_started=("5h",)))
+
+    assert answer.admits
+    assert answer.reading == "7d: 10%, 5h: not started"
+
+
+def test_an_unnamed_utilization_line_admits_a_sample_whose_only_window_is_not_started() -> None:
+    answer = _line(UtilizationSettings(below_pct=95.0), _sample(not_started=("5h",)))
+
+    assert answer.admits
+    assert answer.reading == "5h: not started"
 
 
 def test_a_no_limit_window_reads_in_the_order_the_line_names_it() -> None:

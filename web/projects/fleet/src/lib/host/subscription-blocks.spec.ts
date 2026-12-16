@@ -44,6 +44,14 @@ describe('SubscriptionBlocks', () => {
     expect(el.querySelector('[data-testid="subscription-blocks-age"]')?.textContent).toBe('[5m]');
   });
 
+  it('reads a not-started window as "not started", not as an empty gauge', async () => {
+    const el = await render({ ...PACED, windows: [{ ...paceLine('5h', 0, 0), notStarted: true }] });
+
+    const window = el.querySelector('[data-testid="subscription-blocks-window"]');
+    expect(window?.querySelector('[data-testid="pace-bar-not-started"]')).not.toBeNull();
+    expect(window?.querySelector('.cell')).toBeNull();
+  });
+
   it('draws a cross for a lapsed credential, in place of the blocks', async () => {
     const el = await render({ ...PACED, state: 'lapsed', windows: [] });
 

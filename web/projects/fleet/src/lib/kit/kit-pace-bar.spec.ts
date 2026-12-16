@@ -14,6 +14,7 @@ import { KitPaceBar, type PaceBarVariant } from './kit-pace-bar';
     [subject]="subject()"
     [count]="count()"
     [groupEvery]="groupEvery()"
+    [notStarted]="notStarted()"
   />`,
 })
 class TestHost {
@@ -24,6 +25,7 @@ class TestHost {
   readonly elapsedPct = signal(20);
   readonly variant = signal<PaceBarVariant>('bars');
   readonly subject = signal<string | null>(null);
+  readonly notStarted = signal(false);
 }
 
 async function render(
@@ -32,7 +34,7 @@ async function render(
   elapsedPct: number,
   variant: PaceBarVariant = 'bars',
   subject: string | null = null,
-  layout: { count?: number; groupEvery?: number } = {},
+  layout: { count?: number; groupEvery?: number; notStarted?: boolean } = {},
 ): Promise<HTMLElement> {
   const fixture = TestBed.createComponent(TestHost);
   fixture.componentInstance.count.set(layout.count ?? 10);
@@ -42,6 +44,7 @@ async function render(
   fixture.componentInstance.elapsedPct.set(elapsedPct);
   fixture.componentInstance.variant.set(variant);
   fixture.componentInstance.subject.set(subject);
+  fixture.componentInstance.notStarted.set(layout.notStarted ?? false);
   await fixture.whenStable();
   return fixture.nativeElement as HTMLElement;
 }
@@ -173,6 +176,26 @@ describe('KitPaceBar', () => {
       const gauge = el.querySelector('[role="img"]');
       expect(gauge?.getAttribute('title')).toBe('5h · 62% used · 70% of window');
       expect(gauge?.getAttribute('aria-label')).toBe('Claude Max 5h · 62% used · 70% of window');
+    });
+  });
+
+  describe('not started', () => {
+    it('reads "not started" beside its label in place of the bars', async () => {
+      const el = await render('5h', 0, 0, 'bars', null, { notStarted: true });
+
+      expect(el.querySelector('[data-testid="pace-bar-label"]')?.textContent?.trim()).toBe('5h');
+      expect(el.querySelector('[data-testid="pace-bar-not-started"]')?.textContent?.trim()).toBe('not started');
+      expect(el.querySelector('[data-testid="pace-bar-utilization"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pace-bar-value"]')).toBeNull();
+    });
+
+    it('reads "not started" in place of the blocks, named so, never ahead', async () => {
+      const el = await render('5h', 50, 10, 'blocks', 'Claude Max', { notStarted: true });
+
+      expect(el.querySelector('[data-testid="pace-bar-not-started"]')?.textContent?.trim()).toBe('not started');
+      expect(el.querySelector('.cell')).toBeNull();
+      expect(el.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Claude Max 5h · not started');
+      expect(el.querySelector('fleet-kit-pace-bar')?.classList.contains('ahead')).toBe(false);
     });
   });
 });

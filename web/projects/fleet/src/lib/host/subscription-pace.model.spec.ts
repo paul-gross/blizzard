@@ -78,6 +78,16 @@ describe('toPaceBars', () => {
       { window: '7d', utilizationPct: 10, elapsedPct: 0 },
     ]);
   });
+
+  it('follows the running windows with a not-started bar per label', () => {
+    const nowMs = Date.parse('2026-07-16T12:00:00.000Z');
+    expect(
+      toPaceBars(nowMs, [{ window: '7d', utilization_pct: 10, resets_at: 'not-a-date', window_seconds: 7 * 24 * 60 * 60 }], ['5h']),
+    ).toEqual([
+      { window: '7d', utilizationPct: 10, elapsedPct: 0 },
+      { window: '5h', utilizationPct: 0, elapsedPct: 0, notStarted: true },
+    ]);
+  });
 });
 
 describe('subscription condition tones', () => {
