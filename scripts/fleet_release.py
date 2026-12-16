@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare tagged Fleet binaries from the checkout, independently of development staging."""
+"""Prepare tagged Fleet client binaries and archives, independently of development staging."""
 
 import argparse
 import os
@@ -23,6 +23,8 @@ PROMPT = Path("src/blizzard/runner/harness/prompts/samples/winter/workspace-prom
 ROLES = ("winter-hub", "winter-runner")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.[1-9][0-9]*)?")
+RUN_ID = re.compile(r"[1-9][0-9]*")
+COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
 def native_target() -> str:
@@ -126,6 +128,19 @@ def smoke(version: str, target: str, out: Path) -> None:
     fleet_smoke.smoke(version, target, outside_checkout("out", out))
 
 
+def collect(run_id: str, version: str, commit: str, incoming: Path, dest: Path) -> None:
+    if not RUN_ID.fullmatch(run_id):
+        raise ValueError(f"invalid run ID: {run_id!r}")
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    if not COMMIT.fullmatch(commit):
+        raise ValueError(f"invalid commit: {commit!r}")
+    incoming, dest = outside_checkout("incoming", incoming), outside_checkout("dest", dest)
+    if incoming.is_relative_to(dest) or dest.is_relative_to(incoming):
+        raise ValueError("incoming and dest must be disjoint")
+    fleet_archive.collect(run_id, version, commit, incoming, dest)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
@@ -134,11 +149,13 @@ def main() -> int:
         ("pack", ("version", "target", "work", "out")),
         ("check", ("target", "out")),
         ("smoke", ("version", "target", "out")),
+        ("collect", ("run_id", "version", "commit", "incoming", "dest")),
     ):
         command = commands.add_parser(stage)
         for argument in arguments:
-            command.add_argument(argument, type=Path if argument in {"work", "out"} else str)
+            command.add_argument(argument, type=Path if argument in {"work", "out", "incoming", "dest"} else str)
     args = parser.parse_args()
+    target = getattr(args, "target", "all-targets")  # collect spans every target
     subject = "winter-hub/winter-runner"
     try:
         if args.stage == "build":
@@ -147,13 +164,15 @@ def main() -> int:
             pack(args.version, args.target, args.work, args.out)
         elif args.stage == "smoke":
             smoke(args.version, args.target, args.out)
-        else:
+        elif args.stage == "check":
             check(args.target, args.out)
+        else:
+            collect(args.run_id, args.version, args.commit, args.incoming, args.dest)
     except fleet_archive.ArchiveError as error:
-        print(f"{args.stage} {args.target} {error.subject}: {error}", file=sys.stderr)
+        print(f"{args.stage} {error.target or target} {error.subject}: {error}", file=sys.stderr)
         return 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(f"{args.stage} {args.target} {subject}: {error}", file=sys.stderr)
+        print(f"{args.stage} {target} {subject}: {error}", file=sys.stderr)
         return 1
     return 0
 
