@@ -101,6 +101,31 @@ def test_report_escalation_buffered_via_push_facts_lands_on_the_chunk_detail() -
         assert escalation["wrapped_takeover_command"] == f"blizzard runner takeover {chunk_id} --dir /tmp/runner"
 
 
+def test_push_facts_rejects_bad_payloads_and_lands_a_later_escalation() -> None:
+    bin_dir = require_mock_fleet()
+    with mock_hub(bin_dir) as hub, http_hub_client(url_of(hub)) as client:
+        chunk_id = _seed(hub)
+        payloads = [
+            {"chunk_id": chunk_id},
+            {"chunk_id": chunk_id, "epoch": "bad"},
+            {"chunk_id": chunk_id, "epoch": 4, "future_field": True},
+        ]
+        ack = client.push_facts(
+            [
+                PushedFact(seq=seq, kind=ESCALATION_RECORDED, payload_text=json.dumps(payload))
+                for seq, payload in enumerate(payloads, start=1)
+            ]
+        )
+        assert ack.rejected == [1, 2]
+        assert ack.applied == [3]
+        assert ack.high_water == 3
+        detail = hub.get(f"/api/fleet/chunks/{chunk_id}", headers=fleet_headers(hub))
+        escalation = detail.json()["escalation"]
+        assert escalation["epoch"] == 4
+        assert escalation["takeover_command"] == ""
+        assert escalation["wrapped_takeover_command"] == ""
+
+
 # 3. Ask/answer through the mock hub
 
 

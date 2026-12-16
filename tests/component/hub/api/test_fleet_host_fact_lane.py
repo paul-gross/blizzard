@@ -23,6 +23,7 @@ from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.hub_request_auth import bearer
+from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -85,6 +86,28 @@ def _push(hub: HubHarness, host: dict[str, Any], *facts: dict[str, Any]) -> dict
     resp = hub.client.post(_LANE, json={"facts": list(facts)}, headers=bearer(host["token"]))
     assert resp.status_code == 200, resp.text
     return resp.json()
+
+
+def test_host_sample_keeps_valid_windows_and_ignores_unknown_entry_keys(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    host = _host(hub)
+    sample = _sample(1)
+    valid = sample["payload"]["windows"][0]
+    sample["payload"]["windows"] = [
+        {"window": "incomplete"},
+        {**valid, "resets_at": "2026-10-13T14:00:00+02:00", "future": True},
+        None,
+        {**valid, "window_seconds": False},
+    ]
+    assert _push(hub, host, sample)["applied"] == [1]
+    view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
+    assert view["subscription_usage"][0]["windows"] == [valid]
+
+    empty = _sample(2)
+    del empty["payload"]["windows"]
+    assert _push(hub, host, empty)["applied"] == [2]
+    view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
+    assert view["subscription_usage"][0]["windows"] == []
 
 
 def test_a_batch_is_applied_once_and_a_replay_is_reacknowledged(tmp_path: Path) -> None:
@@ -161,7 +184,7 @@ def _held(hub: HubHarness, host: dict[str, Any]) -> Host:
 def _samples(seqs: range, *, marker: float = 0.0) -> list[PushedFact]:
     """One sample per seq at ``seq * 10 + marker`` percent, so the stored row names the seq and push it landed for."""
     return [
-        PushedFact(seq, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(seq, pct=seq * 10 + marker)["payload"])
+        pushed_fact(seq, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(seq, pct=seq * 10 + marker)["payload"])
         for seq in seqs
     ]
 
@@ -301,7 +324,7 @@ def test_a_mid_batch_crash_rolls_the_in_flight_miss_back_with_its_mark(
 
     monkeypatch.setattr(HostRegistryStore, "record_external_usage_miss", crash_on_second_call)
     misses = [
-        PushedFact(seq, EXTERNAL_SUBSCRIPTION_USAGE_MISSED, _miss(seq, slug)["payload"])
+        pushed_fact(seq, EXTERNAL_SUBSCRIPTION_USAGE_MISSED, _miss(seq, slug)["payload"])
         for seq, slug in ((1, "first"), (2, "second"))
     ]
     with pytest.raises(RuntimeError, match="simulated crash mid-batch"):
@@ -385,7 +408,6 @@ def test_a_retired_hosts_push_is_refused_and_its_mark_stays_put(tmp_path: Path) 
 
 
 def test_the_host_service_refuses_a_retired_host_whatever_token_admitted_it(tmp_path: Path) -> None:
-    from blizzard.hub.domain.execution.facts import PushedFact
     from blizzard.hub.domain.runners.host import HostRetired
 
     hub = build_hub(tmp_path)
@@ -398,7 +420,7 @@ def test_the_host_service_refuses_a_retired_host_whatever_token_admitted_it(tmp_
 
     with pytest.raises(HostRetired):
         hub.default_adapter(HostFactIngestService).ingest(
-            retired, [PushedFact(1, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(1)["payload"])]
+            retired, [pushed_fact(1, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, _sample(1)["payload"])]
         )
 
     assert hub.default_adapter(IReadHostRegistry).high_water(host["host_id"]) == 0

@@ -7,7 +7,7 @@ import pytest
 
 from blizzard.foundation import fact_kinds
 from blizzard.hub.api.ingest_broadcast import CHUNK_SCOPED_FACT_KINDS, RUNNER_ARM_BY_FACT_KIND, IngestBroadcast
-from blizzard.wire.facts import RunnerFact
+from blizzard.wire.facts import RunnerFact, RunnerFactBatch
 
 
 def _declared_fact_kinds() -> set[str]:
@@ -27,12 +27,30 @@ def test_every_declared_fact_kind_is_runner_scoped_or_chunk_scoped_never_both() 
 
 @pytest.mark.parametrize("kind", sorted(RUNNER_ARM_BY_FACT_KIND))
 def test_a_runner_scoped_kind_never_reaches_the_chunk_arm(kind: str) -> None:
-    fact = RunnerFact(seq=1, kind=kind, payload={"chunk_id": "ch_1"})
+    fact = _fact(kind, "ch_1")
 
     assert IngestBroadcast.chunk_arm_id(fact) is None
 
 
 @pytest.mark.parametrize("kind", sorted(CHUNK_SCOPED_FACT_KINDS))
 def test_a_chunk_scoped_kind_reaches_the_chunk_arm_on_its_chunk_id(kind: str) -> None:
-    assert IngestBroadcast.chunk_arm_id(RunnerFact(seq=1, kind=kind, payload={"chunk_id": "ch_1"})) == "ch_1"
-    assert IngestBroadcast.chunk_arm_id(RunnerFact(seq=1, kind=kind, payload={})) is None
+    assert IngestBroadcast.chunk_arm_id(_fact(kind, "ch_1")) == "ch_1"
+    assert IngestBroadcast.chunk_arm_id(_fact(kind, None)) is None
+
+
+def _fact(kind: str, chunk_id: str | None) -> RunnerFact:
+    payload = {
+        "chunk_id": chunk_id,
+        "epoch": 1,
+        "question_id": "q",
+        "question": "?",
+        "node_id": "n",
+        "kind": "k",
+        "model": "m",
+        "severity": "warning",
+        "input_tokens": 1,
+        "output_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_create_tokens": 0,
+    }
+    return RunnerFactBatch.model_validate({"facts": [{"seq": 1, "kind": kind, "payload": payload}]}).facts[0]

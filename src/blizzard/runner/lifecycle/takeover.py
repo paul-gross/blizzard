@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shlex
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -20,6 +20,7 @@ from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.fact_kinds import LEASE_MINTED
+from blizzard.foundation.fact_payloads import LeaseMinted
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.auth.tokens import IWriteTokenRepository
@@ -680,6 +681,11 @@ class TakeoverService:
             locked = unit.lock_set(keys=[runner_lock(self._runner_id)])
             admission = self._admitted_under_lock(scope, admission, force=force, transaction=locked)
             fence_epoch = admission.fence_epoch
+            fence_payload = None
+            if kills:
+                assert fence_epoch is not None
+                mint = LeaseMinted(chunk_id=chunk_id, epoch=fence_epoch)
+                fence_payload = json.dumps({k: v for k, v in asdict(mint).items() if v is not None})
             seq = self._takeover.record_takeover(
                 transaction=locked,
                 takeover_id=takeover_id,
@@ -692,7 +698,7 @@ class TakeoverService:
                 opened_at=now,
                 # The fence bump: reported like a fresh lease mint, so the killed worker's
                 # buffered completion lands on a stale epoch.
-                fence_payload=json.dumps({"chunk_id": chunk_id, "epoch": fence_epoch}) if kills else None,
+                fence_payload=fence_payload,
                 entered_at=None if kills else now,
             )
             self._held.tokens.record_lease_token(reference.lease_id, token_hash, now, transaction=locked)

@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 
-from blizzard.foundation.instants import as_utc, iso_utc
+from blizzard.foundation.instants import as_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.runner_connection import RunnerConnection
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
@@ -566,16 +566,6 @@ class ExternalSubscriptionUsageWindow:
             resets_at=admitted.resets_at,
             window_seconds=admitted.window_seconds,
         )
-
-    @property
-    def stored(self) -> dict[str, object]:
-        """The JSON object ``runner_external_usage`` keeps for this window."""
-        return {
-            "window": self.window,
-            "utilization_pct": self.utilization_pct,
-            "resets_at": iso_utc(self.resets_at),
-            "window_seconds": self.window_seconds,
-        }
 
 
 @domain_model

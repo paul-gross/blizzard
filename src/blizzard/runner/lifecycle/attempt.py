@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
+from blizzard.foundation.event_log import EventLogKind
 from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
@@ -23,7 +23,7 @@ from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHar
 from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, HubClientError
 from blizzard.runner.hub.identity import live_runner_name
 from blizzard.runner.hub.outbound import OutboundFacts
-from blizzard.runner.hub.outbound_buffer import escalation_payload
+from blizzard.runner.hub.outbound_buffer import escalation_payload, event_payload
 from blizzard.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT, SHELL_QUARANTINED
 from blizzard.runner.leases.model import Lease, ShellAttempt
 from blizzard.runner.leases.record import ClosureFact
@@ -460,15 +460,14 @@ class Attempt:
         closure = owner_unresolvable_closure(lease, unavailable=isinstance(exc, UnavailableHarnessError))
         status = closure.owner_status
         message = f"escalated — recorded harness owner {status} ({session.harness_id!r}, via {via})"
-        event: dict[str, object] = {
-            "severity": EVENT_LOG_SEVERITY[_OWNER_UNRESOLVABLE],
-            "kind": _OWNER_UNRESOLVABLE,
-            "chunk_id": lease.chunk_id,
-            "lease_id": lease.lease_id,
-            "node_name": lease.node_name,
-            "message": message,
-            "detail": {"via": via, "harness_id": session.harness_id, "owner_status": status},
-        }
+        event: dict[str, object] = event_payload(
+            kind=_OWNER_UNRESOLVABLE,
+            chunk_id=lease.chunk_id,
+            lease_id=lease.lease_id,
+            node_name=lease.node_name,
+            message=message,
+            detail={"via": via, "harness_id": session.harness_id, "owner_status": status},
+        )
         self.close_escalated(
             now,
             cause=EscalationCause.OWNER_UNRESOLVABLE,
@@ -527,15 +526,14 @@ class Attempt:
         now = self.ctx.clock.now()
         self._tear_down()  # best-effort hygiene; the refusal came before anything started
         detail = f"{exc.refusal} — restart the runner on a supported release, then requeue (via {via})"
-        event: dict[str, object] = {
-            "severity": EVENT_LOG_SEVERITY[_HARNESS_VERSION_CHANGED],
-            "kind": _HARNESS_VERSION_CHANGED,
-            "chunk_id": lease.chunk_id,
-            "lease_id": lease.lease_id,
-            "node_name": lease.node_name,
-            "message": f"escalated — harness {exc.harness_id!r} version refused the launch (via {via})",
-            "detail": {"via": via, "harness_id": exc.harness_id, "refusal": exc.refusal},
-        }
+        event: dict[str, object] = event_payload(
+            kind=_HARNESS_VERSION_CHANGED,
+            chunk_id=lease.chunk_id,
+            lease_id=lease.lease_id,
+            node_name=lease.node_name,
+            message=f"escalated — harness {exc.harness_id!r} version refused the launch (via {via})",
+            detail={"via": via, "harness_id": exc.harness_id, "refusal": exc.refusal},
+        )
         self.close_escalated(
             now,
             cause=EscalationCause.HARNESS_VERSION_CHANGED,
@@ -554,19 +552,18 @@ class Attempt:
         lease = self.lease
         now = self.ctx.clock.now()
         message = f"escalated — no acceptable harness could serve this mint (via {via})"
-        event: dict[str, object] = {
-            "severity": EVENT_LOG_SEVERITY[_NO_ACCEPTABLE_HARNESS],
-            "kind": _NO_ACCEPTABLE_HARNESS,
-            "chunk_id": lease.chunk_id,
-            "lease_id": lease.lease_id,
-            "node_name": lease.node_name,
-            "message": message,
-            "detail": {
+        event: dict[str, object] = event_payload(
+            kind=_NO_ACCEPTABLE_HARNESS,
+            chunk_id=lease.chunk_id,
+            lease_id=lease.lease_id,
+            node_name=lease.node_name,
+            message=message,
+            detail={
                 "via": via,
                 "attempted": list(attempted),
                 "skipped": [{"harness_id": s.harness_id, "reason": s.reason} for s in skipped],
             },
-        }
+        )
         tried = ", ".join(f"{s.harness_id}: {s.reason}" for s in skipped) or "none skipped"
         # Same resolve-inline shape as `_escalate_owner_unresolvable`.
         self.close_escalated(
@@ -937,12 +934,11 @@ class Attempt:
         self, kind: EventLogKind, message: str, reason: str, via: str, stderr_tail: str, note: str | None = None
     ) -> dict[str, object]:
         """The ``event.recorded`` payload one :meth:`fail` branch surfaces."""
-        return {
-            "severity": EVENT_LOG_SEVERITY[kind],
-            "kind": kind,
-            "chunk_id": self.lease.chunk_id,
-            "lease_id": self.lease.lease_id,
-            "node_name": self.lease.node_name,
-            "message": message,
-            "detail": self._detail(reason, via, stderr_tail, note),
-        }
+        return event_payload(
+            kind=kind,
+            chunk_id=self.lease.chunk_id,
+            lease_id=self.lease.lease_id,
+            node_name=self.lease.node_name,
+            message=message,
+            detail=self._detail(reason, via, stderr_tail, note),
+        )

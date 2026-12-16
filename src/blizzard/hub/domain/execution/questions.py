@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.instants import as_utc
+from blizzard.foundation.instants import iso_instant
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import AnswerOutcome, ChunkFacts, NodeQuestion
@@ -29,12 +29,7 @@ _log = get_logger("blizzard.hub.questions")
 def parse_instant(value: object, fallback: datetime) -> datetime:
     """An ISO-8601 instant coerced to UTC (``bzh:utc-instants``), or ``fallback`` for a missing or
     malformed stamp — a store-and-forward resend carries the naive stamp it buffered."""
-    if not isinstance(value, str):
-        return fallback
-    try:
-        return as_utc(datetime.fromisoformat(value))
-    except ValueError:
-        return fallback
+    return iso_instant(value) or fallback
 
 
 @domain_model

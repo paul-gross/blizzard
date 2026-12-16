@@ -18,7 +18,7 @@ from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.execution.apply import ApplyService
 from blizzard.hub.domain.execution.claim import ClaimService
 from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.facts import FactIngestService, PushedFact
+from blizzard.hub.domain.execution.facts import FactIngestService
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.execution.submissions import Completion, GateSubmission
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
@@ -33,6 +33,7 @@ from blizzard.hub.domain.runners.registration import (
 )
 from blizzard.hub.domain.runners.route import Route
 from blizzard.wire.transcript_segment import TranscriptSegmentRecord
+from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import HubHarness, build_hub, make_ready, report_lease, seed_runner
 
 _RUNNER = "runner-a"
@@ -186,7 +187,7 @@ class _Routed:
 
 _GUARDED: dict[str, Callable[[_Routed], object]] = {
     "fact ingest": lambda r: r.hub.default_adapter(FactIngestService).ingest(
-        _RUNNER, [PushedFact(seq=2, kind="lease.minted", payload={"chunk_id": r.chunk_id, "epoch": 2})]
+        _RUNNER, [pushed_fact(seq=2, kind="lease.minted", payload={"chunk_id": r.chunk_id, "epoch": 2})]
     ),
     "transcript ingest": lambda r: r.hub.default_adapter(TranscriptIngestService).ingest(
         _RUNNER, [r.transcript_record()]

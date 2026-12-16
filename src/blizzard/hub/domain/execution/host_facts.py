@@ -5,18 +5,18 @@ mark**, which each fact's own unit advances by compare-and-set. A host's lane ca
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from blizzard.foundation import fact_payloads as bodies
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.execution.facts import PushedFact
-from blizzard.hub.domain.execution.payload import Payload
+from blizzard.hub.domain.execution.questions import parse_instant
 from blizzard.hub.domain.execution.usage_facts import (
-    external_usage_windows_json,
     subscription_identity,
     usage_fingerprint,
     usage_miss_reason,
@@ -98,6 +98,15 @@ class HostFactIngestService:
                 continue
             mark = fact.seq
             applied.append(fact.seq)
+            if isinstance(fact.payload, bodies.UsageSampled):
+                for reason in fact.payload.dropped_windows:
+                    _log.warning(
+                        "dropped malformed external usage window",
+                        host_id=host.host_id,
+                        slug=fact.payload.slug,
+                        seq=fact.seq,
+                        reason=reason,
+                    )
             slugs.add(slug)
 
         _log.info(
@@ -117,7 +126,10 @@ class HostFactIngestService:
         wrote, or ``None`` for an unknown kind or a malformed payload, which opens no unit. Raises
         :class:`HighWaterConflict` when the mark has moved from ``expected``, landing nothing."""
         now = self._clock.now()
-        landing = self._landing(host_id, fact.kind, Payload(fact.payload), now=now)
+        if not isinstance(fact.payload, (bodies.UsageSampled, bodies.UsageMissed)):
+            _log.warning("malformed or unknown host fact", kind=fact.kind, seq=fact.seq, host_id=host_id)
+            return None
+        landing = self._landing(host_id, fact.payload, now=now)
         if landing is None:
             return None
         with self._transactions.begin() as unit:
@@ -125,17 +137,19 @@ class HostFactIngestService:
             self._hosts.set_high_water(host_id, seq=fact.seq, expected=expected, at=now, transaction=unit)
         return landing.slug
 
-    def _landing(self, host_id: str, kind: str, fact: Payload, *, now: datetime) -> _Landing | None:
+    def _landing(
+        self, host_id: str, fact: bodies.UsageSampled | bodies.UsageMissed, *, now: datetime
+    ) -> _Landing | None:
         """A subscription's sample or miss, each refreshed in place per ``(host_id, slug)`` in its own table; ``None``
         for an unknown kind or a malformed payload."""
-        if kind == EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED:
+        if isinstance(fact, bodies.UsageSampled):
             identity = subscription_identity(fact)
             if identity is None:
                 return None
             slug, name = identity
-            sampled_at = fact.instant("sampled_at", now)
+            sampled_at = parse_instant(fact.sampled_at, now)
             fingerprint = usage_fingerprint(fact)
-            windows_json = external_usage_windows_json(fact.get("windows", []), owner_id=host_id, slug=slug)
+            windows_json = json.dumps(fact.windows)
             return _Landing(
                 slug=slug,
                 write=lambda transaction: self._hosts.record_external_usage(
@@ -149,13 +163,13 @@ class HostFactIngestService:
                     transaction=transaction,
                 ),
             )
-        if kind == EXTERNAL_SUBSCRIPTION_USAGE_MISSED:
+        else:
             identity = subscription_identity(fact)
             reason = usage_miss_reason(fact)
             if identity is None or reason is None:
                 return None
             slug, name = identity
-            missed_at = fact.instant("missed_at", now)
+            missed_at = parse_instant(fact.missed_at, now)
             return _Landing(
                 slug=slug,
                 write=lambda transaction: self._hosts.record_external_usage_miss(
@@ -168,5 +182,3 @@ class HostFactIngestService:
                     transaction=transaction,
                 ),
             )
-        _log.warning("unknown host fact kind", kind=kind)
-        return None

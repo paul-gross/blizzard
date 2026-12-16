@@ -128,7 +128,7 @@ def _seed_store(store: Path) -> None:
                 " VALUES (?, 'event.recorded', ?, ?, ?, ?)",
                 (
                     index + 1,
-                    json.dumps({"event": f"graduation-{index}"}),
+                    json.dumps({"kind": "command-failed", "severity": "warning", "message": f"graduation-{index}"}),
                     now,
                     now if index < _ACKED else None,
                     _RUNNER.runner_id,
@@ -196,7 +196,11 @@ def test_a_graduated_pre_host_directory_resumes_its_leases_and_delivers_its_back
         assert hub.post("/_seed/projects", json={"slug": "web", "name": "Web"}).status_code == 201
         seed_pinned_runner(hub, _RUNNER)
         delivered = [
-            {"seq": seq, "kind": "event.recorded", "payload": {"event": f"graduation-{seq - 1}"}}
+            {
+                "seq": seq,
+                "kind": "event.recorded",
+                "payload": {"kind": "command-failed", "severity": "warning", "message": f"graduation-{seq - 1}"},
+            }
             for seq in range(1, _ACKED + 1)
         ]
         assert hub.post("/api/fleet/events", json={"facts": delivered}, headers=_RUNNER.bearer).status_code == 200

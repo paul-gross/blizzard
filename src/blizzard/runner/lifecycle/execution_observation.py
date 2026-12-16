@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
+from blizzard.foundation.event_log import EventLogKind
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.foundation.instants import as_utc, iso_utc
 from blizzard.foundation.logging import get_logger
@@ -24,6 +24,7 @@ from blizzard.runner.harness.registry import (
     UnavailableHarnessError,
     UnknownHarnessError,
 )
+from blizzard.runner.hub.outbound_buffer import event_payload
 from blizzard.runner.leases.activity import (
     EXECUTION_OBSERVATION_INTERVAL,
     progress_anchor,
@@ -214,18 +215,15 @@ class ExecutionObservationSweep:
         cutoff = self.ctx.config.no_progress_after_seconds
         minutes, seconds = divmod(cutoff, 60)
         cutoff_label = f"{cutoff}s" if seconds else f"{minutes} min"
-        return {
-            "severity": EVENT_LOG_SEVERITY[_NO_PROGRESS],
-            "kind": _NO_PROGRESS,
-            "chunk_id": lease.chunk_id,
-            "lease_id": lease.lease_id,
-            "node_name": lease.node_name,
-            "message": (
-                f"worker alive ({observation.activity.value}) but no progress for {progress_age // 60} min, "
-                f"past the {cutoff_label} line; last evidence {evidence_age}s ago"
-                + ("" if progress_known else "; harness progress unknown")
-            ),
-            "detail": {
+        return event_payload(
+            kind=_NO_PROGRESS,
+            chunk_id=lease.chunk_id,
+            lease_id=lease.lease_id,
+            node_name=lease.node_name,
+            message=f"worker alive ({observation.activity.value}) but no progress for {progress_age // 60} min, "
+            f"past the {cutoff_label} line; last evidence {evidence_age}s ago"
+            + ("" if progress_known else "; harness progress unknown"),
+            detail={
                 "session_id": lease.session_id,
                 "generation": generation,
                 "activity": observation.activity.value,
@@ -235,4 +233,4 @@ class ExecutionObservationSweep:
                 "harness_progress_known": progress_known,
                 "observed_at": iso_utc(now),
             },
-        }
+        )

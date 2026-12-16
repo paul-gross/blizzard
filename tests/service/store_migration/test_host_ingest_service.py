@@ -130,7 +130,7 @@ def _seed(root: Path, runner: JoinedRunner, tag: str) -> None:
             **owner,
             seq=seq,
             kind="event.recorded",
-            payload=json.dumps({"event": f"ingest-{tag}-{seq}"}),
+            payload=json.dumps({"kind": "command-failed", "severity": "warning", "message": f"ingest-{tag}-{seq}"}),
             created_at=now,
             acked_at=now if seq <= _ACKED else None,
         )
@@ -168,7 +168,11 @@ def _hub_mark(hub: httpx2.Client, runner: JoinedRunner) -> int:
 
 def _deliver_acked(hub: httpx2.Client, runner: JoinedRunner, tag: str) -> None:
     delivered = [
-        {"seq": seq, "kind": "event.recorded", "payload": {"event": f"ingest-{tag}-{seq}"}}
+        {
+            "seq": seq,
+            "kind": "event.recorded",
+            "payload": {"kind": "command-failed", "severity": "warning", "message": f"ingest-{tag}-{seq}"},
+        }
         for seq in range(1, _ACKED + 1)
     ]
     assert hub.post("/api/fleet/events", json={"facts": delivered}, headers=runner.bearer).status_code == 200

@@ -30,7 +30,7 @@ from blizzard.runner.hub.client import (
     SubscriptionDeclaration,
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubRunnerAdmin
-from blizzard.wire.facts import RunnerFact, RunnerFactBatch
+from blizzard.wire.facts import RawFact, RunnerFactBatch
 
 _Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -123,7 +123,7 @@ def test_push_facts_sends_the_stored_payload_text_spliced_into_a_body_equal_to_t
         [PushedFact(seq=i, kind="k.v", payload_text=text) for i, text in enumerate(stored, start=1)]
     )
     decoded = RunnerFactBatch(
-        facts=[RunnerFact(seq=i, kind="k.v", payload=json.loads(text)) for i, text in enumerate(stored, start=1)]
+        facts=[RawFact(seq=i, kind="k.v", payload=json.loads(text)) for i, text in enumerate(stored, start=1)]
     )
     assert json.loads(seen[0].content) == decoded.model_dump(mode="json")
     assert RunnerFactBatch.model_validate_json(seen[0].content) == decoded

@@ -17,7 +17,7 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.execution.facts import FactIngestService
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.wire.facts import RunnerFact, RunnerFactBatch
+from blizzard.wire.facts import EscalationRecordedFact, RunnerFactBatch
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, hub_scoped, ingest
 
 _RUNNER = "escalator"
@@ -41,10 +41,12 @@ def test_a_push_of_escalations_applies_each_owes_no_close_and_reads_no_chunk_rec
     chunk_ids = [_claimed(hub, str(i)) for i in range(3)]
     batch = RunnerFactBatch(
         facts=[
-            RunnerFact(
-                seq=seq,
-                kind="escalation.recorded",
-                payload={"chunk_id": chunk_id, "epoch": 1, "takeover_command": "cd wd && x"},
+            EscalationRecordedFact.model_validate(
+                {
+                    "seq": seq,
+                    "kind": "escalation.recorded",
+                    "payload": {"chunk_id": chunk_id, "epoch": 1, "takeover_command": "cd wd && x"},
+                }
             )
             for seq, chunk_id in enumerate(chunk_ids, start=1)
         ]
