@@ -242,7 +242,7 @@ def _check_release(github: GitHub, pins: Pins) -> set[str]:
     return _asset_names(github, _field(release, "id"))
 
 
-def _check_run(github: GitHub, pins: Pins) -> int:
+def _check_run(github: GitHub, pins: Pins) -> None:
     match = _RUN.fullmatch(pins.run)
     assert match is not None
     run = _object(github, f"actions/runs/{match.group(1)}")
@@ -260,7 +260,6 @@ def _check_run(github: GitHub, pins: Pins) -> int:
         got = _field(run, *keys)
         if got != want:
             raise ArchiveError(pins.run, f"run {'.'.join(keys)} is {got!r}, expected {want!r}")
-    return 1
 
 
 def _sums(name: str, data: bytes) -> dict[str, str]:
@@ -278,7 +277,8 @@ def _sums(name: str, data: bytes) -> dict[str, str]:
 def verify_evidence(pins: Pins, github: GitHub) -> list[str]:
     """Check the pins against the published release over bytes only; return the evidence lines to retain."""
     listed = _check_release(github, pins)
-    invocation = f"{pins.run}/attempts/{_check_run(github, pins)}"
+    _check_run(github, pins)
+    invocation = f"{pins.run}/attempts/1"
     names = [name for target in TARGETS for name in (launcher_name(target), launcher_name(target) + ".sha256")]
     missing = sorted({SUMS, *names} - listed)
     if missing:
