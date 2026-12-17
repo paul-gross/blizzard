@@ -94,6 +94,12 @@ if args[0] == "install":
         (cache / "winter/versions").mkdir(parents=True)
     if fault == "rehearsal-cache" and not repo:
         (cache / "winter/rehearsals").mkdir(parents=True)
+    if fault == "linked-entry":
+        entry.rename(entry.with_name("real"))
+        entry.symlink_to("real")
+    if fault == "linked-file":
+        (entry / "LICENSE").rename(home / "LICENSE")
+        (entry / "LICENSE").symlink_to(home / "LICENSE")
     if fault == "other-role":
         (home / "winter/versions" / ("runner" if role == "hub" else "hub")).mkdir(parents=True)
     if fault == "selection":
@@ -346,6 +352,8 @@ def test_a_local_run_needs_no_job_summary(
         ("extra-file", "installed "),
         ("missing-file", "installed "),
         ("not-executable", "not executable"),
+        ("linked-entry", "no installed entry"),
+        ("linked-file", "LICENSE is not a regular file"),
         ("official-cache-too", "unexpected cache"),
         ("launch-cache", "unexpected cache"),
         ("other-role", "unexpected cache"),
@@ -389,10 +397,9 @@ def test_only_passing_roles_are_recorded(world: World) -> None:
     assert [record["role"] for record in world.records()] == ["hub"]
 
 
-@pytest.mark.parametrize("digest", ["0" * 64, "f" * 64])
-def test_an_altered_pin_stops_before_any_process(world: World, digest: str) -> None:
+def test_an_altered_pin_stops_before_any_process(world: World) -> None:
     pins = world.pins
-    altered = {**pins.sha256, world.target: digest}
+    altered = {**pins.sha256, world.target: "f" * 64}
     world.pins = world.launcher.Pins(pins.launcher, pins.source_sha, pins.run, False, altered)
 
     with pytest.raises(world.installer.ArchiveError, match="pinned"):

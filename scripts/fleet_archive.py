@@ -28,7 +28,7 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 class ArchiveError(Exception):
-    """A pack, check or collect refusal naming the file or role it concerns."""
+    """A Fleet release script's refusal, naming the file, role or evidence it concerns."""
 
     target: str | None = None  # set where one stage covers several targets
 

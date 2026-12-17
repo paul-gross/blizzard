@@ -1,4 +1,5 @@
 # Staged pins of the published Winter launcher, checked by `fleet_release.py launcher-pins`.
+# `offline` states whether that launcher accepts the `--offline` flag; it does not select how installs run.
 schema = 1
 launcher = "0.2.0"
 source_sha = "730d4ac30e255bad3b6556c4432e13fdd353dad4"

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare tagged Fleet client binaries and archives, independently of development staging."""
+"""Package tagged Fleet clients, independently of development staging, and prove their installation.
+
+Builds, packs, checks, smokes and collects the client archives, verifies the Winter launcher pins and installs the
+clients through that launcher.
+"""
 
 import argparse
 import os

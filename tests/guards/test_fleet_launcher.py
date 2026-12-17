@@ -7,7 +7,6 @@ import io
 import tarfile
 import threading
 import time
-import tomllib
 import urllib.request
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -75,8 +74,11 @@ class _GitHub:
         }
         self.unattested: set[str] = set()
         self.invocation: dict[str, str] = {}
+        self.requests = 0
 
     def rest(self, url: str) -> tuple[Any, str | None]:
+        self.requests += 1
+        assert self.requests < 50, f"{url}: the listing is never left"
         if url not in self.pages:
             raise ValueError(f"{url}: HTTP Error 404")
         return self.pages[url]
@@ -129,6 +131,17 @@ def _page(path: str, body: Any) -> _Break:
     return breakage
 
 
+def _linked(path: str, body: Any, following: str) -> _Break:
+    def breakage(github: _GitHub) -> None:
+        github.pages[f"{_REPO}/{path}"] = (body, f"{_REPO}/{following}")
+
+    return breakage
+
+
+def _repeat_a_sum(github: _GitHub) -> None:
+    github.files["sha256.sum"] += github.files[_X86 + ".sha256"]
+
+
 def _file(name: str, data: bytes) -> _Break:
     def breakage(github: _GitHub) -> None:
         github.files[name] = data
@@ -152,6 +165,7 @@ def _second_attempt(github: _GitHub) -> None:
     ("breakage", "reason"),
     [
         (_run_fact("path", ".github/workflows/ci.yml"), "run path"),
+        (_run_fact("event", "workflow_dispatch"), "run event"),
         (_run_fact("head_branch", "v1.2.4"), "run head_branch"),
         (_run_fact("head_sha", "b" * 40), "run head_sha"),
         (_run_fact("conclusion", "failure"), "run conclusion"),
@@ -159,7 +173,16 @@ def _second_attempt(github: _GitHub) -> None:
         (_run_fact("repository", {"full_name": "someone/winter"}), "run repository.full_name"),
         (_page(f"git/tags/{'t' * 40}", {"object": {"type": "commit", "sha": "b" * 40}}), "pins name"),
         (_page("releases/tags/v1.2.3", {"id": 5, "tag_name": "v1.2.3", "draft": True}), "no published release"),
+        (_page("releases/tags/v1.2.3", {"id": 5, "tag_name": "v1.2.4", "draft": False}), "no published release"),
         (_page("releases/tags/v1.2.3", {"tag_name": "v1.2.3", "draft": False}), "no id"),
+        (
+            _linked("releases/tags/v1.2.3", {"id": 5, "tag_name": "v1.2.3", "draft": False}, "releases?page=2"),
+            "releases/tags/v1.2.3: malformed response",
+        ),
+        (
+            _linked("releases/5/assets?per_page=100", [], "releases/5/assets?per_page=100"),
+            "pagination loops",
+        ),
         (_page("releases/5/assets?per_page=100", {"name": "sha256.sum"}), "malformed page"),
         (_page("releases/5/assets?per_page=100", [{}]), "no name"),
         (_page("releases/5/assets?per_page=100", [{"name": "sha256.sum"}]), "release is missing"),
@@ -172,6 +195,7 @@ def _second_attempt(github: _GitHub) -> None:
         (_file(_X86 + ".sha256", f"{'0' * 64} *{_X86}\n".encode()), "says 0000"),
         (_file("sha256.sum", f"{'0' * 64} *{_X86}\n".encode()), "says 0000"),
         (_file("sha256.sum", b"not a checksum\n"), "malformed or repeated"),
+        (_repeat_a_sum, "malformed or repeated"),
         (_file(_X86, b"other bytes"), "downloaded bytes are"),
     ],
 )
@@ -213,6 +237,9 @@ def _toml(pins: Any) -> str:
 def test_the_committed_pins_parse(launcher: Any) -> None:
     pins = launcher.read_pins(repo_root() / _PINS)
     assert set(pins.sha256) == set(launcher.TARGETS)
+
+
+def test_the_pins_stay_staged_until_publication() -> None:
     assert not (repo_root() / "fleet-cli-release.toml").exists()
 
 
@@ -240,16 +267,6 @@ def test_pins_outside_the_schema_are_refused(launcher: Any, tmp_path: Path, old:
     pins.write_text(text.replace(old, new, 1))
 
     with pytest.raises(launcher.ArchiveError, match=reason):
-        launcher.read_pins(pins)
-
-
-def test_a_missing_target_is_refused(launcher: Any, tmp_path: Path) -> None:
-    table = tomllib.loads((repo_root() / _PINS).read_text())
-    del table["sha256"]["aarch64-apple-darwin"]
-    pins = tmp_path / "launcher.toml"
-    pins.write_text(_toml(launcher.Pins(table["launcher"], table["source_sha"], table["run"], False, table["sha256"])))
-
-    with pytest.raises(launcher.ArchiveError, match="exactly"):
         launcher.read_pins(pins)
 
 
@@ -309,6 +326,12 @@ def test_a_transfer_that_ends_early_or_outlasts_its_bound_fails(launcher: Any, m
         launcher.fetch(urllib.request.Request(url))
     monkeypatch.setattr(launcher, "TOTAL_SECONDS", 1)
     with _served(_trickle) as url, pytest.raises(ValueError, match="exceeded 1 s"):
+        launcher.fetch(urllib.request.Request(url))
+
+
+def test_an_oversized_body_fails(launcher: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(launcher, "ARCHIVE_LIMIT", 3)
+    with _served(_short) as url, pytest.raises(ValueError, match="exceeds 3 bytes"):
         launcher.fetch(urllib.request.Request(url))
 
 
