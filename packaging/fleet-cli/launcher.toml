@@ -1,0 +1,13 @@
+# Staged pins of the published Winter launcher, checked by `fleet_release.py launcher-pins`.
+# `offline` states whether that launcher accepts the `--offline` flag; it does not select how installs run.
+schema = 1
+launcher = "0.2.0"
+source_sha = "730d4ac30e255bad3b6556c4432e13fdd353dad4"
+run = "https://github.com/c5xlabs/winter/actions/runs/49792862771"
+offline = false
+
+[sha256]
+"x86_64-unknown-linux-musl" = "90b33e77d82fc1fce2cd408f8bc3a4a627de1fa189f3a0155b93e68d995bb960"
+"aarch64-unknown-linux-musl" = "6f361336aa4144fc7b3373c555407eb42b28e9556244b1749ea6648cafeec22b"
+"x86_64-apple-darwin" = "e0828ab687e8de6e116358150ff6f79ee66e69dd27a0bdc57ac5690975c4b5f5"
+"aarch64-apple-darwin" = "64a67f4e44e57ade3497a90e7afb4a3e1582d5ac69c0325f6fc5c89c804dfe07"

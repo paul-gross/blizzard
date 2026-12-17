@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare tagged Fleet client binaries and archives, independently of development staging."""
+"""Package tagged Fleet clients, independently of development staging, and prove their installation.
+
+Builds, packs, checks, smokes and collects the client archives, verifies the Winter launcher pins and installs the
+clients through that launcher.
+"""
 
 import argparse
 import os
@@ -16,6 +20,8 @@ if __name__ == "__main__":
 
 import fleet_archive
 import fleet_formula
+import fleet_install
+import fleet_launcher
 import fleet_notices
 import fleet_smoke
 import fleet_workspace
@@ -154,6 +160,33 @@ def formula(repository: str, version: str, target: str, out: Path) -> None:
     fleet_formula.prove(repository, version, target, outside_checkout("out", out))
 
 
+def launcher_pins(pins: Path) -> None:
+    for line in fleet_launcher.verify_evidence(fleet_launcher.read_pins(pins), fleet_launcher.PublicGitHub()):
+        print(line)
+
+
+def clean_install(stage: str, repository: str, version: str, target: str, out: Path, pins_path: Path) -> None:
+    pins = fleet_launcher.read_pins(pins_path)
+    if repository not in fleet_install.REPOSITORIES:
+        raise ValueError(f"expected repository {' or '.join(fleet_install.REPOSITORIES)}, got {repository!r}")
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"invalid Fleet version: {version!r}")
+    host = native_target()
+    if target != host:
+        raise ValueError(f"expected native target {host}")
+    out = outside_checkout("out", out)
+    if stage == "preflight":
+        # The staged bundle proves both repository modes before anything is published.
+        repositories, source, mode = (
+            fleet_install.REPOSITORIES,
+            fleet_install.loopback(version, target, out),
+            "loopback",
+        )
+    else:
+        repositories, source, mode = (repository,), fleet_install.public, "published"
+    fleet_install.clean_install(repositories, version, target, out, pins, fleet_launcher.PublicGitHub(), source, mode)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
@@ -164,15 +197,26 @@ def main() -> int:
         ("smoke", ("version", "target", "out")),
         ("collect", ("run_id", "version", "commit", "incoming", "dest")),
         ("formula", ("repository", "version", "target", "out")),
+        ("launcher-pins", ("pins",)),
+        ("preflight", ("repository", "version", "target", "out", "pins")),
+        ("install", ("repository", "version", "target", "out", "pins")),
     ):
         command = commands.add_parser(stage)
         for argument in arguments:
-            command.add_argument(argument, type=Path if argument in {"work", "out", "incoming", "dest"} else str)
+            command.add_argument(
+                argument, type=Path if argument in {"work", "out", "pins", "incoming", "dest"} else str
+            )
     args = parser.parse_args()
-    target = getattr(args, "target", "all-targets")  # collect spans every target
+    target = getattr(args, "target", "all-targets")  # collect and launcher-pins span every target
     subject = fleet_archive.BOTH_ROLES
+    if args.stage == "launcher-pins":
+        subject = str(args.pins)
     try:
-        if args.stage == "build":
+        if args.stage == "launcher-pins":
+            launcher_pins(args.pins)
+        elif args.stage in {"preflight", "install"}:
+            clean_install(args.stage, args.repository, args.version, args.target, args.out, args.pins)
+        elif args.stage == "build":
             build(args.version, args.target, args.work)
         elif args.stage == "pack":
             pack(args.version, args.target, args.work, args.out)
@@ -190,7 +234,7 @@ def main() -> int:
     except fleet_formula.FormulaError as error:
         print(f"{args.stage} {target} {error.subject}: {error}", file=sys.stderr)
         return 1
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"{args.stage} {target} {subject}: {error}", file=sys.stderr)
         return 1
     return 0

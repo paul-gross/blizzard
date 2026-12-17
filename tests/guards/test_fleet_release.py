@@ -148,3 +148,40 @@ def test_tool_failures_leave_no_artifacts(checkout: Path, monkeypatch: pytest.Mo
     result = _build(checkout, "1.2.3", work)
     assert result.returncode == 1 and failure in result.stderr
     assert not list(work.iterdir())
+
+
+@pytest.mark.parametrize("stage", ["preflight", "install"])
+def test_clean_install_stages_validate_pins_before_their_arguments(tmp_path: Path, stage: str) -> None:
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    pins = tmp_path / "launcher.toml"
+    out = tmp_path / "out"
+
+    def run(repository: str, version: str, target: str, directory: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(repo_root() / "scripts/fleet_release.py"), stage, repository, version, target,
+             str(directory), str(pins)],
+            cwd=checkout,
+            capture_output=True,
+            text=True,
+        )  # fmt: skip
+
+    arch = platform.machine().replace("arm64", "aarch64")
+    native = arch + ("-apple-darwin" if sys.platform == "darwin" else "-unknown-linux-musl")
+    missing = run("someone/else", "v1", native, checkout)
+    assert missing.returncode == 1 and missing.stderr.startswith(f"{stage} {native} launcher.toml: unreadable pins")
+    shutil.copyfile(repo_root() / "packaging/fleet-cli/launcher.toml", pins)
+    for arguments, reason in (
+        (("someone/else", "1.2.3", native, out), "expected repository"),
+        (("paul-gross/blizzard", "v1.2.3", native, out), "invalid Fleet version"),
+        (("paul-gross/blizzard", "1.2.3", "riscv64-unknown-linux-musl", out), "expected native target"),
+        (("paul-gross/blizzard", "1.2.3", native, checkout), "outside the checkout"),
+    ):
+        refused = run(*arguments)
+        assert refused.returncode == 1 and reason in refused.stderr, refused.stderr
+    assert (
+        subprocess.run(
+            [sys.executable, str(repo_root() / "scripts/fleet_release.py"), stage], cwd=checkout, capture_output=True
+        ).returncode
+        == 2
+    )
