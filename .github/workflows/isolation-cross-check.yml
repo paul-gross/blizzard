@@ -75,7 +75,7 @@ jobs:
         run: cd blizzard && uv sync
       - name: provision blizzard-mock (mock hub/runner/forge + fixture + mock-claude-code)
         run: cd blizzard-mock && uv sync
-      - name: Build pinned Winter and Fleet clients
+      - name: Prepare the pinned Winter launcher and Fleet clients
         working-directory: blizzard
         run: |
           rustup show active-toolchain
@@ -157,7 +157,7 @@ jobs:
         run: cd blizzard && uv sync
       - name: provision blizzard-mock (mock hub/runner/forge + fixture + mock-claude-code)
         run: cd blizzard-mock && uv sync
-      - name: Build pinned Winter and Fleet clients
+      - name: Prepare the pinned Winter launcher and Fleet clients
         working-directory: blizzard
         run: |
           rustup show active-toolchain
