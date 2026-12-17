@@ -106,6 +106,8 @@ SUITES: tuple[Suite, ...] = (
 #: workflow (``uses: ./.github/workflows/…``) is classified by that workflow's own jobs and needs no entry.
 NON_TEST_JOBS: frozenset[str] = frozenset(
     {
+        "client-packages.yml:package",
+        "client-packages.yml:collect",
         "gate.yml:python-quality",
         "gate.yml:repo-checks",
         "gate.yml:python-tests-result",
