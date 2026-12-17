@@ -475,6 +475,21 @@ Each PostgreSQL store is a database of its own, created on the named server and 
 must be able to create and drop databases. A requested mode that cannot be had — an unknown value, no URL, no `psycopg`,
 or a server that refuses — ends the session with a usage error. It never falls back to SQLite and never skips.
 
+## The native client packages
+
+[`.github/workflows/client-packages.yml`](../.github/workflows/client-packages.yml) builds the Fleet clients natively,
+one job per target: `x86_64-unknown-linux-musl` on `ubuntu-24.04`, `aarch64-unknown-linux-musl` on `ubuntu-24.04-arm`,
+`aarch64-apple-darwin` on `macos-15` and `x86_64-apple-darwin` on `macos-15-intel`. Each job runs
+`scripts/fleet_release.py` `build`, `pack`, `smoke`, `formula` and `preflight` against the staged pins in
+`packaging/fleet-cli/launcher.toml`, checks the bundle again and uploads exactly its two archive pairs as
+`fleet-clients-<run id>-<commit>-<version>-<target>`. A pull request that changes a packaging input — the workflow,
+`release.yml`, `packaging/`, the `fleet_*.py` drivers, `LICENSE`, the Cargo files, `rust-toolchain.toml`, `projects/`,
+`openapi/` or the embedded Runner prompt alone — rehearses the matrix for the synthetic candidate `0.1.0-rc.1`; its
+`collect` job then requires all four targets to have succeeded and checks exactly the eight pairs this run staged. The
+matrix never fails fast, nothing continues on error and every job holds `contents: read` only, so a rehearsal never
+publishes. A rerun replaces a pull request's own artifacts and never anyone else's. `release.yml` does not call it yet;
+`fleet-cli:release-evidence` in blizzard-context names what a run proves.
+
 ## Trigger workflows
 
 [`.github/workflows/pr.yml`](../.github/workflows/pr.yml) (PR to `master` or `release/**`) runs the gate plus the whole

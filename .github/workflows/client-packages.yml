@@ -1,0 +1,155 @@
+# The native Fleet client packages (`fleet-cli:release-evidence`): one job per target builds, packs, smokes, proves the
+# standalone formulas and installs both roles over loopback through the pinned Winter launcher, then stages exactly that
+# target's bundle as a run-scoped Actions artifact.
+#
+# `release.yml` will call it with the tag's validated version once publication activates; until then no caller exists
+# and nothing here publishes. A pull request touching a packaging input rehearses the whole matrix against the synthetic
+# candidate 0.1.0-rc.1, and its `collect` job checks that exactly the four bundles, eight checked pairs, arrived from
+# this run. Every job holds `contents: read` only and checks out without persisted credentials.
+name: client-packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The validated Fleet version V, the tag without its leading v.
+        type: string
+        required: true
+  pull_request:
+    branches: [master, "release/**"]
+    paths:
+      - .github/workflows/client-packages.yml
+      - .github/workflows/release.yml
+      - packaging/fleet/**
+      - packaging/fleet-cli/**
+      - fleet-cli-release.toml
+      - scripts/fleet_*.py
+      - LICENSE
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - projects/**
+      - openapi/**
+      - src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-packages-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # A pull request rehearses a synthetic candidate; a caller passes the tag's version.
+  FLEET_VERSION: ${{ inputs.version || '0.1.0-rc.1' }}
+  FLEET_COMMIT: ${{ github.sha }}
+
+jobs:
+  package:
+    name: client-packages (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: install the musl toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools cmake build-essential
+      - name: install the pinned Rust toolchain and target
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add "$TARGET"
+      - name: install the pinned cargo-about
+        run: |
+          python3 scripts/fleet_notices.py "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+      - name: build
+        run: python3 scripts/fleet_release.py build "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/work"
+      - name: pack
+        run: python3 scripts/fleet_release.py pack "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+      - name: smoke
+        run: python3 scripts/fleet_release.py smoke "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/out"
+      - name: formula
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/fleet_release.py formula "$REPOSITORY" "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/out"
+      - name: preflight
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PINS: packaging/fleet-cli/launcher.toml
+        run: >-
+          python3 scripts/fleet_release.py preflight
+          "$REPOSITORY" "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/out" "$PINS"
+      - name: check the staged bundle
+        run: python3 scripts/fleet_release.py check "$TARGET" "$RUNNER_TEMP/out"
+      - name: stage exactly bundle(Q)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: fleet-clients-${{ github.run_id }}-${{ github.sha }}-${{ env.FLEET_VERSION }}-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/out/winter-hub-${{ matrix.target }}.tar.xz
+            ${{ runner.temp }}/out/winter-hub-${{ matrix.target }}.tar.xz.sha256
+            ${{ runner.temp }}/out/winter-runner-${{ matrix.target }}.tar.xz
+            ${{ runner.temp }}/out/winter-runner-${{ matrix.target }}.tar.xz.sha256
+          if-no-files-found: error
+          # Only a pull request may replace its own staged bundle on rerun.
+          overwrite: ${{ github.event_name == 'pull_request' }}
+
+  collect:
+    name: client-packages collect
+    needs: [package]
+    # A skipped, cancelled or failed target never reaches collection.
+    if: ${{ github.event_name == 'pull_request' && !cancelled() && needs.package.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: download this run's bundles, one directory per artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: fleet-clients-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/incoming
+          merge-multiple: false
+      - name: collect exactly the four checked bundles
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python3 scripts/fleet_release.py collect
+          "$RUN_ID" "$FLEET_VERSION" "$FLEET_COMMIT" "$RUNNER_TEMP/incoming" "$RUNNER_TEMP/checked"
+      - name: count the checked pairs
+        run: |
+          set -euo pipefail
+          count="$(find "$RUNNER_TEMP/checked" -type f -name '*.tar.xz' | wc -l | tr -d ' ')"
+          sums="$(find "$RUNNER_TEMP/checked" -type f -name '*.tar.xz.sha256' | wc -l | tr -d ' ')"
+          if [ "$count" != 8 ] || [ "$sums" != 8 ]; then
+            echo "::error::collect expected eight checked pairs, found $count archives and $sums sidecars"
+            exit 1
+          fi
+          echo "collected eight checked pairs" >> "$GITHUB_STEP_SUMMARY"
