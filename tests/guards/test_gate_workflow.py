@@ -93,3 +93,20 @@ def test_the_restatement_sweep_runs_the_task_from_blizzard_and_so_does_the_local
     assert step["working-directory"] == "blizzard"
     assert "if" not in step and "continue-on-error" not in step
     assert command in (repo_root() / "scripts/ci-gate.sh").read_text().splitlines()
+
+
+def test_only_a_pull_request_opts_the_fleet_job_into_the_staged_launcher() -> None:
+    job = _jobs()["repo-checks"]
+    opt_in = "BLIZZARD_FLEET_STAGED_LAUNCHER"
+    assert job["env"][opt_in] == "${{ github.event_name == 'pull_request' && '1' || '' }}"
+    assert [name for name, other in _jobs().items() if opt_in in str(other)] == ["repo-checks"]
+    assert "WINTER_SOURCE" not in str(job)
+
+
+def test_a_pull_request_checks_the_musl_launcher_ran_without_winter_source() -> None:
+    steps = _jobs()["repo-checks"]["steps"]
+    runs = [str(step.get("run", "")) for step in steps]
+    [check] = [i for i, run in enumerate(runs) if "target-triple" in run]
+    assert check > runs.index("./scripts/fleet-cli-check full")
+    assert "github.event_name == 'pull_request'" in steps[check]["if"]
+    assert "x86_64-unknown-linux-musl" in runs[check] and "test ! -e target/fleet/source" in runs[check]

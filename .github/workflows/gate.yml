@@ -60,6 +60,8 @@ jobs:
         working-directory: blizzard
     env:
       MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/blizzard
+      # A pull request installs the published launcher from the staged pins; a tag resolves its own from the tree.
+      BLIZZARD_FLEET_STAGED_LAUNCHER: ${{ github.event_name == 'pull_request' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -87,12 +89,18 @@ jobs:
           git config --global user.name 'Blizzard CI'
           (cd ../blizzard-mock && uv sync)
           (cd tests && npm ci)
-      - name: Build pinned Winter and Fleet clients
+      - name: Prepare the pinned Winter launcher and Fleet clients
         run: |
           rustup show active-toolchain
           ./scripts/fleet-cli-setup
       - name: Fleet client acceptance
         run: ./scripts/fleet-cli-check full
+      - name: pull requests run the pinned published launcher without Winter source
+        if: ${{ !cancelled() && steps.sync.conclusion == 'success' && github.event_name == 'pull_request' }}
+        run: |
+          test "$(cat target/fleet/launcher/debug/target-triple)" = x86_64-unknown-linux-musl
+          test ! -e target/fleet/source
+          test -z "$(find target/fleet -maxdepth 2 -name Cargo.toml)"
       - name: dprint check (blizzard:markdown-format)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: mise x dprint@0.55.2 -- dprint check

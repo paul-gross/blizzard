@@ -661,8 +661,14 @@ original is restored after the build.
 
 Use rustup on PATH (`rust-toolchain.toml` selects Rust, Clippy and rustfmt), Node from mise.toml, provisioned Blizzard
 and sibling blizzard-mock environments and `npm ci` in `tests/`. `scripts/fleet-cli-setup` builds both clients locked
-and the pinned Winter launcher from GitHub or a local git checkout via `WINTER_SOURCE`. Playwright prepares these lazily
-on first fixture use. `cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds
+and prepares the Winter launcher. Playwright runs the script lazily on first fixture use. Setup installs the pinned
+published launcher, checked against its pinned hash and with no Winter source, on a tag whose tree has a root
+`fleet-cli-release.toml` and wherever `BLIZZARD_FLEET_STAGED_LAUNCHER=1` selects the pins in
+`packaging/fleet-cli/launcher.toml`. `repo-checks` sets that variable on pull requests only, and a tag refuses it.
+Everywhere else setup builds the launcher from the pinned commit, fetched from GitHub or taken from a local git checkout
+via `WINTER_SOURCE`. Both modes write the launcher's triple to `target/fleet/launcher/debug/target-triple`.
+`scripts/fleet-cli-package` builds its cache entry for that triple and refuses when the file is missing, malformed or
+older than the launcher. `cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds
 lint, registration drift, scripted comparisons and offline `context` reads against a peer that must stay silent. Append
 `hub` or `runner` to narrow the role-specific suites; both roles still run the shared success and refusal comparisons.
 Full also checks schema drift, packaging, handoff, the packaged usage guide of each role alone and the three isolated

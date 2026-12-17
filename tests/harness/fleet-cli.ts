@@ -71,9 +71,10 @@ export function fleetClient(tools: FleetTools, home: string): FleetCli {
       installed.add(role);
       fs.writeFileSync(path.join(home, '.winterrc'), '[versions]\n' + [...installed].map((key) => `${key} = "${tools.version}"\n`).join(''));
     }
+    const base = client === 'winter' ? { ...env, WINTER_OFFLINE: '1' } : env;
     const commandEnv = worker ? {
-      ...env, BLIZZARD_RUNNER_URL: worker.url, BLIZZARD_LEASE_ID: worker.leaseId, BLIZZARD_LEASE_TOKEN: worker.token,
-    } : env;
+      ...base, BLIZZARD_RUNNER_URL: worker.url, BLIZZARD_LEASE_ID: worker.leaseId, BLIZZARD_LEASE_TOKEN: worker.token,
+    } : base;
     return runCommand(client === 'winter' ? tools.launcher : requireBinary(binDir(), 'blizzard'), [role, ...args], {
       cwd: home, env: commandEnv, input: worker?.input,
     });
