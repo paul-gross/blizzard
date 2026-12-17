@@ -2,8 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case ${1-} in hub|runner) role=$1 ;; *) echo 'expected hub or runner' >&2; exit 2 ;; esac
+launcher=target/fleet/launcher/debug/winter
+triple=target/fleet/launcher/debug/target-triple
+# The launcher runs packages of its own triple only, which fleet-cli-setup records beside it.
+refuse() { echo "fleet-cli-package: $1; run scripts/fleet-cli-setup" >&2; exit 1; }
+[[ -f $triple ]] || refuse "no $triple"
+target=$(<"$triple")
+[[ $target =~ ^(x86_64|aarch64)-[a-z0-9_]+-[a-z0-9_]+(-[a-z0-9_]+)?$ ]] || refuse "malformed $triple"
+[[ -f $launcher && ! $launcher -nt $triple ]] || refuse "stale $triple"
 version=$(target/debug/winter-"$role" --version | cut -d' ' -f2)
-target=$(rustc -vV | sed -n 's/^host: //p')
 dest=${XDG_CACHE_HOME:?set a component cache}/winter/versions/$role/$version/$target
 mkdir -p "$dest"
 install -m755 "target/debug/winter-$role" "$dest/winter-$role"

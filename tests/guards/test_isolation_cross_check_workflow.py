@@ -17,3 +17,10 @@ def test_a_suite_checkout_includes_release_tags(job: str) -> None:
     assert checkout["uses"] == "actions/checkout@v5"
     assert checkout["with"]["fetch-depth"] == 0
     assert checkout["with"].get("fetch-tags", True) is not False
+
+
+@pytest.mark.parametrize("job", ("declared", "raised"))
+def test_fleet_setup_resolves_its_launcher_from_the_event_alone(job: str) -> None:
+    text = str(_JOBS[job])
+    assert "fleet-cli-setup" in text
+    assert "WINTER_SOURCE" not in text and "BLIZZARD_FLEET_STAGED_LAUNCHER" not in text

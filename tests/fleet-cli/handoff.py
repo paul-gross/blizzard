@@ -21,6 +21,7 @@ def check(role: str, leaf: str) -> None:
             "XDG_CACHE_HOME": tmp,
             "XDG_CONFIG_HOME": tmp,
             "PATH": "/usr/bin:/bin",
+            "WINTER_OFFLINE": "1",
             "WINTER_INVOKED_AS": "team tools",
             "TEST_VALUE": "held",
         }
@@ -40,6 +41,7 @@ def check(role: str, leaf: str) -> None:
         assert launch("--version").stdout == f"winter-{role} {version}\n".encode()
         default.write_text(f'[versions]\n{role}="9.8.7"\n')
         assert launch("--help").returncode != 0
+        assert not list(home.rglob("9.8.7")), "the miss cached a version"
         (home / ".winterrc").write_text(pin)
         for args in [[], ["--help"], [leaf, "--help"], [leaf, "--bogus"], [role, leaf]]:
             code = 2 if "--bogus" in args or role in args else 0

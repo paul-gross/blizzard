@@ -265,6 +265,7 @@ def installed(role: str | None) -> Generator[Install]:
             "XDG_CONFIG_HOME": str(home / "config"),
             "XDG_DATA_HOME": str(home / "data"),
             "PATH": str(empty),
+            "WINTER_OFFLINE": "1",
             "LANG": "C.UTF-8",
         }
         yield Install(home, binary, launcher, work, env)

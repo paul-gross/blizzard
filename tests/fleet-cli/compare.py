@@ -497,6 +497,7 @@ def world(role: str, case: str, install: str | None, exchange: Exchange | None =
                 "XDG_DATA_HOME": str(home / "data"),
                 "LANG": "C.UTF-8",
                 "PATH": "/usr/bin:/bin",
+                "WINTER_OFFLINE": "1",
                 "BZ_HUB_URL": base,
                 "BZ_RUNNER_URL": base,
                 "BZ_HUB_TENANT": "" if case == "tenant-unselected" else "ambient",

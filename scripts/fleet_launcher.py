@@ -318,13 +318,19 @@ def verify_evidence(pins: Pins, github: GitHub) -> list[str]:
     return evidence
 
 
-def fetch_launcher(pins: Pins, target: str, dest: Path, github: GitHub) -> Path:
-    """Download the pinned archive, check its hash, and only then extract the one executable into `dest`."""
+def download_launcher(pins: Pins, target: str, github: GitHub) -> bytes:
+    """Download the pinned archive and refuse bytes that miss the pinned hash."""
     name = launcher_name(target)
     data = github.download(asset_url(pins, name))
     digest = hashlib.sha256(data).hexdigest()
     if digest != pins.sha256[target]:
         raise ArchiveError(name, f"downloaded bytes are {digest}, pinned {pins.sha256[target]}")
+    return data
+
+
+def read_launcher(data: bytes, target: str) -> bytes:
+    """The one executable inside a verified archive."""
+    name = launcher_name(target)
     member = f"winter-{target}/winter"
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
@@ -332,9 +338,15 @@ def fetch_launcher(pins: Pins, target: str, dest: Path, github: GitHub) -> Path:
             extracted = tar.extractfile(info) if info.isreg() else None
             if extracted is None:
                 raise ArchiveError(name, f"{member} is not a regular file")
-            binary = dest / "winter"
-            binary.write_bytes(extracted.read())
+            return extracted.read()
     except (tarfile.TarError, KeyError, EOFError) as error:
         raise ArchiveError(name, f"no usable {member}: {error}") from error
+
+
+def fetch_launcher(pins: Pins, target: str, dest: Path, github: GitHub) -> Path:
+    """Download the pinned archive, check its hash, and only then extract the one executable into `dest`."""
+    executable = read_launcher(download_launcher(pins, target, github), target)
+    binary = dest / "winter"
+    binary.write_bytes(executable)
     binary.chmod(0o755)
     return binary
