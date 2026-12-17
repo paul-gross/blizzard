@@ -242,6 +242,7 @@ also_copy = [
     ".github/workflows/isolation-cross-check.yml",
     ".github/workflows/postgres-uow-concurrency.yml",
     ".github/workflows/migration-backends.yml",
+    ".github/workflows/client-packages.yml",
     ".github/actions/resolve-mock-ref",
     "contracts/ast-grep/rules/domain-takes-objects.yml",
     "contracts/ast-grep/rules/retired-locators.yml",
