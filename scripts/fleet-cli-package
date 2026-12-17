@@ -9,7 +9,8 @@ refuse() { echo "fleet-cli-package: $1; run scripts/fleet-cli-setup" >&2; exit 1
 [[ -f $triple ]] || refuse "no $triple"
 target=$(<"$triple")
 [[ $target =~ ^(x86_64|aarch64)-[a-z0-9_]+-[a-z0-9_]+(-[a-z0-9_]+)?$ ]] || refuse "malformed $triple"
-[[ -f $launcher && ! $launcher -nt $triple ]] || refuse "stale $triple"
+[[ -f $launcher ]] || refuse "no $launcher"
+[[ ! $launcher -nt $triple ]] || refuse "stale $triple"
 version=$(target/debug/winter-"$role" --version | cut -d' ' -f2)
 dest=${XDG_CACHE_HOME:?set a component cache}/winter/versions/$role/$version/$target
 mkdir -p "$dest"

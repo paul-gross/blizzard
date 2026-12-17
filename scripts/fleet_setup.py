@@ -6,17 +6,26 @@ launcher and never fetch Winter source. Everything else builds the launcher from
 """
 
 import fcntl
-import hashlib
 import os
 import shutil
 import subprocess
 import sys
 import tomllib
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 
 from fleet_archive import ArchiveError
-from fleet_launcher import GitHub, Pins, PublicGitHub, download_launcher, launcher_name, read_launcher, read_pins
+from fleet_launcher import (
+    GitHub,
+    Pins,
+    PublicGitHub,
+    download_launcher,
+    launcher_name,
+    read_launcher,
+    read_pins,
+    verify_launcher,
+)
 from fleet_release import native_target
 
 PIN = "0f2ac79ccc1529e3061c30973ede10e1eb7f5650"
@@ -48,7 +57,8 @@ def _replace(path: Path, data: bytes, mode: int) -> None:
 def _verified_archive(pins: Pins, target: str, kept: Path, github: GitHub) -> bytes:
     if kept.is_file():
         data = kept.read_bytes()
-        if hashlib.sha256(data).hexdigest() == pins.sha256[target]:
+        with suppress(ArchiveError):
+            verify_launcher(pins, target, data)
             return data
     data = download_launcher(pins, target, github)
     kept.parent.mkdir(parents=True, exist_ok=True)
@@ -56,13 +66,18 @@ def _verified_archive(pins: Pins, target: str, kept: Path, github: GitHub) -> by
     return data
 
 
+def _launcher_paths(root: Path) -> tuple[Path, Path]:
+    """The launcher, and the file beside it from which packaging reads the launcher's triple."""
+    launcher = root / "launcher/debug/winter"
+    return launcher, launcher.with_name("target-triple")
+
+
 def _install_released(pins: Pins, root: Path, github: GitHub) -> None:
     target = native_target()
     executable = read_launcher(
         _verified_archive(pins, target, root / "released" / launcher_name(target), github), target
     )
-    launcher = root / "launcher/debug/winter"
-    triple = launcher.with_name("target-triple")
+    launcher, triple = _launcher_paths(root)
     launcher.parent.mkdir(parents=True, exist_ok=True)
     # A launcher that is already right stays in place: parallel workers package and launch from it outside the lock.
     if not (launcher.is_file() and os.access(launcher, os.X_OK) and launcher.read_bytes() == executable):
@@ -103,8 +118,7 @@ def _host_triple(repository: Path) -> str:
 def _build_from_source(repository: Path, root: Path, environ: Mapping[str, str]) -> None:
     source = _source_tree(repository, root, environ)
     target = _host_triple(repository)
-    launcher = root / "launcher/debug/winter"
-    triple = launcher.with_name("target-triple")
+    launcher, triple = _launcher_paths(root)
     released = root / "released"
     # A released launcher must not survive beside a host triple; Cargo puts its own build back.
     if released.exists() or not triple.is_file() or triple.read_text().strip() != target:

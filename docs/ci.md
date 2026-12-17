@@ -646,8 +646,8 @@ original is restored after the build.
 
 Use rustup on PATH (`rust-toolchain.toml` selects Rust, Clippy and rustfmt), Node from mise.toml, provisioned Blizzard
 and sibling blizzard-mock environments and `npm ci` in `tests/`. `scripts/fleet-cli-setup` builds both clients locked
-and prepares the Winter launcher; Playwright runs it lazily on first fixture use. It installs the pinned published
-launcher, checked against its pinned hash and with no Winter source, on a tag whose tree has a root
+and prepares the Winter launcher. Playwright runs the script lazily on first fixture use. Setup installs the pinned
+published launcher, checked against its pinned hash and with no Winter source, on a tag whose tree has a root
 `fleet-cli-release.toml` and wherever `BLIZZARD_FLEET_STAGED_LAUNCHER=1` selects the pins in
 `packaging/fleet-cli/launcher.toml`. `repo-checks` sets that variable on pull requests only, and a tag refuses it.
 Everywhere else setup builds the launcher from the pinned commit, fetched from GitHub or taken from a local git checkout

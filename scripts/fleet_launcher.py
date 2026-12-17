@@ -318,13 +318,17 @@ def verify_evidence(pins: Pins, github: GitHub) -> list[str]:
     return evidence
 
 
-def download_launcher(pins: Pins, target: str, github: GitHub) -> bytes:
-    """Download the pinned archive and refuse bytes that miss the pinned hash."""
-    name = launcher_name(target)
-    data = github.download(asset_url(pins, name))
+def verify_launcher(pins: Pins, target: str, data: bytes) -> None:
+    """Refuse archive bytes that miss the pinned hash."""
     digest = hashlib.sha256(data).hexdigest()
     if digest != pins.sha256[target]:
-        raise ArchiveError(name, f"downloaded bytes are {digest}, pinned {pins.sha256[target]}")
+        raise ArchiveError(launcher_name(target), f"downloaded bytes are {digest}, pinned {pins.sha256[target]}")
+
+
+def download_launcher(pins: Pins, target: str, github: GitHub) -> bytes:
+    """Download the pinned archive and verify it."""
+    data = github.download(asset_url(pins, launcher_name(target)))
+    verify_launcher(pins, target, data)
     return data
 
 

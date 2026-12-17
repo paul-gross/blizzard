@@ -81,9 +81,17 @@ class _Tree:
         self.commands.append(command)
         assert command[0] in {"cargo", "rustc"}, f"unexpected command: {command}"
         if command[:2] == ["cargo", "build"] and "-p" in command:
-            self.launcher.parent.mkdir(parents=True, exist_ok=True)
-            self.launcher.write_bytes(_SOURCE_BUILD)
+            self.build_launcher()
         return subprocess.CompletedProcess(command, 0, f"rustc 1\nhost: {_HOST}\n")
+
+    def build_launcher(self) -> None:
+        """As Cargo does: the output is a hard link to the artifact under `deps/`, re-linked only when it is not."""
+        self.deps.parent.mkdir(parents=True, exist_ok=True)
+        if not self.deps.exists():
+            self.deps.write_bytes(_SOURCE_BUILD)
+        if not (self.launcher.exists() and self.launcher.samefile(self.deps)):
+            self.launcher.unlink(missing_ok=True)
+            self.launcher.hardlink_to(self.deps)
 
     def setup(self, **environ: str) -> str:
         return self.setup_module.setup(self.root, environ, self.github)
@@ -91,6 +99,10 @@ class _Tree:
     @property
     def launcher(self) -> Path:
         return self.root / "target/fleet/launcher/debug/winter"
+
+    @property
+    def deps(self) -> Path:
+        return self.launcher.with_name("deps") / "winter"
 
     @property
     def triple(self) -> Path:
@@ -203,6 +215,27 @@ def test_each_mode_switch_leaves_that_modes_launcher_and_triple(tree: _Tree) -> 
 
     tree.setup(**_STAGED)
     assert tree.installed() == _RELEASED
+    assert tree.deps.read_bytes() == _SOURCE_BUILD, "the install wrote into Cargo's copy"
+
+
+@pytest.mark.parametrize("environ", (_STAGED, {}), ids=("released", "source"))
+def test_repeated_setup_never_removes_what_packaging_reads(
+    tree: _Tree, monkeypatch: pytest.MonkeyPatch, environ: dict[str, str]
+) -> None:
+    """Parallel workers package outside the setup lock, so even a momentary removal would refuse them."""
+    (tree.root / f"target/fleet/{tree.setup_module.PIN}").mkdir(parents=True)
+    tree.setup(**environ)
+    removed: list[Path] = []
+    unlink = Path.unlink
+
+    def record(path: Path, missing_ok: bool = False) -> None:
+        removed.append(path)
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", record)
+    tree.setup(**environ)
+
+    assert not {tree.launcher, tree.triple} & set(removed)
 
 
 def test_a_source_build_removes_a_released_launcher_that_shares_the_host_triple(

@@ -61,6 +61,16 @@ def test_a_missing_or_malformed_triple_writes_nothing(tmp_path: Path, triple: st
     assert not (tmp_path / "cache").exists()
 
 
+def test_a_missing_launcher_is_named_and_writes_nothing(tmp_path: Path) -> None:
+    launcher = _tree(tmp_path, f"{_TRIPLE}\n")
+    launcher.unlink()
+
+    result = _package(tmp_path)
+
+    assert result.returncode == 1 and f"no {launcher.relative_to(tmp_path)};" in result.stderr, result.stderr
+    assert not (tmp_path / "cache").exists()
+
+
 def test_a_triple_older_than_its_launcher_writes_nothing(tmp_path: Path) -> None:
     launcher = _tree(tmp_path, f"{_TRIPLE}\n")
     os.utime(launcher.with_name("target-triple"), (1, 1))
