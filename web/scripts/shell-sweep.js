@@ -45,7 +45,9 @@
  *     1024px — the `@media (min-width: 720px)` grid split jsdom cannot
  *     evaluate — plus the same page's takeover panel (blizzard#251) and its
  *     Transcripts tab (blizzard#248), the latter both standalone and through
- *     its real ChunkPage → container → tab chain.
+ *     its real ChunkPage → container → tab chain. With design tokens loaded, the
+     sections of one General-tab column sit exactly one 12px stack gap apart,
+     seen through any `display: contents` wrapper.
  *   - projects/hub/src/app/board/chunk/chunk-artifacts-tab-layout.shell-sweep.spec.ts —
  *     the Artifacts tab's real `ChunkPage` → `ChunkArtifactsPanel` chain, mounted
  *     with the hub's daemon: a 40-artifact nav list genuinely
@@ -78,7 +80,9 @@
  *     utilization/elapsed pair per sampled window genuinely stacks, with no
  *     horizontal overflow, at the board right rail's ~390px width; a long runner
  *     name holds to one ellipsised line, and the phone Fleet tab's pause/resume
- *     toggle spans each runner, at 390/320px.
+ *     toggle spans each runner, at 390/320px. The hosts form a divided list: no
+     hairline above the first host, exactly one between each pair, and no second
+     border on a host group itself.
  *   - projects/hub/src/app/runners/host-detail.shell-sweep.spec.ts — the host
  *     detail the phone's Fleet tab opens full-screen: its `@container` breakpoint
  *     stacks connection facts, environment lines and each runner's facts over its
@@ -139,7 +143,9 @@
  *     gardening routine panel: the record, related-scopes, strategy, trend,
  *     measurement, and last-swept blocks genuinely stack at 1280/390/320px
  *     with no horizontal overflow, and the last-swept table's own long
- *     revision hashes wrap inside their column rather than widening it.
+ *     revision hashes wrap inside their column rather than widening it. The
+     record, activity, and strategy panels sit in one panel stack, one equal
+     non-zero gap apart, with no panel body opening a scrollport of its own.
  *   - projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts — the
  *     gardening scope panel: the dotted header, facts, and related-routines
  *     list lay out at 1280/390/320px with no horizontal overflow, a routine
@@ -148,7 +154,10 @@
  *   - projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts —
  *     the gardening cadence panel: its rhythm, next moments, attention, and
  *     chores with their errands tables stack at 1280/390px with no horizontal
- *     overflow, a long routine slug wrapping inside its chore.
+ *     overflow, a long routine slug wrapping inside its chore. The chores form a
+     divided list: no hairline above the first, one between consecutive chores,
+     none drawn by a chore's own `article`; the panels sit a non-zero gap apart
+     with no scrollport of their own, at 1280/390/320px.
  *   - projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts — the Setup
  *     config surfaces: a desktop detail carries its write controls and a
  *     phone's carries none and shows the CLI command, both without horizontal
@@ -216,6 +225,11 @@
  *     chrome: Tab walks the native controls in source order, Save on an invalid form
  *     focuses the first field in error, a chosen default makes Tab skip the number
  *     input, and long errors wrap within the form at 390px and 320px.
+ *   - projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts — `KitDotJoin`'s
+ *     wrap at 390px and 320px, squeezed until it breaks: a run of short parts, and
+ *     a long path part that breaks inside itself. No wrapped line starts with a dot
+ *     — each dot sits on the line of the last character of the part before it — and
+ *     the page never overflows sideways.
  *   - projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts — the
  *     shared confirmation dialog: its Cancel and confirm controls render together
  *     in the dialog footer and the real focus trap keeps keyboard focus inside the prompt.
@@ -449,6 +463,7 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-ref-link.shell-sweep.spec.ts' },
