@@ -100,6 +100,6 @@ build `styles`, because component styles are view-encapsulated and these must re
 `tokens.css` is the **single owner** of both layers. Its `--fs-*` type scale is raised ~30% over the values it derives
 from, which were sized for a screenshot and read as unusably small on a real display. Views resolve color through
 `var(--…)` and size text through `--fs-*` — never a hard-coded hex, and never a bare px. That includes tinting: a
-translucent wash is `color-mix(in srgb, var(--red) 12%, transparent)`, not a re-typed `rgba(240, 92, 108,
-0.12)` —
-re-typing a token's channels means retuning the token silently leaves the tint behind on the old hue.
+translucent wash is `color-mix(in srgb, var(--bezel) 12%, transparent)`, not a re-typed `rgba(29, 43, 68, 0.12)` —
+re-typing a token's channels means retuning the token silently leaves the tint behind on the old hue. Outside
+`core/design/` and `kit/`, a stylesheet names no hue token and no colour literal; `web:structural-gate` checks it.
