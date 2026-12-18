@@ -42,12 +42,7 @@
 .i-ref {
   flex: none;
   white-space: nowrap;
-  color: var(--cyan);
   font-size: var(--fs-sm);
-  text-decoration: none;
-}
-.i-ref:hover {
-  text-decoration: underline;
 }
 /* Plain prose, not a row list — pads itself against the section's own
    zero-padded `.acc-body`. */
@@ -84,13 +79,6 @@
   margin-bottom: 8px;
   color: var(--label-dim);
   font-size: var(--fs-xs);
-}
-.i-author a {
-  color: var(--cyan);
-  text-decoration: none;
-}
-.i-author a:hover {
-  text-decoration: underline;
 }
 .i-messages {
   margin-top: 0;

@@ -72,7 +72,7 @@ const DELTA_VM: RunDeltaVm = {
   sets: [
     {
       findingSetId: 'fins_1',
-      revisionsLabel: 'blizzard@abc123',
+      revisions: [{ repo: 'blizzard', revision: 'abc123' }],
       measurement: '3 findings',
       added: [{ findingId: 'fnd_1', findingClass: 'style', locus: 'a.py:1', summary: 'unused import', introduced: null }],
       observed: [{ findingId: 'fnd_2', findingClass: 'perf', locus: 'b.py:7', summary: 'still reproducing' }],
@@ -80,7 +80,7 @@ const DELTA_VM: RunDeltaVm = {
     },
     {
       findingSetId: 'fins_2',
-      revisionsLabel: 'web@fedcba',
+      revisions: [{ repo: 'web', revision: 'fedcba' }],
       measurement: null,
       added: [{ findingId: 'fnd_4', findingClass: 'lint', locus: 'b.py:9', summary: 'unused variable', introduced: null }],
       observed: [],

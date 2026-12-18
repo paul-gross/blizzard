@@ -17,13 +17,7 @@
 .chunk {
   flex: none;
   white-space: nowrap;
-  color: var(--amber-hi);
   font-size: var(--fs-sm);
-  text-decoration: none;
-}
-.chunk:hover,
-.chunk:focus-visible {
-  text-decoration: underline;
 }
 .asked {
   flex: none;

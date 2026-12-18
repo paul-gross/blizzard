@@ -14,7 +14,7 @@ const VM: RunDeltaVm = {
   sets: [
     {
       findingSetId: 'fins_01M1KANH0RZEABSD44RCEH6G9B',
-      revisionsLabel: 'blizzard@396d00708fb7092463f38a0dcbc035e7a9e39e4c, blizzard-context@b7db19f4940ff08178836f2a8a20069811e09aee',
+      revisions: [{ repo: 'blizzard', revision: '396d00708fb7092463f38a0dcbc035e7a9e39e4c' }, { repo: 'blizzard-context', revision: 'b7db19f4940ff08178836f2a8a20069811e09aee' }],
       measurement: '3 findings',
       added: [
         { findingId: 'fin_1', findingClass: 'style', locus: 'a.py:1', summary: 'unused import', introduced: null },
@@ -30,7 +30,7 @@ const VM: RunDeltaVm = {
     },
     {
       findingSetId: 'fins_2',
-      revisionsLabel: 'web@fedcba',
+      revisions: [{ repo: 'web', revision: 'fedcba' }],
       measurement: null,
       added: [],
       observed: [],
@@ -110,7 +110,7 @@ describe('FleetRunDelta', () => {
 
     const added = el.querySelector('[data-testid="gardening-run-delta-set-fins_01M1KANH0RZEABSD44RCEH6G9B"] [data-testid="rd-group-added"]')!;
     const head = added.querySelector('.rd-entry-head')!;
-    const linked = head.querySelector<HTMLAnchorElement>('a.rd-ref');
+    const linked = head.querySelector<HTMLAnchorElement>('a[fleetKitRef]');
     expect(linked?.getAttribute('href')).toBe('/gardening/findings/fin_1');
     expect(linked?.textContent).toBe('F-1');
     expect(head.querySelector('.rd-entry-class')?.textContent).toBe('style');
@@ -126,7 +126,7 @@ describe('FleetRunDelta', () => {
       '[data-testid="gardening-run-delta-set-fins_01M1KANH0RZEABSD44RCEH6G9B"] [data-testid="rd-group-added"] .rd-entry',
     );
     const secondItem = items[1];
-    expect(secondItem.querySelector('a.rd-ref')).toBeNull();
+    expect(secondItem.querySelector('a[fleetKitRef]')).toBeNull();
     expect(secondItem.querySelector('.rd-entry-ref-none')).toBeTruthy();
     expect(secondItem.textContent).toContain('no finding id yet');
   });
@@ -137,7 +137,7 @@ describe('FleetRunDelta', () => {
 
     const observed = el.querySelector('[data-testid="rd-group-observed"] .rd-entry')!;
     const head = observed.querySelector('.rd-entry-head')!;
-    expect(head.querySelector('a.rd-ref')?.textContent).toBe('F-2');
+    expect(head.querySelector('a[fleetKitRef]')?.textContent).toBe('F-2');
     expect(head.querySelector('.rd-entry-class')?.textContent).toBe('perf');
     expect(head.querySelector('.rd-entry-locus')?.textContent).toBe('b.py:7');
     expect(observed.querySelector('[data-testid="rd-observed-summary-fin_2"]')?.textContent).toContain(
@@ -153,7 +153,7 @@ describe('FleetRunDelta', () => {
     expect(entries.length).toBe(2);
 
     const unresolved = entries[1];
-    expect(unresolved.querySelector('a.rd-ref')?.textContent).toBe('F-8');
+    expect(unresolved.querySelector('a[fleetKitRef]')?.textContent).toBe('F-8');
     expect(unresolved.querySelector('.rd-entry-class')).toBeNull();
     expect(unresolved.querySelector('.rd-entry-locus')).toBeNull();
     expect(unresolved.querySelector('fleet-kit-prose-block')).toBeNull();
@@ -164,11 +164,11 @@ describe('FleetRunDelta', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const set1 = el.querySelector('[data-testid="gardening-run-delta-set-fins_01M1KANH0RZEABSD44RCEH6G9B"]')!;
-    const observedLink = set1.querySelector<HTMLAnchorElement>('[data-testid="rd-group-observed"] a.rd-ref');
+    const observedLink = set1.querySelector<HTMLAnchorElement>('[data-testid="rd-group-observed"] a[fleetKitRef]');
     expect(observedLink?.getAttribute('href')).toBe('/gardening/findings/fin_2');
     expect(observedLink?.textContent).toBe('F-2');
 
-    const goneLink = set1.querySelector<HTMLAnchorElement>('[data-testid="rd-group-gone"] a.rd-ref');
+    const goneLink = set1.querySelector<HTMLAnchorElement>('[data-testid="rd-group-gone"] a[fleetKitRef]');
     expect(goneLink?.getAttribute('href')).toBe('/gardening/findings/fin_3');
     expect(set1.querySelector('[data-testid="rd-group-gone"]')?.textContent).toContain('resolved');
   });

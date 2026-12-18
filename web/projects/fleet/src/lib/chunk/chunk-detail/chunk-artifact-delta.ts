@@ -4,6 +4,7 @@ import type { AddFindingOp, FindingDelta, GoneFindingOp, ObservedFindingOp } fro
 import { compactRef } from '../../core/compact-ref';
 import { KitFactList, type KitFact } from '../../kit/kit-fact-list';
 import { KitProseBlock } from '../../kit/kit-prose-block';
+import { KitRef } from '../../kit/kit-ref';
 import { ChunkArtifactRawDisclosure } from './chunk-artifact-raw-disclosure';
 import { ChunkFindingEntry } from './chunk-finding-entry';
 import { shortCommitHash } from '../../core/commit-hash';
@@ -19,7 +20,7 @@ import { shortCommitHash } from '../../core/commit-hash';
 @Component({
   selector: 'fleet-chunk-artifact-delta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkArtifactRawDisclosure, ChunkFindingEntry, KitFactList, KitProseBlock],
+  imports: [ChunkArtifactRawDisclosure, ChunkFindingEntry, KitFactList, KitProseBlock, KitRef],
   templateUrl: './chunk-artifact-delta.html',
   styleUrl: './chunk-artifact-delta.css',
 })

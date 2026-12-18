@@ -3,9 +3,10 @@ import { RouterLink } from '@angular/router';
 
 import { EscalationTakeover } from 'fleet/chunk-detail';
 import { compactRef, FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitProseBlock, KitSwatch } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitProseBlock, KitRef, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import type { ProjectMarker } from '../core/project-marker';
+import type { RevisionPin } from '../core/revision-pin.model';
 
 /** One `add` op a delivered set's artifact published — `findingClass` rather than
  * the wire's `class` (`AddedFindingView.class`), so a template never confuses it
@@ -42,7 +43,8 @@ export interface RunDeltaGoneFindingVm {
  * hidden rather than rendered as an empty "none" block. */
 export interface RunDeltaSetVm {
   readonly findingSetId: string;
-  readonly revisionsLabel: string;
+  /** The revision each repository was swept at; empty when the sweep pinned none. */
+  readonly revisions: readonly RevisionPin[];
   readonly measurement: string | null;
   readonly added: readonly RunDeltaAddedFindingVm[];
   readonly observed: readonly RunDeltaObservedFindingVm[];
@@ -90,7 +92,7 @@ function findingRoute(findingId: string): readonly string[] {
 @Component({
   selector: 'app-run-delta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, KitProseBlock, EscalationTakeover, RouterLink, FleetWhen, AppLink],
+  imports: [KitSwatch, KitAsyncState, KitProseBlock, EscalationTakeover, RouterLink, FleetWhen, AppLink, KitRef],
   templateUrl: './run-delta.html',
   styleUrl: './run-delta.css',
 })

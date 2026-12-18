@@ -11,7 +11,7 @@
     @if (card().branch; as branch) {
       <span class="item" [attr.data-testid]="branchTestid()">
         <span class="meta-label">branch</span>
-        <span class="value">{{ branch.name }}</span>
+        <span fleetKitRef class="branch">{{ branch.name }}</span>
         @if (branch.marker !== 'base') {
           <fleet-kit-badge [tone]="branchMarkerTone(branch.marker)" variant="soft">{{ branch.marker }}</fleet-kit-badge>
         }

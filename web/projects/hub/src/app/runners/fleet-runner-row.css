@@ -121,10 +121,13 @@
 .claim-link:focus-visible .c-id {
   text-decoration: underline;
 }
+.claim-link:focus-visible {
+  outline: 1px solid var(--c-focus);
+  outline-offset: 2px;
+}
 /* The id never gives way; the node is the one thing on the line that clips, to a single line. */
 .c-id {
   flex: none;
-  color: var(--amber-hi);
 }
 .node {
   color: var(--label);

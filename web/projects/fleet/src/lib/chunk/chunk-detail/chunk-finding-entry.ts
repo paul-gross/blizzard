@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import type { FindingCandidate } from './artifact-structured.model';
 import { KitProseBlock } from '../../kit/kit-prose-block';
+import { KitRef } from '../../kit/kit-ref';
 import { shortCommitHash } from '../../core/commit-hash';
 
 /** The fields a finding reads by before it has an identity — a survey's
@@ -24,7 +25,7 @@ export type FindingEntryView = FindingCandidate;
 @Component({
   selector: 'fleet-chunk-finding-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitProseBlock],
+  imports: [KitProseBlock, KitRef],
   templateUrl: './chunk-finding-entry.html',
   styleUrl: './chunk-finding-entry.css',
 })

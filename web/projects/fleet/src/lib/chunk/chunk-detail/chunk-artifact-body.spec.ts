@@ -133,7 +133,7 @@ describe('ChunkArtifactBody', () => {
     it('shows the commit as its first seven characters, the full hash in its title', async () => {
       const commit = (await render('full')).querySelector('.a-commit');
       expect(commit?.textContent?.trim()).toBe('@ 0123456');
-      expect(commit?.getAttribute('title')).toBe(LINKED.commit_hash);
+      expect(commit?.querySelector('[fleetKitRef]')?.getAttribute('title')).toBe(LINKED.commit_hash);
     });
 
     it('links the branch out in full mode', async () => {

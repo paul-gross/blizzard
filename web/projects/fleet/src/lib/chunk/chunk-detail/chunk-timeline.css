@@ -17,19 +17,15 @@
   color: var(--label-dim);
   font-size: var(--fs-label);
 }
+span.graph-link {
+  color: var(--c-body);
+}
 .graph-link {
   min-width: 0;
-  color: var(--amber);
   font-size: var(--fs-xs);
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-a.graph-link:hover,
-a.graph-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 /* One row per judged node: the attempt, the node column, and the verdict.
    `<ol>` owns the track sizes; every `<li class="step-item">` adopts them via

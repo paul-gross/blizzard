@@ -151,13 +151,6 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--amber-hi);
-  text-decoration: none;
-}
-.c-link:hover,
-.c-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 /* Holds a colourless chunk's ref on the same x as its neighbours'. */
 .sw-none {

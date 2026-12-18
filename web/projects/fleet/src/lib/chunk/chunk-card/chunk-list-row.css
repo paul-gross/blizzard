@@ -69,7 +69,6 @@
 }
 /* The chunk's id heads the work, ahead of the items it carries. */
 .id {
-  color: var(--edge);
   font-size: var(--fs-xs);
   letter-spacing: 0.04em;
 }
@@ -204,12 +203,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 6px;
-}
-.prs a {
-  color: var(--cyan);
-}
-.commit {
-  color: var(--label);
 }
 .merge-wait {
   color: var(--amber-hi);

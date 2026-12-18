@@ -30,7 +30,7 @@ describe('DeliveryChunk', () => {
 
   it('names a chunk with no work items by its short id alone', async () => {
     const el = (await render({})).nativeElement as HTMLElement;
-    expect(texts(el, '.ref')).toEqual(['C-0001']);
+    expect(texts(el, '[fleetKitRef]')).toEqual(['C-0001']);
   });
 
   it('holds a skeleton in place of each title while the titles are read', async () => {

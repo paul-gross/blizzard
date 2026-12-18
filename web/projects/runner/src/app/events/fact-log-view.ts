@@ -6,6 +6,7 @@ import {
   injectNowSignal,
   type LocalClockWithDay,
 } from 'fleet/core';
+import { KitRef } from 'fleet/kit';
 
 import type { PanelFact } from '../core/panel-reads.model';
 
@@ -17,6 +18,7 @@ import type { PanelFact } from '../core/panel-reads.model';
 @Component({
   selector: 'app-fact-log-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitRef],
   templateUrl: './fact-log-view.html',
   styleUrl: './fact-log-view.css',
 })

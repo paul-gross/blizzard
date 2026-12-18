@@ -141,11 +141,11 @@ describe('FleetFindingPanel', () => {
     // Under emulated encapsulation an element is styleable only by the component
     // whose content attribute it carries — the whole reason these rows arrive as
     // templates rather than as projected content. The revision span must still carry
-    // the panel's own attribute (so `.fp-rev` reaches it), while the `<dd>` around it
+    // the panel's own attribute (so its stylesheet can reach it), while the `<dd>` around it
     // carries the kit's (so `.kv dd` owns the grid cell).
     const contentAttr = (node: Element) => node.getAttributeNames().filter((n) => n.startsWith('_ngcontent'));
     const locus = el.querySelector('.fp-locus')!;
-    const rev = el.querySelector('[data-testid="fp-introduced"] .fp-rev')!;
+    const rev = el.querySelector('[data-testid="fp-introduced"] [fleetKitRef]')!;
     const dd = el.querySelector('[data-testid="fp-introduced"]')!;
 
     expect(contentAttr(locus).length).toBe(1);

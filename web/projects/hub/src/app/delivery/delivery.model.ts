@@ -67,6 +67,7 @@ export function deliveryWhen(iso: string | null, now: number): DeliveryWhen | nu
 
 /** A PR or commit link in a row's links column, its repository named dimly before it. */
 export interface DeliveryLink {
+  readonly kind: 'commit' | 'pr';
   /** The repository's short name: `blizzard`. */
   readonly repo: string;
   /** `#1795` or a short commit hash. */
@@ -251,7 +252,7 @@ function repoName(forge: string): string {
 }
 
 function prLink(pr: DeliveryPr): DeliveryLink {
-  return { repo: repoName(pr.repo), text: `#${pr.number}`, url: pr.url, title: `${pr.repo}#${pr.number}` };
+  return { kind: 'pr', repo: repoName(pr.repo), text: `#${pr.number}`, url: pr.url, title: `${pr.repo}#${pr.number}` };
 }
 
 /** `graph/node · host/runner`, the runner part only while one holds the chunk. */
@@ -283,6 +284,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const facts = chunkFacts(chunk.chunk_id, inputs.facts);
   const landedAt = (facts.find((fact) => fact.kind === 'landed') ?? facts.find((fact) => fact.verdict === 'landed'))?.at;
   const commits = chunk.landed_repos.map((landed) => ({
+    kind: 'commit' as const,
     repo: repoName(landed.repo),
     text: shortCommitHash(landed.commit_hash),
     url: landed.url,

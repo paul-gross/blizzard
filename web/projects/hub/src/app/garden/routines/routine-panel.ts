@@ -8,16 +8,18 @@ import {
   type KitAsyncStateValue,
   KitBadge,
   KitButton,
+  KitErrorLine,
   type KitFact,
   KitFactList,
-  KitPanel,
-  KitProseBlock,
-  KitErrorLine,
   KitField,
   KitForm,
+  KitLink,
+  KitPanel,
+  KitProseBlock,
+  KitRef,
   KitSectionHead,
-  KitTextInput,
   KitSwatch,
+  KitTextInput,
 } from 'fleet/kit';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
@@ -28,6 +30,7 @@ import { defaultUrgencyName, urgencyOptions } from '../../core/urgency-options.m
 import { recordCommands } from '../core/garden-record.domain';
 import type { RoutineEditDraft } from '../core/routine.domain';
 import type { ProjectMarker } from '../core/project-marker';
+import type { RevisionPin } from '../core/revision-pin.model';
 
 /** The routine's own record — its graph alone is editable here. `RoutineView` also carries `routine_id`/`created_at`, neither
  * displayed here — identity is the list's own compact ref (`RoutineListRowVm`),
@@ -84,7 +87,8 @@ export interface LastSweptRowVm {
   readonly scopeSlug: string;
   readonly findingSetId: string | null;
   readonly producedAt: string | null;
-  readonly revisionsLabel: string;
+  /** The revision each repository was swept at; empty when the sweep pinned none. */
+  readonly revisions: readonly RevisionPin[];
 }
 
 /** One scope related to the selected routine — `isDefault` marks whether this scope
@@ -174,7 +178,7 @@ export interface RoutinePanelVm {
 @Component({
   selector: 'app-routine-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink, KitRef, KitLink],
   templateUrl: './routine-panel.html',
   styleUrl: './routine-panel.css',
 })

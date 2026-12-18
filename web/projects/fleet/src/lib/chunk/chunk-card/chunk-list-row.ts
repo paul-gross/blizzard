@@ -6,6 +6,8 @@ import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
 import { KitSkeleton } from '../../kit/kit-skeleton';
 import { projectTint } from '../../kit/kit-swatch-color';
+import { KitRef } from '../../kit/kit-ref';
+import { KitLink } from '../../kit/kit-link';
 import { ChunkBlocked } from './chunk-blocked';
 import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } from './chunk-card.model';
 
@@ -25,7 +27,7 @@ import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } f
 @Component({
   selector: 'fleet-chunk-list-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton],
+  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink],
   templateUrl: './chunk-list-row.html',
   styleUrl: './chunk-list-row.css',
 })

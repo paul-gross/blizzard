@@ -20,7 +20,7 @@
         @if (row.lines[0]?.label; as label) {
           <span class="iss" data-testid="glance-work-ref">{{ label }}</span>
         }
-        <span class="cid">{{ row.shortId }}</span>
+        <span fleetKitRef class="chunk-id">{{ row.shortId }}</span>
       </span>
       @for (line of row.lines; track $index; let first = $first) {
         @if (!first && line.label) {

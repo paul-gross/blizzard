@@ -78,7 +78,7 @@
         @if (line.kind === 'held') {
           <div class="env held" data-testid="fleet-env-held">
             <fleet-kit-beacon class="env-dot" aria-hidden="true" [active]="true" tone="amber" />
-            <span class="chunk" [title]="line.chunk.chunkId">{{ line.chunk.shortRef }}</span>
+            <span fleetKitRef [title]="line.chunk.chunkId">{{ line.chunk.shortRef }}</span>
             <span class="node">{{ line.chunk.step }}</span>
             <span class="holder">{{ line.chunk.runnerName }}</span>
             <span class="envs">{{ line.chunk.environments }} {{ line.chunk.environments === 1 ? 'env' : 'envs' }}</span>

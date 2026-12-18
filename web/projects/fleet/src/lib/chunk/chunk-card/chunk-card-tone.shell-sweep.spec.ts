@@ -9,7 +9,7 @@ import type { ChunkCardView } from './chunk-card.model';
 import { ChunkListRow } from './chunk-list-row';
 
 /**
- * Status edges retain their tone while the card's identity stays gold; list-row identities retain their tone.
+ * Status edges retain their tone while the chunk's identity stays gold, on a card and a list row alike.
  * A selected card's or row's edge yields to the selection cyan.
  * See `blizzard-context:/verification/blizzard/commands/web/shell-sweep.md` §web:shell-sweep.
  */
@@ -62,22 +62,21 @@ function resolved(root: HTMLElement, color: string): string {
 }
 
 const SURFACES = [
-  { name: 'card', component: ChunkCard, edge: '[data-testid="chunk-card"]', id: '[data-testid="chunk-id"]', goldId: true },
-  { name: 'list row', component: ChunkListRow, edge: '[data-testid="list-row"]', id: '[data-testid="list-row-id"]', goldId: false },
+  { name: 'card', component: ChunkCard, edge: '[data-testid="chunk-card"]', id: '[data-testid="chunk-id"]' },
+  { name: 'list row', component: ChunkListRow, edge: '[data-testid="list-row"]', id: '[data-testid="list-row-id"]' },
 ] as const;
 
 describe('chunk card tone shell sweep (web:shell-sweep)', () => {
   beforeAll(loadDesignTokens);
 
   for (const surface of SURFACES) {
-    it(`draws a ${surface.name}'s tone edge and ${surface.goldId ? 'gold' : 'tone'} identity in every tone`, async () => {
+    it(`draws a ${surface.name}'s tone edge and gold identity in every tone`, async () => {
       for (const tone of TONES) {
         const root = await render(surface.component, { ...VIEW, tone });
         try {
           const want = resolved(root, toneColor(tone));
           expect(getComputedStyle(root.querySelector<HTMLElement>(surface.edge)!).borderLeftColor, `${tone}: edge`).toBe(want);
-          const identity = surface.goldId ? resolved(root, 'var(--amber)') : want;
-          expect(getComputedStyle(root.querySelector<HTMLElement>(surface.id)!).color, `${tone}: id`).toBe(identity);
+          expect(getComputedStyle(root.querySelector<HTMLElement>(surface.id)!).color, `${tone}: id`).toBe(resolved(root, 'var(--c-ref)'));
         } finally {
           root.remove();
         }

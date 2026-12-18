@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { KitBadge } from 'fleet/kit';
+import { KitBadge, KitRef } from 'fleet/kit';
 
 import { branchMarkerTone, lifecycleTone } from '../../core/lifecycle-tone';
 import { RecordCard, TypedRecordCard } from './record-card';
@@ -9,7 +9,7 @@ import type { RepositoryCardVm } from './record-cards.model';
 @Component({
   selector: 'app-repository-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitBadge, RecordCard],
+  imports: [KitBadge, RecordCard, KitRef],
   templateUrl: './repository-card.html',
   styleUrl: './record-card-meta.css',
 })

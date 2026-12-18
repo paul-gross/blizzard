@@ -7,12 +7,14 @@ import {
   type KitAsyncStateValue,
   KitBadge,
   KitButton,
+  KitLink,
   KitMarkdown,
   KitPanel,
   KitProseBlock,
+  KitRef,
   KitSectionHead,
-  type Tone,
   KitSwatch,
+  type Tone,
 } from 'fleet/kit';
 import type { FindingTriageVerb } from '../core/finding-triage-verb.domain';
 import type { FindingExit, FindingState } from '../core/finding.domain';
@@ -133,7 +135,7 @@ export interface ProposalPanelVm {
 @Component({
   selector: 'app-proposal-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitPanel, KitProseBlock, KitSectionHead, RouterLink, AppLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitPanel, KitProseBlock, KitSectionHead, RouterLink, AppLink, KitRef, KitLink],
   templateUrl: './proposal-panel.html',
   styleUrl: './proposal-panel.css',
 })

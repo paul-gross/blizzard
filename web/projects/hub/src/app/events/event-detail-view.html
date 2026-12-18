@@ -4,13 +4,13 @@
     @if (event(); as ev) {
       <ng-template #runnerFact>
         @if (ev.runnerId; as id) {
-          <a class="runner-link" data-testid="event-detail-runner"
+          <a fleetKitLink data-testid="event-detail-runner"
             [routerLink]="['/fleet', fleetId(id)] | appLink">{{ runnerName(id, ev.runnerName) }} ({{ id }})</a>
         }
       </ng-template>
       <ng-template #chunkFact>
         @if (ev.chunkId; as id) {
-          <a class="chunk-link" data-testid="event-detail-chunk"
+          <a fleetKitRef data-testid="event-detail-chunk"
             [routerLink]="(mobile() ? ['/board', 'chunk', id] : ['/board']) | appLink: (mobile() ? null : { chunk: id })">{{ id }}</a>
         }
       </ng-template>

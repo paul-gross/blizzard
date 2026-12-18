@@ -268,7 +268,7 @@ describe('BoardList', () => {
         ),
       );
       expect(el.querySelector('.prs a')?.textContent?.trim()).toBe('9f2c4e1');
-      expect(el.querySelector('.prs .commit')?.textContent?.trim()).toBe('9f2c4e1');
+      expect(el.querySelector('.prs span[fleetKitRef]')?.textContent?.trim()).toBe('9f2c4e1');
     });
 
     it("tints the row by its project's color, and leaves a project-less row untinted", async () => {

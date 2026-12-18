@@ -17,9 +17,7 @@ fleet-kit-async-state { display: flex; flex-direction: column; flex: 1; min-heig
 .headline { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
 .what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
 .kind { color: var(--label-dim); }
-.name { color: var(--cyan); overflow-wrap: anywhere; }
-a.name { text-decoration: none; }
-a.name:hover { text-decoration: underline; }
+.name { overflow-wrap: anywhere; }
 .name.plain { color: var(--text); }
 .sentence { color: var(--cyan); }
 .op { font-weight: 700; color: var(--text); }

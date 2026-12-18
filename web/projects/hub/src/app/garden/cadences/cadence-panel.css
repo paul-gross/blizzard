@@ -106,22 +106,10 @@ fleet-kit-panel {
   margin-right: 8px;
   color: var(--label);
 }
-/* The chore's short id — the gold reference color of `run-delta.css`'s `.rd-ref`. */
-.cp-ref {
-  color: var(--amber-hi);
-}
 .cp-note {
   margin: 0;
   color: var(--label);
   overflow-wrap: anywhere;
-}
-.cp-link {
-  color: var(--cyan);
-  text-decoration: none;
-}
-.cp-link:hover,
-.cp-link:focus-visible {
-  text-decoration: underline;
 }
 /* The errands table scrolls inside its own box at a narrow width rather than widening the panel. */
 .cp-table-wrap {

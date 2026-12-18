@@ -22,7 +22,6 @@
   min-width: 0;
 }
 .fe-ref {
-  color: var(--label-dim);
   font-size: var(--fs-label);
 }
 .fe-introduced {

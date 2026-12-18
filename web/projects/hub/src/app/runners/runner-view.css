@@ -206,13 +206,5 @@
 }
 
 .host-link {
-  color: inherit;
   font-weight: normal;
-  text-decoration: none;
-}
-.host-link:hover,
-.host-link:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  outline: none;
 }

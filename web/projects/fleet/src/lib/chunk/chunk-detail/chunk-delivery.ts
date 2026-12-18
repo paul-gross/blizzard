@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { ChunkDetail, ChunkLandedRepo, ChunkPr } from '../chunk-page/chunk-detail.model';
 import { shortCommitHash } from '../../core/commit-hash';
 import { FleetWhen } from '../../core/when-display/fleet-when';
+import { KitRef } from '../../kit/kit-ref';
+import { KitLink } from '../../kit/kit-link';
 
 /** One repo's delivery: its PR (open or closed) and its landed commit, either of which may be absent. */
 interface DeliveryRow {
@@ -16,7 +18,7 @@ interface DeliveryRow {
 @Component({
   selector: 'fleet-chunk-delivery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen],
+  imports: [FleetWhen, KitRef, KitLink],
   templateUrl: './chunk-delivery.html',
   styleUrl: './chunk-delivery.css',
 })

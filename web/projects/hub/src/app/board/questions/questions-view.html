@@ -34,7 +34,7 @@
           [attr.data-chunk]="q.chunk_id"
         >
           <span class="h">
-            <span class="cid" data-testid="rail-question-chunk">{{ shortId(q.chunk_id) }}</span>
+            <span fleetKitRef class="chunk-id" data-testid="rail-question-chunk">{{ shortId(q.chunk_id) }}</span>
             @let who = runner(q);
             <span class="rid" data-testid="rail-question-runner" [attr.title]="runnerTooltip(q)">
               @if (who.host; as host) {

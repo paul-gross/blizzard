@@ -35,7 +35,7 @@
                     } @else {
                       <span class="kind">{{ c.kindLabel }}</span>
                       @if (c.route; as route) {
-                        <a class="name" [routerLink]="route | appLink" [attr.title]="c.name">{{ c.name }}</a>
+                        <a fleetKitLink class="name" [routerLink]="route | appLink" [attr.title]="c.name">{{ c.name }}</a>
                       } @else {
                         <span class="name plain" [attr.title]="c.name">{{ c.name }}</span>
                       }

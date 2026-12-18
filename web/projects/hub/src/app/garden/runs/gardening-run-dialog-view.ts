@@ -5,13 +5,15 @@ import { RouterLink } from '@angular/router';
 import { FleetWhen, type Urgency, type UrgencyReference } from 'fleet/core';
 import {
   KitAsyncState,
+  type KitAsyncStateValue,
   KitButton,
   KitField,
   KitForm,
+  KitLink,
   KitOption,
   KitOptionGroup,
+  KitRef,
   KitTextInput,
-  type KitAsyncStateValue,
 } from 'fleet/kit';
 import { KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
@@ -49,6 +51,8 @@ import { GardeningRunScopeField } from './gardening-run-scope-field';
     KitTextInput,
     RouterLink,
     AppLink,
+    KitRef,
+    KitLink,
   ],
   templateUrl: './gardening-run-dialog-view.html',
   styleUrl: './gardening-run-dialog-view.css',
