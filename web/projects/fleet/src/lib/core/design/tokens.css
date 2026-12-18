@@ -93,6 +93,11 @@
    */
   --card-accent-width: 3px;
 
+  /* The inset of a panel's body, and inline of its header bar — `KitPanel` applies it. A row that runs the width of
+   * an edge-to-edge body pads itself by these, so its content lines up with the header's label. */
+  --panel-inset-block: 10px;
+  --panel-inset-inline: 12px;
+
   /*
    * Overlay opacities — the discrete black washes used for panel
    * headers, table heads, pressed/inset surfaces, and the engraved-label text
@@ -135,7 +140,7 @@
    * the padding belongs to the row (or the card, or the accordion section)
    * that actually carries the background, so that background reaches the
    * container's full width rather than floating inset from it with a gap on
-   * both sides. See `chunk-timeline.ts` and `kit-panel.ts`.
+   * both sides. A panel holding such rows sets `KitPanel`'s `inset` false.
    */
   --surface-resting: var(--panel);
   --surface-hover: var(--panel-hover);

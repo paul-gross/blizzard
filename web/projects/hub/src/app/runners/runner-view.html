@@ -9,6 +9,7 @@
   label="Fleet registry"
   [count]="rail().rows.length || null"
   countTestid="runners-count"
+  [inset]="false"
 >
   <ng-container *ngTemplateOutlet="content" />
 </fleet-kit-panel>

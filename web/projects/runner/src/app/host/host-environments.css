@@ -5,7 +5,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 5px 10px;
+  padding: 5px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   background: var(--overlay-20);
   font-size: var(--fs-sm);
@@ -24,7 +24,7 @@
   grid-template-columns: 12px minmax(48px, 160px) max-content minmax(0, 1fr) minmax(0, 160px);
   align-items: center;
   gap: 10px;
-  padding: 4px 10px;
+  padding: 4px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
 }

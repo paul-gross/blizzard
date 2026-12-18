@@ -19,7 +19,7 @@ fleet-kit-panel.fill {
   display: grid;
   grid-template-columns: 64px 1fr;
   gap: 14px;
-  padding: 2px 8px;
+  padding: 2px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
   line-height: 1.5;

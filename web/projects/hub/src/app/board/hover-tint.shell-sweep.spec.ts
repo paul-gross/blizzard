@@ -292,8 +292,8 @@ describe('chunk-timeline (Quick Reference) full-bleed row shell sweep (web:shell
     fixture.componentRef.setInput('detail', TIMELINE_DETAIL);
     fixture.componentRef.setInput('activatable', true);
     await fixture.whenStable();
-    // A zero-padded wrapper, standing in for `kit-panel.ts`'s own zero-padded
-    // `.p-body` — this is the ancestor the General tab's real composition site
+    // A zero-padded wrapper, standing in for the body of a `fleet-kit-panel`
+    // with `inset` false — this is the ancestor the General tab's real composition site
     // (`chunk-general-tab.html`) actually wraps this component in.
     const wrapper = document.createElement('div');
     wrapper.style.width = '360px';

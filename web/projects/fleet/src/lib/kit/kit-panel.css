@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px;
+  padding: 4px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   background: var(--kit-panel-header-bg, var(--overlay-25));
   flex: none;
@@ -50,6 +50,13 @@
   overflow-x: hidden;
   flex: 1;
   min-height: 0;
+  /* An edge-to-edge body leaves an inline status line to pad itself, on the header label's line. */
+  --kit-async-state-pad: var(--panel-inset-block) var(--panel-inset-inline);
+}
+/* The body already holds the inset, so an inline status line in it adds none. */
+.p-body--inset {
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
+  --kit-async-state-pad: 0;
 }
 /* bodyScroll(false): this panel's content owns its own scrolling, so
    .p-body only clips — a second auto scrollbar here is exactly the bug:

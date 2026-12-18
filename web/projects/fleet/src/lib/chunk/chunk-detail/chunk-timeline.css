@@ -1,6 +1,6 @@
 /* The dock has no chrome of its own around this component, so this host
-   pads itself vertically — `fleet-kit-panel`'s zero-padded `.p-body`
-   (kit-panel.ts) means a panel-wrapped consumer isn't double-padded; the
+   pads itself vertically — a panel wrapping it sets `inset` false, so it
+   isn't double-padded; the
    dock's own `.d-sec` (chunk-detail-panel.ts) drops its padding here to
    match. Horizontal padding lives on `.step`/the section heading instead of
    here (below) — a row's own hover/selected background has to reach this

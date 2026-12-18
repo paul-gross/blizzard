@@ -13,32 +13,28 @@
   }}</span>
 </div>
 <fleet-kit-panel class="sec" label="Workspace" [count]="slotsLabel()" [bodyScroll]="false" data-testid="fleet-runner-workspace">
-  <div class="sec-bd">
-    <fleet-kit-fact-list [rows]="detail().facts" />
-    @if (slotsLabel() !== null) {
-      <fleet-kit-slot-bar
-        class="slot-bar"
-        data-testid="fleet-runner-slot-bar"
-        [used]="detail().row.used"
-        [total]="detail().row.env_capacity ?? 0"
-      />
-    }
-  </div>
+  <fleet-kit-fact-list [rows]="detail().facts" />
+  @if (slotsLabel() !== null) {
+    <fleet-kit-slot-bar
+      class="slot-bar"
+      data-testid="fleet-runner-slot-bar"
+      [used]="detail().row.used"
+      [total]="detail().row.env_capacity ?? 0"
+    />
+  }
 </fleet-kit-panel>
 <!-- Only a runner reporting a subscription has usage to show; one on API credentials leaves the
      panel out entirely. -->
 @if (detail().row.subscriptionPaces.length > 0) {
   <fleet-kit-panel class="sec" label="Subscription usage" [bodyScroll]="false" data-testid="fleet-subscriptions">
-    <div class="sec-bd">
-      <fleet-subscription-pace-group
-        class="subs"
-        data-testid="fleet-runner-subscription-groups"
-        [subscriptionPaces]="detail().row.subscriptionPaces"
-      />
-    </div>
+    <fleet-subscription-pace-group
+      class="subs"
+      data-testid="fleet-runner-subscription-groups"
+      [subscriptionPaces]="detail().row.subscriptionPaces"
+    />
   </fleet-kit-panel>
 }
-<fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" data-testid="fleet-runner-detail">
+<fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" [inset]="false" data-testid="fleet-runner-detail">
   <div role="list">
     <app-fleet-runner-row
       [row]="detail().row"

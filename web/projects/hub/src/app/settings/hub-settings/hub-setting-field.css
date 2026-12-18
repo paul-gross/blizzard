@@ -4,16 +4,20 @@
 }
 .setting {
   position: relative;
-  padding: 14px 0 14px 14px;
-  border-left: 2px solid transparent;
-  margin-left: -16px;
-  padding-left: 14px;
+  padding: 14px 0;
 }
-.setting.changed {
-  border-left-color: var(--cyan);
+/* A changed or refused setting's edge, drawn on the panel's own left edge so the setting's text keeps the inset. */
+.setting.changed::before,
+.setting.invalid::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(-1 * var(--panel-inset-inline));
+  width: 2px;
+  background: var(--cyan);
 }
-.setting.invalid {
-  border-left-color: var(--red);
+.setting.invalid::before {
+  background: var(--red);
 }
 .head {
   display: flex;

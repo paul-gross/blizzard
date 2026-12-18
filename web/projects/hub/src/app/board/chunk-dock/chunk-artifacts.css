@@ -1,8 +1,8 @@
 /* Same flush-to-border problem as chunk-timeline.ts's node history, and the
    same fix: this host pads itself so the dock (chunk-detail-panel.ts,
    whose own `.d-sec` drops its padding for this section) and any
-   `fleet-kit-panel`-wrapped consumer (whose `.p-body` is deliberately
-   zero-padded) both get breathing room around the artifact list. */
+   `fleet-kit-panel`-wrapped consumer (which sets the panel's `inset` false)
+   both get breathing room around the artifact list. */
 :host {
   display: block;
   padding: 6px 0;

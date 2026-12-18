@@ -28,7 +28,8 @@
   transform: none;
   text-align: left;
   display: block;
-  padding: 10px 8px;
+  /* Set to 0 where the container already insets the line. */
+  padding: var(--kit-async-state-pad, 10px 8px);
   margin: 0;
   font-size: var(--fs-sm);
   letter-spacing: 0.08em;

@@ -3,7 +3,7 @@
   min-width: 0;
 }
 .runner {
-  padding: 10px;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }

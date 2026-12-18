@@ -45,7 +45,7 @@
   [hasSelection]="findingId() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gf-list" label="Findings">
+  <fleet-kit-panel kit-master-detail-list class="gf-list" label="Findings" [inset]="false">
     <app-finding-list
       [rows]="findingListRows()"
       [state]="bucketState()"
