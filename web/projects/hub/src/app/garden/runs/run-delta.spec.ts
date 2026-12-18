@@ -90,6 +90,18 @@ describe('FleetRunDelta', () => {
     expect(heading?.querySelector('[title]')?.getAttribute('title')).toBe('fins_01M1KANH0RZEABSD44RCEH6G9B');
   });
 
+  it('pins each set revision as a ref after its repo, and a set that pins none reads as a dash', async () => {
+    const bare = { ...VM.sets[1], findingSetId: 'fins_3', revisions: [] };
+    const fixture = await mount({ vm: { ...VM, sets: [VM.sets[1], bare] } });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const pinned = el.querySelector('[data-testid="gardening-run-delta-set-fins_2"] .rd-set-revisions');
+    expect(pinned?.textContent).toBe('web@fedcba');
+    expect(pinned?.querySelector('[fleetKitRef]')?.textContent).toBe('fedcba');
+    const none = el.querySelector('[data-testid="gardening-run-delta-set-fins_3"] .rd-set-revisions');
+    expect(none?.textContent?.trim()).toBe('—');
+  });
+
   it('keeps each delivered set’s added/observed/gone in their own distinct groups, never merged across sets', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;

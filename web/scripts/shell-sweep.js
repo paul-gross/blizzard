@@ -287,7 +287,8 @@
  *   - projects/hub/src/app/board/board-list/board-list.shell-sweep.spec.ts — the board
  *     list's rows stay inside the list, an armed row's reorder grip clears its lane icon,
  *     and the READY/BACKLOG line sits between the two ranked runs, at a wide centre
- *     column and at the narrowest the desktop board renders.
+ *     column and at the narrowest the desktop board renders. A row's pull request and
+ *     commit links keep their whole focus ring.
  *   - projects/hub/src/app/board/board-shell/board-shell.shell-sweep.spec.ts — a
  *     120-character current-node name truncates inside its card: every lane stays
  *     inside a 1440px viewport.

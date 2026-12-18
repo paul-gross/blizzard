@@ -86,8 +86,8 @@ function findingRoute(findingId: string): readonly string[] {
  * The header meta line matches `proposal-panel.html`'s own shape: one uniform,
  * `·`-separated sequence. The chunk id is the one element that differs from its
  * neighbours — it is a link (`routerLink` to the board's chunk detail), styled
- * through `.rd-ref`, the same reference-link color every other id this panel
- * names (a finding-set heading, an added/observed/gone finding) also uses.
+ * as a kit ref, like every other id this panel names (a finding-set heading, an
+ * added/observed/gone finding).
  */
 @Component({
   selector: 'app-run-delta',

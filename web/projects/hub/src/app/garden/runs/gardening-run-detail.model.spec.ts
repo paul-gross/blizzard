@@ -57,7 +57,7 @@ describe('runDeltaVm', () => {
     ]);
   });
 
-  it('labels a set with no revisions as a dash', () => {
+  it('lists no revisions for a set that pins none', () => {
     const bare = { ...set, revisions: {} };
     expect(runDeltaVm(delta({ sets: [bare] }), noMintedAt, [])?.sets[0].revisions).toEqual([]);
   });

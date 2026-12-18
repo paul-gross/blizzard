@@ -163,6 +163,9 @@
 .holder {
   display: flex;
   flex-direction: column;
+  /* Its links sit flush with the cell's edge, so the clip leaves room for their focus ring. */
+  overflow: clip;
+  overflow-clip-margin: 3px;
 }
 /* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
    the separator never. */

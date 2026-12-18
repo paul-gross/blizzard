@@ -136,6 +136,32 @@ describe('board list shell sweep (web:shell-sweep)', () => {
     });
   }
 
+  it("leaves room for the focus ring of every pull request and commit link in a row", async () => {
+    const landed = { landedRepos: [{ repo: 'owner/repo', commit_hash: 'a1b2c3d4e5f6', url: 'https://example.test/commit/a1b2c3d' }] };
+    const root = await render(1100, { live: [entry('running', 'RUN1', landed)], ready: [], backlog: [], done: [] });
+    try {
+      const links = [...root.querySelectorAll<HTMLElement>('.holder a')];
+      expect(links.map((link) => link.textContent?.trim()), 'fixture defect — wrong links').toEqual(['#7', 'a1b2c3d']);
+      for (const link of links) {
+        link.focus({ focusVisible: true } as FocusOptions);
+        const style = getComputedStyle(link);
+        expect(style.outlineStyle, `${link.textContent}: no focus ring`).toBe('solid');
+        const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        const box = link.getBoundingClientRect();
+        for (let clip = link.parentElement!; !clip.matches('[data-testid="list-row"]'); clip = clip.parentElement!) {
+          const { overflowX, overflowClipMargin } = getComputedStyle(clip);
+          if (overflowX === 'visible') continue;
+          const room = overflowX === 'clip' ? parseFloat(overflowClipMargin) || 0 : 0;
+          const edge = clip.getBoundingClientRect();
+          expect(box.left - ring, `${link.textContent}: ring clipped on the left`).toBeGreaterThanOrEqual(edge.left - room);
+          expect(box.bottom + ring, `${link.textContent}: ring clipped below`).toBeLessThanOrEqual(edge.bottom + room);
+        }
+      }
+    } finally {
+      root.remove();
+    }
+  });
+
   it("colors each row's left edge as its lane icon, and a selected row's edge cyan", async () => {
     const statuses = ['ready', 'running', 'waiting_on_human', 'paused', 'needs_human', 'not_ready', 'done'] as const;
     const groups: BoardListGroups = {

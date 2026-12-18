@@ -17,7 +17,7 @@ import { WorkRefLink } from '../work-ref-link/work-ref-link';
  * the status text, and the {@link Tone} it colors the badge by.
  *
  * Renders the **full** `ch_…` id, not `compactRef`'s short form
- * (`compact-ref.ts`). That id is a single unbroken token, so `.cid` allows a
+ * (`compact-ref.ts`). That id is a single unbroken token, so `.chunk-id` allows a
  * mid-token break (`overflow-wrap: anywhere`, with `min-width: 0` so the flex
  * item can shrink) rather than widening a phone-width page.
  */

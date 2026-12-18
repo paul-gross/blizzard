@@ -206,7 +206,7 @@ test('test_board_browser_live_group_reorder_answer_and_pause', async ({ api, iss
   await expect(viewer).toBeVisible();
   if (artifact.kind === 'asset') await expect(viewer).toContainText(artifact.content.slice(0, 40));
   // A commit reads by its short hash, the full one its title.
-  else await expect(viewer.locator('.a-commit')).toHaveAttribute('title', artifact.commit_hash);
+  else await expect(viewer.locator('.a-commit [fleetKitRef]')).toHaveAttribute('title', artifact.commit_hash);
 
   // The breadcrumb navigates back client-side with B re-selected; a fresh mount of the same URL does too.
   await page.getByTestId('mobile-chunk-back').click();

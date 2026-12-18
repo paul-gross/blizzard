@@ -377,6 +377,7 @@ describe('FleetRoutinePanel', () => {
     expect(swept?.textContent).toContain('blizzard@abc123');
     const never = el.querySelector('[data-testid="gardening-routine-last-swept-never-swept"]');
     expect(never?.querySelector('[data-testid="gardening-routine-last-swept-never"]')?.textContent).toBe('never');
+    expect(never?.querySelector('td:last-child')?.textContent?.trim()).toBe('—');
   });
 
   it('lists the related scopes, marking the routine default', async () => {
