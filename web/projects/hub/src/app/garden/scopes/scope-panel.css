@@ -51,9 +51,6 @@
   white-space: pre-line;
 }
 /* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
-fleet-kit-dialog {
-  --kit-dialog-width: 640px;
-}
 .sp-unswept {
   color: var(--label);
 }

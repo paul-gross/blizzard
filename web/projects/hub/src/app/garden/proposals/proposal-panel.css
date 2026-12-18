@@ -27,7 +27,7 @@
 .pp-body fleet-kit-markdown {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--prose-measure);
   min-width: 0;
 }
 .pp-title {

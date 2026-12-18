@@ -68,6 +68,8 @@ export class KitDialog {
    * close via {@link closed} but never flips it itself. */
   readonly open = input.required<boolean>();
 
+  readonly width = input<'narrow' | 'form' | 'wide'>('narrow');
+
   /** The dialog's accessible name (`aria-label`) — required, since a `role="dialog"`
    * with none is unnamed to assistive tech. */
   readonly ariaLabel = input.required<string>();

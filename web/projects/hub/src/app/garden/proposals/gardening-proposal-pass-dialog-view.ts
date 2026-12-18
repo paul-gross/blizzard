@@ -16,7 +16,6 @@ import { type ProposalPassDraft } from './proposal-pass.domain';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormField, KitDialog, KitField, KitForm, KitTextInput],
   templateUrl: './gardening-proposal-pass-dialog-view.html',
-  styleUrl: './gardening-proposal-pass-dialog-view.css',
 })
 export class GardeningProposalPassDialogView {
   readonly proposalTitle = input.required<string>();

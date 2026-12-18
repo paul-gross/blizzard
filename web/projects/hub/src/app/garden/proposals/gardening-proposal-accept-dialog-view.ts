@@ -20,7 +20,6 @@ import type { ProposalAcceptanceDraft } from './proposal-acceptance.domain';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormField, KitDialog, KitField, KitForm, KitOption, KitOptionGroup, KitSelect, KitTextInput],
   templateUrl: './gardening-proposal-accept-dialog-view.html',
-  styleUrl: './gardening-proposal-accept-dialog-view.css',
 })
 export class GardeningProposalAcceptDialogView {
   readonly proposalTitle = input.required<string>();

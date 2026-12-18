@@ -57,7 +57,7 @@
       </header>
 
       @if (editForm(); as edit) {
-        <fleet-kit-dialog
+        <fleet-kit-dialog width="form"
           [open]="true"
           [ariaLabel]="'Edit ' + panel.name"
           testid="gardening-cadence-edit-dialog"
@@ -159,7 +159,7 @@
             }
             @if (choreForm(); as open) {
               @if (open.key === chore.key) {
-                <fleet-kit-dialog
+                <fleet-kit-dialog width="form"
                   [open]="true"
                   [ariaLabel]="'Edit chore ' + chore.key"
                   [testid]="'gardening-chore-edit-dialog-' + chore.key"

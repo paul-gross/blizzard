@@ -27,7 +27,7 @@
 }
 .rd-set {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--prose-measure);
   min-width: 0;
   box-sizing: border-box;
   margin: 0;

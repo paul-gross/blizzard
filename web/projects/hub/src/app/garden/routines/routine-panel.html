@@ -67,7 +67,7 @@
         <fleet-kit-error-line [message]="actionError()" testid="gardening-routine-panel-error" />
 
         @if (editForm(); as edit) {
-          <fleet-kit-dialog
+          <fleet-kit-dialog width="form"
             [open]="true"
             [ariaLabel]="'Edit ' + panel.record.name"
             testid="gardening-routine-edit-dialog"
