@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import os
+import re
 import signal
 import sys
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cached_property, partial
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import patch
 
 import sqlalchemy as sa
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, event
 from structlog import get_logger
 
 from blizzard.foundation.clock import FixedClock
@@ -53,6 +58,11 @@ from blizzard.hub.store.internal.check_definitions import CheckDefinitionStore
 from blizzard.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+
+if TYPE_CHECKING:
+    from blizzard.hub.domain.chunk.model import Chunk
+    from blizzard.hub.domain.projects.model import ProjectId
+    from blizzard.hub.domain.runners.host import Host
 
 _TENANT = "uow_proof"
 _TIMEOUT = 10.0
@@ -349,8 +359,9 @@ def _wait_for_blocked_by(engine: Engine, holder: int) -> None:
 class _Hub:
     """The production pieces over one migrated engine, as ``composition`` wires them."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, root: Path) -> None:
         self.engine = engine
+        self.root = root
         self.errors = HubStoreErrorFactory(get_logger("uow_postgres"))
         self.connections = HubStoreConnections(engine, self.errors)
         self.store = TenantTeardownStore(self.connections)
@@ -367,6 +378,11 @@ class _Hub:
 
     def unit(self, tenant: TenantId) -> tx.HubTransactions:
         return tx.HubTransactions(self.scoped(tenant))
+
+    @cached_property
+    def world(self) -> _World:
+        """The wired hub over this store, built on first use and shared by every case racing its domain verbs."""
+        return _World(self)
 
     def create_tenant(self, tenant: str) -> None:
         with self.engine.begin() as conn:
@@ -741,8 +757,6 @@ def _case_check_definitions(hub: _Hub) -> None:
 
 def _case_duplicate_shell_completion(hub: _Hub) -> None:
     """Both callers pass the optimistic replay probe before either takes the chunk lock."""
-    from unittest.mock import patch
-
     from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
     from tests.support.scaffolding import build_hub, chunk_rows
     from tests.support.shell_visit import ShellVisit
@@ -775,8 +789,576 @@ def _case_duplicate_shell_completion(hub: _Hub) -> None:
                 raise RuntimeError(f"expected one row in {table.name} after duplicate shell submissions")
 
 
+#: The table a data-changing statement writes.
+_WRITTEN_TABLE = re.compile(r"\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)")
+
+
+def _written_table(statement: str) -> str | None:
+    match = _WRITTEN_TABLE.match(statement)
+    return match.group(1) if match else None
+
+
+def _race(
+    hub: _Hub,
+    first: Callable[[], object],
+    second: Callable[[], object],
+    *,
+    wrote: sa.Table,
+    beneath: sa.Table | None = None,
+) -> tuple[object, object]:
+    """Run two production verbs so that they overlap, and answer what each returned, or the exception it raised.
+
+    ``first`` is paused as it commits the transaction that wrote ``wrote``: everything is written, nothing is visible.
+    ``second`` then runs from its own unlocked reads until Postgres reports it blocked by ``first``'s backend, at a
+    statement writing the table whose lock must hold it back; only then does ``first`` commit. That table is ``tenants``
+    under the production guard, since every scoped write opens on its tenant's row. ``beneath`` names the table of a
+    narrower lock instead, and swaps in the guard that takes no tenant-row lock, so that lock alone orders the two."""
+    held, release = threading.Event(), threading.Event()
+    pids: dict[str, int] = {}
+    answers: dict[str, object] = {}
+    written = threading.Event()
+    threads = _Threads()
+    waits_on = s.tenants if beneath is None else beneath
+
+    def note(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if threading.current_thread().name == "first" and _written_table(statement) == wrote.name:
+            written.set()
+
+    def pause(conn: Connection) -> None:
+        if threading.current_thread().name != "first" or not written.is_set() or held.is_set():
+            return
+        pids["first"] = conn.connection.driver_connection.info.backend_pid  # pyright: ignore[reportOptionalMemberAccess]
+        held.set()
+        if not release.wait(_TIMEOUT):
+            raise TimeoutError("first verb was not released")
+
+    def keep(name: str, verb: Callable[[], object]) -> Callable[[], None]:
+        def run() -> None:
+            answers[name] = verb()
+
+        return run
+
+    guard = (
+        nullcontext()
+        if beneath is None
+        else patch.object(ScopedConnections, "_lock_open_tenant", _CompatibleGuard._lock_open_tenant)  # pyright: ignore[reportPrivateUsage]
+    )
+    event.listen(hub.engine, "before_cursor_execute", note)
+    event.listen(hub.engine, "commit", pause)
+    try:
+        with guard:
+            threads.start("first", keep("first", first))
+            try:
+                _await_hold(threads, held, wrote)
+                threads.start("second", keep("second", second))
+                _await_blocked_write(hub.engine, threads, pids["first"], waits_on)
+            finally:
+                release.set()
+                threads.join()
+    finally:
+        event.remove(hub.engine, "commit", pause)
+        event.remove(hub.engine, "before_cursor_execute", note)
+    outcome = {name: exc if exc is not None else answers[name] for name, exc in threads.outcomes.items()}
+    return outcome["first"], outcome["second"]
+
+
+def _await_hold(threads: _Threads, held: threading.Event, wrote: sa.Table) -> None:
+    """Wait for the first verb to pause, or fail at once when it ended without committing a write to ``wrote``."""
+    deadline = time.monotonic() + _TIMEOUT
+    while not held.wait(0.02):
+        if "first" in threads.outcomes or time.monotonic() > deadline:
+            raise RuntimeError(f"first verb never committed a write to {wrote.name}: {threads.outcomes}")
+
+
+def _await_blocked_write(engine: Engine, threads: _Threads, holder: int, waits_on: sa.Table) -> None:
+    """Wait until backend ``holder`` blocks another, whose waiting statement must write ``waits_on``."""
+    deadline = time.monotonic() + _TIMEOUT
+    blocked_by = sa.text("SELECT query FROM pg_stat_activity WHERE :holder = ANY(pg_blocking_pids(pid))")
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        while time.monotonic() < deadline:
+            waiting = conn.execute(blocked_by, {"holder": holder}).scalars().all()
+            if waiting:
+                if [_written_table(query) for query in waiting] != [waits_on.name]:
+                    raise RuntimeError(f"expected one wait on {waits_on.name}, found {waiting}")
+                return
+            if "second" in threads.outcomes:
+                raise RuntimeError(f"second verb finished without waiting on the first: {threads.outcomes['second']!r}")
+            time.sleep(0.02)
+    raise RuntimeError("second verb neither finished nor waited on the first")
+
+
+def _expect(holds: bool, claim: str, *seen: object) -> None:
+    """Fail the case, naming what it saw, unless its one allowed outcome holds."""
+    if not holds:
+        raise RuntimeError(f"expected {claim}; saw {seen!r}")
+
+
+class _World:
+    """The wired hub's domain verbs over the migrated store, and the records the races share. Every record a case makes
+    is named by :meth:`fresh`, so a case runs again under another guard without meeting its own earlier rows."""
+
+    def __init__(self, hub: _Hub) -> None:
+        from blizzard.hub.domain.graph.model import IReadGraphRepository
+        from tests.support.gate_decisions import GATE_YAML
+        from tests.support.scaffolding import build_hub
+        from tests.support.shell_visit import mint
+
+        self.hub = hub
+        self.harness = build_hub(hub.root, migrated_engine=hub.engine)
+        self.tenant = self.harness.tenant
+        # The newest graph of the default's name is the one an ingest pins, and another case mints one at this instant.
+        self.harness.clock.advance(timedelta(seconds=1))
+        graph = self.get(IReadGraphRepository).get(mint(self.harness, GATE_YAML))
+        if graph is None:
+            raise RuntimeError("the minted graph is not stored")
+        self.graph = graph
+        self._made = 0
+
+    def get[T](self, adapter: type[T]) -> T:
+        return self.harness.default_adapter(adapter)
+
+    def fresh(self, stem: str) -> str:
+        self._made += 1
+        return f"{stem}-{self._made}"
+
+    def chunk(self) -> Chunk:
+        """A fresh ready chunk of the default project, on :attr:`graph`."""
+        from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+        from tests.support.scaffolding import ingest
+
+        self._made += 1
+        chunk_id = ingest(self.harness, [{"source": "default", "ref": str(1000 + self._made)}])
+        chunk = self.get(IReadChunkRecordRepository).get(chunk_id)
+        if chunk is None:
+            raise RuntimeError(f"chunk {chunk_id} is not stored")
+        _expect(chunk.graph_id == self.graph.graph_id, "the chunk on the world's graph", chunk.graph_id)
+        return chunk
+
+    def runner(self) -> str:
+        from tests.support.scaffolding import seed_runner
+
+        runner_id = self.fresh("racer")
+        seed_runner(self.harness, runner_id)
+        return runner_id
+
+    def leased(self) -> tuple[Chunk, str]:
+        """A chunk a fresh runner claimed and holds a lease on, at epoch 1, and that runner."""
+        from tests.support.scaffolding import claim_route, report_lease
+
+        chunk, runner_id = self.chunk(), self.runner()
+        claim_route(self.harness, chunk.chunk_id, runner_id=runner_id)
+        ack = report_lease(self.harness, chunk.chunk_id, epoch=1, seq=1, runner_id=runner_id)
+        _expect(ack["applied"] == [1], "the lease to land", ack)
+        return chunk, runner_id
+
+    def host(self) -> Host:
+        from blizzard.hub.domain.runners.host import IReadHostRegistry
+        from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
+
+        added = self.get(HostEnrollmentService).add(self.fresh("host"), by="proof")
+        host = self.get(IReadHostRegistry).get_host(added.host_id)
+        if host is None:
+            raise RuntimeError(f"host {added.host_id} is not stored")
+        return host
+
+    def project(self) -> ProjectId:
+        from tests.support.scaffolding import seed_project
+
+        return seed_project(self.hub.engine, self.fresh("race"))
+
+    def rows(self, table: sa.Table, **match: object) -> Sequence[sa.Row[Any]]:
+        """The tenant's rows of ``table`` matching each named column."""
+        criteria = [table.c.tenant_id == self.tenant, *(table.c[name] == value for name, value in match.items())]
+        with self.hub.engine.connect() as conn:
+            return conn.execute(sa.select(table).where(*criteria)).all()
+
+
+def _case_claim_against_submission(hub: _Hub, *, claim_first: bool, row_lock_alone: bool) -> None:
+    """A claim against a delivery submission's capture, each naming another branch for one repository: both complete,
+    and the chunk holds one target, the first writer's, which the second reads back instead of inserting its own.
+
+    Admission never lets a chunk be claimable and in the delivery line at once, so the submission side runs the capture
+    step of ``FlowReconciler.submit`` in a unit locking the chunk, as that verb does."""
+    from blizzard.hub.domain.execution.claim import ClaimService
+    from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
+    from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
+
+    world = hub.world
+    chunk, runner_id = world.chunk(), world.runner()
+    repository = RepositoryRecordStore(hub.scoped(world.tenant)).resolve("acme-widget")
+    if repository is None:
+        raise RuntimeError("the fixture repository is not stored")
+    submitted = BranchTarget(repository.repository_id, "submitted", inherited=True)
+
+    def claim() -> object:
+        return world.get(ClaimService).claim(
+            chunk, world.graph, runner_id=runner_id, workspace_id="w1", environment_ids=["e"]
+        )
+
+    def submission() -> object:
+        with hub.unit(world.tenant).begin() as unit:
+            locked = unit.lock_chunks([chunk.chunk_id])
+            captured = world.get(ChunkTargetCapture).capture(
+                chunk.chunk_id, [submitted], at=_CLOCK.now(), transaction=locked
+            )
+            return captured[repository.repository_id].base_branch
+
+    pair = (claim, submission) if claim_first else (submission, claim)
+    answers = _race(hub, *pair, wrote=s.chunk_repository_targets, beneath=s.chunks if row_lock_alone else None)
+    claimed, captured = answers if claim_first else reversed(answers)
+    winner = repository.fields.base_branch if claim_first else submitted.base_branch
+    _expect(not isinstance(claimed, BaseException), "the claim to land", claimed)
+    _expect(captured == winner, f"the submission to read back {winner}", captured)
+    held = [row.base_branch for row in world.rows(s.chunk_repository_targets, chunk_id=chunk.chunk_id)]
+    _expect(held == [winner], f"one captured target on {winner}", held)
+    _expect(len(world.rows(s.route_created, chunk_id=chunk.chunk_id)) == 1, "one route")
+
+
+def _case_two_adoptions(hub: _Hub, *, update_alone: bool) -> None:
+    """Two hosts adopting one runner: the first holds it, and the second is refused ``RunnerAlreadyHosted``."""
+    from blizzard.hub.domain.runners.host import RunnerAlreadyHosted
+    from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
+
+    world = hub.world
+    runner_id, winner, loser = world.runner(), world.host(), world.host()
+    adopt = world.get(HostEnrollmentService).adopt
+    adopted, refused = _race(
+        hub,
+        lambda: adopt(winner, [runner_id], by="proof"),
+        lambda: adopt(loser, [runner_id], by="proof"),
+        wrote=s.runner_registrations,
+        beneath=s.runner_registrations if update_alone else None,
+    )
+    _expect(adopted == (runner_id,), "the first adoption to land", adopted)
+    _expect(isinstance(refused, RunnerAlreadyHosted), "the second to be refused RunnerAlreadyHosted", refused)
+    held_by = [row.host_id for row in world.rows(s.runner_registrations, runner_id=runner_id)]
+    _expect(held_by == [winner.host_id], "the runner under the first host alone", held_by)
+
+
+def _case_two_hosts_one_name(hub: _Hub) -> None:
+    """Two adds of one host name, which the tenant row alone orders: one lands, the other is refused
+    ``HostNameTaken``."""
+    from blizzard.hub.domain.runners.host import HostNameTaken
+    from blizzard.hub.domain.runners.host_enrollment import AddedHost, HostEnrollmentService
+
+    world = hub.world
+    name = world.fresh("named")
+    add = partial(world.get(HostEnrollmentService).add, name, by="proof")
+    added, refused = _race(hub, add, add, wrote=s.hosts)
+    _expect(isinstance(added, AddedHost), "the first add to land", added)
+    _expect(isinstance(refused, HostNameTaken), "the second to be refused HostNameTaken", refused)
+    _expect(len(world.rows(s.hosts, name=name)) == 1, "one host of the name")
+
+
+def _case_host_fact_pushes(hub: _Hub, *, missed: bool) -> None:
+    """Two overlapping pushes of one host's facts for one subscription, which the tenant row alone orders. With no row
+    yet, seq 1 inserts and the waiting seq 2 refreshes that row. With one, seq 4 refreshes it and the waiting seq 3 is
+    answered already applied. One row stands throughout, at the highest seq, and so does the mark."""
+    from blizzard.foundation.fact_kinds import (
+        EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
+        EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
+    )
+    from blizzard.hub.domain.execution.host_facts import HostFactIngestResult, HostFactIngestService
+    from blizzard.hub.domain.runners.host import IReadHostRegistry
+    from tests.support.pushed_facts import pushed_fact
+
+    world = hub.world
+    host = world.host()
+    table = s.host_external_usage_misses if missed else s.host_external_usage
+    kind = EXTERNAL_SUBSCRIPTION_USAGE_MISSED if missed else EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
+    stamp = "missed_at" if missed else "sampled_at"
+
+    def at(seq: int) -> datetime:
+        return _CLOCK.now() + timedelta(minutes=seq)
+
+    def push(seq: int) -> Callable[[], object]:
+        payload: dict[str, object] = {"slug": "anthropic", "name": "Anthropic", stamp: at(seq).isoformat()}
+        payload |= {"reason": "credential_lapsed"} if missed else {"windows": []}
+        fact = pushed_fact(seq, kind, payload)
+        return lambda: world.get(HostFactIngestService).ingest(host, [fact])
+
+    def seqs(answer: object) -> object:
+        return (answer.applied, answer.already_applied) if isinstance(answer, HostFactIngestResult) else answer
+
+    rounds: tuple[tuple[int, int, tuple[list[int], list[int]]], ...] = ((1, 2, ([2], [])), (4, 3, ([], [3])))
+    for first, second, answered in rounds:
+        newest = max(first, second)
+        landed, waited = _race(hub, push(first), push(second), wrote=table)
+        _expect(seqs(landed) == ([first], []), f"seq {first} to apply", landed)
+        _expect(seqs(waited) == answered, f"seq {second} to answer {answered}", waited)
+        stored = [getattr(row, stamp) for row in world.rows(table, host_id=host.host_id)]
+        _expect(stored == [at(newest)], f"one row, from seq {newest}", stored)
+        mark = world.get(IReadHostRegistry).high_water(host.host_id)
+        _expect(mark == newest, f"the mark at {newest}", mark)
+
+
+@dataclass(frozen=True)
+class _Slugged:
+    """A slugged kind's authoring verbs and tables, for the races its slug moves share with every other kind."""
+
+    create: Callable[[str], Any]
+    move: Callable[[Any, str], Any]
+    records: sa.Table
+    former: sa.Table
+    id_column: str
+    taken: type[Exception]
+
+
+def _slugged_projects(world: _World) -> _Slugged:
+    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
+    from blizzard.hub.domain.projects.model import ProjectEdit, ProjectSlugTaken
+    from tests.support.scaffolding import OP
+
+    authoring = world.get(ProjectAuthoring)
+    return _Slugged(
+        create=lambda slug: authoring.create(slug, None, OP),
+        move=lambda record, slug: authoring.edit(record, ProjectEdit(slug=slug), OP),
+        records=s.projects,
+        former=s.project_former_slugs,
+        id_column="project_id",
+        taken=ProjectSlugTaken,
+    )
+
+
+def _slugged_work_sources(world: _World) -> _Slugged:
+    """Each work source names a forge and credential of its own, so two edits share no key their units declare."""
+    from blizzard.hub.domain.config.authoring import ConfigAuthoring
+    from blizzard.hub.domain.config.work_sources import WorkSourceEdit, WorkSourceFields, WorkSourceSlugTaken
+    from tests.support.scaffolding import OP, seed_forge, seed_token_credential
+
+    authoring = world.get(ConfigAuthoring)
+
+    def create(slug: str) -> object:
+        forge_id = seed_forge(world.hub.engine, f"http://{slug}.fixture")
+        credential = seed_token_credential(world.hub.engine, authoring, forge_id, f"token-{slug}")
+        fields = WorkSourceFields(
+            provider="github",
+            locator=f"fixture/{slug}",
+            forge_id=forge_id,
+            annotate=False,
+            credential_id=credential.credential_id,
+        )
+        return authoring.create_work_source(slug, None, fields, OP)
+
+    return _Slugged(
+        create=create,
+        move=lambda record, slug: authoring.edit_work_source(record, WorkSourceEdit(slug=slug), OP),
+        records=s.work_sources,
+        former=s.work_source_former_slugs,
+        id_column="work_source_id",
+        taken=WorkSourceSlugTaken,
+    )
+
+
+def _case_two_moves_onto_one_slug(hub: _Hub, kind: Callable[[_World], _Slugged], *, unique_key_alone: bool) -> None:
+    """Two records moving onto one slug a third left: the first takes it, the second is refused its kind's slug-taken
+    error and keeps its own slug, and the slug is no record's former one. Beneath the tenant row the two meet at the
+    third's former-slug row, and the records table's unique key refuses the second."""
+    world = hub.world
+    slugged = kind(world)
+    wanted, left = world.fresh("wanted"), world.fresh("left")
+    slugged.move(slugged.create(wanted), world.fresh("elsewhere"))
+    winner, loser = slugged.create(left), slugged.create(world.fresh("kept"))
+    moved, refused = _race(
+        hub,
+        lambda: slugged.move(winner, wanted),
+        lambda: slugged.move(loser, wanted),
+        wrote=slugged.records,
+        beneath=slugged.former if unique_key_alone else None,
+    )
+    _expect(not isinstance(moved, BaseException), "the first move to land", moved)
+    _expect(isinstance(refused, slugged.taken), f"the second to be refused {slugged.taken.__name__}", refused)
+    key = slugged.id_column
+    for record, slug in ((winner, wanted), (loser, loser.slug)):
+        stored = [row.slug for row in world.rows(slugged.records, **{key: getattr(record, key)})]
+        _expect(stored == [slug], f"the record at {slug}", stored)
+    _expect(not world.rows(slugged.former, slug=wanted), "no former-slug row for the slug taken")
+    answering = [getattr(row, key) for row in world.rows(slugged.former, slug=left)]
+    _expect(answering == [getattr(winner, key)], "the slug the first left to answer to it", answering)
+
+
+def _case_a_move_onto_a_slug_being_left(hub: _Hub, kind: Callable[[_World], _Slugged]) -> None:
+    """One record leaving a slug another moves onto: both land, and the former-slug row the first recorded is gone, so
+    the slug names the second alone."""
+    world = hub.world
+    slugged = kind(world)
+    slug, moved_to = world.fresh("handed"), world.fresh("onward")
+    leaver, taker = slugged.create(slug), slugged.create(world.fresh("taker"))
+    answers = _race(
+        hub, lambda: slugged.move(leaver, moved_to), lambda: slugged.move(taker, slug), wrote=slugged.records
+    )
+    _expect(not any(isinstance(answer, BaseException) for answer in answers), "both moves to land", answers)
+    key = slugged.id_column
+    holders = [getattr(row, key) for row in world.rows(slugged.records, slug=slug)]
+    _expect(holders == [getattr(taker, key)], "the second record to hold the slug", holders)
+    _expect(not world.rows(slugged.former, slug=slug), "no former-slug row for a slug in use")
+
+
+def _case_ingest_against_unlink(hub: _Hub, *, ingest_first: bool, key_alone: bool) -> None:
+    """An ingest against the unlink of its source, both on the project's source-links key. The ingest first: its chunk
+    lands, then the unlink. The unlink first: the ingest, which chose its project while the link stood, is refused
+    ``IngestSourceNotLinked`` and mints nothing."""
+    from blizzard.hub.domain.chunk.ingest import IngestService, IngestSourceNotLinked
+    from blizzard.hub.domain.config.work_sources import WorkSourceId
+    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
+    from blizzard.hub.domain.projects.links import IReadProjectLinks
+    from tests.support.scaffolding import OP, link_project, seed_fake_work_sources
+
+    world = hub.world
+    project_id, source = world.project(), WorkSourceId(world.fresh("source"))
+    seed_fake_work_sources(hub.engine, [source], tmp_path=hub.root, link=False)
+    link_project(hub.engine, project=project_id, source=source)
+    links = world.get(IReadProjectLinks)
+    link = links.source_link(project_id, source)
+    if link is None:
+        raise RuntimeError("the source link is not stored")
+
+    def ingest() -> object:
+        return world.get(IngestService).ingest([WorkRef(source, "1")], graph=world.graph, project=project_id)
+
+    def unlink() -> object:
+        return world.get(ProjectAuthoring).unlink_source(link, OP)
+
+    answers = _race(
+        hub,
+        *((ingest, unlink) if ingest_first else (unlink, ingest)),
+        wrote=s.chunks if ingest_first else s.project_source_links,
+        beneath=s.keyed_locks if key_alone else None,
+    )
+    ingested, unlinked = answers if ingest_first else reversed(answers)
+    _expect(not isinstance(unlinked, BaseException), "the unlink to land", unlinked)
+    stored = links.source_link(project_id, source)
+    _expect(stored is not None and not stored.linked, "the source to stand unlinked", stored)
+    minted = [row.chunk_id for row in world.rows(s.chunks, project_id=project_id)]
+    if ingest_first:
+        _expect(minted == [ingested], "the ingest's one chunk", minted, ingested)
+    else:
+        _expect(isinstance(ingested, IngestSourceNotLinked), "a refusal IngestSourceNotLinked", ingested)
+        _expect(not minted, "no chunk", minted)
+
+
+def _case_two_base_branch_edits(hub: _Hub, *, compare_and_set_alone: bool) -> None:
+    """Two edits of one link's base branch from one revision: the first lands, the second is refused
+    ``ConfigRevisionConflict`` naming the revision the first left."""
+    from blizzard.hub.domain.config.errors import ConfigRevisionConflict
+    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
+    from blizzard.hub.domain.projects.links import IReadProjectLinks
+    from tests.support.scaffolding import OP, link_project
+
+    world = hub.world
+    project_id = world.project()
+    link_project(hub.engine, project=project_id, repository="acme-widget")
+    (link,) = world.get(IReadProjectLinks).repositories_of(project_id)
+    edit = world.get(ProjectAuthoring).set_base_branch
+    edited, refused = _race(
+        hub,
+        lambda: edit(link, "winner", OP),
+        lambda: edit(link, "loser", OP),
+        wrote=s.project_repository_links,
+        beneath=s.project_repository_links if compare_and_set_alone else None,
+    )
+    _expect(not isinstance(edited, BaseException), "the first edit to land", edited)
+    _expect(
+        isinstance(refused, ConfigRevisionConflict) and refused.current == link.revision + 1,
+        "the second to be refused ConfigRevisionConflict at the first's revision",
+        refused,
+    )
+    stored = [(row.base_branch, row.revision) for row in world.rows(s.project_repository_links, project_id=project_id)]
+    _expect(stored == [("winner", link.revision + 1)], "the first edit alone", stored)
+
+
+def _case_two_decision_submissions(hub: _Hub, *, row_lock_alone: bool) -> None:
+    """One gate submitted twice, the second having read no decision before it waits: both answer parked, and only the
+    first writes a decision."""
+    from blizzard.foundation.node_steps import ApplyOutcome
+    from blizzard.hub.domain.execution.decisions import DecisionService, DecisionSubmitResult
+    from blizzard.hub.domain.execution.submissions import GateSubmission
+
+    world = hub.world
+    chunk, runner_id = world.leased()
+    (build,) = [node for node in world.graph.nodes if node.name == "build"]
+    gate = GateSubmission(from_node_id=build.node_id, epoch=1, runner_id=runner_id)
+    submit = partial(world.get(DecisionService).submit, chunk, world.graph, gate)
+    answers = _race(hub, submit, submit, wrote=s.decisions, beneath=s.chunks if row_lock_alone else None)
+    written: list[str | None] = []
+    for answer in answers:
+        if not isinstance(answer, DecisionSubmitResult) or answer.outcome is not ApplyOutcome.PARKED_AT_GATE:
+            raise RuntimeError(f"expected both submissions to park: {answers!r}")
+        written.append(answer.decision_id)
+    stored = [row.decision_id for row in world.rows(s.decisions, chunk_id=chunk.chunk_id)]
+    _expect(written[1] is None and stored == [written[0]], "the first's decision alone", written, stored)
+
+
+def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: bool) -> None:
+    """A question asked on a chunk being stopped. The ask first: the question lands, then the stop. The stop first: the
+    ask reads the stop under the chunk's lock and is rejected, writing no question."""
+    from blizzard.foundation.fact_kinds import QUESTION_ASKED
+    from blizzard.hub.domain.execution.facts import FactIngestResult, FactIngestService
+    from blizzard.hub.domain.operations.stop import StopService
+    from tests.support.pushed_facts import pushed_fact
+
+    world = hub.world
+    chunk, runner_id = world.leased()
+    question = {"chunk_id": chunk.chunk_id, "question_id": world.fresh("qn"), "epoch": 1, "question": "which?"}
+    fact = pushed_fact(2, QUESTION_ASKED, question)
+
+    def ask() -> object:
+        return world.get(FactIngestService).ingest(runner_id, [fact])
+
+    def stop() -> object:
+        return world.get(StopService).stop(chunk, by="proof")
+
+    answers = _race(
+        hub,
+        *((ask, stop) if ask_first else (stop, ask)),
+        wrote=s.questions if ask_first else s.chunk_stopped,
+        beneath=s.chunks if row_lock_alone else None,
+    )
+    asked, stopped = answers if ask_first else reversed(answers)
+    _expect(not isinstance(stopped, BaseException), "the stop to land", stopped)
+    _expect(len(world.rows(s.chunk_stopped, chunk_id=chunk.chunk_id)) == 1, "one stop")
+    landed = (asked.applied, asked.rejected) if isinstance(asked, FactIngestResult) else asked
+    _expect(landed == (([2], []) if ask_first else ([], [2])), "the ask to land only before the stop", asked)
+    _expect(len(world.rows(s.questions, chunk_id=chunk.chunk_id)) == int(ask_first), "a question only if it landed")
+
+
+def _write_races() -> dict[str, Callable[[_Hub], None]]:
+    """The races of two production verbs, by name. A pair a narrower lock also orders runs a second time on that lock
+    alone, the tenant row left unlocked."""
+    cases: dict[str, Callable[[_Hub], None]] = {}
+
+    def add(name: str, case: Callable[..., None], narrower: tuple[str, str] | None = None, **fixed: object) -> None:
+        if narrower is None:
+            cases[name] = partial(case, **fixed)
+            return
+        flag, lock = narrower
+        cases[name] = partial(case, **fixed, **{flag: False})
+        cases[f"{name}, on {lock} alone"] = partial(case, **fixed, **{flag: True})
+
+    chunk_row = ("row_lock_alone", "the chunk row")
+    add("claim, then submission capture", _case_claim_against_submission, chunk_row, claim_first=True)
+    add("submission capture, then claim", _case_claim_against_submission, chunk_row, claim_first=False)
+    add("two adoptions of one runner", _case_two_adoptions, ("update_alone", "the conditional update"))
+    add("two adds of one host name", _case_two_hosts_one_name)
+    add("two pushes of a host's samples", _case_host_fact_pushes, missed=False)
+    add("two pushes of a host's misses", _case_host_fact_pushes, missed=True)
+    links_key = ("key_alone", "the source-links key")
+    add("ingest, then unlink", _case_ingest_against_unlink, links_key, ingest_first=True)
+    add("unlink, then ingest", _case_ingest_against_unlink, links_key, ingest_first=False)
+    add("two base-branch edits", _case_two_base_branch_edits, ("compare_and_set_alone", "the compare-and-set"))
+    add("one decision submitted twice", _case_two_decision_submissions, chunk_row)
+    add("ask, then stop", _case_question_against_stop, chunk_row, ask_first=True)
+    add("stop, then ask", _case_question_against_stop, chunk_row, ask_first=False)
+    for label, kind in (("project", _slugged_projects), ("work-source", _slugged_work_sources)):
+        unique_key = ("unique_key_alone", "the unique key")
+        add(f"two {label} moves onto one slug", _case_two_moves_onto_one_slug, unique_key, kind=kind)
+        add(f"a {label} move onto a slug being left", _case_a_move_onto_a_slug_being_left, kind=kind)
+    return cases
+
+
 _MIGRATED_CASES: dict[str, Callable[[_Hub], None]] = {
     "duplicate shell completion": _case_duplicate_shell_completion,
+    **_write_races(),
     "check definitions race": _case_check_definitions,
     "egress pass then reset": _case_egress_pass_then_reset,
     "egress queued resets": _case_egress_queued_resets,
@@ -797,7 +1379,7 @@ def _run_migrated_cases(url: str) -> list[str]:
         Migrations(HubConfig(root=Path(root), db_url=database), _CLOCK).runner.upgrade("head")
         engine = sa.create_engine(database, connect_args={"options": "-c lock_timeout=7000 -c statement_timeout=9000"})
         try:
-            hub = _Hub(engine)
+            hub = _Hub(engine, Path(root))
             for name, case in _MIGRATED_CASES.items():
                 try:
                     case(hub)
