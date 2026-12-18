@@ -28,6 +28,8 @@ directory identities at acquisition and cannot run [named checks](./runner-check
 record. Stop the runner host, back up its store and run `blizzard runner migrate --dir <host-directory>` before
 restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
 
+## Upgrading to 0.6.0
+
 ### Request actor fields removed
 
 The `blizzard hub` verbs no longer accept `--by`, except `blizzard hub finding supersede --by`, which names the
