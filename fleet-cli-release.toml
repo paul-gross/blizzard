@@ -1,4 +1,5 @@
-# Staged pins of the published Winter launcher, checked by `fleet_release.py launcher-pins`.
+# The Fleet client release marker: its presence makes a tagged tree publish and verify the native clients, and it pins
+# the published Winter launcher every release check installs them with, checked by `fleet_release.py launcher-pins`.
 # `offline` states whether that launcher accepts the `--offline` flag; it does not select how installs run.
 schema = 1
 launcher = "0.2.0"

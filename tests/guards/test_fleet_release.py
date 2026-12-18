@@ -170,7 +170,7 @@ def test_clean_install_stages_validate_pins_before_their_arguments(tmp_path: Pat
     native = arch + ("-apple-darwin" if sys.platform == "darwin" else "-unknown-linux-musl")
     missing = run("someone/else", "v1", native, checkout)
     assert missing.returncode == 1 and missing.stderr.startswith(f"{stage} {native} launcher.toml: unreadable pins")
-    shutil.copyfile(repo_root() / "packaging/fleet-cli/launcher.toml", pins)
+    shutil.copyfile(repo_root() / "fleet-cli-release.toml", pins)
     for arguments, reason in (
         (("someone/else", "1.2.3", native, out), "expected repository"),
         (("paul-gross/blizzard", "v1.2.3", native, out), "invalid Fleet version"),

@@ -107,5 +107,7 @@ the release's requirements file, against a published release with no checkout; i
 `fleet-cli-release.toml` of a known schema means the release also carries all eight Fleet client archives, each with a
 `.sha256` sidecar, attested by `release.yml` at that exact tag and commit; a tree without it is held to the original
 file set. It reads the tag and release page from `RELEASE_LOOKUP_REPO` (default `paul-gross/blizzard`) but checks every
-signature, image name and requirements URL against the publisher the tagged tree names. The release workflow runs it
-last, as its `verify` job ([ci.md](./ci.md)).
+signature, image name and requirements URL against the publisher the tagged tree names. With `RELEASE_NOTES_SHA256` set,
+it also requires the release body's UTF-8 bytes to hash to that digest, which is how a marked promotion's run holds its
+published notes to its candidate's. The release workflow runs it as its `verify` job, before the client installs
+([ci.md](./ci.md#releasing-the-native-clients)).

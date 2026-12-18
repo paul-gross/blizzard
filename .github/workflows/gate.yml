@@ -60,8 +60,8 @@ jobs:
         working-directory: blizzard
     env:
       MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/blizzard
-      # A pull request installs the published launcher from the staged pins; a tag resolves its own from the tree.
-      BLIZZARD_FLEET_STAGED_LAUNCHER: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      # A pull request installs the published launcher from the root pins; a tag resolves its own from its tree.
+      BLIZZARD_FLEET_PINNED_LAUNCHER: ${{ github.event_name == 'pull_request' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -95,8 +95,10 @@ jobs:
           ./scripts/fleet-cli-setup
       - name: Fleet client acceptance
         run: ./scripts/fleet-cli-check full
-      - name: pull requests run the pinned published launcher without Winter source
-        if: ${{ !cancelled() && steps.sync.conclusion == 'success' && github.event_name == 'pull_request' }}
+      - name: pull requests and tags run the pinned published launcher without Winter source
+        if: >-
+          ${{ !cancelled() && steps.sync.conclusion == 'success'
+          && (github.event_name == 'pull_request' || github.ref_type == 'tag') }}
         run: |
           test "$(cat target/fleet/launcher/debug/target-triple)" = x86_64-unknown-linux-musl
           test ! -e target/fleet/source

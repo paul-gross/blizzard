@@ -86,6 +86,8 @@ def test_each_job_holds_exactly_its_own_scopes() -> None:
     assert _wheel_job()["permissions"] == {"contents": "read"}
     assert _job("proof")["permissions"] == {"contents": "read", "actions": "read"}
     assert _job("rehearsal")["permissions"] == {"contents": "read"}
+    assert _job("clients")["permissions"] == {"contents": "read"}
+    assert _job("client-install")["permissions"] == {"contents": "read"}
 
 
 def test_version_tag_check_runs_before_anything_is_built() -> None:
@@ -118,7 +120,7 @@ def test_release_wheel_stamps_the_full_tag_version(tmp_path: Path, tag: str) -> 
 def test_the_prerelease_flag_publish_reads_comes_from_the_wheel_job() -> None:
     assert _wheel_job()["outputs"]["prerelease"] == "${{ steps.ver.outputs.prerelease }}"
     assert _build_job()["outputs"]["prerelease"] == "${{ needs.wheel.outputs.prerelease }}"
-    publish_env = next(s for s in _publish_job()["steps"] if "run" in s)["env"]
+    publish_env = next(s for s in _publish_job()["steps"] if "gh release create" in str(s.get("run", "")))["env"]
     assert publish_env["PRERELEASE"] == "${{ needs.build.outputs.prerelease }}"
 
 
@@ -178,10 +180,13 @@ def test_build_waits_for_the_rehearsal_and_runs_past_it_only_when_skipped() -> N
         "upper-tiers",
         "isolation-cross-check",
         "wheel",
+        "clients",
         "rehearsal",
         "store-baseline",
     ]
-    assert build["if"] == "${{ !cancelled() && !failure() }}"
+    assert build["if"] == (
+        "${{ !cancelled() && !failure() && needs.clients.result == 'success' && needs.wheel.result == 'success' }}"
+    )
 
 
 def test_publish_and_verify_follow_only_a_successful_predecessor() -> None:
@@ -213,9 +218,9 @@ def test_the_notes_are_rendered_after_the_breaks_are_fetched_and_before_publish(
 
 
 def test_the_release_is_published_once_and_never_edited() -> None:
-    """Releases are immutable: `gh release create` is the publish job's last step, and no step
+    """Releases are immutable: `gh release create` is the publish job's last step but the failure report, and no step
     anywhere edits, uploads to, or API-mutates a release."""
-    steps = _publish_job()["steps"]
+    steps = [s for s in _publish_job()["steps"] if s.get("if") != "${{ failure() }}"]
     assert "gh release create" in str(steps[-1].get("run", ""))
     mutating = re.compile(
         r"gh release (edit|upload)|gh api\b[^\n]*(-X|--method)\s+(PATCH|PUT|POST|DELETE)[^\n]*releases"
@@ -376,7 +381,13 @@ def test_publish_attaches_the_inventory_in_one_call_with_the_notes_file() -> Non
     assert "inventory/*" in runs[0]
     assert "--notes-file release-notes.md" in runs[0]
     assert "--generate-notes" not in runs[0]
-    assert not any(s.get("uses", "").startswith("actions/checkout@") for s in steps)
+    [checkout] = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
+    assert str(checkout["with"]["sparse-checkout"]).splitlines() == [
+        "scripts/release_publication.py",
+        "scripts/borrowed_proof.py",
+        "scripts/release-image-spent.sh",
+    ]
+    assert checkout["with"]["persist-credentials"] is False
 
 
 def test_verify_runs_last_and_proves_the_tag_it_just_published() -> None:
@@ -391,7 +402,11 @@ def test_verify_runs_last_and_proves_the_tag_it_just_published() -> None:
 def test_verify_holds_only_the_script_not_a_checkout() -> None:
     steps = _verify_job()["steps"]
     checkout = steps[_step_index(steps, lambda s: _uses(s, "actions/checkout"))]["with"]
-    assert checkout["sparse-checkout"] == "scripts/verify-release.sh"
+    assert str(checkout["sparse-checkout"]).splitlines() == [
+        "scripts/verify-release.sh",
+        "scripts/release_publication.py",
+        "scripts/borrowed_proof.py",
+    ]
     assert checkout["persist-credentials"] is False
     run = steps[_step_index(steps, lambda s: './verify-release.sh "${GITHUB_REF_NAME}"' in str(s.get("run", "")))]
     assert run["working-directory"] == "${{ runner.temp }}"

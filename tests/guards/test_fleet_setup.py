@@ -70,7 +70,7 @@ class _Tree:
         self.setup_module, self.root, self.github = fleet_setup, root, _GitHub()
         self.commands: list[list[str]] = []
         (root / "Cargo.toml").write_text(f'[workspace.package]\nversion = "{_VERSION}"\n')
-        self.pin(root / "packaging/fleet-cli/launcher.toml")
+        self.pin(root / "fleet-cli-release.toml")
         monkeypatch.setattr(fleet_setup.subprocess, "run", self.run)
 
     def pin(self, path: Path, digest: str | None = None) -> None:
@@ -120,9 +120,8 @@ def tree(fleet_setup: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _
 
 _RELEASED = (f"released for {_MUSL}".encode(), _MUSL)
 _TAG = {"GITHUB_REF_TYPE": "tag"}
-_STAGED = {"BLIZZARD_FLEET_STAGED_LAUNCHER": "1"}
+_PINNED = {"BLIZZARD_FLEET_PINNED_LAUNCHER": "1"}
 _ROOT = "fleet-cli-release.toml"
-_STAGED_PINS = "packaging/fleet-cli/launcher.toml"
 
 
 @pytest.mark.parametrize(
@@ -130,11 +129,10 @@ _STAGED_PINS = "packaging/fleet-cli/launcher.toml"
     [
         (_TAG, True, _ROOT),
         (_TAG, False, None),
-        ({**_TAG, "BLIZZARD_FLEET_STAGED_LAUNCHER": ""}, True, _ROOT),
-        (_STAGED, False, _STAGED_PINS),
-        (_STAGED, True, _STAGED_PINS),
+        ({**_TAG, "BLIZZARD_FLEET_PINNED_LAUNCHER": ""}, True, _ROOT),
+        (_PINNED, True, _ROOT),
         ({}, True, None),
-        ({"GITHUB_REF_TYPE": "branch", "BLIZZARD_FLEET_STAGED_LAUNCHER": ""}, True, None),
+        ({"GITHUB_REF_TYPE": "branch", "BLIZZARD_FLEET_PINNED_LAUNCHER": ""}, True, None),
     ],
 )
 def test_the_event_and_the_pins_resolve_the_mode(
@@ -147,12 +145,23 @@ def test_the_event_and_the_pins_resolve_the_mode(
 
 
 @pytest.mark.parametrize("marked", (True, False))
-def test_a_tag_never_takes_the_staged_pins(tree: _Tree, marked: bool) -> None:
-    if marked:
-        tree.pin(tree.root / _ROOT)
+def test_a_tag_never_takes_the_opt_in(tree: _Tree, marked: bool) -> None:
+    if not marked:
+        (tree.root / _ROOT).unlink()
 
-    with pytest.raises(tree.setup_module.ArchiveError, match="never installs from the staged pins"):
-        tree.setup(**_TAG, **_STAGED)
+    with pytest.raises(tree.setup_module.ArchiveError, match="never from an opt-in"):
+        tree.setup(**_TAG, **_PINNED)
+    assert not tree.commands and not tree.github.downloads
+
+
+@pytest.mark.parametrize("leftover", (None, "packaging/fleet-cli/launcher.toml"))
+def test_the_opt_in_without_root_pins_falls_back_to_nothing(tree: _Tree, leftover: str | None) -> None:
+    (tree.root / _ROOT).unlink()
+    if leftover:
+        tree.pin(tree.root / leftover)
+
+    with pytest.raises(tree.setup_module.ArchiveError, match=f"no root {_ROOT}"):
+        tree.setup(**_PINNED)
     assert not tree.commands and not tree.github.downloads
 
 
@@ -173,33 +182,33 @@ def test_a_marked_tag_sets_up_with_source_access_refused(tree: _Tree, monkeypatc
     [("0" * 64, None, "downloaded bytes are"), (None, "schema = 2\n", "exactly the keys")],
 )
 def test_bad_pins_install_nothing(tree: _Tree, digest: str | None, text: str | None, reason: str) -> None:
-    tree.pin(tree.root / _STAGED_PINS, digest)
+    tree.pin(tree.root / _ROOT, digest)
     if text:
-        (tree.root / _STAGED_PINS).write_text(text)
+        (tree.root / _ROOT).write_text(text)
 
     with pytest.raises(tree.setup_module.ArchiveError, match=reason):
-        tree.setup(**_STAGED)
+        tree.setup(**_PINNED)
     assert not tree.launcher.exists() and not tree.triple.exists()
 
 
 def test_repeated_setup_keeps_the_download_and_restores_a_tampered_launcher(tree: _Tree) -> None:
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     inode = tree.launcher.stat().st_ino
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     assert tree.launcher.stat().st_ino == inode, "a launcher that is already right is left in place"
 
     tree.launcher.write_bytes(b"tampered")
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
 
     assert tree.installed() == _RELEASED
     assert len(tree.github.downloads) == 1
 
 
 def test_a_tampered_kept_archive_is_downloaded_again(tree: _Tree) -> None:
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     (tree.root / f"target/fleet/released/winter-{_MUSL}.tar.xz").write_bytes(b"tampered")
 
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
 
     assert tree.installed() == _RELEASED
     assert len(tree.github.downloads) == 2
@@ -207,18 +216,18 @@ def test_a_tampered_kept_archive_is_downloaded_again(tree: _Tree) -> None:
 
 def test_each_mode_switch_leaves_that_modes_launcher_and_triple(tree: _Tree) -> None:
     (tree.root / f"target/fleet/{tree.setup_module.PIN}").mkdir(parents=True)
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     assert tree.installed() == _RELEASED
 
     tree.setup()
     assert tree.installed() == (_SOURCE_BUILD, _HOST)
 
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     assert tree.installed() == _RELEASED
     assert tree.deps.read_bytes() == _SOURCE_BUILD, "the install wrote into Cargo's copy"
 
 
-@pytest.mark.parametrize("environ", (_STAGED, {}), ids=("released", "source"))
+@pytest.mark.parametrize("environ", (_PINNED, {}), ids=("released", "source"))
 def test_repeated_setup_never_removes_what_packaging_reads(
     tree: _Tree, monkeypatch: pytest.MonkeyPatch, environ: dict[str, str]
 ) -> None:
@@ -243,7 +252,7 @@ def test_a_source_build_removes_a_released_launcher_that_shares_the_host_triple(
 ) -> None:
     """On macOS the released and the host triple are the same, so the triple alone cannot show the switch."""
     (tree.root / f"target/fleet/{tree.setup_module.PIN}").mkdir(parents=True)
-    tree.setup(**_STAGED)
+    tree.setup(**_PINNED)
     tree.triple.write_text(f"{_HOST}\n")
     seen: list[bool] = []
     answer = tree.run

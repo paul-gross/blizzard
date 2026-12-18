@@ -7,6 +7,8 @@
 #
 #   RELEASE_LOOKUP_REPO  where the tag and release page are read today; defaults to
 #                        paul-gross/blizzard and changes when the repository moves.
+#   RELEASE_NOTES_SHA256 when set, the SHA-256 the release body's UTF-8 bytes must have: a marked
+#                        promotion publishes its candidate's verified notes unchanged.
 #
 # Needs `gh` (with the `attestation` command, 2.49 or later; 2.68 or later for a release carrying the
 # Fleet clients, whose checks use `--source-digest` and `--source-ref`), `cosign`, `uv`, `curl`, and
@@ -22,6 +24,7 @@
 #                           line, and on a marked tree each client sidecar and each client file's
 #                           provenance from this exact tag and commit
 #   4. install              a fresh virtualenv synced from the release's requirements file
+#   5. notes                with RELEASE_NOTES_SHA256 set, the release body hashes to exactly that digest
 #
 # Every signature and attestation is checked against the one publisher identity the tagged tree
 # names — never the lookup repository, and never retried under another signer — so an artifact
@@ -29,6 +32,7 @@
 set -euo pipefail
 
 LOOKUP="${RELEASE_LOOKUP_REPO:-paul-gross/blizzard}"
+NOTES_SHA256="${RELEASE_NOTES_SHA256:-}"
 MARKER="fleet-cli-release.toml"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
 SPDX_PREDICATE="https://spdx.dev/Document/v2.3"
@@ -69,6 +73,7 @@ at_or_after() { [ "$(version_key "$1")" -ge "$(version_key "$2")" ]; }
 TAG="$1"
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || usage
 [[ "$LOOKUP" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || usage
+[ -z "$NOTES_SHA256" ] || [[ "$NOTES_SHA256" =~ ^[0-9a-f]{64}$ ]] || usage
 VERSION="${TAG#v}"
 # The wheel alone keeps the PEP 440 spelling of the version.
 PEP440="${VERSION/-rc./rc}"
@@ -315,4 +320,19 @@ REPORTED="$("$WORK/venv/bin/blizzard" --version)" || fail "install" "blizzard --
 [ "$REPORTED" = "blizzard, version $PEP440" ] \
   || fail "install" "blizzard --version printed '$REPORTED', expected 'blizzard, version $PEP440'"
 
-echo "OK: $TAG verified (tagged tree, image, image attestations, attached files, install)"
+# --- 5. the notes -------------------------------------------------------------------------
+
+if [ -n "$NOTES_SHA256" ]; then
+  echo "== 5. notes"
+  # The body goes through stdin: a release body can outgrow a single command-line argument.
+  NOTES_DIGEST="$(gh api "repos/$LOOKUP/releases/tags/$TAG" | py '
+import hashlib, json, sys
+body = json.load(sys.stdin).get("body")
+print(hashlib.sha256(body.encode("utf-8")).hexdigest()) if isinstance(body, str) and body else sys.exit(1)
+')" || fail "notes" "the release page for $TAG cannot be read or carries no notes"
+  [ "$NOTES_DIGEST" = "$NOTES_SHA256" ] \
+    || fail "notes" "the published notes hash to $NOTES_DIGEST, not the candidate's verified $NOTES_SHA256"
+  echo "OK: $TAG verified (tagged tree, image, image attestations, attached files, install, notes)"
+else
+  echo "OK: $TAG verified (tagged tree, image, image attestations, attached files, install)"
+fi

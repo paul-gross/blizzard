@@ -133,6 +133,7 @@ NON_TEST_JOBS: frozenset[str] = frozenset(
         "release.yml:flag-lifecycle",
         "release.yml:wheel",
         "release.yml:build",
+        "release.yml:client-install",
         "release.yml:publish",
         "release.yml:verify",
         "upper-tiers.yml:mock-ref",
