@@ -136,8 +136,8 @@
  *     diagram's text-measurer contract: every node box, wrapped meta line and
  *     edge-label background the canvas measurer sized fits the text the SVG
  *     drew, with boxes sized by their name row and by their meta row both bound;
- *     and a selected node, or a selected edge's line, label and arrowhead, drawn
- *     in the selection role.
+ *     a selected node, or a selected edge's line, label and arrowhead, drawn in
+ *     the selection role; and the detail panel's fact values read as body text.
  *   - projects/hub/src/app/garden/routines/routine-panel.shell-sweep.spec.ts — the
  *     gardening routine panel: the record, related-scopes, strategy, trend,
  *     measurement, and last-swept blocks genuinely stack at 1280/390/320px

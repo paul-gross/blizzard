@@ -26,6 +26,10 @@ fleet-kit-fact-list {
 .d-title {
   flex: 1;
 }
+/* A step named by its node, having no session id: a name, not a ref. */
+.d-title .id.by-node {
+  color: var(--c-name);
+}
 .d-line {
   display: flex;
   align-items: baseline;
