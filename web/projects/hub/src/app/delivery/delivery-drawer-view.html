@@ -51,7 +51,7 @@
                 <span class="repo-state">{{ repo.state }}</span>
               </div>
               @if (repo.branch; as branch) {
-                <span class="dim mono" [title]="branch">{{ branch }}</span>
+                <span class="branch mono" [title]="branch">{{ branch }}</span>
               }
               <span class="repo-links">
                 @for (pr of repo.prs; track pr.text) {

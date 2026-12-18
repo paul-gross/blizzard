@@ -1,5 +1,5 @@
 /*
- * A board drawer's header: the identity on the left — an amber id over a line of facts parted by dots — and its
+ * A board drawer's header: the identity on the left — the id over a line of facts parted by dots — and its
  * controls at the far right.
  */
 .d-head {
@@ -19,7 +19,7 @@
   min-width: 0;
 }
 .d-title .id {
-  color: var(--amber);
+  color: var(--c-ref);
   font-size: var(--fs-lg);
   letter-spacing: 0.04em;
   overflow: hidden;
@@ -38,7 +38,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
@@ -50,6 +50,6 @@
    part of that link's own click target. */
 .d-sub .sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }

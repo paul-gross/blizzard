@@ -15,14 +15,14 @@
 .dock {
   box-sizing: border-box;
   height: 100%;
-  color: var(--text);
+  color: var(--c-body);
 }
 /* An outcome sits in the same slot as the failure line and carries the same
-   weight, but reads cyan rather than red: a lost answer race is news the operator
+   weight, but reads as an accent rather than a failure: a lost answer race is news the operator
    needs, not something that went wrong or that they should retry. */
 .outcome {
   margin: 0;
-  color: var(--cyan);
+  color: var(--c-accent);
   font-size: var(--fs-sm);
 }
 /* An operator action's failure line (the kit's `fleet-kit-error-line`) and its outcome read between the header and the

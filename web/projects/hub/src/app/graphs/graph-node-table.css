@@ -11,13 +11,13 @@ table.nodes td {
   vertical-align: top;
 }
 table.nodes th {
-  color: var(--label);
+  color: var(--c-meta);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   background: var(--overlay-25);
 }
 .nid {
-  color: var(--cyan);
+  color: var(--c-name);
 }
 /* Placement only — the pill's own chrome (fill, border, radius, case) is
    `fleet-kit-badge`'s `soft` variant, the same one the graph explorer's

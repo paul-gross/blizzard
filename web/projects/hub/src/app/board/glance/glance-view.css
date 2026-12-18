@@ -3,7 +3,7 @@
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  color: var(--text);
+  color: var(--c-body);
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
@@ -17,7 +17,7 @@
 /* The vitals strip: three counts plus the live indicator, answering "am I
    needed?" before the rest of the column ever has to scroll into view. */
 .empty {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   margin: 0;
   font-size: var(--fs-sm);
   letter-spacing: 0.08em;
@@ -54,8 +54,8 @@
   background: var(--bg-resting);
 }
 .card.tinted {
-  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, black);
-  --bg-pressed: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
+  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, var(--black));
+  --bg-pressed: color-mix(in srgb-linear, var(--project-tint) 3.5%, var(--black));
 }
 .urgency-banner {
   grid-column: 1 / -1;
@@ -85,7 +85,7 @@
   align-items: center;
   gap: 10px;
   padding: 4px 8px;
-  color: var(--cyan);
+  color: var(--c-accent);
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -93,7 +93,7 @@
 .divider-rule {
   flex: 1;
   height: 0;
-  border-top: 1px dashed var(--cyan-dim);
+  border-top: 1px dashed var(--c-accent-wash);
 }
 .grow {
   flex: 1;
@@ -119,13 +119,13 @@
   margin-left: auto;
 }
 .iss {
-  color: var(--cyan);
+  color: var(--c-link);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 /* A title wraps to two lines and clamps there, as a board card's does. */
 .title {
-  color: var(--snow);
+  color: var(--c-name);
   font-size: var(--fs-sm);
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -150,7 +150,7 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* The node takes only the line's leftover room, so a long name clips before the runner, gate, or
@@ -178,14 +178,14 @@ fleet-chunk-blocked {
   flex: 0 1 auto;
 }
 .sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 /* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
    the separator never. */
 .runner {
   display: flex;
   min-width: 0;
-  color: var(--text);
+  color: var(--c-meta);
 }
 .r-host,
 .r-name {
@@ -196,18 +196,16 @@ fleet-chunk-blocked {
 }
 .r-host {
   flex: 0 1000 auto;
-  color: var(--label);
 }
 .r-name {
   flex: 0 1 auto;
 }
 .r-sep {
   flex: none;
-  color: var(--label-dim);
 }
 
 .ask {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -217,19 +215,19 @@ fleet-chunk-blocked {
   overflow: hidden;
 }
 .st {
-  color: var(--amber-hi);
+  color: var(--c-warn);
   font-size: var(--fs-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 .cid {
-  color: var(--amber-hi);
+  color: var(--c-ref);
   font-size: var(--fs-sm);
 }
 .num {
   margin-left: auto;
-  color: var(--amber-hi);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
@@ -250,12 +248,12 @@ fleet-chunk-blocked {
 /* The age since completion, tagged like the Delivery glance's `.age`. */
 .done-age {
   flex: none;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
 .done-at {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }

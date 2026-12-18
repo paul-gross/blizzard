@@ -5,28 +5,28 @@
  * A failed step's block is cut by angled stripes of a darker cut of its fill (`--tk-fill`, else its shade).
  */
 .tk-n0 {
-  --tk-shade: #2a3140;
+  --tk-shade: var(--viz-track-shade-1);
 }
 .tk-n1 {
-  --tk-shade: #353d4d;
+  --tk-shade: var(--viz-track-shade-2);
 }
 .tk-n2 {
-  --tk-shade: #444c5b;
+  --tk-shade: var(--viz-track-shade-3);
 }
 .tk-n3 {
-  --tk-shade: #555d6a;
+  --tk-shade: var(--viz-track-shade-4);
 }
 .tk-n4 {
-  --tk-shade: #6b727c;
+  --tk-shade: var(--viz-track-shade-5);
 }
 .tk-n5 {
-  --tk-shade: #858b92;
+  --tk-shade: var(--viz-track-shade-6);
 }
 .tk-n6 {
-  --tk-shade: #a6aaae;
+  --tk-shade: var(--viz-track-shade-7);
 }
 .tk-n7 {
-  --tk-shade: #cfd0cc;
+  --tk-shade: var(--viz-track-shade-8);
 }
 .tk-n5,
 .tk-n6,
@@ -38,6 +38,6 @@
   background-image: repeating-linear-gradient(
     135deg,
     var(--tk-fill, var(--tk-shade)) 0 7px,
-    color-mix(in srgb, var(--tk-fill, var(--tk-shade)) 75%, black) 7px 9px
+    color-mix(in srgb, var(--tk-fill, var(--tk-shade)) 75%, var(--black)) 7px 9px
   );
 }

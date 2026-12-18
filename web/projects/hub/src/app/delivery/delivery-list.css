@@ -33,15 +33,15 @@
 }
 /* A project-tinted row scales its project's color toward black in linear light, as the board's list rows do. */
 .row.tinted {
-  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, black);
-  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
-  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, black);
+  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, var(--black));
+  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, var(--black));
+  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, var(--black));
 }
 .row:hover {
   background: var(--bg-hover);
 }
 .row.selected {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--bg-selected);
 }
 /* The pick control fills the row beneath its cells; the cells pass a click down to it, but for the links and the
@@ -60,7 +60,7 @@
   pointer-events: auto;
 }
 .row:has(.row-open:focus-within) {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -1px;
 }
 .lane {
@@ -72,16 +72,13 @@
   grid-column: 4;
   padding-top: 2px;
   text-align: right;
-  color: var(--text);
+  color: var(--c-meta);
   white-space: nowrap;
 }
 .when-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-}
-.day {
-  color: var(--label);
 }
 .who {
   grid-column: 6;
@@ -94,7 +91,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .stage-cell {
   grid-column: 8;
@@ -105,7 +102,7 @@
   gap: 4px;
   min-width: 0;
 }
-/* The stage marker is the row's main signal: the reached stage bold — cyan, or red when its latest turn bounced — the stages before it lit, the rest
+/* The stage marker is the row's main signal: the reached stage bold, in its state's tone — the stages before it lit, the rest
    dim, the connectors quiet. */
 .pipe {
   display: flex;
@@ -114,7 +111,7 @@
   flex-wrap: nowrap;
 }
 .stage {
-  color: color-mix(in srgb, var(--label) 45%, transparent);
+  color: color-mix(in srgb, var(--c-meta) 45%, transparent);
   font-size: var(--fs-xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -123,19 +120,19 @@
 .connector {
   width: 16px;
   margin: 0 4px;
-  border-top: 1px solid color-mix(in srgb, var(--label) 35%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--c-meta) 35%, transparent);
 }
 .connector.lit {
-  border-top-color: color-mix(in srgb, var(--cyan) 45%, transparent);
+  border-top-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
 }
 .stage.lit {
-  color: var(--text);
+  color: var(--c-body);
 }
 .stage.at {
   font-weight: 700;
 }
 .places {
-  color: var(--label);
+  color: var(--c-meta);
   white-space: nowrap;
 }
 .bounce {
@@ -146,11 +143,11 @@
   overflow: hidden;
   max-width: 52ch;
   overflow-wrap: anywhere;
-  color: var(--red);
+  color: var(--c-bad);
 }
 .reason {
   display: block;
-  color: color-mix(in srgb, var(--red) 70%, var(--text));
+  color: color-mix(in srgb, var(--c-bad) 70%, var(--c-body));
 }
 .links {
   grid-column: 10;
@@ -161,15 +158,18 @@
   min-width: 0;
 }
 .links a {
-  color: var(--cyan);
+  color: var(--c-link);
   text-decoration: none;
   white-space: nowrap;
+}
+.links .commit {
+  color: var(--c-ref);
 }
 .links a:hover {
   text-decoration: underline;
 }
 .repo {
-  color: var(--label);
+  color: var(--c-meta);
 }
 /* The line between the chunks delivering and the chunks delivered, drawn as the board's list draws its ready line. */
 .divider {
@@ -180,7 +180,7 @@
   padding: 4px 10px 4px 21px;
   background: var(--surface-resting);
   border-bottom: 1px solid var(--line);
-  color: var(--cyan);
+  color: var(--c-accent);
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -188,7 +188,7 @@
 .divider-rule {
   flex: 1;
   height: 0;
-  border-top: 1px dashed var(--cyan-dim);
+  border-top: 1px dashed var(--c-accent-wash);
 }
 /* A loading row keeps a real row's insets, gap and edge, so the swap to data holds still. */
 .skeleton-row {

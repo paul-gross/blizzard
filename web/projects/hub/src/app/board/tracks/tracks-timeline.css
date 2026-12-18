@@ -10,7 +10,7 @@
   --tk-ws-row: 22px;
   font-family: var(--mono);
   font-size: var(--fs-xs);
-  color: var(--text);
+  color: var(--c-body);
 }
 
 .tracks-timeline .vis-timeline {
@@ -33,11 +33,11 @@
 
 /* The time axis */
 .tracks-timeline .vis-time-axis .vis-text {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 .tracks-timeline .vis-time-axis .vis-text.vis-major {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .tracks-timeline .vis-time-axis .vis-grid.vis-minor {
   border-color: var(--line);
@@ -47,7 +47,7 @@
 }
 .tracks-timeline .vis-custom-time {
   pointer-events: none;
-  background: var(--snow);
+  background: var(--c-name);
   opacity: 0.7;
   width: 1px;
 }
@@ -58,7 +58,7 @@
   border-bottom-color: var(--line);
 }
 .tracks-timeline .vis-labelset .vis-label {
-  color: var(--text);
+  color: var(--c-body);
 }
 /* vis's own sheet loads after this one and indents nested labels by 150px, so these rules carry the labelset in their selector to win */
 .tracks-timeline .vis-labelset .vis-label.vis-label {
@@ -80,7 +80,7 @@
   width: auto;
   flex: none;
   font-size: 9px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .tracks-timeline .vis-labelset .vis-label.tk-workspace.vis-nesting-group {
   padding-left: 12px;
@@ -117,12 +117,12 @@
   background: color-mix(in srgb, var(--panel-deep) 50%, transparent);
 }
 .tracks-timeline .tk-workspace .tk-label-name {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
   letter-spacing: 0.04em;
 }
 .tracks-timeline .tk-env .tk-label-name {
-  color: var(--text);
+  color: var(--c-body);
 }
 .tracks-timeline .vis-foreground .vis-group.tk-host {
   background: var(--panel-deep);
@@ -134,11 +134,11 @@
   white-space: nowrap;
 }
 .tracks-timeline .tk-host .tk-label-name {
-  color: var(--snow);
+  color: var(--c-name);
   font-weight: 600;
 }
 .tracks-timeline .tk-label-detail {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
 }
 
@@ -149,7 +149,7 @@
   border: 0;
   border-left: 1px solid var(--ground);
   border-radius: 0;
-  color: var(--tk-ink, var(--snow));
+  color: var(--tk-ink, var(--c-name));
   font-size: var(--fs-base);
   letter-spacing: 0.02em;
   line-height: calc(var(--tk-row) - 12px);
@@ -176,23 +176,23 @@
   background-color: var(--tk-fill);
 }
 .tk-r0 {
-  --tk-hue: #3f8fd8;
+  --tk-hue: var(--viz-track-hue-0);
 }
 .tk-r1 {
-  --tk-hue: #e3913a;
+  --tk-hue: var(--viz-track-hue-1);
 }
 .tk-r2 {
-  --tk-hue: #4fb59a;
+  --tk-hue: var(--viz-track-hue-2);
 }
 .tk-r3 {
-  --tk-hue: #a879d8;
+  --tk-hue: var(--viz-track-hue-3);
 }
 /* The step a chunk is in now: a live edge at its head */
 .tracks-timeline .vis-item.tk-seg.tk-live {
-  border-right: 3px solid var(--green);
+  border-right: 3px solid var(--c-good);
 }
 .tracks-timeline .vis-item.tk-seg.tk-live.tk-escalated {
-  border-right-color: var(--red);
+  border-right-color: var(--c-bad);
 }
 .tracks-timeline .vis-item.tk-seg {
   cursor: pointer;
@@ -202,17 +202,17 @@
 }
 /* The step the drawer shows, and the rest of its chunk's path across the rows */
 .tracks-timeline .vis-item.tk-seg.tk-selected {
-  outline: 2px solid var(--snow);
+  outline: 2px solid var(--c-selected);
   outline-offset: 1px;
   z-index: 2;
 }
 .tracks-timeline .vis-item.tk-seg.tk-same-chunk {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--snow) 60%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-selected) 60%, transparent);
 }
 
 /* The hover tooltip */
 .vis-tooltip {
-  background: var(--snow) !important;
+  background: var(--c-name) !important;
   color: var(--bg) !important;
   border: 0 !important;
   border-radius: 3px !important;

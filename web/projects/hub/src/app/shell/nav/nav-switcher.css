@@ -12,7 +12,7 @@
   border: 1px solid var(--bezel);
   border-radius: 3px;
   background: var(--tint-hover);
-  color: var(--text);
+  color: var(--c-body);
   font: inherit;
   letter-spacing: 0.04em;
   text-align: left;
@@ -23,16 +23,16 @@
 }
 .trigger:hover,
 .trigger[aria-expanded='true'] {
-  border-color: var(--label);
-  color: var(--snow);
+  border-color: var(--c-meta);
+  color: var(--c-name);
 }
 .trigger:focus-visible {
-  outline: 1px solid var(--amber);
+  outline: 1px solid var(--c-focus);
   outline-offset: -1px;
 }
 .trigger:hover .chev,
 .trigger[aria-expanded='true'] .chev {
-  color: var(--snow);
+  color: var(--c-name);
 }
 :host(.compact) .box {
   justify-content: center;
@@ -51,7 +51,7 @@
 .all-dot {
   width: 9px;
   height: 9px;
-  border: 1px solid var(--label);
+  border: 1px solid var(--c-meta);
   border-radius: 50%;
 }
 .initial {
@@ -62,9 +62,9 @@
   box-sizing: border-box;
   width: 14px;
   height: 14px;
-  border: 1px solid var(--label);
+  border: 1px solid var(--c-meta);
   border-radius: 3px;
-  color: var(--amber-hi);
+  color: var(--c-name);
   font-size: 9px;
   line-height: 1;
   letter-spacing: 0;
@@ -76,7 +76,7 @@
 }
 .trigger:hover .initial,
 .trigger[aria-expanded='true'] .initial {
-  border-color: var(--snow);
+  border-color: var(--c-name);
 }
 .name {
   flex: 1;
@@ -91,5 +91,5 @@
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--label);
+  color: var(--c-meta);
 }

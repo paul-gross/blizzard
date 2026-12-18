@@ -4,7 +4,7 @@
   min-height: 0;
   font-family: var(--mono);
   font-size: var(--fs-xs);
-  color: var(--text);
+  color: var(--c-body);
 }
 .tk {
   display: flex;
@@ -20,7 +20,7 @@
   border-bottom: 1px solid var(--line);
 }
 .tk-follow {
-  color: var(--label);
+  color: var(--c-meta);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -28,7 +28,7 @@
 .tk-live-mark {
   width: 7px;
   height: 7px;
-  background: var(--green);
+  background: var(--c-good);
 }
 .tk-body {
   flex: 1;
@@ -54,7 +54,7 @@
 .tk-key {
   display: inline-flex;
   gap: 12px;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .tk-key-item {
   display: inline-flex;
@@ -96,37 +96,37 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--tk-hue, var(--green));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tk-hue, var(--green)) 25%, transparent);
+  background: var(--tk-hue, var(--c-good));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tk-hue, var(--c-good)) 25%, transparent);
 }
 .tk-dot-halted {
-  background: var(--red);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 25%, transparent);
+  background: var(--c-bad);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-bad) 25%, transparent);
 }
 .tk-now-head {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-size: var(--fs-label);
 }
 .tk-ref {
-  color: var(--snow);
+  color: var(--c-ref);
   font-weight: 600;
 }
 .tk-node {
-  color: var(--text);
+  color: var(--c-body);
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tk-held {
-  color: var(--label);
+  color: var(--c-meta);
   flex: none;
 }
 .tk-sub {
   padding-left: 15px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .tk-runner {
   flex: none;
@@ -140,8 +140,8 @@
   flex: none;
 }
 .tk-dim {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .tk-halted {
-  color: var(--red);
+  color: var(--c-bad);
 }

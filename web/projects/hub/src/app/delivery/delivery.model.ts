@@ -71,6 +71,8 @@ export interface DeliveryLink {
   readonly repo: string;
   /** `#1795` or a short commit hash. */
   readonly text: string;
+  /** Whether the link names a commit, which reads as a ref, rather than a PR. */
+  readonly commit: boolean;
   readonly url: string | null;
   readonly title: string;
 }
@@ -251,7 +253,7 @@ function repoName(forge: string): string {
 }
 
 function prLink(pr: DeliveryPr): DeliveryLink {
-  return { repo: repoName(pr.repo), text: `#${pr.number}`, url: pr.url, title: `${pr.repo}#${pr.number}` };
+  return { repo: repoName(pr.repo), text: `#${pr.number}`, commit: false, url: pr.url, title: `${pr.repo}#${pr.number}` };
 }
 
 /** `graph/node · host/runner`, the runner part only while one holds the chunk. */
@@ -285,6 +287,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const commits = chunk.landed_repos.map((landed) => ({
     repo: repoName(landed.repo),
     text: shortCommitHash(landed.commit_hash),
+    commit: true,
     url: landed.url,
     title: `${landed.repo} ${landed.commit_hash}`,
   }));

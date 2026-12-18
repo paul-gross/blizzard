@@ -18,11 +18,11 @@
   font-size: var(--fs-lg);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--amber-hi);
+  color: var(--c-name);
   margin: 0;
 }
 .detail {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   margin: 0;
 }

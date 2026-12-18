@@ -105,6 +105,16 @@ describe('side nav sweep (web:shell-sweep)', () => {
       const column = nav.getBoundingClientRect();
       expect(column.width, 'the expanded sidebar').toBeCloseTo(expanded, 0);
 
+      const probe = root.appendChild(document.createElement('span'));
+      probe.style.color = 'var(--c-selected)';
+      const selected = getComputedStyle(probe).color;
+      nav.querySelector<HTMLElement>('[data-testid="nav-graphs"]')!.click();
+      await settle(fixture);
+      const active = getComputedStyle(nav.querySelector<HTMLElement>('[data-testid="nav-graphs"].active')!);
+      expect(active.color, "the active item's label").toBe(selected);
+      expect(active.borderLeftColor, "the active item's edge").toBe(selected);
+      probe.remove();
+
       for (const testid of ['tenant-switcher', 'project-switcher']) {
         const trigger = nav.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
         expect(trigger, `${testid}: no live trigger`).not.toBeNull();

@@ -6,7 +6,7 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
 }
 fleet-kit-panel.fill {
   flex: 1;
@@ -31,21 +31,21 @@ fleet-kit-panel.fill {
   gap: 6px;
 }
 .cid {
-  color: var(--amber-hi);
+  color: var(--c-ref);
   font-size: var(--fs-sm);
 }
 .origin {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
 }
 .node {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 .opts {
-  color: var(--cyan);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }

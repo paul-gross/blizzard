@@ -38,10 +38,10 @@
   background: var(--surface-hover);
 }
 .artifact.selected .artifact-link {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--surface-selected);
 }
 .artifact-link:focus-visible {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -2px;
 }

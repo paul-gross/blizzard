@@ -332,9 +332,9 @@ describe('a row\'s line, links, step and icon', () => {
 
   it('links an in-flight row\'s open PRs, and a landed row\'s commits then its merged PRs', () => {
     const open = only(inputs([chunk('ch_1', { open_prs: [domainPr({ number: 7 })] })]));
-    expect(open.links).toEqual([{ repo: 'blizzard', text: '#7', url: domainPr().url, title: 'paul-gross/blizzard#7' }]);
+    expect(open.links).toEqual([{ repo: 'blizzard', text: '#7', commit: false, url: domainPr().url, title: 'paul-gross/blizzard#7' }]);
     const landed = only(inputs([chunk('ch_1', { landed: true, status: 'done', landed_repos: [domainLandedRepo()], closed_prs: [domainPr({ number: 8 })] })]));
-    expect(landed.links.map((link) => link.text)).toEqual(['9f2c4e1', '#8']);
+    expect(landed.links.map((link) => [link.text, link.commit])).toEqual([['9f2c4e1', true], ['#8', false]]);
   });
 
   it('writes the step as graph/node · host/runner, the runner only while one holds it', () => {
