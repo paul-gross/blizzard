@@ -32,14 +32,20 @@ const DEEP_SELECTOR_EXEMPT = [
   { file: KIT_DIALOG, selector: ':host ::ng-deep :is(h2, h3)[fleetKitDialogHeader]', reason: KIT_DIALOG_REASON },
 ];
 
+/** `source` with comments blanked to spaces and string contents emptied, newlines kept so line numbers hold.
+ * @param {string} source
+ */
+function blankCommentsAndStrings(source) {
+  return source.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, (match) =>
+    match.startsWith('/*') ? match.replace(/[^\n]/g, ' ') : '""',
+  );
+}
+
 /** Every selector in `source` — each comma-separated part of each rule's prelude — with its first line.
  * @param {string} source
  */
 function selectors(source) {
-  // Blank comments and string contents, keeping newlines so line numbers hold.
-  const css = source.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, (match) =>
-    match.startsWith('/*') ? match.replace(/[^\n]/g, ' ') : '""',
-  );
+  const css = blankCommentsAndStrings(source);
   /** @type {{ selector: string, line: number }[]} */
   const out = [];
   let start = 0;
@@ -157,4 +163,10 @@ function assertDeepSelectorDetectorWorks() {
   }
 }
 
-module.exports = { assertDeepSelectorDetectorWorks, sweepDeepSelectors };
+module.exports = {
+  PROJECTS_DIR,
+  assertDeepSelectorDetectorWorks,
+  blankCommentsAndStrings,
+  stylesheets,
+  sweepDeepSelectors,
+};
