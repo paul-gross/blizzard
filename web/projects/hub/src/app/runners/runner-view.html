@@ -9,6 +9,7 @@
   label="Fleet registry"
   [count]="rail().rows.length || null"
   countTestid="runners-count"
+  [inset]="false"
 >
   <ng-container *ngTemplateOutlet="content" />
 </fleet-kit-panel>
@@ -72,9 +73,9 @@
         }
       </div>
     }
-    <fleet-kit-error-line [message]="actionError()" testid="runner-action-error" />
+    <fleet-kit-error-line class="rail-error" [message]="actionError()" testid="runner-action-error" />
     @if (mobileOverview() && chunksError()) {
-      <fleet-kit-error-line message="Failed to load usage." testid="runner-usage-error" />
+      <fleet-kit-error-line class="rail-error" message="Failed to load usage." testid="runner-usage-error" />
     }
     @for (group of rail().groups; track group.key) {
       <section class="host-group" data-testid="runner-host-group" [attr.data-host]="group.label">

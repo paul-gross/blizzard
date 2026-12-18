@@ -16,4 +16,5 @@
 .nh-transcript-body {
   position: relative;
   padding: 6px 8px;
+  --kit-async-state-pad: 0;
 }

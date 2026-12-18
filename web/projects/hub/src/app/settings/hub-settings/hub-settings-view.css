@@ -41,15 +41,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-.revs-body {
-  --revisions-bleed: 12px;
-  display: flex;
-  flex-direction: column;
-}
-/* Rows keep their 12px inset via --revisions-bleed, but the list sits flush: no outdent. */
-.revs-body app-config-revisions {
-  margin-inline: 0;
-}
 .stack {
   display: flex;
   flex-direction: column;
@@ -59,11 +50,8 @@
   flex: none;
 }
 .more {
-  align-self: flex-start;
-  margin: 10px 12px 12px;
-}
-.pad {
-  padding: 10px 14px 12px;
+  display: inline-block;
+  margin-top: 10px;
 }
 .lede {
   margin: 0;
@@ -92,7 +80,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
 }
 .savebar:not(.active) .savebar-inner {
   opacity: 0.6;

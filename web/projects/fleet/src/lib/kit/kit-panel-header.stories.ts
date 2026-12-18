@@ -14,7 +14,7 @@ const meta: Meta<KitPanelHeader> = {
           <span>Runners</span>
           <span>2 online</span>
         </div>
-        <div style="padding: 8px 12px">r-claude — Claude Code, 2 of 4 slots busy</div>
+        <div>r-claude — Claude Code, 2 of 4 slots busy</div>
       </fleet-kit-panel>`,
   }),
 };
@@ -30,7 +30,7 @@ export const SupplementsLabel: Story = {
     template: `
       <fleet-kit-panel label="Runners" [count]="2">
         <button fleetKitPanelHeader type="button">Refresh</button>
-        <div style="padding: 8px 12px">r-claude — Claude Code, 2 of 4 slots busy</div>
+        <div>r-claude — Claude Code, 2 of 4 slots busy</div>
       </fleet-kit-panel>`,
   }),
 };
@@ -43,7 +43,7 @@ export const LongContent: Story = {
         <div fleetKitPanelHeader style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
           Runners on the xps workstation host, graduated from the feature environment
         </div>
-        <div style="padding: 8px 12px">r-claude — Claude Code, 2 of 4 slots busy</div>
+        <div>r-claude — Claude Code, 2 of 4 slots busy</div>
       </fleet-kit-panel>`,
   }),
 };

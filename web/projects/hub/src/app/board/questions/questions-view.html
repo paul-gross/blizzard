@@ -5,6 +5,7 @@
   label="Open questions · agent asks"
   [count]="questions().length || null"
   countTestid="questions-count"
+  [inset]="false"
 >
     <fleet-kit-async-state
       [state]="state()"

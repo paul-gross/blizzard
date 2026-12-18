@@ -1,13 +1,13 @@
 :host { display: flex; flex-direction: column; gap: 12px; font-size: var(--fs-sm); line-height: 1.4; }
 /* Profile values read as plain text, not the kit's amber fact values. */
-.facts { padding: 10px 12px; --kit-fact-value-color: var(--text); }
+.facts { --kit-fact-value-color: var(--text); }
 .dim { color: var(--label-dim); }
-.tenants { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.tenants { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tenants li { font-size: var(--fs-base); display: flex; align-items: center; gap: 10px; }
 .tenants li.current .name { font-weight: 600; }
 .tenants li .dim { font-size: var(--fs-xs); }
-.perms-head { --kit-section-head-pad: 4px 12px 0; }
-.perms { font-size: var(--fs-base); display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
-p { margin: 0; padding: 10px 12px; }
-.session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
-.logout-error { padding: 0 12px 8px; }
+.perms-head { --kit-section-head-pad: 14px 0 0; }
+.perms { font-size: var(--fs-base); display: flex; flex-wrap: wrap; gap: 6px; }
+p { margin: 0; }
+.session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logout-error { margin-top: 8px; }

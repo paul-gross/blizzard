@@ -4,6 +4,7 @@
     class="list-pane"
     label="Fleet"
     [count]="list().hosts.length + list().hostless.length"
+    [inset]="false"
     data-testid="fleet-list"
   >
     <fleet-kit-async-state
@@ -64,6 +65,7 @@
     class="detail-pane"
     [label]="detailLabel()"
     [count]="detailRef()"
+    [inset]="false"
     data-testid="fleet-detail"
   >
     <fleet-kit-error-line class="notice" [message]="actionError()" testid="fleet-action-error" />

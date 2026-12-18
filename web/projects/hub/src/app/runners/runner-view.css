@@ -13,13 +13,13 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
 }
 .subs {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
 }
 .runners {
@@ -36,7 +36,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
 }
 /* Held by either brake: the Fleet tab's faint amber hatching, as its yellow light says. */
@@ -108,6 +108,10 @@
 .toggle {
   display: grid;
   margin-top: 6px;
+}
+/* The panel's body runs edge to edge, so a failure line takes the panel inset itself. */
+.rail-error {
+  margin: 6px var(--panel-inset-inline);
 }
 .mobile-overview {
   display: flex;
@@ -197,7 +201,7 @@
 }
 .host-heading {
   margin: 0;
-  padding: 6px 8px 4px;
+  padding: 6px var(--panel-inset-inline) 4px;
   color: var(--amber-hi);
   font-size: var(--fs-md);
   font-weight: bold;

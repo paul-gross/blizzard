@@ -9,7 +9,8 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
+  --kit-async-state-pad: 0;
   border-bottom: 1px solid var(--line);
 }
 .sec:last-child {

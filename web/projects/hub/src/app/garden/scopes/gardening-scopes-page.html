@@ -7,7 +7,7 @@
   [hasSelection]="routedKey() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gs-left" label="Scopes">
+  <fleet-kit-panel kit-master-detail-list class="gs-left" label="Scopes" [inset]="false">
     <app-scope-list
       [rows]="scopeRows()"
       [selectedKey]="selectedScopeKey()"

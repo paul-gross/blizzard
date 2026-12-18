@@ -241,6 +241,43 @@ describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
     }
   });
 
+  it.each([1280, 390])("starts an idle runner's status line on its own heading's line at %ipx", async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetView],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(client())],
+    }).compileComponents();
+    const groups = groupHostRows(ROWS.map((r) => ({ ...r, used: 0, claims: [] })), CARDS);
+    const list = fleetList(groups);
+    const fixture = TestBed.createComponent(FleetView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('list', list);
+    fixture.componentRef.setInput('selectedId', firstFleetId(list));
+    fixture.componentRef.setInput('selection', resolveSelection(groups, firstFleetId(list)));
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.display = 'block';
+    root.style.height = '700px';
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      const textLeft = (el: Element): number => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().left;
+      };
+      const held = [...root.querySelectorAll<HTMLElement>('[data-testid="fleet-runner"] .held')];
+      expect(held).toHaveLength(2);
+      for (const box of held) {
+        const status = box.querySelector('[data-testid="fleet-runner-no-claims"]')!;
+        expect(textLeft(status)).toBeCloseTo(box.getBoundingClientRect().left, 0);
+      }
+    } finally {
+      root.remove();
+    }
+  });
+
   it('rings a keyboard-focused bare card, and not a clicked one', async () => {
     await loadDesignTokens();
     await TestBed.configureTestingModule({

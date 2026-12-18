@@ -10,12 +10,16 @@
   min-width: 0;
 }
 .pp-sec {
-  padding: 10px 8px;
+  padding: 10px 0;
   border-top: 1px solid var(--line);
   min-width: 0;
 }
 .pp-sec:first-child {
+  padding-top: 0;
   border-top: none;
+}
+.pp-sec:last-child {
+  padding-bottom: 0;
 }
 .pp-body {
   overflow-wrap: anywhere;

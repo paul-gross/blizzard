@@ -1,4 +1,4 @@
-<fleet-kit-panel class="sd" [bodyScroll]="false" data-testid="step-drawer" role="region" aria-label="Node step detail">
+<fleet-kit-panel class="sd" [bodyScroll]="false" [inset]="false" data-testid="step-drawer" role="region" aria-label="Node step detail">
   <div class="d-frame">
     @if (placed() === null && (state() === 'empty' || state() === 'error')) {
       <!-- No step to name the header: only its close button, so the drawer still closes as it does over a step. -->
@@ -121,11 +121,11 @@
           @if (chunk(); as c) {
             @if (showDelivery()) {
               <fleet-kit-panel class="d-box" label="Delivery" [bodyScroll]="false">
-                <fleet-chunk-delivery class="d-box-body" [detail]="c" />
+                <fleet-chunk-delivery [detail]="c" />
               </fleet-kit-panel>
             }
             <fleet-kit-panel class="d-box" label="Work item" [count]="c.work_refs.length" [bodyScroll]="false">
-              <fleet-chunk-detail-facts class="d-box-body" [detail]="c" />
+              <fleet-chunk-detail-facts [detail]="c" />
             </fleet-kit-panel>
 
             <fleet-chunk-detail-issue-pane [workItems]="workItems()" />
@@ -136,7 +136,7 @@
 
         <section class="d-sec" aria-label="Step">
           <fleet-kit-panel class="d-box" label="Step" [bodyScroll]="false">
-            <fleet-kit-fact-list class="d-box-body" [rows]="stepFacts()" testid="step-drawer-facts" />
+            <fleet-kit-fact-list [rows]="stepFacts()" testid="step-drawer-facts" />
           </fleet-kit-panel>
 
           @for (e of escalations(); track e.recorded_at) {

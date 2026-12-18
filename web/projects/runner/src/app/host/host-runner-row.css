@@ -3,9 +3,11 @@
   min-width: 0;
 }
 .runner {
-  padding: 10px;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   min-width: 0;
+  /* The row already pads its content, so a status line inside it adds nothing. */
+  --kit-async-state-pad: 0;
 }
 :host(:last-child) .runner {
   border-bottom: none;

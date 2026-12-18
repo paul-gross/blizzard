@@ -6,11 +6,5 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  border-left: 1px solid var(--line);
   white-space: nowrap;
-}
-.pause-control.compact {
-  padding: 0;
-  border-left: none;
 }

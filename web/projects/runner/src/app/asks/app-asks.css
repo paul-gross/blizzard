@@ -5,3 +5,7 @@
   position: relative;
   min-height: 40px;
 }
+/* The panel's body runs edge to edge, so a notice takes the panel inset itself. */
+.unreachable {
+  margin: var(--panel-inset-block) var(--panel-inset-inline);
+}

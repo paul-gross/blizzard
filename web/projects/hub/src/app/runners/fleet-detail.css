@@ -1,5 +1,6 @@
 /* The Fleet tab's detail column, shared by the host and the hostless-runner details: a
-   title bar over one scrolling column of inset, bordered sections. */
+   title bar over one scrolling column of bordered sections. The title bar and, at phone width, the
+   sections run the pane's full width, so the pane is edge to edge and each holds the panel inset itself. */
 :host {
   display: block;
   min-width: 0;
@@ -20,7 +21,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 14px 16px 12px;
+  padding: 14px var(--panel-inset-inline) 12px;
   border-bottom: 1px solid var(--bezel);
   background: linear-gradient(180deg, var(--header-hi), transparent);
 }
@@ -71,12 +72,9 @@
   --host-verbs-inset: 0;
 }
 .sec {
-  margin: 14px 16px 0;
+  margin: 14px var(--panel-inset-inline) 0;
   border-color: var(--line);
   --kit-panel-bg: transparent;
-}
-.sec-bd {
-  padding: 10px;
 }
 .subs {
   display: grid;
@@ -91,7 +89,7 @@
 /* A phone-width column: tighter insets, and the subscription paces one to a row. */
 @container fleet-detail (max-width: 560px) {
   .hd {
-    padding: 10px 12px;
+    padding: 10px var(--panel-inset-inline);
   }
   /* Each section runs the column's full width, snug to both edges: only its top and bottom rules
      stay, so the sections read as bands under the header rather than inset cards. */

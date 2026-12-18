@@ -1,4 +1,4 @@
-<fleet-kit-panel class="dock" [bodyScroll]="false" data-testid="chunk-detail" role="region" aria-label="Chunk detail">
+<fleet-kit-panel class="dock" [bodyScroll]="false" [inset]="false" data-testid="chunk-detail" role="region" aria-label="Chunk detail">
   <div class="d-frame">
     <app-chunk-detail-header
       [detail]="detail()"
@@ -26,11 +26,11 @@
         }
         @if (showDelivery()) {
           <fleet-kit-panel class="d-box" label="Delivery" [bodyScroll]="false">
-            <fleet-chunk-delivery class="d-box-body" [detail]="detail()" />
+            <fleet-chunk-delivery [detail]="detail()" />
           </fleet-kit-panel>
         }
         <fleet-kit-panel class="d-box" label="Work item" [count]="pointerCount()" [bodyScroll]="false">
-          <fleet-chunk-detail-facts class="d-box-body" [detail]="detail()" [boardChunkIds]="boardChunkIds()" />
+          <fleet-chunk-detail-facts [detail]="detail()" [boardChunkIds]="boardChunkIds()" />
         </fleet-kit-panel>
         <fleet-chunk-detail-issue-pane [workItems]="workItems()" />
         <fleet-chunk-detail-awaiting-human section="answered" [state]="awaitingHuman()" />

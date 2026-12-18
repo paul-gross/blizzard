@@ -18,10 +18,12 @@
    needed?" before the rest of the column ever has to scroll into view. */
 .empty {
   color: var(--label-dim);
-  padding: 10px 8px;
   margin: 0;
   font-size: var(--fs-sm);
   letter-spacing: 0.08em;
+}
+.cards .empty {
+  padding: 10px 8px;
 }
 /* One long list of small cards, standing apart by the desktop list's own gap. */
 .cards {

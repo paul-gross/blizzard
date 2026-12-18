@@ -9,12 +9,10 @@
       emptyText="NO SUBSCRIPTIONS DECLARED"
       emptyTestid="host-subscriptions-empty"
     >
-      <div class="sec-bd">
-        <fleet-subscription-pace-group class="subs" [subscriptionPaces]="subscriptions()" />
-      </div>
+      <fleet-subscription-pace-group class="subs" [subscriptionPaces]="subscriptions()" />
     </fleet-kit-async-state>
   </fleet-kit-panel>
-  <fleet-kit-panel class="sec" [label]="'Runners · ' + rows().length" [bodyScroll]="false" data-testid="host-runners">
+  <fleet-kit-panel class="sec" [label]="'Runners · ' + rows().length" [bodyScroll]="false" [inset]="false" data-testid="host-runners">
     <fleet-kit-async-state
       [state]="triadState()"
       placement="inline"

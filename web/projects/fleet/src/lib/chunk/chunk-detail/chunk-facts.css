@@ -1,6 +1,5 @@
 :host {
   display: block;
-  padding: var(--chunk-facts-pad, 8px);
 }
 .cf-eff {
   color: var(--text);

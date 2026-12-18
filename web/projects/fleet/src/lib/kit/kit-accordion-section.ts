@@ -32,6 +32,9 @@ import {
  *
  * The body stays projected, so a consumer's components are built whether or not the section
  * is open; only their rendering into the panel follows the open state.
+ *
+ * `--kit-accordion-pad-inline` sets the header's inline padding (8px by default), for a consumer
+ * lining sections up with a panel's header label.
  */
 @Component({
   selector: 'fleet-kit-accordion-section',

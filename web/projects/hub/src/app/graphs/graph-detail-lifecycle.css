@@ -6,9 +6,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.lifecycle-error {
-  padding: 0 8px;
-}
 .entry {
   margin: 0;
   font-size: var(--fs-sm);

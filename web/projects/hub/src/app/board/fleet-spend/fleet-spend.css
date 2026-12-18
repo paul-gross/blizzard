@@ -3,7 +3,6 @@
   grid-template-columns: 9ch minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 8px;
-  padding: 8px;
   font-family: var(--mono);
 }
 .label {

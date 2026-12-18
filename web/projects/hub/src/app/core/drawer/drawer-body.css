@@ -24,17 +24,11 @@
   overflow-y: auto;
   min-height: 0;
   min-width: 0;
+  /* A status line in a section lines up with the section's own rows and heads, not the drawer panel's inset. */
+  --kit-async-state-pad: 10px 8px;
 }
 /* Delivery and the work item's facts each sit in a kit panel, so each reads apart from what follows. They sit
-   in a scrolling column, so they size to their content; the body padding is this consumer's layout. */
+   in a scrolling column, so they size to their content. */
 .d-box {
   margin-bottom: 8px;
-}
-.d-box-body {
-  display: block;
-  padding: 6px 8px;
-}
-/* ChunkFacts pads its own host from this property; zero it so the box body's padding is the only one. */
-fleet-chunk-detail-facts.d-box-body {
-  --chunk-facts-pad: 0;
 }

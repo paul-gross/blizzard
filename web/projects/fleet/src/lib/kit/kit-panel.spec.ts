@@ -13,6 +13,7 @@ import { KitPanel, KitPanelHeader } from './kit-panel';
       [countTestid]="'the-count'"
       [accent]="accent()"
       [bodyScroll]="bodyScroll()"
+      [inset]="inset()"
     >
       @if (withHeaderExtra()) {
         <span fleetKitPanelHeader data-testid="extra-header">extra</span>
@@ -27,6 +28,7 @@ class TestHost {
   readonly withHeaderExtra = signal(false);
   readonly accent = signal<string | null>(null);
   readonly bodyScroll = signal(true);
+  readonly inset = signal(true);
 }
 
 describe('KitPanel', () => {
@@ -145,6 +147,17 @@ describe('KitPanel', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('.p-body')?.classList.contains('p-body--noscroll')).toBe(false);
+  });
+
+  it('insets the body by default, and not with inset off', async () => {
+    const fixture = TestBed.createComponent(TestHost);
+    await fixture.whenStable();
+    const body = (fixture.nativeElement as HTMLElement).querySelector('.p-body');
+    expect(body?.classList.contains('p-body--inset')).toBe(true);
+
+    fixture.componentInstance.inset.set(false);
+    await fixture.whenStable();
+    expect(body?.classList.contains('p-body--inset')).toBe(false);
   });
 
   it('suppresses .p-body scrolling when bodyScroll is false (issue #309)', async () => {

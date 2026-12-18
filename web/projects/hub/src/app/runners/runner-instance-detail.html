@@ -27,16 +27,14 @@
 </div>
 @if (detail().row.subscriptionPaces.length > 0) {
   <fleet-kit-panel class="sec" label="Subscription usage" [bodyScroll]="false" data-testid="fleet-subscriptions">
-    <div class="sec-bd">
-      <fleet-subscription-pace-group
-        class="subs"
-        data-testid="fleet-runner-subscription-groups"
-        [subscriptionPaces]="detail().row.subscriptionPaces"
-      />
-    </div>
+    <fleet-subscription-pace-group
+      class="subs"
+      data-testid="fleet-runner-subscription-groups"
+      [subscriptionPaces]="detail().row.subscriptionPaces"
+    />
   </fleet-kit-panel>
 }
-<fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" data-testid="fleet-runner-detail">
+<fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" [inset]="false" data-testid="fleet-runner-detail">
   <div role="list">
     <app-fleet-runner-row [row]="detail().row" [hosted]="true" [canPause]="false" />
   </div>
