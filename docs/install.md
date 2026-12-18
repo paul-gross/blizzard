@@ -72,3 +72,47 @@ reclaimable, and how each is snapshotted and restored.
 ## Adding a runner
 
 Adding a runner against this hub, from any machine, is [`docs/remote-runner.md`](./remote-runner.md).
+
+## Installing a Fleet client
+
+A release comes in one of two shapes, decided by its tagged tree. A tree without a root `fleet-cli-release.toml` ships
+the services alone; build `winter hub` and `winter runner` from that checkout as
+[`docs/ci.md`](./ci.md#rust-fleet-cli-acceptance) describes. A tree with that marker also attaches both Rust clients as
+one archive per role and target, Linux and macOS on x86_64 and ARM64; [`docs/verifying.md`](./verifying.md) owns the
+inventory and its target names. No release is marked yet; the marker arrives with the change that publishes the clients
+([`docs/ci.md`](./ci.md#releasing-the-native-clients)). Install only the role a machine needs: the Hub client on an
+operator's laptop, the Runner client on a worker host. Neither needs Python, a checkout or the other role.
+
+A client is installed by the Winter launcher, `winter`, from `c5xlabs/winter`. The marker names the exact launcher
+version every release check used, its tag commit and the SHA-256 of each target's `winter-<target>.tar.xz`; download
+that launcher archive from that release and check it against the marker's `[sha256]` entry for that target before
+extracting it.
+
+Select the client version in the workspace's `.winterrc`, using the release version without its `v`:
+
+```toml
+[versions]
+hub = "0.7.0"
+```
+
+Until the repository moves to `c5xlabs/winter-fleet`, the launcher has no default source for Blizzard's clients, so the
+install names the release repository on that one process:
+
+```bash
+WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.7.0
+WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.7.0
+```
+
+Each prints `<role> <version> fetched`. An override install is a **rehearsal**: it reports the overriding repository and
+stores the client under `$XDG_CACHE_HOME/winter/rehearsals/paul-gross/blizzard/winter/versions/<role>/<version>/` —
+never in the default `$XDG_CACHE_HOME/winter/versions/`. Run that role through the launcher with `XDG_CACHE_HOME` set to
+the rehearsal home, `XDG_CACHE_HOME=$XDG_CACHE_HOME/winter/rehearsals/paul-gross/blizzard winter hub --help`, or run the
+installed executable directly. Switching versions is a `.winterrc` edit and another install; the services need no
+redeploy. To try a client without touching your own configuration and cache, give the install a fresh `HOME`,
+`XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's own install proof does. A plain `winter install <role>` with no
+override serves the moved repository and is first proven by the first official cut after the move.
+
+A pull request's native package run is **staged proof** only: its archives live in that run's workflow artifacts and are
+installed from a loopback server. A client is **publicly available** only once a marked tag's release is published, its
+`verify` job is green and all four native install jobs installed each role from the release page.
+[`docs/ci.md`](./ci.md#releasing-the-native-clients) owns those jobs and what an operator does when one fails.

@@ -22,6 +22,20 @@ carries exactly these files; `<v>` is the version without its `v`, and the wheel
 | `compat-breaks.json`                     | the compatibility report (not `v0.2.0` or `release/0.2`)               |
 | `SHA256SUMS`                             | the checksum of every other file                                       |
 
+A release whose tagged tree carries a root `fleet-cli-release.toml` of a known schema also carries the Fleet clients:
+sixteen more files, one archive and its sidecar per role and target. `<target>` is each of `x86_64-unknown-linux-musl`,
+`aarch64-unknown-linux-musl`, `x86_64-apple-darwin` and `aarch64-apple-darwin`:
+
+| File                                   | What it is                                               |
+| -------------------------------------- | -------------------------------------------------------- |
+| `winter-hub-<target>.tar.xz`           | the Hub client for one target                            |
+| `winter-hub-<target>.tar.xz.sha256`    | one line: the archive's SHA-256, two spaces and its name |
+| `winter-runner-<target>.tar.xz`        | the Runner client for one target                         |
+| `winter-runner-<target>.tar.xz.sha256` | the same for the Runner archive                          |
+
+`SHA256SUMS` then covers them too. A tree without the marker carries none of them; a missing client file on a marked
+tree, or a client file on an unmarked one, is a failed verification, never a sign of an older shape.
+
 The hub image is the multi-arch manifest list at the digest in `blizzard-hub-<v>-image.txt`; its tag `<v>` resolves to
 the same digest. There is no package-index release.
 
@@ -37,7 +51,8 @@ An artifact from any other workflow, the `edge` channel's included, cannot satis
 
 ## Checking each artifact
 
-Needs `gh` 2.49 or later (for `gh attestation`), `cosign`, and `sha256sum`.
+Needs `gh` 2.49 or later (for `gh attestation`), `cosign`, and `sha256sum`. A release that carries the Fleet clients
+needs `gh` 2.68 or later, the first with `--source-digest` and `--source-ref`.
 
 **The image's signature.** Take the digest from the image file, then:
 
@@ -63,6 +78,18 @@ gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-dig
 ```bash
 gh attestation verify blizzard-<v>-requirements.txt --repo paul-gross/blizzard
 ```
+
+**A Fleet client's provenance.** A client archive or sidecar is held to its exact tag and commit, not the tag regexp, so
+a valid signature from another tag cannot vouch for it. `<sha>` is the commit the tag peels to:
+
+```bash
+gh attestation verify winter-hub-<target>.tar.xz --repo paul-gross/blizzard \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com \
+  --cert-identity https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version> \
+  --source-digest <sha> --source-ref refs/tags/v<version>
+```
+
+Then check each sidecar against its archive: `sha256sum -c winter-hub-<target>.tar.xz.sha256`.
 
 **The wheel's bill of materials.** The same command with the wheel and
 `--predicate-type
