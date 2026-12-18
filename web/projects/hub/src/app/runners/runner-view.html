@@ -77,7 +77,9 @@
     @if (mobileOverview() && chunksError()) {
       <fleet-kit-error-line class="rail-error" message="Failed to load usage." testid="runner-usage-error" />
     }
+    <fleet-kit-divided-list class="host-groups" label="Hosts">
     @for (group of rail().groups; track group.key) {
+      <ng-template fleetKitDividedItem>
       <section class="host-group" data-testid="runner-host-group" [attr.data-host]="group.label">
         <h3 class="host-heading" data-testid="runner-host-heading">
           @if (mobileOverview() && group.hostId !== null) {
@@ -182,7 +184,9 @@
           </div>
         }
       </section>
+      </ng-template>
     }
+    </fleet-kit-divided-list>
   </fleet-kit-async-state>
 </ng-template>
 <ng-template #usageSkeleton>

@@ -9,9 +9,10 @@
     order: 2;
   }
 }
+/* Spaced from what follows unless the host column spaces its children itself and zeroes this. */
 .awaiting,
 .answered {
-  margin-bottom: 8px;
+  margin-bottom: var(--chunk-human-section-after, 8px);
 }
 /* The same amber accent bar the board cards carry, with breathing room so the
    heading never touches it. */

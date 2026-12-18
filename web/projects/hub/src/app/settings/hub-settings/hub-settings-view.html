@@ -7,7 +7,7 @@
       <div [fleetKitTabPanel]="'settings'">
         <ng-template fleetKitTabContent>
           <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading settings…" errorText="Failed to load settings." emptyText="No settings.">
-            <div class="stack">
+            <fleet-kit-panel-stack>
               <fleet-kit-panel label="Overview" [bodyScroll]="false">
                 <p class="lede">
                   Settings that apply across the whole hub. A saved change applies to the next request or sweep pass that reads it, without restarting the hub; a pass already running finishes on the values it started with.
@@ -19,13 +19,17 @@
                   [id]="'hub-settings-group-' + group.id" [attr.data-testid]="'hub-settings-section-' + group.id" [attr.aria-labelledby]="'hub-settings-group-title-' + group.id">
                   <h2 class="sr-only" [id]="'hub-settings-group-title-' + group.id">{{ group.title }}</h2>
                   <p class="group-intro">{{ group.intro }}</p>
-                  @for (field of group.fields; track field.spec.key) {
-                    <app-hub-setting-field [field]="field" [disabled]="saving()"
-                      [serverError]="fieldErrors()[field.spec.key] ?? null" (draftChange)="draftChange.emit({ key: field.spec.key, draft: $event })" />
-                  }
+                  <fleet-kit-divided-list class="fields" [label]="group.title">
+                    @for (field of group.fields; track field.spec.key) {
+                      <ng-template fleetKitDividedItem>
+                        <app-hub-setting-field [field]="field" [disabled]="saving()"
+                          [serverError]="fieldErrors()[field.spec.key] ?? null" (draftChange)="draftChange.emit({ key: field.spec.key, draft: $event })" />
+                      </ng-template>
+                    }
+                  </fleet-kit-divided-list>
                 </fleet-kit-panel>
               }
-            </div>
+            </fleet-kit-panel-stack>
           </fleet-kit-async-state>
         </ng-template>
       </div>

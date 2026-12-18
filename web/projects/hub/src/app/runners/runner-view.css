@@ -191,13 +191,9 @@
 .skeleton-name { width: 28%; --kit-skeleton-height: 12px; }
 .skeleton-seen { width: 12%; margin-left: auto; --kit-skeleton-height: 8px; }
 .skeleton-toggle { margin-top: 6px; --kit-skeleton-height: 36px; }
-/* A pause/resume failure reads above the runners. */
-/* One host's runners and environments under a heading naming the host; a rule and a little air
-   between consecutive hosts so each reads as its own block. */
-.host-group + .host-group {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--line);
+/* The runners pad themselves to the panel's full width, so the host list adds no inline inset. */
+.host-groups {
+  --kit-divided-list-inset-inline: 0;
 }
 .host-heading {
   margin: 0;

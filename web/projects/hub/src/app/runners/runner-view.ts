@@ -6,6 +6,8 @@ import { injectNowSignal, openWord } from 'fleet/core';
 import { SubscriptionBlocks } from 'fleet/host';
 import {
   KitAsyncState,
+  KitDividedItem,
+  KitDividedList,
   type KitAsyncStateValue,
   KitButton,
   KitErrorLine,
@@ -34,7 +36,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-runner-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, KitAsyncState, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink],
+  imports: [NgTemplateOutlet, KitAsyncState, KitDividedItem, KitDividedList, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink],
   templateUrl: './runner-view.html',
   styleUrl: './runner-view.css',
 })
