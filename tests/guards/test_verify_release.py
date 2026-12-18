@@ -25,7 +25,7 @@ case "$1 $2" in
   "--version "*) echo "gh version 2.102.0" ;;
   "attestation verify")
     [ -z "${STUB_NO_ATTESTATION:-}" ] || exit 1
-    [ "$3" != "--help" ] || exit 0
+    [ "$3" != "--help" ] || { [ -n "${STUB_OLD_GH:-}" ] || echo "--source-digest string --source-ref string"; exit 0; }
     [ -z "${STUB_FAIL_ATTEST:-}" ] || [[ "$*" != *"$STUB_FAIL_ATTEST"* ]] || exit 1
     # The attestations the stub holds: one signer, one source commit, one tag.
     while [ "$#" -gt 0 ]; do
@@ -402,6 +402,19 @@ def test_a_gh_without_attestation_is_named_before_any_check_runs(release: _Relea
     assert result.returncode == 1
     assert "no 'attestation' command" in result.stderr
     assert "== 1." not in result.stdout
+
+
+def test_a_gh_too_old_for_client_checks_fails_a_marked_tree_as_tools_before_any_check(release: _Release) -> None:
+    release.mark()
+    result = release.run(_TAG, env={"STUB_OLD_GH": "1"})
+    assert result.returncode == 1
+    assert "FAIL [tools]" in result.stderr and "gh 2.68 or later" in result.stderr
+    assert "== 1." not in result.stdout
+
+
+def test_a_gh_too_old_for_client_checks_still_verifies_an_unmarked_tree(release: _Release) -> None:
+    result = release.run(_TAG, env={"STUB_OLD_GH": "1"})
+    assert result.returncode == 0, result.stderr
 
 
 def _attest_calls(release: _Release) -> list[str]:

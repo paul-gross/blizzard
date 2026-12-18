@@ -8,7 +8,8 @@
 #   RELEASE_LOOKUP_REPO  where the tag and release page are read today; defaults to
 #                        paul-gross/blizzard and changes when the repository moves.
 #
-# Needs `gh` (with the `attestation` command, 2.49 or later), `cosign`, `uv`, `curl`, and
+# Needs `gh` (with the `attestation` command, 2.49 or later; 2.68 or later for a release carrying the
+# Fleet clients, whose checks use `--source-digest` and `--source-ref`), `cosign`, `uv`, `curl`, and
 # coreutils. It reads nothing from a checkout, so it runs when copied alone into an empty
 # directory. It exits 1 on the first failed check, naming the check, and 2 on a usage error:
 #
@@ -150,6 +151,13 @@ print(s) if type(s) is int else sys.exit("no integer schema")
   MARKED=true
 fi
 echo "   $TAG is $SOURCE; publisher $PUBLISHER; clients $([ "$MARKED" = true ] && echo required || echo absent)"
+
+# Client files are held to their exact source, which needs gh 2.68's --source-digest and --source-ref.
+if [ "$MARKED" = true ]; then
+  ATTEST_HELP="$(gh attestation verify --help 2>&1)"
+  [[ "$ATTEST_HELP" == *--source-digest* && "$ATTEST_HELP" == *--source-ref* ]] \
+    || fail "tools" "this gh ($(gh --version | head -n1)) cannot check a client file's exact source; install gh 2.68 or later"
+fi
 
 IMAGE_REPO="$PUBLISHER-hub"
 IDENTITY_REGEX="^https://github\\.com/${PUBLISHER//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v"
