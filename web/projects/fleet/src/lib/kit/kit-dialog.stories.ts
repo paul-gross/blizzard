@@ -46,3 +46,13 @@ export const LongContent: Story = {
 </fleet-kit-dialog>`,
   }),
 };
+export const Phone: Story = {
+  ...LongContent,
+  args: { width: 'wide' },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+export const PhoneSmall: Story = {
+  ...LongContent,
+  args: { width: 'form' },
+  globals: { viewport: { value: 'phone-sm', isRotated: false } },
+};
