@@ -10,7 +10,7 @@
   min-width: 0;
 }
 .gates-label {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }

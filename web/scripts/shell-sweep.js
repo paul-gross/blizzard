@@ -281,7 +281,8 @@
  *     and at 390/320px.
  *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts — the
  *     fleet chunk card's and list row's left edge resolve to `toneColor` in every tone;
- *     chunk ids stay gold, and selected edges turn cyan.
+ *     card and list-row ids stay gold, a blocker count never does, and selected
+ *     edges turn cyan.
  *   - projects/hub/src/app/board/board-shell/board-column.shell-sweep.spec.ts — the
  *     READY and BACKLOG whole-card drag cue: its decorative token-coloured dots
  *     resolve as a two-wide grid only when reordering is armed.
@@ -391,7 +392,7 @@
  *     setting's text, number and unit-select controls stand 37px tall at `--fs-md`, the unit
  *     trigger at least 7rem wide, with no overflow at 1280/390/320px.
  *   - projects/hub/src/app/settings/account/account-view.shell-sweep.spec.ts — the account page's
- *     profile values read in `--text` while a fact list setting no value colour keeps `--amber`.
+ *     profile values read in `--c-body`, never gold.
  *   - projects/fleet/src/lib/kit/kit-skeleton.shell-sweep.spec.ts — the skeleton's shimmer animates
  *     only `transform`, on a layer its bar clips.
  */

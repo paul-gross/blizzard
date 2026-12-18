@@ -31,7 +31,7 @@
   gap: 2px;
 }
 .fd-repo {
-  color: var(--label);
+  color: var(--c-meta);
 }
 /* Each op group's own left-border color — `run-delta.css`'s own scheme, matched
    here so the two surfaces agree: a new finding is bad news (red), a finding that
@@ -42,24 +42,24 @@
   padding-left: 8px;
 }
 .fd-group--added {
-  border-left-color: var(--red);
+  border-left-color: var(--c-bad);
 }
 .fd-group--observed {
   border-left-color: var(--line);
 }
 .fd-group--gone {
-  border-left-color: var(--green);
+  border-left-color: var(--c-good);
 }
 .fd-group h5 {
   margin: 0 0 6px;
   font-size: var(--fs-sm);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--snow);
+  color: var(--c-name);
   text-shadow: 0 1px 0 var(--overlay-90);
 }
 .fd-count {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-weight: normal;
   margin-left: 2px;
 }

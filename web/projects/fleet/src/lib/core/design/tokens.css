@@ -96,6 +96,13 @@
   --viz-graph-incident: var(--cyan);
   --viz-graph-retry: var(--amber);
   --viz-transcript-env: var(--cyan);
+  --viz-transcript-env-wash: var(--cyan-dim);
+  --viz-transcript-tool: var(--green);
+  --viz-transcript-tool-wash: var(--green-dim);
+  --viz-transcript-thinking: var(--amber);
+  --viz-transcript-thinking-wash: var(--amber-dim);
+  --viz-transcript-sidechain: var(--amber);
+  --viz-transcript-sidechain-wash: var(--amber-dim);
   --viz-lane-ready: var(--cyan);
   --viz-graph-migration: var(--cyan);
   --viz-graph-migration-wash: var(--cyan-dim);

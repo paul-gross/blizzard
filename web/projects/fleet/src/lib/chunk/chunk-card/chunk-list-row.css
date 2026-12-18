@@ -24,9 +24,9 @@
 /* A project-tinted row scales its project's color toward black in linear light, a fixed share per
    surface state: every channel stays in gamut, so the hue holds exactly, rather than being clipped. */
 .row.tinted {
-  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, black);
-  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
-  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, black);
+  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, var(--black));
+  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, var(--black));
+  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, var(--black));
 }
 .row:hover {
   background: var(--bg-hover);
@@ -47,11 +47,11 @@
   pointer-events: auto;
 }
 .row:has(.row-open:focus-within) {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -1px;
 }
 .row.selected {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--bg-selected);
 }
 
@@ -82,7 +82,7 @@
 .ref {
   align-self: flex-start;
   max-width: 100%;
-  color: var(--cyan);
+  color: var(--c-link);
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
@@ -92,7 +92,7 @@
   width: 100%;
 }
 .title {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.35;
   white-space: nowrap;
@@ -108,14 +108,14 @@
   color: var(--edge);
 }
 .title.untitled {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .fold {
   align-self: flex-start;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cyan);
+  color: var(--c-link);
   font-family: var(--mono);
   font-size: var(--fs-xs);
   cursor: pointer;
@@ -127,7 +127,7 @@
 .cell {
   min-width: 0;
   font-size: var(--fs-xs);
-  color: var(--label);
+  color: var(--c-meta);
   line-height: 1.6;
   white-space: nowrap;
   overflow: hidden;
@@ -172,7 +172,7 @@
 .runner {
   display: flex;
   min-width: 0;
-  color: var(--text);
+  color: var(--c-meta);
 }
 .r-host,
 .r-name {
@@ -183,14 +183,14 @@
 }
 .r-host {
   flex: 0 1000 auto;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .r-name {
   flex: 0 1 auto;
 }
 .r-sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .places {
   display: flex;
@@ -208,13 +208,13 @@
   gap: 0 6px;
 }
 .merge-wait {
-  color: var(--amber-hi);
+  color: var(--c-warn);
 }
 .end {
   text-align: right;
 }
 .cost {
-  color: var(--amber-hi);
+  color: var(--c-body);
 }
 .state-word {
   color: var(--edge);
@@ -223,7 +223,7 @@
   text-transform: uppercase;
 }
 .done-at {
-  color: var(--label);
+  color: var(--c-meta);
 }
 /* A phone's list drops the holder cell under the work, its container's two tracks. */
 :host-context(.stacked) .holder {

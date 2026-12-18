@@ -17,7 +17,7 @@ import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } f
  * its row names, in the status tone.
  *
  * The row lays its cells on its container's `--list-columns` tracks, so each board sets its own columns. The left
- * edge, the id and the closing line are drawn in the status tone (`toneColor`, through one bound `--edge` property).
+ * edge and the closing line are drawn in the status tone (`toneColor`, through one bound `--edge` property).
  * What only one app draws enters through named slots: a lead ahead of the work (`[chunkRowLead]`), the closing
  * line's icon (`[chunkRowFinishedIcon]`), and a live worker's line under the step (`[chunkRowWorker]`),
  * and a progress mark just above the step (`[chunkRowProgress]`).
@@ -53,7 +53,7 @@ export class ChunkListRow {
   /** The row's hover text while a shown line has failed ({@link workLinesFailure}). */
   protected readonly failureTitle = computed(() => workLinesFailure(this.fold().shown));
 
-  /** The status tone as a colour — the row's left edge, id and closing line. */
+  /** The status tone as a colour — the row's left edge and closing line. */
   protected readonly edge = computed(() => toneColor(this.card().tone));
 
   protected toggleFold(): void {

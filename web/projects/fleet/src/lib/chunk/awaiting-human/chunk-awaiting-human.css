@@ -13,16 +13,15 @@
 .answered {
   margin-bottom: 8px;
 }
-/* The same amber accent bar the board cards carry, with breathing room so the
-   heading never touches it. */
+/* Waiting on a person is a status, so the bar takes the warning role. */
 .awaiting {
-  border-left: 2px solid var(--amber);
+  border-left: 2px solid var(--c-warn);
   padding: 4px 0 4px 8px;
 }
-/* The settled counterpart of the amber awaiting bar: the ask is over, so it reads
-   cyan (the board's "this resolved" accent) and asks nothing of the operator. */
+/* The settled counterpart of the awaiting bar: the ask is over, so it reads in the
+   accent role and asks nothing of the operator. */
 .answered {
-  border-left: 2px solid var(--cyan);
+  border-left: 2px solid var(--c-accent);
   padding: 4px 0 4px 8px;
 }
 .ask,
@@ -37,59 +36,59 @@
 }
 .trail-line {
   margin: 0;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }
 .trail-answer {
   margin: 4px 0;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .delivered {
-  color: var(--cyan);
+  color: var(--c-accent);
 }
 .gate {
   margin-top: 4px;
 }
 .ask-q {
   margin: 0 0 4px;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .gate-node {
-  color: var(--cyan);
+  color: var(--c-name);
   font-size: var(--fs-sm);
 }
 .gate-origin {
   margin: 0 0 4px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .gate-runner {
-  color: var(--text);
+  color: var(--c-meta);
 }
 .gate-resolved {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 .gate-note {
   margin: 2px 0 0;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .gate-choice {
-  color: var(--cyan);
+  color: var(--c-accent);
 }
 .gate-checks {
   list-style: none;
@@ -100,9 +99,9 @@
 .gate-checks li {
   display: flex;
   gap: 8px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .gate-checks li.red,
 .gate-override {
-  color: var(--amber);
+  color: var(--c-warn);
 }

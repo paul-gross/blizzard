@@ -1,6 +1,6 @@
 <ng-template #userId><span class="dim" [title]="me().user_id">{{ compactRef(me().user_id) }}</span></ng-template>
 <fleet-kit-panel label="Profile" [bodyScroll]="false" data-testid="account-profile">
-  <fleet-kit-fact-list class="facts" [rows]="profile()" />
+  <fleet-kit-fact-list [rows]="profile()" />
 </fleet-kit-panel>
 <fleet-kit-panel label="Tenants" [count]="memberships().length" [bodyScroll]="false" data-testid="account-tenants">
   <ul class="tenants">

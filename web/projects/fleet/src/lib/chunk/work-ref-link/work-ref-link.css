@@ -2,7 +2,7 @@
   display: contents;
 }
 span {
-  color: var(--cyan);
+  color: var(--c-link);
 }
 .inline {
   font-size: var(--fs-sm);

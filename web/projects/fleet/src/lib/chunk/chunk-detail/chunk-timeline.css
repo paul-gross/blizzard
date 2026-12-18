@@ -16,7 +16,7 @@
   --kit-section-head-pad: 0 8px;
 }
 .graph-sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 span.graph-link {
@@ -108,11 +108,11 @@ button.step {
 }
 /* Keyboard focus is its own signal, not a hover stand-in. */
 .step.keyed:focus-visible {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -2px;
 }
 .step.selected {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--surface-selected);
 }
 /* Selection is the "stickier" state: hovering an already-selected row keeps
@@ -123,11 +123,11 @@ button.step {
   background: var(--surface-selected);
 }
 .step .att {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
 }
 .step .nd {
-  color: var(--text);
+  color: var(--c-body);
   text-transform: uppercase; /* matches every other engraved label here/in the kit */
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
@@ -151,15 +151,15 @@ button.step {
 }
 /* Where the verdict routed the chunk — a consequence, so it reads dim. */
 .step .jg-to {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
-/* When the judgement landed — recency at a glance, right-aligned and dim. */
+/* When the judgement landed — recency at a glance, right-aligned. */
 .step .ts {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
   text-align: right;
@@ -182,7 +182,7 @@ button.step {
   align-items: baseline;
   min-width: 0;
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* The harness reads as dimmed secondary text, like an artifact's kind. */
@@ -191,7 +191,7 @@ button.step {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   white-space: nowrap;
 }
 /* The session efficiency cost clips rather than spill into the harness; its title carries the breakdown, so it keeps
@@ -201,7 +201,7 @@ button.step {
 }
 /* Who restarted the chunk — attribution, so it reads dim like the routed-to column. */
 .step .jg-by {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -236,7 +236,7 @@ button.step {
   overflow: hidden;
 }
 .step .bounce-reason {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
   min-width: 0;
   overflow-wrap: anywhere;

@@ -16,13 +16,13 @@
   margin: 4px 0;
 }
 /* Danger styling for Complete/Delete — `KitMenuItem` carries no danger variant, so
-   this caller applies the `--red` token. The `:hover`/`:focus` pair outranks
-   `KitMenuItem`'s own `:host(:hover)` cyan (equal specificity, one more class) so the
+   this caller applies the `--c-bad` role. The `:hover`/`:focus` pair outranks
+   `KitMenuItem`'s own `:host(:hover)` color (equal specificity, one more class) so the
    danger tint holds under a pointer too. */
 .danger {
-  color: var(--red);
+  color: var(--c-bad);
 }
 .danger:hover,
 .danger:focus {
-  color: var(--red);
+  color: var(--c-bad);
 }

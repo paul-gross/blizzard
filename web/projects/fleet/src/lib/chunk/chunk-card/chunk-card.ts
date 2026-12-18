@@ -21,7 +21,7 @@ export class ChunkCardProgress {}
  * One chunk as a board card, for every lane of either app's board. `[attr.data-chunk]` carries the full chunk id, a
  * unique locator, since same-instant chunk ids share a 12-char prefix.
  *
- * The edge and the id are drawn in the chunk's status tone (`toneColor`, through one bound `--edge` property); a
+ * The edge is drawn in the chunk's status tone (`toneColor`, through one bound `--edge` property); a
  * selected card's edge yields to the selection cyan. What only one app draws enters through a named slot — a live
  * worker's line under the titles (`[chunkCardWorker]`) and a progress mark on the cost row's left
  * (`[fleetChunkCardProgress]`, the cost staying flush right) — so the card never reaches into either app.
@@ -64,7 +64,7 @@ export class ChunkCard {
 
   protected readonly projectTint = computed(() => projectTint(this.card().projectColor));
 
-  /** The status tone as a colour — the card's edge and id. */
+  /** The status tone as a colour — the card's edge. */
   protected readonly edge = computed(() => toneColor(this.card().tone));
 
   protected readonly expanded = signal(false);
