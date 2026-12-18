@@ -978,7 +978,7 @@ def _case_claim_against_submission(hub: _Hub, *, claim_first: bool, row_lock_alo
     and the chunk holds one target, the first writer's, which the second reads back instead of inserting its own.
 
     Admission never lets a chunk be claimable and in the delivery line at once, so the submission side runs the capture
-    step of ``FlowReconciler.submit`` in a unit locking the chunk, as that verb does."""
+    step of ``FlowLineReconciler.submit`` in a unit locking the chunk, as that verb does."""
     from blizzard.hub.domain.execution.claim import ClaimService
     from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
     from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
