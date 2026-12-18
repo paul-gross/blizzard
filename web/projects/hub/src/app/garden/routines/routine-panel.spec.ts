@@ -185,7 +185,7 @@ describe('FleetRoutinePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const run = el.querySelector('[data-testid="gardening-routine-recent-run-ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9"]');
-    expect(run?.querySelector('.rp-run-what')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('C-3YJ9·blizzard·delta·3 findings');
+    expect(run?.querySelector('.rp-run-what')?.textContent?.replace(/[\s\u2060]+/g, '')).toBe('C-3YJ9·blizzard·delta·3findings');
     const ref = run?.querySelector<HTMLAnchorElement>('a[fleetKitRef]');
     expect(ref?.getAttribute('href')).toBe('/gardening/runs/ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
     expect(ref?.getAttribute('title')).toBe('ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
@@ -692,9 +692,9 @@ describe('FleetRoutinePanel', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(SlotHost);
     await fixture.whenStable();
-    const host = (fixture.nativeElement as HTMLElement).querySelector('app-routine-panel')!;
-    const order = [...host.children].map((c) => c.getAttribute('data-testid') ?? c.className);
+    const stack = (fixture.nativeElement as HTMLElement).querySelector('app-routine-panel fleet-kit-panel-stack')!;
+    const order = [...stack.children].map((c) => c.getAttribute('data-testid') ?? c.className);
     expect(order.slice(0, 3)).toEqual(['gardening-routine-panel', 'rp-after-record', 'gardening-routine-runtime']);
-    expect(host.querySelector('.rp-after-record [data-testid="slotted"]')).not.toBeNull();
+    expect(stack.querySelector('.rp-after-record [data-testid="slotted"]')).not.toBeNull();
   });
 });

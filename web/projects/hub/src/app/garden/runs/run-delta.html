@@ -54,17 +54,19 @@
                   <ul>
                     @for (a of set.added; track a.findingId ?? $index) {
                       <li class="rd-entry">
-                        <p class="rd-entry-head">
-                          @if (a.findingId; as findingId) {
-                            <a fleetKitRef [routerLink]="findingRoute(findingId) | appLink" [title]="findingId">{{
-                              compactRef(findingId)
-                            }}</a>
-                          } @else {
-                            <span class="rd-entry-ref-none">—</span>
-                          }
-                          <span class="rd-entry-class">{{ a.findingClass }}</span>
-                          <span class="rd-entry-locus">{{ a.locus }}</span>
-                        </p>
+                        <fleet-kit-dot-join class="rd-entry-head">
+                          <ng-template fleetKitJoinPart>
+                            @if (a.findingId; as findingId) {
+                              <a fleetKitRef [routerLink]="findingRoute(findingId) | appLink" [title]="findingId">{{
+                                compactRef(findingId)
+                              }}</a>
+                            } @else {
+                              <span class="rd-entry-ref-none">—</span>
+                            }
+                          </ng-template>
+                          <ng-template fleetKitJoinPart><span class="rd-entry-class">{{ a.findingClass }}</span></ng-template>
+                          <ng-template fleetKitJoinPart><span class="rd-entry-locus">{{ a.locus }}</span></ng-template>
+                        </fleet-kit-dot-join>
                         <fleet-kit-prose-block [text]="a.summary" [testid]="'rd-added-summary-' + (a.findingId ?? $index)" />
                       </li>
                     }
@@ -78,20 +80,22 @@
                   <ul>
                     @for (o of set.observed; track o.findingId) {
                       <li class="rd-entry">
-                        <p class="rd-entry-head">
-                          <a fleetKitRef [routerLink]="findingRoute(o.findingId) | appLink" [title]="o.findingId">{{
-                            compactRef(o.findingId)
-                          }}</a>
+                        <fleet-kit-dot-join class="rd-entry-head">
+                          <ng-template fleetKitJoinPart
+                            ><a fleetKitRef [routerLink]="findingRoute(o.findingId) | appLink" [title]="o.findingId">{{
+                              compactRef(o.findingId)
+                            }}</a></ng-template
+                          >
                           <!-- Each descriptive field is read back from the finding row, so any of
                                them is absent when the id names no row — the entry then renders as
                                its reference alone rather than as a blank field. -->
                           @if (o.findingClass) {
-                            <span class="rd-entry-class">{{ o.findingClass }}</span>
+                            <ng-template fleetKitJoinPart><span class="rd-entry-class">{{ o.findingClass }}</span></ng-template>
                           }
                           @if (o.locus) {
-                            <span class="rd-entry-locus">{{ o.locus }}</span>
+                            <ng-template fleetKitJoinPart><span class="rd-entry-locus">{{ o.locus }}</span></ng-template>
                           }
-                        </p>
+                        </fleet-kit-dot-join>
                         @if (o.summary) {
                           <fleet-kit-prose-block [text]="o.summary" [testid]="'rd-observed-summary-' + o.findingId" />
                         }

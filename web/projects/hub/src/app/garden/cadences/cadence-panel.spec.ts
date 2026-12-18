@@ -100,9 +100,11 @@ describe('FleetCadencePanel', () => {
     const { q } = await mount();
 
     const parts = (key: string) =>
-      [...q(`gardening-cadence-chore-${key}`)!.querySelector('.cp-chore-head')!.querySelectorAll('code, .cp-part')].map((e) =>
-        e.textContent!.trim(),
-      );
+      q(`gardening-cadence-chore-${key}`)!
+        .querySelector('.cp-chore-head fleet-kit-dot-join')!
+        .textContent!.replace(/[\s\u2060]+/g, ' ')
+        .split('·')
+        .map((part) => part.trim());
     expect(parts('nightly')).toEqual(['nightly', compactRef('chr_1'), 'all scopes', 'full', 'promoting']);
     expect(parts('odd')).toEqual(['odd', compactRef('chr_2'), 'nightly', 'sampled', 'promoting']);
     expect(q('gardening-cadence-chore-nightly')!.querySelectorAll('a[href="/gardening/routines/nightly"]')).toHaveLength(1);
