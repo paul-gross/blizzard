@@ -79,9 +79,10 @@ A release comes in one of two shapes, decided by its tagged tree. A tree without
 the services alone; build `winter hub` and `winter runner` from that checkout as
 [`docs/ci.md`](./ci.md#rust-fleet-cli-acceptance) describes. A tree with that marker also attaches both Rust clients as
 one archive per role and target, Linux and macOS on x86_64 and ARM64; [`docs/verifying.md`](./verifying.md) owns the
-inventory and its target names. No release is marked yet; the marker arrives with the change that publishes the clients
-([`docs/ci.md`](./ci.md#releasing-the-native-clients)). Install only the role a machine needs: the Hub client on an
-operator's laptop, the Runner client on a worker host. Neither needs Python, a checkout or the other role.
+inventory and its target names. `master` carries the marker from the change that publishes the clients onwards, so every
+tag cut from it is marked ([`docs/ci.md`](./ci.md#releasing-the-native-clients)). Install only the role a machine needs:
+the Hub client on an operator's laptop, the Runner client on a worker host. Neither needs Python, a checkout or the
+other role.
 
 A client is installed by the Winter launcher, `winter`, from `c5xlabs/winter`. The marker names the exact launcher
 version every release check used, its tag commit and the SHA-256 of each target's `winter-<target>.tar.xz`; download

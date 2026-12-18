@@ -1,0 +1,240 @@
+"""`scripts/release_publication.py` — the refusals at each protected boundary of a marked release."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.support.repo_files import repo_root
+
+_SCRIPT = repo_root() / "scripts/release_publication.py"
+_VERSION = "0.7.0"
+_TAG = "v0.7.0"
+_CANDIDATE = "v0.7.0-rc.2"
+
+
+@pytest.fixture
+def publication(monkeypatch: pytest.MonkeyPatch) -> Any:
+    monkeypatch.syspath_prepend(str(repo_root() / "scripts"))  # pyright: ignore[reportUnknownMemberType] -- pytest's untyped path parameter
+    return importlib.import_module("release_publication")
+
+
+def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(_SCRIPT), *args], capture_output=True, text=True, env=env, check=False)
+
+
+# --- first attempt ----------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("attempt", ["2", "3", "", "01"])
+def test_any_attempt_but_the_first_is_refused(attempt: str) -> None:
+    result = _run("first-attempt", "publish", env={"GITHUB_RUN_ATTEMPT": attempt})
+    assert result.returncode == 1
+    assert result.stderr.startswith("release-publication first-attempt: publish refuses run attempt")
+
+
+def test_the_first_attempt_passes() -> None:
+    assert _run("first-attempt", "build", env={"GITHUB_RUN_ATTEMPT": "1"}).returncode == 0
+
+
+@pytest.mark.parametrize("args", [[], ["first-attempt"], ["unknown", "x"], ["transfer", "a"]])
+def test_a_wrong_command_line_is_a_usage_error(args: list[str]) -> None:
+    result = _run(*args)
+    assert result.returncode == 2 and result.stderr.startswith("usage:")
+
+
+# --- unpublished ------------------------------------------------------------------------------------------------------
+
+
+def _releases(publication: Any, monkeypatch: pytest.MonkeyPatch, pages: object) -> list[tuple[str, bool]]:
+    calls: list[tuple[str, bool]] = []
+
+    def api(path: str, paginate: bool = False) -> object:
+        calls.append((path, paginate))
+        if isinstance(pages, Exception):
+            raise pages
+        return pages
+
+    monkeypatch.setattr(sys.modules["borrowed_proof"], "api", api)
+    return calls
+
+
+def test_a_tag_without_any_release_or_draft_passes_after_reading_every_page(
+    publication: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _releases(publication, monkeypatch, [[{"tag_name": "v0.6.0"}], [{"tag_name": _CANDIDATE}]])
+    publication.unpublished(_TAG)
+    assert calls == [("releases?per_page=100", True)]
+
+
+@pytest.mark.parametrize(("draft", "state"), [(True, "a draft"), (False, "a published release")])
+def test_a_draft_or_published_release_for_the_tag_is_refused(
+    publication: Any, monkeypatch: pytest.MonkeyPatch, draft: bool, state: str
+) -> None:
+    _releases(publication, monkeypatch, [[{"tag_name": "v0.6.0"}], [{"tag_name": _TAG, "draft": draft}]])
+    with pytest.raises(ValueError, match=f"already has {state}"):
+        publication.unpublished(_TAG)
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [subprocess.CalledProcessError(1, ["gh"]), [[{"name": "no tag"}]], {"message": "Not Found"}, [["x"]]],
+)
+def test_a_failed_or_malformed_lookup_fails_closed(
+    publication: Any, monkeypatch: pytest.MonkeyPatch, pages: object
+) -> None:
+    _releases(publication, monkeypatch, pages)
+    with pytest.raises((ValueError, subprocess.SubprocessError)):
+        publication.unpublished(_TAG)
+
+
+# --- transfer and inventory -------------------------------------------------------------------------------------------
+
+
+def _checked(publication: Any, root: Path) -> Path:
+    checked = root / "checked"
+    checked.mkdir()
+    for name in publication.client_files():
+        (checked / name).write_bytes(f"bytes of {name}".encode())
+    return checked
+
+
+def _originals(publication: Any, inventory: Path, version: str = _VERSION) -> None:
+    inventory.mkdir(exist_ok=True)
+    for name in publication.original_files(version):
+        (inventory / name).write_text(name)
+
+
+def _sum(inventory: Path) -> None:
+    lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in sorted(inventory.iterdir())]
+    (inventory / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+
+
+def test_exactly_sixteen_client_files_eight_pairs(publication: Any) -> None:
+    files = publication.client_files()
+    assert len(files) == 16 and len({f for f in files if f.endswith(".sha256")}) == 8
+
+
+def test_the_transfer_copies_identical_bytes_beside_the_originals(publication: Any, tmp_path: Path) -> None:
+    checked = _checked(publication, tmp_path)
+    inventory = tmp_path / "inventory"
+    _originals(publication, inventory)
+    publication.transfer(checked, inventory)
+    for name in publication.client_files():
+        assert (inventory / name).read_bytes() == (checked / name).read_bytes()
+
+
+def test_the_transfer_never_overwrites(publication: Any, tmp_path: Path) -> None:
+    checked = _checked(publication, tmp_path)
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    clash = publication.client_files()[3]
+    (inventory / clash).write_text("earlier")
+    with pytest.raises(ValueError, match="already in the inventory"):
+        publication.transfer(checked, inventory)
+    assert (inventory / clash).read_text() == "earlier"
+
+
+@pytest.mark.parametrize("change", ["missing", "extra"])
+def test_the_transfer_refuses_anything_but_the_checked_set(publication: Any, tmp_path: Path, change: str) -> None:
+    checked = _checked(publication, tmp_path)
+    if change == "missing":
+        (checked / publication.client_files()[0]).unlink()
+    else:
+        (checked / "winter-x.tar.xz").write_text("x")
+    with pytest.raises(ValueError, match="exactly the 16 checked client files"):
+        publication.transfer(checked, tmp_path / "inventory")
+    assert not (tmp_path / "inventory").exists()
+
+
+@pytest.mark.parametrize("version", [_VERSION, "0.7.0-rc.2"])
+def test_the_marked_inventory_passes_with_sums_over_every_file(publication: Any, tmp_path: Path, version: str) -> None:
+    inventory = tmp_path / "inventory"
+    _originals(publication, inventory, version)
+    publication.transfer(_checked(publication, tmp_path), inventory)
+    _sum(inventory)
+    publication.inventory(version, inventory)
+    assert any(name.endswith("rc2-py3-none-any.whl") for name in publication.original_files("0.7.0-rc.2"))
+
+
+def _break(inventory: Path, breakage: str) -> None:
+    sums = inventory / "SHA256SUMS"
+    if breakage == "client missing":
+        (inventory / "winter-hub-x86_64-apple-darwin.tar.xz").unlink()
+    elif breakage == "compat missing":
+        (inventory / "compat-breaks.json").unlink()
+    elif breakage == "extra":
+        (inventory / "extra.txt").write_text("x")
+    elif breakage == "no sums":
+        sums.unlink()
+    elif breakage == "changed":
+        (inventory / "winter-runner-x86_64-apple-darwin.tar.xz").write_text("changed")
+    elif breakage == "partial sums":
+        sums.write_text(sums.read_text().splitlines()[0] + "\n")
+    else:
+        sums.write_text(sums.read_text() * 2)
+
+
+@pytest.mark.parametrize(
+    ("breakage", "reason"),
+    [
+        ("client missing", "missing"),
+        ("compat missing", "missing"),
+        ("extra", "extra"),
+        ("no sums", "no SHA256SUMS"),
+        ("changed", "SHA256SUMS says"),
+        ("partial sums", "cover exactly"),
+        ("repeated sums", "twice"),
+    ],
+)
+def test_an_inventory_outside_the_data_rule_is_refused_before_attestation(
+    publication: Any, tmp_path: Path, breakage: str, reason: str
+) -> None:
+    inventory = tmp_path / "inventory"
+    _originals(publication, inventory)
+    publication.transfer(_checked(publication, tmp_path), inventory)
+    _sum(inventory)
+    _break(inventory, breakage)
+    with pytest.raises(ValueError, match=reason):
+        publication.inventory(_VERSION, inventory)
+
+
+def test_the_inventory_set_matches_what_the_verifier_expects(publication: Any) -> None:
+    verifier = (repo_root() / "scripts/verify-release.sh").read_text()
+    for name in publication.original_files(_VERSION):
+        template = name.replace(_VERSION, "$VERSION")
+        assert template in verifier or name in ("compat-breaks.json", f"blizzard-{_VERSION}-py3-none-any.whl"), name
+    assert "compat-breaks.json" in verifier and "$PEP440-py3-none-any.whl" in verifier
+
+
+# --- the pushed image report ------------------------------------------------------------------------------------------
+
+
+def test_a_pushed_image_without_a_release_is_reported_with_every_moved_tag(tmp_path: Path) -> None:
+    summary = tmp_path / "summary.md"
+    digest = "sha256:" + "a" * 64
+    refs = "ghcr.io/paul-gross/blizzard-hub:0.7.0\nghcr.io/paul-gross/blizzard-hub:0.7\n"
+    result = subprocess.run(
+        [str(repo_root() / "scripts/release-image-spent.sh"), digest, refs],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(summary)},
+        check=False,
+    )
+    assert result.returncode == 0
+    assert f"::error::image {digest} was pushed without a release; the version is spent" in result.stdout
+    assert f"::error::moved ghcr.io/paul-gross/blizzard-hub:0.7 to {digest}" in result.stdout
+    assert "Never rerun publication or reuse the tag." in summary.read_text()
+
+
+def test_nothing_pushed_reports_nothing_spent() -> None:
+    result = subprocess.run(
+        [str(repo_root() / "scripts/release-image-spent.sh"), "", ""], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0 and "nothing is spent" in result.stdout

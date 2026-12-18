@@ -45,6 +45,7 @@ case "$1 $2" in
       */commits/*) [ -z "${STUB_FAIL_COMMIT:-}" ] || exit 1; cat "$STUB_DIR/commit.json" ;;
       */git/trees/*) [ -z "${STUB_FAIL_TREE:-}" ] || exit 1; cat "$STUB_DIR/tree.json" ;;
       */git/blobs/*) [ -z "${STUB_FAIL_BLOB:-}" ] || exit 1; cat "$STUB_DIR/blob.json" ;;
+      */releases/tags/*) [ -f "$STUB_DIR/release.json" ] || exit 1; cat "$STUB_DIR/release.json" ;;
       *) exit 1 ;;
     esac ;;
   "release view") cat "$STUB_DIR/page.txt" ;;
@@ -634,3 +635,48 @@ def test_a_publisher_attestation_under_the_lookup_repository_fails(release: _Rel
     )
     assert result.returncode == 1
     assert "FAIL [image attestations]" in result.stderr
+
+
+_NOTES = "## Added\n\n- Native `winter hub` and `winter runner` downloads ✓\n"
+
+
+def _publish_notes(release: _Release, body: object) -> None:
+    (release.dir / "release.json").write_text(json.dumps({"tag_name": _TAG, "body": body}))
+
+
+def test_published_notes_matching_the_candidate_digest_pass_as_a_fifth_check(release: _Release) -> None:
+    _publish_notes(release, _NOTES)
+    result = release.run(_TAG, env={"RELEASE_NOTES_SHA256": _sha(_NOTES.encode())})
+    assert result.returncode == 0, result.stderr
+    assert "== 5. notes" in result.stdout and "install, notes)" in result.stdout
+
+
+def test_without_a_digest_the_notes_are_never_read(release: _Release) -> None:
+    assert release.run(_TAG).returncode == 0
+    assert not [c for c in release.calls() if "/releases/tags/" in c]
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        (_NOTES + "edited\n", "not the candidate's verified"),
+        (_NOTES.replace("\n", "\r\n"), "not the candidate's verified"),
+        ("", "carries no notes"),
+        (None, "carries no notes"),
+    ],
+)
+def test_changed_or_missing_public_notes_fail_the_notes_check(release: _Release, body: object, reason: str) -> None:
+    _publish_notes(release, body)
+    result = release.run(_TAG, env={"RELEASE_NOTES_SHA256": _sha(_NOTES.encode())})
+    assert result.returncode == 1
+    assert "FAIL [notes]" in result.stderr and reason in result.stderr
+
+
+def test_an_unreadable_release_page_fails_the_notes_check(release: _Release) -> None:
+    result = release.run(_TAG, env={"RELEASE_NOTES_SHA256": _sha(_NOTES.encode())})
+    assert result.returncode == 1 and "FAIL [notes]" in result.stderr
+
+
+def test_a_malformed_notes_digest_is_a_usage_error_before_any_tool_runs(release: _Release) -> None:
+    result = release.run(_TAG, env={"RELEASE_NOTES_SHA256": "ABC"})
+    assert result.returncode == 2 and not release.calls()

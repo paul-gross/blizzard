@@ -71,7 +71,6 @@ def test_a_caller_passes_the_version_and_a_pull_request_rehearses_a_synthetic_ca
         _PROMPT,
         ".github/workflows/client-packages.yml",
         ".github/workflows/release.yml",
-        "packaging/fleet-cli/launcher.toml",
         "packaging/fleet/about.toml",
         "fleet-cli-release.toml",
         "scripts/fleet_release.py",
@@ -143,7 +142,13 @@ def test_no_failure_is_ever_swallowed() -> None:
         assert "continue-on-error" not in job, name
         for step in job["steps"]:
             assert "continue-on-error" not in step, step
-            assert "if" not in step or step["if"] == "runner.os == 'Linux'", step
+            assert "if" not in step or step["if"] in ("runner.os == 'Linux'", "github.ref_type == 'tag'"), step
+
+
+def test_a_tag_refuses_a_version_other_than_its_own_before_building() -> None:
+    [_, first, *_] = _steps("package")
+    assert first["if"] == "github.ref_type == 'tag'"
+    assert '"v$FLEET_VERSION" != "$GITHUB_REF_NAME"' in first["run"] and "exit 1" in first["run"]
 
 
 def test_each_target_builds_packs_smokes_proves_and_preflights_before_staging() -> None:
@@ -152,7 +157,7 @@ def test_each_target_builds_packs_smokes_proves_and_preflights_before_staging() 
     assert [name for name in order if name in stages] == stages
     for stage in ("build", "pack", "smoke", "formula", "preflight"):
         assert f"python3 scripts/fleet_release.py {stage} " in _step("package", stage)["run"]
-    assert _step("package", "preflight")["env"]["PINS"] == "packaging/fleet-cli/launcher.toml"
+    assert _step("package", "preflight")["env"]["PINS"] == "fleet-cli-release.toml"
 
 
 def test_staging_uploads_exactly_one_run_scoped_bundle() -> None:
@@ -183,6 +188,7 @@ def test_only_a_pull_request_collects_and_only_after_every_target_succeeded() ->
     assert '[ "$count" != 8 ] || [ "$sums" != 8 ]' in _step("collect", "count the checked pairs")["run"]
 
 
-def test_the_tag_workflow_stays_disconnected() -> None:
-    for name in ("release.yml", "pr.yml", "push.yml"):
+def test_only_the_tag_workflow_calls_the_matrix() -> None:
+    assert "uses: ./.github/workflows/client-packages.yml" in (_WORKFLOWS / "release.yml").read_text()
+    for name in ("pr.yml", "push.yml"):
         assert "client-packages" not in (_WORKFLOWS / name).read_text(), name

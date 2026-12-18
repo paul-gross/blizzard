@@ -2,10 +2,11 @@
 # standalone formulas and installs both roles over loopback through the pinned Winter launcher, then stages exactly that
 # target's bundle as a run-scoped Actions artifact.
 #
-# `release.yml` will call it with the tag's validated version once publication activates; until then no caller exists
-# and nothing here publishes. A pull request touching a packaging input rehearses the whole matrix against the synthetic
+# `release.yml` calls it on every tag with the tag's validated version; its own `build` job collects the bundles, and
+# nothing here publishes. A pull request touching a packaging input rehearses the whole matrix against the synthetic
 # candidate 0.1.0-rc.1, and its `collect` job checks that exactly the four bundles, eight checked pairs, arrived from
-# this run. Every job holds `contents: read` only and checks out without persisted credentials.
+# this run. Every job holds `contents: read` only and checks out without persisted credentials. The launcher pins are
+# the root `fleet-cli-release.toml`, with no other source.
 name: client-packages
 
 on:
@@ -21,7 +22,6 @@ on:
       - .github/workflows/client-packages.yml
       - .github/workflows/release.yml
       - packaging/fleet/**
-      - packaging/fleet-cli/**
       - fleet-cli-release.toml
       - scripts/fleet_*.py
       - LICENSE
@@ -68,6 +68,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: a tag builds exactly its own version
+        if: github.ref_type == 'tag'
+        run: |
+          if [ "v$FLEET_VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::version $FLEET_VERSION is not the tag $GITHUB_REF_NAME"
+            exit 1
+          fi
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
         with:
           python-version: "3.12"
@@ -97,7 +104,7 @@ jobs:
       - name: preflight
         env:
           REPOSITORY: ${{ github.repository }}
-          PINS: packaging/fleet-cli/launcher.toml
+          PINS: fleet-cli-release.toml
         run: >-
           python3 scripts/fleet_release.py preflight
           "$REPOSITORY" "$FLEET_VERSION" "$TARGET" "$RUNNER_TEMP/out" "$PINS"

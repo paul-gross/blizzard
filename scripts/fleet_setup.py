@@ -1,7 +1,7 @@
 """Prepare the Winter launcher and the locked development clients for the Fleet parity suites.
 
-A tag whose tree carries root launcher pins, and a job that opts in to the staged pins, install the pinned published
-launcher and never fetch Winter source. Everything else builds the launcher from the pinned source commit. Either way
+A tag whose tree carries the root launcher pins, and a job that opts in to them, install the pinned published launcher
+and never fetch Winter source. Everything else builds the launcher from the pinned source commit. Either way
 `target-triple` beside the launcher names the triple its packages must be built for.
 """
 
@@ -29,20 +29,23 @@ from fleet_launcher import (
 from fleet_release import native_target
 
 PIN = "0f2ac79ccc1529e3061c30973ede10e1eb7f5650"
-OPT_IN = "BLIZZARD_FLEET_STAGED_LAUNCHER"
+OPT_IN = "BLIZZARD_FLEET_PINNED_LAUNCHER"
 ROOT_PINS = "fleet-cli-release.toml"
-STAGED_PINS = "packaging/fleet-cli/launcher.toml"
 
 
 def pins_path(repository: Path, environ: Mapping[str, str]) -> Path | None:
     """The pin file whose published launcher this run installs, or None to build the launcher from source."""
-    staged = environ.get(OPT_IN) == "1"
+    pinned = environ.get(OPT_IN) == "1"
+    marker = repository / ROOT_PINS
     if environ.get("GITHUB_REF_TYPE") == "tag":
-        if staged:
-            raise ArchiveError(OPT_IN, "a tag never installs from the staged pins")
-        marked = repository / ROOT_PINS
-        return marked if marked.exists() else None
-    return repository / STAGED_PINS if staged else None
+        if pinned:
+            raise ArchiveError(OPT_IN, "a tag resolves its launcher from its own tree, never from an opt-in")
+        return marker if marker.exists() else None
+    if not pinned:
+        return None
+    if not marker.is_file():
+        raise ArchiveError(OPT_IN, f"no root {ROOT_PINS} to install the pinned launcher from")
+    return marker
 
 
 def _replace(path: Path, data: bytes, mode: int) -> None:

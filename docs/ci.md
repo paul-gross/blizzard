@@ -480,24 +480,45 @@ or a server that refuses — ends the session with a usage error. It never falls
 [`.github/workflows/client-packages.yml`](../.github/workflows/client-packages.yml) builds the Fleet clients natively,
 one job per target: `x86_64-unknown-linux-musl` on `ubuntu-24.04`, `aarch64-unknown-linux-musl` on `ubuntu-24.04-arm`,
 `aarch64-apple-darwin` on `macos-15` and `x86_64-apple-darwin` on `macos-15-intel`. Each job runs
-`scripts/fleet_release.py` `build`, `pack`, `smoke`, `formula` and `preflight` against the staged pins in
-`packaging/fleet-cli/launcher.toml`, checks the bundle again and uploads exactly its two archive pairs as
+`scripts/fleet_release.py` `build`, `pack`, `smoke`, `formula` and `preflight` against the launcher pins in the root
+`fleet-cli-release.toml`, checks the bundle again and uploads exactly its two archive pairs as
 `fleet-clients-<run id>-<commit>-<version>-<target>`. A pull request that changes a packaging input — the workflow,
-`release.yml`, `packaging/`, the `fleet_*.py` drivers, `LICENSE`, the Cargo files, `rust-toolchain.toml`, `projects/`,
-`openapi/` or the embedded Runner prompt alone — rehearses the matrix for the synthetic candidate `0.1.0-rc.1`; its
-`collect` job then requires all four targets to have succeeded and checks exactly the eight pairs this run staged. The
-matrix never fails fast, nothing continues on error and every job holds `contents: read` only, so a rehearsal never
-publishes. A rerun replaces a pull request's own artifacts and never anyone else's. `release.yml` does not call it yet;
-`fleet-cli:release-evidence` in blizzard-context names what a run proves.
+`release.yml`, `packaging/fleet/`, `fleet-cli-release.toml`, the `fleet_*.py` drivers, `LICENSE`, the Cargo files,
+`rust-toolchain.toml`, `projects/`, `openapi/` or the embedded Runner prompt alone — rehearses the matrix for the
+synthetic candidate `0.1.0-rc.1`; its `collect` job then requires all four targets to have succeeded and checks exactly
+the eight pairs this run staged. The matrix never fails fast, nothing continues on error and every job holds
+`contents: read` only, so a rehearsal never publishes. A rerun replaces a pull request's own artifacts and never anyone
+else's. `release.yml` calls it as `clients` on every tag with the tag's version, which a job refuses when it differs
+from the tag; `fleet-cli:release-evidence` in blizzard-context names what a run proves.
 
 ## Releasing the native clients
 
 This section is the contract a tag whose tree carries a root `fleet-cli-release.toml`, a **marked** tag, is held to; a
-tag without it, **unmarked**, keeps the release workflow below unchanged. No tree is marked yet: the root marker lands
-in the same change that wires `release.yml` to call the native package workflow and run the `client-install` jobs, and
-`tests/guards/test_fleet_launcher.py` refuses it before then. Of this section, `proof` already enforces that a marked
-promotion's candidate ran once with every `client-install` job green (§ Trigger workflows); the rest arrives with that
-change.
+tag without it, **unmarked**, keeps the release workflow of its own tree. The marker landed with the `release.yml` that
+calls the native package workflow and runs the `client-install` jobs, so every tag cut from a tree carrying it is
+marked; `tests/guards/test_fleet_launcher.py` refuses its removal, a change of its type and any second copy of the pins.
+
+On a marked tag, `release.yml` runs:
+
+1. `clients` — `client-packages.yml` for the tag's version, on every tag, a borrowed proof included.
+2. `build` — only when `clients` and `wheel` succeeded and nothing it needs failed. Before the image push it downloads
+   this run's four bundles to `$RUNNER_TEMP/incoming`, outside the image context, has `fleet_release.py collect` check
+   exactly the eight pairs into `$RUNNER_TEMP/checked`, verifies the root pins' published evidence
+   (`fleet_release.py launcher-pins`), renders the notes and, on a marked promotion, replaces them with the candidate's
+   body (`blizzard-change-notes render --promote-from`). Immediately before the push it refuses any attempt but the
+   first and a release for the tag (`scripts/release_publication.py first-attempt` and `unpublished`). After the push it
+   copies the checked files into `inventory/` without overwriting and compares their bytes
+   (`release_publication.py transfer`), runs `scripts/release-inventory.sh`, requires exactly the original files and the
+   sixteen client files under `SHA256SUMS` (`release_publication.py inventory`) and only then attests them.
+3. `publish` — the only `contents: write` job. It refuses any attempt but the first and any release or draft for the tag
+   its token can list, then makes the one `gh release create` call.
+4. `verify` — refuses a rerun, then runs `scripts/verify-release.sh`; on a marked promotion `RELEASE_NOTES_SHA256` holds
+   the public body to the candidate digest `proof` recorded.
+5. `client-install (<target>)` — four native jobs after a green `verify`, each refusing a rerun, then installing both
+   roles from the published release with `fleet_release.py install`, checked against this run's bundle for its target.
+
+A failure in `build` after the push, or in `publish`, runs `scripts/release-image-spent.sh`, which reports the pushed
+digest and every moved image tag as errors and in the job summary.
 
 A marked tag's run must have, all on attempt 1:
 
@@ -701,19 +722,20 @@ Use rustup on PATH (`rust-toolchain.toml` selects Rust, Clippy and rustfmt), Nod
 and sibling blizzard-mock environments and `npm ci` in `tests/`. `scripts/fleet-cli-setup` builds both clients locked
 and prepares the Winter launcher. Playwright runs the script lazily on first fixture use. Setup installs the pinned
 published launcher, checked against its pinned hash and with no Winter source, on a tag whose tree has a root
-`fleet-cli-release.toml` and wherever `BLIZZARD_FLEET_STAGED_LAUNCHER=1` selects the pins in
-`packaging/fleet-cli/launcher.toml`. `repo-checks` sets that variable on pull requests only, and a tag refuses it.
-Everywhere else setup builds the launcher from the pinned commit, fetched from GitHub or taken from a local git checkout
-via `WINTER_SOURCE`. Both modes write the launcher's triple to `target/fleet/launcher/debug/target-triple`.
-`scripts/fleet-cli-package` builds its cache entry for that triple and refuses when the file is missing, malformed or
-older than the launcher. `cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds
-lint, registration drift, scripted comparisons and offline `context` reads against a peer that must stay silent. Append
-`hub` or `runner` to narrow the role-specific suites; both roles still run the shared success and refusal comparisons.
-Full also checks schema drift, packaging, handoff, the packaged usage guide of each role alone and the three isolated
-service specs. Use `scripts/fleet-cli-package hub` or `scripts/fleet-cli-package runner` after setup with
-`XDG_CACHE_HOME` set to the destination cache; select the printed version under `[versions]` in `.winterrc`. To build a
-single executable, use `cargo build --locked -p winter-hub` or `cargo build --locked -p winter-runner`. The executable
-in `target/debug/` embeds its command catalog, API schemas and the usage guide compiled from the Markdown in
+`fleet-cli-release.toml` and wherever `BLIZZARD_FLEET_PINNED_LAUNCHER=1` selects those root pins; with the variable set
+and no root file, setup refuses rather than falling back. `repo-checks` sets that variable on pull requests only, and a
+tag refuses it; on both, `repo-checks` then checks the launcher ran without Winter source. Everywhere else setup builds
+the launcher from the pinned commit, fetched from GitHub or taken from a local git checkout via `WINTER_SOURCE`. Both
+modes write the launcher's triple to `target/fleet/launcher/debug/target-triple`. `scripts/fleet-cli-package` builds its
+cache entry for that triple and refuses when the file is missing, malformed or older than the launcher.
+`cargo test --workspace --all-targets` runs Rust units; `./scripts/fleet-cli-check slice` adds lint, registration drift,
+scripted comparisons and offline `context` reads against a peer that must stay silent. Append `hub` or `runner` to
+narrow the role-specific suites; both roles still run the shared success and refusal comparisons. Full also checks
+schema drift, packaging, handoff, the packaged usage guide of each role alone and the three isolated service specs. Use
+`scripts/fleet-cli-package hub` or `scripts/fleet-cli-package runner` after setup with `XDG_CACHE_HOME` set to the
+destination cache; select the printed version under `[versions]` in `.winterrc`. To build a single executable, use
+`cargo build --locked -p winter-hub` or `cargo build --locked -p winter-runner`. The executable in `target/debug/`
+embeds its command catalog, API schemas and the usage guide compiled from the Markdown in
 `projects/fleet-cli-core/context/topics/`. Runner also embeds the packaged Winter workspace prompt.
 
 The inventory checks 195 Hub commands, 60 Runner commands, 58 hidden aliases and 22 exclusions against Click. Help and

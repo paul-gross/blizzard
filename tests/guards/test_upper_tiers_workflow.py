@@ -140,4 +140,4 @@ def test_a_tier_keeps_only_its_timing_file_and_only_on_success(job: str, artifac
 def test_fleet_setup_resolves_its_launcher_from_the_event_alone(job: str) -> None:
     text = str(_JOBS[job])
     assert "fleet-cli-setup" in text
-    assert "WINTER_SOURCE" not in text and "BLIZZARD_FLEET_STAGED_LAUNCHER" not in text
+    assert "WINTER_SOURCE" not in text and "BLIZZARD_FLEET_PINNED_LAUNCHER" not in text

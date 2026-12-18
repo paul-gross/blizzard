@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import importlib
 import io
+import subprocess
 import tarfile
 import threading
 import time
@@ -21,7 +22,7 @@ from tests.support.repo_files import repo_root
 _SHA = "a" * 40
 _RUN = "https://github.com/c5xlabs/winter/actions/runs/77"
 _REPO = "https://api.github.com/repos/c5xlabs/winter"
-_PINS = "packaging/fleet-cli/launcher.toml"
+_PINS = "fleet-cli-release.toml"
 
 
 @pytest.fixture
@@ -239,8 +240,17 @@ def test_the_committed_pins_parse(launcher: Any) -> None:
     assert set(pins.sha256) == set(launcher.TARGETS)
 
 
-def test_the_pins_stay_staged_until_publication() -> None:
-    assert not (repo_root() / "fleet-cli-release.toml").exists()
+def test_the_root_marker_stays_one_tracked_regular_file_with_no_staged_copy() -> None:
+    """Removing or retyping the marker would silently turn every later tag back into an unmarked release."""
+    listed = subprocess.run(
+        ["git", "ls-files", "--stage", "--", _PINS, "packaging/fleet-cli"],
+        cwd=repo_root(),
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert len(listed) == 1 and listed[0].startswith("100644 ") and listed[0].endswith(f"\t{_PINS}")
+    assert not (repo_root() / "packaging/fleet-cli").exists()
 
 
 @pytest.mark.parametrize(
