@@ -12,7 +12,7 @@ def test_editable_install_reports_source_train() -> None:
     output = subprocess.check_output(
         [sys.executable, "-c", "import blizzard; print(blizzard.__version__)"], text=True
     ).strip()
-    assert output == "0.6.0.dev0"
+    assert output == "0.7.0.dev0"
 
 
 def test_source_wheel_reports_its_distribution_version(tmp_path: Path) -> None:
