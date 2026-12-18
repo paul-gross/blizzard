@@ -128,3 +128,7 @@ async def test_blocked_driver_reader_does_not_block_sweep_or_shutdown(
         release.set()
         shutdown.set()
         await asyncio.gather(driving, *([sweeping] if sweeping else []))
+        # Shutdown leaves the reader running, so wait for it here before teardown checks that the store is closed.
+        for reader in [thread for thread in threading.enumerate() if thread.name == "flow-interval-read"]:
+            await asyncio.to_thread(reader.join, 5)
+            assert not reader.is_alive()
