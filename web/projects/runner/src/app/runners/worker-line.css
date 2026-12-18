@@ -9,7 +9,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* The node and environment clip before the bar and the state give ground. */
@@ -34,12 +34,12 @@
   width: 5ch;
 }
 .node {
-  color: var(--cyan);
+  color: var(--c-body);
   font-weight: normal;
 }
 .sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 /* The bar takes every bit of the line the facts and the state leave. */
 .hb {

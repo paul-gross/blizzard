@@ -18,19 +18,19 @@
 .fill {
   display: block;
   height: 100%;
-  background: var(--green);
+  background: var(--c-good);
   border-radius: 2px;
   transition: width 600ms linear;
 }
 .fill.stale {
-  background: var(--red);
+  background: var(--c-bad);
 }
 .age {
   width: 52px;
   text-align: right;
   font-size: var(--fs-xs);
-  color: var(--label);
+  color: var(--c-meta);
 }
 .age.stale {
-  color: var(--red);
+  color: var(--c-bad);
 }

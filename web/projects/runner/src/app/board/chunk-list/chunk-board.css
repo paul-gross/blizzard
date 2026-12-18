@@ -2,7 +2,7 @@
   display: block;
   height: 100%;
   min-height: 0;
-  color: var(--text);
+  color: var(--c-body);
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
@@ -49,14 +49,14 @@ fleet-kit-panel.board-panel {
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
   text-shadow: 0 1px 0 var(--overlay-90);
 }
 .b-col-head .n {
   font-size: var(--fs-md);
 }
 .b-col[data-col='done'] .b-col-head {
-  border-bottom-color: var(--green-dim);
+  border-bottom-color: var(--c-good-wash);
 }
 .b-col-body {
   overflow-y: auto;
@@ -90,7 +90,7 @@ fleet-kit-panel.board-panel {
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .cols .r {
   text-align: right;

@@ -27,7 +27,7 @@ fleet-kit-panel.asks-panel {
   flex: none;
 }
 .p-note {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
 }

@@ -30,18 +30,18 @@
   height: 7px;
 }
 .name {
-  color: var(--amber);
+  color: var(--c-emphasis);
   font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
 a.name { text-decoration: none; }
 a.name:hover, a.name:focus-visible { text-decoration: underline; }
 .runner.halted .name {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .ref,
 .summary {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
@@ -49,7 +49,7 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   flex: 1;
 }
 .seen {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
 }
@@ -86,17 +86,17 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--text);
+  color: var(--c-body);
 }
 .ws {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .agents,
 .ver,
 .mut {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .ver,
@@ -114,20 +114,20 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   gap: 4px 6px;
 }
 .sub {
-  color: var(--text);
+  color: var(--c-body);
 }
 .note {
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .warn {
   margin-left: 6px;
-  color: var(--red);
+  color: var(--c-bad);
   font-size: var(--fs-xs);
 }
 .none-inline {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
@@ -153,7 +153,7 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--amber-hi);
+  color: var(--c-ref);
   text-decoration: none;
 }
 .c-link:hover,
@@ -167,13 +167,13 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   width: 10px;
 }
 .node {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .problem {
-  color: var(--red);
+  color: var(--c-bad);
   font-size: var(--fs-xs);
 }
 @media (max-width: 900px) {

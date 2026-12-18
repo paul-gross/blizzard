@@ -9,11 +9,11 @@
   font-size: var(--fs-xs);
 }
 .mut {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .board-link {
   margin-left: auto;
-  color: var(--cyan);
+  color: var(--c-link);
   text-decoration: none;
   letter-spacing: 0.06em;
 }
@@ -26,7 +26,7 @@
   font-size: var(--fs-xs);
 }
 .issue .runner {
-  color: var(--cyan);
+  color: var(--c-meta);
 }
 /* The hub's whole fleet in four counts. */
 .fleet {
@@ -49,7 +49,7 @@
 .fn small {
   display: block;
   margin-top: 4px;
-  color: var(--label);
+  color: var(--c-meta);
   text-transform: uppercase;
   font-size: var(--fs-label);
   letter-spacing: 0.14em;

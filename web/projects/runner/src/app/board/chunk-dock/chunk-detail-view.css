@@ -14,7 +14,7 @@
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .facts {
   flex: none;
@@ -28,15 +28,10 @@
   display: block;
   --kv-label-col: 92px;
 }
-.full {
-  color: var(--label-dim);
-  font-size: var(--fs-label);
-  margin-left: 6px;
-}
 .path {
   display: block;
   min-width: 0;
-  color: var(--cyan);
+  color: var(--c-body);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -54,16 +49,16 @@
 .resume-box {
   margin-top: 8px;
   padding: 6px 8px;
-  border: 1px solid var(--red-dim);
-  background: color-mix(in srgb, var(--red-dim) 12%, transparent);
+  border: 1px solid var(--c-bad-wash);
+  background: color-mix(in srgb, var(--c-bad-wash) 12%, transparent);
 }
 .resume-box .resume-tag {
-  color: var(--red);
+  color: var(--c-bad);
   display: block;
   margin-bottom: 4px;
 }
 .resume-box code {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   user-select: all;
   overflow-wrap: anywhere;
@@ -86,6 +81,6 @@
   margin-top: 6px;
 }
 .requeued-notice {
-  color: var(--green);
+  color: var(--c-good);
   font-size: var(--fs-sm);
 }

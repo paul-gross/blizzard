@@ -17,7 +17,7 @@
 .chunk {
   flex: none;
   white-space: nowrap;
-  color: var(--amber-hi);
+  color: var(--c-ref);
   font-size: var(--fs-sm);
   text-decoration: none;
 }
@@ -28,14 +28,14 @@
 .asked {
   flex: none;
   white-space: nowrap;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 /* The ask renders as the agent wrote it — see fleet's .ask-q. This panel is
    read-only, but it is still where an operator reads the question before going to
    the hub to answer it, so it collapses the prose no more than the board does. */
 .q {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.5;
   margin-top: 2px;
@@ -45,5 +45,5 @@
 .runner {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--label);
+  color: var(--c-meta);
 }

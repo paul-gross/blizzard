@@ -26,10 +26,10 @@
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .user {
-  color: var(--cyan);
+  color: var(--c-name);
   font-size: var(--fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
