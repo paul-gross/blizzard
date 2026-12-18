@@ -22,11 +22,18 @@ if (process.env.BLIZZARD_BIN_DIR === undefined && !process.argv.includes('--list
 
 const profiles = discoverProfiles();
 
+/**
+ * The limit of a test that sets none of its own. The raised cross-check run starts a hub for nearly every test, on a
+ * machine already running the others' hubs, so a test well inside 30s as declared can need more there.
+ */
+const DEFAULT_TIMEOUT_MS = process.env.BLIZZARD_ISOLATION_RAISE === '1' ? 90_000 : 30_000;
+
 export default defineConfig({
   testDir: SERVICE_HUB_DIR,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  timeout: DEFAULT_TIMEOUT_MS,
   workers: process.env.CI ? 2 : undefined,
   outputDir: 'test-results',
   // On a CI pull request Playwright otherwise fetches the base commit at depth 1 into the checkout to diff against it,
