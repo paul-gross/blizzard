@@ -10444,7 +10444,7 @@
   },
   "info": {
     "title": "blizzard-runner",
-    "version": "0.6.0.dev0"
+    "version": "0.7.0.dev0"
   },
   "openapi": "3.1.0",
   "paths": {
