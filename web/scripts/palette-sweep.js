@@ -345,11 +345,6 @@ function sweepPalette() {
   return { violations, stale };
 }
 
-/** The sorted files that offend today, for regenerating `PALETTE_EXEMPT_FILES`. */
-function offendingFiles() {
-  return paletteFindings(projectFiles(), []).listed;
-}
-
 /** Prove the detector can still fail before trusting it over a tree that holds no violation. */
 function assertPaletteDetectorWorks() {
   const app = 'hub/src/app/probe.css';
@@ -394,6 +389,41 @@ function assertPaletteDetectorWorks() {
         [app, rule('color: var(--amber-glow);')],
       ],
       tokens: ['var(--amber-glow)'],
+    },
+    {
+      name: 'an hsl literal',
+      files: withTokens([app, rule('color: hsl(200 50% 50%);')]),
+      tokens: ['hsl(…)'],
+    },
+    {
+      name: 'an hwb literal',
+      files: withTokens([app, rule('color: hwb(200 10% 10%);')]),
+      tokens: ['hwb(…)'],
+    },
+    {
+      name: 'a lab literal',
+      files: withTokens([app, rule('color: lab(50% 40 59);')]),
+      tokens: ['lab(…)'],
+    },
+    {
+      name: 'an lch literal',
+      files: withTokens([app, rule('color: lch(50% 40 59);')]),
+      tokens: ['lch(…)'],
+    },
+    {
+      name: 'an oklab literal',
+      files: withTokens([app, rule('color: oklab(50% 0.1 0.1);')]),
+      tokens: ['oklab(…)'],
+    },
+    {
+      name: 'a color() literal',
+      files: withTokens([app, rule('color: color(display-p3 1 0 0);')]),
+      tokens: ['color(…)'],
+    },
+    {
+      name: 'white as a whole value',
+      files: withTokens([app, rule('color: white;')]),
+      tokens: ['white'],
     },
     {
       name: 'a hue mixed with black',
@@ -511,9 +541,4 @@ function assertPaletteDetectorWorks() {
   }
 }
 
-module.exports = {
-  assertPaletteDetectorWorks,
-  hueTokens,
-  offendingFiles,
-  sweepPalette,
-};
+module.exports = { assertPaletteDetectorWorks, sweepPalette };

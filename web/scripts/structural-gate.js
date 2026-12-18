@@ -22,8 +22,8 @@
  * `projects/` holds `::ng-deep`, or its `>>>` and `/deep/` spellings, outside the selectors its
  * `DEEP_SELECTOR_EXEMPT` lists with their reason; an entry that excuses nothing fails as stale.
  *
- * Also the palette sweep (`palette-sweep.js`): no `.css` under `projects/` outside `fleet/lib/core/design/` and
- * `fleet/lib/kit/` names a palette hue token or a colour literal, and a kit `.css` names no `--amber-hi`. Hue tokens
+ * Also the palette sweep (`palette-sweep.js`): no `.css` under `projects/` outside `fleet/src/lib/core/design/` and
+ * `fleet/src/lib/kit/` names a palette hue token or a colour literal, and a kit `.css` names no `--amber-hi`. Hue tokens
  * are read from `tokens.css`. A file not yet migrated is named in `PALETTE_EXEMPT_FILES`, which only shrinks: an
  * entry that no longer offends fails as stale.
  *
