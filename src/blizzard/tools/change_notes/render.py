@@ -10,11 +10,12 @@ from blizzard.tools.change_notes.contract import UPGRADE_HEADING, Kind, Note, he
 
 UPGRADE_DOC_URL = "https://github.com/paul-gross/blizzard/blob/{tag}/docs/upgrade.md#{anchor}"
 NOTES_DIR_URL = "https://github.com/paul-gross/blizzard/tree/{tag}/changes/{version}"
+COMMITS_URL = "https://github.com/paul-gross/blizzard/commits/{tag}"
 # GitHub refuses a release body over 125,000 characters; the budget keeps room under that.
 BODY_BUDGET = 120_000
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 _KIND_SECTIONS = ((Kind.ADDED, "Added"), (Kind.CHANGED, "Changed"), (Kind.FIXED, "Fixed"), (Kind.SECURITY, "Security"))
-# The list sections a body over budget gives up first, each to a pointer at the notes: the longest and least urgent.
+# The note lists a body still over budget without its commits gives up in turn, each to a pointer at the notes.
 _COLLAPSIBLE = ("Fixed", "Changed", "Added")
 
 
@@ -76,6 +77,17 @@ def _collapsed(title: str, count: int, tag: str) -> str:
     return f"{count} {entries}, too many for this page: each is a note in [`changes/{version}/`]({url})."
 
 
+def _commits(commits: str) -> str:
+    return f"## Commits\n\n<details>\n<summary>Commits</summary>\n\n{commits.strip()}\n\n</details>\n"
+
+
+def _commits_pointer(commits: str, tag: str) -> str:
+    count = sum(line.startswith("- ") for line in commits.splitlines())
+    entries = "commit" if count == 1 else "commits"
+    url = COMMITS_URL.format(tag=tag)
+    return f"## Commits\n\n{count} {entries}, too many for this page: see [the history at `{tag}`]({url}).\n"
+
+
 def render(
     tag: str,
     notes: Sequence[Note],
@@ -88,8 +100,9 @@ def render(
 ) -> str:
     """The published notes for ``tag``: sections in order, empty ones omitted, then the collapsed commits.
 
-    Over ``budget`` characters, each of :data:`_COLLAPSIBLE` in turn gives its list up for a count and a link to
-    the release's notes until the text fits; :class:`BodyTooLong` when it does not fit even then."""
+    Over ``budget`` characters, the commits give way to a count and a link to the tag's history, when that is shorter;
+    then each of :data:`_COLLAPSIBLE` in turn gives its list up for a count and a link to the release's notes until the
+    text fits; :class:`BodyTooLong` when it does not fit even then."""
     grouped: dict[str, list[str]] = {}
     upgrades: list[str] = []
     by_note: dict[str, list[str]] = {}
@@ -111,6 +124,8 @@ def render(
             upgrades.append(_upgrade_entry(note, tag, prose, details))
     order = ("Breaking changes", "Deprecated", *(title for _, title in _KIND_SECTIONS))
 
+    commit_section = _commits(commits)
+
     def compose(collapsed: Sequence[str]) -> str:
         sections = [
             _section("Upgrade notes", upgrades, separator="\n\n"),
@@ -121,12 +136,16 @@ def render(
                 else _section(title, grouped.get(title, []))
                 for title in order
             ),
-            f"## Commits\n\n<details>\n<summary>Commits</summary>\n\n{commits.strip()}\n\n</details>\n",
+            commit_section,
         ]
         return "\n".join(s for s in sections if s)
 
     collapsed: list[str] = []
     text = compose(collapsed)
+    pointer = _commits_pointer(commits, tag)
+    if len(text) > budget and len(pointer) < len(commit_section):
+        commit_section = pointer
+        text = compose(collapsed)
     for title in _COLLAPSIBLE:
         if len(text) <= budget:
             break

@@ -370,7 +370,31 @@ def test_a_body_within_budget_lists_every_note() -> None:
     assert f"- Fixes thing 2{_LENGTH}." in full
 
 
-def test_a_body_over_budget_gives_up_fixed_first_for_a_link_to_the_notes() -> None:
+_MANY_COMMITS = "## Fixes\n\n" + "\n".join(f"- a thing {i}{_LENGTH} (abc{i:04})" for i in range(3))
+
+
+def test_a_body_over_budget_gives_up_its_commits_before_any_note() -> None:
+    notes = _listed()
+    full = render("v0.3.0-rc.1", notes, {}, _MANY_COMMITS)
+    text = render("v0.3.0-rc.1", notes, {}, _MANY_COMMITS, budget=len(full) - 1)
+    assert text.endswith(
+        "## Commits\n\n3 commits, too many for this page: see "
+        "[the history at `v0.3.0-rc.1`](https://github.com/paul-gross/blizzard/commits/v0.3.0-rc.1).\n"
+    )
+    assert text.split("## Commits")[0] == full.split("## Commits")[0]
+
+
+def test_a_body_still_over_budget_without_its_commits_gives_up_fixed() -> None:
+    notes = _listed()
+    full = render("v0.3.0", notes, {}, _MANY_COMMITS)
+    without_commits = render("v0.3.0", notes, {}, _MANY_COMMITS, budget=len(full) - 1)
+    text = render("v0.3.0", notes, {}, _MANY_COMMITS, budget=len(without_commits) - 1)
+    assert "## Commits\n\n3 commits, too many for this page" in text
+    assert "## Fixed\n\n3 entries, too many for this page" in text
+    assert f"- Changes thing 2{_LENGTH}." in text
+
+
+def test_a_body_over_budget_gives_up_fixed_first_among_its_notes_for_a_link_to_them() -> None:
     notes = _listed()
     full = render("v0.3.0-rc.1", notes, {}, _COMMITS)
     text = render("v0.3.0-rc.1", notes, {}, _COMMITS, budget=len(full) - 1)
