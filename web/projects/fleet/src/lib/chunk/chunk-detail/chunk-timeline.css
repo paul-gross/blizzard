@@ -5,7 +5,9 @@
    match. Horizontal padding lives on `.step`/the section heading instead of
    here (below) — a row's own hover/selected background has to reach this
    host's full width to read as a band rather than a floating inset
-   rectangle, which a horizontally-padded host would clip short of. */
+   rectangle, which a horizontally-padded host would clip short of. A panel
+   holding the timeline edge to edge sets `--chunk-timeline-inset`, so its rows
+   start on the header label's line. */
 :host {
   display: block;
   padding: 6px 0;
@@ -39,11 +41,11 @@ a.graph-link:focus-visible {
    would size that column differently). `.step`, nested one level inside
    `.step-item`, subgrids a second time so the same alignment
    carries through the extra level. The first track holds the attempt number or a row kind's
-   mark glyph; the row's own padding and border take 10px of it, so 28px, not a digit's width. The node and
+   mark glyph, 18px beyond the row's own padding and border, which sit inside it. The node and
    verdict columns split what the content-sized time column leaves 40/60, so the verdict's details have room. */
 .timeline {
   display: grid;
-  grid-template-columns: 28px minmax(0, 2fr) minmax(0, 3fr) auto;
+  grid-template-columns: calc(18px + var(--chunk-timeline-inset, 10px)) minmax(0, 2fr) minmax(0, 3fr) auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -56,7 +58,7 @@ a.graph-link:focus-visible {
 .graph-item {
   grid-column: 1 / -1;
   min-width: 0;
-  padding: 8px 10px 4px;
+  padding: 8px var(--chunk-timeline-inset, 10px) 4px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-hover);
   font-weight: 600;
@@ -71,7 +73,7 @@ a.graph-link:focus-visible {
   gap: 6px;
   align-items: baseline;
   box-sizing: border-box;
-  padding: 3px 8px;
+  padding: 3px var(--chunk-timeline-inset, 8px) 3px calc(var(--chunk-timeline-inset, 10px) - 2px);
   border-bottom: 1px solid var(--line);
   /* Reserved transparent, same as `kit-select-row.css`'s `.row` —
      `.selected` below only ever recolors this edge, never adds it, so

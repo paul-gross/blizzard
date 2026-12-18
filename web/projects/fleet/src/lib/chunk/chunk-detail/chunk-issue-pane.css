@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 6px var(--kit-accordion-pad-inline, 8px);
   border: 1px solid var(--line);
   background: var(--overlay-25);
 }

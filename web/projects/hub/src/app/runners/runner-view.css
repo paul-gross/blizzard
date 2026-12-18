@@ -109,6 +109,10 @@
   display: grid;
   margin-top: 6px;
 }
+/* The panel's body runs edge to edge, so a failure line takes the panel inset itself. */
+.rail-error {
+  margin: 6px var(--panel-inset-inline);
+}
 .mobile-overview {
   display: flex;
   flex-direction: column;

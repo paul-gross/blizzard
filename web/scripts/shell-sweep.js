@@ -91,8 +91,9 @@
  *     Fleet tab: the host list and detail sit side by side at 1280px, the
  *     title-bar host actions are on screen and hit-testable, a selected
  *     host-less runner's slot bar and pace bars stay inside the detail,
- *     nothing overflows horizontally at 1280/1024px, and a bare card is ringed
- *     under keyboard focus but not after a click.
+ *     nothing overflows horizontally at 1280/1024px, a bare card is ringed
+ *     under keyboard focus but not after a click, and an idle runner's status
+ *     line starts on its own heading's line at 1280/390px.
  *   - projects/runner/src/app/core/identity/session-recovery-view.shell-sweep.spec.ts —
  *     the runner's session-recovery surface (blizzard#312), which replaces the
  *     whole panel while a bounce could not be silently completed: the
@@ -346,10 +347,11 @@
  *     row taking focus back to the list with the row it moves to outlined, and a list
  *     filtered to nothing and back outlining its selected row again.
  *   - projects/fleet/src/lib/kit/kit-select-row.shell-sweep.spec.ts — the kit select row's
- *     default chrome (6px 8px padding, hairline and left edge, selected background) on
+ *     default chrome (the panel inset, hairline and left edge, selected background) on
  *     its inner element is unchanged, while `bare` draws none of it in any state and lets
  *     a host flex rule reach the projected children, at 800px, 390px and 320px; the active
- *     row is outlined only while the list has keyboard focus.
+ *     row is outlined only while the list has keyboard focus, and a default row in an
+ *     edge-to-edge panel starts its content on the header label's line.
  *   - projects/fleet/src/lib/transcripts/chunk-transcripts-provenance.shell-sweep.spec.ts —
  *     two transcript segments recording distinct harnesses (blizzard#441) render two
  *     genuinely distinct provenance badges with no horizontal overflow at 390px.
