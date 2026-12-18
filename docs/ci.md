@@ -490,6 +490,44 @@ matrix never fails fast, nothing continues on error and every job holds `content
 publishes. A rerun replaces a pull request's own artifacts and never anyone else's. `release.yml` does not call it yet;
 `fleet-cli:release-evidence` in blizzard-context names what a run proves.
 
+## Releasing the native clients
+
+This section is the contract a tag whose tree carries a root `fleet-cli-release.toml`, a **marked** tag, is held to; a
+tag without it, **unmarked**, keeps the release workflow below unchanged. No tree is marked yet: the root marker lands
+in the same change that wires `release.yml` to call the native package workflow and run the `client-install` jobs, and
+`tests/guards/test_fleet_launcher.py` refuses it before then. Of this section, `proof` already enforces that a marked
+promotion's candidate ran once with every `client-install` job green (§ Trigger workflows); the rest arrives with that
+change.
+
+A marked tag's run must have, all on attempt 1:
+
+- four successful native package jobs and a collection that checked exactly their eight archive pairs, with eight
+  `loopback` install records for each of `paul-gross/blizzard` and `c5xlabs/winter-fleet` from their preflight;
+- one published release carrying the original files and all sixteen client files, and a green `verify`;
+- four successful `client-install (<target>)` jobs, each writing a `published` install record for both roles to its job
+  summary, eight for the tagged repository in all.
+
+An install record is the run URL, commit, version, target, role, launcher version, repository, mode, archive SHA-256 and
+the direct and launched results. Each expected mode, repository, target and role has exactly one, and its run, commit,
+version and digest match the run's own checked bundle. `blizzard:manual-release-verify` then runs the verifier once from
+outside GitHub. A skipped, cancelled or failed leg, a missing record, a rerun or artifacts from another run is no
+evidence; promotion and the repository transfer both need the complete set.
+
+Where a marked run fails decides what remains:
+
+| Failure                                                                    | What it leaves and what follows                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A native job skipped, cancelled or failed, an incomplete collection or pin | Nothing is pushed or published. The failed job names the target and step; fix it and cut the next candidate.                                                                                                                                                                                                 |
+| After the image push, before the release is published (image only)         | The image and its moved tags exist with no release. Treat the version as spent: note the digest and every moved tag, keep deployments pinned to the last verified digest, check floating tags before deploying again, and cut a new version or the next candidate. Never rerun publication or reuse the tag. |
+| After publication, including a failed client install                       | The run is red; the tag and its immutable files stay. No promotion borrows it: supersede a failed candidate with the next candidate, and a failed stable with a new version.                                                                                                                                 |
+
+A rerun cannot repair any of them: on a marked tag, the jobs that push, publish, verify and install must refuse any
+attempt but the first, and an earlier green job a partial rerun reuses proves nothing. The native jobs are never
+borrowed: a marked stable tag rebuilds and reinstalls its clients even when it borrows its suite proof. `publish` cannot
+rule out a draft before it runs, and a draft it then finds is the image-only case. A candidate that proved green but was
+never promoted blocks the repository transfer until it is promoted or set aside for good. The first install from the
+moved repository without overrides belongs to its migration, not to any cut before it.
+
 ## Trigger workflows
 
 [`.github/workflows/pr.yml`](../.github/workflows/pr.yml) (PR to `master` or `release/**`) runs the gate plus the whole

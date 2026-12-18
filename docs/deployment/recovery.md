@@ -201,7 +201,10 @@ the hub's own pass boundaries: the effect writer's `action.after-effect.before-w
 and its turn, `flow.after-turn-start.before-pass` between a turn's start and its pass, `flow.after-poll.before-turn-end`
 inside the transaction holding a pending pass's poll row and its turn's end, and `flow.boot.after-interrupt` between a
 tenant's interrupted turns and its line reconciliation at boot — is `mise run crash-sweep`. For when release CI runs the
-full sweep or borrows candidate proof, see [the release workflow operator reference](../ci.md#trigger-workflows).
+full sweep or borrows candidate proof, see [the release workflow operator reference](../ci.md#trigger-workflows). Only a
+patch whose tagged tree carries no root `fleet-cli-release.toml`, and that has no matching candidate, may run the full
+sweep in its own tag run in lieu of a candidate; a patch on a marked tree requires its candidate's proof
+([the release workflow operator reference](../ci.md#trigger-workflows)).
 
 [tests/guards/test_systemd_units.py](../../tests/guards/test_systemd_units.py) guards the unit files, holding their
 `ExecStart` to the real shipped entry points and asserting the `Restart=` and boot-enable directives this contract

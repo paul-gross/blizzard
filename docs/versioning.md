@@ -19,17 +19,19 @@ baked.
 | Candidate         | `vX.Y.0-rc.K`     | `release/X.Y`, `K` counting from 1                    |
 | Stable minor      | `vX.Y.0`          | the commit its newest candidate was tagged at         |
 | Patch             | `vX.Y.P`, `P ≥ 1` | `release/X.Y`                                         |
+| Patch candidate   | `vX.Y.P-rc.N`     | `release/X.Y`, a marked tree only (§ Support)         |
 | Major's candidate | `vX.0.0-rc.K`     | `master` while it is open for `X`, then `release/X.0` |
 
-A candidate runs on blizzard's own fleet for at least the seven days before it is promoted. A fix the bake finds is a
-further candidate on the same branch, `vX.Y.0-rc.(K+1)`, and does not restart the seven days. A candidate is promoted
-once its minor's first candidate is seven days old, it was not itself tagged that day, its `release` run is green, and
-no open `release-blocker` issue on `paul-gross/blizzard` names its line. The stable release is the same commit as the
-candidate, rebuilt with its stable version stamped; nothing in it is new code. A candidate with an open blocker is set
-aside instead: its minor never has a stable release, its GitHub Release says so and names the minor that supersedes it,
-and version numbers skip it. A branch is never deleted, and a tag, once pushed, is never moved, deleted, or reused.
-[What a tag publishes](#what-a-tag-publishes) owns the ancestry check and the `pyproject.toml` version, and
-[`docs/ci.md`](./ci.md) owns the proof a stable tag borrows from its candidate.
+A minor's candidate runs on blizzard's own fleet for at least the seven days before it is promoted; a patch candidate
+does not bake. A fix the bake finds is a further candidate on the same branch, `vX.Y.0-rc.(K+1)`, and does not restart
+the seven days. A minor's candidate is promoted once its minor's first candidate is seven days old, it was not itself
+tagged that day, its `release` run is green, and no open `release-blocker` issue on `paul-gross/blizzard` names its
+line. The stable release is the same commit as the candidate, rebuilt with its stable version stamped; nothing in it is
+new code. A minor's candidate with an open blocker is set aside instead: its minor never has a stable release, its
+GitHub Release says so and names the minor that supersedes it, and version numbers skip it. A branch is never deleted,
+and a tag, once pushed, is never moved, deleted, or reused. [What a tag publishes](#what-a-tag-publishes) owns the
+ancestry check and the `pyproject.toml` version, and [`docs/ci.md`](./ci.md) owns the proof a stable tag borrows from
+its candidate.
 
 A minor counts cuts, not milestones: it says when a release was cut and nothing about how much changed in it.
 
@@ -50,6 +52,12 @@ A patch is for what cannot wait for the next minor, and *critical* means the sam
 security, data lost or corrupted, or a fleet that has stopped working. Anything else rides the next train. A patch
 carries the fix, its tests, and its change note alone: it adds no surface, turns no flag on, and carries no store
 revision (`bzh:patch-scope`), so moving onto a patch, or back off it, needs no `migrate`.
+
+How a patch is proven depends on its tagged tree. When the patch's commit carries no root `fleet-cli-release.toml`, the
+patch is tagged `vX.Y.P` directly and its own run is the full suite. When it carries it — a line that publishes the
+Fleet clients — every patch is first a candidate, `vX.Y.P-rc.N` on `release/X.Y`, and its stable `vX.Y.P` is tagged on
+the same commit once every check of that candidate's run, its outside verification included, has passed. The patch waits
+for no bake; its stable run borrows the candidate's proof and still rebuilds the clients.
 
 ## Schedule
 
