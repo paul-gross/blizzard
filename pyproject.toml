@@ -36,9 +36,9 @@ dependencies = [
     # OIDC `id_token` signature verification (issue #92) — RS256 via `cryptography`
     # (decision D1, epic #89). The same library backs #95's hub-signed runner JWTs, so
     # it is declared here rather than deferred to that phase.
-    "pyjwt[crypto]>=2.9.0",
+    "pyjwt[crypto]>=2.15.0",
     # The secret store's AES-256-GCM sealing, imported directly by `foundation/secrets/internal/`.
-    "cryptography>=49.0.0",
+    "cryptography>=50.0.0",
     # `blizzard hub login`'s local session-token store (issue #96) — the
     # per-platform user config dir (`~/.config/blizzard/` on Linux) `sessions.json`
     # is written under.
@@ -48,14 +48,14 @@ dependencies = [
     # dependency to a declared runtime one now the runner itself imports it.
     "packaging>=24.0",
     # Fleet-trace export over OTLP http/protobuf, bound only behind `foundation/trace_export/internal/`.
-    "opentelemetry-sdk>=1.45.0",
+    "opentelemetry-sdk>=1.45.2",
     # Decoded directly by the span receiver; also pulled in by the exporter.
-    "opentelemetry-proto>=1.45.0",
-    "opentelemetry-exporter-otlp-proto-http>=1.45.0",
+    "opentelemetry-proto>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
     # Platform spans, bound only behind `foundation/platform_tracing/internal/`; exact pins
     # hold the emitted HTTP and database semconv versions still.
-    "opentelemetry-instrumentation-httpx==0.66b0",
-    "opentelemetry-instrumentation-sqlalchemy==0.66b0",
+    "opentelemetry-instrumentation-httpx==0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy==0.66b2",
     # A cadence's five-field cron schedule, evaluated forward and backward from any instant under
     # `zoneinfo` with Debian cron's daylight-saving handling; reached only through `hub/domain/cadence/schedule.py`.
     "cronsim>=2.7",
