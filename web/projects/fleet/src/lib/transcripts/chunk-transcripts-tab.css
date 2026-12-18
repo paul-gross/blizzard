@@ -27,12 +27,13 @@
 .step {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
+  --kit-async-state-pad: 10px var(--panel-inset-inline);
 }
 .step-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 0 var(--panel-inset-inline);
   color: var(--label);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;

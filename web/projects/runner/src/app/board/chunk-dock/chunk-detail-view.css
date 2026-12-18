@@ -18,7 +18,7 @@
 }
 .facts {
   flex: none;
-  padding: 6px 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--bezel);
 }
 /* This dock's own, narrower label column (92px vs `KitFactList`'s 112px

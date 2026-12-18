@@ -1,10 +1,10 @@
 <fleet-kit-panel class="hub-panel" label="hub" data-testid="rail-hub-pane">
   <app-hub-panel />
 </fleet-kit-panel>
-<fleet-kit-panel class="host-panel" label="host" data-testid="rail-host-pane">
+<fleet-kit-panel class="host-panel" label="host" [inset]="false" data-testid="rail-host-pane">
   <app-host-panel />
 </fleet-kit-panel>
-<fleet-kit-panel class="asks-panel" label="open asks" data-testid="rail-asks-pane">
+<fleet-kit-panel class="asks-panel" label="open asks" [inset]="false" data-testid="rail-asks-pane">
   <span fleetKitPanelHeader class="p-note">{{ openAskCount() }} open</span>
   <app-asks />
 </fleet-kit-panel>

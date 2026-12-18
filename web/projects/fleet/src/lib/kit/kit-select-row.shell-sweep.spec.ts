@@ -2,6 +2,7 @@ import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { commands, page, userEvent } from 'vitest/browser';
 
+import { KitPanel } from './kit-panel';
 import { KitSelectList } from './kit-select-list';
 import { KitSelectRow } from './kit-select-row';
 import { KitUrgencyPill } from './kit-urgency-pill';
@@ -45,6 +46,18 @@ import { KitUrgencyPill } from './kit-urgency-pill';
   `,
 })
 class Host {}
+
+@Component({
+  imports: [KitPanel, KitSelectList, KitSelectRow],
+  template: `
+    <fleet-kit-panel label="Records" [inset]="false">
+      <div fleetKitSelectList selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant" value="one">
+        <fleet-kit-select-row value="one" label="One"><span class="text">One</span></fleet-kit-select-row>
+      </div>
+    </fleet-kit-panel>
+  `,
+})
+class PanelHost {}
 
 const longName = 'UnbrokenUrgencyName'.repeat(8);
 
@@ -122,7 +135,8 @@ describe('KitSelectRow shell sweep', () => {
         const plain = plainRow.querySelector<HTMLElement>('.row')!;
         const plainStyle = getComputedStyle(plain);
         expect(plainStyle.paddingTop).toBe('6px');
-        expect(plainStyle.paddingLeft).toBe('8px');
+        expect(plainStyle.paddingLeft).toBe('10px');
+        expect(plainStyle.paddingRight).toBe('12px');
         expect(plainStyle.borderBottomWidth).toBe('1px');
         expect(plainStyle.borderLeftWidth).toBe('2px');
         expect(plainStyle.backgroundColor).toBe(tokenBackground('--surface-selected'));
@@ -147,6 +161,27 @@ describe('KitSelectRow shell sweep', () => {
       }
     });
   }
+
+  it.each([800, 390])("starts its content on an edge-to-edge panel's label line at %ipx", async (width) => {
+    await page.viewport(width, 800);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [PanelHost],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PanelHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      const label = root.querySelector<HTMLElement>('.lbl')!.getBoundingClientRect();
+      const text = root.querySelector<HTMLElement>('.text')!.getBoundingClientRect();
+      expect(text.left).toBeCloseTo(label.left, 0);
+    } finally {
+      root.remove();
+    }
+  });
 
   it('shows a project tint resting, hovered and selected, bare rows included', async () => {
     await page.viewport(390, 800);

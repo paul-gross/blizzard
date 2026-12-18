@@ -5,6 +5,7 @@
   label="Open gates · awaiting decision"
   [count]="gates().length || null"
   countTestid="gates-count"
+  [inset]="false"
 >
     <fleet-kit-async-state
       [state]="state()"

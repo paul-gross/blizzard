@@ -47,7 +47,8 @@
 /* Plain prose, not a row list — pads itself against the section's own
    zero-padded `.acc-body`. */
 .i-detail {
-  padding: 8px;
+  padding: 8px var(--kit-accordion-pad-inline, 8px);
+  --kit-async-state-pad: 0;
 }
 .notice {
   margin: 0;

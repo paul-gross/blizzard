@@ -1,6 +1,6 @@
 :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .list-host, .list-pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.filters { padding: 6px 8px; }
+.filters { padding: 6px var(--panel-inset-inline); }
 .rows { margin: 0; padding: 0; font-family: var(--mono); font-size: var(--fs-base); color: var(--text); }
 .urgency-row.armed { cursor: grab; }
 .urgency-row.cdk-drag-preview { box-shadow: 0 6px 18px rgb(0 0 0 / 45%); background: var(--surface-selected); }
@@ -15,6 +15,6 @@
 .sub { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; color: var(--label); font-size: var(--fs-sm); min-width: 0; }
 .tags { display: flex; gap: 6px; flex: 1; min-width: 0; }
 .slug { flex: 0 1 auto; min-width: 0; font-size: var(--fs-label); overflow-wrap: anywhere; text-align: right; }
-.cli-hints { margin: 0 8px 6px; }
+.cli-hints, .list-error { margin: 0 var(--panel-inset-inline) 6px; }
 .split { --kit-master-detail-gap: 6px; --kit-master-detail-divider: none; }
 .detail-pane { flex: 1; min-width: 0; }

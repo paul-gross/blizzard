@@ -1,6 +1,6 @@
 <fleet-kit-panel class="fill" label="Event details" aria-label="Event details">
   <fleet-kit-async-state [state]="state()" loadingMode="content" errorText="FAILED TO LOAD EVENTS" emptyText="EVENT UNAVAILABLE IN THE CURRENT FEED" emptyTestid="event-detail-unavailable">
-    <div loading class="loading"><fleet-kit-skeleton [rows]="5" /></div>
+    <div loading><fleet-kit-skeleton [rows]="5" /></div>
     @if (event(); as ev) {
       <ng-template #runnerFact>
         @if (ev.runnerId; as id) {

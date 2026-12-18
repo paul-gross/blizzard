@@ -1,8 +1,6 @@
 :host {
   display: block;
   min-width: 0;
-  /* The header's and body's inline padding, which the Revisions list bleeds back out of. */
-  --record-pad-x: 12px;
 }
 .record {
   display: flex;
@@ -15,7 +13,7 @@
   align-items: center;
   gap: 8px 10px;
   min-width: 0;
-  padding: 10px var(--record-pad-x);
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 .body {
@@ -23,7 +21,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 8px var(--record-pad-x) 14px;
+  padding-top: 8px;
 }
 .grow {
   flex: 1;
@@ -66,8 +64,4 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-app-config-revisions {
-  --revisions-bleed: var(--record-pad-x);
 }

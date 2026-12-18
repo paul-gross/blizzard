@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 3px 8px;
+  padding: 3px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-xs);
 }

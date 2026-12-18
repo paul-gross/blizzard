@@ -4,7 +4,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ask {
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
 }
 .a-hdr {

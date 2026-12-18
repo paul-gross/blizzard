@@ -106,7 +106,7 @@ fleet-kit-skeleton {
   flex-direction: column;
   gap: 6px;
   border: 1px solid var(--bezel);
-  padding: 6px 8px;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
   margin-bottom: 8px;
 }
 .edges {

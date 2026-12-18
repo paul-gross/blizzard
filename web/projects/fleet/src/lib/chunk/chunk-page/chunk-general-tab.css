@@ -13,6 +13,13 @@
 fleet-kit-panel.section {
   flex: none;
 }
+/* The edge-to-edge panels' rows start on their header label's line; an issue's own 1px border counts toward it. */
+fleet-kit-panel[data-testid='section-issues'] {
+  --kit-accordion-pad-inline: calc(var(--panel-inset-inline) - 1px);
+}
+fleet-kit-panel[data-testid='section-node-history'] {
+  --chunk-timeline-inset: var(--panel-inset-inline);
+}
 /* The chunk's graph beside the "node history" label — case kept, unlike the engraved label. */
 .graph-slot {
   display: inline-flex;
@@ -60,12 +67,6 @@ span.graph-link {
   gap: 8px;
   min-width: 0;
  }
-}
-/* Delivery's own content carries no inset; give it the panel-content padding the
-   work item facts use. */
-fleet-kit-panel[data-testid='section-delivery'] fleet-chunk-delivery {
-  display: block;
-  padding: 8px;
 }
 /* The two-column General tab, at the same 720px breakpoint the hub's Artifacts tab's
    nav-beside-viewer split uses — the left stack beside node history. */

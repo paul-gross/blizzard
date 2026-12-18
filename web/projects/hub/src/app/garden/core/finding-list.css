@@ -8,13 +8,13 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* Cancels `kit-select-row.css`'s own fixed `padding: 6px 8px` on `.row` so this
+  /* Cancels `kit-select-row.css`'s own fixed padding on `.row` so this
    * div's background can flush against the row's edges — `run-list.css`'s own
    * `.rl-body` shape and its doc comment on why: a tint here paints on top of
    * whatever background the kit row itself is already showing, so a selected row
    * stays legible as gone/exited too. */
-  margin: -6px -8px;
-  padding: 6px 8px;
+  margin: -6px calc(-1 * var(--panel-inset-inline)) -6px calc(2px - var(--panel-inset-inline));
+  padding: 6px var(--panel-inset-inline) 6px calc(var(--panel-inset-inline) - 2px);
   min-width: 0;
   overflow-wrap: anywhere;
 }

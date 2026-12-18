@@ -15,7 +15,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  padding: 10px 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 .sp-head h3 {
@@ -40,11 +40,11 @@
   margin-left: auto;
 }
 .sp-error {
-  margin: 8px 12px 0;
+  margin-top: 8px;
 }
 .sp-facts {
   --kv-label-col: max-content;
-  padding: 8px 12px;
+  padding-top: 8px;
 }
 .sp-description {
   overflow-wrap: anywhere;
@@ -58,7 +58,7 @@ fleet-kit-dialog {
   color: var(--label);
 }
 .sp-routines {
-  padding: 0 12px 10px;
+  padding-top: 8px;
 }
 .sp-routines fleet-kit-section-head {
   margin-top: 10px;
@@ -89,7 +89,7 @@ fleet-kit-dialog {
 }
 /* Another project's scope of the same slug: a different record, called out so the shared name never misleads. */
 .sp-same-slug {
-  margin: 8px 12px;
+  margin: 8px 0 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-left: 2px solid var(--cyan-dim);

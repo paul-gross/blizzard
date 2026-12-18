@@ -24,6 +24,9 @@ export class KitPanelHeader {}
  *
  * With `bodyScroll` false, `.p-body` clips to the panel's height instead of
  * scrolling, so projected content that scrolls itself can resolve a real height.
+ *
+ * The panel owns its body's inset, so projected content adds no outer padding of
+ * its own and never cancels the inset with a negative margin.
  */
 @Component({
   selector: 'fleet-kit-panel',
@@ -57,6 +60,10 @@ export class KitPanel {
 
   /** Whether `.p-body` scrolls itself; `false` for projected content that manages its own scrolling. */
   readonly bodyScroll = input(true);
+
+  /** Whether the body takes the panel's inset; `false` for an edge-to-edge body — a list whose rows run the panel's
+   * width and pad themselves, or content that scrolls itself. The header bar keeps its inline inset either way. */
+  readonly inset = input(true);
 
   protected hasCount(): boolean {
     const c = this.count();

@@ -113,7 +113,7 @@
 </fleet-kit-panel>
 
 @if (vm(); as panel) {
-  <fleet-kit-panel label="Chores" [count]="panel.chores.length" countTestid="gardening-cadence-chores-count" [bodyScroll]="false">
+  <fleet-kit-panel label="Chores" [count]="panel.chores.length" countTestid="gardening-cadence-chores-count" [bodyScroll]="false" [inset]="false">
       <section class="cp-section cp-chores" data-testid="gardening-cadence-panel-chores">
         @for (chore of panel.chores; track chore.key) {
           <article class="cp-chore" [attr.data-testid]="'gardening-cadence-chore-' + chore.key">

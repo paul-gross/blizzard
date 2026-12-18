@@ -5,10 +5,10 @@
   min-height: 0;
 }
 .filters {
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
 }
 .older {
-  padding: 6px 8px;
+  padding: 6px var(--panel-inset-inline);
 }
 .split {
   --kit-master-detail-gap: 6px;

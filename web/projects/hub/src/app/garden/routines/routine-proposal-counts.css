@@ -17,3 +17,6 @@
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
+.rpc-table :is(th, td):first-child {
+  padding-left: 0;
+}

@@ -17,7 +17,7 @@
   <fleet-kit-panel class="section" data-testid="section-work-item" label="work item" [count]="pointerCount() || null">
     <fleet-chunk-detail-facts [detail]="detail()" [chunkLinkBase]="chunkLinkBase()" />
   </fleet-kit-panel>
-  <fleet-kit-panel class="section" data-testid="section-issues" label="issues">
+  <fleet-kit-panel class="section" data-testid="section-issues" label="issues" [inset]="false">
     <fleet-chunk-detail-issue-pane [workItems]="workItems()" [placement]="issuePanePlacement()" />
   </fleet-kit-panel>
   <fleet-chunk-detail-awaiting-human class="answered-questions" section="answered" [state]="awaitingHuman()" />
@@ -27,7 +27,7 @@
   />
   </div>
   @if (showNodeHistory()) {
-    <fleet-kit-panel class="section" data-testid="section-node-history" label="node history">
+    <fleet-kit-panel class="section" data-testid="section-node-history" label="node history" [inset]="false">
       <span fleetKitPanelHeader class="graph-slot">
         <span class="graph-sep" aria-hidden="true">·</span>
         @if (graphLinkBase(); as base) {

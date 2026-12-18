@@ -1,8 +1,6 @@
 :host {
   display: block;
   container-type: inline-size;
-  /* A parent sets --revisions-bleed to its own inline padding so row dividers run edge to edge. */
-  margin-inline: calc(-1 * var(--revisions-bleed, 0px));
 }
 .revs {
   list-style: none;
@@ -14,7 +12,7 @@
   display: grid;
   grid-template-columns: 5ch minmax(0, 1fr);
   column-gap: 8px;
-  padding: 4px var(--revisions-bleed, 0px);
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
@@ -41,7 +39,7 @@
   }
 }
 .rich .rev-row {
-  padding: 6px var(--revisions-bleed, 0px);
+  padding: 6px 0;
 }
 .rev-head {
   display: flex;

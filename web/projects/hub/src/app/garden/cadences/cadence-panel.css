@@ -25,7 +25,7 @@ fleet-kit-panel {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  padding: 10px 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 .cp-head h3 {
@@ -55,11 +55,11 @@ fleet-kit-panel {
   margin-left: auto;
 }
 .cp-error {
-  margin: 8px 12px 0;
+  margin-top: 8px;
 }
 .cp-facts {
   --kv-label-col: max-content;
-  padding: 8px 12px;
+  padding-top: 8px;
 }
 .cp-rel,
 .cp-dim,
@@ -71,11 +71,15 @@ fleet-kit-panel {
   font-size: var(--fs-sm);
 }
 .cp-section {
-  padding: 0 12px 10px;
+  padding-top: 8px;
   min-width: 0;
 }
 .cp-section.cp-chores {
   padding: 0;
+}
+.cp-chores > .cp-dim {
+  margin: 0;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
 }
 .cp-attention {
   margin: 0;
@@ -86,7 +90,8 @@ fleet-kit-panel {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
+  --kit-async-state-pad: 0;
   min-width: 0;
 }
 .cp-chore-head {

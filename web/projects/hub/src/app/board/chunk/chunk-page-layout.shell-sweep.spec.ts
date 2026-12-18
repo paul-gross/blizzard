@@ -189,7 +189,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
     try {
       await page.viewport(1280, 800);
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      expectSplitOrder(root, 'fleet-chunk-detail-facts', '[data-testid="issue-pane"]', 1280);
+      expectSplitOrder(root, 'fleet-kit-panel:has(> .p-body > fleet-chunk-detail-facts)', '[data-testid="issue-pane"]', 1280);
     } finally {
       root.remove();
     }

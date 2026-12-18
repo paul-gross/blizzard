@@ -8,15 +8,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* Cancels `kit-select-row.css`'s own fixed `padding: 6px 8px` on `.row` so this
+  /* Cancels `kit-select-row.css`'s own fixed padding on `.row` so this
    * div's background can flush against the row's edges. Nothing outside a
    * component's own template can paint the kit row's encapsulated inner element, so an
    * escalated row's tint instead rides this projected child, painting on top of
    * whatever background the kit row itself is currently showing (resting, hover, or
    * selected) rather than replacing it — the only way a selected *and* escalated row
    * stays legible as both at once. */
-  margin: -6px -8px;
-  padding: 6px 8px;
+  margin: -6px calc(-1 * var(--panel-inset-inline)) -6px calc(2px - var(--panel-inset-inline));
+  padding: 6px var(--panel-inset-inline) 6px calc(var(--panel-inset-inline) - 2px);
   min-width: 0;
   overflow-wrap: anywhere;
 }

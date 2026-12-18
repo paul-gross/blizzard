@@ -14,9 +14,6 @@
   gap: 6px;
   padding: 6px;
 }
-.sec-bd {
-  padding: 10px;
-}
 .subs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

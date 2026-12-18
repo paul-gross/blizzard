@@ -21,7 +21,7 @@
   min-height: 0;
 }
 .hostless {
-  --kit-section-head-pad: 4px 10px 0;
+  --kit-section-head-pad: 4px var(--panel-inset-inline) 0;
   margin-top: 10px;
   border-bottom: 1px solid var(--line);
 }
@@ -31,7 +31,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 7px 10px 6px;
+  padding: 7px var(--panel-inset-inline) 6px calc(var(--panel-inset-inline) - 2px);
   border-bottom: 1px solid var(--line);
   border-left: 2px solid transparent;
 }
@@ -88,9 +88,10 @@
   height: 7px;
 }
 .notice {
-  margin: 8px 16px 0;
+  margin: 8px var(--panel-inset-inline) 0;
 }
 .not-found {
-  padding: 14px 16px;
+  margin: 0;
+  padding: var(--panel-inset-block) var(--panel-inset-inline);
   color: var(--label);
 }
