@@ -398,7 +398,11 @@ pull request or a `master` push.
 database, then on a second database migrated to head, with foreign keys enforced, runs a scoped write against a tenant's
 close in both orders, two closes of the last two open tenants, the drain of a tenant with a row in every table it owns,
 keyed locks of different keys, and egress cursor serialization for a pass followed by a reset and for queued resets,
-including stale pass rejection.
+including stale pass rejection. There it also overlaps pairs of the hub's own writes and holds each pair to one outcome:
+a claim against a delivery submission's target capture, two adoptions of one runner, two adds of one host name, two
+pushes of one host's usage facts, an ingest against an unlink of its source, two base-branch edits of one link, one
+decision submitted twice, a question against a stop, and slug moves of projects and work sources. A pair ordered by a
+narrower lock than the tenant's row runs a second time on that lock alone.
 
 `scripts/check_runner_uow_postgres.py` (`blizzard:postgres-runner-uow-concurrency`) gives each case its own runner store
 migrated to head and races, one connection per thread: the lease, hosting and key locks, overlapping lock sets named in
