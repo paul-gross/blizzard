@@ -93,15 +93,15 @@ Select the client version in the workspace's `.winterrc`, using the release vers
 
 ```toml
 [versions]
-hub = "0.7.0"
+hub = "0.6.0"
 ```
 
 Until the repository moves to `c5xlabs/winter-fleet`, the launcher has no default source for Blizzard's clients, so the
 install names the release repository on that one process:
 
 ```bash
-WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.7.0
-WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.7.0
+WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.6.0
+WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.6.0
 ```
 
 Each prints `<role> <version> fetched`. An override install is a **rehearsal**: it reports the overriding repository and
