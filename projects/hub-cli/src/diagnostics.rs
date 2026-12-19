@@ -122,7 +122,7 @@ fn feed(i: &Input, c: &Port) -> Result<String, Failure> {
             }
             return Ok(text);
         }
-        let invalid = || Failure::local("invalid page from /api/events");
+        let invalid = || c.unreadable("GET", "/api/events");
         if i.has("json") {
             raw.append(body.raw["events"].as_array_mut().ok_or_else(invalid)?);
         } else {

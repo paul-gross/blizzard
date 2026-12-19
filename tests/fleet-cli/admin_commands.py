@@ -190,7 +190,9 @@ class AdminCommands(unittest.TestCase):
     def test_failed_login_preserves_sessions(self):
         before = self.sessions.read_bytes()
         for status, reply, message in [
-            (401, {"detail": "private"}, "rejected the login exchange"),
+            (401, {"detail": "grant refused"}, "Error: login failed: grant refused\n"),
+            (400, {"type": None, "detail": "grant refused"}, "Error: login failed: grant refused\n"),
+            (400, {}, "Error: login failed: POST /auth/cli/token: HTTP 400\n"),
             (
                 400,
                 {"type": "urn:blizzard:problem:cli-token-refused", "detail": "private"},

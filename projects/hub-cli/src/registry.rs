@@ -77,12 +77,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 (_, true) => Request::EnrollHost(HostId::new(id).ok_or_else(bad_id)?),
                 (_, false) => Request::EnrollRunner(RunnerId::new(id).ok_or_else(bad_id)?),
             };
-            let issued = if verb == "enroll" {
-                format!("{path}/enrollments")
-            } else {
-                path
-            };
-            issuance::run(i, c, request, || c.unreadable("POST", &issued))?
+            issuance::run(i, c, request)?
         }
         "adopt" | "release" => {
             let action = if verb == "adopt" {
