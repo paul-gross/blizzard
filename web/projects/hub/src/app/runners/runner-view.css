@@ -195,7 +195,7 @@
 .host-heading {
   margin: 0;
   padding: 6px var(--panel-inset-inline) 4px;
-  color: var(--c-emphasis);
+  color: var(--c-meta);
   font-size: var(--fs-md);
   font-weight: bold;
   letter-spacing: 0.04em;

@@ -413,4 +413,33 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       }
     });
   });
+
+  it.each([
+    { width: 1280, mobileOverview: false },
+    { width: 390, mobileOverview: true },
+  ])('uses the host heading and link color roles at $width px', async ({ width, mobileOverview }) => {
+    await loadDesignTokens();
+    const fixture = await render(HOSTED_ROWS, true, mobileOverview, CARDS);
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-meta', 'rgb(40, 80, 120)');
+    root.style.setProperty('--c-emphasis', 'rgb(180, 90, 10)');
+    root.style.setProperty('--c-link', 'rgb(10, 140, 160)');
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 800);
+      const heading = root.querySelector<HTMLElement>('[data-testid="runner-host-heading"]')!;
+      const link = heading.querySelector<HTMLElement>('[data-testid="runner-host-link"]');
+      expect(getComputedStyle(heading).color).toBe('rgb(40, 80, 120)');
+      if (mobileOverview) {
+        expect(link).not.toBeNull();
+        expect(getComputedStyle(link!).color).toBe('rgb(10, 140, 160)');
+      } else {
+        expect(link).toBeNull();
+      }
+    } finally {
+      root.remove();
+    }
+  });
 });
