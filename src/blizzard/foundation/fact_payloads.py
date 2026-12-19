@@ -79,9 +79,6 @@ class QuestionAskedFactPayload:
     route_token: str | None = None
 
 
-FencedPayload = LeaseMinted | EscalationRecorded | QuestionAskedFactPayload
-
-
 @domain_model
 @dataclass(frozen=True, kw_only=True)
 class AnswerDelivered:
@@ -162,15 +159,3 @@ class UsageMissed:
     name: str | None = None
     missed_at: _OptionalString = None
     reason: str | None = None
-
-
-type FactPayload = (
-    FencedPayload
-    | AnswerDelivered
-    | RequeueNoted
-    | PauseReported
-    | UsageRecorded
-    | EventRecorded
-    | UsageSampled
-    | UsageMissed
-)

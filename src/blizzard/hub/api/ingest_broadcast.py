@@ -22,7 +22,7 @@ from blizzard.foundation.fact_kinds import (
 from blizzard.foundation.hub_event_types import ChunkChangeCause
 from blizzard.hub.api.chunk_events import ChunkChanged
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader, ChunkFrameState
-from blizzard.hub.domain.execution.facts import FactIngestResult, PushedFact
+from blizzard.hub.domain.execution.facts import FactIngestResult, FencedPayload, PushedFact
 from blizzard.hub.events.broker import EventBroker
 from blizzard.wire.facts import HostFactBatch, RawFact, RunnerFact, RunnerFactBatch
 
@@ -116,7 +116,7 @@ class IngestBroadcast:
         if fact.kind in RUNNER_ARM_BY_FACT_KIND:
             return None
         if isinstance(
-            fact.payload, bodies.FencedPayload | bodies.AnswerDelivered | bodies.RequeueNoted | bodies.UsageRecorded
+            fact.payload, FencedPayload | bodies.AnswerDelivered | bodies.RequeueNoted | bodies.UsageRecorded
         ):
             return fact.payload.chunk_id
         return None
