@@ -6,7 +6,8 @@ import { KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
 import type { ConfigFieldChange } from '../core/config-history/config-history.domain';
 
-import { ConfigFieldDiff } from './config-field-diff';
+import { ConfigFieldDiff } from '../core/config-history/config-field-diff';
+import { fieldDiffRows } from '../core/config-history/config-field-diff.model';
 import {
   type ConfigFieldTreeMode,
   type ConfigFieldView,
@@ -80,6 +81,7 @@ export class ConfigFieldTreeDialog<D> {
     const baseline = this.baseline();
     return this.mode() === 'edit' && baseline !== null ? fieldChanges(this.fields(), baseline, this.draft()) : [];
   });
+  protected readonly changeRows = computed(() => fieldDiffRows(this.changes()));
 
   /** Whether a shown mark's file is still being read; a mark that left the form with its read in flight no longer holds Save. */
   private readonly readingShown = computed(() => this.visibleFields().some((field) => this.reading().has(field.key)));

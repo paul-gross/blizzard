@@ -118,7 +118,7 @@
     @if (mode() === 'edit') {
       <fleet-kit-section-head label="Will change" [level]="3" />
       @if (changes().length > 0) {
-        <app-config-field-diff [diff]="changes()" [testid]="testidPrefix() + '-diff'" />
+        <app-config-field-diff [rows]="changeRows()" [testid]="testidPrefix() + '-diff'" />
       } @else {
         <p class="diff-empty" [attr.data-testid]="testidPrefix() + '-diff-empty'">Nothing yet.</p>
       }

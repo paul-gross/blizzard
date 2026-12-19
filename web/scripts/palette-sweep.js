@@ -82,7 +82,6 @@ const PALETTE_EXEMPT_FILES = [
   'hub/src/app/setup/cards/record-card.css',
   'hub/src/app/setup/changes/change-entry-panel.css',
   'hub/src/app/setup/changes/changes-feed-view.css',
-  'hub/src/app/setup/config-field-diff.css',
   'hub/src/app/setup/config-field-tree-dialog.css',
   'hub/src/app/setup/config-record-list.css',
   'hub/src/app/setup/config-record-panel.css',

@@ -56,37 +56,8 @@
 .apply {
   font-family: var(--mono);
 }
-.changes {
-  list-style: none;
-  margin: 2px 0 0;
-  padding: 0;
-  font-family: var(--mono);
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 12px;
-  row-gap: 2px;
-}
-.change {
-  display: contents;
-}
-.val {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.field {
-  color: var(--c-meta);
-}
-.old {
-  color: var(--c-bad);
-  text-decoration: line-through;
-  overflow-wrap: anywhere;
-}
-.arrow {
-  color: var(--c-meta-dim);
-}
-.new {
-  color: var(--c-good);
-  overflow-wrap: anywhere;
+app-config-field-diff {
+  margin-top: 2px;
 }
 .nodiff {
   color: var(--c-meta-dim);

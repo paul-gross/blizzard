@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.diff {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+}
+.diff-row {
+  display: contents;
+}
+.field {
+  color: var(--c-meta);
+}
+.val {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.old {
+  color: var(--c-bad);
+  text-decoration: line-through;
+}
+.arrow {
+  color: var(--c-meta-dim);
+}
+.new {
+  color: var(--c-good);
+}

@@ -71,18 +71,17 @@ export interface BoardCard {
 }
 
 /**
- * A board chunk's blocked marking as a card and a glance row draw it, or `null` for a chunk with none. The one place the
- * `unmet_count ?? 1` default is applied — it is optional on the wire, so an older payload with a marking and no count
- * still counts as the one prerequisite it names — and the one place the blocker's status is looked up: the blocker is
- * itself a chunk on the board, so `statusById` answers without a second read. The state is named only when exactly one
- * known chunk blocks; a blocker absent from the lookup degrades to its ref alone.
+ * A board chunk's blocked marking as a card and a glance row draw it, or `null` for a chunk with none. The one
+ * place the blocker's status is looked up: the blocker is itself a chunk on the board, so `statusById` answers without a
+ * second read. The state is named only when exactly one known chunk blocks; a blocker absent from the lookup degrades to
+ * its ref alone.
  */
 export function chunkBlocked(
   blocked: BoardChunk['blocked'],
   statusById: ReadonlyMap<string, string>,
 ): ChunkCardBlocked | null {
   if (!blocked) return null;
-  const count = blocked.unmet_count ?? 1;
+  const count = blocked.unmet_count;
   return {
     label: count > 1 ? `${count} chunks` : compactRef(blocked.prerequisite_chunk_id),
     counted: count > 1,

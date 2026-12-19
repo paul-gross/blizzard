@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { FleetWhen } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitLink, KitSectionHead } from 'fleet/kit';
 
-import { ConfigFieldDiff } from '../config-field-diff';
+import { ConfigFieldDiff } from '../../core/config-history/config-field-diff';
+import { fieldDiffRows } from '../../core/config-history/config-field-diff.model';
 import type { ChangeEntryVm } from './changes.model';
 import { AppLink } from 'fleet/shell';
 
@@ -23,4 +24,6 @@ export class ChangeEntryPanel {
   readonly vm = input.required<ChangeEntryVm | null>();
   readonly state = input.required<KitAsyncStateValue>();
   readonly emptyText = input.required<string>();
+
+  protected readonly fieldDiffRows = fieldDiffRows;
 }
