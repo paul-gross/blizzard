@@ -80,12 +80,16 @@ describe('FleetCadencePanel', () => {
 
   it('heads the cadence with its name, its slug only when it differs, and its state', async () => {
     const { q, fixture } = await mount();
+    const line = () => q('gardening-cadence-panel-head')!.querySelector('.line')!.textContent!.replace(/\u2060/g, '');
+    expect(q('gardening-cadence-panel-head')?.querySelector('h3')?.textContent).toBe(VM.name);
     expect(q('gardening-cadence-panel-slug')?.textContent).toBe('evening');
+    expect(line()).toBe(`${VM.name}· evening· enabled`);
     expect(q('gardening-cadence-panel-state')?.textContent).toContain('enabled');
 
     fixture.componentRef.setInput('vm', { ...VM, name: 'evening' });
     await fixture.whenStable();
     expect(q('gardening-cadence-panel-slug')).toBeNull();
+    expect(line()).toBe('evening· enabled');
   });
 
   it('qualifies each chore\'s routine link with the cadence\'s project, on All', async () => {

@@ -9,36 +9,6 @@
   flex-direction: column;
   min-width: 0;
 }
-/* The detail header: the slug · its lifecycle, then the scope's own actions at the right. */
-.sp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.sp-head h3 {
-  margin: 0;
-  min-width: 0;
-  color: var(--snow);
-  font-size: var(--fs-lg);
-  font-weight: normal;
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
-}
-.sp-head .sp-state::before {
-  content: '·';
-  margin-right: 10px;
-  color: var(--label);
-}
-.sp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
-}
 .sp-error {
   margin-top: 8px;
 }
@@ -97,9 +67,4 @@
   padding: 0 3px;
   background: var(--overlay-30);
   color: var(--amber);
-}
-
-/* The project's swatch, ahead of the record's name. */
-.project-swatch {
-  align-self: center;
 }

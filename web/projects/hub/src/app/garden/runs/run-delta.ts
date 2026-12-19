@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { EscalationTakeover } from 'fleet/chunk-detail';
 import { compactRef, FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitDotJoin, KitJoinPart, KitProseBlock, KitRef, KitSwatch } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitDotJoin, KitJoinPart, KitProseBlock, KitRecordHead, KitRef, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import type { ProjectMarker } from '../core/project-marker';
 import type { RevisionPin } from '../core/revision-pin.model';
@@ -92,7 +92,7 @@ function findingRoute(findingId: string): readonly string[] {
 @Component({
   selector: 'app-run-delta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, KitDotJoin, KitJoinPart, KitProseBlock, EscalationTakeover, RouterLink, FleetWhen, AppLink, KitRef],
+  imports: [KitSwatch, KitAsyncState, KitDotJoin, KitJoinPart, KitProseBlock, KitRecordHead, EscalationTakeover, RouterLink, FleetWhen, AppLink, KitRef],
   templateUrl: './run-delta.html',
   styleUrl: './run-delta.css',
 })

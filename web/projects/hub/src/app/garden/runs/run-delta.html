@@ -7,36 +7,36 @@
   @let delta = vm();
   @if (delta) {
     <section class="rd" data-testid="gardening-run-delta">
-      <header class="rd-hdr">
-        <p class="rd-meta" data-testid="gardening-run-delta-meta">
-          @if (projectMarker(); as project) {
+      <fleet-kit-record-head [name]="delta.routineName" data-testid="gardening-run-delta-meta">
+        @if (projectMarker(); as project) {
           <fleet-kit-swatch
-            class="project-swatch"
+            fleetKitRecordLead
             [color]="project.color"
             [label]="project.name"
             data-testid="gardening-project-swatch"
           />
-          }
-          <a
+        }
+        <ng-template fleetKitJoinPart
+          ><a
             fleetKitRef
             [routerLink]="['/board', 'chunk', delta.chunkId] | appLink"
             [title]="delta.chunkId"
             data-testid="gardening-run-delta-chunk-link"
-          >{{ compactRef(delta.chunkId) }}</a>
-          · <span>{{ delta.routineName }}</span>
-          · <span>{{ delta.scopeSlug }}</span>
-          @if (delta.mintedAt; as mintedAt) {
-            · <span><fleet-when [iso]="mintedAt" /></span>
-          }
-        </p>
-        @if (delta.escalation; as escalation) {
-          <div class="rd-escalation" data-testid="gardening-run-delta-escalation">
-            <fleet-chunk-detail-escalation-takeover [wrapped]="escalation.wrappedTakeoverCommand" [raw]="escalation.takeoverCommand">
-              Escalated at {{ escalation.nodeName ?? 'unknown node' }}.
-            </fleet-chunk-detail-escalation-takeover>
-          </div>
+            >{{ compactRef(delta.chunkId) }}</a
+          ></ng-template
+        >
+        <ng-template fleetKitJoinPart>{{ delta.scopeSlug }}</ng-template>
+        @if (delta.mintedAt; as mintedAt) {
+          <ng-template fleetKitJoinPart><fleet-when [iso]="mintedAt" /></ng-template>
         }
-      </header>
+      </fleet-kit-record-head>
+      @if (delta.escalation; as escalation) {
+        <div class="rd-escalation" data-testid="gardening-run-delta-escalation">
+          <fleet-chunk-detail-escalation-takeover [wrapped]="escalation.wrappedTakeoverCommand" [raw]="escalation.takeoverCommand">
+            Escalated at {{ escalation.nodeName ?? 'unknown node' }}.
+          </fleet-chunk-detail-escalation-takeover>
+        </div>
+      }
 
       @if (delta.sets.length) {
         @for (set of delta.sets; track set.findingSetId) {

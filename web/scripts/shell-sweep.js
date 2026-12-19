@@ -226,10 +226,15 @@
  *     focuses the first field in error, a chosen default makes Tab skip the number
  *     input, and long errors wrap within the form at 390px and 320px.
  *   - projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts — `KitDotJoin`'s
- *     wrap at 390px and 320px, squeezed until it breaks: a run of short parts, and
- *     a long path part that breaks inside itself. No wrapped line starts with a dot
+ *     wrap at 390px and 320px, squeezed until it breaks: a run of short parts, a
+ *     long path part that breaks inside itself, and a part whose unbreakable last
+ *     word fills its line. No wrapped line starts with a dot
  *     — each dot sits on the line of the last character of the part before it — and
  *     the page never overflows sideways.
+ *   - projects/fleet/src/lib/kit/kit-record-head.shell-sweep.spec.ts —
+ *     `KitRecordHead` at set inline sizes: its actions beside the name at 560px and on
+ *     their own trailing-aligned row at 559px, one hairline the width of the head, the
+ *     lead level with the name's first line, and long content wrapping inside the head.
  *   - projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts — the
  *     shared confirmation dialog: its Cancel and confirm controls render together
  *     in the dialog footer and the real focus trap keeps keyboard focus inside the prompt.
@@ -464,6 +469,7 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-record-head.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-ref-link.shell-sweep.spec.ts' },

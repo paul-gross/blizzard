@@ -62,15 +62,13 @@ describe('FleetRunDelta', () => {
     expect(link?.getAttribute('title')).toBe('ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
   });
 
-  it('renders the header meta line as one uniform, id-first, ·-separated sequence', async () => {
+  it('heads the run with its routine, then its ref, scope and minted time, dot-joined', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
     const meta = el.querySelector('[data-testid="gardening-run-delta-meta"]');
-    expect(meta?.firstElementChild?.getAttribute('data-testid')).toBe('gardening-run-delta-chunk-link');
-    expect(meta?.textContent).toContain('C-3YJ9');
-    expect(meta?.textContent).toContain('architecture');
-    expect(meta?.textContent).toContain('runner-daemon');
+    expect(meta?.querySelector('h3')?.textContent).toBe('architecture');
+    expect(meta?.querySelector('.line')?.textContent?.replace(/\u2060/g, '')).toMatch(/^architecture· C-3YJ9· runner-daemon· \S/);
     expect(meta?.querySelector('fleet-when')).toBeTruthy();
   });
 

@@ -9,17 +9,6 @@
   flex-direction: column;
   gap: 8px;
 }
-.rd-hdr {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.rd-meta {
-  margin: 0;
-  color: var(--label);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .rd-escalation {
   border: 1px solid var(--red-dim);
   background: color-mix(in srgb, var(--red) 6%, transparent);
@@ -115,11 +104,4 @@
 .rd-no-delivery {
   margin: 0;
   color: var(--label);
-}
-
-/* The project's swatch, ahead of the record's name. */
-.project-swatch {
-  align-self: center;
-  vertical-align: middle;
-  margin-inline-end: 8px;
 }

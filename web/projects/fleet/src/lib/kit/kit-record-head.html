@@ -1,0 +1,14 @@
+<ng-template #text>@if (nameRole() === 'ref') {<span fleetKitRef>{{ name() }}</span>} @else {{{ name() }}}</ng-template>
+<ng-template #heading>
+  @switch (level()) {
+    @case (2) {<h2 class="name"><ng-container *ngTemplateOutlet="text" /></h2>}
+    @default {<h3 class="name"><ng-container *ngTemplateOutlet="text" /></h3>}
+  }
+</ng-template>
+<header class="head">
+  <div class="ident">
+    <span class="lead"><ng-content select="[fleetKitRecordLead]" /></span>
+    <fleet-kit-dot-join class="line" [parts]="joined()" />
+  </div>
+  <div class="actions"><ng-content select="[fleetKitRecordActions]" /></div>
+</header>

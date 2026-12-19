@@ -423,10 +423,10 @@ describe('gardening proposals project markers shell sweep (web:shell-sweep)', ()
         expect(header, 'the proposal header is not rendered').not.toBeNull();
         expect(labelOf(header)).toEqual(['Beta']);
         expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
-        // A gap separates the header's swatch from the id text.
+        // A gap separates the header's swatch from the title.
         const hdrSwatch = header.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!.getBoundingClientRect();
-        const idText = header.querySelector<HTMLElement>('.pp-meta > span')!.getBoundingClientRect();
-        expect(idText.left - hdrSwatch.right, 'no gap between header swatch and id').toBeGreaterThanOrEqual(4);
+        const title = header.querySelector<HTMLElement>('h3')!.getBoundingClientRect();
+        expect(title.left - hdrSwatch.right, 'no gap between header swatch and title').toBeGreaterThanOrEqual(4);
 
         // The routine filter's options carry their project's swatch.
         root.querySelector<HTMLButtonElement>('[data-testid="gardening-proposal-routine-filter"]')!.click();

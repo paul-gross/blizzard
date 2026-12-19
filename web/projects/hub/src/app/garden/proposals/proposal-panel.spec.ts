@@ -29,6 +29,12 @@ const EVIDENCE: readonly ProposalEvidenceRowVm[] = [
   { findingId: 'fin_3', locus: 'src/c.py:4', summary: 'ground moved', state: 'gone', exit: null, workItem: null, pending: false },
 ];
 
+/** The head's meta parts, in order, without the name that leads them or the dots between them. */
+function metaParts(el: HTMLElement): string[] {
+  const parts = Array.from(el.querySelectorAll('[data-testid="gardening-proposal-case"] .line > .part'));
+  return parts.slice(1).map((part) => part.textContent!.replace(/\u2060·$/, '').trim());
+}
+
 describe('FleetProposalPanel', () => {
   beforeEach(() => {
     vi.setSystemTime(new Date(2026, 6, 18, 15, 30));
@@ -86,20 +92,16 @@ describe('FleetProposalPanel', () => {
     expect(caseEl?.textContent).toContain('fix-the-source');
     expect(caseEl?.textContent).toContain('GP-X1Y2');
 
-    const meta = caseEl?.querySelector('.pp-meta');
-    const refSpan = meta?.firstElementChild;
-    expect(refSpan?.textContent?.trim()).toBe('GP-X1Y2');
-    expect(refSpan?.getAttribute('title')).toBe('gprop_01K4M2P3Q4R5S6T7U8V9W0X1Y2');
+    expect(caseEl?.querySelector('h3')?.textContent).toBe('Author a docstring standard');
+    expect(caseEl?.querySelector('[title="gprop_01K4M2P3Q4R5S6T7U8V9W0X1Y2"]')?.textContent).toBe('GP-X1Y2');
   });
 
   it('renders the panel meta line as one uniform id-first sequence: ref, class, routine, created', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
-    const meta = el.querySelector('[data-testid="gardening-proposal-case"] .pp-meta');
-    const spans = Array.from(meta?.querySelectorAll('span') ?? []).map((s) => s.textContent?.trim());
+    const spans = metaParts(el);
     expect(spans).toEqual(['GP-X1Y2', 'fix-the-source', 'comments', '09:05']);
-    expect(el.querySelector('.pp-ref')).toBeNull();
   });
 
   it('renders an operator-authored proposal as operator · <created_by>, plus its routine when one is named', async () => {
@@ -108,8 +110,7 @@ describe('FleetProposalPanel', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    const meta = el.querySelector('[data-testid="gardening-proposal-case"] .pp-meta');
-    const spans = Array.from(meta?.querySelectorAll('span') ?? []).map((s) => s.textContent?.trim());
+    const spans = metaParts(el);
     expect(spans).toEqual(['GP-X1Y2', 'fix-the-source', 'operator · u_1 · comments', '09:05']);
   });
 
@@ -117,8 +118,7 @@ describe('FleetProposalPanel', () => {
     const fixture = await mount({ vm: { ...BASE_VM, origin: { kind: 'unlisted', raw: 'importer' } } });
     const el = fixture.nativeElement as HTMLElement;
 
-    const meta = el.querySelector('[data-testid="gardening-proposal-case"] .pp-meta');
-    const spans = Array.from(meta?.querySelectorAll('span') ?? []).map((s) => s.textContent?.trim());
+    const spans = metaParts(el);
     expect(spans).toEqual(['GP-X1Y2', 'fix-the-source', 'importer', '09:05']);
   });
 
@@ -128,8 +128,7 @@ describe('FleetProposalPanel', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    const meta = el.querySelector('[data-testid="gardening-proposal-case"] .pp-meta');
-    const spans = Array.from(meta?.querySelectorAll('span') ?? []).map((s) => s.textContent?.trim());
+    const spans = metaParts(el);
     expect(spans).toEqual(['GP-X1Y2', 'fix-the-source', 'operator · u_1', '09:05']);
   });
 
@@ -373,7 +372,7 @@ describe('FleetProposalPanel', () => {
     expect(el.querySelector('[data-testid="gardening-proposal-work-item-label"]')).toBeNull();
   });
 
-  it('offers Pass and Accept for a waiting proposal with chunk:control, both as cta-sized buttons', async () => {
+  it('offers Pass and Accept for a waiting proposal with chunk:control, both as default-size buttons in the head', async () => {
     const fixture = await mount({ canControl: true });
     const el = fixture.nativeElement as HTMLElement;
 
@@ -381,8 +380,10 @@ describe('FleetProposalPanel', () => {
     const accept = el.querySelector('[data-testid="gardening-proposal-accept"]');
     expect(pass).toBeTruthy();
     expect(accept).toBeTruthy();
-    expect(pass?.classList.contains('cta')).toBe(true);
-    expect(accept?.classList.contains('cta')).toBe(true);
+    expect(pass?.closest('[data-testid="gardening-proposal-case"]')).toBeTruthy();
+    expect(accept?.closest('[data-testid="gardening-proposal-case"]')).toBeTruthy();
+    expect(pass?.classList.contains('cta')).toBe(false);
+    expect(accept?.classList.contains('cta')).toBe(false);
     expect(accept?.classList.contains('primary')).toBe(true);
   });
 
@@ -390,7 +391,7 @@ describe('FleetProposalPanel', () => {
     const fixture = await mount({ canControl: true });
     const el = fixture.nativeElement as HTMLElement;
 
-    const actions = el.querySelector('[data-testid="gardening-proposal-actions"]');
+    const actions = el.querySelector('[data-testid="gardening-proposal-case"] .actions');
     expect(actions?.querySelector('[data-testid="gardening-proposal-pass"]')).toBeTruthy();
     expect(actions?.querySelector('[data-testid="gardening-proposal-accept"]')).toBeTruthy();
     expect(actions?.textContent).not.toContain('hub garden-proposal');

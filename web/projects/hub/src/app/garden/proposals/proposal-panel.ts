@@ -7,10 +7,12 @@ import {
   type KitAsyncStateValue,
   KitBadge,
   KitButton,
+  KitJoinPart,
   KitLink,
   KitMarkdown,
   KitPanel,
   KitProseBlock,
+  KitRecordHead,
   KitRef,
   KitSectionHead,
   KitSwatch,
@@ -135,7 +137,7 @@ export interface ProposalPanelVm {
 @Component({
   selector: 'app-proposal-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitPanel, KitProseBlock, KitSectionHead, RouterLink, AppLink, KitRef, KitLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitJoinPart, KitPanel, KitProseBlock, KitRecordHead, KitSectionHead, RouterLink, AppLink, KitRef, KitLink],
   templateUrl: './proposal-panel.html',
   styleUrl: './proposal-panel.css',
 })

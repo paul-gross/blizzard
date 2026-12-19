@@ -8,45 +8,32 @@
     @let panel = vm();
     @if (panel) {
       <section class="pp" data-testid="gardening-proposal-panel">
-        <header class="pp-sec pp-case" data-testid="gardening-proposal-case">
-          <h3 class="pp-title">{{ panel.title }}</h3>
-          <p class="pp-meta">
-            @if (projectMarker(); as project) {
+        <fleet-kit-record-head [name]="panel.title" data-testid="gardening-proposal-case">
+          @if (projectMarker(); as project) {
             <fleet-kit-swatch
-              class="project-swatch"
+              fleetKitRecordLead
               [color]="project.color"
               [label]="project.name"
               data-testid="gardening-project-swatch"
             />
+          }
+          <ng-template fleetKitJoinPart><span [title]="panel.proposalId">{{ compactRef(panel.proposalId) }}</span></ng-template>
+          <ng-template fleetKitJoinPart>{{ panel.proposalClass }}</ng-template>
+          <ng-template fleetKitJoinPart>{{ originLabel(panel.origin) }}</ng-template>
+          <ng-template fleetKitJoinPart><fleet-when [iso]="panel.createdAt" /></ng-template>
+          <ng-container fleetKitRecordActions>
+            @if (panel.closure === null && canControl()) {
+              <fleet-kit-button (click)="pass.emit()" testid="gardening-proposal-pass">Pass</fleet-kit-button>
+              <fleet-kit-button variant="primary" (click)="accept.emit()" testid="gardening-proposal-accept">
+                Accept
+              </fleet-kit-button>
             }
-            <span [title]="panel.proposalId">{{ compactRef(panel.proposalId) }}</span>
-            · <span>{{ panel.proposalClass }}</span>
-            · <span>{{ originLabel(panel.origin) }}</span>
-            · <span><fleet-when [iso]="panel.createdAt" /></span>
-          </p>
-        </header>
+          </ng-container>
+        </fleet-kit-record-head>
 
         <div class="pp-sec pp-body">
           <fleet-kit-markdown [text]="panel.body" />
         </div>
-
-        @if (panel.closure === null && canControl()) {
-          <div class="pp-sec pp-actions" data-testid="gardening-proposal-actions">
-            <div class="pp-actions-bar">
-              <fleet-kit-button size="cta" (click)="pass.emit()" testid="gardening-proposal-pass">
-                Pass
-              </fleet-kit-button>
-              <fleet-kit-button
-                variant="primary"
-                size="cta"
-                (click)="accept.emit()"
-                testid="gardening-proposal-accept"
-              >
-                Accept
-              </fleet-kit-button>
-            </div>
-          </div>
-        }
 
         @if (panel.closure; as closure) {
           <div class="pp-sec">

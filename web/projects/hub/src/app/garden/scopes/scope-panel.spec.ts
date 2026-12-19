@@ -70,11 +70,11 @@ describe('FleetScopePanel', () => {
 
   it('reads the slug then its state in the header, with no project badge', async () => {
     const el = (await mount({})).nativeElement as HTMLElement;
-    const slug = el.querySelector('.sp-head h3')!;
+    const head = el.querySelector('[data-testid="gardening-scope-panel-head"]')!;
 
-    expect(slug.textContent?.trim()).toBe('blizzard');
-    expect(slug.nextElementSibling?.getAttribute('data-testid')).toBe('gardening-scope-panel-state');
-    expect(slug.nextElementSibling?.textContent?.trim()).toBe('enabled');
+    expect(head.querySelector('h3')?.textContent).toBe('blizzard');
+    expect(head.querySelector('.line')?.textContent?.replace(/\u2060/g, '')).toBe('blizzard· enabled');
+    expect(head.querySelector('[data-testid="gardening-scope-panel-state"]')?.textContent?.trim()).toBe('enabled');
     expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe('FleetScopePanel', () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
 
-    const head = el.querySelector('.sp-head')!;
+    const head = el.querySelector('[data-testid="gardening-scope-panel-head"]')!;
     expect(head.querySelector('[data-testid="gardening-scope-panel-edit"]')).toBeTruthy();
     expect(head.querySelector('[data-testid="gardening-scope-panel-retire"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeNull();

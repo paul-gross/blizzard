@@ -7,81 +7,107 @@
   @let panel = vm();
   @if (panel) {
     <section class="fp" data-testid="gardening-finding-panel">
-      <header class="fp-hdr">
-        <h3>
-          @if (projectMarker(); as project) {
+      <fleet-kit-record-head [name]="panel.findingClass" data-testid="gardening-finding-panel-head">
+        @if (projectMarker(); as project) {
           <fleet-kit-swatch
-            class="project-swatch"
+            fleetKitRecordLead
             [color]="project.color"
             [label]="project.name"
             data-testid="gardening-project-swatch"
           />
-          }
-          <span class="fp-class">{{ panel.findingClass }}</span>
-          <span class="fp-sep" aria-hidden="true">·</span>
-          <span fleetKitRef class="fp-ref" [title]="panel.findingId">{{ compactRef(panel.findingId) }}</span>
-          <span class="fp-sep" aria-hidden="true">·</span>
-          <fleet-kit-badge class="fp-state" data-testid="fp-title-state" [tone]="stateTone()" variant="text">{{
-            text(panel.state)
-          }}</fleet-kit-badge>
-        </h3>
-        <p class="fp-locus">{{ panel.locus }}</p>
-        <ng-template #introducedValue>
-          @if (panel.introducedRev) {
-            in <span fleetKitRef>{{ panel.introducedRev }}</span>
-            @if (panel.introducedAt) {
-              (<fleet-when [iso]="panel.introducedAt" data-testid="fp-introduced-at" />)
+        }
+        <ng-template fleetKitJoinPart
+          ><span fleetKitRef [title]="panel.findingId">{{ compactRef(panel.findingId) }}</span></ng-template
+        >
+        <ng-template fleetKitJoinPart
+          ><fleet-kit-badge data-testid="fp-title-state" [tone]="stateTone()">{{ text(panel.state) }}</fleet-kit-badge></ng-template
+        >
+        <ng-template fleetKitJoinPart><span data-testid="fp-locus">{{ panel.locus }}</span></ng-template>
+        <ng-container fleetKitRecordActions>
+          @if (canControl()) {
+            @if (exited()) {
+              <fleet-kit-button testid="gardening-finding-panel-reopen" (click)="triage.emit('reopen')">
+                Reopen
+              </fleet-kit-button>
             } @else {
-              <span
-                class="fp-unresolved"
-                data-testid="fp-introduced-at-unresolved"
-                title="Resolves only when the delivery that recorded this finding named exactly one repository."
+              <fleet-kit-button testid="gardening-finding-panel-resolve" (click)="triage.emit('resolve')">
+                Resolve
+              </fleet-kit-button>
+              <fleet-kit-button
+                testid="gardening-finding-panel-confirm-gone"
+                (click)="triage.emit('confirm-gone')"
               >
-                date unresolved
-              </span>
+                Confirm gone
+              </fleet-kit-button>
+              <fleet-kit-button testid="gardening-finding-panel-wont-fix" (click)="triage.emit('wont-fix')">
+                Won't fix
+              </fleet-kit-button>
+              <fleet-kit-button
+                testid="gardening-finding-panel-not-a-finding"
+                (click)="triage.emit('not-a-finding')"
+              >
+                Not a finding
+              </fleet-kit-button>
             }
+          }
+        </ng-container>
+      </fleet-kit-record-head>
+
+      <ng-template #introducedValue>
+        @if (panel.introducedRev) {
+          in <span fleetKitRef>{{ panel.introducedRev }}</span>
+          @if (panel.introducedAt) {
+            (<fleet-when [iso]="panel.introducedAt" data-testid="fp-introduced-at" />)
           } @else {
-            —
-          }
-        </ng-template>
-        <ng-template #firstObservedValue>
-          @if (panel.firstObservedAt) {
-            <fleet-when [iso]="panel.firstObservedAt" />
-          } @else {
-            —
-          }
-        </ng-template>
-        <ng-template #lastSeenValue>
-          @if (panel.lastSeenAt) {
-            <fleet-when [iso]="panel.lastSeenAt" />
-          } @else {
-            —
-          }
-        </ng-template>
-        <ng-template #severityValue>
-          @if (panel.severity; as severity) {
-            <fleet-kit-badge class="fp-severity" data-testid="fp-severity-badge" [tone]="severityTone()" variant="soft">{{
-              text(severity)
-            }}</fleet-kit-badge>
-          }
-        </ng-template>
-        <ng-template #raisedByValue>
-          @if (panel.raisedByChunkId; as raisedByChunkId) {
-            <a
-              fleetKitRef
-              [routerLink]="['/board', 'chunk', raisedByChunkId] | appLink"
-              [title]="raisedByChunkId"
-              data-testid="fp-raised-by-link"
-              >{{ compactRef(raisedByChunkId) }}</a
+            <span
+              class="fp-unresolved"
+              data-testid="fp-introduced-at-unresolved"
+              title="Resolves only when the delivery that recorded this finding named exactly one repository."
             >
+              date unresolved
+            </span>
           }
-        </ng-template>
-        <fleet-kit-fact-list
-          class="fp-facts"
-          testid="fp-facts"
-          [rows]="factRows(panel, introducedValue, firstObservedValue, lastSeenValue, severityValue, raisedByValue)"
-        />
-      </header>
+        } @else {
+          —
+        }
+      </ng-template>
+      <ng-template #firstObservedValue>
+        @if (panel.firstObservedAt) {
+          <fleet-when [iso]="panel.firstObservedAt" />
+        } @else {
+          —
+        }
+      </ng-template>
+      <ng-template #lastSeenValue>
+        @if (panel.lastSeenAt) {
+          <fleet-when [iso]="panel.lastSeenAt" />
+        } @else {
+          —
+        }
+      </ng-template>
+      <ng-template #severityValue>
+        @if (panel.severity; as severity) {
+          <fleet-kit-badge class="fp-severity" data-testid="fp-severity-badge" [tone]="severityTone()" variant="soft">{{
+            text(severity)
+          }}</fleet-kit-badge>
+        }
+      </ng-template>
+      <ng-template #raisedByValue>
+        @if (panel.raisedByChunkId; as raisedByChunkId) {
+          <a
+            fleetKitRef
+            [routerLink]="['/board', 'chunk', raisedByChunkId] | appLink"
+            [title]="raisedByChunkId"
+            data-testid="fp-raised-by-link"
+            >{{ compactRef(raisedByChunkId) }}</a
+          >
+        }
+      </ng-template>
+      <fleet-kit-fact-list
+        class="fp-facts"
+        testid="fp-facts"
+        [rows]="factRows(panel, introducedValue, firstObservedValue, lastSeenValue, severityValue, raisedByValue)"
+      />
 
       <fleet-kit-prose-block
         class="fp-content"
@@ -114,37 +140,6 @@
             <span data-testid="fp-work-item-label">{{ workItem.label }}</span>
           }
         </p>
-      }
-
-      @if (canControl()) {
-        <div class="fp-actions" data-testid="gardening-finding-panel-actions">
-          @if (exited()) {
-            <fleet-kit-button size="cta" testid="gardening-finding-panel-reopen" (click)="triage.emit('reopen')">
-              Reopen
-            </fleet-kit-button>
-          } @else {
-            <fleet-kit-button size="cta" testid="gardening-finding-panel-resolve" (click)="triage.emit('resolve')">
-              Resolve
-            </fleet-kit-button>
-            <fleet-kit-button
-              size="cta"
-              testid="gardening-finding-panel-confirm-gone"
-              (click)="triage.emit('confirm-gone')"
-            >
-              Confirm gone
-            </fleet-kit-button>
-            <fleet-kit-button size="cta" testid="gardening-finding-panel-wont-fix" (click)="triage.emit('wont-fix')">
-              Won't fix
-            </fleet-kit-button>
-            <fleet-kit-button
-              size="cta"
-              testid="gardening-finding-panel-not-a-finding"
-              (click)="triage.emit('not-a-finding')"
-            >
-              Not a finding
-            </fleet-kit-button>
-          }
-        </div>
       }
     </section>
   }

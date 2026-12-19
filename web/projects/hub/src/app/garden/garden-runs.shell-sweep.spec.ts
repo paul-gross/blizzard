@@ -307,9 +307,9 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         await fixture.whenStable();
 
-        const actions = root.querySelector<HTMLElement>('[data-testid="gardening-finding-panel-actions"]');
+        const actions = root.querySelector<HTMLElement>('[data-testid="gardening-finding-panel-head"] .actions');
         expect(actions, `${width}px: no action row in the DOM`).not.toBeNull();
-        // `.fp-actions` wraps rather than spilling into a horizontal scroll.
+        // The head's action row wraps rather than spilling into a horizontal scroll.
         expect(
           actions!.scrollWidth,
           `${width}px: the action row scrolls horizontally — it spilled instead of wrapping`,
@@ -320,7 +320,7 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
       // occupy more than one row, which a row that merely fits would not.
       const tops = new Set(
         Array.from(
-          root.querySelectorAll<HTMLElement>('[data-testid="gardening-finding-panel-actions"] button'),
+          root.querySelectorAll<HTMLElement>('[data-testid="gardening-finding-panel-head"] .actions button'),
         ).map((b) => Math.round(b.getBoundingClientRect().top)),
       );
       expect(tops.size, '320px: every triage button shares one row — the flex-wrap never engaged').toBeGreaterThan(1);
@@ -482,8 +482,8 @@ describe('FleetRunDelta project marker shell sweep (web:shell-sweep)', () => {
       const swatch = header.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!;
       expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
       expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
-      const ref = header.querySelector<HTMLElement>('[data-testid="gardening-run-delta-chunk-link"]')!;
-      expect(ref.getBoundingClientRect().left - swatch.getBoundingClientRect().right, 'no gap between swatch and run ref').toBeGreaterThanOrEqual(4);
+      const name = header.querySelector<HTMLElement>('h3')!;
+      expect(name.getBoundingClientRect().left - swatch.getBoundingClientRect().right, 'no gap between swatch and run name').toBeGreaterThanOrEqual(4);
       expect(header.scrollWidth, `the run header overflows at ${width}px`).toBeLessThanOrEqual(header.clientWidth);
 
       fixture.componentRef.setInput('projectMarker', null);

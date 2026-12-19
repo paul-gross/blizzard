@@ -215,7 +215,7 @@ describe('GardeningProposalDetail', () => {
   it('withholds Pass and Accept without chunk:control', async () => {
     const { el } = await render([WAITING_A], VIEWER_ME_RESPONSE, 'gp_1');
 
-    expect(el.querySelector('[data-testid="gardening-proposal-actions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
   it('offers Pass and Accept for a waiting proposal with chunk:control', async () => {
