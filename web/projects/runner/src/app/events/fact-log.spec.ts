@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
-import { type RequestClientStub, hostRunnerView, runnerDashboardView, runnerFactView, settle, stubRunnerClient } from 'fleet/testing';
+import { type RequestClientStub, hostRunnerView, runnerDashboardView, runnerFactView, settle, stubError, stubRunnerClient } from 'fleet/testing';
 import { vi } from 'vitest';
 
 import { FactLog } from './fact-log';
@@ -27,17 +27,20 @@ function dashboardBody(facts: readonly Wire[]) {
 }
 
 /** Render `FactLog` over a host serving `rn_1` (`r1`) with `facts` in its ledger, and — given
- * `otherFacts` — `rn_2` (`r2`) with those in its. */
+ * `otherFacts` — `rn_2` (`r2`) with those in its, its dashboard answering 503 while `down.rn_2` holds. */
 async function render(
   facts: readonly Wire[],
   otherFacts?: readonly Wire[],
+  down: { rn_2: boolean } = { rn_2: false },
 ): Promise<{ el: HTMLElement; fixture: ComponentFixture<FactLog> }> {
   const runners = [hostRunner('rn_1', 'r1'), ...(otherFacts ? [hostRunner('rn_2', 'r2')] : [])];
   stub = stubRunnerClient({
     'GET /api/host/runners': () => ({ items: runners }),
     'GET /api/host/environments': () => ({ workspaces: [] }),
     'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
-      dashboardBody(runner_id === 'rn_1' ? facts : (otherFacts ?? [])),
+      runner_id === 'rn_2' && down.rn_2
+        ? stubError(503, { detail: 'down' })
+        : dashboardBody(runner_id === 'rn_1' ? facts : (otherFacts ?? [])),
     'GET /runners/{runner_id}/api/leases': () => ({ items: [] }),
   });
   await TestBed.configureTestingModule({
@@ -102,5 +105,36 @@ describe('FactLog', () => {
     const rows = Array.from(el.querySelectorAll('[data-testid="fact-row"]'));
     expect(rows.map((row) => row.getAttribute('data-runner-id'))).toEqual(['rn_2', 'rn_1']);
     expect(rows.map((row) => row.querySelector('[data-testid="fact-runner"]')?.textContent)).toEqual(['r2', 'r1']);
+  });
+
+  describe('with one of the host’s runners unreachable', () => {
+    const FACT = { seq: 1, kind: 'chunk_claimed', created_at: '2026-07-16T11:00:00+00:00', chunk_id: null, lease_id: null, acked_at: null, project_id: null };
+    const notices = (el: HTMLElement) =>
+      [...el.querySelectorAll('[data-testid="facts-unreachable"]')].map((line) => line.textContent?.trim());
+
+    it('names the runner whose facts are not shown, beside the rows and beside the empty ledger', async () => {
+      const { el } = await render([FACT], [], { rn_2: true });
+      expect(el.querySelectorAll('[data-testid="fact-row"]')).toHaveLength(1);
+      expect(notices(el)).toEqual(['runner r2 unreachable — its facts aren’t shown']);
+
+      stub?.restore();
+      TestBed.resetTestingModule();
+      const { el: empty } = await render([], [], { rn_2: true });
+      expect(empty.querySelector('[data-testid="facts-empty"]')).not.toBeNull();
+      expect(notices(empty)).toEqual(['runner r2 unreachable — its facts aren’t shown']);
+    });
+
+    it('flags the runner’s earlier facts as possibly stale once its read fails after answering', async () => {
+      const down = { rn_2: false };
+      const { el, fixture } = await render([FACT], [FACT], down);
+      expect(notices(el)).toEqual([]);
+
+      down.rn_2 = true;
+      await TestBed.inject(QueryClient).refetchQueries();
+      await settle(fixture);
+
+      expect(el.querySelectorAll('[data-testid="fact-row"]')).toHaveLength(2);
+      expect(notices(el)).toEqual(['runner r2 unreachable — its facts may be stale']);
+    });
   });
 });

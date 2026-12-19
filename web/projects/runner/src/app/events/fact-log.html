@@ -1,4 +1,7 @@
 <div class="wrap" data-testid="fact-log">
+  @for (notice of unreachable(); track notice) {
+    <fleet-kit-error-line class="unreachable" [message]="notice" testid="facts-unreachable" />
+  }
   <fleet-kit-async-state
     [state]="triadState()"
     loadingText="LOADING…"

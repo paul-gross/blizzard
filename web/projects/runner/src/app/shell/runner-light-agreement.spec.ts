@@ -30,7 +30,7 @@ function lit(runner: HostRunner, status: RunnerStatus | undefined) {
   const id = runner.runner_id ?? '';
   const rail = hostPanelRunners([runner], new Map(status ? [[id, status]] : []))[0].tone;
   const dashboards = new Map(status ? [[id, dashboardStatus({ runner: status })]] : []);
-  const row = hostRunnerRows([runner], { dashboards, projects: new Map(), subscriptions: [], chunks: [], chunksPending: false })[0].tone;
+  const row = hostRunnerRows([runner], { dashboards, projects: new Map(), subscriptions: [], chunks: [], chunksPending: false, unreadChunks: [], unreadDashboards: [] })[0].tone;
   return { rail, row };
 }
 

@@ -4,11 +4,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { injectChunkUrlSelection } from 'fleet/chunk-page';
 import { asyncState } from 'fleet/core';
+import { KitErrorLine } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 
 import type { Escalation } from '../core/escalation.domain';
-import { injectPanelAsks, injectPanelEscalations, injectPanelLeases, injectPanelProjects } from '../core/panel-reads';
-import type { PanelLease } from '../core/panel-reads.model';
+import { injectPanelAsks, injectPanelEscalations, injectPanelLeases, injectPanelProjects, injectPanelRunners } from '../core/panel-reads';
+import { type PanelLease, unreachableNotices } from '../core/panel-reads.model';
 
 import type { MachineChunkStatus } from '../core/chunk-status';
 import { type MachineChunkRow, machineChunkRows } from '../core/chunk-rows.model';
@@ -34,7 +35,7 @@ import { LocalPanelMobile } from './app-panel-mobile';
 @Component({
   selector: 'app-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LocalPanelLayout, LocalPanelMobile],
+  imports: [KitErrorLine, LocalPanelLayout, LocalPanelMobile],
   templateUrl: './app-panel.html',
   styleUrl: './app-panel.css',
 })
@@ -60,6 +61,13 @@ export class LocalPanel {
 
   /** The active + recently-closed leases, merged across runners; empty until the first read resolves. */
   private readonly leases = computed(() => this.leasesQuery.data() ?? []);
+
+  private readonly runners = injectPanelRunners();
+
+  /** One line per runner whose leases could not be read, so the lanes — or the empty board — never pass for the whole. */
+  protected readonly unreachable = computed(() =>
+    unreachableNotices(this.leasesQuery.unreachable(), this.runners.all(), this.leases(), 'chunks'),
+  );
 
   /** The chunks pane's async triad state — the leases query's loading/error state, empty when no chunk has a row. */
   protected readonly chunksTriadState = computed(() => asyncState(this.leasesQuery, this.machineChunks().length === 0));

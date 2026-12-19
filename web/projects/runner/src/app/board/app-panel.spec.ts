@@ -175,6 +175,9 @@ async function render(initialQuery: Record<string, string> = {}): Promise<HTMLEl
 const chunkIds = (root: ParentNode | null, testid = 'chunk-card'): (string | null)[] =>
   Array.from(root?.querySelectorAll(`[data-testid="${testid}"]`) ?? []).map((row) => row.getAttribute('data-chunk'));
 
+const chunkNotices = (root: ParentNode): (string | undefined)[] =>
+  Array.from(root.querySelectorAll('[data-testid="chunks-unreachable"]')).map((line) => line.textContent?.trim());
+
 const ESCALATION = {
   chunk_id: CHUNK,
   lease_id: 'lease_01KXKVVF1J3D6H6VYZ3XYNZPRR',
@@ -269,6 +272,47 @@ describe('LocalPanel', () => {
 
       expect(chunkIds(el)).toEqual([CHUNK]);
       expect(el.textContent).not.toContain('CHUNKS UNAVAILABLE');
+      expect(chunkNotices(el)).toEqual(['runner r2 unreachable — its chunks aren’t shown']);
+    });
+
+    it('names the unread runner beside the empty board', async () => {
+      stub = stubRunnerClient(
+        routes({
+          extra: {
+            'GET /runners/{runner_id}/api/leases': (_request, { runner_id }) =>
+              runner_id === 'rn_2' ? stubError(503, { detail: 'down' }) : { items: [] },
+          },
+        }),
+      );
+      const el = await render();
+
+      expect(el.querySelector('[data-testid="chunks-empty"]')).not.toBeNull();
+      expect(chunkNotices(el)).toEqual(['runner r2 unreachable — its chunks aren’t shown']);
+    });
+
+    it('flags a runner’s earlier chunks as possibly stale once its read fails after answering', async () => {
+      let down = false;
+      stub = stubRunnerClient(
+        routes({
+          extra: {
+            'GET /runners/{runner_id}/api/leases': (_request, { runner_id }) =>
+              runner_id === 'rn_2'
+                ? down
+                  ? stubError(503, { detail: 'down' })
+                  : { items: [LEASE({ lease_id: 'lease_r2', chunk_id: R2_CHUNK })] }
+                : { items: [LEASE()] },
+          },
+        }),
+      );
+      const el = await mount();
+      expect(chunkNotices(el)).toEqual([]);
+
+      down = true;
+      await TestBed.inject(QueryClient).refetchQueries();
+      await settle(fixtureRef!);
+
+      expect(new Set(chunkIds(el))).toEqual(new Set([CHUNK, R2_CHUNK]));
+      expect(chunkNotices(el)).toEqual(['runner r2 unreachable — its chunks may be stale']);
     });
   });
 

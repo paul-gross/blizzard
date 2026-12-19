@@ -81,6 +81,8 @@ export class HostPage {
       subscriptions: this.subscriptionsQuery.data() ?? [],
       chunks: machineChunkRows(this.leases.data(), this.projects()),
       chunksPending: this.leases.isPending(),
+      unreadChunks: this.leases.unreachable(),
+      unreadDashboards: this.dashboards.unreachable(),
     }),
   );
 

@@ -19,7 +19,9 @@ export interface HubIssue {
 export interface HubSummary {
   /** The hub the runners report to — the first runner's, the host naming one hub for all of them. */
   readonly endpoint: string | null;
+  /** The runners whose latest read says they reach the hub — one whose read failed is not among them. */
   readonly reachable: number;
+  /** Every runner read, and every one that could not be. */
   readonly total: number;
   /** The newest contact any runner made, `null` before any. */
   readonly lastContactAt: string | null;
@@ -28,8 +30,9 @@ export interface HubSummary {
   readonly issues: readonly HubIssue[];
 }
 
-/** Folds every runner's dashboard into one {@link HubSummary}; `null` before any dashboard lands. */
-export function hubSummary(dashboards: readonly RunnerDashboard[]): HubSummary | null {
+/** Folds every runner's dashboard into one {@link HubSummary}; `null` before any dashboard lands. `unread` names the
+ * runners whose read failed: one may still have an earlier dashboard among `dashboards`, and is counted once either way. */
+export function hubSummary(dashboards: readonly RunnerDashboard[], unread: readonly string[] = []): HubSummary | null {
   const statuses = dashboards.flatMap(({ owner, dashboard }) => (dashboard.runner ? [{ owner, status: dashboard.runner }] : []));
   if (statuses.length === 0) return null;
   const issues: HubIssue[] = [];
@@ -54,15 +57,16 @@ export function hubSummary(dashboards: readonly RunnerDashboard[]): HubSummary |
   const contacts = statuses.flatMap(({ status }) => (status.hub.last_contact_at ? [status.hub.last_contact_at] : [])).sort();
   return {
     endpoint: statuses[0].status.hub.endpoint,
-    reachable: statuses.filter(({ status }) => status.hub.reachable).length,
-    total: statuses.length,
+    reachable: statuses.filter(({ owner, status }) => status.hub.reachable && !unread.includes(owner.runnerId)).length,
+    total: new Set([...statuses.map(({ owner }) => owner.runnerId), ...unread]).size,
     lastContactAt: contacts.at(-1) ?? null,
     buffered: statuses.reduce((sum, { status }) => sum + status.hub.buffer_depth, 0),
     issues,
   };
 }
 
-/** The fleet counts the first runner whose read carries them reports, `null` while none does. */
-export function latestFleetSummary(dashboards: readonly RunnerDashboard[]): FleetSummary | null {
-  return dashboards.find((entry) => entry.dashboard.fleet_summary != null)?.dashboard.fleet_summary ?? null;
+/** The fleet counts the first runner whose read carries them reports, `null` while none does. A runner in `unread` has
+ * only an earlier answer left, so its counts are passed over. */
+export function latestFleetSummary(dashboards: readonly RunnerDashboard[], unread: readonly string[] = []): FleetSummary | null {
+  return dashboards.find(({ owner, dashboard }) => dashboard.fleet_summary != null && !unread.includes(owner.runnerId))?.dashboard.fleet_summary ?? null;
 }

@@ -26,6 +26,8 @@ const ROW = (overrides: Partial<HostRunnerRow> = {}): HostRunnerRow => ({
   problems: [],
   state: [{ label: 'WORKING', tone: 'running', title: null }],
   heldPending: false,
+  heldUnread: false,
+  notices: [],
   held: [
     {
       chunkId: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
@@ -143,6 +145,15 @@ describe('HostRunnerRowView', () => {
     expect(el.querySelector('[data-testid="host-runner-no-chunks"]')).toBeNull();
     expect(el.querySelector('.held fleet-kit-section-head')?.textContent?.trim()).toBe('Held chunks');
     expect(el.querySelector('.held')?.textContent).toContain('LOADING');
+  });
+
+  it('says its chunks are unknown, uncounted, beside each notice while its reads fail', async () => {
+    const el = await render(ROW({ held: [], state: [], heldUnread: true, notices: ['status gone', 'chunks gone'] }));
+
+    expect([...el.querySelectorAll('[data-testid="host-runner-unreachable"]')].map((line) => line.textContent?.trim())).toEqual(['status gone', 'chunks gone']);
+    expect(text(el, 'host-runner-chunks-unknown')).toBe('CHUNKS UNKNOWN');
+    expect(el.querySelector('[data-testid="host-runner-no-chunks"]')).toBeNull();
+    expect(el.querySelector('.held fleet-kit-section-head')?.textContent?.trim()).toBe('Held chunks');
   });
 
   it('says it holds no chunks and is IDLE once the leases land empty', async () => {

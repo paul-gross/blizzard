@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, signal } from '@angular/core';
 import { asyncState } from 'fleet/core';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
-import { injectPanelDashboards } from '../../core/panel-reads';
+import { injectPanelDashboards, injectPanelRunners } from '../../core/panel-reads';
+import { unreachableNotices } from '../../core/panel-reads.model';
 import { hubLink } from '../../core/runner-health.model';
 import type { FleetSummary } from '../../core/runner-status.domain';
 import { hubSummary, latestFleetSummary } from './hub-panel.model';
@@ -21,23 +22,31 @@ import { HubPanelView } from './hub-panel-view';
 @Component({
   selector: 'app-hub-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, HubPanelView],
+  imports: [KitAsyncState, KitErrorLine, HubPanelView],
   templateUrl: './hub-panel.html',
   styleUrl: './hub-panel.css',
 })
 export class HubPanel {
   private readonly dashboards = injectPanelDashboards('all');
 
-  protected readonly summary = computed(() => hubSummary(this.dashboards.data()));
+  private readonly runners = injectPanelRunners();
 
-  /** The reachable runners folded to the one badge. */
+  /** One line per runner whose dashboard could not be read, so the badge and counts never pass for every runner's. */
+  protected readonly unreachable = computed(() =>
+    unreachableNotices(this.dashboards.unreachable(), this.runners.all(), this.dashboards.data(), 'hub readings'),
+  );
+
+  protected readonly summary = computed(() => hubSummary(this.dashboards.data(), this.dashboards.unreachable()));
+
+  /** The runners folded to the one badge, an unread one never counted as connected. */
   protected readonly link = computed(() => {
     const hub = this.summary();
-    return hubLink(hub?.reachable ?? 0, hub?.total ?? 0);
+    return hubLink(hub?.reachable ?? 0, hub?.total ?? 0, this.dashboards.unreachable().length);
   });
 
+  /** The counts off the runners read now — an unread runner's earlier counts are last-known, never current. */
   private readonly currentFleet = computed<FleetSummary | null>(
-    () => latestFleetSummary(this.dashboards.data()),
+    () => latestFleetSummary(this.dashboards.data(), this.dashboards.unreachable()),
   );
 
   private readonly latchedFleet = signal<FleetSummary | null>(null);

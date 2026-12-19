@@ -1,4 +1,7 @@
 <div class="wrap" data-testid="hub-panel">
+  @for (notice of unreachable(); track notice) {
+    <fleet-kit-error-line [message]="notice" testid="hub-readings-unreachable" />
+  }
   <fleet-kit-async-state
     [state]="triadState()"
     placement="inline"
