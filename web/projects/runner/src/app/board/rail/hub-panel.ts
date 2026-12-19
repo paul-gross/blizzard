@@ -16,8 +16,9 @@ import { HubPanelView } from './hub-panel-view';
  * What each runner does on this host is the host panel's.
  *
  * The fleet counts are the hub's, the same through every runner, so they are read off the
- * first dashboard that carries them and latched: a hub outage is a successful read carrying
- * `fleet_summary: null`, and the strip then dims to its last-known counts rather than blank.
+ * first runner whose read succeeds and carries them, and latched: while none does — a hub
+ * outage is a successful read carrying `fleet_summary: null` — the strip dims to its
+ * last-known counts rather than blank.
  */
 @Component({
   selector: 'app-hub-panel',

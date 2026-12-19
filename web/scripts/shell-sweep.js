@@ -69,7 +69,8 @@
  *     `-webkit-line-clamp: 2` lines genuinely stack (distinct
  *     `getBoundingClientRect().top`s), and no card overflows, at 390px and
  *     320px beneath the persistent mobile bottom tab bar. With a chunk open, the back
- *     row is a bare full-width target and keyboard focus draws its inset ring.
+ *     row is a bare full-width target and keyboard focus draws its inset ring. A
+ *     rail taller than the screen leaves the lanes whole above it.
  *   - projects/runner/src/app/board/app-panel-layout.shell-sweep.spec.ts — the
  *     runner's desktop board (`LocalPanelLayout`): the lanes and the right rail
  *     sit side by side, the rail's panels stack, and nothing overflows at 1280px
