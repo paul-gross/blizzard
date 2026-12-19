@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
   min-width: 0;
 }
 .rows {
@@ -31,7 +31,7 @@
 }
 .ref {
   margin-left: auto;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .swatch {

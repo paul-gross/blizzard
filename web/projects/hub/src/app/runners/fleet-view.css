@@ -5,7 +5,7 @@
   min-height: 0;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .split {
   flex: 1;
@@ -39,12 +39,12 @@
   background: var(--surface-hover);
 }
 .rows:focus-visible .card[data-active='true'] {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -2px;
 }
 .card.selected,
 .card.selected:hover {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--surface-selected);
 }
 .line1 {
@@ -57,27 +57,24 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--amber);
+  color: var(--c-emphasis);
   font-size: var(--fs-md);
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.card.dim .name {
-  color: var(--label);
-}
 .agents {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
 .agents b {
-  color: var(--snow);
+  color: var(--c-name);
   font-weight: normal;
 }
 .ref {
   align-self: flex-end;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
@@ -93,5 +90,5 @@
 .not-found {
   margin: 0;
   padding: var(--panel-inset-block) var(--panel-inset-inline);
-  color: var(--label);
+  color: var(--c-meta);
 }

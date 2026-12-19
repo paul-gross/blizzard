@@ -172,6 +172,8 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
       const url = root.querySelector<HTMLAnchorElement>('[data-testid="fleet-fact-url"] a')!;
       const probe = document.createElement('span');
       root.appendChild(probe);
+      root.style.setProperty('--c-link', 'rgb(10, 90, 180)');
+      root.style.setProperty('--c-focus', 'rgb(160, 80, 30)');
       probe.style.color = 'var(--c-link)';
       expect(getComputedStyle(url).color).toBe(getComputedStyle(probe).color);
       expect(url.getAttribute('href')).toBe(HOST_URL);
@@ -216,6 +218,35 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
         expect(box.height, `${width}px: a held chunk is not finger-sized`).toBeGreaterThanOrEqual(32);
         expect(box.right, `${width}px: a held chunk overflows its runner`).toBeLessThanOrEqual(runner.getBoundingClientRect().right + 1);
       }
+    } finally {
+      root.remove();
+    }
+  });
+  it.each([390, 1280])('uses emphasis for both runner names, ref for held chunks and metadata for versions at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-emphasis', 'rgb(180, 90, 10)');
+    root.style.setProperty('--c-meta', 'rgb(20, 80, 160)');
+    root.style.setProperty('--c-ref', 'rgb(120, 30, 150)');
+    document.body.appendChild(root);
+    try {
+      const offline = { ...ROW, runner_id: 'rn_offline', runner_name: 'offline', online: false, connection: 'offline' as const };
+      const selection = resolveSelection({ cards: [{ card: CARD, rows: [{ ...ROW, version: '1.2.3' }, offline] }], hostless: [] }, CARD.hostId);
+      fixture.componentRef.setInput('detail', selection);
+      await fixture.whenStable();
+      const names = root.querySelectorAll<HTMLElement>('[data-testid="fleet-runner-name"]');
+      expect(names).toHaveLength(2);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--c-emphasis)';
+      root.appendChild(probe);
+      for (const name of names) expect(getComputedStyle(name).color).toBe(getComputedStyle(probe).color);
+      probe.style.color = 'var(--c-ref)';
+      expect(getComputedStyle(root.querySelector<HTMLElement>('.c-id')!).color).toBe(getComputedStyle(probe).color);
+      probe.style.color = 'var(--c-meta)';
+      expect(getComputedStyle(root.querySelector<HTMLElement>('[data-testid="fleet-runner-version-number"]')!).color)
+        .toBe(getComputedStyle(probe).color);
     } finally {
       root.remove();
     }

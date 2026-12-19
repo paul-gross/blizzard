@@ -15,7 +15,7 @@
   }
 </ng-template>
 <ng-template #revisionFact>
-  r{{ vm()?.revision }}
+  <span class="dim">r{{ vm()?.revision }}</span>
   @if (lastChange(); as last) {
     <span class="dim" [attr.data-testid]="testidPrefix() + '-last-change'">
       · <fleet-when [iso]="last.at" /> by {{ last.actor }} via {{ last.door }}

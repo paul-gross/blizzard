@@ -48,7 +48,7 @@
 .lede {
   margin: 0;
   line-height: 1.55;
-  color: var(--text);
+  color: var(--c-body);
 }
 .group {
   scroll-margin-top: 6px;
@@ -56,7 +56,7 @@
 .group-intro {
   margin: 0 0 4px;
   line-height: 1.55;
-  color: var(--label);
+  color: var(--c-meta);
 }
 /* The group's body is already inset, so its fields add no inline inset of their own. */
 .fields {
@@ -78,7 +78,7 @@
   opacity: 0.6;
 }
 .savebar.active {
-  border-color: var(--cyan-dim);
+  border-color: var(--c-accent-wash);
   box-shadow: 0 -6px 16px var(--overlay-40);
 }
 .savebar-state {
@@ -86,10 +86,10 @@
   min-width: 0;
 }
 .dim {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .bad {
-  color: var(--red);
+  color: var(--c-bad);
 }
 
 /* "On this page": mirrors the side nav's sub-items; stays put while the scroller scrolls. */
@@ -114,7 +114,7 @@
   margin-left: -1px;
   padding: 1px 0 1px 10px;
   border-left: 1px solid transparent;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   line-height: 1.4;
   text-decoration: none;
@@ -123,11 +123,11 @@
   text-overflow: ellipsis;
 }
 .toc-link:hover {
-  color: var(--snow);
+  color: var(--c-name);
 }
 .toc-link.current {
-  border-left-color: var(--amber);
-  color: var(--amber-hi);
+  border-left-color: var(--c-selected);
+  color: var(--c-selected);
 }
 /* Content box < --settings-column (960) + 16 + 240: no room beside the column. */
 @container hub-settings-content (width < 1216px) {

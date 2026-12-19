@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .pl-list {
   min-width: 0;
@@ -19,7 +19,7 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: var(--text);
+  color: var(--c-emphasis);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -32,7 +32,7 @@
   align-items: baseline;
   gap: 6px;
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   min-width: 0;
 }
@@ -54,7 +54,7 @@
 .pl-created {
   display: block;
   margin-top: 2px;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 

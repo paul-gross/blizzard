@@ -17,5 +17,5 @@ fleet-kit-beacon {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--label-dim);
+  border: 1px solid var(--c-meta-dim);
 }

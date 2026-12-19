@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .fl-body {
   display: flex;
@@ -37,7 +37,7 @@
 }
 .fl-summary {
   margin: 0;
-  color: var(--text);
+  color: var(--c-emphasis);
   min-width: 0;
   overflow-wrap: anywhere;
   /* Clamped to three lines; pinned by `gardening-findings-triage.shell-sweep.spec.ts`'s
@@ -56,7 +56,7 @@
   flex-direction: column;
   gap: 2px;
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   min-width: 0;
 }
@@ -92,14 +92,14 @@
  * `.fl-hdr-primary`'s own class/ref line so the two never share a wrap context. */
 .fl-routine,
 .fl-scope {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   overflow-wrap: anywhere;
 }
 /* A review-sourced finding's own `source`/severity/raising-chunk trio
    — rendered in `.fl-routine`/`.fl-scope`'s own wrapping slot, since a review-sourced
    row never carries a routine to share it with. */
 .fl-source {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   text-transform: uppercase;
   font-size: var(--fs-label);
   letter-spacing: 0.02em;
@@ -120,7 +120,7 @@
 }
 .fl-locus {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -131,7 +131,7 @@
   align-items: baseline;
   gap: 6px;
   margin: 0;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   min-width: 0;
 }

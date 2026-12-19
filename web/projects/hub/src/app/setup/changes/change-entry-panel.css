@@ -21,11 +21,11 @@
   overflow-wrap: anywhere;
 }
 .who {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .door {
-  color: var(--cyan);
+  color: var(--c-meta);
 }
 .section {
   margin-top: 8px;
@@ -49,10 +49,10 @@
   overflow-wrap: anywhere;
 }
 span.record {
-  color: var(--cyan);
+  color: var(--c-body);
 }
 .step {
   font-family: var(--mono);
   font-size: var(--fs-sm);
-  color: var(--green);
+  color: var(--c-meta);
 }

@@ -43,7 +43,11 @@ describe('ProjectLinkPanel viewport layout', () => {
       const branchName = 'longbranch'.repeat(40);
       const { fixture, root, card } = await mount(width, linkRow('a-very-long-repository-name-without-natural-breaks-abcdefghijk', branchName), true);
       try {
+        root.style.setProperty('--c-ref', 'rgb(11, 22, 33)');
+        root.style.setProperty('--c-body', 'rgb(44, 55, 66)');
         const branch = root.querySelector<HTMLElement>('[data-testid^="p-branch-"]')!;
+        expect(getComputedStyle(branch.querySelector<HTMLElement>('.branch')!).color).toBe('rgb(11, 22, 33)');
+        expect(getComputedStyle(card.querySelector<HTMLElement>('.value')!).color).toBe('rgb(44, 55, 66)');
         const badge = branch.querySelector<HTMLElement>('fleet-kit-badge')!;
         const label = badge.firstElementChild as HTMLElement;
         const bounds = card.getBoundingClientRect();

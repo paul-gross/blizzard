@@ -56,6 +56,7 @@ const VM: FindingPanelVm = {
       actor: 'u_01ABCDEFGHJKMNPQRSTVWXYZ0123',
       note: LONG_UNBROKEN_NOTE,
     }),
+    fact({ kind: 'superseded', recordedAt: '2026-01-03T00:00:00Z', supersededBy: 'fnd_absorbing' }),
   ],
   workItem: null,
   source: 'routine',
@@ -76,6 +77,26 @@ async function render() {
 }
 
 describe('finding fact timeline layout shell sweep (web:shell-sweep, blizzard#487)', () => {
+  it('renders the absorbing finding id as a ref, apart from its metadata label', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-ref', 'rgb(12, 34, 56)');
+    root.style.setProperty('--c-meta-dim', 'rgb(65, 43, 21)');
+    document.body.appendChild(root);
+    try {
+      await page.viewport(390, 600);
+      await fixture.whenStable();
+      const label = root.querySelector<HTMLElement>('[data-testid="finding-fact-superseded-by"]')!;
+      const ref = label.querySelector<HTMLElement>('span')!;
+      expect(ref.textContent).toBe('fnd_absorbing');
+      expect(getComputedStyle(ref).color).toBe('rgb(12, 34, 56)');
+      expect(getComputedStyle(label).color).toBe('rgb(65, 43, 21)');
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
   it.each([390, 320])('wraps a long unbroken note with no horizontal overflow at %ipx', async (width) => {
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;

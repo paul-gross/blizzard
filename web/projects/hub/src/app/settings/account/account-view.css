@@ -1,5 +1,5 @@
 :host { display: flex; flex-direction: column; gap: 12px; font-size: var(--fs-sm); line-height: 1.4; }
-.dim { color: var(--label-dim); }
+.dim { color: var(--c-meta-dim); }
 .tenants { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tenants li { font-size: var(--fs-base); display: flex; align-items: center; gap: 10px; }
 .tenants li.current .name { font-weight: 600; }

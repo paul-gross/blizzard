@@ -13,7 +13,7 @@ import {
   settle,
   stubHubClient,
 } from 'fleet/testing';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 
 import { ProjectLens, lensLink } from '../../core/project-lens';
 import { ProjectDetail } from './project-detail';
@@ -98,6 +98,27 @@ describe('ProjectDetail overview shell sweep', () => {
   }
 
   for (const width of [1280, 390]) {
+    it(`renders the unwired callout in warning roles at ${width}px`, async () => {
+      const style = document.createElement('style');
+      style.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+      document.head.appendChild(style);
+      const { harness, root } = await open(width, '/setup/projects/proj_b', true);
+      // Distinguish roles that could otherwise alias the same palette colour.
+      root.style.setProperty('--c-warn', 'rgb(11, 22, 33)');
+      root.style.setProperty('--c-warn-wash', 'rgb(44, 55, 66)');
+      root.style.setProperty('--c-warn-faint', 'rgb(77, 88, 99)');
+      const callout = find(root, 'admin-projects-callout')!;
+      expect(callout.getBoundingClientRect().height).toBeGreaterThan(0);
+      const computed = getComputedStyle(callout);
+      expect(computed.color).toBe('rgb(11, 22, 33)');
+      expect(computed.borderTopColor).toBe('rgb(44, 55, 66)');
+      expect(computed.backgroundColor).toBe('rgb(77, 88, 99)');
+      noHorizontalOverflow(root, width);
+      harness.fixture.destroy();
+      root.remove();
+      style.remove();
+    });
+
     it(`asks for a pick when no project is open at ${width}px`, async () => {
       const { harness, root } = await open(width, '/setup/projects', true);
       expect(find(root, 'admin-projects-detail-empty')?.textContent).toContain('Pick a project');
