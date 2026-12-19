@@ -45,7 +45,7 @@
       <span class="a-sep">·</span>
       @if (artifact().branch_url && body() === 'full') {
         <a
-          class="a-branch"
+          fleetKitRef
           [attr.data-testid]="branchTestid()"
           [href]="artifact().branch_url"
           target="_blank"
@@ -54,9 +54,9 @@
           >{{ artifact().branch_name }}</a
         >
       } @else {
-        <span class="a-branch" [attr.data-testid]="branchTestid()">{{ artifact().branch_name }}</span>
+        <span fleetKitRef [attr.data-testid]="branchTestid()">{{ artifact().branch_name }}</span>
       }
     }
-    <span class="a-commit" [attr.title]="artifact().commit_hash">&#64; {{ shortHash() }}</span>
+    <span class="a-commit">&#64; <span fleetKitRef [attr.title]="artifact().commit_hash">{{ shortHash() }}</span></span>
   </div>
 }

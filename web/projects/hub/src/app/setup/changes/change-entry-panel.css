@@ -46,8 +46,10 @@
 }
 .record {
   font-size: var(--fs-sm);
-  color: var(--cyan);
   overflow-wrap: anywhere;
+}
+span.record {
+  color: var(--cyan);
 }
 .step {
   font-family: var(--mono);

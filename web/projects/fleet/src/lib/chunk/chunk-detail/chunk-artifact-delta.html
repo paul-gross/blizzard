@@ -4,7 +4,7 @@
     <ng-template #revisionsValue>
       <ul class="fd-revisions">
         @for (rev of revisionEntries(); track rev[0]) {
-          <li><span class="fd-repo">{{ rev[0] }}</span>@<span [title]="rev[1]">{{ shortCommitHash(rev[1]) }}</span></li>
+          <li><span class="fd-repo">{{ rev[0] }}</span>@<span fleetKitRef [title]="rev[1]">{{ shortCommitHash(rev[1]) }}</span></li>
         }
       </ul>
     </ng-template>
@@ -39,7 +39,7 @@
         <h5>Observed <span class="fd-count">{{ observed().length }}</span></h5>
         <ul class="fd-id-list">
           @for (op of observed(); track op.id) {
-            <li><span class="fd-ref" [title]="op.id">{{ compactRef(op.id) }}</span></li>
+            <li><span fleetKitRef [title]="op.id">{{ compactRef(op.id) }}</span></li>
           }
         </ul>
       </section>
@@ -51,7 +51,7 @@
         <ul>
           @for (op of gone(); track op.id) {
             <li class="fd-entry">
-              <span class="fd-ref" [title]="op.id">{{ compactRef(op.id) }}</span>: {{ op.note }}
+              <span fleetKitRef [title]="op.id">{{ compactRef(op.id) }}</span>: {{ op.note }}
             </li>
           }
         </ul>

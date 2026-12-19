@@ -21,7 +21,7 @@ describe('EventDetailView', () => {
     const chunk = root.querySelector<HTMLAnchorElement>('[data-testid="event-detail-chunk"]')!;
     expect(runner.getAttribute('href')).toBe('/fleet/hs_1');
     expect(chunk.getAttribute('href')).toBe(mobile ? '/board/chunk/ch_1' : '/board?chunk=ch_1');
-    expect(runner.classList.contains('runner-link')).toBe(true);
-    expect(chunk.classList.contains('chunk-link')).toBe(true);
+    expect(runner.hasAttribute('fleetKitLink')).toBe(true);
+    expect(chunk.hasAttribute('fleetKitRef')).toBe(true);
   });
 });

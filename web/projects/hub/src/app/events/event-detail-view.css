@@ -2,5 +2,3 @@
 fleet-kit-panel.fill { flex: 1; min-height: 0; }
 .details { overflow-wrap: anywhere; font-size: var(--fs-sm); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
-.runner-link { color: var(--cyan); }
-.chunk-link { color: var(--amber); }

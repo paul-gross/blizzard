@@ -19,7 +19,7 @@
           }
           <span class="fp-class">{{ panel.findingClass }}</span>
           <span class="fp-sep" aria-hidden="true">·</span>
-          <span class="fp-ref" [title]="panel.findingId">{{ compactRef(panel.findingId) }}</span>
+          <span fleetKitRef class="fp-ref" [title]="panel.findingId">{{ compactRef(panel.findingId) }}</span>
           <span class="fp-sep" aria-hidden="true">·</span>
           <fleet-kit-badge class="fp-state" data-testid="fp-title-state" [tone]="stateTone()" variant="text">{{
             text(panel.state)
@@ -28,7 +28,7 @@
         <p class="fp-locus">{{ panel.locus }}</p>
         <ng-template #introducedValue>
           @if (panel.introducedRev) {
-            in <span class="fp-rev">{{ panel.introducedRev }}</span>
+            in <span fleetKitRef>{{ panel.introducedRev }}</span>
             @if (panel.introducedAt) {
               (<fleet-when [iso]="panel.introducedAt" data-testid="fp-introduced-at" />)
             } @else {
@@ -68,7 +68,7 @@
         <ng-template #raisedByValue>
           @if (panel.raisedByChunkId; as raisedByChunkId) {
             <a
-              class="fp-raised-by"
+              fleetKitRef
               [routerLink]="['/board', 'chunk', raisedByChunkId] | appLink"
               [title]="raisedByChunkId"
               data-testid="fp-raised-by-link"
@@ -109,7 +109,7 @@
         <p class="fp-work-item" data-testid="fp-work-item">
           Work item:
           @if (workItem.webUrl) {
-            <a [href]="workItem.webUrl" data-testid="fp-work-item-link">{{ workItem.label }}</a>
+            <a fleetKitLink [href]="workItem.webUrl" data-testid="fp-work-item-link">{{ workItem.label }}</a>
           } @else {
             <span data-testid="fp-work-item-label">{{ workItem.label }}</span>
           }

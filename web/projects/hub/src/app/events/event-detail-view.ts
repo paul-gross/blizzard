@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, type TemplateRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatAbsolute, openWord, runnerDisplayName } from 'fleet/core';
-import { type KitAsyncStateValue, KitAsyncState, KitFactList, type KitFact, KitPanel, KitSkeleton } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, type KitFact, KitFactList, KitLink, KitPanel, KitRef, KitSkeleton } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
 import { fleetIdOf, type HostMembership } from '../core/runners.domain';
@@ -10,7 +10,7 @@ import type { EventLogEntry } from './event-log.domain';
 @Component({
   selector: 'app-event-detail-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitFactList, KitPanel, KitSkeleton, AppLink, RouterLink],
+  imports: [KitAsyncState, KitFactList, KitPanel, KitSkeleton, AppLink, RouterLink, KitRef, KitLink],
   templateUrl: './event-detail-view.html',
   styleUrl: './event-detail-view.css',
 })

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 import { foldTitles, WORK_LINE_FAILURE } from 'fleet/chunk-card';
-import { KitSkeleton } from 'fleet/kit';
+import { KitRef, KitSkeleton } from 'fleet/kit';
 import type { DeliveryChunkRef } from './delivery.model';
 
 /**
@@ -11,7 +11,7 @@ import type { DeliveryChunkRef } from './delivery.model';
 @Component({
   selector: 'app-delivery-chunk',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSkeleton],
+  imports: [KitSkeleton, KitRef],
   templateUrl: './delivery-chunk.html',
   styleUrl: './delivery-chunk.css',
 })

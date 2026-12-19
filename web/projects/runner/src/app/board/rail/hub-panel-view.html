@@ -8,7 +8,7 @@
       <span class="mut" data-testid="hub-buffered">· {{ hub.buffered }} buffered</span>
     }
     @if (hub.endpoint; as endpoint) {
-      <a class="board-link" [href]="endpoint" target="_blank" rel="noopener" [title]="endpoint" data-testid="board-link">hub board ↗</a>
+      <a fleetKitLink class="board-link" [href]="endpoint" target="_blank" rel="noopener" [title]="endpoint" data-testid="board-link">hub board ↗</a>
     }
   </div>
   @for (issue of hub.issues; track issue.key) {

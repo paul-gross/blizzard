@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { KitPanel } from 'fleet/kit';
+import { KitLink, KitPanel } from 'fleet/kit';
 
 import { LocalPauseControl } from './app-pause-control';
 import { LocalSelftest } from './selftest';
@@ -10,7 +10,7 @@ import { LocalThrottle } from './throttle';
 @Component({
   selector: 'app-machine-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitPanel, RouterLink, LocalPauseControl, LocalThrottle, LocalSelftest],
+  imports: [KitPanel, RouterLink, LocalPauseControl, LocalThrottle, LocalSelftest, KitLink],
   templateUrl: './machine-page.html',
 })
 export class MachinePage {

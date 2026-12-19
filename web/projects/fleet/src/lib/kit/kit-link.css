@@ -1,0 +1,12 @@
+:host {
+  color: var(--c-link);
+  text-decoration: none;
+}
+:host(a:hover) {
+  text-decoration: underline;
+}
+:host(a:focus-visible) {
+  text-decoration: underline;
+  outline: 1px solid var(--c-focus);
+  outline-offset: 2px;
+}

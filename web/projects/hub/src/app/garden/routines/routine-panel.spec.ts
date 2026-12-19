@@ -31,9 +31,9 @@ const VM: RoutinePanelVm = {
       scopeSlug: 'blizzard',
       findingSetId: 'fins_1',
       producedAt: '2026-01-10T00:00:00Z',
-      revisionsLabel: 'blizzard@abc123',
+      revisions: [{ repo: 'blizzard', revision: 'abc123' }],
     },
-    { scopeSlug: 'never-swept', findingSetId: null, producedAt: null, revisionsLabel: '—' },
+    { scopeSlug: 'never-swept', findingSetId: null, producedAt: null, revisions: [] },
   ],
   windowLabel: 'last 28 days',
   relatedScopes: [{ slug: 'blizzard', isDefault: true }],
@@ -186,7 +186,7 @@ describe('FleetRoutinePanel', () => {
 
     const run = el.querySelector('[data-testid="gardening-routine-recent-run-ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9"]');
     expect(run?.querySelector('.rp-run-what')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('C-3YJ9·blizzard·delta·3 findings');
-    const ref = run?.querySelector<HTMLAnchorElement>('a.rp-run-ref');
+    const ref = run?.querySelector<HTMLAnchorElement>('a[fleetKitRef]');
     expect(ref?.getAttribute('href')).toBe('/gardening/runs/ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
     expect(ref?.getAttribute('title')).toBe('ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
 
@@ -377,6 +377,7 @@ describe('FleetRoutinePanel', () => {
     expect(swept?.textContent).toContain('blizzard@abc123');
     const never = el.querySelector('[data-testid="gardening-routine-last-swept-never-swept"]');
     expect(never?.querySelector('[data-testid="gardening-routine-last-swept-never"]')?.textContent).toBe('never');
+    expect(never?.querySelector('td:last-child')?.textContent?.trim()).toBe('—');
   });
 
   it('lists the related scopes, marking the routine default', async () => {

@@ -100,7 +100,7 @@ describe('FleetCadencePanel', () => {
     const { q } = await mount();
 
     const parts = (key: string) =>
-      [...q(`gardening-cadence-chore-${key}`)!.querySelector('.cp-chore-head')!.querySelectorAll('.cp-chore-key, .cp-part')].map((e) =>
+      [...q(`gardening-cadence-chore-${key}`)!.querySelector('.cp-chore-head')!.querySelectorAll('code, .cp-part')].map((e) =>
         e.textContent!.trim(),
       );
     expect(parts('nightly')).toEqual(['nightly', compactRef('chr_1'), 'all scopes', 'full', 'promoting']);
@@ -116,7 +116,8 @@ describe('FleetCadencePanel', () => {
     const { q } = await mount();
     const link = q('gardening-cadence-chore-nightly')!.querySelector('.cp-chore-head a[href="/gardening/routines/nightly"]');
     expect(link?.textContent?.trim()).toBe('nightly');
-    expect(link?.querySelector('.cp-chore-key')).not.toBeNull();
+    expect(link?.querySelector('code')).not.toBeNull();
+    expect(link?.hasAttribute('fleetKitLink')).toBe(true);
   });
 
   it('splits the chores into their own counted panel', async () => {

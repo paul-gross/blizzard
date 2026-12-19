@@ -10,6 +10,7 @@ import {
   type KitCountCell,
   KitCountStrip,
   KitCountStripSkeleton,
+  KitRef,
   KitSkeleton,
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
@@ -27,7 +28,7 @@ type DeliveryFilter = 'delivering' | 'delivered';
 @Component({
   selector: 'app-delivery-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GlanceCardSkeleton, KitAsyncState, KitCountStrip, KitCountStripSkeleton, KitSkeleton, LaneIcon, AppLink, NgTemplateOutlet, RouterLink],
+  imports: [GlanceCardSkeleton, KitAsyncState, KitCountStrip, KitCountStripSkeleton, KitSkeleton, LaneIcon, AppLink, NgTemplateOutlet, RouterLink, KitRef],
   templateUrl: './delivery-glance-view.html',
   styleUrl: './delivery-glance-view.css',
 })

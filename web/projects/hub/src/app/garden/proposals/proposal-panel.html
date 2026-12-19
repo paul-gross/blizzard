@@ -75,7 +75,7 @@
                 <p class="pp-work-item">
                   Work item:
                   @if (closure.workItem.webUrl; as url) {
-                    <a [href]="url" data-testid="gardening-proposal-work-item-link">{{ closure.workItem.label }}</a>
+                    <a fleetKitLink [href]="url" data-testid="gardening-proposal-work-item-link">{{ closure.workItem.label }}</a>
                   } @else {
                     <span data-testid="gardening-proposal-work-item-label">{{ closure.workItem.label }}</span>
                   }
@@ -111,7 +111,7 @@
                   <li [attr.data-testid]="'gardening-proposal-finding-' + row.findingId">
                     <p class="pp-finding-head">
                       <a
-                        class="pp-finding-ref"
+                        fleetKitRef
                         [routerLink]="['/gardening', 'findings', row.findingId] | appLink"
                         [attr.data-testid]="'gardening-proposal-finding-link-' + row.findingId"
                       >{{ compactRef(row.findingId) }}</a>
@@ -151,6 +151,7 @@
                         Work item:
                         @if (row.workItem.webUrl; as url) {
                           <a
+                            fleetKitLink
                             [href]="url"
                             [attr.data-testid]="'gardening-proposal-finding-work-item-link-' + row.findingId"
                           >{{ row.workItem.label }}</a>

@@ -8,11 +8,12 @@ import {
   KitAsyncState,
   type KitAsyncStateValue,
   KitButton,
+  KitErrorLine,
   KitGlyph,
+  KitLink,
   KitPanel,
   KitSkeleton,
   KitSlotBar,
-  KitErrorLine,
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import type { ConsolidatedSubscription } from '../core/subscriptions.domain';
@@ -33,7 +34,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-runner-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, KitAsyncState, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine],
+  imports: [NgTemplateOutlet, KitAsyncState, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink],
   templateUrl: './runner-view.html',
   styleUrl: './runner-view.css',
 })

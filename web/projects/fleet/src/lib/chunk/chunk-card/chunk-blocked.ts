@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import type { ChunkCardBlocked } from './chunk-card.model';
+import { KitRef } from '../../kit/kit-ref';
 
 /**
  * A chunk's blocked marking as one phrase: `blocked by <ref> (<state>)`, the ref in amber, a count of several blockers in
@@ -13,6 +14,7 @@ import type { ChunkCardBlocked } from './chunk-card.model';
 @Component({
   selector: 'fleet-chunk-blocked',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitRef],
   templateUrl: './chunk-blocked.html',
   styleUrl: './chunk-blocked.css',
 })

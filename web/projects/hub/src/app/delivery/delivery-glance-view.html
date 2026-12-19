@@ -15,7 +15,7 @@
         @if (row.chunk.lines[0]?.label; as label) {
           <span class="iss">{{ label }}</span>
         }
-        <span class="cid">{{ row.chunk.shortId }}</span>
+        <span fleetKitRef class="chunk-id">{{ row.chunk.shortId }}</span>
       </span>
       @if (row.chunk.titlesPending) {
         <fleet-kit-skeleton class="title-skeleton" [rows]="titleSkeletonRows(row.chunk.chunkId)" />

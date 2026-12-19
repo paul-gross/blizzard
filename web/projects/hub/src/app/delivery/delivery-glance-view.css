@@ -82,10 +82,9 @@
   color: var(--cyan);
   font-size: var(--fs-xs);
 }
-.cid {
+.chunk-id {
   flex: none;
   margin-left: auto;
-  color: var(--amber-hi);
   font-size: var(--fs-sm);
 }
 .title {

@@ -4,15 +4,16 @@ import { ChunkUrgency } from 'fleet/chunk-detail';
 import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, openWord, type Urgency } from 'fleet/core';
 import {
   KitAsyncState,
-  KitBadge,
-  KitPanel,
-  KitSkeleton,
-  projectTint,
-  toneColor,
   type KitAsyncStateValue,
+  KitBadge,
   type KitCountCell,
   KitCountStrip,
   KitCountStripSkeleton,
+  KitPanel,
+  KitRef,
+  KitSkeleton,
+  projectTint,
+  toneColor,
 } from 'fleet/kit';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -62,7 +63,7 @@ export interface Vitals {
 @Component({
   selector: 'app-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink],
+  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink, KitRef],
   templateUrl: './glance-view.html',
   styleUrl: './glance-view.css',
 })

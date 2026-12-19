@@ -51,14 +51,14 @@
                 <span class="repo-state">{{ repo.state }}</span>
               </div>
               @if (repo.branch; as branch) {
-                <span class="dim mono" [title]="branch">{{ branch }}</span>
+                <span fleetKitRef class="mono" [title]="branch">{{ branch }}</span>
               }
               <span class="repo-links">
                 @for (pr of repo.prs; track pr.text) {
-                  <a [href]="pr.url" target="_blank" rel="noopener noreferrer">PR {{ pr.text }}</a>
+                  <a fleetKitLink [href]="pr.url" target="_blank" rel="noopener noreferrer">PR {{ pr.text }}</a>
                 }
                 @if (repo.commit; as commit) {
-                  <a class="commit" [href]="commit.url" target="_blank" rel="noopener noreferrer">{{ commit.text }}</a>
+                  <a fleetKitRef [href]="commit.url" target="_blank" rel="noopener noreferrer">{{ commit.text }}</a>
                 }
                 @if (repo.lastAttempt; as last) {
                   <span class="last age" [title]="'last updated ' + last.title">{{ last.age }}</span>

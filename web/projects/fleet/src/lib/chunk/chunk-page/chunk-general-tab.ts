@@ -11,6 +11,7 @@ import { ChunkTimeline } from '../chunk-detail/chunk-timeline';
 import { chunkGraphLabel } from '../chunk-detail/graph-label';
 import { type WorkItemsState } from '../chunk-detail/work-items-state';
 import { KitPanel, KitPanelHeader } from '../../kit/kit-panel';
+import { KitLink } from '../../kit/kit-link';
 import { ChunkDelivery } from '../chunk-detail/chunk-delivery';
 import { ChunkEscalation } from '../chunk-detail/chunk-escalation';
 import { hasDelivery } from '../chunk-detail/has-delivery';
@@ -36,7 +37,7 @@ import { AppLink } from '../../core/app-scope';
 @Component({
   selector: 'fleet-chunk-general-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkAwaitingHuman, ChunkEscalation, ChunkFacts, ChunkIssuePane, ChunkTimeline, ChunkDelivery, KitPanel, KitPanelHeader, NgTemplateOutlet, RouterLink, AppLink],
+  imports: [ChunkAwaitingHuman, ChunkEscalation, ChunkFacts, ChunkIssuePane, ChunkTimeline, ChunkDelivery, KitPanel, KitPanelHeader, NgTemplateOutlet, RouterLink, AppLink, KitLink],
   templateUrl: './chunk-general-tab.html',
   styleUrl: './chunk-general-tab.css',
 })

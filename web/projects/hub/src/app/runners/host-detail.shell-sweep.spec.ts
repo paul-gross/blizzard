@@ -172,7 +172,7 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
       const url = root.querySelector<HTMLAnchorElement>('[data-testid="fleet-fact-url"] a')!;
       const probe = document.createElement('span');
       root.appendChild(probe);
-      probe.style.color = 'var(--amber)';
+      probe.style.color = 'var(--c-link)';
       expect(getComputedStyle(url).color).toBe(getComputedStyle(probe).color);
       expect(url.getAttribute('href')).toBe(HOST_URL);
       expect(url.getAttribute('rel')).toBe('noopener noreferrer');
@@ -180,11 +180,11 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
       url.focus();
       expect(document.activeElement).toBe(url);
       expect(url.matches(':focus-visible')).toBe(true);
-      probe.style.color = 'var(--amber-hi)';
+      probe.style.color = 'var(--c-focus)';
       const focused = getComputedStyle(url);
-      expect(focused.color).toBe(getComputedStyle(probe).color);
+      expect(focused.outlineColor).toBe(getComputedStyle(probe).color);
       expect(focused.outlineStyle).toBe('solid');
-      expect(focused.outlineWidth).toBe('2px');
+      expect(focused.outlineWidth).toBe('1px');
       probe.remove();
       url.blur();
 

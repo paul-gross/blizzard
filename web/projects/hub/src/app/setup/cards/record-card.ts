@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Directive, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppLink } from 'fleet/shell';
+import { KitLink } from 'fleet/kit';
 
 /** A card's left accent: grey by default; `ranked` reads the reorder tone, cyan. */
 export type RecordCardAccent = 'default' | 'ranked';
@@ -13,7 +14,7 @@ export type RecordCardAccent = 'default' | 'ranked';
 @Component({
   selector: 'app-record-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppLink, RouterLink],
+  imports: [AppLink, RouterLink, KitLink],
   templateUrl: './record-card.html',
   styleUrl: './record-card.css',
   host: {

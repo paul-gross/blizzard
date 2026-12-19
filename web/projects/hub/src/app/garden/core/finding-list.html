@@ -30,7 +30,7 @@
             <div class="fl-hdr">
               <div class="fl-hdr-primary">
                 <span class="fl-class">{{ row.findingClass }}</span>
-                <span class="fl-ref" [title]="row.findingId">{{ compactRef(row.findingId) }}</span>
+                <span fleetKitRef class="fl-ref" [title]="row.findingId">{{ compactRef(row.findingId) }}</span>
               </div>
               @if (row.routineName || row.scopeSlug || row.source === 'review') {
                 <div class="fl-hdr-secondary">
@@ -55,6 +55,7 @@
                     }
                     @if (row.raisedByChunkId; as raisedByChunkId) {
                       <a
+                        fleetKitRef
                         class="fl-raised-by"
                         [routerLink]="['/board', 'chunk', raisedByChunkId] | appLink"
                         [title]="raisedByChunkId"

@@ -20,7 +20,7 @@
         <div class="ev" data-testid="activity-row" [attr.data-kind]="row.type">
           <span class="t" data-testid="activity-time">{{ row.time }}</span>
           <div class="m-block">
-            <span class="m" data-testid="activity-message">{{ row.message }}</span>
+            <span class="m" data-testid="activity-message">@if (row.chunkRef; as ref) {<span fleetKitRef>{{ ref }}</span>}{{ row.message }}</span>
             @if (row.detail) {
               <span class="d" data-testid="activity-detail">{{ row.detail }}</span>
             }

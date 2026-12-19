@@ -14,16 +14,16 @@
     <div class="row" data-testid="delivery-row">
       <span>{{ row.repo }}</span>
       @if (row.openPr; as pr) {
-        <a data-testid="delivery-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">Open PR #{{ pr.number }}</a>
+        <a fleetKitLink data-testid="delivery-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">Open PR #{{ pr.number }}</a>
       }
       @if (row.closedPr; as pr) {
-        <a data-testid="delivery-closed-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">Closed PR #{{ pr.number }}</a>
+        <a fleetKitLink data-testid="delivery-closed-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">Closed PR #{{ pr.number }}</a>
       }
       @if (row.landed; as landed) {
         @if (landed.url; as url) {
-          <a data-testid="delivery-landed-link" [href]="url" [attr.title]="landed.commit_hash" target="_blank" rel="noopener noreferrer">{{ row.sha }}</a>
+          <a fleetKitRef data-testid="delivery-landed-link" [href]="url" [attr.title]="landed.commit_hash" target="_blank" rel="noopener noreferrer">{{ row.sha }}</a>
         } @else {
-          <span data-testid="delivery-landed-text" [attr.title]="landed.commit_hash">{{ row.sha }}</span>
+          <span fleetKitRef data-testid="delivery-landed-text" [attr.title]="landed.commit_hash">{{ row.sha }}</span>
         }
       }
     </div>

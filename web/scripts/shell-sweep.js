@@ -281,14 +281,15 @@
  *     and at 390/320px.
  *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts — the
  *     fleet chunk card's and list row's left edge resolve to `toneColor` in every tone;
- *     card ids stay gold, list-row ids retain their tone, and selected edges turn cyan.
+ *     chunk ids stay gold, and selected edges turn cyan.
  *   - projects/hub/src/app/board/board-shell/board-column.shell-sweep.spec.ts — the
  *     READY and BACKLOG whole-card drag cue: its decorative token-coloured dots
  *     resolve as a two-wide grid only when reordering is armed.
  *   - projects/hub/src/app/board/board-list/board-list.shell-sweep.spec.ts — the board
  *     list's rows stay inside the list, an armed row's reorder grip clears its lane icon,
  *     and the READY/BACKLOG line sits between the two ranked runs, at a wide centre
- *     column and at the narrowest the desktop board renders.
+ *     column and at the narrowest the desktop board renders. A row's pull request and
+ *     commit links keep their whole focus ring.
  *   - projects/hub/src/app/board/board-shell/board-shell.shell-sweep.spec.ts — a
  *     120-character current-node name truncates inside its card: every lane stays
  *     inside a 1440px viewport.
@@ -326,6 +327,8 @@
  *     pane, sized to `--master-list-col`, at 1024px, and genuinely stacks above it with
  *     no horizontal overflow at 390/320px — the `@media (min-width: 720px)` row/column
  *     flip jsdom cannot resolve.
+ *   - projects/fleet/src/lib/kit/kit-ref-link.shell-sweep.spec.ts — the kit ref's and link's
+ *     role colours, hover underline and keyboard focus ring
  *   - projects/fleet/src/lib/kit/kit-tabs.shell-sweep.spec.ts — the kit tab strip's
  *     sub variant renders 30px tall on `--panel-deep` with a cyan active tab, beside
  *     the 32px amber-active top strip, at 1280px and 390px.
@@ -448,6 +451,7 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-ref-link.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tabs.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-accordion-section.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select-list.shell-sweep.spec.ts' },

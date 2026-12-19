@@ -1,11 +1,6 @@
 :host {
   display: contents;
 }
-.d-title .id:hover,
-.d-title .id:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
 .d-sub .st {
   color: var(--label);
   font-size: var(--fs-sm);

@@ -133,7 +133,7 @@ describe('ChunkArtifactBody', () => {
     it('shows the commit as its first seven characters, the full hash in its title', async () => {
       const commit = (await render('full')).querySelector('.a-commit');
       expect(commit?.textContent?.trim()).toBe('@ 0123456');
-      expect(commit?.getAttribute('title')).toBe(LINKED.commit_hash);
+      expect(commit?.querySelector('[fleetKitRef]')?.getAttribute('title')).toBe(LINKED.commit_hash);
     });
 
     it('links the branch out in full mode', async () => {
@@ -256,6 +256,33 @@ describe('ChunkArtifactBody', () => {
     await fixture.whenStable();
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="artifact-bounce-raw"]')?.textContent).toBe(raw);
+  });
+
+  it('renders each unlanded branch as a ref and its pull request as a link', async () => {
+    const raw = JSON.stringify({
+      cause: 'failure',
+      detail: 'two repositories did not land',
+      unlanded: [
+        { repo: 'acme/one', branch: 'feat/x', commit: 'a1', pr: { number: 7, url: 'https://forge.example/acme/one/pull/7' } },
+        { repo: 'acme/two', branch: 'feat/y', commit: 'b2', pr: null },
+      ],
+    });
+    const fixture = TestBed.createComponent(ChunkArtifactBody);
+    fixture.componentRef.setInput('artifact', { ...ASSET, key: 'bounce-envelope', name: 'bounce-envelope', content: raw });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const withPr = el.querySelector('[data-testid="artifact-bounce-unlanded-0"]')!;
+    expect(withPr.textContent).toBe('acme/one @ feat/x, PR #7');
+    expect(withPr.querySelector('span[fleetKitRef]')?.textContent).toBe('feat/x');
+    const pr = withPr.querySelector<HTMLAnchorElement>('a[fleetKitLink]');
+    expect(pr?.textContent).toBe('PR #7');
+    expect(pr?.getAttribute('href')).toBe('https://forge.example/acme/one/pull/7');
+
+    const withoutPr = el.querySelector('[data-testid="artifact-bounce-unlanded-1"]')!;
+    expect(withoutPr.textContent).toBe('acme/two @ feat/y');
+    expect(withoutPr.querySelector('span[fleetKitRef]')?.textContent).toBe('feat/y');
+    expect(withoutPr.querySelector('a')).toBeNull();
   });
 
   it.each([

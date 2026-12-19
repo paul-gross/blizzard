@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { KitAsyncState, type KitAsyncStateValue, KitBeacon, KitPanel, KitSwatch } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBeacon, KitPanel, KitRef, KitSwatch } from 'fleet/kit';
 
 import type { HostEnvGroup } from './host-environments.model';
 
@@ -15,7 +15,7 @@ import type { HostEnvGroup } from './host-environments.model';
 @Component({
   selector: 'app-host-environments',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBeacon, KitPanel, KitSwatch, RouterLink],
+  imports: [KitAsyncState, KitBeacon, KitPanel, KitSwatch, RouterLink, KitRef],
   templateUrl: './host-environments.html',
   styleUrl: './host-environments.css',
 })

@@ -2,7 +2,7 @@
   <!-- The chunk's identity in the hub header's order: the full id, then project · work item ·
        runner · status · node, then the chunk's worker beneath. -->
   <div class="d-title">
-    <a class="cid" data-testid="detail-chunk-ref" [routerLink]="[...linkBase(), chunkId()]" queryParamsHandling="merge">{{ chunkId() }}</a>
+    <a fleetKitRef class="chunk-id" data-testid="detail-chunk-ref" [routerLink]="[...linkBase(), chunkId()]" queryParamsHandling="merge">{{ chunkId() }}</a>
     <span class="d-sub">
       @if (projectName(); as project) {
         <span class="project" data-testid="detail-project" [title]="project">{{ project }}</span>

@@ -6,6 +6,7 @@ import { type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../c
 import { toEditBaseline } from '../core/routine.translate';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from '../core/routine-read.domain';
 import type { RunRow } from '../core/run.domain';
+import { revisionPins } from '../core/revision-pin.model';
 import type { Graph, GraphSummary } from '../../graphs/graph.domain';
 import { effectiveGraphByName } from './gardening-effective-graph';
 import type { RoutineLifecycleVars } from './routine-lifecycle.mutations';
@@ -70,18 +71,13 @@ export function measurementReadings(sweeps: RoutineSweeps | undefined): readonly
   }));
 }
 
-/** Each related scope's last sweep, its revisions rendered `repo@rev` in repo order —
- * `—` when the sweep pinned no revision. */
+/** Each related scope's last sweep, the revision each repository was swept at in repository order. */
 export function lastSweptRows(sweeps: RoutineSweeps | undefined): readonly LastSweptRowVm[] {
   return (sweeps?.lastSwept ?? []).map((row) => ({
     scopeSlug: row.scopeSlug,
     findingSetId: row.findingSetId,
     producedAt: row.producedAt,
-    revisionsLabel:
-      Object.entries(row.revisions)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([repo, rev]) => `${repo}@${rev}`)
-        .join(', ') || '—',
+    revisions: revisionPins(row.revisions),
   }));
 }
 

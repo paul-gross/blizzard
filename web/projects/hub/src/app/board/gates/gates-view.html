@@ -35,7 +35,7 @@
           [attr.data-chunk]="gate.chunk_id"
         >
           <span class="h">
-            <span class="cid" data-testid="rail-gate-chunk">{{ shortId(gate.chunk_id) }}</span>
+            <span fleetKitRef class="chunk-id" data-testid="rail-gate-chunk">{{ shortId(gate.chunk_id) }}</span>
             <span class="origin" data-testid="rail-gate-origin">{{ origin(gate) }}</span>
           </span>
           <span class="node" data-testid="rail-gate-node">{{ gate.node_name }}</span>

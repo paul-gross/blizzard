@@ -87,15 +87,6 @@ fleet-kit-panel,
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-.rp-run-ref {
-  color: var(--amber-hi);
-  text-decoration: none;
-}
-.rp-run-ref:hover,
-.rp-run-ref:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
 .rp-dot {
   margin: 0 8px;
   color: var(--label);
@@ -152,14 +143,6 @@ td:first-child {
   padding: 0;
   list-style: none;
   overflow-wrap: anywhere;
-}
-.rp-link {
-  color: var(--cyan);
-  text-decoration: none;
-}
-.rp-link:hover,
-.rp-link:focus-visible {
-  text-decoration: underline;
 }
 /* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
 fleet-kit-dialog {

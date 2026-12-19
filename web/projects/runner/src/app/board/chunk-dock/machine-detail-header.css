@@ -26,19 +26,12 @@
   min-width: 0;
   max-width: 100%;
 }
-.cid {
+.chunk-id {
   display: block;
-  color: var(--amber-hi);
   font-size: var(--fs-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-decoration: none;
-}
-.cid:hover,
-.cid:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .d-sub {
   display: flex;

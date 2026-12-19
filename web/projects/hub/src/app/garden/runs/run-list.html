@@ -38,7 +38,7 @@
             </div>
             <div class="rl-line rl-meta">
               <span class="rl-mode">{{ modeLabel(row.mode) }}</span>
-              <span class="rl-ref" [title]="row.chunkId" data-testid="rl-chunk-ref">{{ compactRef(row.chunkId) }}</span>
+              <span fleetKitRef class="rl-ref" [title]="row.chunkId" data-testid="rl-chunk-ref">{{ compactRef(row.chunkId) }}</span>
             </div>
             <div class="rl-line rl-seen">
               <fleet-when [iso]="row.mintedAt" />

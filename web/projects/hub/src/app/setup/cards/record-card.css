@@ -29,18 +29,13 @@
 /* Sized to its text so only the name itself is the link, not the row's empty width. */
 .name {
   flex: 0 1 auto;
-  color: var(--text);
   font-weight: 600;
   overflow-wrap: anywhere;
   min-width: 0;
   line-height: 24px;
 }
-a.name {
-  text-decoration: none;
-}
-a.name:hover,
-a.name:focus-visible {
-  text-decoration: underline;
+span.name {
+  color: var(--text);
 }
 /* What a typed card sets beside its name, e.g. "· built-in". */
 .aside {

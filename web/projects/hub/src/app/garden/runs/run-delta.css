@@ -53,18 +53,6 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-/* The chunk/finding-set/finding reference link — `chunk-artifact-body.css`'s own
- * `.a-branch` is this app's model for a reference link, matched here rather than
- * falling through to the browser's default (purple) link color. */
-.rd-ref {
-  color: var(--amber-hi);
-  text-decoration: none;
-}
-.rd-ref:hover,
-.rd-ref:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
 /* Every delivered set's own added/observed/gone triad stacks — never a side-by-side
  * layout that could let a narrow viewport clip or overlap one group against another. */
 .rd-groups {

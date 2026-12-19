@@ -7,11 +7,13 @@ import {
   type KitAsyncStateValue,
   KitBadge,
   KitButton,
-  KitFactList,
   type KitFact,
+  KitFactList,
+  KitLink,
   KitProseBlock,
-  type Tone,
+  KitRef,
   KitSwatch,
+  type Tone,
 } from 'fleet/kit';
 import { FleetFindingFactTimeline } from './finding-fact-timeline';
 import type { FindingExit, FindingFact, FindingSeverity, FindingSource, FindingState } from '../core/finding.domain';
@@ -84,7 +86,10 @@ export interface FindingPanelVm {
     KitProseBlock,
     FleetFindingFactTimeline,
     FleetWhen,
-    RouterLink, AppLink,
+    RouterLink,
+    AppLink,
+    KitRef,
+    KitLink,
   ],
   templateUrl: './finding-panel.html',
   styleUrl: './finding-panel.css',
