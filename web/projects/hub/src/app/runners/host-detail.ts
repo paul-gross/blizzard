@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 
 import { SubscriptionPaceGroup } from 'fleet/host';
-import { KitAsyncState, KitBadge, KitBeacon, type KitFact, KitFactList, KitPanel } from 'fleet/kit';
+import { KitAsyncState, KitBadge, KitBeacon, type KitFact, KitFactList, KitPanel, KitRef } from 'fleet/kit';
 import { HostOriginFact } from './host-origin-fact';
 import type { HostOrigin } from './host-origin.model';
 import { FleetRunnerRow } from './fleet-runner-row';
@@ -23,7 +23,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-host-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetRunnerRow, HostOriginFact, HostVerbBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, StatusLight, SubscriptionPaceGroup],
+  imports: [FleetRunnerRow, HostOriginFact, HostVerbBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, StatusLight, SubscriptionPaceGroup, KitRef],
   templateUrl: './host-detail.html',
   styleUrls: ['./fleet-detail.css', './host-detail.css'],
 })

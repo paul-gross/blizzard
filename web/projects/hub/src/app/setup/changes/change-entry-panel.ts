@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitSectionHead } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitLink, KitSectionHead } from 'fleet/kit';
 
 import { ConfigFieldDiff } from '../config-field-diff';
 import type { ChangeEntryVm } from './changes.model';
@@ -15,7 +15,7 @@ import { AppLink } from 'fleet/shell';
 @Component({
   selector: 'app-change-entry-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigFieldDiff, FleetWhen, KitAsyncState, KitSectionHead, RouterLink, AppLink],
+  imports: [ConfigFieldDiff, FleetWhen, KitAsyncState, KitSectionHead, RouterLink, AppLink, KitLink],
   templateUrl: './change-entry-panel.html',
   styleUrl: './change-entry-panel.css',
 })

@@ -21,6 +21,7 @@ import {
 import { chunkGraphLabel } from './graph-label';
 import { AppLink } from '../../core/app-scope';
 import { toneColor } from '../../kit/kit-badge';
+import { KitLink } from '../../kit/kit-link';
 import { verdictTone } from './verdict-tone';
 import { deriveActiveGraphHeader, deriveGraphHeaders } from './chunk-timeline-graphs.model';
 import { activatedKey, ranBy, rowSpan, rowTestid } from './chunk-timeline.model';
@@ -49,7 +50,7 @@ import { activatedKey, ranBy, rowSpan, rowTestid } from './chunk-timeline.model'
 @Component({
   selector: 'fleet-chunk-detail-timeline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitSectionHead, NgTemplateOutlet, SessionEfficiency, RouterLink, AppLink],
+  imports: [KitAsyncState, KitSectionHead, NgTemplateOutlet, SessionEfficiency, RouterLink, AppLink, KitLink],
   templateUrl: './chunk-timeline.html',
   styleUrl: './chunk-timeline.css',
 })

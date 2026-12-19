@@ -38,16 +38,3 @@
   gap: 8px;
 }
 
-/* Gold, not the user-agent blue this anchor inherited by carrying no class of its
-   own — `chunk-detail-header.css`'s `.d-title .id` is the app's own link treatment
-   (amber, undecorated until hover/focus), and the board is exactly what that link
-   points at there too. */
-.board-link {
-  color: var(--amber);
-  text-decoration: none;
-}
-.board-link:hover,
-.board-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}

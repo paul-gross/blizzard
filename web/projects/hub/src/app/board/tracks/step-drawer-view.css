@@ -32,32 +32,21 @@
 }
 .d-sub .chunk {
   flex: none;
-  color: var(--amber);
-  text-decoration: none;
-}
-.d-sub a.node,
-.d-sub a.runner {
-  text-decoration: none;
-}
-.d-sub .chunk:hover,
-.d-sub .chunk:focus-visible,
-.d-sub a.node:hover,
-.d-sub a.node:focus-visible,
-.d-sub a.runner:hover,
-.d-sub a.runner:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .d-sub .project {
   flex: none;
 }
 .d-sub .node {
   flex: none;
-  color: var(--label);
 }
 .d-sub .node b {
-  color: var(--snow);
   font-weight: normal;
+}
+.d-sub span.node {
+  color: var(--label);
+}
+.d-sub span.node b {
+  color: var(--snow);
 }
 .d-line fleet-kit-badge,
 .d-sub fleet-kit-badge {
@@ -69,7 +58,6 @@
 }
 .d-sub .runner {
   flex: none;
-  color: var(--cyan);
 }
 .d-sub .model {
   min-width: 0;

@@ -19,10 +19,6 @@
   flex: 1;
   min-height: 0;
 }
-/* Reference color for a finding id; this component links nowhere. */
-.fd-ref {
-  color: var(--amber-hi);
-}
 .fd-facts {
   flex: none;
 }

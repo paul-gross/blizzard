@@ -37,7 +37,7 @@
         } @else {
           <span class="tk-line" [title]="row.detail">
             <i class="tk-dot {{ row.runnerHue ?? '' }}" [class.tk-dot-halted]="row.status === 'halted'"></i>
-            <span class="tk-ref" [class.tk-halted]="row.status === 'halted'">{{ row.ref }}</span>
+            <span fleetKitRef class="tk-ref">{{ row.ref }}</span>
             <span class="tk-node">{{ row.node }}</span>
             <span class="tk-held" [class.tk-halted]="row.status === 'halted'">{{
               row.status === 'halted' ? 'halted · ' + row.escalation : row.inStep

@@ -3,10 +3,10 @@
   <span class="fe-class">{{ e.class }}</span>
   <span class="fe-locus">{{ e.locus }}</span>
   @if (e.ref) {
-    <span class="fe-ref" title="submission-local ref">{{ e.ref }}</span>
+    <span fleetKitRef class="fe-ref" title="submission-local ref">{{ e.ref }}</span>
   }
 </p>
 @if (e.introduced) {
-  <p class="fe-introduced">introduced <span [title]="e.introduced">{{ shortCommitHash(e.introduced) }}</span></p>
+  <p class="fe-introduced">introduced <span fleetKitRef [title]="e.introduced">{{ shortCommitHash(e.introduced) }}</span></p>
 }
 <fleet-kit-prose-block [text]="e.summary" [testid]="summaryTestid()" />

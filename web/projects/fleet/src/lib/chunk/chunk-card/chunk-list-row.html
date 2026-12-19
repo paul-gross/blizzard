@@ -23,7 +23,7 @@
   <ng-content select="[chunkRowLead]" />
   <div class="work">
     <span class="identity">
-      <span class="id" data-testid="list-row-id">{{ card().shortId }}</span>
+      <span fleetKitRef class="id" data-testid="list-row-id">{{ card().shortId }}</span>
       <ng-content select="[chunkRowUrgency]" />
     </span>
     @for (line of fold().shown; track $index) {
@@ -90,13 +90,13 @@
           <span class="merge-wait">awaiting merge</span>
         }
         @for (pr of card().openPrs ?? []; track pr.repo + ':' + pr.number) {
-          <a [href]="pr.url" target="_blank" rel="noopener noreferrer" [title]="pr.repo + ' PR #' + pr.number">#{{ pr.number }}</a>
+          <a fleetKitLink [href]="pr.url" target="_blank" rel="noopener noreferrer" [title]="pr.repo + ' PR #' + pr.number">#{{ pr.number }}</a>
         }
         @for (landed of card().landedRepos ?? []; track landed.repo) {
           @if (landed.url; as url) {
-            <a [href]="url" target="_blank" rel="noopener noreferrer" [title]="landed.repo + ' @ ' + landed.commit_hash">{{ shortCommitHash(landed.commit_hash) }}</a>
+            <a fleetKitRef [href]="url" target="_blank" rel="noopener noreferrer" [title]="landed.repo + ' @ ' + landed.commit_hash">{{ shortCommitHash(landed.commit_hash) }}</a>
           } @else {
-            <span class="commit" [title]="landed.repo + ' @ ' + landed.commit_hash">{{ shortCommitHash(landed.commit_hash) }}</span>
+            <span fleetKitRef [title]="landed.repo + ' @ ' + landed.commit_hash">{{ shortCommitHash(landed.commit_hash) }}</span>
           }
         }
       </span>

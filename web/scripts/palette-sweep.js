@@ -105,7 +105,6 @@ const PALETTE_EXEMPT_FILES = [
   'hub/src/app/delivery/delivery-glance-view.css',
   'hub/src/app/delivery/delivery-history-list.css',
   'hub/src/app/delivery/delivery-list.css',
-  'hub/src/app/events/event-detail-view.css',
   'hub/src/app/events/events-view.css',
   'hub/src/app/garden/cadences/cadence-list.css',
   'hub/src/app/garden/cadences/cadence-panel.css',

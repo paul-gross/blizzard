@@ -12,6 +12,7 @@ import { parseFindingDelta } from './parse-finding-delta';
 import { parseFindingSurvey } from './parse-finding-survey';
 import { parseCheckReport } from './parse-check-report';
 import { openWord } from '../../core/open-vocabulary.domain';
+import { KitRef } from '../../kit/kit-ref';
 
 /**
  * One artifact, rendered — the head (key, recency, kind) over a kind-dependent
@@ -43,7 +44,7 @@ import { openWord } from '../../core/open-vocabulary.domain';
 @Component({
   selector: 'fleet-chunk-detail-artifact-body',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkArtifactBounce, ChunkArtifactDelta, ChunkArtifactSurvey, FleetWhen],
+  imports: [ChunkArtifactBounce, ChunkArtifactDelta, ChunkArtifactSurvey, FleetWhen, KitRef],
   templateUrl: './chunk-artifact-body.html',
   styleUrl: './chunk-artifact-body.css',
 })

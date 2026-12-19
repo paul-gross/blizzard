@@ -13,14 +13,7 @@
 }
 .board-link {
   margin-left: auto;
-  color: var(--c-link);
-  text-decoration: none;
   letter-spacing: 0.06em;
-}
-.board-link:hover,
-.board-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .issue {
   font-size: var(--fs-xs);

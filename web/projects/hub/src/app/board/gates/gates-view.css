@@ -30,8 +30,7 @@ fleet-kit-panel.fill {
   align-items: baseline;
   gap: 6px;
 }
-.cid {
-  color: var(--amber-hi);
+.chunk-id {
   font-size: var(--fs-sm);
 }
 .origin {

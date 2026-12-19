@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { type LaneStatus, domainStatusTone, compactRef, FleetWhen, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitSwatch } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitRef, KitSwatch } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { ProjectMarker } from '../core/project-marker';
 
@@ -64,7 +64,7 @@ export interface RunListRowVm {
 @Component({
   selector: 'app-run-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen],
+  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen, KitRef],
   templateUrl: './run-list.html',
   styleUrl: './run-list.css',
 })

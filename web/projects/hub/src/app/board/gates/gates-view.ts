@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { compactRef, runnerDisplayName } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitRef } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { BoardDecisionPresentation } from './gates.domain';
 
@@ -17,7 +17,7 @@ import type { BoardDecisionPresentation } from './gates.domain';
 @Component({
   selector: 'app-gates-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow],
+  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef],
   templateUrl: './gates-view.html',
   styleUrl: './gates-view.css',
 })

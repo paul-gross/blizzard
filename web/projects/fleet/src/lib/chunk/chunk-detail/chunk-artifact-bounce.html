@@ -1,3 +1,10 @@
 <fleet-chunk-artifact-raw-disclosure [raw]="raw()" [testid]="testid() + '-bounce'">
-  <fleet-kit-fact-list [rows]="rows()" [testid]="testid() + '-bounce-facts'" />
+  <ng-template #unlandedValue>
+    <ul class="unlanded">
+      @for (repo of envelope().unlanded; track $index) {
+        <li [attr.data-testid]="testid() + '-bounce-unlanded-' + $index">{{ repo.repo }} &#64; <span fleetKitRef>{{ repo.branch }}</span>@if (repo.pr; as pr) {, <a fleetKitLink [href]="pr.url" target="_blank" rel="noopener noreferrer" [title]="pr.url">PR #{{ pr.number }}</a>}</li>
+      }
+    </ul>
+  </ng-template>
+  <fleet-kit-fact-list [rows]="factRows(unlandedValue)" [testid]="testid() + '-bounce-facts'" />
 </fleet-chunk-artifact-raw-disclosure>

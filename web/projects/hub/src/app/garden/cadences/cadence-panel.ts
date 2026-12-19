@@ -11,10 +11,12 @@ import {
   KitErrorLine,
   type KitFact,
   KitFactList,
+  KitLink,
   KitPanel,
+  KitRef,
   KitSectionHead,
-  type Tone,
   KitSwatch,
+  type Tone,
 } from 'fleet/kit';
 import type { ComboOption } from 'fleet/kit/combobox';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
@@ -127,6 +129,8 @@ export interface ChoreFormVm {
     KitSectionHead,
     AppLink,
     RouterLink,
+    KitRef,
+    KitLink,
   ],
   templateUrl: './cadence-panel.html',
   styleUrl: './cadence-panel.css',

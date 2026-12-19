@@ -109,7 +109,7 @@
 
         <ng-template #graphValue>
           @if (panel.record.graphId; as graphId) {
-            <a class="rp-link" data-testid="gardening-routine-graph-link" [routerLink]="['/graphs', graphId] | appLink">{{
+            <a fleetKitLink data-testid="gardening-routine-graph-link" [routerLink]="['/graphs', graphId] | appLink">{{
               panel.record.graphName
             }}</a>
           } @else {
@@ -128,7 +128,7 @@
             <ul class="rp-kept-by">
               @for (k of panel.keptBy ?? []; track k.cadenceSlug + k.choreKey) {
                 <li [attr.data-testid]="'gardening-routine-kept-by-' + k.cadenceSlug + '-' + k.choreKey">
-                  <a class="rp-link" [routerLink]="cadenceLink(k.cadenceSlug) | appLink">{{
+                  <a fleetKitLink [routerLink]="cadenceLink(k.cadenceSlug) | appLink">{{
                     k.cadenceName
                   }}</a>
                   · chore {{ k.choreKey }}
@@ -160,7 +160,7 @@
               @for (r of panel.recentRuns ?? []; track r.chunkId) {
                 <li [attr.data-testid]="'gardening-routine-recent-run-' + r.chunkId">
                   <span class="rp-run-what"
-                    ><a class="rp-run-ref" [routerLink]="['/gardening', 'runs', r.chunkId] | appLink" [title]="r.chunkId">{{
+                    ><a fleetKitRef [routerLink]="['/gardening', 'runs', r.chunkId] | appLink" [title]="r.chunkId">{{
                       compactRef(r.chunkId)
                     }}</a
                     ><span class="rp-dot">·</span>{{ r.scopeSlug }}<span class="rp-dot">·</span>{{ r.mode
@@ -247,7 +247,7 @@
                 } @else {
                   <td class="rp-never" data-testid="gardening-routine-last-swept-never">never</td>
                 }
-                <td>{{ row.revisionsLabel }}</td>
+                <td>@for (pin of row.revisions; track pin.repo) {@if (!$first) {, }{{ pin.repo }}&#64;<span fleetKitRef>{{ pin.revision }}</span>} @empty {—}</td>
               </tr>
             }
           </tbody>

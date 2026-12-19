@@ -26,6 +26,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.chunk-id {
+  align-self: flex-start;
+  font-size: var(--fs-xs);
+}
 .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;

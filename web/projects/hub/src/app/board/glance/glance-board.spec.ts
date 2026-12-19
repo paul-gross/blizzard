@@ -501,7 +501,7 @@ describe('GlanceBoard — work items', () => {
     const row = card(fixture.nativeElement as HTMLElement, CHUNK_ID);
 
     expect(row?.querySelector('.head [data-testid="glance-work-ref"]')?.textContent?.trim()).toBe('toy-api#4');
-    expect(row?.querySelector('.head .cid')?.textContent?.trim()).toMatch(/^C-/);
+    expect(row?.querySelector('.head .chunk-id')?.textContent?.trim()).toMatch(/^C-/);
     expect(row?.querySelector('[data-testid="glance-title"]')?.textContent?.trim()).toBe('Add idempotency keys to POST /payments');
     expect(row?.querySelector('[data-testid="glance-title-skeleton"]')).toBeNull();
     expect(stub.forRoute('/api/work-items', 'GET')).toHaveLength(1);

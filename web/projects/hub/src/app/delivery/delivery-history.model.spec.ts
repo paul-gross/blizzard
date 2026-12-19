@@ -61,7 +61,9 @@ const place = (flowId: string, position: number, state: KnownPlace | 'mystery', 
   ({ flow_id: flowId, position, state: state === 'mystery' ? { kind: 'unknown', raw: state } : state, in_line: ['next', 'waiting', 'polling'].includes(state), ...fields, branch: 'master', next_poll_at: null, repository_name: null, repository_slug: null, resource: flowId });
 
 const detail = (fields: Partial<ChunkDetail>): ChunkDetail => chunkDetail({ chunk_id: 'ch_1', history: [], ...fields });
-const texts = (d: ChunkDetail) => deliveryHistory(d, FORGES, FIXTURE_NOW).map((entry) => entry.text);
+/** An entry's line as it reads: its text, then the commit a landing wrote. */
+const line = (entry: { text: string; commit: string | null }) => (entry.commit === null ? entry.text : `${entry.text} ${entry.commit}`);
+const texts = (d: ChunkDetail) => deliveryHistory(d, FORGES, FIXTURE_NOW).map(line);
 
 describe('deliveryHistory', () => {
   it('renders a newer fact kind using its raw spelling', () => {
@@ -91,7 +93,7 @@ describe('deliveryHistory', () => {
       fact('fl_a', 'landed', 9, { revision: '9f2c4e1a7b3d5860fedcba98' }),
     ];
     const history = deliveryHistory(detail({ flow_record: record }), FORGES, FIXTURE_NOW);
-    expect(history.map((entry) => entry.text)).toEqual([
+    expect(history.map(line)).toEqual([
       'landed 9f2c4e1',
       expect.stringMatching(/^waiting on checks · 2 polls · \d\d:\d\d–\d\d:\d\d$/),
       'queued',
@@ -326,7 +328,12 @@ describe('deliveryDrawerView', () => {
   it('folds a landing turn fenced off its routing — no verdict — into the landed entry its merge wrote', () => {
     const fenced = [fact('fl_a', 'turn-started', 8), fact('fl_a', 'landed', 7, { revision: '9f2c4e1a7b3d5860fedcba98' }), { ...fact('fl_a', 'turn-ended', 7, { outcome: 'landed' }), verdict: null }];
     const history = deliveryHistory(detail({ flow_record: fenced }), FORGES, FIXTURE_NOW);
-    expect(history.map((entry) => [entry.text, entry.tone])).toEqual([['landed 9f2c4e1', 'done']]);
+    expect(history.map((entry) => [entry.text, entry.commit, entry.tone])).toEqual([['landed', '9f2c4e1', 'done']]);
+  });
+
+  it('keeps two repositories landing different commits at one moment as two entries', () => {
+    const record = [fact('fl_a', 'landed', 7, { revision: '9f2c4e1a7b3d5860fedcba98' }), fact('fl_b', 'landed', 7, { revision: 'a1b2c3d4e5f60718293a4b5c' })];
+    expect([...texts(detail({ flow_record: record }))].sort()).toEqual(['landed 9f2c4e1', 'landed a1b2c3d']);
   });
 
   it('sums the attempts and bounces, and spans the delivery from first submission to landing once every repository has landed', () => {

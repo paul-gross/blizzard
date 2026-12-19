@@ -50,14 +50,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--c-ref);
-  text-decoration: none;
   white-space: nowrap;
-}
-a.chunk:hover,
-a.chunk:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .sw-none {
   flex: none;

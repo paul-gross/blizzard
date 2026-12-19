@@ -13,7 +13,7 @@ import { type ChunkControl, ChunkUrgency } from 'fleet/chunk-detail';
 import { ChunkActionsMenu } from 'fleet/chunk-detail/actions';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
 import { runnerDisplayName, runnerTitle } from 'fleet/core';
-import { KitCloseButton, KitSwatch } from 'fleet/kit';
+import { KitCloseButton, KitRef, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
 type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' | 'work_refs' | 'pause' | 'route' | 'terminal' | 'urgency' |
@@ -38,6 +38,7 @@ type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' 
     ChunkUrgency,
     RouterLink,
     AppLink,
+    KitRef,
   ],
   templateUrl: './chunk-detail-header.html',
   styleUrls: ['../drawer/drawer-header.css', './chunk-detail-header.css'],

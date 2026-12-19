@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitRef } from 'fleet/kit';
 
 /** One rendered Activity feed row — the logged frame plus its display strings.
  * `detail` is the row's optional second line. */
@@ -8,6 +8,8 @@ export interface ActivityRow {
   readonly seq: number;
   readonly type: string;
   readonly time: string;
+  /** The short id of the chunk the message opens with, which `message` then leaves out. */
+  readonly chunkRef?: string;
   readonly message: string;
   readonly detail?: string;
 }
@@ -23,7 +25,7 @@ export interface ActivityRow {
 @Component({
   selector: 'app-activity-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel],
+  imports: [KitAsyncState, KitPanel, KitRef],
   templateUrl: './activity-view.html',
   styleUrl: './activity-view.css',
 })

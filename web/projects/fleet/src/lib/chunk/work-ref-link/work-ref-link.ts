@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import type { ChunkWorkRef } from '../chunk-page/chunk-detail.model';
+import { KitLink } from '../../kit/kit-link';
 
 /** How a {@link WorkRefLink} looks: `inline` and `wrapping` are the identity line's two header looks — one
  * clipped with an ellipsis, one breaking mid-token for a phone-width page — and `chip` is the row/card chip. */
@@ -19,6 +20,7 @@ export type WorkRefLinkAppearance = 'inline' | 'wrapping' | 'chip';
 @Component({
   selector: 'fleet-work-ref-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitLink],
   templateUrl: './work-ref-link.html',
   styleUrl: './work-ref-link.css',
 })

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 
 import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, type Tone, toneColor, KitSwatch } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitRef, KitSwatch, type Tone, toneColor } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { FindingExit, FindingSeverity, FindingSource, FindingState } from './finding.domain';
 import { findingSeverityTone, findingStateTone, isFindingExited, isFindingGoneFlagged } from './finding-state';
@@ -59,7 +59,7 @@ export interface FindingListRowVm {
 @Component({
   selector: 'app-finding-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen, RouterLink, AppLink],
+  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen, RouterLink, AppLink, KitRef],
   templateUrl: './finding-list.html',
   styleUrl: './finding-list.css',
 })

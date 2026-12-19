@@ -13,7 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { KitAsyncState, type KitAsyncStateValue, KitButton } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitButton, KitRef } from 'fleet/kit';
 import { KitChips, type KitChipOption } from 'fleet/kit/chips';
 import type { DataSet } from 'vis-data';
 import type { DataItem, Timeline, TimelineOptions } from 'vis-timeline/standalone';
@@ -60,7 +60,7 @@ interface RowBox {
 @Component({
   selector: 'app-tracks-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitButton, KitChips, NodeStrip],
+  imports: [KitAsyncState, KitButton, KitChips, NodeStrip, KitRef],
   templateUrl: './tracks-view.html',
   styleUrl: './tracks-view.css',
 })

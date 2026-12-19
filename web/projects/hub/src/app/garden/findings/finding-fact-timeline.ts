@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { injectNowSignal } from 'fleet/core';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitRef } from 'fleet/kit';
 
 import type { FindingFact } from '../core/finding.domain';
 import { deriveFactTimelineRows, type FindingFactRow } from './finding-fact-timeline-rows';
@@ -20,7 +20,7 @@ import { deriveFactTimelineRows, type FindingFactRow } from './finding-fact-time
 @Component({
   selector: 'app-finding-fact-timeline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState],
+  imports: [KitAsyncState, KitRef],
   templateUrl: './finding-fact-timeline.html',
   styleUrl: './finding-fact-timeline.css',
 })

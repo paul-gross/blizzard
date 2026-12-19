@@ -107,6 +107,19 @@ describe('activityRows', () => {
     expect(row.message).toBe(`runner r1 ${verb}`);
   });
 
+  it('lifts the chunk ref off the front of a message that opens with it, and off no other', () => {
+    const chunk_id = 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9';
+    const [runner, asked] = activityRows(
+      [
+        event(1, 0, { type: HubEventType.QUESTION_ASKED, data: { chunk_id } }),
+        event(2, 0, { type: HubEventType.RUNNER_CHANGED, data: { chunk_id, runner_id: 'r1', runner_kind: 'paused' } }),
+      ],
+      NO_HOSTS,
+    );
+    expect([asked.chunkRef, asked.message]).toEqual(['C-3YJ9', ' asked a question']);
+    expect([runner.chunkRef, runner.message]).toEqual([undefined, 'runner r1 paused']);
+  });
+
   it('reads a runner change with no kind as changed', () => {
     const [row] = activityRows([event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', runner_kind: null } })], NO_HOSTS);
     expect(row.message).toBe('runner r1 changed');

@@ -50,7 +50,7 @@
           @for (claim of row().claims; track claim.chunkId) {
             <li class="claim">
               <a class="claim-link" data-testid="fleet-runner-claim-link" [routerLink]="['/board', 'chunk', claim.chunkId] | appLink">
-                <span class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
+                <span fleetKitRef class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
                 <span class="node" [title]="claim.node">{{ claim.node }}</span>
                 <span class="sep">·</span>
                 <span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span>

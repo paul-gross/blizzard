@@ -59,7 +59,7 @@
         <span class="merge-wait" data-testid="card-merge-wait">Awaiting your merge</span>
       }
       @for (pr of card().openPrs ?? []; track pr.repo + ':' + pr.number) {
-        <a data-testid="card-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">{{ pr.repo }} PR #{{ pr.number }}</a>
+        <a fleetKitLink data-testid="card-pr-link" [href]="pr.url" target="_blank" rel="noopener noreferrer">{{ pr.repo }} PR #{{ pr.number }}</a>
       }
     </div>
   }
@@ -90,6 +90,6 @@
     @if (gated()) {
       <fleet-kit-badge class="gate" data-testid="chunk-gate" tone="waiting" variant="pill">gate</fleet-kit-badge>
     }
-    <span class="card-id" data-testid="chunk-id">{{ card().shortId }}</span>
+    <span fleetKitRef class="card-id" data-testid="chunk-id">{{ card().shortId }}</span>
   </span>
 </div>

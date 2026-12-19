@@ -119,7 +119,7 @@
               @for (routine of panel.relatedRoutines ?? []; track routine.slug) {
                 <li>
                   <a
-                    class="sp-routine-link"
+                    fleetKitLink
                     [routerLink]="routineLink(routine.slug) | appLink"
                     [attr.data-testid]="'gardening-scope-panel-routine-' + routine.slug"
                     >{{ routine.name }}</a

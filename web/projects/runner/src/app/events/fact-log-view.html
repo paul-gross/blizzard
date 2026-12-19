@@ -17,10 +17,10 @@
       <span class="runner" data-testid="fact-runner">{{ fact.owner.label }}</span>
       <b class="kind">{{ fact.kind }}</b>
       @if (fact.chunk_id; as chunk) {
-        <b class="ref">{{ ref(chunk) }}</b>
+        <b fleetKitRef class="ref">{{ ref(chunk) }}</b>
       }
       @if (fact.lease_id; as lease) {
-        <b class="ref lease">{{ ref(lease) }}</b>
+        <b class="ref">{{ ref(lease) }}</b>
       }
     </span>
   </div>

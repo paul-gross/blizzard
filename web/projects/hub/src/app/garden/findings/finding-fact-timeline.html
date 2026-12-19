@@ -23,7 +23,7 @@
           <p class="proposal" data-testid="finding-fact-proposal">answers proposal {{ row.proposalId }}</p>
         }
         @if (row.supersededBy) {
-          <p class="superseded-by" data-testid="finding-fact-superseded-by">superseded by {{ row.supersededBy }}</p>
+          <p class="superseded-by" data-testid="finding-fact-superseded-by">superseded by <span fleetKitRef>{{ row.supersededBy }}</span></p>
         }
       </li>
     }

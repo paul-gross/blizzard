@@ -32,9 +32,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--amber);
   font-size: var(--fs-sm);
-  text-decoration: none;
 }
 .edge-icon {
   --lane-icon-size: 14px;
@@ -46,14 +44,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.edge:hover .edge-ref,
-.edge:focus-visible .edge-ref {
-  color: var(--amber-hi);
-  text-decoration: underline;
-}
-.edge:focus-visible {
-  outline: none;
 }
 .empty {
   color: var(--label-dim);

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FleetWhen, domainStatusTone } from 'fleet/core';
-import { KitBadge, toneColor } from 'fleet/kit';
+import { KitBadge, KitLink, toneColor } from 'fleet/kit';
 
 import type { hubLink } from '../../core/runner-health.model';
 import type { FleetSummary } from '../../core/runner-status.domain';
@@ -9,7 +9,7 @@ import type { HubSummary } from './hub-panel.model';
 @Component({
   selector: 'app-hub-panel-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitBadge],
+  imports: [FleetWhen, KitBadge, KitLink],
   templateUrl: './hub-panel-view.html',
   styleUrl: './hub-panel-view.css',
 })

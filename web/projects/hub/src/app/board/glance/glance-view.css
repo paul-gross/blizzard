@@ -114,7 +114,7 @@
   flex: 1;
   min-width: 0;
 }
-.head .cid {
+.head .chunk-id {
   flex: none;
   margin-left: auto;
 }
@@ -223,8 +223,7 @@ fleet-chunk-blocked {
   text-transform: uppercase;
   white-space: nowrap;
 }
-.cid {
-  color: var(--amber-hi);
+.chunk-id {
   font-size: var(--fs-sm);
 }
 .num {

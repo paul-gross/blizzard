@@ -9,6 +9,8 @@ import { KitBadge } from '../../kit/kit-badge';
 import { KitMarkdown } from '../../kit/kit-markdown';
 import { KitSectionHead } from '../../kit/kit-section-head';
 import type { Tone } from '../../kit/tone';
+import { KitRef } from '../../kit/kit-ref';
+import { KitLink } from '../../kit/kit-link';
 import { injectRunnerHostNames, runnerDisplayName } from '../../core/runner-display-name';
 import { AppLink } from '../../core/app-scope';
 import { openLookup } from '../../core/open-lookup';
@@ -51,7 +53,7 @@ const PRIORITY_TONE = openLookup<'low' | 'normal' | 'high', Tone>({ high: 'needs
 @Component({
   selector: 'fleet-chunk-issue-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAccordionGroup, KitAccordionSection, KitAsyncState, KitBadge, KitMarkdown, KitSectionHead, RouterLink, AppLink],
+  imports: [KitAccordionGroup, KitAccordionSection, KitAsyncState, KitBadge, KitMarkdown, KitSectionHead, RouterLink, AppLink, KitRef, KitLink],
   templateUrl: './chunk-issue-list.html',
   styleUrl: './chunk-issue-list.css',
 })

@@ -40,12 +40,8 @@
   font-weight: normal;
 }
 .ref {
-  color: var(--c-ref);
   font-weight: normal;
   margin-left: 6px;
-}
-.ref.lease {
-  color: var(--c-meta);
 }
 .runner {
   margin-right: 6px;

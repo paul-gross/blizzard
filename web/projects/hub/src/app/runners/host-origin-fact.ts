@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { KitLink } from 'fleet/kit';
 
 import type { HostOrigin } from './host-origin.model';
 
@@ -6,6 +7,7 @@ import type { HostOrigin } from './host-origin.model';
 @Component({
   selector: 'app-host-origin-fact',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitLink],
   styleUrls: ['./host-detail.css'],
   templateUrl: './host-origin-fact.html',
 })

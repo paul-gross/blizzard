@@ -23,6 +23,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.branch {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .meta-label {
   color: var(--label-dim);
   font-size: var(--fs-label);
