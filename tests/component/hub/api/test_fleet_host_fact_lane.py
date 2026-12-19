@@ -11,6 +11,7 @@ from threading import Thread
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
 from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
 from blizzard.hub.domain.execution.facts import PushedFact
@@ -108,6 +109,31 @@ def test_host_sample_keeps_valid_windows_and_ignores_unknown_entry_keys(tmp_path
     assert _push(hub, host, empty)["applied"] == [2]
     view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
     assert view["subscription_usage"][0]["windows"] == []
+
+
+@pytest.mark.parametrize(
+    ("sent", "reasons"),
+    [({"windows": "bogus"}, ["not a list"]), ({"windows": None}, ["not a list"]), ({}, [])],
+    ids=["string", "null", "omitted"],
+)
+def test_a_present_non_list_windows_value_warns_and_the_host_sample_still_lands(
+    tmp_path: Path, sent: dict[str, object], reasons: list[str]
+) -> None:
+    hub = build_hub(tmp_path)
+    host = _host(hub)
+    sample = _sample(1)
+    del sample["payload"]["windows"]
+    sample["payload"].update(sent)
+
+    with capture_logs() as logs:
+        assert _push(hub, host, sample)["applied"] == [1]
+
+    view = hub.client.get(f"/api/hosts/{host['host_id']}").json()
+    assert [(usage["slug"], usage["windows"]) for usage in view["subscription_usage"]] == [("anthropic", [])]
+    warnings = [entry for entry in logs if entry["event"] == "dropped malformed external usage window"]
+    assert [(w["host_id"], w["slug"], w["seq"], w["reason"]) for w in warnings] == [
+        (host["host_id"], "anthropic", 1, reason) for reason in reasons
+    ]
 
 
 def test_a_batch_is_applied_once_and_a_replay_is_reacknowledged(tmp_path: Path) -> None:

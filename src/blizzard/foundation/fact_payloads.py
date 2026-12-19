@@ -24,8 +24,12 @@ def _optional_string(value: object) -> str | None:
 
 def _windows(value: object) -> list[UsageWindowEntry]:
     windows = _AdmittedWindows()
+    entries = as_list(value)
+    if entries is None:
+        windows.dropped = ("not a list",)
+        return windows
     dropped: list[str] = []
-    for entry in as_list(value) or []:
+    for entry in entries:
         admitted = admit_usage_window(entry)
         if isinstance(admitted, str):
             dropped.append(admitted)
