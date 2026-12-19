@@ -93,11 +93,13 @@
   </fleet-kit-async-state>
 </fleet-kit-panel>
 <ng-template #lastReport>
-  {{ detail().card.lastSeenLabel }}
+  <span class="date">{{ detail().card.lastSeenLabel }}</span>
   @if (detail().card.reportedAgo; as ago) {
-    <span class="mut">{{ ago }}</span>
+    <span class="mut">{{ ' ' }}{{ ago }}</span>
   }
 </ng-template>
+<ng-template #registered><span class="date">{{ factValue('registered') }}</span></ng-template>
+<ng-template #added><span class="date">{{ factValue('added') }}</span></ng-template>
 <ng-template #url>
   <app-host-origin-fact [origin]="urlOrigin()" />
 </ng-template>

@@ -35,6 +35,9 @@
   border-left: 2px solid var(--line);
   padding-left: 8px;
 }
+.pp-closure fleet-when {
+  color: var(--c-meta);
+}
 .pp-closure fleet-kit-prose-block {
   display: block;
   margin: 4px 0;

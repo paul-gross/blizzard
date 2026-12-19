@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 
 import { FleetScopePanel, type ScopePanelVm } from './scope-panel';
 import { SCOPE_DESCRIPTION_RULES } from './scope.form';
@@ -84,6 +84,27 @@ function onScreen(el: Element | null, width: number, what: string) {
 }
 
 describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('renders the sweep date as metadata and description as body at %ipx', async (width) => {
+    const style = document.createElement('style');
+    style.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+    document.head.appendChild(style);
+    try {
+      await sweep(width, async () => {
+        const { root } = await render({ vm: VM, state: 'ready' });
+        const probe = document.createElement('span');
+        root.appendChild(probe);
+        probe.style.color = 'var(--c-meta)';
+        const meta = getComputedStyle(probe).color;
+        probe.style.color = 'var(--c-body)';
+        const body = getComputedStyle(probe).color;
+        expect(meta).not.toBe(body);
+        expect(getComputedStyle(root.querySelector<HTMLElement>('.sp-date')!).color).toBe(meta);
+        expect(getComputedStyle(root.querySelector<HTMLElement>('.sp-description')!).color).toBe(body);
+      });
+    } finally {
+      style.remove();
+    }
+  });
   it.each([1280, 390, 320])('lays out header, facts and tending routines with no horizontal overflow at %ipx', async (width) => {
     await sweep(width, async () => {
       const { fixture, root } = await render({ vm: VM, state: 'ready' });

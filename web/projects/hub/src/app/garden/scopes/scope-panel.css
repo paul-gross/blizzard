@@ -20,6 +20,9 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+.sp-date {
+  color: var(--c-meta);
+}
 /* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
 .sp-unswept {
   color: var(--c-meta);

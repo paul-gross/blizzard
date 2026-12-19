@@ -102,3 +102,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.date {
+  color: var(--c-meta);
+}

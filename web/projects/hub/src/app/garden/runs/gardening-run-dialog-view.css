@@ -23,6 +23,10 @@
   padding-left: 16px;
 }
 
+.baseline-date {
+  color: var(--c-meta);
+}
+
 .footer {
   display: flex;
   align-items: center;

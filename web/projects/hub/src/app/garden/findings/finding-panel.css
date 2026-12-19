@@ -16,6 +16,9 @@
 .fp-facts {
   --kv-label-col: max-content;
 }
+.fp-date {
+  color: var(--c-meta);
+}
 .fp-unresolved {
   color: var(--c-meta-dim);
   font-style: italic;

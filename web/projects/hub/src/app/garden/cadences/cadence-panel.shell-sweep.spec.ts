@@ -97,6 +97,45 @@ function panelBodyScrolls(root: HTMLElement): boolean {
 }
 
 describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390])('renders unlinked errand dates in the metadata role at %ipx', async (width) => {
+    const fixture = await render();
+    fixture.componentRef.setInput('vm', {
+      ...VM,
+      chores: VM.chores.map((chore) => ({
+        ...chore,
+        errands: chore.errands.map((errand) =>
+          errand.scope === 'blizzard' ? { ...errand, lastRunChunkId: null } : errand,
+        ),
+      })),
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-body', 'rgb(1, 2, 3)');
+    root.style.setProperty('--c-meta', 'rgb(4, 5, 6)');
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      const row = root.querySelector<HTMLElement>('[data-testid="gardening-cadence-errand-nightly-blizzard"]')!;
+      const cells = row.querySelectorAll('td');
+      const lastRun = cells[2].querySelector<HTMLElement>('fleet-when')!;
+      const due = cells[3].querySelector<HTMLElement>('fleet-when')!;
+      expect(cells[2].querySelector('a')).toBeNull();
+      for (const date of [lastRun, due]) {
+        expect(date.textContent?.trim()).toBeTruthy();
+        expect(getComputedStyle(date).color).toBe('rgb(4, 5, 6)');
+      }
+      expect(getComputedStyle(cells[0]).color).toBe('rgb(1, 2, 3)');
+      expect(root.querySelector('[data-testid="gardening-cadence-errand-run"]')).not.toBeNull();
+      const moment = root.querySelector<HTMLElement>('[data-testid="gardening-cadence-panel-moment"]')!;
+      expect(moment.firstChild?.textContent?.trim()).toBeTruthy();
+      expect(getComputedStyle(moment).color).toBe('rgb(4, 5, 6)');
+      expect(getComputedStyle(moment.querySelector('fleet-when')!).color).toBe('rgb(4, 5, 6)');
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
   it.each([1280, 390])('stacks every block with no horizontal overflow at %ipx', async (width) => {
     const pageErrors: string[] = [];
     const onError = (e: ErrorEvent) => pageErrors.push(e.message);

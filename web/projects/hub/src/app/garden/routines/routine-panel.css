@@ -82,6 +82,10 @@ td:first-child {
   color: var(--c-meta-dim);
   font-style: italic;
 }
+.rp-swept-when,
+.rp-next-when {
+  color: var(--c-meta);
+}
 /* Kept by — one chore per line, wrapping inside the fact value rather than widening the record. */
 .rp-kept-by {
   margin: 0;

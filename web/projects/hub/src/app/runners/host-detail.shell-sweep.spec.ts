@@ -251,6 +251,35 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
       root.remove();
     }
   });
+  it.each([390, 1280])('renders host dates as metadata without changing ordinary facts at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-meta', 'rgb(20, 80, 160)');
+    root.style.setProperty('--c-meta-dim', 'rgb(30, 40, 50)');
+    root.style.setProperty('--c-body', 'rgb(160, 80, 20)');
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      const probe = document.createElement('span');
+      root.appendChild(probe);
+      probe.style.color = 'var(--c-meta)';
+      for (const id of ['fleet-fact-last-report', 'fleet-fact-registered', 'fleet-fact-added']) {
+        const fact = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        expect(fact.textContent?.trim()).not.toBe('');
+        expect(getComputedStyle(fact.querySelector<HTMLElement>('.date')!).color, id).toBe(getComputedStyle(probe).color);
+      }
+      probe.style.color = 'var(--c-meta-dim)';
+      expect(getComputedStyle(root.querySelector<HTMLElement>('[data-testid="fleet-fact-last-report"] .mut')!).color)
+        .toBe(getComputedStyle(probe).color);
+      probe.style.color = 'var(--c-body)';
+      expect(getComputedStyle(root.querySelector<HTMLElement>('[data-testid="fleet-fact-agents"]')!).color)
+        .toBe(getComputedStyle(probe).color);
+    } finally {
+      root.remove();
+    }
+  });
   it.each([1280, 390, 320])('renders every URL fact state inside its column at %ipx', async (width) => {
     await page.viewport(width, 900);
     await loadDesignTokens();
