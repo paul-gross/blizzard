@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 
 import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitRef, KitSwatch, type Tone, toneColor } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitRef, KitSwatch, type Tone } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { FindingExit, FindingSeverity, FindingSource, FindingState } from './finding.domain';
 import { findingSeverityTone, findingStateTone, isFindingExited, isFindingGoneFlagged } from './finding-state';
@@ -87,11 +87,6 @@ export class FleetFindingList {
   /** The row's state badge tone, per `findingStateTone`. */
   protected stateTone(row: FindingListRowVm): Tone {
     return findingStateTone(row.state);
-  }
-
-  /** The row's state tone as a bare color, per `toneColor`. */
-  protected stateColor(row: FindingListRowVm): string {
-    return toneColor(this.stateTone(row));
   }
 
   /** The row's severity badge tone, when the row carries a severity. */
