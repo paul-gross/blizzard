@@ -523,6 +523,31 @@ def test_malformed_usage_windows_are_omitted_and_a_later_valid_empty_sample_rend
     ]
 
 
+@pytest.mark.parametrize(
+    ("sent", "reasons"),
+    [({"windows": "bogus"}, ["not a list"]), ({"windows": None}, ["not a list"]), ({}, [])],
+    ids=["string", "null", "omitted"],
+)
+def test_a_present_non_list_windows_value_warns_and_the_sample_still_lands(
+    tmp_path: Path, sent: dict[str, object], reasons: list[str]
+) -> None:
+    _, engine = migrate_to(tmp_path, "head")
+    service = _service(engine, FixedClock(_T0))
+    payload = {"slug": "anthropic", "sampled_at": _T0.isoformat(), **sent}
+
+    with capture_logs() as logs:
+        result = service.ingest("r1", [pushed_fact(seq=1, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)])
+
+    assert result.applied == [1]
+    row = _row(engine, "r1")
+    assert row is not None
+    assert json.loads(row.windows) == []
+    warnings = [entry for entry in logs if entry["event"] == "dropped malformed external usage window"]
+    assert [(w["runner_id"], w["slug"], w["seq"], w["reason"]) for w in warnings] == [
+        ("r1", "anthropic", 1, reason) for reason in reasons
+    ]
+
+
 def test_a_historical_malformed_window_cannot_break_runner_reads(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     assert hub.client.post("/api/fleet/runners", json={"runner_id": "r1", "workspace_id": "w1"}).status_code == 201
