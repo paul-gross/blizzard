@@ -77,6 +77,9 @@
  *     and 1024px, with the chunk dock open or closed.
  *   - projects/runner/src/app/board/rail/hub-panel.shell-sweep.spec.ts — the hub
  *     link, issue rows and fleet strip keep their 6px gap at phone and desktop widths.
+ *   - projects/runner/src/app/shell/unread-notices.shell-sweep.spec.ts — the fact log
+ *     and the open asks draw their empty and error text below every unread-runner
+ *     notice, never over one, at 320, 390 and 1280px.
  *   - projects/hub/src/app/runners/runner-view.shell-sweep.spec.ts — the
  *     runner registry's rate-limit pace bars (issue #218): the stacked
  *     utilization/elapsed pair per sampled window genuinely stacks, with no
@@ -436,6 +439,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/board/app-panel-mobile.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/board/app-panel-layout.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/board/rail/hub-panel.shell-sweep.spec.ts' },
+  { project: 'runner', spec: 'projects/runner/src/app/shell/unread-notices.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/runner-view.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/host-detail.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/runner-instance-detail.shell-sweep.spec.ts' },

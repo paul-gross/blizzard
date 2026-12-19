@@ -120,6 +120,12 @@ describe('HubPanel', () => {
     expect(text(el, 'hub-readings-unreachable')).toBe('runner r2 unreachable — its hub readings aren’t shown');
   });
 
+  it('never reads UNREACHABLE while a runner is unread and the rest cannot reach the hub', async () => {
+    const { el } = await render([hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')], { rn_1: dashboard({ reachable: false }, null) });
+
+    expect(text(el, 'hub-link')).toBe('0 / 2 CONNECTED');
+  });
+
   it('flags a runner’s earlier readings as stale once its read fails, and shows the counts of one still read', async () => {
     const dashboards: Record<string, DashboardBody> = { rn_1: dashboard({}, FLEET), rn_2: dashboard({}, { ...FLEET, running: 9 }) };
     const { fixture, el } = await render([hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')], dashboards);
