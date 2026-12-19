@@ -37,5 +37,5 @@
   font-size: var(--fs-sm);
 }
 .sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }

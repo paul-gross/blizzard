@@ -6,7 +6,8 @@
   background: transparent;
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--text);
+  /* A consumer's hook for chips that act rather than filter. */
+  color: var(--kit-chip-color, var(--text));
   cursor: pointer;
   padding: 1px 8px;
   font-size: var(--fs-xs);

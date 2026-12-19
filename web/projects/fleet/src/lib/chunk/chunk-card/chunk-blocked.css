@@ -2,17 +2,16 @@
   display: block;
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--label);
+  color: var(--c-warn);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A count stands in for the refs it replaces, so it is weighted to read as the substantive word in the phrase. */
+/* A count identifies no chunk, so it keeps the phrase's color and is only weighted to read as its substantive word. */
 .count {
-  color: var(--c-emphasis);
   font-weight: bold;
 }
-/* The blocker's own status beside its ref — label grey, so the ref stays the thing the eye lands on. */
+/* The blocker's own status beside its ref — metadata, so the ref stays the thing the eye lands on. */
 .state {
-  color: var(--label);
+  color: var(--c-meta);
 }

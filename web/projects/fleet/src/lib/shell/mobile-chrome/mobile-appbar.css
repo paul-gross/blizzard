@@ -16,7 +16,7 @@ fleet-brand-mark {
 }
 .word {
   flex: none;
-  color: var(--snow);
+  color: var(--c-name);
   font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: 0.06em;

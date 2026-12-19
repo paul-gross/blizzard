@@ -17,7 +17,7 @@
 }
 .age {
   font-size: var(--fs-label);
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .name {
   min-width: 0;
@@ -25,7 +25,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-label);
-  color: var(--label);
+  color: var(--c-meta);
 }
 .windows {
   display: flex;
@@ -35,5 +35,5 @@
 }
 .miss {
   font-size: var(--fs-label);
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

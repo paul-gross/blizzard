@@ -13,7 +13,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--overlay-30);
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
 }
 /* The structured reading's own column — several stacked blocks (the fact grid, the

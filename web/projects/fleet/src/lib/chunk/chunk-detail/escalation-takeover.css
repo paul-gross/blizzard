@@ -3,7 +3,7 @@
 }
 .esc-hint {
   margin: 0 0 6px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
@@ -19,7 +19,7 @@
   white-space: pre;
   background: var(--overlay-40);
   border: 1px solid var(--line);
-  color: var(--amber-hi);
+  color: var(--c-body);
   padding: 4px 6px;
   font-size: var(--fs-sm);
 }
@@ -33,7 +33,7 @@
   white-space: pre;
   background: var(--overlay-40);
   border: 1px solid var(--line);
-  color: var(--text);
+  color: var(--c-body);
   padding: 4px 6px;
   font-size: var(--fs-sm);
 }

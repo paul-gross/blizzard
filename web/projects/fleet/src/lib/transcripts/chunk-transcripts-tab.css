@@ -34,7 +34,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 var(--panel-inset-inline);
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -58,9 +58,9 @@
   padding: 6px 8px;
 }
 .step-head .dot {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .harness {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }

@@ -26,7 +26,7 @@ fleet-kit-panel[data-testid='section-node-history'] {
   text-transform: none;
 }
 .graph-sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 span.graph-link {
   color: var(--c-body);

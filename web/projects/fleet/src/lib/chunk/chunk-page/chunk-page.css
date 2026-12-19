@@ -5,7 +5,7 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
 }
 /* The back link's own reset: `fleet-chunk-page-shell` cannot style content
    projected into its slots (`chunk-page-shell.ts`'s own doc comment), so
@@ -23,13 +23,13 @@
   flex: none;
   margin: 6px;
 }
-/* An outcome sits in the same slot but reads cyan, not red: losing an answer race
+/* An outcome sits in the same slot but reads as an accent, not a failure: losing an answer race
    is news — the question *is* answered — not something to retry. The desktop dock
    renders the same distinction the same way. */
 .outcome {
   flex: none;
   margin: 6px;
-  color: var(--cyan);
+  color: var(--c-accent);
   font-size: var(--fs-sm);
 }
 fleet-chunk-general-tab {

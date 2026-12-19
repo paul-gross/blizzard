@@ -13,7 +13,7 @@ fleet-kit-beacon,
 .detail {
   min-width: 0;
   overflow: hidden;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -21,12 +21,12 @@ fleet-kit-beacon,
 /* The detail reads as a step below the caption — the hub's project lens inside its tenant. */
 .detail {
   flex-shrink: 0.5;
-  color: var(--amber-hi);
+  color: var(--c-body);
 }
 .detail::before {
   content: '› ';
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .menu {
-  color: var(--label);
+  color: var(--c-meta);
 }

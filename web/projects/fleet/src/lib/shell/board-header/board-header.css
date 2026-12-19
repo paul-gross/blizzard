@@ -26,7 +26,7 @@
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
   text-shadow: 0 1px 0 var(--overlay-90);
 }
 .brand {
@@ -63,7 +63,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  color: var(--amber-hi);
+  color: var(--c-name);
   font-size: var(--fs-lg);
   letter-spacing: 0.28em;
   text-transform: uppercase;
@@ -71,7 +71,7 @@
 .brand small {
   max-width: 220px;
   overflow: hidden;
-  color: var(--label);
+  color: var(--c-meta);
   text-overflow: ellipsis;
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
@@ -90,20 +90,17 @@
   text-align: center;
 }
 .cell .v {
-  color: var(--amber);
+  color: var(--c-body);
   font-size: var(--fs-lg);
   line-height: 1.1;
 }
-/* The counts that carry an operator signal wear their status color, so a
-   non-zero "needs human" reads as an alarm from across the room. */
-.cell[data-stat='needs'] .v {
-  color: var(--red);
-}
+/* The counts waiting on a person are headline numbers, where the operator's eye should land. */
+.cell[data-stat='needs'] .v,
 .cell[data-stat='waiting'] .v {
-  color: var(--amber-hi);
+  color: var(--c-emphasis);
 }
 .cell[data-stat='done'] .v {
-  color: var(--green);
+  color: var(--c-good);
 }
 .spacer {
   flex: 1;
@@ -113,18 +110,18 @@
   border-right: none;
 }
 .conn .v {
-  color: var(--cyan);
+  color: var(--c-accent);
 }
 /* Sits on the value's own line, so the marker never grows the header's height. */
 .conn .overridden {
   margin-left: 6px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 .spend .v {
-  color: var(--amber-hi);
+  color: var(--c-emphasis);
 }
 /*
  * The trailing cluster shrinks rather than overflowing, but only into
