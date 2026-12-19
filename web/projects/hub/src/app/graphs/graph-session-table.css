@@ -16,11 +16,11 @@ table.sessions td {
   vertical-align: top;
 }
 table.sessions th {
-  color: var(--label);
+  color: var(--c-meta);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   background: var(--overlay-25);
 }
 .sid {
-  color: var(--cyan);
+  color: var(--c-name);
 }

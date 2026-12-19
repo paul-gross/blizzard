@@ -14,7 +14,7 @@
   flex: none;
 }
 .text {
-  color: var(--amber-hi);
+  color: var(--c-name);
   font-size: var(--fs-md);
   letter-spacing: 0.28em;
   text-transform: uppercase;

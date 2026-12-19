@@ -1,25 +1,25 @@
-/* The lens name after the wordmark — gold like the dock header's chunk name, the only part of the bar that gives way. */
+/* The lens name after the wordmark — the only part of the bar that gives way. */
 .lens {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--amber);
+  color: var(--c-name);
   font-size: var(--fs-sm);
   text-decoration: none;
 }
-/* Today's spend, beside the live dot — the desktop TODAY cell's money gold; it holds its width so the lens name gives
+/* Today's spend, beside the live dot — a headline number, as the desktop TODAY cell is; it holds its width so the lens name gives
    way first. */
 .spend {
   flex: none;
-  color: var(--amber-hi);
+  color: var(--c-emphasis);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .swatch {
   flex: none;

@@ -3,7 +3,7 @@
   flex-direction: column;
   min-height: 0;
   font-family: var(--mono);
-  color: var(--text);
+  color: var(--c-body);
 }
 /* The filter sits above the scroll region, not inside it, so it stays reachable
    however far down a long lineage list is scrolled. */
@@ -14,7 +14,7 @@
 }
 .ge-filter-count {
   margin-left: 6px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .groups {
   flex: 1;
@@ -34,11 +34,11 @@
  * outside hover, so the host's background and inset edge show through it. */
 .ge-group-open {
   background: var(--surface-selected);
-  box-shadow: inset 2px 0 0 var(--cyan);
+  box-shadow: inset 2px 0 0 var(--c-selected);
 }
 /* The group header's two lines — `run-list.css`'s own three-tier scale, used here
- * for the top two tiers only: the name is the row's headline (`--fs-base`/`--text`),
- * the count/created-at/ref line steps down to the meta tier (`--fs-xs`/`--label`). */
+ * for the top two tiers only: the name is the row's headline (`--fs-base`/`--c-body`),
+ * the count/created-at/ref line steps down to the meta tier (`--fs-xs`/`--c-meta`). */
 .ge-group-body {
   display: flex;
   flex-direction: column;
@@ -48,7 +48,7 @@
 }
 .ge-name {
   margin: 0;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-base);
   min-width: 0;
   overflow: hidden;
@@ -62,7 +62,7 @@
   margin-top: 2px;
   min-width: 0;
   font-size: var(--fs-xs);
-  color: var(--label);
+  color: var(--c-meta);
 }
 .ge-group-left {
   display: flex;
@@ -72,7 +72,7 @@
   overflow: hidden;
 }
 .ge-count {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   flex: none;
 }
 /* The trailing element — `finding-list.css`'s own `.fl-ref` shape: right-aligned via
@@ -80,7 +80,7 @@
 .ge-group-ref {
   flex: none;
   margin-left: auto;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   white-space: nowrap;
 }
 .lineage {
@@ -94,8 +94,8 @@
   display: block;
 }
 /* A lineage row's two lines, stepped down one tier from the group header above it —
- * the id/badge line at the meta tier (`--fs-xs`/`--text`), the timestamp line at the
- * bottom tier (`--fs-label`/`--label-dim`), `run-list.css`'s own `.rl-meta`/`.rl-seen`
+ * the id/badge line at the meta tier (`--fs-xs`/`--c-body`), the timestamp line at the
+ * bottom tier (`--fs-label`/`--c-meta-dim`), `run-list.css`'s own `.rl-meta`/`.rl-seen`
  * shape. */
 .ge-row-body {
   display: flex;
@@ -112,7 +112,7 @@
   min-width: 0;
 }
 .ge-gid {
-  color: var(--text);
+  color: var(--c-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,5 +125,5 @@
 .ge-row-meta {
   margin-top: 2px;
   font-size: var(--fs-label);
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

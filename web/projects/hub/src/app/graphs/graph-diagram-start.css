@@ -1,16 +1,16 @@
 .edge-start {
   fill: none;
-  stroke: var(--green);
+  stroke: var(--c-good);
   stroke-width: 2.25;
   pointer-events: none;
 }
 .start-source {
-  fill: var(--green-dim);
-  stroke: var(--green);
+  fill: var(--c-good-wash);
+  stroke: var(--c-good);
   stroke-width: 1.5;
 }
 .start-label {
-  fill: var(--text);
+  fill: var(--c-body);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;

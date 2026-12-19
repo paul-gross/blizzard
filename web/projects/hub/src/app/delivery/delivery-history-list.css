@@ -53,11 +53,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  color: var(--text);
+  color: var(--c-meta);
   white-space: nowrap;
-}
-.day {
-  color: var(--label);
 }
 .what {
   min-width: 0;
@@ -71,15 +68,15 @@
 }
 .text {
   overflow-wrap: anywhere;
-  color: var(--tone, var(--text));
+  color: var(--tone, var(--c-body));
 }
 .compact-bounce {
   display: flex;
   flex-direction: column;
   overflow-wrap: anywhere;
-  color: var(--tone, var(--text));
+  color: var(--tone, var(--c-body));
 }
-/* A graph transition framing a delivery event: set as the node history sets a judgement: the node engraved, the choice in amber, where it went dim; its stamp and age dimmed. */
+/* A graph transition framing a delivery event: set as the node history sets a judgement: the node engraved, the choice beside it, where it went dim; its stamp and age dimmed. */
 /* A move or a repo list is a wrapping row of parts on one baseline: a name, or a separator with the part it leads,
    never breaks inside, a line breaks only between parts, and a part wider than the whole row clips with an ellipsis,
    its title carrying the whole. */
@@ -105,19 +102,19 @@
   text-transform: uppercase;
 }
 .move .nd {
-  color: var(--text);
+  color: var(--c-body);
   letter-spacing: 0.1em;
 }
 .move .sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .move .verdict {
-  color: var(--amber);
+  color: var(--c-body);
   white-space: nowrap;
 }
 /* The graph the move happened in, before each node. */
 .move .gr {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 /* The arrow into the node the choice routed to: drawn, so it centres on the caps rather than sitting on a glyph's
    own baseline; the part is a flex row so the name beside it still clips with an ellipsis. */
@@ -134,7 +131,7 @@
   stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .move .jg-to .nm {
   min-width: 0;
@@ -143,7 +140,7 @@
 }
 /* Where the choice routed the chunk — a consequence, so it reads dim. */
 .move .jg-to {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .entry.transition .when,
 .entry.transition .age {
@@ -156,11 +153,11 @@
   -webkit-line-clamp: 5;
   line-clamp: 5;
   overflow: hidden;
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
 }
 .history .empty {
-  color: var(--label);
+  color: var(--c-meta);
   grid-column: 1 / -1;
   margin: 2px 8px;
 }
@@ -168,10 +165,10 @@
   margin-left: 8px;
 }
 .dim {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .age {
-  color: var(--label);
+  color: var(--c-meta);
   white-space: nowrap;
 }
 .sk-bar {

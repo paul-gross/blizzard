@@ -24,10 +24,10 @@
   font-size: var(--fs-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .hint {
   margin: 0;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }

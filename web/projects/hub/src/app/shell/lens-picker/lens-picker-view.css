@@ -37,7 +37,7 @@
   border-bottom: 1px solid var(--line);
   border-left: 2px solid transparent;
   background: none;
-  color: var(--text);
+  color: var(--c-body);
   font: inherit;
   font-size: var(--fs-base);
   text-align: left;
@@ -47,11 +47,11 @@
   background: var(--surface-hover);
 }
 .choice.selected {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--surface-selected);
 }
 .choice:focus-visible {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: -2px;
 }
 .name {

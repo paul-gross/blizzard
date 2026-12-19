@@ -37,6 +37,17 @@
             >
               <path d="M 0 0 L 10 5 L 0 10 z" class="arrow-retry" />
             </marker>
+            <marker
+              id="graph-diagram-arrow-selected"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrow-selected" />
+            </marker>
           </defs>
 
           @for (edge of o.graph.edges; track edge.id) {
@@ -53,7 +64,7 @@
               <path
                 [attr.d]="edge.path"
                 [class]="'edge edge-' + edge.kind"
-                [attr.marker-end]="'url(#graph-diagram-arrow-' + edge.kind + ')'"
+                [attr.marker-end]="'url(#graph-diagram-arrow-' + (isEdgeSelected(edge.id) ? 'selected' : edge.kind) + ')'"
               />
               <path [attr.d]="edge.path" class="edge-hit" data-testid="graph-diagram-edge-hit" />
               @if (edge.label; as label) {
@@ -89,7 +100,7 @@
               [class.incident]="isEdgeIncident(loop.id)"
               (click)="selectSelfLoop(loop, $event)"
             >
-              <path [attr.d]="loop.path" class="edge edge-retry" marker-end="url(#graph-diagram-arrow-retry)" />
+              <path [attr.d]="loop.path" class="edge edge-retry" [attr.marker-end]="'url(#graph-diagram-arrow-' + (isEdgeSelected(loop.id) ? 'selected' : 'retry') + ')'" />
               <path [attr.d]="loop.path" class="edge-hit" data-testid="graph-diagram-edge-hit" />
               <rect
                 class="edge-label-bg"

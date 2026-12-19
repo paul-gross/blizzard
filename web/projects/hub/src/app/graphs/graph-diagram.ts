@@ -30,8 +30,8 @@ export const GRAPH_LAYOUT = new InjectionToken<(graph: Graph, measure: TextMeasu
  * sizes every box around them. Change the two together or boxes size to type this
  * component does not draw.
  *
- * Colors are CSS classes bound to `tokens.css` custom properties (`--cyan`,
- * `--amber`, `--red`, `--green`, `--label-dim`), never baked into SVG attributes, so a
+ * Colors are CSS classes bound to `tokens.css` role and `--viz-graph-*` tokens,
+ * never baked into SVG attributes, so a
  * theme switch re-styles without recomputing layout.
  *
  * Selectable and **fully controlled**: `selection` in, `selectionChange` out. Each

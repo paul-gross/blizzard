@@ -5,7 +5,7 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
 }
 fleet-kit-panel.fill {
   flex: 1;
@@ -25,17 +25,17 @@ fleet-kit-panel.fill {
   line-height: 1.5;
 }
 .ev .t {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .m-block {
   display: flex;
   flex-direction: column;
 }
 .ev .m {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
 }
 .ev .d {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   overflow-wrap: anywhere;
 }
