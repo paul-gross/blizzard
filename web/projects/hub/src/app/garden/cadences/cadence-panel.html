@@ -1,3 +1,4 @@
+<fleet-kit-panel-stack>
 <fleet-kit-panel label="Cadence" data-testid="gardening-cadence-panel-box" [bodyScroll]="false">
 <fleet-kit-async-state
   [state]="state()"
@@ -115,25 +116,31 @@
 @if (vm(); as panel) {
   <fleet-kit-panel label="Chores" [count]="panel.chores.length" countTestid="gardening-cadence-chores-count" [bodyScroll]="false" [inset]="false">
       <section class="cp-section cp-chores" data-testid="gardening-cadence-panel-chores">
+        <fleet-kit-divided-list label="Chores">
         @for (chore of panel.chores; track chore.key) {
+          <ng-template fleetKitDividedItem>
           <article class="cp-chore" [attr.data-testid]="'gardening-cadence-chore-' + chore.key">
             <div class="cp-chore-head">
-              @if (chore.routine === chore.key) {
-                <a fleetKitLink [routerLink]="routineLink(chore.routine) | appLink"><code>{{ chore.key }}</code></a>
-              } @else {
-                <code class="cp-chore-key">{{ chore.key }}</code>
-              }
-              <span class="cp-part"><span fleetKitRef [title]="chore.id">{{ compactRef(chore.id) }}</span></span>
-              @if (chore.routine !== chore.key) {
-                <span class="cp-part"><a fleetKitLink [routerLink]="routineLink(chore.routine) | appLink">{{ chore.routine }}</a></span>
-              }
-              @if (chore.allScopes) {
-                <span class="cp-part cp-dim">all scopes</span>
-              }
-              <span class="cp-part cp-dim">{{ chore.mode }}</span>
-              @if (chore.promote) {
-                <span class="cp-part cp-dim">promoting</span>
-              }
+              <fleet-kit-dot-join class="cp-chore-line">
+                <ng-template fleetKitJoinPart>
+                  @if (chore.routine === chore.key) {
+                    <a fleetKitLink [routerLink]="routineLink(chore.routine) | appLink"><code>{{ chore.key }}</code></a>
+                  } @else {
+                    <code class="cp-chore-key">{{ chore.key }}</code>
+                  }
+                </ng-template>
+                <ng-template fleetKitJoinPart><span fleetKitRef [title]="chore.id">{{ compactRef(chore.id) }}</span></ng-template>
+                @if (chore.routine !== chore.key) {
+                  <ng-template fleetKitJoinPart><a fleetKitLink [routerLink]="routineLink(chore.routine) | appLink">{{ chore.routine }}</a></ng-template>
+                }
+                @if (chore.allScopes) {
+                  <ng-template fleetKitJoinPart><span class="cp-dim">all scopes</span></ng-template>
+                }
+                <ng-template fleetKitJoinPart><span class="cp-dim">{{ chore.mode }}</span></ng-template>
+                @if (chore.promote) {
+                  <ng-template fleetKitJoinPart><span class="cp-dim">promoting</span></ng-template>
+                }
+              </fleet-kit-dot-join>
               @if (canEdit()) {
                 <span class="cp-actions">
                   <fleet-kit-button size="compact"
@@ -239,12 +246,17 @@
                 </div>
             </fleet-kit-async-state>
           </article>
-        } @empty {
+          </ng-template>
+        }
+        </fleet-kit-divided-list>
+        @if (panel.chores.length === 0) {
           <p class="cp-dim" data-testid="gardening-cadence-panel-no-chores">The cadence keeps no chore.</p>
         }
       </section>
   </fleet-kit-panel>
 }
+
+</fleet-kit-panel-stack>
 
 @let vmNow = vm();
 @if (removing(); as key) {

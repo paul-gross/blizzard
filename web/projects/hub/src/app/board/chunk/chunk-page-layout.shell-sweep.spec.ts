@@ -27,7 +27,7 @@ import {
   domainUsageTotal,
   chunkEscalation,
 } from 'fleet/testing';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 import { HUB_CHUNK_PAGE_PROVIDERS } from './hub-chunk-actions';
 import { ChunkDetailPanel } from '../chunk-dock/chunk-detail-panel';
 /** The chunk page's layout under a real browser — see `blizzard-context:/verification/blizzard/commands/web/shell-sweep.md` §web:shell-sweep. */
@@ -143,7 +143,18 @@ async function render(detail: ChunkDetailAggregate = DETAIL) {
   await fixture.whenStable();
   return fixture;
 }
+/** The vertical gaps between one column's sections, seen through any `display: contents` stack between them. */
+function stackGaps(stack: Element): number[] {
+  const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c]));
+  const rects = flat(stack).map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0).sort((a, b) => a.top - b.top);
+  return rects.slice(1).map((r, i) => Math.round(r.top - rects[i].bottom));
+}
 describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
+  beforeAll(async () => {
+    const style = document.createElement('style');
+    style.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+    document.head.appendChild(style);
+  });
   it('places open asks first and decisions last around work, issues and answered questions', async () => {
     const fixture = await render(SPLIT_DETAIL);
     fixture.componentRef.setInput('canAnswer', true);
@@ -158,6 +169,8 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
         await page.viewport(width, 800);
         await new Promise((resolve) => requestAnimationFrame(resolve));
         expectSplitOrder(root, '[data-testid="section-work-item"]', '[data-testid="section-issues"]', width);
+        const stack = root.querySelector(width >= 720 ? '.lhs' : '[data-testid="chunk-general-tab"]')!;
+        expect(new Set(stackGaps(stack)), `${width}px: sections are not one stack gap apart`).toEqual(new Set([12]));
         expect(root.querySelectorAll('[data-testid="answer-submit"]').length).toBe(1);
         expect(root.querySelectorAll('[data-testid="decision-choice"]').length).toBe(1);
       }
@@ -221,10 +234,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
         const lefts = new Set(rects.map((r) => r.left));
         expect(lefts.size, `${label}: stacked panels are not left-aligned — lefts were ${[...lefts].join(', ')}`).toBe(1);
         const general = root.querySelector<HTMLElement>('[data-testid="chunk-general-tab"]')!;
-        expect(
-          general.scrollWidth,
-          `${label}: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`,
-        ).toBeLessThanOrEqual(general.clientWidth);
+        expect(general.scrollWidth, `${label}: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`).toBeLessThanOrEqual(general.clientWidth);
       }
     } finally {
       root.remove();
@@ -248,10 +258,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
       const stepFigure = root.querySelector<HTMLElement>('[data-testid="history-step-efficiency"]');
       expect(stepFigure?.textContent?.trim()).toMatch(/^~\$0\.07/);
       const general = root.querySelector<HTMLElement>('[data-testid="chunk-general-tab"]')!;
-      expect(
-        general.scrollWidth,
-        `General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`,
-      ).toBeLessThanOrEqual(general.clientWidth);
+      expect(general.scrollWidth, `General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`).toBeLessThanOrEqual(general.clientWidth);
     } finally {
       root.remove();
     }
@@ -326,10 +333,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
           `${label}: ask text overflows horizontally (${ask!.scrollWidth} > ${ask!.clientWidth})`,
         ).toBeLessThanOrEqual(ask!.clientWidth);
         const general = root.querySelector<HTMLElement>('[data-testid="chunk-general-tab"]')!;
-        expect(
-          general.scrollWidth,
-          `${label}: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`,
-        ).toBeLessThanOrEqual(general.clientWidth);
+        expect(general.scrollWidth, `${label}: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`).toBeLessThanOrEqual(general.clientWidth);
       }
     } finally {
       root.remove();
@@ -347,10 +351,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
 
       // The panel clips horizontally, so each long command must itself scroll.
       const general = root.querySelector<HTMLElement>('[data-testid="chunk-general-tab"]')!;
-      expect(
-        general.scrollWidth,
-        `General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`,
-      ).toBeLessThanOrEqual(general.clientWidth);
+      expect(general.scrollWidth, `General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`).toBeLessThanOrEqual(general.clientWidth);
 
       const primary = root.querySelector<HTMLElement>('[data-testid="takeover-command"]')!;
       expect(
@@ -373,10 +374,7 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
       raw.scrollLeft = 99999;
       expect(raw.scrollLeft, 'raw fallback is clipped, not scrollable').toBeGreaterThan(0);
 
-      expect(
-        general.scrollWidth,
-        `expanded: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`,
-      ).toBeLessThanOrEqual(general.clientWidth);
+      expect(general.scrollWidth, `expanded: General tab overflows horizontally (${general.scrollWidth} > ${general.clientWidth})`).toBeLessThanOrEqual(general.clientWidth);
     } finally {
       root.remove();
     }
@@ -679,10 +677,7 @@ function expectNoOverflow(element: HTMLElement, label: string): void {
     .filter((child) => child.scrollWidth > child.clientWidth)
     .map((child) => `${child.tagName}.${child.className} ${child.scrollWidth}/${child.clientWidth}`)
     .join(', ');
-  expect(
-    element.scrollWidth,
-    `${label} overflows horizontally (${element.scrollWidth} > ${element.clientWidth}); children: ${widest}`,
-  ).toBeLessThanOrEqual(element.clientWidth);
+  expect(element.scrollWidth, `${label} overflows horizontally (${element.scrollWidth} > ${element.clientWidth}); children: ${widest}`).toBeLessThanOrEqual(element.clientWidth);
 }
 
 describe('ChunkPage mobile drill-down composed-chain shell sweep (web:shell-sweep)', () => {

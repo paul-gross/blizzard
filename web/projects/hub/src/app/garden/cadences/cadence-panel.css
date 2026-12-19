@@ -1,18 +1,9 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: block;
   min-width: 0;
   font-family: var(--mono);
   font-size: var(--fs-base);
   color: var(--text);
-}
-/* Panels stack at natural height; the page's `.gc-right` column is the one scroller. */
-fleet-kit-panel {
-  flex: none;
-}
-.cp-chores > .cp-chore + .cp-chore {
-  border-top: 1px solid var(--line);
 }
 .cp {
   display: flex;
@@ -90,7 +81,6 @@ fleet-kit-panel {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--panel-inset-block) var(--panel-inset-inline);
   --kit-async-state-pad: 0;
   min-width: 0;
 }
@@ -105,11 +95,8 @@ fleet-kit-panel {
 .cp-chore-key {
   color: var(--snow);
 }
-/* Each head part after the key opens on a dim middle dot, as `run-delta.css`'s `.rd-entry-head` does. */
-.cp-part::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--label);
+.cp-chore-line {
+  flex: 1 1 auto;
 }
 .cp-note {
   margin: 0;

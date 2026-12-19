@@ -1,5 +1,6 @@
 @let panel = vm();
 
+<fleet-kit-panel-stack>
 <fleet-kit-panel label="Routine" data-testid="gardening-routine-panel" [bodyScroll]="false">
   <fleet-kit-async-state
     [state]="state()"
@@ -128,13 +129,15 @@
             <ul class="rp-kept-by">
               @for (k of panel.keptBy ?? []; track k.cadenceSlug + k.choreKey) {
                 <li [attr.data-testid]="'gardening-routine-kept-by-' + k.cadenceSlug + '-' + k.choreKey">
-                  <a fleetKitLink [routerLink]="cadenceLink(k.cadenceSlug) | appLink">{{
-                    k.cadenceName
-                  }}</a>
-                  · chore {{ k.choreKey }}
-                  @if (k.nextMoment; as next) {
-                    · next <fleet-when [iso]="next" />
-                  }
+                  <fleet-kit-dot-join>
+                    <ng-template fleetKitJoinPart
+                      ><a fleetKitLink [routerLink]="cadenceLink(k.cadenceSlug) | appLink">{{ k.cadenceName }}</a></ng-template
+                    >
+                    <ng-template fleetKitJoinPart>chore {{ k.choreKey }}</ng-template>
+                    @if (k.nextMoment; as next) {
+                      <ng-template fleetKitJoinPart>next <fleet-when [iso]="next" /></ng-template>
+                    }
+                  </fleet-kit-dot-join>
                 </li>
               }
             </ul>
@@ -156,20 +159,25 @@
             emptyTestid="gardening-routine-recent-runs-empty"
             errorTestid="gardening-routine-recent-runs-error"
           >
-            <ul class="rp-runs">
+            <fleet-kit-divided-list class="rp-runs" label="Recent runs">
               @for (r of panel.recentRuns ?? []; track r.chunkId) {
-                <li [attr.data-testid]="'gardening-routine-recent-run-' + r.chunkId">
-                  <span class="rp-run-what"
-                    ><a fleetKitRef [routerLink]="['/gardening', 'runs', r.chunkId] | appLink" [title]="r.chunkId">{{
-                      compactRef(r.chunkId)
-                    }}</a
-                    ><span class="rp-dot">·</span>{{ r.scopeSlug }}<span class="rp-dot">·</span>{{ r.mode
-                    }}<span class="rp-dot">·</span>{{ r.findings }} {{ r.findings === 1 ? 'finding' : 'findings' }}</span
-                  >
-                  <fleet-when class="rp-run-when" [iso]="r.mintedAt" [relative]="true" />
-                </li>
+                <ng-template fleetKitDividedItem>
+                  <div class="rp-run-row" [attr.data-testid]="'gardening-routine-recent-run-' + r.chunkId">
+                    <fleet-kit-dot-join class="rp-run-what">
+                      <ng-template fleetKitJoinPart
+                        ><a fleetKitRef [routerLink]="['/gardening', 'runs', r.chunkId] | appLink" [title]="r.chunkId">{{
+                          compactRef(r.chunkId)
+                        }}</a></ng-template
+                      >
+                      <ng-template fleetKitJoinPart>{{ r.scopeSlug }}</ng-template>
+                      <ng-template fleetKitJoinPart>{{ r.mode }}</ng-template>
+                      <ng-template fleetKitJoinPart>{{ r.findings }} {{ r.findings === 1 ? 'finding' : 'findings' }}</ng-template>
+                    </fleet-kit-dot-join>
+                    <fleet-when class="rp-run-when" [iso]="r.mintedAt" [relative]="true" />
+                  </div>
+                </ng-template>
               }
-            </ul>
+            </fleet-kit-divided-list>
           </fleet-kit-async-state>
         </section>
 
@@ -195,7 +203,7 @@
   </fleet-kit-async-state>
 </fleet-kit-panel>
 
-<!-- The wrapper is the host column's flex item for whatever the container projects between Routine and Activity:
+<!-- The wrapper is the stack's item for whatever the container projects between Routine and Activity:
      emulated encapsulation cannot style the projected node itself, only an element this template owns. -->
 <div class="rp-after-record"><ng-content select="[routinePanelAfterRecord]" /></div>
 
@@ -221,7 +229,10 @@
         >
           @for (m of panel.measurements; track m.scopeSlug + m.producedAt) {
             <div class="rp-measurement">
-              <p class="rp-measurement-meta">{{ m.scopeSlug }} · <fleet-when [iso]="m.producedAt" /></p>
+              <fleet-kit-dot-join class="rp-measurement-meta">
+                <ng-template fleetKitJoinPart>{{ m.scopeSlug }}</ng-template>
+                <ng-template fleetKitJoinPart><fleet-when [iso]="m.producedAt" /></ng-template>
+              </fleet-kit-dot-join>
               <fleet-kit-prose-block [text]="m.measurement" />
             </div>
           }
@@ -269,6 +280,8 @@
     </div>
   </fleet-kit-panel>
 }
+
+</fleet-kit-panel-stack>
 
 @if (pendingConfirm(); as confirm) {
   <fleet-kit-confirm-dialog

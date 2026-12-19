@@ -1,0 +1,7 @@
+@if (items().length > 0) {
+  <ul [attr.aria-label]="label()">
+    @for (item of items(); track item) {
+      <li><ng-container *ngTemplateOutlet="item" /></li>
+    }
+  </ul>
+}

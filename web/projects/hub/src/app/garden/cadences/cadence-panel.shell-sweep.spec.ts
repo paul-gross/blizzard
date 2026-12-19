@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 
 import {
   gardenCadence,
@@ -71,6 +71,29 @@ async function render() {
   fixture.componentRef.setInput('canEdit', true);
   await fixture.whenStable();
   return fixture;
+}
+
+/** The design tokens are a global stylesheet the app build loads, never a standalone mount. */
+async function loadDesignTokens(): Promise<void> {
+  const styleEl = document.createElement('style');
+  styleEl.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+  document.head.appendChild(styleEl);
+}
+
+/** The vertical gaps between a stack's laid-out children, in order. */
+function stackGaps(stack: HTMLElement): number[] {
+  const boxes = [...stack.children]
+    .filter((c) => getComputedStyle(c).display !== 'none')
+    .map((c) => c.getBoundingClientRect());
+  return boxes.slice(1).map((box, i) => Math.round(box.top - boxes[i].bottom));
+}
+
+/** Whether any panel body opened a scrollport of its own, which would take the drag from the page column. */
+function panelBodyScrolls(root: HTMLElement): boolean {
+  return [...root.querySelectorAll<HTMLElement>('.p-body')].some((body) => {
+    const overflowY = getComputedStyle(body).overflowY;
+    return overflowY === 'auto' || overflowY === 'scroll';
+  });
 }
 
 describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
@@ -209,6 +232,39 @@ describe('gardening cadence panel project marker shell sweep (web:shell-sweep)',
       fixture.componentRef.setInput('projectMarker', null);
       await fixture.whenStable();
       expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});
+
+describe('gardening cadence panel stack shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('spaces the panels one equal gap apart and leaves the page column the one scroller at %ipx', async (width) => {
+    await loadDesignTokens();
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 900);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const stack = root.querySelector<HTMLElement>('fleet-kit-panel-stack')!;
+      const gaps = stackGaps(stack);
+      expect(gaps.length, 'the cadence and chores panels did not both stack').toBe(1);
+      expect(gaps[0]).toBeGreaterThan(0);
+      expect(panelBodyScrolls(root), 'a panel body opened its own scrollport').toBe(false);
+
+      const chores = ['nightly', 'samples'].map(
+        (key) => root.querySelector<HTMLElement>(`[data-testid="gardening-cadence-chore-${key}"]`)!.closest('li')!,
+      );
+      expect(getComputedStyle(chores[0]).borderTopWidth, 'the first chore opens on a hairline').toBe('0px');
+      expect(getComputedStyle(chores[1]).borderTopWidth, 'consecutive chores lack their hairline').toBe('1px');
+      const article = chores[1].querySelector<HTMLElement>('article')!;
+      expect(getComputedStyle(article).borderTopWidth, 'a chore draws a second hairline of its own').toBe('0px');
+      expect(root.scrollWidth, `the panels overflow at ${width}px`).toBeLessThanOrEqual(root.clientWidth);
     } finally {
       root.remove();
       await page.viewport(1280, 800);

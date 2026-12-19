@@ -152,6 +152,11 @@
   --panel-inset-block: 10px;
   --panel-inset-inline: 12px;
 
+  /* The gap between the panels of a column — `KitPanelStack` applies it — and either side of the dot between the
+   * parts of a dot-joined line — `KitDotJoin` applies it. */
+  --stack-gap: 12px;
+  --join-gap: 8px;
+
   /*
    * Overlay opacities — the discrete black washes used for panel
    * headers, table heads, pressed/inset surfaces, and the engraved-label text

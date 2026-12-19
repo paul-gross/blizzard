@@ -1,0 +1,9 @@
+:host {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dot {
+  margin-inline: var(--join-gap);
+  color: var(--c-meta);
+}

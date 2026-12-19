@@ -1,7 +1,7 @@
-<div class="general" data-testid="chunk-general-tab">
+<fleet-kit-panel-stack class="general" data-testid="chunk-general-tab">
   <!-- Delivery, work item and issues stack in one column, so Delivery always sits
        directly above Work item at every width. -->
-  <div class="lhs">
+  <fleet-kit-panel-stack class="lhs">
   <fleet-chunk-detail-awaiting-human
     class="open-asks" section="asks" [state]="awaitingHuman()" [canAnswer]="canAnswer()"
     [actions]="awaitingHumanActions()"
@@ -25,7 +25,7 @@
     class="decisions" section="decisions" [state]="awaitingHuman()" [canResolve]="canResolve()"
     [actions]="awaitingHumanActions()"
   />
-  </div>
+  </fleet-kit-panel-stack>
   @if (showNodeHistory()) {
     <fleet-kit-panel class="section" data-testid="section-node-history" label="node history" [inset]="false">
       <span fleetKitPanelHeader class="graph-slot">
@@ -53,7 +53,7 @@
   @if (!showNodeHistory() && eventsLinkBase()) {
     <div class="section events-row"><ng-container [ngTemplateOutlet]="eventsLink" /></div>
   }
-</div>
+</fleet-kit-panel-stack>
 <!-- The chunk's own events, on the daemon's events view filtered by `?chunk=` — beside
      node history when General shows it, on a line of its own otherwise. -->
 <ng-template #eventsLink>
