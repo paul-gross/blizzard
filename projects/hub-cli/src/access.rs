@@ -154,19 +154,13 @@ fn login(
     })
 }
 
-/// Only the hub's PKCE-mismatch refusal (or an untyped 400/401 from a hub that
-/// predates problem types) means the exchange's inputs did not match; any other
-/// refusal is shown in the hub's own words.
+/// Only the hub's PKCE-mismatch refusal means the exchange's inputs did not
+/// match; any other refusal is shown in the hub's own words.
 fn exchange_refused(e: Failure) -> Failure {
     match e {
-        Failure::Refusal(p)
-            if p.kind == "cli-token-refused"
-                || p.raw.get("type").is_none() && matches!(p.status, 400 | 401) =>
-        {
-            Failure::local(
-                "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
-            )
-        }
+        Failure::Refusal(p) if p.kind == "cli-token-refused" => Failure::local(
+            "login failed: the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match",
+        ),
         refusal @ Failure::Refusal(_) => {
             Failure::local(format!("login failed: {}", refusal.message()))
         }
@@ -333,7 +327,36 @@ mod tests {
             exchange_refusal(400, "cli-token-refused", "invalid grant"),
             MISMATCH
         );
-        assert_eq!(exchange_refusal(401, "", "invalid grant"), MISMATCH);
+    }
+
+    #[test]
+    fn an_untyped_refusal_is_shown_in_the_hubs_words() {
+        for status in [400, 401] {
+            assert_eq!(
+                exchange_refusal(status, "", "invalid grant"),
+                "login failed: invalid grant"
+            );
+        }
+    }
+
+    #[test]
+    fn a_null_typed_refusal_is_shown_in_the_hubs_words() {
+        let refusal = |status, words: Option<&str>| {
+            exchange_refused(Failure::Refusal(Box::new(fleet_cli_core::Problem {
+                raw: json!({"type": null, "detail": words}),
+                kind: String::new(),
+                detail: json!(words),
+                words: words.map(Into::into),
+                status,
+                operation: "POST /auth/cli/token".into(),
+            })))
+            .message()
+        };
+        assert_eq!(refusal(400, Some("bad")), "login failed: bad");
+        assert_eq!(
+            refusal(401, None),
+            "login failed: POST /auth/cli/token: HTTP 401"
+        );
     }
 
     #[test]

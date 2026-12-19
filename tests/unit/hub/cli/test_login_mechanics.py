@@ -114,7 +114,9 @@ def test_loopback_login_rejects_the_exchange(monkeypatch: pytest.MonkeyPatch) ->
         return True
 
     def fake_post(url: str, *, json: dict[str, object], timeout: float) -> _FakeTokenResponse:
-        return _FakeTokenResponse(400, {"detail": "invalid or expired code"})
+        return _FakeTokenResponse(
+            400, {"type": "urn:blizzard:problem:cli-token-refused", "detail": "invalid or expired code"}
+        )
 
     monkeypatch.setattr(cli_login.webbrowser, "open", fake_open)
     factory = bind_stubs(post=fake_post).collaborators.client_factory
@@ -189,17 +191,6 @@ def test_an_exchange_body_the_token_model_rejects_is_an_unreadable_answer(body: 
     assert raised.value.message.startswith("POST /auth/cli/token: unreadable answer from the hub at http://hub.example")
 
 
-def test_a_rejected_exchange_says_what_did_not_match() -> None:
-    login = _paste_login("http://hub.example", _answering(400, {}))
-
-    with pytest.raises(cli_login.LoginError) as raised:
-        login.token()
-
-    assert str(raised.value) == (
-        "the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match"
-    )
-
-
 def test_the_pkce_mismatch_problem_type_says_what_did_not_match() -> None:
     body = {"type": "urn:blizzard:problem:cli-token-refused", "title": "CLI token refused", "detail": "refused"}
     login = _paste_login("http://hub.example", _answering(400, body))
@@ -224,6 +215,10 @@ def test_the_pkce_mismatch_problem_type_says_what_did_not_match() -> None:
             "Hub store unavailable",
         ),
         (502, {}, "POST /auth/cli/token: HTTP 502"),
+        (400, {}, "POST /auth/cli/token: HTTP 400"),
+        (401, {"type": None}, "POST /auth/cli/token: HTTP 401"),
+        (400, {"type": None, "detail": "bad grant"}, "bad grant"),
+        (401, {"detail": "bad grant"}, "bad grant"),
     ],
 )
 def test_any_other_refused_exchange_is_shown_in_the_hubs_own_words(status: int, body: object, message: str) -> None:

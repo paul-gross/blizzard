@@ -8,8 +8,12 @@ use serde_json::{Value, json};
 
 // Keep the original answer local to one invocation. Even JSON output must
 // wait for the use case to accept the grant.
+// It also records the method and path of the request that produced each decoded
+// answer, so a judgment on that answer names the exchange that carried it.
 struct Hub<'a> {
     port: &'a Port,
+    registered: Option<String>,
+    issued: Option<(&'static str, String)>,
 }
 
 enum Summary {
@@ -25,6 +29,7 @@ impl Registry for Hub<'_> {
 
     fn registration(&mut self, runner: &RunnerId) -> Result<String, Failure> {
         let path = format!("/api/runners/{}", segment(runner.as_str())?);
+        self.registered = Some(path.clone());
         let registration = self
             .port
             .request("GET", path)
@@ -33,11 +38,15 @@ impl Registry for Hub<'_> {
     }
 
     fn issue(&mut self, request: &Request<'_>) -> Result<(Grant, Self::Receipt), Failure> {
+        let mut at = |path: String| {
+            self.issued = Some(("POST", path.clone()));
+            path
+        };
         let (raw, summary, grant) = match request {
             Request::AddHost { name, adopt } => {
                 let a = self
                     .port
-                    .request("POST", "/api/hosts")
+                    .request("POST", at("/api/hosts".into()))
                     .json(json!({"name": name, "adopt": adopt}))
                     .decode::<m::HostAddResponse>()?;
                 let h = a.value;
@@ -61,7 +70,7 @@ impl Registry for Hub<'_> {
                 }
                 let a = self
                     .port
-                    .request("POST", "/api/runners")
+                    .request("POST", at("/api/runners".into()))
                     .json(body)
                     .decode::<m::RunnerAddResponse>()?;
                 let r = a.value;
@@ -75,7 +84,7 @@ impl Registry for Hub<'_> {
                 let path = format!("/api/hosts/{}/enrollments", segment(id.as_str())?);
                 let a = self
                     .port
-                    .request("POST", path)
+                    .request("POST", at(path))
                     .decode::<m::HostEnrollmentResponse>()?;
                 (
                     a.raw,
@@ -87,7 +96,7 @@ impl Registry for Hub<'_> {
                 let path = format!("/api/runners/{}/enrollments", segment(id.as_str())?);
                 let a = self
                     .port
-                    .request("POST", path)
+                    .request("POST", at(path))
                     .decode::<m::RunnerEnrollmentResponse>()?;
                 (
                     a.raw,
@@ -100,18 +109,25 @@ impl Registry for Hub<'_> {
     }
 }
 
-pub(super) fn run(
-    i: &Input,
-    port: &Port,
-    request: Request<'_>,
-    invalid: impl Fn() -> Failure,
-) -> Result<String, Failure> {
-    let mut hub = Hub { port };
-    let (credential, (raw, summary)) =
-        enrollment::issue(&mut hub, request).map_err(|e| match e {
+pub(super) fn run(i: &Input, port: &Port, request: Request<'_>) -> Result<String, Failure> {
+    let mut hub = Hub {
+        port,
+        registered: None,
+        issued: None,
+    };
+    let (credential, (raw, summary)) = enrollment::issue(&mut hub, request).map_err(|e| {
+        let unreadable = |at: &Option<(&str, String)>| {
+            let (method, path) = at.as_ref().expect("a judged answer came from a request");
+            port.unreadable(method, path)
+        };
+        match e {
             Error::Registry(failure) => failure,
-            Error::WrongRegistration | Error::WrongIdentity | Error::EmptyToken => invalid(),
-        })?;
+            Error::WrongRegistration => {
+                unreadable(&hub.registered.take().map(|path| ("GET", path)))
+            }
+            Error::WrongIdentity | Error::EmptyToken => unreadable(&hub.issued),
+        }
+    })?;
     Ok(if i.has("json") {
         output(&raw)
     } else {

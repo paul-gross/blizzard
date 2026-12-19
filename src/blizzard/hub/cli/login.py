@@ -34,14 +34,10 @@ _PKCE_MISMATCH = "urn:blizzard:problem:cli-token-refused"
 
 
 def _exchange_refused(resp: Response) -> str:
-    """Only the hub's PKCE-mismatch refusal (or an untyped 400/401 from a hub that predates problem types) means the
-    exchange's inputs did not match; any other refusal is shown in the hub's own words."""
+    """Only the hub's PKCE-mismatch refusal means the exchange's inputs did not match; any other refusal is shown in
+    the hub's own words."""
     reading = refusal_of(resp)
-    if reading.type == _PKCE_MISMATCH or (
-        # Old-hub fallback for a body with no problem type; removed with the other old-hub fallbacks at 0.6.
-        # ast-grep-ignore: bzh:cli-refusal-body-confined
-        reading.type is None and resp.status_code in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED)
-    ):
+    if reading.type == _PKCE_MISMATCH:
         return "the hub rejected the login exchange — the code, PKCE verifier, or redirect_uri did not match"
     # ast-grep-ignore: bzh:cli-refusal-body-confined
     return reading.message or f"{_EXCHANGE}: HTTP {resp.status_code}"
