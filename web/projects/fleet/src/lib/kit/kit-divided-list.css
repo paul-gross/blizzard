@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  padding-block: var(--panel-inset-block);
+  padding-inline: var(--kit-divided-list-inset-inline, var(--panel-inset-inline));
+  min-width: 0;
+}
+li + li {
+  border-top: 1px solid var(--line);
+}

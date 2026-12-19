@@ -5,5 +5,5 @@
   border: 1px solid var(--c-bad-wash);
   background: color-mix(in srgb, var(--c-bad) 6%, transparent);
   padding: 6px;
-  margin-bottom: 8px;
+  margin-bottom: var(--chunk-human-section-after, 8px);
 }

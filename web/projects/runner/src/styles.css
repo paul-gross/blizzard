@@ -7,6 +7,6 @@ body {
 }
 body {
   background: var(--bg);
-  color: var(--text);
+  color: var(--c-body);
   font-family: var(--mono);
 }

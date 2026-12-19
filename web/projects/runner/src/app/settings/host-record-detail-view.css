@@ -9,7 +9,7 @@
 }
 .defaults {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .verbs {

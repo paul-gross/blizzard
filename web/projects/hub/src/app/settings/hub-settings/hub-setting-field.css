@@ -2,9 +2,12 @@
   font-size: var(--fs-sm);
   display: block;
 }
+/* The changed or invalid edge spans its whole list item: the block padding the list gives the item is drawn back
+   under the setting, and the edge sits in the gap outdented to the panel body's left. */
 .setting {
   position: relative;
-  padding: 14px 0;
+  margin-block: calc(-1 * var(--panel-inset-block));
+  padding-block: var(--panel-inset-block);
 }
 /* A changed or refused setting's edge, drawn on the panel's own left edge so the setting's text keeps the inset. */
 .setting.changed::before,

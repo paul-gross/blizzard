@@ -4,14 +4,10 @@
   min-height: 0;
   overflow-y: auto;
 }
+/* The stacks space the asks, answers and escalation themselves, so those drop their own trailing margin. */
 .general {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   padding: 8px;
-}
-fleet-kit-panel.section {
-  flex: none;
+  --chunk-human-section-after: 0;
 }
 /* The edge-to-edge panels' rows start on their header label's line; an issue's own 1px border counts toward it. */
 fleet-kit-panel[data-testid='section-issues'] {
@@ -55,26 +51,18 @@ span.graph-link {
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* On narrow screens history precedes the answered trail and decisions. */
-.lhs {
-  display: contents;
-}
-/* The left-hand stack on desktop. */
-@media (min-width: 720px) {
- .lhs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
- }
+/* On narrow screens the left stack dissolves into the outer one, so history can precede the answered trail and
+   decisions. */
+@media (max-width: 719px) {
+  .lhs {
+    display: contents;
+  }
 }
 /* The two-column General tab, at the same 720px breakpoint the hub's Artifacts tab's
    nav-beside-viewer split uses — the left stack beside node history. */
 @media (min-width: 720px) {
   .general {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-content: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .lhs {
     grid-column: 1;

@@ -41,14 +41,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.stack > * {
-  flex: none;
-}
 .more {
   display: inline-block;
   margin-top: 10px;
@@ -66,14 +58,15 @@
   line-height: 1.55;
   color: var(--label);
 }
-.group app-hub-setting-field + app-hub-setting-field {
-  border-top: 1px dashed var(--line);
+/* The group's body is already inset, so its fields add no inline inset of their own. */
+.fields {
+  --kit-divided-list-inset-inline: 0;
 }
 
 /* Footer of the column, outside the scroller; bright only while there is something to save. */
 .savebar {
   flex: none;
-  margin-top: 6px;
+  margin-top: var(--stack-gap);
   transition: border-color 120ms;
 }
 .savebar-inner {

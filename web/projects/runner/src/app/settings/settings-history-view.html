@@ -21,7 +21,7 @@
             </div>
             <ul class="diff">
               @for (d of change.diff; track d.key) {
-                <li><span class="k">{{ d.key }}</span> {{ d.old }} → <span class="new">{{ d.new }}</span></li>
+                <li><span>{{ d.key }}</span> {{ d.old }} → <span class="new">{{ d.new }}</span></li>
               }
             </ul>
           </li>

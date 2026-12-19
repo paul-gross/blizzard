@@ -11,5 +11,5 @@
   margin-top: 4px;
 }
 .err {
-  color: var(--red);
+  color: var(--c-bad);
 }
