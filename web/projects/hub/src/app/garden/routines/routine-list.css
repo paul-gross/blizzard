@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 /* One label per line, each clipping on its own rather than wrapping — the app's
    standing rule for list rows (`chunk-card.css`). */
@@ -16,11 +16,12 @@
 .rt-cadence {
   flex: none;
   margin-left: auto;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .rt-name {
   display: block;
+  color: var(--c-emphasis);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -33,7 +34,7 @@
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .rt-graph {
@@ -45,7 +46,7 @@
 .rt-ref {
   flex: none;
   margin-left: auto;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   white-space: nowrap;
 }
 .rt-flag {

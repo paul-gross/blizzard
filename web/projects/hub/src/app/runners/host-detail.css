@@ -13,11 +13,11 @@
   font-size: var(--fs-sm);
 }
 .ws-id {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
 }
 .ws-use {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .env {
@@ -38,25 +38,25 @@
   height: 7px;
 }
 .node {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 .holder {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .envs {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   text-align: right;
 }
 .free-lbl {
   grid-column: 2 / -1;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }

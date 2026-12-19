@@ -17,10 +17,10 @@
   inset-block: 0;
   left: calc(-1 * var(--panel-inset-inline));
   width: 2px;
-  background: var(--cyan);
+  background: var(--c-accent);
 }
 .setting.invalid::before {
-  background: var(--red);
+  background: var(--c-bad);
 }
 .head {
   display: flex;
@@ -31,7 +31,7 @@
   margin: 0;
   font-size: var(--fs-sm);
   line-height: 1.4;
-  color: var(--snow);
+  color: var(--c-name);
   font-weight: 600;
 }
 .chip {
@@ -44,26 +44,26 @@
   white-space: nowrap;
 }
 .chip-default {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .chip-custom {
-  color: var(--amber);
-  border-color: var(--amber-dim);
+  color: var(--c-accent);
+  border-color: var(--c-accent-wash);
 }
 .chip-unsaved {
-  color: var(--cyan);
-  border-color: var(--cyan-dim);
+  color: var(--c-accent);
+  border-color: var(--c-accent-wash);
 }
 .key {
   display: block;
   margin-top: 2px;
   font-family: var(--mono);
   font-size: var(--fs-xs);
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .prose {
   margin: 6px 0 0;
-  color: var(--text);
+  color: var(--c-body);
   line-height: 1.5;
 }
 .control {
@@ -108,7 +108,7 @@ fleet-kit-number-input:has(.unit) {
   border-color: var(--bezel-hi);
 }
 .card.selected {
-  border-color: var(--cyan);
+  border-color: var(--c-selected);
   background: var(--tint-selected, var(--overlay-35));
 }
 .card.off {
@@ -119,11 +119,11 @@ fleet-kit-number-input:has(.unit) {
   margin: 3px 0 0;
   width: 16px;
   height: 16px;
-  accent-color: var(--cyan);
+  accent-color: var(--c-selected);
   flex: none;
 }
 .card:has(input:focus-visible) {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: 2px;
 }
 .choice {
@@ -132,17 +132,17 @@ fleet-kit-number-input:has(.unit) {
   gap: 2px;
 }
 .choice-label {
-  color: var(--snow);
+  color: var(--c-name);
   font-size: var(--fs-sm);
 }
 .choice-desc {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .raw {
   font-family: var(--mono);
   font-size: var(--fs-sm);
-  color: var(--label);
+  color: var(--c-meta);
 }
 fleet-kit-error-line {
   display: block;
@@ -155,16 +155,16 @@ fleet-kit-error-line {
   gap: 6px;
   margin-top: 8px;
   font-size: var(--fs-sm);
-  color: var(--label);
+  color: var(--c-meta);
 }
 .dim {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .link {
   background: none;
   border: 0;
   padding: 0;
-  color: var(--cyan);
+  color: var(--c-link);
   font: inherit;
   cursor: pointer;
 }

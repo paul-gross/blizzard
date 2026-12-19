@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .rows {
   margin: 0;
@@ -22,7 +22,7 @@
   white-space: nowrap;
 }
 .title.retired {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .right {
   display: flex;
@@ -31,7 +31,7 @@
   flex: none;
 }
 .rev {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 .sub {
@@ -39,7 +39,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   min-width: 0;
 }

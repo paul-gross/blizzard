@@ -7,10 +7,10 @@
 
 .opt-slug {
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 
 .opt-desc {
   font-size: var(--fs-sm);
-  color: var(--label);
+  color: var(--c-meta);
 }

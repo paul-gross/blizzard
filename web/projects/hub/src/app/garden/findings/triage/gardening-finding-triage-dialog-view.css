@@ -2,6 +2,6 @@
    heading it sits under, since it is orienting text rather than a field label. */
 .blurb {
   margin: 0 0 12px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }

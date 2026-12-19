@@ -6,7 +6,7 @@
 
 .mode-note {
   font-size: var(--fs-xs);
-  color: var(--label);
+  color: var(--c-meta);
   margin: 4px 0 0;
 }
 
@@ -15,7 +15,7 @@
   padding: 6px 8px;
   background: var(--overlay-25);
   font-size: var(--fs-sm);
-  color: var(--text);
+  color: var(--c-body);
 }
 
 .baseline ul {

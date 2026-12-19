@@ -8,7 +8,7 @@
   padding: 0 var(--host-verbs-inset, 8px);
 }
 .token-note {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .token {

@@ -10,7 +10,7 @@
   min-width: 0;
 }
 .served-label {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
@@ -43,13 +43,13 @@
   min-width: 0;
 }
 .b-ws {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
 }
 .b-agents {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .b-proj {
-  color: var(--text);
+  color: var(--c-body);
 }

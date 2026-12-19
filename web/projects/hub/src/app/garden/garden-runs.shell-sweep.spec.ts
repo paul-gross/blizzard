@@ -90,6 +90,40 @@ const DELTA_VM: RunDeltaVm = {
 };
 
 describe('FleetRunList escalated row shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390])('renders run subjects, refs and timestamps in their distinct roles at %ipx', async (width) => {
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetRunList],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetRunList);
+    fixture.componentRef.setInput('rows', ROWS);
+    fixture.componentRef.setInput('state', 'ready');
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-ref', 'rgb(12, 34, 56)');
+    root.style.setProperty('--c-emphasis', 'rgb(65, 43, 21)');
+    root.style.setProperty('--c-meta', 'rgb(78, 90, 123)');
+    document.body.appendChild(root);
+    try {
+      await page.viewport(width, 800);
+      await fixture.whenStable();
+      const row = root.querySelector<HTMLElement>('[data-testid="gardening-run-row-ch_1"]')!;
+      const probe = document.createElement('span');
+      root.appendChild(probe);
+      for (const [selector, role] of [
+        ['.rl-routine', '--c-emphasis'],
+        ['.rl-ref', '--c-ref'],
+        ['.rl-seen', '--c-meta'],
+      ] as const) {
+        probe.style.color = `var(${role})`;
+        expect(getComputedStyle(row.querySelector(selector)!).color, selector).toBe(getComputedStyle(probe).color);
+      }
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
   it('gives an escalated row’s body a genuinely different computed background than a normal row’s, on top of whichever background the shared kit row itself is painting', async () => {
     await loadDesignTokens();
     await TestBed.configureTestingModule({

@@ -133,6 +133,39 @@ function client(): QueryClient {
 }
 
 describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
+  it.each([390, 1280])('keeps online and offline hostless runner subjects in emphasis at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetView],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(client())],
+    }).compileComponents();
+    const online = row('rn_online', 'online runner', null);
+    const offline = { ...row('rn_offline', 'offline runner', null), online: false, connection: 'offline' as const };
+    const groups = groupHostRows([online, offline], []);
+    const list = fleetList(groups);
+    const fixture = TestBed.createComponent(FleetView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('list', list);
+    fixture.componentRef.setInput('selectedId', firstFleetId(list));
+    fixture.componentRef.setInput('selection', resolveSelection(groups, firstFleetId(list)));
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-emphasis', 'rgb(180, 90, 10)');
+    root.style.setProperty('--c-meta', 'rgb(20, 80, 160)');
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      const names = root.querySelectorAll<HTMLElement>('[data-testid="fleet-card-name"]');
+      expect(names).toHaveLength(2);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--c-emphasis)';
+      root.appendChild(probe);
+      for (const name of names) expect(getComputedStyle(name).color).toBe(getComputedStyle(probe).color);
+    } finally {
+      root.remove();
+    }
+  });
+
   it.each([1280, 1024])('lays the split out without horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     await TestBed.configureTestingModule({

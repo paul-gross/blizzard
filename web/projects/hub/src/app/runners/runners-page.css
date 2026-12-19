@@ -26,5 +26,5 @@ app-runner-view {
 }
 .not-found {
   padding: 14px 12px;
-  color: var(--label);
+  color: var(--c-meta);
 }

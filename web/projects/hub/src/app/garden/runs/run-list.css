@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .rl-body {
   display: flex;
@@ -21,7 +21,7 @@
   overflow-wrap: anywhere;
 }
 .rl-body--escalated {
-  background: color-mix(in srgb, var(--red) 10%, transparent);
+  background: color-mix(in srgb, var(--c-bad) 10%, transparent);
 }
 .rl-line {
   display: flex;
@@ -29,26 +29,20 @@
   gap: 8px;
   min-width: 0;
 }
-/* The row's three lines read as a hierarchy, not three equal ones — the same
- * three-tier scale the sibling lists already establish (`finding-list.css`'s own
- * `.fl-summary`/`.fl-hdr`/`.fl-seen`, `proposal-list.css`'s `.pl-title`/
- * `.pl-meta`/`.pl-created`): the headline keeps the host's `--fs-base` in
- * `--text`, the mode/ref line steps down to `--fs-xs` in `--label`, and the
- * timestamp/counts line down again to `--fs-label` in `--label-dim`. */
 .rl-routine {
-  color: var(--text);
+  color: var(--c-emphasis);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .rl-meta {
   margin-top: 2px;
   font-size: var(--fs-xs);
-  color: var(--label);
+  color: var(--c-meta);
 }
 .rl-seen {
   margin-top: 2px;
   font-size: var(--fs-label);
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .rl-outcome {
   flex: none;
@@ -65,13 +59,13 @@
 /* The count legs carry their own reading of the delta, so each keeps its color
  * against the dimmed line it sits on. */
 .rl-count-added {
-  color: var(--red);
+  color: var(--c-bad);
 }
 .rl-count-added--zero {
-  color: var(--green);
+  color: var(--c-good);
 }
 .rl-count-gone {
-  color: var(--green);
+  color: var(--c-good);
 }
 
 /* The project's swatch sits inline ahead of the routine, so a wrapped name runs under it. */

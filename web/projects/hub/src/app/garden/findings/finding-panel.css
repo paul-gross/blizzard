@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .fp {
   display: flex;
@@ -17,7 +17,7 @@
   --kv-label-col: max-content;
 }
 .fp-unresolved {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-style: italic;
 }
 /* Matches `fleet-kit-prose-block`'s own `.who` label style (`kit-prose-block.css`)
@@ -29,7 +29,7 @@
   font-weight: normal;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .fp-content {
   width: 100%;

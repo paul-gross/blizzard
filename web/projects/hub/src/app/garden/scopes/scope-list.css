@@ -2,10 +2,11 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .sc-slug {
   display: block;
+  color: var(--c-emphasis);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -26,12 +27,12 @@
 }
 .sc-swept {
   flex: none;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .sc-desc {
   margin-top: 2px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }

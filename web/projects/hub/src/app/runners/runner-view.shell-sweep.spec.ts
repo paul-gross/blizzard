@@ -46,8 +46,7 @@ const REGISTRY: HubRunner = {
 /** The design tokens are a global stylesheet loaded via each app's build `styles`,
  * never by a standalone component test (`board/hover-tint.shell-sweep.spec.ts`'s own
  * precedent) — read the sheet's real text server-side and inject it as a `<style>`
- * element, so the aging/stale `var(--amber)`/`var(--red)` colours this file's own
- * tier-colour assertions actually resolve. */
+ * element, so the role colours in this file's assertions actually resolve. */
 async function loadDesignTokens(): Promise<void> {
   const css = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
   const styleEl = document.createElement('style');
@@ -221,7 +220,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
     }
   });
 
-  it.each([390, 1280])('draws the pause in the paused yellow and the stop in red, each light in a fixed-width slot, at %ipx', async (width) => {
+  it.each([390, 1280])('draws both brakes as warnings, each light in a fixed-width slot, at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;
@@ -235,8 +234,8 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const row = root.querySelector<HTMLElement>(`[data-runner="${ROW.runner_id}"]`)!;
       const local = row.querySelector<SVGElement>('[data-testid="runner-locally-paused"] svg')!;
       const hub = row.querySelector<SVGElement>('[data-testid="runner-hub-paused"] svg')!;
-      expect(getComputedStyle(local).stroke).toBe(tokenColor('--amber'));
-      expect(getComputedStyle(hub).stroke).toBe(tokenColor('--red'));
+      expect(getComputedStyle(local).stroke).toBe(tokenColor('--c-warn'));
+      expect(getComputedStyle(hub).stroke).toBe(tokenColor('--c-warn'));
       const lights = [...root.querySelectorAll<HTMLElement>('[data-testid="runner-light"]')].map((l) => l.getBoundingClientRect());
       expect(new Set(lights.map((l) => l.width)).size, 'every light slot is one width').toBe(1);
       expect(new Set(lights.map((l) => l.left)).size, 'every light starts at one column').toBe(1);

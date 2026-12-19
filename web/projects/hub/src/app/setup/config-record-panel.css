@@ -33,11 +33,11 @@
   overflow-wrap: anywhere;
 }
 .dim {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .note {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 /* Linked records read as their type's card (`cards/`). */
