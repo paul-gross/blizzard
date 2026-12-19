@@ -23,5 +23,5 @@
   flex-wrap: wrap;
 }
 .check .detail {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

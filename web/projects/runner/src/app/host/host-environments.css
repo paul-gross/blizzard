@@ -11,11 +11,11 @@
   font-size: var(--fs-sm);
 }
 .ws-id {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
 }
 .ws-use {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* Light, environment, chunk, project, runner — the hub Fleet page's environment line, named by its environment. */
@@ -43,7 +43,7 @@
 .env-id {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 .chunk {
@@ -57,19 +57,19 @@
   width: 10px;
 }
 .project {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .holder {
-  color: var(--cyan);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   text-align: right;
   overflow-wrap: anywhere;
 }
 .free-lbl {
   grid-column: 3 / -1;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }

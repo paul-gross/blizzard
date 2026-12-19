@@ -4,7 +4,7 @@
   min-height: 0;
   overflow-y: auto;
   background: var(--bg);
-  color: var(--text);
+  color: var(--c-body);
   font-family: var(--mono);
   font-size: var(--fs-base);
 }

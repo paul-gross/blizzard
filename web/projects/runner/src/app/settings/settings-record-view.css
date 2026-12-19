@@ -20,11 +20,12 @@
   border-bottom: 1px solid var(--line);
 }
 .name {
+  color: var(--c-meta);
   overflow-wrap: anywhere;
 }
 .val {
   overflow-wrap: anywhere;
-  color: var(--snow);
+  color: var(--c-body);
 }
 .meta {
   display: flex;
@@ -34,7 +35,7 @@
   gap: 6px;
 }
 .src {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 @media (max-width: 640px) {

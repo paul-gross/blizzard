@@ -14,7 +14,7 @@
 .filter-label {
   flex: none;
   margin-right: 4px;
-  color: var(--label);
+  color: var(--c-meta);
   white-space: nowrap;
 }
 /* The chips give, never the row: they scroll inside the control. */
@@ -37,14 +37,11 @@
 fleet-kit-chip {
   flex: none;
 }
-/* A braked runner's glyph after its name — amber for its own pause, red for the hub's, as on the board rail. */
+/* A braked runner's glyph after its name, as on the board rail: the glyph says whose brake it is. */
 .brake {
   margin-left: 5px;
   vertical-align: middle;
-  color: var(--amber);
-}
-.brake[data-glyph='stop'] {
-  color: var(--red);
+  color: var(--c-warn);
 }
 :host(.compact) .filter {
   flex: 1;

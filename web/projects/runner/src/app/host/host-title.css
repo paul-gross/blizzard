@@ -18,20 +18,20 @@
 }
 .name {
   margin: 0;
-  color: var(--amber);
+  color: var(--c-name);
   font-size: var(--fs-lg);
   font-weight: normal;
   letter-spacing: 0.04em;
 }
 .ref,
 .report {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
 .detail {
   flex-basis: 100%;
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
