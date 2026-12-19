@@ -59,6 +59,8 @@ const REVISIONS: readonly RevisionRowVm[] = ['create', 'retire', 'enable'].map((
   at: '2026-01-01T12:00:00Z',
   actor: 'a-very-long-actor-name-that-must-wrap-without-squeezing-the-description',
   door: 'cli',
+  created: op === 'create',
+  changes: [{ field: 'subscription_slot_cap', old: LONG_NAME, new: LONG_NAME }],
 }));
 const URGENCY: Urgency = {
   id: 'u1', slug: LONG_NAME, name: LONG_NAME, color: 'red', emoji: '🔥', icon: null,

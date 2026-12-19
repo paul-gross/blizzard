@@ -6,6 +6,7 @@ import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
 import { AppLink } from 'fleet/shell';
 
+import { ConfigFieldDiff } from '../../core/config-history/config-field-diff';
 import {
   type FeedChangeVm, type FeedDayVm, type FeedFieldVm, type FeedFilterChoice, type FeedFilterOptions, type FeedSelection,
   FOLD_AT, foldsFields, visibleFields,
@@ -19,7 +20,7 @@ import {
 @Component({
   selector: 'app-changes-feed-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppLink, FleetWhen, KitAsyncState, KitSelect, RouterLink, KitLink],
+  imports: [AppLink, ConfigFieldDiff, FleetWhen, KitAsyncState, KitSelect, RouterLink, KitLink],
   templateUrl: './changes-feed-view.html',
   styleUrl: './changes-feed-view.css',
 })

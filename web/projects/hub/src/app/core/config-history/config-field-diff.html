@@ -1,0 +1,13 @@
+<ul class="diff" [attr.data-testid]="testid()">
+  @for (row of rows(); track row.field) {
+    <li class="diff-row">
+      <span class="field">{{ row.field }}</span>
+      <span class="val">
+        @if (!created()) {
+          <span class="old">{{ row.old }}</span>&ngsp;<span class="arrow" aria-hidden="true">→</span>&ngsp;
+        }
+        <span class="new">{{ row.new }}</span>
+      </span>
+    </li>
+  }
+</ul>

@@ -49,20 +49,7 @@
                   @if (c.applyId) { <span class="apply"> · apply {{ c.applyId }}</span> }
                 </div>
                 @if (c.fields.length > 0) {
-                  <ul class="fields">
-                    @for (f of visibleFields(c); track f.field) {
-                      <li class="field-row">
-                        <span class="field">{{ f.field }}</span>
-                        <span class="val">
-                          @if (c.created) {
-                            <span class="new">{{ f.new }}</span>
-                          } @else {
-                            <span class="old">{{ f.old }}</span> <span class="arrow" aria-hidden="true">→</span> <span class="new">{{ f.new }}</span>
-                          }
-                        </span>
-                      </li>
-                    }
-                  </ul>
+                  <app-config-field-diff [rows]="visibleFields(c)" [created]="c.created" />
                   @if (folds(c)) {
                     <!-- eslint-disable-next-line no-restricted-syntax -- A text disclosure under the diff, not an action: the kit button's bordered chrome would outweigh the fields it unfolds. -->
                     <button type="button" class="more" (click)="expand.emit(c.id)">+{{ c.fields.length - foldAt + 1 }} more</button>

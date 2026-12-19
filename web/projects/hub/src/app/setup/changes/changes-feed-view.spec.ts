@@ -54,6 +54,8 @@ describe('ChangesFeedView', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector<HTMLElement>('.icon')!.style.color).toBe('var(--green)');
     expect(cards[0].querySelector('.old')).toBeNull();
+    expect(cards[0].querySelector('.diff-row')?.textContent).toContain('main');
+    expect(cards[1].querySelector('.old')?.textContent).toBe('a');
     expect(cards[0].textContent).toContain('by Alice via cli');
     expect(root.querySelector('[data-testid="admin-changes-foot"]')?.textContent).toContain('Showing 2 of 9 changes');
   });
@@ -61,7 +63,7 @@ describe('ChangesFeedView', () => {
   it('folds a long diff behind "+N more" and asks to expand it', async () => {
     const { fixture, root } = await render();
     const card = root.querySelectorAll<HTMLElement>('[data-testid="admin-change"]')[1];
-    expect(card.querySelectorAll('.field-row')).toHaveLength(3);
+    expect(card.querySelectorAll('.diff-row')).toHaveLength(3);
     const expanded: number[] = [];
     fixture.componentInstance.expand.subscribe((id) => expanded.push(id));
     const more = card.querySelector<HTMLButtonElement>('button.more')!;
@@ -70,7 +72,7 @@ describe('ChangesFeedView', () => {
     expect(expanded).toEqual([1]);
 
     const open = await render({ expanded: new Set([1]) });
-    expect(open.root.querySelectorAll('[data-testid="admin-change"]')[1].querySelectorAll('.field-row')).toHaveLength(6);
+    expect(open.root.querySelectorAll('[data-testid="admin-change"]')[1].querySelectorAll('.diff-row')).toHaveLength(6);
   });
 
   it('marks a deep-linked card and notes one not among the loaded changes', async () => {

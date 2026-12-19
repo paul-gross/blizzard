@@ -38,12 +38,7 @@ describe('ChangeEntryPanel', () => {
     expect(el.querySelector('[data-testid="admin-change-who"]')?.textContent).toContain('pgross via cli');
     const edit = el.querySelector('[data-testid="admin-change-row-8"]')!;
     expect(edit.querySelector('a')?.getAttribute('href')).toBe('/setup/repositories/winter');
-    expect(Array.from(edit.querySelectorAll('.diff-row span')).map((span) => span.textContent?.trim())).toEqual([
-      'base_branch',
-      'master',
-      '→',
-      'main',
-    ]);
+    expect(Array.from(edit.querySelector('.diff-row')!.children).map((cell) => cell.textContent)).toEqual(['base_branch', 'master → main']);
     expect(el.querySelector('[data-testid="admin-change-row-7"]')?.textContent).toContain('value r1 → r2');
     const created = el.querySelector('[data-testid="admin-change-row-6"]')!;
     expect(created.textContent).not.toContain('value r');

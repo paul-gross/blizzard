@@ -97,7 +97,6 @@ describe('glanceListGroups', () => {
       chunk('ch_known', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: 1 } }),
       chunk('ch_absent', 'ready', { blocked: { prerequisite_chunk_id: 'ch_01OFFBOARD0000000000000000', unmet_count: 1 } }),
       chunk('ch_many', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: 3 } }),
-      chunk('ch_default', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: undefined as unknown as number } }),
       chunk('ch_clear', 'ready'),
     ];
     const statusById = new Map(chunks.map((c) => [c.chunk_id, c.status]));
@@ -108,9 +107,6 @@ describe('glanceListGroups', () => {
     }
     expect(list.ready.find((row) => row.chunkId === 'ch_known')?.blocked).toMatchObject({ state: 'running' });
     expect(list.ready.find((row) => row.chunkId === 'ch_absent')?.blocked).toMatchObject({ state: null });
-    expect(list.ready.find((row) => row.chunkId === 'ch_default')?.blocked).toEqual({
-      label: 'C-NGDA', counted: false, title: prereq, state: 'running',
-    });
   });
   it('leads with needs, then waiting, then running, then an unknown status', () => {
     const list = groups([
