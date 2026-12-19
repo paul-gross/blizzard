@@ -10,6 +10,7 @@ import type { ConfigActionsVm } from './config-actions.model';
 import { ConfigMaster } from './config-master';
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
 import type { RevisionRowVm } from '../core/config-history/config-history.model';
+import { ConfigFieldDiff } from '../core/config-history/config-field-diff';
 import { ConfigRecordPanel, type ConfigRecordVm } from './config-record-panel';
 import { SECRET_CREATE_FIELD_VIEWS } from './secrets/secrets.model';
 import { secretCreateRules } from './secrets/secret.form';
@@ -118,6 +119,22 @@ async function mountPanel(write: boolean) {
   fixture.componentRef.setInput('testidPrefix', 'sec');
   fixture.componentRef.setInput('actions', write ? ACTIONS : null);
   fixture.componentRef.setInput('cliCommand', write ? null : CLI);
+  await fixture.whenStable();
+  return fixture;
+}
+
+async function mountFieldDiff(created: boolean) {
+  await TestBed.configureTestingModule({
+    imports: [ConfigFieldDiff],
+    providers: [provideZonelessChangeDetection()],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(ConfigFieldDiff);
+  fixture.componentRef.setInput('rows', [{
+    field: 'transcripts.runner_daily_rate_max_bytes',
+    old: '1048576',
+    new: '2097152',
+  }]);
+  fixture.componentRef.setInput('created', created);
   await fixture.whenStable();
   return fixture;
 }
@@ -234,6 +251,34 @@ function expectNoOverflow(root: HTMLElement, id: string, width: number) {
 }
 
 describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('field diffs at %ipx: long labels and values remain readable', async (width) => {
+    for (const created of [false, true]) {
+      await sweep(width, (root) => {
+        root.style.width = `${width === 1280 ? 600 : width - 85}px`;
+        root.style.lineHeight = '20px';
+        const diff = root.querySelector<HTMLElement>('.diff')!;
+        const field = root.querySelector<HTMLElement>('.field')!;
+        const value = root.querySelector<HTMLElement>('.val')!;
+        expect(field.textContent).toBe('transcripts.runner_daily_rate_max_bytes');
+        expect(value.textContent).toContain('2097152');
+        expect(value.textContent?.includes('1048576')).toBe(!created);
+        for (const el of [root, diff, field, value]) {
+          expect(el.scrollWidth, `${el.className} overflows at ${width}px`).toBeLessThanOrEqual(el.clientWidth);
+        }
+        const box = diff.getBoundingClientRect();
+        for (const el of [field, value, ...root.querySelectorAll<HTMLElement>('.old, .arrow, .new')]) {
+          const rect = el.getBoundingClientRect();
+          expect(rect.width).toBeGreaterThan(0);
+          expect(rect.left).toBeGreaterThanOrEqual(box.left);
+          expect(rect.right).toBeLessThanOrEqual(box.right + 1);
+        }
+        expect(field.getBoundingClientRect().height).toBeLessThanOrEqual(4 * parseFloat(getComputedStyle(field).lineHeight));
+        expect(value.getBoundingClientRect().width).toBeGreaterThan(50);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+      }, () => mountFieldDiff(created));
+      TestBed.resetTestingModule();
+    }
+  });
   it.each([390, 320])('urgency list at %ipx: swatches, names and CLI guidance without write controls or overflow', async (width) => {
     await sweep(width, (root) => {
       expect(has(root, 'admin-urgencies-new')).toBe(false);
