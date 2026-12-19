@@ -54,8 +54,9 @@ fails; decreasing it exhausts the budget sooner.
 ## `nudges`
 
 Defaults to `runner[].node_defaults.nudges` (1 nudge). How many times, per attempt, the runner resumes a worker that
-exits with a `produces:` name unsubmitted, reminding it to submit, before it judges the exit; `0` judges at once. More
-nudges give a forgetful worker more chances; fewer reach judgement sooner. This applies to agent runner nodes only.
+exits with a `produces:` name unsubmitted, reminding it to submit, before it judges the exit; `0` judges at once. An
+exit past the node's [time limit](#time_limit_seconds) is judged without a nudge. More nudges give a forgetful worker
+more chances; fewer reach judgement sooner. This applies to agent runner nodes only.
 
 ## `checks_timeout`
 
