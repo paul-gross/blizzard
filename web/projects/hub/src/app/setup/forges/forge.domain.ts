@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the forge as the hub reads it and as its forms edit it; no wire, no Angular.
-import { readWholeNumber } from 'fleet/core';
+import { readSeconds, readWholeNumber } from 'fleet/core';
 
 /** What a forge's create and edit forms hold: text as typed, blank for none. */
 export interface ForgeDraft {
@@ -79,11 +79,9 @@ export const DEFAULT_RETRY_DELAYS_SECONDS: readonly number[] = [1, 3];
 /** The most retry delays a forge may state. */
 export const MAX_RETRY_DELAYS = 5;
 
-/** The number spelling every client of the hub accepts: a plain decimal, no digit separators or base prefixes. */
-const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
-
+/** Seconds as `readSeconds` reads them, `NaN` when not a number: `null` already means the default here. */
 function parseSeconds(text: string): number {
-  return DECIMAL.test(text) ? Number(text) : Number.NaN;
+  return readSeconds(text) ?? Number.NaN;
 }
 
 /** An attempt timeout's text as seconds: `null` when blank, `NaN` when not a number. */

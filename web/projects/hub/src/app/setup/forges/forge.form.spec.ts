@@ -72,8 +72,8 @@ describe('the forge rules', () => {
   });
 
   it('accept a blank, positive timeout and refuse zero, a negative, or text', () => {
-    for (const ok of ['', ' ', '0.5', '30']) expect(judge(forgeEditRules, { ...FILLED, attemptTimeout: ok }).invalid('attemptTimeout')).toBe(false);
-    for (const bad of ['0', '-1', 'soon', 'Infinity', '0x10', '1_000']) expect(judge(forgeCreateRules, { ...FILLED, attemptTimeout: bad }).invalid('attemptTimeout')).toBe(true);
+    for (const ok of ['', ' ', '0.5', '30', '.5', '1e1']) expect(judge(forgeEditRules, { ...FILLED, attemptTimeout: ok }).invalid('attemptTimeout')).toBe(false);
+    for (const bad of ['0', '-1', 'soon', 'Infinity', '1e400', '0x10', '1_000']) expect(judge(forgeCreateRules, { ...FILLED, attemptTimeout: bad }).invalid('attemptTimeout')).toBe(true);
   });
 
   it('accept blank, none, or up to five delays of 0 or more, and refuse anything else', () => {

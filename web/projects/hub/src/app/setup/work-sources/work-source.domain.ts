@@ -1,6 +1,6 @@
 // The work-source domain: what a configured work source is, and the draft its form edits. No wire and no Angular; the
 // translator is the one place the wire is read and written (bzh:frontend-domain-boundary).
-import { readWholeNumber } from 'fleet/core';
+import { readSeconds, readWholeNumber } from 'fleet/core';
 
 /** A work source as the board reads it. The built-in `hub` source has no id, revision, or slug. */
 export interface WorkSource {
@@ -73,8 +73,6 @@ export function readHeldForSeconds(text: string): number | null {
 /** A stated timeout's seconds, or `null` when the text is not a decimal number greater than 0 — the hub's own bound.
  * Blank and malformed text are both `null`, never a default. */
 export function readTimeoutSeconds(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
-  const seconds = Number(trimmed);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+  const seconds = readSeconds(text.trim());
+  return seconds !== null && seconds > 0 ? seconds : null;
 }
