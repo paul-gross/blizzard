@@ -236,9 +236,9 @@ describe('lastSweptRows', () => {
         scopeSlug: 'blizzard',
         findingSetId: 'fins_1',
         producedAt: '2026-01-10T00:00:00Z',
-        revisionsLabel: 'blizzard@abc123, hub@def456',
+        revisions: [{ repo: 'blizzard', revision: 'abc123' }, { repo: 'hub', revision: 'def456' }],
       },
-      { scopeSlug: 'never-swept', findingSetId: null, producedAt: null, revisionsLabel: '—' },
+      { scopeSlug: 'never-swept', findingSetId: null, producedAt: null, revisions: [] },
     ]);
   });
 });

@@ -1,6 +1,0 @@
-/* Widened from `fleet-kit-dialog`'s own defaults: on the mint path the dialog carries a multi-line work-item body an
-   operator actually drafts in, and the default panel left it a narrow column. Height is left to the kit and follows
-   the fields, so the decline path, with only its reason, is correspondingly shorter. */
-:host {
-  --kit-dialog-width: 1120px;
-}

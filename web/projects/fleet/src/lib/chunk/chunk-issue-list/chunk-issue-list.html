@@ -19,12 +19,13 @@
            A relative hub pointer is an in-app route; absolute hub pointers and
            forge pointers are ordinary external anchors. -->
       @if (isInAppRef(item)) {
-        <a accordionAside class="i-ref" data-testid="issue-ref" [routerLink]="item.web_url | appLink" [attr.title]="item.web_url"
+        <a accordionAside fleetKitLink class="i-ref" data-testid="issue-ref" [routerLink]="item.web_url | appLink" [attr.title]="item.web_url"
           >{{ refText(item) }}</a
         >
       } @else {
         <a
           accordionAside
+          fleetKitLink
           class="i-ref"
           data-testid="issue-ref"
           [href]="item.web_url"
@@ -54,7 +55,7 @@
                   @case ('fleet') {
                     <span
                       >Proposed by runner {{ runnerLabel(author) }}, chunk
-                      <a [routerLink]="[...linkBase(), author.chunk_id] | appLink" data-testid="issue-author-chunk">{{
+                      <a fleetKitRef [routerLink]="[...linkBase(), author.chunk_id] | appLink" data-testid="issue-author-chunk">{{
                         author.chunk_id
                       }}</a>, node {{ author.node_name }}</span
                     >

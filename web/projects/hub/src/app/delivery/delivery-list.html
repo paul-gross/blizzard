@@ -101,7 +101,11 @@
     </div>
     <span class="links">
       @for (link of row.links; track link.title) {
-        <a data-testid="delivery-link" [class.commit]="link.commit" [href]="link.url" target="_blank" rel="noopener noreferrer" [title]="link.title"><span class="repo">{{ link.repo }}</span> {{ link.text }}</a>
+        @if (link.kind === 'commit') {
+          <a fleetKitRef data-testid="delivery-link" [href]="link.url" target="_blank" rel="noopener noreferrer" [title]="link.title"><span class="repo">{{ link.repo }}</span> {{ link.text }}</a>
+        } @else {
+          <a fleetKitLink data-testid="delivery-link" [href]="link.url" target="_blank" rel="noopener noreferrer" [title]="link.title"><span class="repo">{{ link.repo }}</span> {{ link.text }}</a>
+        }
       }
     </span>
   </div>

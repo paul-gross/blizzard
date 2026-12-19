@@ -14,7 +14,7 @@
       }
     </span>
   } @empty {
-    <span class="ref cid">{{ chunk.shortId }}</span>
+    <span fleetKitRef class="chunk-id">{{ chunk.shortId }}</span>
   }
 </div>
 @if (fold().hidden > 0 || expanded()) {

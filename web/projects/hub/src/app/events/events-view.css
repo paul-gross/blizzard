@@ -24,8 +24,4 @@ fleet-kit-glyph.severity[data-glyph='info'] { color: var(--c-accent); }
 fleet-kit-glyph.severity[data-glyph='warning'] { color: var(--c-warn); }
 fleet-kit-glyph.severity[data-glyph='critical'] { color: var(--c-bad); }
 .meta { padding: 4px 10px 10px 40px; color: var(--c-meta); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.meta a { color: var(--c-link); text-decoration: underline; }
-.meta a:hover { filter: brightness(1.2); }
-.meta a:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
-.meta a.chunk { color: var(--c-ref); }
 .skeleton-card { padding: 12px 10px 12px 38px; background: var(--surface-resting); }

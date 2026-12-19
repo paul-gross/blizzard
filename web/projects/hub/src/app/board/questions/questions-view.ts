@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { compactRef, runnerBoardParts, runnerTitle, type RunnerBoardParts } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitRef } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { BoardQuestionPresentation } from './questions.domain';
 
@@ -18,7 +18,7 @@ import type { BoardQuestionPresentation } from './questions.domain';
 @Component({
   selector: 'app-questions-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow],
+  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef],
   templateUrl: './questions-view.html',
   styleUrl: './questions-view.css',
 })

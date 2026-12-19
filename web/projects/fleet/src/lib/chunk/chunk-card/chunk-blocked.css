@@ -7,12 +7,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The prerequisite it names reads gold against the phrase — the one part that identifies another chunk. */
-.ref {
-  color: var(--amber);
-}
 /* A count stands in for the refs it replaces, so it is weighted to read as the substantive word in the phrase. */
 .count {
+  color: var(--c-emphasis);
   font-weight: bold;
 }
 /* The blocker's own status beside its ref — label grey, so the ref stays the thing the eye lands on. */

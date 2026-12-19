@@ -34,29 +34,21 @@
 .panel {
   display: flex;
   flex-direction: column;
-  /* Size is consumer-tunable through two override custom properties, the same idiom
-     `--kit-panel-bg` above uses: a dialog carrying one short form keeps the default,
-     one carrying several fields sets its own.
-
-     Height is the content's, bounded at both ends rather than set: the panel hugs
-     what it holds, never dropping below `--kit-dialog-min-height` (so a two-line
-     confirmation is still a dialog, not a sliver) and never passing `max-height`
-     (past which `.p-body` scrolls). A consumer that wants a taller dialog gets it by
-     giving its fields the height — the panel follows. Setting a tall floor instead
-     buys the height but pays for it in dead space under short content, which is what
-     `.p-body`'s centering below exists to keep out of the common case.
-
-     `--kit-dialog-width` stays clamped by `100%`, so however wide a consumer asks
-     for, the panel still fits a phone. Keep `--kit-dialog-min-height` small for the
-     same reason it is a floor and not a height: `max-height: 90vh` is the cap it has
-     to stay under, and a floor taller than a short viewport would push the footer
-     off-screen. */
-  width: min(var(--kit-dialog-width, 560px), 100%);
+  box-sizing: border-box;
+  width: min(560px, 100%);
   max-height: 90vh;
   min-height: var(--kit-dialog-min-height, 180px);
   background: var(--kit-panel-bg, linear-gradient(180deg, var(--raised) 0%, var(--raised-deep) 100%));
   border: 1px solid var(--bezel);
   box-shadow: 0 16px 48px var(--overlay-40);
+}
+
+.panel--form {
+  width: min(640px, 100%);
+}
+
+.panel--wide {
+  width: min(1120px, 100%);
 }
 
 /* Focusable only to hold focus a disabled control dropped (kit-dialog.ts), so it draws no ring. */

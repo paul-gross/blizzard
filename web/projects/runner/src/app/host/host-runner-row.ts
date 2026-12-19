@@ -4,11 +4,12 @@ import { FleetWhen } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import {
   KitAsyncState,
+  type KitAsyncStateValue,
   KitBadge,
   KitBeacon,
-  type KitAsyncStateValue,
   type KitFact,
   KitFactList,
+  KitRef,
   KitSectionHead,
   KitSwatch,
 } from 'fleet/kit';
@@ -26,7 +27,7 @@ import type { HostRunnerRow } from './host-runner-row.model';
 @Component({
   selector: 'app-host-runner-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitSectionHead, KitSwatch, RouterLink],
+  imports: [GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitSectionHead, KitSwatch, RouterLink, KitRef],
   templateUrl: './host-runner-row.html',
   styleUrl: './host-runner-row.css',
 })

@@ -81,7 +81,7 @@
       <section class="host-group" data-testid="runner-host-group" [attr.data-host]="group.label">
         <h3 class="host-heading" data-testid="runner-host-heading">
           @if (mobileOverview() && group.hostId !== null) {
-            <a class="host-link" data-testid="runner-host-link" [routerLink]="['/fleet', group.hostId] | appLink"
+            <a fleetKitLink class="host-link" data-testid="runner-host-link" [routerLink]="['/fleet', group.hostId] | appLink"
               [attr.aria-label]="'Open host ' + group.label + ' on Fleet'">{{ group.label }}</a>
           } @else {
             {{ group.label }}

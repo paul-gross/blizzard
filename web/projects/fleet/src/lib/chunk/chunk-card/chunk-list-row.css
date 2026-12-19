@@ -69,7 +69,6 @@
 }
 /* The chunk's id heads the work, ahead of the items it carries. */
 .id {
-  color: var(--edge);
   font-size: var(--fs-xs);
   letter-spacing: 0.04em;
 }
@@ -164,6 +163,9 @@
 .holder {
   display: flex;
   flex-direction: column;
+  /* Its links sit flush with the cell's edge, so the clip leaves room for their focus ring. */
+  overflow: clip;
+  overflow-clip-margin: 3px;
 }
 /* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
    the separator never. */
@@ -204,12 +206,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 6px;
-}
-.prs a {
-  color: var(--cyan);
-}
-.commit {
-  color: var(--label);
 }
 .merge-wait {
   color: var(--amber-hi);

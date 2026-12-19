@@ -63,9 +63,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.repo-links a:hover {
-  text-decoration: underline;
-}
 .body {
   flex: 1;
   min-height: 0;
@@ -125,14 +122,6 @@
 .last {
   margin-left: auto;
   white-space: nowrap;
-}
-.repo-links a {
-  color: var(--c-link);
-  text-decoration: none;
-}
-.branch,
-.repo-links .commit {
-  color: var(--c-ref);
 }
 .age {
   color: var(--c-meta);

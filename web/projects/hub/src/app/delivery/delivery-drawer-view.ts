@@ -6,6 +6,8 @@ import {
   KitAsyncState,
   type KitAsyncStateValue,
   KitCloseButton,
+  KitLink,
+  KitRef,
   KitSectionHead,
   KitSkeleton,
   toneColor,
@@ -22,7 +24,7 @@ import type { DeliveryDrawerView as DrawerViewValue } from './delivery-history.m
 @Component({
   selector: 'app-delivery-drawer-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkDetailHeader, KitAsyncState, KitCloseButton, KitSectionHead, KitSkeleton, DeliveryHistoryList],
+  imports: [ChunkDetailHeader, KitAsyncState, KitCloseButton, KitSectionHead, KitSkeleton, DeliveryHistoryList, KitRef, KitLink],
   templateUrl: './delivery-drawer-view.html',
   styleUrl: './delivery-drawer-view.css',
 })

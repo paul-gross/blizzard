@@ -9,6 +9,7 @@ import { AppLink, AppPath } from '../../core/app-scope';
 import { SessionEfficiency } from '../../core/session-efficiency-view';
 import { LaneIcon } from '../chunk-card/lane-icon';
 import { openWord } from '../../core/open-vocabulary.domain';
+import { KitRef } from '../../kit/kit-ref';
 
 export interface FactsNeighbor { readonly chunk_id: string; readonly laneStatus: LaneStatus | null; }
 export interface FactsDetail {
@@ -24,7 +25,7 @@ export interface FactsDetail {
 @Component({
   selector: 'fleet-chunk-detail-facts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppLink, AppPath, LaneIcon, NgTemplateOutlet, RouterLink, SessionEfficiency],
+  imports: [AppLink, AppPath, LaneIcon, NgTemplateOutlet, RouterLink, SessionEfficiency, KitRef],
   templateUrl: './chunk-facts.html',
   styleUrl: './chunk-facts.css',
 })

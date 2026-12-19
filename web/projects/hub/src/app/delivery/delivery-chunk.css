@@ -26,9 +26,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A chunk with no work item to name it stands under its own id. */
-.ref.cid {
-  color: var(--c-ref);
+.chunk-id {
+  align-self: flex-start;
+  font-size: var(--fs-xs);
 }
 .title {
   display: -webkit-box;

@@ -110,7 +110,6 @@
   font-size: var(--fs-label);
 }
 .tk-ref {
-  color: var(--c-ref);
   font-weight: 600;
 }
 .tk-node {

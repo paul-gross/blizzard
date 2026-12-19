@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, input } from
 import type { FindingSurvey } from './artifact-structured.model';
 import { KitFactList, type KitFact } from '../../kit/kit-fact-list';
 import { KitProseBlock } from '../../kit/kit-prose-block';
+import { KitRef } from '../../kit/kit-ref';
 import { ChunkArtifactRawDisclosure } from './chunk-artifact-raw-disclosure';
 import { ChunkFindingEntry } from './chunk-finding-entry';
 import { shortCommitHash } from '../../core/commit-hash';
@@ -34,7 +35,7 @@ import { shortCommitHash } from '../../core/commit-hash';
 @Component({
   selector: 'fleet-chunk-artifact-survey',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkArtifactRawDisclosure, ChunkFindingEntry, KitFactList, KitProseBlock],
+  imports: [ChunkArtifactRawDisclosure, ChunkFindingEntry, KitFactList, KitProseBlock, KitRef],
   templateUrl: './chunk-artifact-survey.html',
   styleUrl: './chunk-artifact-survey.css',
 })

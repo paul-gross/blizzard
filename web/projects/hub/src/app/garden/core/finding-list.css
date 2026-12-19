@@ -111,19 +111,11 @@
   white-space: nowrap;
 }
 .fl-raised-by {
-  color: var(--label-dim);
   white-space: nowrap;
-  text-decoration: none;
-}
-.fl-raised-by:hover,
-.fl-raised-by:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .fl-ref {
   flex: none;
   margin-left: auto;
-  color: var(--label-dim);
   white-space: nowrap;
 }
 .fl-locus {

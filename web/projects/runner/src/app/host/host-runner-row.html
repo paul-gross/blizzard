@@ -47,6 +47,7 @@
             @for (chunk of row().held; track chunk.chunkId) {
               <li class="claim">
                 <a
+                  fleetKitRef
                   class="c-link"
                   routerLink="/board"
                   [queryParams]="{ chunk: chunk.chunkId }"

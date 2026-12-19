@@ -27,7 +27,7 @@
 .pp-body fleet-kit-markdown {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--prose-measure);
   min-width: 0;
 }
 .pp-title {
@@ -71,15 +71,6 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-}
-.pp-finding-ref {
-  color: var(--amber-hi);
-  text-decoration: none;
-}
-.pp-finding-ref:hover,
-.pp-finding-ref:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .pp-finding-locus {
   margin: 0;

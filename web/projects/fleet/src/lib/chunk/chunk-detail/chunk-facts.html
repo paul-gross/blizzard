@@ -15,7 +15,7 @@
 <ng-template #edges let-list let-testid="testid">
   @for (n of list; track n.chunk_id) {
     @if (boardChunkIds().has(n.chunk_id)) {
-      <a class="edge" [attr.data-testid]="testid"
+      <a fleetKitRef class="edge" [attr.data-testid]="testid"
         [routerLink]="[] | appPath"
         [queryParams]="{ chunk: n.chunk_id, step: null, at: null }"
         queryParamsHandling="merge"
@@ -23,7 +23,7 @@
         <ng-container [ngTemplateOutlet]="edgeBody" [ngTemplateOutletContext]="{ $implicit: n }" />
       </a>
     } @else {
-      <a class="edge" [attr.data-testid]="testid" [routerLink]="[...chunkLinkBase(), n.chunk_id] | appLink" [title]="n.chunk_id">
+      <a fleetKitRef class="edge" [attr.data-testid]="testid" [routerLink]="[...chunkLinkBase(), n.chunk_id] | appLink" [title]="n.chunk_id">
         <ng-container [ngTemplateOutlet]="edgeBody" [ngTemplateOutletContext]="{ $implicit: n }" />
       </a>
     }

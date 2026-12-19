@@ -8,6 +8,7 @@
  * every component, piercing view encapsulation the way CSS custom properties do.
  */
 :root {
+  --prose-measure: 1200px;
   --bg: #020407;
   --ground: #03060c;
   --panel: #050911;

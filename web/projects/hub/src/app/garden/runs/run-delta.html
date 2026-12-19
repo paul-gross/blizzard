@@ -18,7 +18,7 @@
           />
           }
           <a
-            class="rd-ref"
+            fleetKitRef
             [routerLink]="['/board', 'chunk', delta.chunkId] | appLink"
             [title]="delta.chunkId"
             data-testid="gardening-run-delta-chunk-link"
@@ -42,7 +42,7 @@
         @for (set of delta.sets; track set.findingSetId) {
           <section class="rd-set" [attr.data-testid]="'gardening-run-delta-set-' + set.findingSetId">
             <h4 class="rd-set-hdr">Finding Set · <span class="rd-set-id" [title]="set.findingSetId">{{ compactRef(set.findingSetId) }}</span></h4>
-            <p class="rd-set-revisions">{{ set.revisionsLabel }}</p>
+            <p class="rd-set-revisions">@for (pin of set.revisions; track pin.repo) {@if (!$first) {, }{{ pin.repo }}&#64;<span fleetKitRef>{{ pin.revision }}</span>} @empty {—}</p>
             @if (set.measurement) {
               <fleet-kit-prose-block [text]="set.measurement" testid="rd-set-measurement" />
             }
@@ -56,7 +56,7 @@
                       <li class="rd-entry">
                         <p class="rd-entry-head">
                           @if (a.findingId; as findingId) {
-                            <a class="rd-ref" [routerLink]="findingRoute(findingId) | appLink" [title]="findingId">{{
+                            <a fleetKitRef [routerLink]="findingRoute(findingId) | appLink" [title]="findingId">{{
                               compactRef(findingId)
                             }}</a>
                           } @else {
@@ -79,7 +79,7 @@
                     @for (o of set.observed; track o.findingId) {
                       <li class="rd-entry">
                         <p class="rd-entry-head">
-                          <a class="rd-ref" [routerLink]="findingRoute(o.findingId) | appLink" [title]="o.findingId">{{
+                          <a fleetKitRef [routerLink]="findingRoute(o.findingId) | appLink" [title]="o.findingId">{{
                             compactRef(o.findingId)
                           }}</a>
                           <!-- Each descriptive field is read back from the finding row, so any of
@@ -107,7 +107,7 @@
                   <ul>
                     @for (g of set.gone; track g.findingId) {
                       <li>
-                        <a class="rd-ref" [routerLink]="findingRoute(g.findingId) | appLink" [title]="g.findingId">{{
+                        <a fleetKitRef [routerLink]="findingRoute(g.findingId) | appLink" [title]="g.findingId">{{
                           compactRef(g.findingId)
                         }}</a>: {{ g.note }}
                       </li>

@@ -39,32 +39,21 @@ fleet-kit-fact-list {
 }
 .d-sub .chunk {
   flex: none;
-  color: var(--c-ref);
-  text-decoration: none;
-}
-.d-sub a.node,
-.d-sub a.runner {
-  text-decoration: none;
-}
-.d-sub .chunk:hover,
-.d-sub .chunk:focus-visible,
-.d-sub a.node:hover,
-.d-sub a.node:focus-visible,
-.d-sub a.runner:hover,
-.d-sub a.runner:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .d-sub .project {
   flex: none;
 }
 .d-sub .node {
   flex: none;
-  color: var(--c-meta);
 }
 .d-sub .node b {
-  color: var(--c-name);
   font-weight: normal;
+}
+.d-sub span.node {
+  color: var(--c-meta);
+}
+.d-sub span.node b {
+  color: var(--c-name);
 }
 .d-line fleet-kit-badge,
 .d-sub fleet-kit-badge {
@@ -76,7 +65,6 @@ fleet-kit-fact-list {
 }
 .d-sub .runner {
   flex: none;
-  color: var(--c-link);
 }
 .d-sub .model {
   min-width: 0;

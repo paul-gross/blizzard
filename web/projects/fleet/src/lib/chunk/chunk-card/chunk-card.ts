@@ -5,6 +5,8 @@ import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
 import { KitSkeleton } from '../../kit/kit-skeleton';
 import { projectTint } from '../../kit/kit-swatch-color';
+import { KitRef } from '../../kit/kit-ref';
+import { KitLink } from '../../kit/kit-link';
 import { ChunkBlocked } from './chunk-blocked';
 import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE } from './chunk-card.model';
 
@@ -29,7 +31,7 @@ export class ChunkCardProgress {}
 @Component({
   selector: 'fleet-chunk-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton],
+  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink],
   templateUrl: './chunk-card.html',
   styleUrl: './chunk-card.css',
 })

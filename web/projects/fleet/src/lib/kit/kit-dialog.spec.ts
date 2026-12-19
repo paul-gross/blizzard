@@ -7,7 +7,7 @@ import { KitDialog } from './kit-dialog';
 @Component({
   imports: [KitDialog],
   template: `
-    <fleet-kit-dialog [open]="isOpen()" [dismissOnScrim]="dismissOnScrim" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
+    <fleet-kit-dialog [open]="isOpen()" [width]="width()" [dismissOnScrim]="dismissOnScrim" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
       <span fleetKitDialogHeader data-testid="header-content">Header</span>
       <p data-testid="body-content">Body content</p>
       <button fleetKitDialogFooter data-testid="footer-content" type="button">Footer</button>
@@ -16,6 +16,7 @@ import { KitDialog } from './kit-dialog';
 })
 class Host {
   readonly isOpen = signal(false);
+  readonly width = signal<'narrow' | 'form' | 'wide'>('narrow');
   dismissOnScrim = false;
   closes = 0;
 }
@@ -26,6 +27,18 @@ describe('KitDialog', () => {
       imports: [Host],
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
+  });
+
+  it('selects the class for each named width', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.isOpen.set(true);
+    for (const width of ['narrow', 'form', 'wide'] as const) {
+      fixture.componentInstance.width.set(width);
+      await fixture.whenStable();
+      const panel = fixture.nativeElement.querySelector('[data-testid="test-dialog"]') as HTMLElement;
+      expect(panel.classList.contains(`panel--${width}`)).toBe(true);
+      expect([...panel.classList].filter((name) => name.startsWith('panel--'))).toEqual([`panel--${width}`]);
+    }
   });
 
   it('renders nothing while closed', async () => {

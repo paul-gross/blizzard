@@ -51,9 +51,6 @@
   white-space: pre-line;
 }
 /* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
-fleet-kit-dialog {
-  --kit-dialog-width: 640px;
-}
 .sp-unswept {
   color: var(--label);
 }
@@ -78,15 +75,9 @@ fleet-kit-dialog {
   gap: 8px;
   min-width: 0;
 }
-.sp-routine-link {
+.sp-routines li a {
   min-width: 0;
-  color: var(--cyan);
-  text-decoration: none;
   overflow-wrap: anywhere;
-}
-.sp-routine-link:hover,
-.sp-routine-link:focus-visible {
-  text-decoration: underline;
 }
 .sp-routines p {
   margin: 0;

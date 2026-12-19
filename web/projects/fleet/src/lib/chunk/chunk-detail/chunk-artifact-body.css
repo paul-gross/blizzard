@@ -80,17 +80,6 @@ fleet-chunk-artifact-survey {
   align-items: baseline;
   gap: 4px;
 }
-.a-branch {
-  color: var(--amber-hi);
-}
-a.a-branch {
-  text-decoration: none;
-}
-a.a-branch:hover,
-a.a-branch:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
 .a-sep {
   color: var(--label-dim);
 }

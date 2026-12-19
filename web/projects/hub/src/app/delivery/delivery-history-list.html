@@ -41,10 +41,10 @@
                 ></span
               >
             } @else {
-              <span class="text" [title]="entry.rawOutcome">{{ entry.text }}</span>
+              <span class="text" [title]="entry.rawOutcome">{{ entry.text }}@if (entry.commit; as commit) { <span fleetKitRef>{{ commit }}</span>}</span>
             }
             @if (entry.logKey; as key) {
-              <a class="log" [routerLink]="'/board/chunk/' + chunkId() + '/artifact/' + key | appLink">log</a>
+              <a fleetKitLink class="log" [routerLink]="'/board/chunk/' + chunkId() + '/artifact/' + key | appLink">log</a>
             }
           </span>
           @if (!entry.bounce && entry.repos; as repos) {

@@ -32,19 +32,15 @@ fleet-kit-panel[data-testid='section-node-history'] {
 .graph-sep {
   color: var(--label-dim);
 }
+span.graph-link {
+  color: var(--c-body);
+}
 .graph-link {
-  color: var(--amber);
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-a.graph-link:hover,
-a.graph-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
-/* The link to this chunk's own events — a navigation affordance, so it reads as one. */
+/* The link to this chunk's own events. */
 .events-slot {
   margin-left: auto;
 }
@@ -54,17 +50,10 @@ a.graph-link:focus-visible {
   padding: 0 4px;
 }
 .events-link {
-  color: var(--cyan);
   font-size: var(--fs-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  text-decoration: none;
   white-space: nowrap;
-}
-.events-link:hover,
-.events-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 /* On narrow screens history precedes the answered trail and decisions. */
 .lhs {

@@ -8,14 +8,15 @@ import {
   type KitAsyncStateValue,
   KitBadge,
   KitButton,
+  KitErrorLine,
   type KitFact,
   KitFactList,
-  KitErrorLine,
   KitField,
   KitForm,
+  KitLink,
   KitSectionHead,
-  KitTextInput,
   KitSwatch,
+  KitTextInput,
 } from 'fleet/kit';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
@@ -73,7 +74,7 @@ export interface ScopePanelVm {
 @Component({
   selector: 'app-scope-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
+  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink, KitLink],
   templateUrl: './scope-panel.html',
   styleUrl: './scope-panel.css',
 })

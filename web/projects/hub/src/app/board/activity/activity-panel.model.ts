@@ -82,6 +82,13 @@ function summarize(event: LoggedEvent, hostNames: ReadonlyMap<string, string>): 
   }
 }
 
+/** Lifts the chunk's short id off the front of a message that opens with it, so the row can draw it as a ref. */
+function splitLeadingRef(event: LoggedEvent, summary: RowSummary): RowSummary & Pick<ActivityRow, 'chunkRef'> {
+  const chunkRef = event.data.chunk_id ? compactRef(event.data.chunk_id) : '';
+  if (chunkRef === '' || !summary.message.startsWith(chunkRef)) return summary;
+  return { ...summary, chunkRef, message: summary.message.slice(chunkRef.length) };
+}
+
 /** Shape one activity row into a {@link LoggedEvent}, so {@link summarize} runs unchanged
  * over backfilled and live frames. `seq` is caller-assigned and serves only as a stable
  * `track` key, never for ordering (that's `at`). */
@@ -132,7 +139,7 @@ export function activityRows(merged: readonly LoggedEvent[], hostNames: Readonly
       seq: event.seq,
       type: openWord(event.type),
       time: formatClockTime(event.at),
-      ...summarize(event, hostNames),
+      ...splitLeadingRef(event, summarize(event, hostNames)),
     }))
     .reverse();
 }

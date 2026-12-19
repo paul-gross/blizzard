@@ -1,5 +1,6 @@
 :host {
   display: block;
+  max-width: var(--prose-measure);
   color: var(--text);
   font-size: var(--fs-sm);
   line-height: 1.5;

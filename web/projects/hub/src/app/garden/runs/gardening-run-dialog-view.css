@@ -1,11 +1,3 @@
-/* Widened from `fleet-kit-dialog`'s own defaults: this is a form an operator fills
-   in, not a confirmation to skim, and the default panel left its fields in a column
-   narrower than the prose they hold. Height is left to the kit — this dialog's own
-   fields are what make it, so a floor here would only add space below them. */
-:host {
-  --kit-dialog-width: 700px;
-}
-
 .mode-field,
 .urgency-field,
 .note-field {
@@ -38,16 +30,3 @@
   gap: 8px;
 }
 
-/* Gold, not the user-agent blue this anchor inherited by carrying no class of its
-   own — `chunk-detail-header.css`'s `.d-title .id` is the app's own link treatment
-   (amber, undecorated until hover/focus), and the board is exactly what that link
-   points at there too. */
-.board-link {
-  color: var(--amber);
-  text-decoration: none;
-}
-.board-link:hover,
-.board-link:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}

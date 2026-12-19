@@ -1,6 +1,3 @@
-:host {
-  --kit-dialog-width: 560px;
-}
 .field {
   display: flex;
   flex-direction: column;

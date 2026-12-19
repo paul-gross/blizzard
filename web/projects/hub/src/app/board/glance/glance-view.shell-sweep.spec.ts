@@ -131,7 +131,7 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
         const motionRow = root.querySelector<HTMLElement>('[data-testid="glance-card"][data-chunk="ch_motion"]')!;
         const card = motionRow.getBoundingClientRect();
         const ref = motionRow.querySelector<HTMLElement>('.head [data-testid="glance-work-ref"]')!.getBoundingClientRect();
-        const cid = motionRow.querySelector<HTMLElement>('.head .cid')!.getBoundingClientRect();
+        const cid = motionRow.querySelector<HTMLElement>('.head .chunk-id')!.getBoundingClientRect();
         expect(Math.abs(ref.top - cid.top), `${width}px: the work ref and short id are not on one line`).toBeLessThan(4);
         expect(cid.left, `${width}px: the short id does not sit right of the work ref`).toBeGreaterThan(ref.right);
         expect(cid.right, `${width}px: the short id overflows its card`).toBeLessThanOrEqual(card.right);

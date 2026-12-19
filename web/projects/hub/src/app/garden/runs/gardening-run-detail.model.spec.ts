@@ -48,7 +48,7 @@ describe('runDeltaVm', () => {
     expect(runDeltaVm(delta({ sets: [set] }), noMintedAt, [])?.sets).toEqual([
       {
         findingSetId: 'fs_1',
-        revisionsLabel: 'alpha@a1, zeta@b2',
+        revisions: [{ repo: 'alpha', revision: 'a1' }, { repo: 'zeta', revision: 'b2' }],
         measurement: null,
         added: [{ findingId: 'f1', findingClass: 'drift', locus: 'a.ts', summary: 'new', introduced: '2026-01-01T00:00:00Z' }],
         observed: [{ findingId: 'f2', findingClass: 'drift', locus: 'b.ts', summary: 'still' }],
@@ -57,8 +57,8 @@ describe('runDeltaVm', () => {
     ]);
   });
 
-  it('labels a set with no revisions as a dash', () => {
+  it('lists no revisions for a set that pins none', () => {
     const bare = { ...set, revisions: {} };
-    expect(runDeltaVm(delta({ sets: [bare] }), noMintedAt, [])?.sets[0].revisionsLabel).toBe('—');
+    expect(runDeltaVm(delta({ sets: [bare] }), noMintedAt, [])?.sets[0].revisions).toEqual([]);
   });
 });

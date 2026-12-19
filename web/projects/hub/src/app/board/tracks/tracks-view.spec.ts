@@ -208,7 +208,7 @@ describe('TracksView', () => {
       const row = q(el, 'tracks-present')!.querySelector<HTMLElement>('.tk-row')!;
       expect(row.querySelector('.tk-held')?.textContent).toBe('halted · stuck');
       expect(row.querySelector('.tk-held')?.classList).toContain('tk-halted');
-      expect(row.querySelector('.tk-ref')?.classList).toContain('tk-halted');
+      expect(row.querySelector('.tk-ref')?.classList).not.toContain('tk-halted');
       expect(row.querySelector('.tk-dot')?.classList).toContain('tk-dot-halted');
     });
 

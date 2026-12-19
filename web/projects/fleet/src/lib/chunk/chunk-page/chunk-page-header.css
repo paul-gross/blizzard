@@ -52,8 +52,7 @@
   color: var(--label-dim);
   font-size: var(--fs-sm);
 }
-.cid {
-  color: var(--amber);
+.chunk-id {
   font-size: var(--fs-md);
   min-width: 0;
   overflow-wrap: anywhere;

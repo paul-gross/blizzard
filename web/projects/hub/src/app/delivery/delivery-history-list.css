@@ -163,11 +163,6 @@
 }
 .log {
   margin-left: 8px;
-  color: var(--c-link);
-  text-decoration: none;
-}
-.log:hover {
-  text-decoration: underline;
 }
 .dim {
   color: var(--c-meta);

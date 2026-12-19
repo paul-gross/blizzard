@@ -1,17 +1,8 @@
 :host {
   display: contents;
 }
-a,
 span {
   color: var(--cyan);
-}
-a {
-  text-decoration: none;
-}
-a:hover,
-a:focus-visible {
-  text-decoration: underline;
-  outline: none;
 }
 .inline {
   font-size: var(--fs-sm);

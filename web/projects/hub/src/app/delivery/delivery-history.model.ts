@@ -46,6 +46,8 @@ export interface HistoryEntry {
   /** The repositories it happened on, `blizzard · blizzard-context`, or `null` for a chunk-wide entry. */
   readonly repos: string | null;
   readonly text: string;
+  /** The short hash of the commit a landing wrote, read after `text`; `null` for any other entry. */
+  readonly commit: string | null;
   readonly rawOutcome: string | null;
   /** {@link HistoryTone}: `null` reads in the default text colour. */
   readonly tone: HistoryTone;
@@ -147,7 +149,7 @@ interface Draft extends Omit<HistoryEntry, 'repos'> {
 }
 
 function draft(id: string, at: string, now: number, repo: string | null, text: string, tone: HistoryTone): Draft {
-  return { id, ...stamp(at, now), repos: repo ? [repo] : [], text, rawOutcome: null, tone, detail: null, logKey: null, transition: false, move: null };
+  return { id, ...stamp(at, now), repos: repo ? [repo] : [], text, commit: null, rawOutcome: null, tone, detail: null, logKey: null, transition: false, move: null };
 }
 
 /**
@@ -190,7 +192,7 @@ function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: n
     }
     flushPolls();
     if (fact.kind === 'submitted') out.push(draft(`f-${fact.id}`, fact.at, now, repo, 'queued', historyTone('submitted')));
-    else if (fact.kind === 'landed') out.push(draft(`f-${fact.id}`, fact.at, now, repo, fact.revision ? `landed ${shortCommitHash(fact.revision)}` : 'landed', historyTone('landed')));
+    else if (fact.kind === 'landed') out.push({ ...draft(`f-${fact.id}`, fact.at, now, repo, 'landed', historyTone('landed')), commit: fact.revision ? shortCommitHash(fact.revision) : null });
     else if (fact.kind === 'turn-ended' && facts.some((each) => each.kind === 'landed' && each.submission_id === fact.submission_id)) return;
     else if (fact.kind === 'turn-ended' && fact.verdict === 'landed') {
       // A landing with nothing to merge writes no `landed` fact; its turn speaks for it.
@@ -215,7 +217,7 @@ function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: n
 function mergeAcrossFlows(drafts: readonly Draft[]): Draft[] {
   const merged = new Map<string, Draft>();
   for (const entry of drafts) {
-    const key = JSON.stringify([entry.text.replace(/ · \d+ polls?.*$/, ''), entry.at.slice(0, 19), entry.rawOutcome]);
+    const key = JSON.stringify([entry.text.replace(/ · \d+ polls?.*$/, ''), entry.at.slice(0, 19), entry.commit, entry.rawOutcome]);
     const held = merged.get(key);
     merged.set(key, held ? { ...held, repos: [...held.repos, ...entry.repos] } : entry);
   }

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { LaneIcon } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitSkeleton } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
 import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, STAGES } from './delivery.model';
 import { skeletonRows } from './delivery-skeleton.model';
@@ -16,7 +16,7 @@ import { skeletonRows } from './delivery-skeleton.model';
 @Component({
   selector: 'app-delivery-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet],
+  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet, KitRef, KitLink],
   templateUrl: './delivery-list.html',
   styleUrl: './delivery-list.css',
 })

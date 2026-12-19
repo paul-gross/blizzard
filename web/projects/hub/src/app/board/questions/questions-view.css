@@ -31,9 +31,8 @@ fleet-kit-panel.fill {
   gap: 6px;
 }
 /* The chunk id never gives way; the runner beside it is what clips. */
-.cid {
+.chunk-id {
   flex: none;
-  color: var(--c-ref);
   font-size: var(--fs-sm);
 }
 .rid {
