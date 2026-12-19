@@ -12,3 +12,7 @@
   min-height: 0;
   overflow-y: auto;
 }
+.unreachable {
+  flex: none;
+  margin: var(--panel-inset-block) var(--panel-inset-inline);
+}

@@ -10,7 +10,7 @@ const row: HostRunnerRow = {
   gates: ['build', 'deliver', 'unknown-node'], unenforceableGates: [
     { node: 'deliver', reason: 'hub-executed' }, { node: 'unknown-node', reason: 'unknown-node' },
   ],
-  throttle: null, hub: null, problems: [], state: [{ label: 'IDLE', tone: 'idle', title: null }], held: [], heldPending: false,
+  throttle: null, hub: null, problems: [], state: [{ label: 'IDLE', tone: 'idle', title: null }], held: [], heldPending: false, heldUnread: false, notices: [],
 };
 const meta: Meta<HostRunnerRowView> = {
   title: 'Runner/Host runner row', component: HostRunnerRowView,
@@ -21,6 +21,12 @@ type Story = StoryObj<HostRunnerRowView>;
 export const GateWarnings: Story = {};
 export const NoGates: Story = { args: { row: { ...row, gates: [], unenforceableGates: [] } } };
 export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
+const unread: HostRunnerRow = {
+  ...row, name: 'r-unread', state: [], gates: [], unenforceableGates: [], heldUnread: true,
+  notices: ['runner r-unread unreachable — its status readings aren’t shown', 'runner r-unread unreachable — its chunks aren’t shown'],
+};
+export const Unread: Story = { args: { row: unread } };
+export const UnreadPhone: Story = { args: Unread.args, globals: { viewport: { value: 'phone', isRotated: false } } };
 const unknownState: HostRunnerRow = {
   ...row, name: 'r-draining', tone: 'red', halted: true, summary: null, gates: [], unenforceableGates: [],
   state: [{ label: 'draining', tone: 'idle', title: 'draining work' }],

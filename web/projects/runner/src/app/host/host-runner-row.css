@@ -169,7 +169,15 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   color: var(--c-bad);
   font-size: var(--fs-xs);
 }
+/* On the fact grid's own left edge, under the name. */
+.unreachable {
+  margin-top: 4px;
+  padding-left: 17px;
+}
 @media (max-width: 900px) {
+  .unreachable {
+    padding-left: 0;
+  }
   .rgrid {
     grid-template-columns: minmax(0, 1fr);
     padding-left: 0;

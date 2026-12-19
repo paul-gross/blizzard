@@ -153,6 +153,34 @@ describe('HostPage', () => {
     expect(el.querySelector('[data-testid="host-environments-empty"]')).not.toBeNull();
   });
 
+  it('says an unread runner’s chunks are unknown, leaving the answering runner’s row settled', async () => {
+    const { el } = await render('/', route({
+      'GET /runners/{runner_id}/api/leases': (_request, { runner_id }) =>
+        runner_id === 'rn_2' ? stubError(503, { detail: 'down' }) : { items: [] },
+    }));
+
+    const row = (runnerId: string) => el.querySelector(`[data-testid="host-runner"][data-runner-id="${runnerId}"]`)!;
+    expect(row('rn_1').querySelector('[data-testid="host-runner-no-chunks"]')).not.toBeNull();
+    expect(row('rn_1').querySelector('[data-testid="host-runner-unreachable"]')).toBeNull();
+    expect(row('rn_2').querySelector('[data-testid="host-runner-no-chunks"]')).toBeNull();
+    expect(row('rn_2').querySelector('[data-testid="host-runner-chunks-unknown"]')).not.toBeNull();
+    expect(row('rn_2').querySelector('[data-testid="host-runner-state"]')?.textContent).not.toContain('IDLE');
+    expect(row('rn_2').querySelector('[data-testid="host-runner-unreachable"]')?.textContent?.trim()).toBe(
+      'runner r2 unreachable — its chunks aren’t shown',
+    );
+  });
+
+  it('names a runner whose dashboard could not be read on its own row', async () => {
+    const { el } = await render('/', route({
+      'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
+        runner_id === 'rn_2' ? stubError(503, { detail: 'down' }) : DASHBOARDS[runner_id],
+    }));
+
+    expect([...el.querySelectorAll('[data-testid="host-runner-unreachable"]')].map((line) => line.textContent?.trim())).toEqual([
+      'runner r2 unreachable — its status readings aren’t shown',
+    ]);
+  });
+
   it('shows the error state when the runner list fails', async () => {
     const { el } = await render('/', route({ 'GET /api/host/runners': () => stubError(503, { detail: 'down' }) }));
 

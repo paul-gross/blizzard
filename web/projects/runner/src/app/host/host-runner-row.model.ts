@@ -5,8 +5,8 @@ import { type BeaconTone, type Tone } from 'fleet/kit';
 import type { MachineChunkRow } from '../core/chunk-rows.model';
 import type { HostRunner } from '../core/host-runner.domain';
 import { runnerStateWord } from '../core/host-runner.model';
-import type { PanelProject } from '../core/panel-reads.model';
-import { slugForEntry } from '../core/panel-reads.model';
+import type { PanelProject, RunnerOwner } from '../core/panel-reads.model';
+import { slugForEntry, unreachableNotices } from '../core/panel-reads.model';
 import { hubLink, identityRefusal, runnerLight } from '../core/runner-health.model';
 import type { DashboardStatus, HarnessHealth, IdentityVerdict, RunnerCapacities, RunnerStatus } from '../core/runner-status.domain';
 import { throttleLines, throttleSummary, type ThrottleLine } from '../core/throttle.model';
@@ -94,6 +94,11 @@ export interface HostRunnerRow {
   readonly held: readonly HostRunnerChunk[];
   /** Whether its held chunks are still loading — no count, and no WORKING or IDLE claim, until they land. */
   readonly heldPending: boolean;
+  /** Whether its chunks could not be read — `held` is then at best its earlier answer, so no count, no WORKING or IDLE
+   * claim, and never "holds no chunks". */
+  readonly heldUnread: boolean;
+  /** One line per read of the runner that failed, saying what is missing or may be stale. */
+  readonly notices: readonly string[];
 }
 
 /** The identity refusal as a badge on the runner's hub line; `null` while the identity checks out or goes unchecked. */
@@ -193,6 +198,21 @@ export interface HostRunnerReads {
   readonly chunks: readonly MachineChunkRow[];
   /** Whether the chunks are still loading, so no runner claims it holds none. */
   readonly chunksPending: boolean;
+  /** The runners whose chunks could not be read. */
+  readonly unreadChunks: readonly string[];
+  /** The runners whose dashboard could not be read. */
+  readonly unreadDashboards: readonly string[];
+}
+
+/** The lines `runner`'s row owes for its failed reads — its chunks "aren't shown" unless `held` still has earlier ones,
+ * its status likewise unless an earlier dashboard is `reported`. */
+function readNotices(runner: HostRunner, reads: HostRunnerReads, held: boolean, reported: boolean): readonly string[] {
+  const id = runner.runner_id;
+  if (id === null) return [];
+  const owner: RunnerOwner = { runnerId: id, name: runner.name, label: runner.name };
+  const notice = (unread: readonly string[], shown: boolean, noun: string) =>
+    unread.includes(id) ? unreachableNotices([id], [owner], shown ? [{ owner }] : [], noun) : [];
+  return [...notice(reads.unreadDashboards, reported, 'status readings'), ...notice(reads.unreadChunks, held, 'chunks')];
 }
 
 /** One {@link HostRunnerRow} per runner the host serves or holds halted, in wire order. */
@@ -213,6 +233,7 @@ export function hostRunnerRows(runners: readonly HostRunner[], reads: HostRunner
         node: chunk.lease.node_name,
         status: chunk.status,
       }));
+    const heldUnread = id !== null && reads.unreadChunks.includes(id);
     return {
       key: id ?? `${runner.name}#${index}`,
       runnerId: id,
@@ -241,9 +262,11 @@ export function hostRunnerRows(runners: readonly HostRunner[], reads: HostRunner
           }
         : null,
       problems: problems(status),
-      state: stateBadges(runner, status, reads.chunksPending ? null : held.length),
+      state: stateBadges(runner, status, reads.chunksPending || heldUnread ? null : held.length),
       held,
       heldPending: reads.chunksPending,
+      heldUnread,
+      notices: readNotices(runner, reads, held.length > 0, dashboard !== undefined),
     };
   });
 }

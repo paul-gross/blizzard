@@ -64,9 +64,10 @@ export function runnerLight(runner: Pick<HostRunner, 'state' | 'pause'>, status:
   return pause?.effective ? 'amber' : 'green';
 }
 
-/** The runners' hub link folded to one badge: all reachable is `done`, none is `stale`, some is `waiting`. */
-export function hubLink(reachable: number, total: number): { readonly label: string; readonly tone: Tone } {
+/** The runners' hub link folded to one badge: all reachable is `done`, none is `stale`, some is `waiting`. `unread` counts
+ * the runners in `total` whose read failed — while any is, none reaching the hub is a count, never `UNREACHABLE`. */
+export function hubLink(reachable: number, total: number, unread = 0): { readonly label: string; readonly tone: Tone } {
   if (reachable >= total) return { label: 'CONNECTED', tone: 'done' };
-  if (reachable === 0) return { label: 'UNREACHABLE', tone: 'stale' };
+  if (reachable === 0 && unread === 0) return { label: 'UNREACHABLE', tone: 'stale' };
   return { label: `${reachable} / ${total} CONNECTED`, tone: 'waiting' };
 }

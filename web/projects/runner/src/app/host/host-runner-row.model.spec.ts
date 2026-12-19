@@ -47,7 +47,7 @@ const CHUNK = (chunkId: string, runnerId: string, lane: MachineChunkRow['lane'])
   }) as MachineChunkRow;
 
 function reads(overrides: Partial<HostRunnerReads> = {}): HostRunnerReads {
-  return { dashboards: new Map(), projects: new Map(), subscriptions: [], chunks: [], chunksPending: false, ...overrides };
+  return { dashboards: new Map(), projects: new Map(), subscriptions: [], chunks: [], chunksPending: false, unreadChunks: [], unreadDashboards: [], ...overrides };
 }
 
 function one(runner: HostRunner, status?: RunnerStatus, extra: Partial<HostRunnerReads> = {}) {
@@ -190,6 +190,27 @@ describe('hostRunnerRows', () => {
 
     const paused = one(RUNNER(), STATUS({ pause: pauseState({ local: false, hub: true, effective: true, local_reason: null }) }), { chunksPending: true });
     expect(paused.state.map((badge) => badge.label)).toEqual(['HUB PAUSED']);
+  });
+
+  it('claims neither WORKING nor IDLE for a runner whose chunks could not be read, naming it', () => {
+    const row = one(RUNNER(), STATUS(), { unreadChunks: ['rn_1'] });
+    expect(row.heldUnread).toBe(true);
+    expect(row.state).toEqual([]);
+    expect(row.notices).toEqual(['runner r1 unreachable — its chunks aren’t shown']);
+
+    const stale = one(RUNNER(), STATUS(), { chunks: [CHUNK('ch_a', 'rn_1', 'progress')], unreadChunks: ['rn_1'] });
+    expect(stale.held).toHaveLength(1);
+    expect(stale.state).toEqual([]);
+    expect(stale.notices).toEqual(['runner r1 unreachable — its chunks may be stale']);
+  });
+
+  it('names a runner whose dashboard could not be read, and no other runner', () => {
+    expect(one(RUNNER(), undefined, { unreadDashboards: ['rn_1'] }).notices).toEqual(['runner r1 unreachable — its status readings aren’t shown']);
+    expect(one(RUNNER(), STATUS(), { unreadDashboards: ['rn_1'] }).notices).toEqual(['runner r1 unreachable — its status readings may be stale']);
+
+    const other = one(RUNNER(), STATUS(), { unreadChunks: ['rn_2'], unreadDashboards: ['rn_2'] });
+    expect(other.notices).toEqual([]);
+    expect(other.state).toEqual([{ label: 'IDLE', tone: 'idle', title: null }]);
   });
 
   it('resolves each binding to its project by entry, with its colour and the agents its capacity says are used', () => {

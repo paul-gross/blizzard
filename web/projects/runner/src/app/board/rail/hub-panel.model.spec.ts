@@ -60,6 +60,14 @@ describe('hubSummary', () => {
     expect(summary?.issues).toEqual([{ key: 'rn_2:link', runner: 'r2', text: 'cannot reach the hub', title: 'http://hub.example', tone: 'stale' }]);
   });
 
+  it('counts an unread runner once, never as reaching the hub, with or without an earlier answer', () => {
+    const unanswered = hubSummary([entry('rn_1')], ['rn_2']);
+    expect([unanswered?.reachable, unanswered?.total]).toEqual([1, 2]);
+
+    const stale = hubSummary([entry('rn_1'), entry('rn_2')], ['rn_2']);
+    expect([stale?.reachable, stale?.total]).toEqual([1, 2]);
+  });
+
   it('words each identity problem for the operator, the remedy on hover', () => {
     const KNOWN: readonly string[] = ['unchecked', 'matched', 'mismatched', 'refused', 'not_held', 'tenant_differs', 'version_refused'];
     const identity = (state: string, extra: Partial<IdentityVerdict> = {}) =>
@@ -108,5 +116,11 @@ describe('latestFleetSummary', () => {
   it('reads the first runner whose read carries them', () => {
     const fleet = FLEET(4);
     expect(latestFleetSummary([entry('rn_1'), entry('rn_2', {}, fleet), entry('rn_3', {}, FLEET(9))])).toBe(fleet);
+  });
+
+  it('passes over the earlier counts of a runner that is now unread', () => {
+    const fleet = FLEET(4);
+    expect(latestFleetSummary([entry('rn_1', {}, FLEET(9)), entry('rn_2', {}, fleet)], ['rn_1'])).toBe(fleet);
+    expect(latestFleetSummary([entry('rn_1', {}, FLEET(9))], ['rn_1'])).toBeNull();
   });
 });

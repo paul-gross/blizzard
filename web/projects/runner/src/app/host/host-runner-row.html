@@ -31,17 +31,20 @@
     }
     <ng-content select="[verbs]" />
   </div>
+  @for (notice of row().notices; track notice) {
+    <fleet-kit-error-line class="unreachable" [message]="notice" testid="host-runner-unreachable" />
+  }
   <div class="rgrid" [class.solo]="row().halted">
     <fleet-kit-fact-list class="facts" [rows]="facts()" />
     @if (!row().halted) {
       <div class="held">
-        <fleet-kit-section-head label="Held chunks" [count]="row().heldPending ? null : row().held.length" />
+        <fleet-kit-section-head label="Held chunks" [count]="row().heldPending || row().heldUnread ? null : row().held.length" />
         <fleet-kit-async-state
           [state]="heldState()"
           placement="inline"
           loadingText="LOADING…"
-          emptyText="HOLDS NO CHUNKS"
-          emptyTestid="host-runner-no-chunks"
+          [emptyText]="row().heldUnread ? 'CHUNKS UNKNOWN' : 'HOLDS NO CHUNKS'"
+          [emptyTestid]="row().heldUnread ? 'host-runner-chunks-unknown' : 'host-runner-no-chunks'"
         >
           <ul class="claims" data-testid="host-runner-chunks">
             @for (chunk of row().held; track chunk.chunkId) {

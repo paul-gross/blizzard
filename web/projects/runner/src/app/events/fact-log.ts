@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { asyncState } from 'fleet/core';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
 import { FactLogView } from './fact-log-view';
-import { injectPanelFacts } from '../core/panel-reads';
+import { injectPanelFacts, injectPanelRunners } from '../core/panel-reads';
+import { unreachableNotices } from '../core/panel-reads.model';
 
 /**
  * The fact log **container** — "runner store": the newest hub-bound facts off each
@@ -15,7 +16,7 @@ import { injectPanelFacts } from '../core/panel-reads';
 @Component({
   selector: 'app-fact-log',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, FactLogView],
+  imports: [KitAsyncState, KitErrorLine, FactLogView],
   templateUrl: './fact-log.html',
   styleUrl: './fact-log.css',
 })
@@ -23,6 +24,11 @@ export class FactLog {
   protected readonly query = injectPanelFacts();
 
   protected readonly facts = this.query.data;
+
+  private readonly runners = injectPanelRunners();
+
+  /** One line per runner whose facts could not be read, so the rows — or the empty ledger — never pass for the whole. */
+  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.facts(), 'facts'));
 
   /** The async triad's resolved state — loading/error take precedence, then
    * an empty ledger, else the fact rows render. */

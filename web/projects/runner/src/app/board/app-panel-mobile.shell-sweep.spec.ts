@@ -289,6 +289,36 @@ describe('runner mobile board shell sweep (web:shell-sweep)', () => {
     });
   }
 
+  it('keeps every lane above the rail when the two outgrow the screen, scrolling instead of squeezing the chunks', async () => {
+    const { fixture, stub } = await render(LONG_ASK);
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.height = '400px';
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(390, 800);
+      await vi.waitFor(() => expect(root.querySelector('[data-testid="ask-row"]')).not.toBeNull(), { timeout: 5000 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const railTop = root.querySelector('app-board-rail')!.getBoundingClientRect().top;
+      const pane = root.querySelector('[data-testid="chunks-pane"]')!.getBoundingClientRect();
+      const lastLane = root.querySelector('[data-testid="lane-done"]')!.getBoundingClientRect();
+      expect(lastLane.bottom).toBeLessThanOrEqual(pane.bottom);
+      expect(pane.bottom).toBeLessThanOrEqual(railTop);
+
+      const column = root.querySelector<HTMLElement>('.lpm-sections')!;
+      expect(getComputedStyle(column).overflowY).toBe('auto');
+      column.scrollTop = column.scrollHeight;
+      const rail = root.querySelector('app-board-rail')!.getBoundingClientRect();
+      expect(rail.top).toBeLessThan(railTop);
+      expect(rail.bottom).toBeLessThanOrEqual(column.getBoundingClientRect().bottom);
+    } finally {
+      root.remove();
+      stub.restore();
+    }
+  });
+
   for (const width of WIDTHS) {
     it(`draws the open chunk's back row as a bare full-width target with an inset focus ring at width ${width}`, async () => {
       await loadDesignTokens();

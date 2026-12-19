@@ -113,6 +113,34 @@ describe('HubPanel', () => {
     expect(issues).toEqual(['r2 cannot reach the hub']);
   });
 
+  it('names a runner it could not read and never reads CONNECTED over it', async () => {
+    const { el } = await render([hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')], { rn_1: dashboard({}, FLEET) });
+
+    expect(text(el, 'hub-link')).toBe('1 / 2 CONNECTED');
+    expect(text(el, 'hub-readings-unreachable')).toBe('runner r2 unreachable — its hub readings aren’t shown');
+  });
+
+  it('never reads UNREACHABLE while a runner is unread and the rest cannot reach the hub', async () => {
+    const { el } = await render([hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')], { rn_1: dashboard({ reachable: false }, null) });
+
+    expect(text(el, 'hub-link')).toBe('0 / 2 CONNECTED');
+  });
+
+  it('flags a runner’s earlier readings as stale once its read fails, and shows the counts of one still read', async () => {
+    const dashboards: Record<string, DashboardBody> = { rn_1: dashboard({}, FLEET), rn_2: dashboard({}, { ...FLEET, running: 9 }) };
+    const { fixture, el } = await render([hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')], dashboards);
+    expect(text(el, 'hub-link')).toBe('CONNECTED');
+    expect(text(el, 'hub-readings-unreachable')).toBeUndefined();
+
+    delete dashboards['rn_1'];
+    await TestBed.inject(QueryClient).refetchQueries();
+    await settle(fixture);
+
+    expect(text(el, 'hub-link')).toBe('1 / 2 CONNECTED');
+    expect(text(el, 'hub-readings-unreachable')).toBe('runner r1 unreachable — its hub readings may be stale');
+    expect(text(el, 'fleet-running')).toBe('9running');
+  });
+
   it('reads UNREACHABLE once no runner reaches the hub', async () => {
     const { el } = await render([hostRunner('rn_1', 'r1')], { rn_1: dashboard({ reachable: false }, null) });
 

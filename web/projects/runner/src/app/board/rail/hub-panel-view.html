@@ -16,7 +16,7 @@
       <span class="runner">{{ issue.runner }}</span> {{ issue.text }}
     </div>
   }
-  <div class="fleet" [class.stale]="fleetStale()" data-testid="fleet-strip" [title]="fleetStale() ? 'last known — the hub did not answer' : 'the hub\'s whole fleet'">
+  <div class="fleet" [class.stale]="fleetStale()" data-testid="fleet-strip" [title]="fleetStale() ? 'last known — no runner read now carries the hub\'s counts' : 'the hub\'s whole fleet'">
     <span class="fn" [style.color]="bucketColor.ready" data-testid="fleet-ready">{{ fleet()?.ready ?? '—' }}<small>ready</small></span>
     <span class="fn" [style.color]="bucketColor.running" data-testid="fleet-running">{{ fleet()?.running ?? '—' }}<small>running</small></span>
     <span class="fn" [style.color]="bucketColor.waiting" data-testid="fleet-waiting">{{ fleet()?.waiting ?? '—' }}<small>waiting</small></span>

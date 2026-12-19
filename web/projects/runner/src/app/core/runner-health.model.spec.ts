@@ -94,6 +94,10 @@ describe('hubLink', () => {
     expect(hubLink(1, 2)).toEqual({ label: '1 / 2 CONNECTED', tone: 'waiting' });
   });
 
+  it('never reads UNREACHABLE while a runner is unread', () => {
+    expect(hubLink(0, 2, 1)).toEqual({ label: '0 / 2 CONNECTED', tone: 'waiting' });
+  });
+
   it('reads a single runner by its one link', () => {
     expect(hubLink(1, 1).tone).toBe('done');
     expect(hubLink(0, 1).tone).toBe('stale');

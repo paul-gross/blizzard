@@ -43,6 +43,7 @@
   position: relative;
   min-height: 56px;
 }
-fleet-kit-panel.section {
+/* Each section keeps its content's height and the column scrolls — none shrinks under the next. */
+.section {
   flex: none;
 }

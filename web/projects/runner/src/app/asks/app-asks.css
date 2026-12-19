@@ -2,7 +2,6 @@
   display: contents;
 }
 .wrap {
-  position: relative;
   min-height: 40px;
 }
 /* The panel's body runs edge to edge, so a notice takes the panel inset itself. */

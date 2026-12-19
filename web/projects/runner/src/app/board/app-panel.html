@@ -1,4 +1,7 @@
 <div class="lp-shell">
+  @for (notice of unreachable(); track notice) {
+    <fleet-kit-error-line class="unreachable" [message]="notice" testid="chunks-unreachable" />
+  }
   <div class="lp-content">
     @if (mode() === 'desktop') {
       <app-panel-layout
