@@ -9,8 +9,8 @@
 .entry {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--label-dim);
+  color: var(--c-meta);
 }
 .entry strong {
-  color: var(--cyan);
+  color: var(--c-name);
 }

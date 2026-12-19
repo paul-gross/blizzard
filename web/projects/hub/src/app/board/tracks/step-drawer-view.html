@@ -26,7 +26,11 @@
             <!-- A step with no session id to name it — a hub-side one, one whose session start the hub never heard, or
                  a session that took the chunk over on a forced entry — is named by its node. -->
             @let who = identity(s);
-            <span fleetKitRef class="id" data-testid="step-drawer-lease" [title]="who.title">{{ who.label }}</span>
+            @if (s.lease_id === null) {
+              <span class="id by-node" data-testid="step-drawer-lease" [title]="who.title">{{ who.label }}</span>
+            } @else {
+              <span fleetKitRef class="id" data-testid="step-drawer-lease" [title]="who.title">{{ who.label }}</span>
+            }
             @if (who.hub) {
               <fleet-kit-badge tone="idle">hub step</fleet-kit-badge>
             }

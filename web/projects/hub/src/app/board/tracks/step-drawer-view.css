@@ -12,7 +12,10 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
+}
+fleet-kit-fact-list {
+  --kit-fact-value-color: var(--c-body);
 }
 /* The frame scopes the async state's centred status line. */
 .d-frame {
@@ -22,6 +25,10 @@
 /* The header, as the chunk drawer's: the lease's identity on the left, the close button at the far right */
 .d-title {
   flex: 1;
+}
+/* A step named by its node, having no session id: a name, not a ref. */
+.d-title .id.by-node {
+  color: var(--c-name);
 }
 .d-line {
   display: flex;
@@ -43,10 +50,10 @@
   font-weight: normal;
 }
 .d-sub span.node {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .d-sub span.node b {
-  color: var(--snow);
+  color: var(--c-name);
 }
 .d-line fleet-kit-badge,
 .d-sub fleet-kit-badge {
@@ -63,7 +70,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--label);
+  color: var(--c-meta);
 }
 
 /* The sections: the path across the top, then step, spend and artifacts side by side, each scrolling on its own */
@@ -76,7 +83,7 @@
   overflow: visible;
 }
 .dim {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 
 /* The chunk's path across environments */
@@ -103,10 +110,10 @@
   container-type: inline-size;
 }
 .sd-blk-envchange {
-  border-left: 2px solid var(--snow);
+  border-left: 2px solid var(--c-accent);
 }
 .sd-blk-live {
-  border-right: 2px solid var(--green);
+  border-right: 2px solid var(--c-good);
 }
 .sd-gap {
   flex: 1 1 0;
@@ -114,7 +121,7 @@
 }
 .sd-blk-current {
   margin: 0;
-  outline: 2px solid var(--snow);
+  outline: 2px solid var(--c-selected);
   z-index: 1;
 }
 /* The node a block ran, where the block has the room for it. */
@@ -122,7 +129,7 @@
   display: block;
   padding: 0 4px;
   overflow: hidden;
-  color: var(--tk-ink, var(--snow));
+  color: var(--tk-ink, var(--c-name));
   font-family: inherit;
   font-size: var(--fs-xs);
   letter-spacing: 0.02em;
@@ -167,7 +174,7 @@
   flex-direction: column;
   gap: 6px;
   padding-left: 8px;
-  border-left: 2px solid color-mix(in srgb, var(--label) 20%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--c-meta) 20%, transparent);
 }
 .sd-sk-stamp {
   width: 120px;
@@ -196,27 +203,27 @@
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--label);
+  color: var(--c-meta);
   cursor: pointer;
 }
 .sd-nb:hover {
-  color: var(--snow);
+  color: var(--c-name);
 }
 .sd-nb b {
-  color: var(--snow);
+  color: var(--c-name);
 }
 
 /* Step */
 .sd-escalation {
   margin-top: 8px;
   padding: 4px 8px;
-  border-left: 2px solid var(--red);
+  border-left: 2px solid var(--c-bad);
   font-size: var(--fs-xs);
 }
 
 /* Step: its facts and spend, then the chunk drawer's own artifacts list, cut to this step's */
 .sd-spend {
-  color: var(--amber);
+  color: var(--c-body);
 }
 .sd-arts {
   display: block;

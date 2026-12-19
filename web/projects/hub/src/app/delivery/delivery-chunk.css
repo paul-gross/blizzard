@@ -20,7 +20,7 @@
 .ref {
   align-self: flex-start;
   max-width: 100%;
-  color: var(--cyan);
+  color: var(--c-link);
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
@@ -37,7 +37,7 @@
   line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.35;
 }
@@ -49,7 +49,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cyan);
+  color: var(--c-link);
   font-family: var(--mono);
   font-size: var(--fs-xs);
   cursor: pointer;

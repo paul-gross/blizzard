@@ -8,5 +8,5 @@
 }
 span {
   border-radius: 50%;
-  background: var(--cyan);
+  background: var(--c-accent);
 }

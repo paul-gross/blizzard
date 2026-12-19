@@ -8,7 +8,7 @@
   display: contents;
 }
 .gid {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }
 /* A text-variant kit badge — no border. The graph id sits mid-row (next to the

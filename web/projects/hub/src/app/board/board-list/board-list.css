@@ -38,7 +38,7 @@
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .cols .r {
   text-align: right;
@@ -68,7 +68,7 @@
   opacity: 0.35;
 }
 /* The line between the dispatch queue and the backlog: READY's label over it, BACKLOG's under,
-   in the cyan the board gives the surfaces an operator reshapes. */
+   in the accent the board gives the surfaces an operator reshapes. */
 .divider {
   display: flex;
   align-items: center;
@@ -76,7 +76,7 @@
   padding: 4px 10px 4px 21px;
   background: var(--surface-resting);
   border-bottom: 1px solid var(--line);
-  color: var(--cyan);
+  color: var(--c-accent);
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -84,7 +84,7 @@
 .divider-rule {
   flex: 1;
   height: 0;
-  border-top: 1px dashed var(--cyan-dim);
+  border-top: 1px dashed var(--c-accent-wash);
 }
 /* The lane icon leads each row, centred in its fixed track on the row's first line, over the
    row's open control so it keeps the pointer for its tooltip. */
@@ -101,7 +101,7 @@
   margin: 0;
   padding: 6px 10px 6px 21px;
   border-bottom: 1px solid var(--line);
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: 0.75rem;
 }
 /* An off-screen row skips its style, layout and paint; until it first renders it holds the

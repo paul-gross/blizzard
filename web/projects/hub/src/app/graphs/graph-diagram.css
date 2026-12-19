@@ -13,7 +13,7 @@ svg {
 .fallback-notice {
   margin: 0;
   padding: 6px 8px;
-  color: var(--label-dim);
+  color: var(--c-bad);
   font-size: var(--fs-xs);
   border: 1px dashed var(--bezel);
 }
@@ -37,24 +37,29 @@ svg {
 .edge-group:hover .edge {
   stroke-width: 3;
 }
-.edge-group.selected .edge {
-  stroke-width: 3.5;
-}
 .edge-group.incident .edge {
   stroke-width: 3;
 }
 .edge-advance {
-  stroke: var(--green);
+  stroke: var(--c-good);
 }
 .edge-retry {
-  stroke: var(--amber);
+  stroke: var(--viz-graph-retry);
   stroke-dasharray: 6 4;
 }
+/* After the kinds, so a selected edge draws in the selection role and a retry keeps only its dashes. */
+.edge-group.selected .edge {
+  stroke: var(--c-selected);
+  stroke-width: 3.5;
+}
 .arrow-advance {
-  fill: var(--green);
+  fill: var(--c-good);
 }
 .arrow-retry {
-  fill: var(--amber);
+  fill: var(--viz-graph-retry);
+}
+.arrow-selected {
+  fill: var(--c-selected);
 }
 .edge-label-bg {
   fill: var(--panel-deep);
@@ -71,18 +76,21 @@ svg {
   text-anchor: middle;
 }
 .edge-label-advance {
-  fill: var(--green);
+  fill: var(--c-good);
 }
 .edge-label-retry {
-  fill: var(--amber);
+  fill: var(--viz-graph-retry);
+}
+.edge-group.selected .edge-label {
+  fill: var(--c-selected);
 }
 .done-sink {
-  fill: var(--green-dim);
-  stroke: var(--green);
+  fill: var(--c-good-wash);
+  stroke: var(--c-good);
   stroke-width: 1.5;
 }
 .done-label {
-  fill: var(--text);
+  fill: var(--c-body);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;

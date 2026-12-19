@@ -85,7 +85,7 @@ router-outlet {
   margin: 0;
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
-  color: var(--amber-hi);
+  color: var(--c-warn);
   font-size: var(--fs-sm);
 }
 .lens-notice span {

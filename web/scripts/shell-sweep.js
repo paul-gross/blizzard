@@ -33,7 +33,8 @@
  *     sidebar: its expanded and collapsed widths, its brand block level with the
  *     header bar, the collapsed rail's label flyout on screen beside a focused
  *     item, a switcher's panel opening beside the rail rather than over it, and
- *     a long tenant and a long project name truncating inside their switchers.
+ *     a long tenant and a long project name truncating inside their switchers,
+ *     and the active item drawn in the selection role.
  *   - projects/hub/src/app/shell/nav/mobile-titlebar.shell-sweep.spec.ts — the
  *     mobile titlebar under a project lens: a long project name stays inside the
  *     bar with a visible share of it, the live dot and the menu on screen and
@@ -138,7 +139,9 @@
  *   - projects/hub/src/app/graphs/graph-diagram.shell-sweep.spec.ts — the graph
  *     diagram's text-measurer contract: every node box, wrapped meta line and
  *     edge-label background the canvas measurer sized fits the text the SVG
- *     drew, with boxes sized by their name row and by their meta row both bound.
+ *     drew, with boxes sized by their name row and by their meta row both bound;
+ *     a selected node, or a selected edge's line, label and arrowhead, drawn in
+ *     the selection role; and the detail panel's fact values read as body text.
  *   - projects/hub/src/app/garden/routines/routine-panel.shell-sweep.spec.ts — the
  *     gardening routine panel: the record, related-scopes, strategy, trend,
  *     measurement, and last-swept blocks genuinely stack at 1280/390/320px

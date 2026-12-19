@@ -2,7 +2,7 @@
   display: contents;
 }
 .d-sub .st {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -11,7 +11,7 @@
 /* The runner holding the chunk; a long name clips, its title carrying the whole name and id. */
 .d-sub .runner {
   min-width: 0;
-  color: var(--cyan);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -62,9 +62,9 @@
   justify-content: flex-end;
   gap: 8px;
 }
-/* The pause marker reads amber — an operator-held state, not a fault. */
+/* The pause marker takes the warning role — an operator-held state, not a fault. */
 .d-meta .pb {
-  color: var(--amber-hi);
+  color: var(--c-warn);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }

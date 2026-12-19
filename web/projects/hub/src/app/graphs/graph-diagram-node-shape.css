@@ -1,15 +1,15 @@
 :host {
   cursor: pointer;
-  --node-accent: var(--label-dim);
+  --node-accent: var(--c-meta-dim);
 }
 :host(.exec-runner) {
-  --node-accent: var(--violet);
+  --node-accent: var(--viz-graph-exec-runner);
 }
 :host(.exec-shell) {
-  --node-accent: var(--magenta);
+  --node-accent: var(--viz-graph-exec-shell);
 }
 :host(.exec-hub) {
-  --node-accent: var(--amber);
+  --node-accent: var(--viz-graph-exec-hub);
 }
 .node-box {
   fill: var(--panel);
@@ -24,28 +24,28 @@
 }
 :host(.selected) .node-box {
   fill: var(--panel-hi);
-  stroke: var(--cyan);
+  stroke: var(--c-selected);
   stroke-width: 2.5;
 }
 :host(.incident) .node-box {
-  stroke: var(--cyan-dim);
+  stroke: var(--viz-graph-incident);
   stroke-width: 2;
 }
 .node-name {
-  fill: var(--text);
+  fill: var(--c-body);
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 600;
 }
 .node-badge {
-  fill: var(--label-dim);
+  fill: var(--c-meta-dim);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
 }
 .node-meta {
-  fill: var(--label);
+  fill: var(--c-meta);
   font-family: var(--mono);
   font-size: 11px;
 }

@@ -1,9 +1,11 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 
 import type { GraphNode, Graph } from './graph.domain';
 import { GraphDiagram } from './graph-diagram';
+import { GraphDiagramDetail } from './graph-diagram-detail';
+import type { DiagramSelection } from './graph-diagram-selection';
 
 /**
  * The diagram's text-measurer contract (`graph-text-measurer.ts`), in real Chromium:
@@ -162,7 +164,36 @@ function measure(root: HTMLElement): { nodes: MeasuredNode[]; labels: { text: st
   return { nodes, labels };
 }
 
+const DETAIL_SELECTIONS: readonly { facts: string; selection: DiagramSelection }[] = [
+  { facts: 'node', selection: { kind: 'node', nodeId: 'n_build' } },
+  {
+    facts: 'edge',
+    selection: {
+      kind: 'edge',
+      edgeId: 'e_pass',
+      fromNodeId: 'n_build',
+      target: { kind: 'node', nodeId: 'n_review' },
+      choiceId: 'c_pass',
+      edgeKind: 'advance',
+    },
+  },
+];
+
+/** `token` as Chromium resolves it, so it compares with a computed color. */
+function tokenColor(token: string): string {
+  const probe = document.createElement('span');
+  probe.style.color = `var(${token})`;
+  document.body.appendChild(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
+
 async function mount(graph: Graph): Promise<HTMLElement> {
+  return (await mountFixture(graph)).root;
+}
+
+async function mountFixture(graph: Graph): Promise<{ root: HTMLElement; fixture: ComponentFixture<GraphDiagram> }> {
   TestBed.resetTestingModule();
   await TestBed.configureTestingModule({
     imports: [GraphDiagram],
@@ -174,7 +205,7 @@ async function mount(graph: Graph): Promise<HTMLElement> {
   const root = fixture.nativeElement as HTMLElement;
   document.body.appendChild(root);
   await page.viewport(1400, 900);
-  return root;
+  return { root, fixture };
 }
 
 const nameRow = (node: MeasuredNode) => NAME_PAD_L + node.nameWidth + NAME_GAP + (node.badgeWidth + BADGE_PAD_X * 2) + BADGE_GAP_R;
@@ -218,5 +249,62 @@ describe('graph-diagram shell sweep (web:shell-sweep)', () => {
     // Both sensitivities are load-bearing: a meta line wrapped, and the name row sized at least two boxes.
     expect(wrapped, 'no node wrapped its meta line').toBe(true);
     expect(nameBound, 'nodes sized by their name row').toBeGreaterThanOrEqual(2);
+  });
+
+  it('draws a selected node or edge in the selection role, its incident nodes and a retry in their own hues', async () => {
+    const { root, fixture } = await mountFixture(DELIVERY);
+    const drawn = (group: Element, part: string) => getComputedStyle(group.querySelector(part)!);
+    const node = (id: string) => root.querySelector(`[data-testid="graph-diagram-node"][data-node-id="${id}"]`)!;
+    const edges = () => [...root.querySelectorAll('[data-testid="graph-diagram-edge"], [data-testid="graph-diagram-self-loop"]')];
+    const select = async (target: Element) => {
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await fixture.whenStable();
+    };
+    fixture.componentInstance.selectionChange.subscribe((selection) => fixture.componentRef.setInput('selection', selection));
+    try {
+      for (const token of ['--viz-graph-retry', '--viz-graph-incident']) {
+        expect(tokenColor(token), `${token} is the selection color`).not.toBe(tokenColor('--c-selected'));
+      }
+      const retry = edges().find((edge) => edge.querySelector('.edge-retry'))!;
+      expect(drawn(retry, '.edge').stroke).toBe(tokenColor('--viz-graph-retry'));
+
+      await select(node('n_build'));
+      expect(drawn(node('n_build'), '.node-box').stroke).toBe(tokenColor('--c-selected'));
+
+      for (const index of edges().keys()) {
+        await select(edges()[index]);
+        const edge = edges()[index];
+        const where = edge.querySelector('.edge-label')?.textContent?.trim();
+        expect(drawn(edge, '.edge').stroke, `${where}: line`).toBe(tokenColor('--c-selected'));
+        expect(drawn(edge, '.edge-label').fill, `${where}: label`).toBe(tokenColor('--c-selected'));
+        const marker = /#([\w-]+)/.exec(edge.querySelector('.edge')!.getAttribute('marker-end')!)![1];
+        expect(getComputedStyle(root.querySelector(`#${marker} path`)!).fill, `${where}: arrowhead`).toBe(tokenColor('--c-selected'));
+      }
+      const incident = root.querySelector('[data-testid="graph-diagram-node"][data-incident="true"]')!;
+      expect(drawn(incident, '.node-box').stroke).toBe(tokenColor('--viz-graph-incident'));
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
+
+  it("reads a selection's fact values as body text", async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [GraphDiagramDetail], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(GraphDiagramDetail);
+    const root = document.body.appendChild(fixture.nativeElement as HTMLElement);
+    try {
+      fixture.componentRef.setInput('graph', DELIVERY);
+      for (const { facts, selection } of DETAIL_SELECTIONS) {
+        fixture.componentRef.setInput('selection', selection);
+        await fixture.whenStable();
+        const values = [...root.querySelectorAll(`[data-testid="graph-diagram-detail-${facts}-facts"] dd`)];
+        expect(values.length, `${facts}: no fact drawn`).toBeGreaterThan(0);
+        for (const value of values) expect(getComputedStyle(value).color, `${facts}: ${value.textContent?.trim()}`).toBe(tokenColor('--c-body'));
+      }
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
   });
 });

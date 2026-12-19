@@ -2,7 +2,7 @@
   display: block;
   height: 100%;
   min-height: 0;
-  color: var(--text);
+  color: var(--c-body);
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
@@ -71,7 +71,7 @@ fleet-kit-panel.board-panel {
 @media (max-width: 767px) {
   .scroll-cue {
     display: block;
-    color: var(--label-dim);
+    color: var(--c-meta-dim);
     font-size: var(--fs-label);
     padding: 4px 8px;
   }

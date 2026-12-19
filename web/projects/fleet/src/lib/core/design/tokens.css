@@ -92,8 +92,9 @@
   --viz-track-hue-2: #4fb59a;
   --viz-track-hue-3: #a879d8;
   --viz-graph-exec-hub: var(--amber);
-  --viz-graph-exec-runner: var(--cyan);
-  --viz-graph-incident: var(--cyan);
+  --viz-graph-exec-runner: var(--violet);
+  --viz-graph-exec-shell: var(--magenta);
+  --viz-graph-incident: var(--cyan-dim);
   --viz-graph-retry: var(--amber);
   --viz-transcript-env: var(--cyan);
   --viz-lane-ready: var(--cyan);

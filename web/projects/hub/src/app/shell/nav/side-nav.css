@@ -50,7 +50,7 @@
   border: 0;
   border-left: 2px solid transparent;
   background: none;
-  color: var(--text);
+  color: var(--c-body);
   font: inherit;
   letter-spacing: 0.12em;
   text-align: left;
@@ -61,12 +61,12 @@
 }
 .item:hover {
   background: var(--tint-hover);
-  color: var(--snow);
+  color: var(--c-name);
 }
 .item.active {
-  border-left-color: var(--amber);
+  border-left-color: var(--c-selected);
   background: var(--tint-selected);
-  color: var(--amber-hi);
+  color: var(--c-selected);
 }
 :host(.collapsed) .item {
   justify-content: center;
@@ -89,7 +89,7 @@
   border-radius: 3px;
   background: var(--raised);
   box-shadow: 0 4px 12px var(--overlay-40);
-  color: var(--snow);
+  color: var(--c-name);
   transform: translateY(-50%);
 }
 :host(.collapsed) .item:hover .label,
@@ -123,19 +123,19 @@
 }
 .sub {
   padding: 4px 12px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   letter-spacing: 0.1em;
   text-decoration: none;
   text-transform: uppercase;
 }
 .sub:hover {
-  color: var(--snow);
+  color: var(--c-name);
 }
 .sub.active {
   margin-left: -1px;
-  border-left: 1px solid var(--amber);
-  color: var(--amber-hi);
+  border-left: 1px solid var(--c-selected);
+  color: var(--c-selected);
 }
 .foot {
   flex: none;
@@ -143,5 +143,5 @@
   border-top: 1px solid var(--bezel);
 }
 .toggle {
-  color: var(--label);
+  color: var(--c-meta);
 }

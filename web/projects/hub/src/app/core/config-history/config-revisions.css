@@ -17,7 +17,7 @@
   min-width: 0;
 }
 .r {
-  color: var(--label);
+  color: var(--c-meta);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -26,10 +26,10 @@
 }
 .fields {
   flex: 1;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .who {
-  color: var(--label);
+  color: var(--c-meta);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -74,20 +74,20 @@
   overflow-wrap: anywhere;
 }
 .field {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .old {
-  color: var(--red);
+  color: var(--c-bad);
   text-decoration: line-through;
   overflow-wrap: anywhere;
 }
 .arrow {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .new {
-  color: var(--green);
+  color: var(--c-good);
   overflow-wrap: anywhere;
 }
 .nodiff {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

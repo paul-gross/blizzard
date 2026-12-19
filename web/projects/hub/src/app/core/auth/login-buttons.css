@@ -16,14 +16,14 @@
   padding: 10px 14px;
   border: 1px solid var(--line);
   background: var(--overlay-30);
-  color: var(--text);
+  color: var(--c-body);
   text-decoration: none;
   font-family: var(--mono);
   font-size: var(--fs-base);
   cursor: pointer;
 }
 .provider-btn:hover {
-  border-color: var(--cyan);
+  border-color: var(--c-accent);
 }
 .mark {
   display: inline-flex;
@@ -36,5 +36,5 @@
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--cyan);
+  color: var(--c-accent);
 }
