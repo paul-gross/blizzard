@@ -14,20 +14,20 @@
 }
 .title {
   margin: 0;
-  color: var(--amber-hi);
+  color: var(--c-name);
   font-size: var(--fs-xl, 28px);
   letter-spacing: 0.28em;
   text-transform: uppercase;
 }
 .subtitle {
   margin: 0 0 20px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   letter-spacing: 0.1em;
 }
 .notice {
   margin: 0 0 16px;
-  color: var(--snow);
+  color: var(--c-name);
   font-size: var(--fs-sm);
   line-height: 1.5;
   text-align: center;

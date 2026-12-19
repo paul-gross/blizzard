@@ -36,7 +36,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
@@ -48,6 +48,6 @@
    part of that link's own click target. */
 .d-sub .sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }

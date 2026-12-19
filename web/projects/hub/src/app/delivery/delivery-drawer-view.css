@@ -23,7 +23,7 @@
   flex: none;
 }
 .id {
-  color: var(--amber);
+  color: var(--c-ref);
   font-size: var(--fs-lg);
   letter-spacing: 0.04em;
 }
@@ -55,7 +55,7 @@
   --kit-skeleton-height: 10px;
 }
 .dim {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .mono {
   font-family: var(--mono);
@@ -106,7 +106,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--snow);
+  color: var(--c-name);
 }
 .repo-state {
   color: var(--tone);
@@ -124,12 +124,12 @@
   white-space: nowrap;
 }
 .age {
-  color: var(--label);
+  color: var(--c-meta);
   white-space: nowrap;
 }
 .empty {
   margin: 6px 10px;
-  color: var(--label);
+  color: var(--c-meta);
 }
 .side .empty {
   margin: 2px 10px;

@@ -11,6 +11,6 @@
 }
 .id {
   margin-left: 8px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }

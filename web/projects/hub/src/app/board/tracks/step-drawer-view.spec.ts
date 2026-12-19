@@ -91,6 +91,7 @@ describe('StepDrawerView', () => {
     const { el } = await render();
 
     expect(q(el, 'step-drawer-lease')?.textContent?.trim()).toBe('lease_01');
+    expect(q(el, 'step-drawer-lease')?.classList).not.toContain('by-node');
     expect(badge(el, 'idle')).toBeNull();
   });
 
@@ -100,6 +101,7 @@ describe('StepDrawerView', () => {
 
     expect(q(el, 'step-drawer-lease')?.textContent?.trim()).toBe('build');
     expect(q(el, 'step-drawer-lease')?.getAttribute('title')).toBe('no session of its own — a hub-side step');
+    expect(q(el, 'step-drawer-lease')?.classList).toContain('by-node');
     expect(badge(el, 'idle')?.textContent).toContain('hub step');
   });
 

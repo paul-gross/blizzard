@@ -6,7 +6,7 @@
   font-family: var(--mono);
 }
 .label {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* Stacked: each label on its own engraved line over its figure, the two groups a step apart. */
@@ -23,6 +23,6 @@
   margin-top: 8px;
 }
 .v {
-  color: var(--amber-hi);
+  color: var(--c-emphasis);
   font-size: var(--fs-sm);
 }

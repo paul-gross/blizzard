@@ -13,7 +13,7 @@
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
   text-shadow: 0 1px 0 var(--overlay-90);
 }
 .explained {
@@ -33,11 +33,11 @@
   padding: 8px;
   background: var(--panel-deep);
   border: 1px solid var(--line);
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
 }
 .explained:focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 .b-col-head {
@@ -61,19 +61,19 @@
    the fleet card's, drawn in the card's status tone
    rather than reaching down from here. */
 :host([data-col='done']) .b-col-head {
-  border-bottom-color: var(--green-dim);
+  border-bottom-color: var(--c-good-wash);
 }
 /* The BACKLOG column's header reads as held/inert: a muted label, distinct
    from the READY lane beside it and from any live lane. Colors come from
    tokens, never hard-coded hex. */
 :host([data-col='notready']) .b-col-head .col-lbl {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
-/* READY is the dispatch queue: its head reads in the cyan the board uses for
+/* READY is the dispatch queue: its head reads in the hue the board uses for
    operator-shapeable surfaces, so the one column that takes a drag is the one
    that looks like it does. */
 :host([data-col='ready']) .b-col-head .col-lbl {
-  color: var(--cyan);
+  color: var(--viz-lane-ready);
 }
 .b-col-body {
   overflow-y: auto;

@@ -6,7 +6,7 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
 }
 fleet-kit-panel.fill {
   flex: 1;
@@ -38,7 +38,7 @@ fleet-kit-panel.fill {
 .rid {
   display: flex;
   min-width: 0;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 /* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
@@ -64,14 +64,14 @@ fleet-kit-panel.fill {
    run-on paragraph. The rail already rendered the ask in full — this only restores
    the breaks the agent wrote, so a long ask reads as its paragraphs here too. */
 .qt {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .opts {
-  color: var(--cyan);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }

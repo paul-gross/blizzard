@@ -28,7 +28,7 @@
   height: 9px;
   box-sizing: border-box;
   border: 1px solid var(--block-edge, var(--line));
-  background: var(--block-fill, #000);
+  background: var(--block-fill, var(--black));
 }
 /* The node the chunk stands on: the registry's overload cyan, on its pulse. */
 .block[data-state='current'] {
