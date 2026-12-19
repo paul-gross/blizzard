@@ -9,7 +9,8 @@ import type { ChunkCardView } from './chunk-card.model';
 import { ChunkListRow } from './chunk-list-row';
 
 /**
- * Status edges retain their tone while the chunk's identity stays gold, on a card and a list row alike.
+ * Status edges retain their tone while the card's and the row's identity stays gold.
+ * A blocked marking reads in the warning role, gold only on a blocker's id, never on a count of several.
  * A selected card's or row's edge yields to the selection cyan.
  * See `blizzard-context:/verification/blizzard/commands/web/shell-sweep.md` §web:shell-sweep.
  */
@@ -83,10 +84,26 @@ describe('chunk card tone shell sweep (web:shell-sweep)', () => {
       }
     });
 
+    it(`keeps gold off a ${surface.name}'s count of several blockers`, async () => {
+      for (const counted of [false, true]) {
+        const label = counted ? '3 chunks' : 'C-PRE1';
+        const root = await render(surface.component, { ...VIEW, blocked: { label, counted, state: null, title: label } });
+        try {
+          const phrase = root.querySelector<HTMLElement>('[data-testid="chunk-blocked-by"]')!;
+          const named = phrase.querySelector<HTMLElement>('span')!;
+          expect(named.textContent).toBe(label);
+          expect(getComputedStyle(phrase).color, `${label}: phrase`).toBe(resolved(root, 'var(--c-warn)'));
+          expect(getComputedStyle(named).color, label).toBe(resolved(root, counted ? 'var(--c-warn)' : 'var(--c-ref)'));
+        } finally {
+          root.remove();
+        }
+      }
+    });
+
     it(`yields a selected ${surface.name}'s edge to the selection cyan`, async () => {
       const root = await render(surface.component, { ...VIEW, tone: 'needs' }, true);
       try {
-        expect(getComputedStyle(root.querySelector<HTMLElement>(surface.edge)!).borderLeftColor).toBe(resolved(root, 'var(--cyan)'));
+        expect(getComputedStyle(root.querySelector<HTMLElement>(surface.edge)!).borderLeftColor).toBe(resolved(root, 'var(--c-selected)'));
       } finally {
         root.remove();
       }

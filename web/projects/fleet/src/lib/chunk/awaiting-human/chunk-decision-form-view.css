@@ -9,5 +9,5 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  --text: var(--cyan);
+  --kit-chip-color: var(--c-accent);
 }

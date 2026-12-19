@@ -24,26 +24,26 @@
 /* A project-tinted card scales its project's color toward black in linear light, a fixed share per
    surface state: every channel stays in gamut, so the hue holds exactly, rather than being clipped. */
 .card.tinted {
-  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, black);
-  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
-  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, black);
+  --bg-resting: color-mix(in srgb-linear, var(--project-tint) 2%, var(--black));
+  --bg-hover: color-mix(in srgb-linear, var(--project-tint) 3.5%, var(--black));
+  --bg-selected: color-mix(in srgb-linear, var(--project-tint) 5%, var(--black));
 }
-/* Hover reads as the background step plus a dim-cyan edge on three sides
+/* Hover reads as the background step plus an accent-wash edge on three sides
    (never the left, which stays status-colored) — the background step alone
    measured too subtle against this card's own borders/text/chrome to read
-   at a glance; the edge tint is the dim cyan hover tier, one step below
-   `.selected`'s full-brightness cyan. */
+   at a glance; the edge tint is one step below `.selected`'s full-strength
+   selection color. */
 .card:hover {
-  border-top-color: var(--cyan-dim);
-  border-right-color: var(--cyan-dim);
-  border-bottom-color: var(--cyan-dim);
+  border-top-color: var(--c-accent-wash);
+  border-right-color: var(--c-accent-wash);
+  border-bottom-color: var(--c-accent-wash);
   background: var(--bg-hover);
 }
 /* Selected reads as the lightest background plus the left-edge accent: the status tone yields
-   to the selection cyan while selected — a transient override, not a loss of the status signal,
+   to the selection color while selected — a transient override, not a loss of the status signal,
    since the edge re-takes `--edge` the instant `.selected` no longer matches. */
 .card.selected {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-selected);
   background: var(--bg-selected);
 }
 /* Selection is the "stickier" state: hovering an already-selected card keeps
@@ -71,7 +71,7 @@
   --urgency-inset-left: 22px;
 }
 .card:has(.card-open :focus-visible) {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: 1px;
 }
 .delivery-links {
@@ -85,7 +85,7 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.delivery-links .merge-wait { color: var(--amber-hi); }
+.delivery-links .merge-wait { color: var(--c-warn); }
 /* One place per flow, on a line of its own, in its state's tone. */
 .delivery-links .flow-place { flex-basis: 100%; overflow-wrap: anywhere; }
 /* The step and cost rows.
@@ -116,7 +116,7 @@
   margin-right: auto;
 }
 .nd {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -140,7 +140,7 @@
    exception to the one-line rule above: a title clipped to one line in a column this
    narrow rarely says enough, so it wraps to two and clamps there. */
 .title {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -178,7 +178,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cyan);
+  color: var(--c-link);
   font-family: var(--mono);
   font-size: var(--fs-xs);
   cursor: pointer;
@@ -187,7 +187,7 @@
   text-decoration: underline;
 }
 .fold:focus-visible {
-  outline: 1px solid var(--cyan);
+  outline: 1px solid var(--c-focus);
   outline-offset: 1px;
 }
 .iss,
@@ -197,11 +197,11 @@
   text-overflow: ellipsis;
 }
 .iss {
-  color: var(--cyan);
+  color: var(--c-link);
   font-size: var(--fs-xs);
 }
 .st {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -218,14 +218,13 @@
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */
 .cost {
-  color: var(--amber-hi);
+  color: var(--c-body);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
-/* The done-lane completion stamp — dim like the status label it
-   sits beside, not a separate accent; it is a timestamp, not a state. */
+/* The done-lane completion stamp — a timestamp, not a state. */
 .done-at {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }

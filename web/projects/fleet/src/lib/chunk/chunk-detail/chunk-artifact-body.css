@@ -11,7 +11,7 @@
   gap: 6px;
 }
 .a-key {
-  color: var(--cyan);
+  color: var(--c-name);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
@@ -28,16 +28,16 @@
 }
 .report summary {
   cursor: pointer;
-  color: var(--cyan);
+  color: var(--c-link);
   padding: 4px 0;
 }
 .a-kind {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
 }
-/* When the artifact was attached (ULID-decoded) — recency, dim like the kind. */
+/* When the artifact was attached (ULID-decoded). */
 .a-when {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
   margin-left: auto;
@@ -51,7 +51,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--overlay-30);
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
 }
 /* `.a-content`'s own flex/scroll shape, given to both structured renderers' host
@@ -73,7 +73,7 @@ fleet-chunk-artifact-survey {
 .a-ref {
   flex: none;
   margin-top: 4px;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   display: flex;
   flex-wrap: wrap;
@@ -81,5 +81,5 @@ fleet-chunk-artifact-survey {
   gap: 4px;
 }
 .a-sep {
-  color: var(--label-dim);
+  color: var(--c-meta);
 }

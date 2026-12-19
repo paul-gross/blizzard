@@ -6,7 +6,7 @@
   margin-bottom: 4px;
 }
 .banner {
-  color: var(--amber-hi);
+  color: var(--c-warn);
   font-size: var(--fs-sm);
   letter-spacing: 0.1em;
   padding: 5px 8px;

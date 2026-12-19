@@ -141,7 +141,7 @@ export interface ChunkCardBlocked {
 /**
  * One chunk as the fleet card and list row draw it — presentation data each app derives from its own reads,
  * never a mirror of one of them (`bzh:frontend-domain-boundary`). Status arrives as a word and a {@link Tone}, never
- * as a status vocabulary of its own; the card's edge and id are drawn in that tone. A region only one app fills is
+ * as a status vocabulary of its own; the card's edge is drawn in that tone. A region only one app fills is
  * optional, and renders nothing without its data.
  */
 export interface ChunkCardView {
@@ -150,7 +150,7 @@ export interface ChunkCardView {
   readonly shortId: string;
   /** The status word the card is marked with — the `data-status` handle and the status's hover text. */
   readonly status: string;
-  /** The status's tone — the card's edge and id colour. */
+  /** The status's tone — the card's edge colour. */
   readonly tone: Tone;
   /** The status word the step row names, or `null` where it would only repeat the lane. */
   readonly statusWord: string | null;

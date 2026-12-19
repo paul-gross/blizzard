@@ -22,7 +22,7 @@
   min-width: 0;
 }
 .sub-name {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -34,12 +34,12 @@
   gap: 4px;
 }
 .sub-unsampled {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
 .sub-no-sample {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
@@ -52,15 +52,15 @@
   letter-spacing: 0.04em;
 }
 .sub-provider {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }
 .sub-condition {
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
 }
 .sub-sampled,
 .sub-renewal {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
 }

@@ -31,7 +31,7 @@
   gap: 2px;
 }
 .fs-repo {
-  color: var(--label);
+  color: var(--c-meta);
 }
 /* The neutral left rule `chunk-artifact-delta.css`'s `.fd-group--observed` uses: a
    candidate is an observation, not yet good or bad news the way a delta's added/gone
@@ -45,11 +45,11 @@
   font-size: var(--fs-sm);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--snow);
+  color: var(--c-name);
   text-shadow: 0 1px 0 var(--overlay-90);
 }
 .fs-count {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-weight: normal;
   margin-left: 2px;
 }
@@ -62,6 +62,6 @@
 }
 .fs-clean {
   margin: 0;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }

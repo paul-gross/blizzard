@@ -14,9 +14,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--c-body);
 }
-fleet-kit-fact-list {
-  --kit-fact-value-color: var(--c-body);
-}
 /* The frame scopes the async state's centred status line. */
 .d-frame {
   position: relative;

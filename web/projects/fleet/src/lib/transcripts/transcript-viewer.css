@@ -18,7 +18,7 @@
 .turn .t {
   display: flex;
   flex-direction: column;
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   padding-top: 2px;
 }
@@ -44,21 +44,24 @@
   width: 7px;
   height: 7px;
   background: var(--panel-deep);
-  border: 1px solid var(--label-dim);
+  border: 1px solid var(--c-meta-dim);
   z-index: 1;
 }
 .turn.k-tool .g .tick {
-  background: var(--green-dim);
-  border-color: var(--green);
+  background: var(--viz-transcript-tool-wash);
+  border-color: var(--viz-transcript-tool);
 }
 .turn.k-env .g .tick {
-  background: var(--cyan-dim);
-  border-color: var(--cyan);
+  background: var(--viz-transcript-env-wash);
+  border-color: var(--viz-transcript-env);
 }
-.turn.k-thinking .g .tick,
+.turn.k-thinking .g .tick {
+  background: var(--viz-transcript-thinking-wash);
+  border-color: var(--viz-transcript-thinking);
+}
 .turn.k-sidechain .g .tick {
-  background: var(--amber-dim, var(--label-dim));
-  border-color: var(--amber, var(--label-dim));
+  background: var(--viz-transcript-sidechain-wash);
+  border-color: var(--viz-transcript-sidechain);
 }
 .turn .b {
   min-width: 0;
@@ -69,32 +72,32 @@
   font-size: var(--fs-label);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--label);
+  color: var(--c-meta);
   margin-bottom: 1px;
 }
 .turn .unlisted {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 .turn.k-env .who {
-  color: var(--cyan);
+  color: var(--viz-transcript-env);
 }
 .turn .tx {
-  color: var(--text);
+  color: var(--c-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .turn.k-env .tx {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .trunc-note {
-  color: var(--amber-dim);
+  color: var(--c-warn);
   font-size: var(--fs-label);
   margin-top: 2px;
 }
 .tool-call {
   border: 1px solid var(--line);
-  border-left: 2px solid var(--green-dim);
+  border-left: 2px solid var(--viz-transcript-tool-wash);
   background: var(--overlay-30);
   padding: 2px 6px;
 }
@@ -111,7 +114,7 @@
 }
 .tool-call .tc-name {
   flex: none;
-  color: var(--green);
+  color: var(--viz-transcript-tool);
   font-size: var(--fs-sm);
 }
 .tool-call .tc-input {
@@ -120,15 +123,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--amber);
+  color: var(--c-body);
   font-weight: normal;
 }
 .tool-call .tc-out {
   margin-top: 3px;
   padding: 3px 6px;
-  background: #000;
+  background: var(--black);
   border: 1px solid var(--line);
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -137,14 +140,14 @@
 }
 .thinking {
   border: 1px solid var(--line);
-  border-left: 2px solid var(--label-dim);
+  border-left: 2px solid var(--c-meta-dim);
   background: var(--overlay-30);
   padding: 2px 6px;
 }
 .thinking .th-head {
   cursor: pointer;
   list-style: none;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -154,14 +157,14 @@
 }
 .thinking .th-body {
   margin-top: 3px;
-  color: var(--label);
+  color: var(--c-meta);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: var(--fs-sm);
 }
 .thinking .th-redacted {
   margin-top: 3px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-style: italic;
 }
 .sidechain {
@@ -189,17 +192,19 @@
   content: '';
   width: 10px;
   height: 3px;
-  background: var(--label-dim);
+  background: var(--c-meta-dim);
 }
 .turns.stacked .turn.k-tool .t::before {
-  background: var(--green);
+  background: var(--viz-transcript-tool);
 }
 .turns.stacked .turn.k-env .t::before {
-  background: var(--cyan);
+  background: var(--viz-transcript-env);
 }
-.turns.stacked .turn.k-thinking .t::before,
+.turns.stacked .turn.k-thinking .t::before {
+  background: var(--viz-transcript-thinking);
+}
 .turns.stacked .turn.k-sidechain .t::before {
-  background: var(--amber, var(--label-dim));
+  background: var(--viz-transcript-sidechain);
 }
 .turns.stacked .turn .g {
   display: none;

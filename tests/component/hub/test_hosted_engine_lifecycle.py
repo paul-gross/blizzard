@@ -3,7 +3,8 @@
 import sqlite3
 import sys
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,46 @@ def _pooled_connection(engine: Engine) -> sqlite3.Connection:
 def _assert_closed(raw: sqlite3.Connection) -> None:
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         raw.execute("SELECT 1")
+
+
+class _FlowIntervalReads:
+    """The flow driver's interval reads, held across the lifespan and joined after it.
+
+    The driver detaches each read from lifespan shutdown, so one may still hold a pooled connection when the host
+    disposes its borrowed engine. A host whose engine a test inspects afterwards serves through :meth:`serving`."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._original = flow_driver._start_interval_read  # pyright: ignore[reportPrivateUsage]
+        self._reads: list[threading.Event] = []
+        self._started = threading.Event()
+        self._release = threading.Event()
+        monkeypatch.setattr(flow_driver, "_start_interval_read", self._start)
+
+    def _start(self, read: Any) -> Any:
+        finished = threading.Event()
+        self._reads.append(finished)
+
+        def tracked() -> float:
+            try:
+                self._started.set()
+                assert self._release.wait(10), "flow interval read was not released"
+                return read()
+            finally:
+                finished.set()
+
+        return self._original(tracked)
+
+    @contextmanager
+    def serving(self, app: FastAPI) -> Generator[None]:
+        """Run ``app``'s lifespan, returning only once every read has given its connection back."""
+        try:
+            with TestClient(app):
+                assert self._started.wait(10), "flow interval read did not start"
+                yield
+        finally:
+            self._release.set()
+            for finished in self._reads:
+                assert finished.wait(10), "flow interval read did not finish"
 
 
 def test_lifespan_releases_engine(tmp_path: Path) -> None:
@@ -393,10 +434,11 @@ def test_host_failure_releases_resources_in_order(tmp_path: Path, monkeypatch: p
     elif phase == "construct":
         monkeypatch.setattr(hub_app, "create_app", fail)
     elif phase == "serve":
+        interval_reads = _FlowIntervalReads(monkeypatch)
 
         class Server:
             def run(self, *, sockets: object) -> None:
-                with TestClient(apps[0]):
+                with interval_reads.serving(apps[0]):
                     connections[0].execute("SELECT 1")
                     events.append("user")
                 events.append("lifespan finished")
@@ -441,24 +483,7 @@ def test_host_builds_and_disposes_each_process_resource_once(
     original_settings = hub_cli.build_hub_settings
     original_root = hub_app.open_store_backed
     original_close = HubProcess.close
-    original_interval_read = flow_driver._start_interval_read  # pyright: ignore[reportPrivateUsage]
-    interval_reads: list[threading.Event] = []
-    interval_started = threading.Event()
-    release_interval = threading.Event()
-
-    def interval_read(read: Any) -> Any:
-        finished = threading.Event()
-        interval_reads.append(finished)
-
-        def tracked() -> float:
-            try:
-                interval_started.set()
-                assert release_interval.wait(10), "flow interval read was not released"
-                return read()
-            finally:
-                finished.set()
-
-        return original_interval_read(tracked)
+    interval_reads = _FlowIntervalReads(monkeypatch)
 
     class Tracing(DisabledPlatformTracing):
         def shutdown(self, timeout: float) -> None:
@@ -503,15 +528,8 @@ def test_host_builds_and_disposes_each_process_resource_once(
             self._app = app
 
         def run(self, *, sockets: object) -> None:
-            try:
-                with TestClient(self._app):
-                    assert interval_started.wait(10), "flow interval read did not start"
-            finally:
-                release_interval.set()
-            # The driver's interval read is deliberately detached from lifespan shutdown.
-            # Keep the borrowed engine alive until any such read has returned its connection.
-            for finished in interval_reads:
-                assert finished.wait(10), "flow interval read did not finish"
+            with interval_reads.serving(self._app):
+                pass
 
     def server(app: FastAPI, **kwargs: object) -> Server:
         return Server(app)
@@ -520,7 +538,6 @@ def test_host_builds_and_disposes_each_process_resource_once(
         pass
 
     monkeypatch.setattr(hub_cli, "build_platform_tracing", tracing)
-    monkeypatch.setattr(flow_driver, "_start_interval_read", interval_read)
     monkeypatch.setattr(hub_cli, "open_hub_store", open_store)
     monkeypatch.setattr(hub_cli, "build_hub_settings", settings)
     monkeypatch.setattr(hub_app, "open_store_backed", hub_root)

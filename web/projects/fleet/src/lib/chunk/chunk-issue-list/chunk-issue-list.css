@@ -32,7 +32,7 @@
 .i-name {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-base);
 }
 /* Projected into `[accordionAside]` (`chunk-issue-list.html`), not `.i-head` — a real,
@@ -53,10 +53,10 @@
 .notice {
   margin: 0;
   padding: 6px 8px;
-  border: 1px solid var(--red-dim);
+  border: 1px solid var(--c-bad-wash);
   border-left-width: 2px;
   background: var(--overlay-20);
-  color: var(--red);
+  color: var(--c-bad);
   font-size: var(--fs-xs);
 }
 .i-body {
@@ -65,7 +65,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--overlay-30);
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
 }
 /* `fleet-kit-markdown` owns its own block spacing and `<pre>`/`<code>` styling
@@ -78,7 +78,7 @@
 }
 .i-author {
   margin-bottom: 8px;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
 }
 .i-messages {
@@ -99,6 +99,6 @@
   word-break: break-word;
   border: 1px solid var(--line);
   background: var(--overlay-25);
-  color: var(--text);
+  color: var(--c-body);
   font-size: var(--fs-sm);
 }
