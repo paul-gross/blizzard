@@ -9,7 +9,7 @@ import { FleetFindingList, type FindingListRowVm } from '../core/finding-list';
  * The design tokens are a global stylesheet (`core/design/tokens.css`'s own doc comment),
  * loaded via each app's build `styles` — never by a standalone component test
  * (`hover-tint.shell-sweep.spec.ts`'s own note). The gone-row tint claim below is
- * about a resolved `var(--amber)`-derived color, so it reads the sheet's real text
+ * about a resolved warning color, so it reads the sheet's real text
  * (`commands.readFile`) and injects it as a `<style>` element itself, the same way.
  */
 async function loadDesignTokens(): Promise<void> {
@@ -153,13 +153,20 @@ describe('FleetFindingList list-layout shell sweep (web:shell-sweep)', () => {
 });
 
 describe('FleetFindingList gone-row tint shell sweep (web:shell-sweep)', () => {
-  it('gives a gone-flagged row’s body a genuinely different computed background than a plain row’s, leaving the selection edge alone', async () => {
+  it.each([1400, 390])('gives a gone-flagged row the warning tint at %ipx, leaving the selection edge alone', async (width) => {
     await loadDesignTokens();
     const { root } = await mount();
     try {
-      await page.viewport(1400, 800);
+      await page.viewport(width, 800);
       await new Promise((resolve) => requestAnimationFrame(resolve));
 
+      // Separate the semantic warning role from the badge's palette tone.
+      root.style.setProperty('--c-warn', 'rgb(11, 22, 33)');
+      root.style.setProperty('--orange', 'rgb(200, 100, 50)');
+      root.style.setProperty('--amber', 'rgb(100, 200, 50)');
+      const reference = document.createElement('div');
+      reference.style.background = 'color-mix(in srgb, var(--c-warn) 10%, transparent)';
+      root.appendChild(reference);
       // The gone tint rides `.fl-body`, the projected content inside
       // `fleet-kit-select-row`'s own inner `.row` element — `run-list.ts`'s own
       // `.rl-body` shape, compared here where each background is actually drawn
@@ -172,6 +179,7 @@ describe('FleetFindingList gone-row tint shell sweep (web:shell-sweep)', () => {
       )!;
       const plainBg = getComputedStyle(plainBody).backgroundColor;
       const goneBg = getComputedStyle(goneBody).backgroundColor;
+      expect(goneBg).toBe(getComputedStyle(reference).backgroundColor);
       expect(goneBg, `a gone-flagged row's background (${goneBg}) must not read as a plain row's (${plainBg})`).not.toBe(
         plainBg,
       );
@@ -190,6 +198,7 @@ describe('FleetFindingList gone-row tint shell sweep (web:shell-sweep)', () => {
       ).toBe(getComputedStyle(plainRow).borderLeftColor);
     } finally {
       root.remove();
+      await page.viewport(1280, 800);
     }
   });
 });
