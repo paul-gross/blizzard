@@ -1,9 +1,22 @@
 :host {
   display: block;
+  box-sizing: border-box;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Room at the line's end for the dot to hang in. */
+:host:has(.dot) {
+  padding-inline-end: calc(var(--join-gap) + 1ch);
+}
+/* The dot takes no width in the line and is drawn a gap along, so it can never be what overflows one: a browser would
+   then wrap the dot alone, joiner or not. The extra pixel absorbs sub-pixel rounding. */
 .dot {
-  margin-inline: var(--join-gap);
+  position: relative;
+  inset-inline-start: calc(var(--join-gap) + 1ch + 1px);
+  margin-inline-start: calc(-1ch - 1px);
   color: var(--c-meta);
+}
+/* A real space, so it vanishes where the line wraps; stretched to the dot's width and a gap either side of it. */
+.sep {
+  word-spacing: calc(2 * var(--join-gap) + 1px);
 }

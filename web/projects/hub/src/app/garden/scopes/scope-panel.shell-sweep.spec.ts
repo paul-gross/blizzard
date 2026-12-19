@@ -90,7 +90,7 @@ describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
       await frame();
 
       const panel = root.querySelector<HTMLElement>('[data-testid="gardening-scope-panel"]')!;
-      const head = panel.querySelector<HTMLElement>('.sp-head')!;
+      const head = panel.querySelector<HTMLElement>('[data-testid="gardening-scope-panel-head"]')!;
       const slug = head.querySelector('h3')!;
       const state = head.querySelector('[data-testid="gardening-scope-panel-state"]')!;
       const edit = head.querySelector('[data-testid="gardening-scope-panel-edit"]');
@@ -113,7 +113,9 @@ describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
       expect(root.querySelector('[data-testid="gardening-scope-panel-same-slug"]')).not.toBeNull();
       expect(panel.scrollWidth, `panel overflows at ${width}px`).toBeLessThanOrEqual(panel.clientWidth);
 
-      expect(getComputedStyle(state, '::before').content, 'a middle dot joins the slug and its state').toBe('"·"');
+      expect(head.querySelector('.line')?.textContent?.replace(/\u2060/g, ''), 'a middle dot joins the slug and its state').toBe(
+        `${VM.slug}· enabled`,
+      );
 
       (edit as HTMLButtonElement).click();
       fixture.componentRef.setInput('editing', true);
@@ -189,7 +191,7 @@ describe('gardening scope panel project marker shell sweep (web:shell-sweep)', (
       await fixture.whenStable();
       await frame();
 
-      const head = root.querySelector<HTMLElement>('.sp-head')!;
+      const head = root.querySelector<HTMLElement>('[data-testid="gardening-scope-panel-head"]')!;
       const swatch = head.querySelector<HTMLElement>('[data-testid="gardening-project-swatch"] [role="img"]')!;
       onScreen(swatch, width, 'project swatch');
       expect(swatch.getBoundingClientRect().right, 'the swatch leads the slug').toBeLessThanOrEqual(

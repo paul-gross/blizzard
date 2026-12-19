@@ -10,35 +10,7 @@
   flex-direction: column;
   min-width: 0;
 }
-/* The detail header: the name, its slug and lifecycle, then the cadence's own actions at the right. */
-.cp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.cp-head h3 {
-  margin: 0;
-  min-width: 0;
-  color: var(--snow);
-  font-size: var(--fs-lg);
-  font-weight: normal;
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
-}
-.cp-slug {
-  color: var(--label);
-  overflow-wrap: anywhere;
-}
-.cp-head .cp-slug::before,
-.cp-head .cp-state::before {
-  content: '·';
-  margin-right: 10px;
-  color: var(--label);
-}
-.cp-actions {
+.cp-chore-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -124,8 +96,3 @@
   vertical-align: baseline;
 }
 /* The edit dialogs ask for room for their forms; the kit still clamps to the viewport. */
-
-/* The project's swatch, ahead of the record's name. */
-.project-swatch {
-  align-self: center;
-}

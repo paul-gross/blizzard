@@ -9,24 +9,25 @@
   @let panel = vm();
   @if (panel) {
     <section class="cp" data-testid="gardening-cadence-panel">
-      <header class="cp-head">
+      <fleet-kit-record-head [name]="panel.name" data-testid="gardening-cadence-panel-head">
         @if (projectMarker(); as project) {
-        <fleet-kit-swatch
-          class="project-swatch"
-          [color]="project.color"
-          [label]="project.name"
-          data-testid="gardening-project-swatch"
-        />
+          <fleet-kit-swatch
+            fleetKitRecordLead
+            [color]="project.color"
+            [label]="project.name"
+            data-testid="gardening-project-swatch"
+          />
         }
-        <h3>{{ panel.name }}</h3>
         @if (panel.name !== panel.slug) {
-          <code class="cp-slug" data-testid="gardening-cadence-panel-slug">{{ panel.slug }}</code>
+          <ng-template fleetKitJoinPart><code data-testid="gardening-cadence-panel-slug">{{ panel.slug }}</code></ng-template>
         }
-        <fleet-kit-badge class="cp-state" data-testid="gardening-cadence-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
-          panel.renderedRetired ? 'retired' : 'enabled'
-        }}</fleet-kit-badge>
-        @if (canEdit()) {
-          <span class="cp-actions">
+        <ng-template fleetKitJoinPart
+          ><fleet-kit-badge data-testid="gardening-cadence-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
+            panel.renderedRetired ? 'retired' : 'enabled'
+          }}</fleet-kit-badge></ng-template
+        >
+        <ng-container fleetKitRecordActions>
+          @if (canEdit()) {
             <fleet-kit-button
               testid="gardening-cadence-panel-edit"
               [disabled]="editForm() !== null"
@@ -53,9 +54,9 @@
                 Retire
               </fleet-kit-button>
             }
-          </span>
-        }
-      </header>
+          }
+        </ng-container>
+      </fleet-kit-record-head>
 
       @if (editForm(); as edit) {
         <fleet-kit-dialog width="form"
@@ -142,7 +143,7 @@
                 }
               </fleet-kit-dot-join>
               @if (canEdit()) {
-                <span class="cp-actions">
+                <span class="cp-chore-actions">
                   <fleet-kit-button size="compact"
                     [testid]="'gardening-cadence-chore-edit-' + chore.key"
                     [disabled]="choreForm()?.key === chore.key"

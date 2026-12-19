@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: kit-record-head / inline-size;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+/* The floor keeps a long name readable beside many actions: the buttons wrap among themselves instead. */
+.ident {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 40%;
+}
+/* One line of the name tall, so the swatch stays level with the first line when the name wraps. */
+.lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
+  font-size: var(--fs-lg);
+}
+.lead:empty,
+.actions:empty {
+  display: none;
+}
+.line {
+  flex: 1 1 0;
+  color: var(--c-meta);
+}
+.name {
+  display: inline;
+  margin: 0;
+  color: var(--c-name);
+  font-size: var(--fs-lg);
+  font-weight: normal;
+  letter-spacing: 0.02em;
+}
+.actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+@container kit-record-head (width < 560px) {
+  .head {
+    flex-wrap: wrap;
+  }
+  .ident {
+    flex-basis: 100%;
+  }
+}

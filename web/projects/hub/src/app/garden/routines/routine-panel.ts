@@ -21,6 +21,7 @@ import {
   KitPanel,
   KitPanelStack,
   KitProseBlock,
+  KitRecordHead,
   KitRef,
   KitSectionHead,
   KitSwatch,
@@ -183,7 +184,7 @@ export interface RoutinePanelVm {
 @Component({
   selector: 'app-routine-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitDividedItem, KitDividedList, KitDotJoin, KitJoinPart, KitPanel, KitPanelStack, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink, KitRef, KitLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitDividedItem, KitDividedList, KitDotJoin, KitJoinPart, KitPanel, KitPanelStack, KitProseBlock, KitRecordHead, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink, KitRef, KitLink],
   templateUrl: './routine-panel.html',
   styleUrl: './routine-panel.css',
 })

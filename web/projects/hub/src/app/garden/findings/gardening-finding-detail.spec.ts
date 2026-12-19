@@ -239,7 +239,7 @@ describe('GardeningFindingDetail', () => {
       });
       const el = fixture.nativeElement as HTMLElement;
 
-      expect(el.querySelector('[data-testid="gardening-finding-panel-actions"]')).toBeNull();
+      expect(el.querySelector('[data-testid="gardening-finding-panel-head"] button')).toBeNull();
     });
 
     it('closes the triage dialog again on (closed)', async () => {

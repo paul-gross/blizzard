@@ -13,7 +13,9 @@ import {
   KitFactList,
   KitField,
   KitForm,
+  KitJoinPart,
   KitLink,
+  KitRecordHead,
   KitSectionHead,
   KitSwatch,
   KitTextInput,
@@ -74,7 +76,7 @@ export interface ScopePanelVm {
 @Component({
   selector: 'app-scope-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink, KitLink],
+  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitDialog, KitErrorLine, KitField, KitForm, KitFactList, KitJoinPart, KitRecordHead, KitSectionHead, KitTextInput, AppLink, RouterLink, KitLink],
   templateUrl: './scope-panel.html',
   styleUrl: './scope-panel.css',
 })

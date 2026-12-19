@@ -15,36 +15,6 @@
   gap: 12px;
   min-width: 0;
 }
-/* The detail header: the name · its lifecycle, then the routine's own actions at the right. */
-.rp-record {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.rp-record h3 {
-  margin: 0;
-  min-width: 0;
-  color: var(--snow);
-  font-size: var(--fs-lg);
-  font-weight: normal;
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
-}
-.rp-record .rp-state::before {
-  content: '·';
-  margin-right: 10px;
-  color: var(--label);
-}
-.rp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
-}
 /* The kit fact grid's own 74px label column is narrower than `default effort`
    and its two `default …` siblings, which wrap onto a second line against it.
    `max-content` sizes the column to the longest of them instead
@@ -128,9 +98,4 @@ td:first-child {
 .rp-last-swept,
 .rp-strategy fleet-kit-prose-block {
   max-width: var(--prose-measure);
-}
-
-/* The project's swatch, ahead of the record's name. */
-.project-swatch {
-  align-self: center;
 }

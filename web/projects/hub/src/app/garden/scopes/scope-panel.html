@@ -7,25 +7,26 @@
   @let panel = vm();
   @if (panel) {
     <section class="sp" data-testid="gardening-scope-panel">
-      <header class="sp-head">
+      <fleet-kit-record-head [name]="panel.slug" data-testid="gardening-scope-panel-head">
         @if (projectMarker(); as project) {
-        <fleet-kit-swatch
-          class="project-swatch"
-          [color]="project.color"
-          [label]="project.name"
-          data-testid="gardening-project-swatch"
-        />
+          <fleet-kit-swatch
+            fleetKitRecordLead
+            [color]="project.color"
+            [label]="project.name"
+            data-testid="gardening-project-swatch"
+          />
         }
-        <h3>{{ panel.slug }}</h3>
-        <fleet-kit-badge class="sp-state" data-testid="gardening-scope-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
-          panel.renderedRetired ? 'retired' : 'enabled'
-        }}</fleet-kit-badge>
+        <ng-template fleetKitJoinPart
+          ><fleet-kit-badge data-testid="gardening-scope-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
+            panel.renderedRetired ? 'retired' : 'enabled'
+          }}</fleet-kit-badge></ng-template
+        >
         <!-- The lifecycle control shown stays keyed off the real `panel.retired`, not
              `panel.renderedRetired` — a pending Retire/Enable's own predicted outcome
              must never flip which verb the next click would fire
              (`graph-detail-header.html`'s own control-choice comment). -->
-        @if (canEdit()) {
-          <span class="sp-actions">
+        <ng-container fleetKitRecordActions>
+          @if (canEdit()) {
             @if (canEditDescription()) {
               <fleet-kit-button
                 testid="gardening-scope-panel-edit"
@@ -54,9 +55,9 @@
                 Retire
               </fleet-kit-button>
             }
-          </span>
-        }
-      </header>
+          }
+        </ng-container>
+      </fleet-kit-record-head>
 
       <fleet-kit-error-line class="sp-error" [message]="actionError()" testid="gardening-scope-panel-error" />
 

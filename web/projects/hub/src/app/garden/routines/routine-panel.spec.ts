@@ -268,12 +268,12 @@ describe('FleetRoutinePanel', () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
-    const actions = el.querySelector('[data-testid="gardening-routine-record"] [data-testid="gardening-routine-actions"]');
-    const button = actions?.querySelector('[data-testid="gardening-routine-run"]');
+    const record = el.querySelector('[data-testid="gardening-routine-record"]');
+    const button = record?.querySelector('.actions [data-testid="gardening-routine-run"]');
     expect(button).toBeTruthy();
     expect(button?.textContent).toContain('Run…');
     expect(button?.classList.contains('primary')).toBe(true);
-    expect(actions?.textContent).not.toContain('hub routine run');
+    expect(record?.textContent).not.toContain('hub routine run');
 
     let emitted = false;
     fixture.componentInstance.run.subscribe(() => (emitted = true));
@@ -286,7 +286,7 @@ describe('FleetRoutinePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-routine-blocked"]')?.textContent).toContain('Blocked');
-    expect(el.querySelector('[data-testid="gardening-routine-actions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-routine-run"]')).toBeNull();
   });
 
   it('still renders the strategy panel when blocked — the strategy is definition, not an offered run', async () => {

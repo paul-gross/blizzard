@@ -6,20 +6,21 @@ import { KitDotJoin, KitJoinPart } from './kit-dot-join';
 
 /**
  * `KitDotJoin`'s wrap, rendered — where a line breaks is layout jsdom never performs. A wrapped line may end with a
- * dot but never starts with one: between short parts, and inside one long part that breaks anywhere, as a locus or a
- * workspace id does.
+ * dot but never starts with one: between short parts, inside one long part that breaks anywhere, as a locus or a
+ * workspace id does, and after an unbreakable last word that fills its line.
  *
  * Excluded from the default `ng test fleet` run (`angular.json`'s `test.exclude`) because it needs
  * `--browsers=ChromiumHeadless`, not jsdom — run it via `npm run shell-sweep` (`web/scripts/shell-sweep.js`).
  */
 
 const longPart = 'web/projects/hub/src/app/gardening/routines/routine-panel/routine-panel-recent-runs.css';
+const longWord = 'test_cart_concurrent_update';
 const shortParts = ['amd-9950x', 'blizzard-workspace', 'bz5', '2 runners', 'last seen 4 minutes ago', 'r-claude', 'idle'];
 
 @Component({
   imports: [KitDotJoin, KitJoinPart],
   template: `
-    <div [style.padding-right.px]="squeeze()">
+    <div style="font-family: monospace; font-size: 15px" [style.padding-right.px]="squeeze()">
       <fleet-kit-dot-join data-testid="short">
         @for (part of shortParts; track part) {
           <ng-template fleetKitJoinPart>{{ part }}</ng-template>
@@ -30,12 +31,17 @@ const shortParts = ['amd-9950x', 'blizzard-workspace', 'bz5', '2 runners', 'last
         <ng-template fleetKitJoinPart>{{ longPart }}</ng-template>
         <ng-template fleetKitJoinPart>line 42</ng-template>
       </fleet-kit-dot-join>
+      <fleet-kit-dot-join data-testid="word">
+        <ng-template fleetKitJoinPart><b style="font-size: 18px">Quarantine {{ longWord }}</b></ng-template>
+        <ng-template fleetKitJoinPart>flaky-test</ng-template>
+      </fleet-kit-dot-join>
     </div>
   `,
 })
 class Host {
   readonly shortParts = shortParts;
   readonly longPart = longPart;
+  readonly longWord = longWord;
   readonly squeeze = signal(0);
 }
 
@@ -83,14 +89,17 @@ describe('KitDotJoin shell sweep', () => {
         for (let squeeze = 0; squeeze <= 120; squeeze += 1) {
           fixture.componentInstance.squeeze.set(squeeze);
           await fixture.whenStable();
-          for (const testid of ['short', 'long']) {
+          for (const testid of ['short', 'long', 'word']) {
             const join = root.querySelector(`[data-testid="${testid}"]`)!;
             expect(lineTops(join).size, `${testid} wraps at squeeze ${squeeze}`).toBeGreaterThan(1);
             for (const dot of Array.from(join.querySelectorAll('.dot'))) {
               const dotRect = dot.getBoundingClientRect();
               const charRect = lastCharRect(dot);
-              expect(Math.abs(dotRect.top - charRect.top), `${testid} dot on its part's line at squeeze ${squeeze}`).toBeLessThan(2);
+              // By centre, not top: a part's own type size may differ from the dot's.
+              const drop = (dotRect.top + dotRect.bottom - charRect.top - charRect.bottom) / 2;
+              expect(Math.abs(drop), `${testid} dot on its part's line at squeeze ${squeeze}`).toBeLessThan(6);
               expect(dotRect.left).toBeGreaterThanOrEqual(charRect.right - 1);
+              expect(dotRect.right, `${testid} dot inside the join at squeeze ${squeeze}`).toBeLessThanOrEqual(join.getBoundingClientRect().right + 1);
             }
           }
         }

@@ -16,9 +16,9 @@ export class KitJoinPart {}
 /**
  * A line of parts with an aria-hidden `·` in `--c-meta` after every part but the last, `--join-gap` either side.
  *
- * The dot is held to the end of its part by a word joiner, so a wrapped line may end with a dot but never starts with
- * one — even when the part itself wraps, as a locus or a workspace id that breaks anywhere does. The only break
- * opportunity the join adds is after each dot.
+ * The dot is held to the end of its part by a word joiner and hangs past the text without widening the line, so a
+ * wrapped line may end with a dot but never starts with one, even when the part itself wraps or its last word fills the
+ * line. The only break opportunity the join adds is the space after each dot.
  *
  * Parts are tracked by template identity, so a consumer's `@for` keeps its own key.
  */

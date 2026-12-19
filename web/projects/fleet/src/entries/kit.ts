@@ -28,6 +28,7 @@ export { KitOption } from '../lib/kit/kit-option';
 export { KitPanel, KitPanelHeader } from '../lib/kit/kit-panel';
 export { KitPanelStack } from '../lib/kit/kit-panel-stack';
 export { KitProseBlock } from '../lib/kit/kit-prose-block';
+export { KitRecordHead } from '../lib/kit/kit-record-head';
 export { KitRef } from '../lib/kit/kit-ref';
 export { KitSectionHead } from '../lib/kit/kit-section-head';
 export { KitSkeleton } from '../lib/kit/kit-skeleton';

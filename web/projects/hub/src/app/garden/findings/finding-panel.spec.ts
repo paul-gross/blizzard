@@ -144,7 +144,7 @@ describe('FleetFindingPanel', () => {
     // the panel's own attribute (so its stylesheet can reach it), while the `<dd>` around it
     // carries the kit's (so `.kv dd` owns the grid cell).
     const contentAttr = (node: Element) => node.getAttributeNames().filter((n) => n.startsWith('_ngcontent'));
-    const locus = el.querySelector('.fp-locus')!;
+    const locus = el.querySelector('[data-testid="fp-locus"]')!;
     const rev = el.querySelector('[data-testid="fp-introduced"] [fleetKitRef]')!;
     const dd = el.querySelector('[data-testid="fp-introduced"]')!;
 
@@ -284,7 +284,7 @@ describe('FleetFindingPanel', () => {
     const fixture = await mount({ canControl: false });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-finding-panel-actions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-finding-panel-head"] button')).toBeNull();
   });
 
   it('offers the four exit verbs but not reopen for a still-open finding', async () => {
@@ -308,20 +308,15 @@ describe('FleetFindingPanel', () => {
     }
   });
 
-  it('renders every exit verb as a call-to-action-sized button, matching the Proposals panel', async () => {
+  it('heads the finding with its class, ref, state and locus, dot-joined, and its triage verbs as default-size buttons', async () => {
     const fixture = await mount({ canControl: true });
-    const el = fixture.nativeElement as HTMLElement;
+    const head = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-finding-panel-head"]')!;
 
-    for (const verb of ['resolve', 'confirm-gone', 'wont-fix', 'not-a-finding']) {
-      expect(el.querySelector(`[data-testid="gardening-finding-panel-${verb}"]`)?.classList.contains('cta')).toBe(true);
-    }
-  });
-
-  it('renders reopen as a call-to-action-sized button, matching the Proposals panel', async () => {
-    const fixture = await mount({ vm: RESOLVED_VM, canControl: true });
-    const el = fixture.nativeElement as HTMLElement;
-
-    expect(el.querySelector('[data-testid="gardening-finding-panel-reopen"]')?.classList.contains('cta')).toBe(true);
+    expect(head.querySelector('h3')?.textContent).toBe('stale-docstring');
+    expect(head.querySelector('.line')?.textContent?.replace(/\u2060/g, '')).toBe('stale-docstring· F-6G9B· live· src/a.py:1');
+    const verbs = Array.from(head.querySelectorAll('.actions button'));
+    expect(verbs.map((b) => b.textContent?.trim())).toEqual(['Resolve', 'Confirm gone', "Won't fix", 'Not a finding']);
+    for (const verb of verbs) expect(verb.classList.contains('cta')).toBe(false);
   });
 
   it('emits triage with the clicked verb', async () => {
