@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 
 import { SubscriptionPaceGroup } from 'fleet/host';
-import { KitBadge, KitFactList, KitPanel, KitSlotBar } from 'fleet/kit';
+import { KitBadge, type KitFact, KitFactList, KitPanel, KitSlotBar } from 'fleet/kit';
 import type { RunnerDetailVm } from './fleet-page.model';
 import { FleetRunnerRow } from './fleet-runner-row';
 import { runnerLight, runnerTitleState } from './connection-status.model';
@@ -29,6 +29,17 @@ export class HostlessRunnerDetail {
   readonly pausePending = input(false);
 
   readonly togglePause = output<RunnerRow>();
+
+  private readonly registered = viewChild.required<TemplateRef<unknown>>('registered');
+  private readonly added = viewChild.required<TemplateRef<unknown>>('added');
+  protected readonly facts = computed<readonly KitFact[]>(() => this.detail().facts.map((fact) => {
+    if (fact.dateRole === 'registered') return { label: fact.label, testid: fact.testid, template: this.registered() };
+    if (fact.dateRole === 'added') return { label: fact.label, testid: fact.testid, template: this.added() };
+    return fact;
+  }));
+  protected factValue(role: 'registered' | 'added'): string | undefined {
+    return this.detail().facts.find((fact) => fact.dateRole === role)?.value;
+  }
 
   protected readonly seenLabel = runnerSeenLabel;
   protected readonly ageTag = runnerSeenTag;

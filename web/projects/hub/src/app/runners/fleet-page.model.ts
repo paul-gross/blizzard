@@ -5,6 +5,8 @@ import { busyAgents, declaredAgents, type HeldChunk, type HostCard, type HostGro
 import { type ConnectionLight, hostLight, runnerLight } from './connection-status.model';
 import type { RunnerRow } from './runner-rows.model';
 
+type FleetRecordFact = KitFact & { readonly dateRole?: 'registered' | 'added' };
+
 /** One card on the Fleet tab's list — a host, or a runner standing under no host. */
 export interface FleetListCard {
   /** The host id or the runner id: one id space, so the URL's `:id` names either. */
@@ -93,7 +95,7 @@ export interface HostDetailVm {
   readonly agentsDeclared: number | null;
   readonly agentsBusy: number;
   /** The host's record facts: when it registered and who added it. */
-  readonly facts: readonly KitFact[];
+  readonly facts: readonly FleetRecordFact[];
   readonly workspaces: readonly WorkspaceLines[];
   /** Environments in use across the host's workspaces, over their summed capacity; the
    * capacity is `null` while any workspace reports none. */
@@ -107,7 +109,7 @@ export interface RunnerDetailVm {
   readonly row: RunnerRow;
   readonly ref: string;
   /** The Workspace section's facts: the workspace it runs in, and its record. */
-  readonly facts: readonly KitFact[];
+  readonly facts: readonly FleetRecordFact[];
 }
 
 /** What the Fleet tab — desktop and mobile alike — renders for one runner standing under a host. */
@@ -126,27 +128,29 @@ const addedLabel = (addedAt: string, addedBy: string | null): string =>
   addedBy === null ? formatAbsolute(addedAt) : `${formatAbsolute(addedAt)} by ${addedBy}`;
 
 /** The host's record facts — when it first registered and who added it. */
-function connectionFacts(card: HostCard): readonly KitFact[] {
+function connectionFacts(card: HostCard): readonly FleetRecordFact[] {
   return [
     {
       label: 'Registered',
       value: card.registeredAt === null ? 'never' : formatAbsolute(card.registeredAt),
+      dateRole: 'registered',
       testid: 'fleet-fact-registered',
     },
-    { label: 'Added', value: addedLabel(card.addedAt, card.addedBy), testid: 'fleet-fact-added' },
+    { label: 'Added', value: addedLabel(card.addedAt, card.addedBy), dateRole: 'added', testid: 'fleet-fact-added' },
   ];
 }
 
 /** A hostless runner's Workspace section: the one workspace it runs in, and its record. */
-function runnerFacts(row: RunnerRow): readonly KitFact[] {
+function runnerFacts(row: RunnerRow): readonly FleetRecordFact[] {
   return [
     { label: 'Workspace', value: dash(row.workspace_id ?? null), testid: 'fleet-fact-workspace' },
     {
       label: 'Registered',
       value: row.registered_at ? formatAbsolute(row.registered_at) : 'never',
+      dateRole: 'registered',
       testid: 'fleet-fact-registered',
     },
-    { label: 'Added', value: addedLabel(row.added_at, row.added_by ?? null), testid: 'fleet-fact-added' },
+    { label: 'Added', value: addedLabel(row.added_at, row.added_by ?? null), dateRole: 'added', testid: 'fleet-fact-added' },
   ];
 }
 

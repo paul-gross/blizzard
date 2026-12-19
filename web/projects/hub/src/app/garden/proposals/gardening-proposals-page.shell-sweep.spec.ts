@@ -17,6 +17,7 @@ import { page } from 'vitest/browser';
 
 import { GardeningProposalDetail } from './gardening-proposal-detail';
 import { GardeningProposalsPage } from './gardening-proposals-page';
+import { FleetProposalPanel, type ProposalClosureVm, type ProposalPanelVm } from './proposal-panel';
 
 /**
  * The garden proposal docket's `.gp-layout` two-column split — the page's
@@ -138,6 +139,49 @@ async function render() {
 }
 
 describe('gardening proposals page layout shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390])('renders every closure date in the metadata role at %ipx', async (width) => {
+    await TestBed.configureTestingModule({
+      imports: [FleetProposalPanel],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetProposalPanel);
+    const base: ProposalPanelVm = {
+      proposalId: 'gp_1', origin: { kind: 'operator', createdBy: 'operator', routineName: null },
+      proposalClass: 'fix-the-source', title: 'Proposal', body: 'Case', createdAt: '2026-01-01T00:00:00Z',
+      hasFindings: false, closure: null,
+    };
+    const common = { closedBy: 'operator', closedAt: '2026-01-02T00:00:00Z', reason: null };
+    const closures: [string, ProposalClosureVm][] = [
+      ['passed', { ...common, kind: 'passed' }],
+      ['unlisted', { ...common, kind: 'unlisted', raw: 'other' }],
+      ['accepted-minted', { ...common, kind: 'accepted', workItem: { label: 'Issue', webUrl: 'https://example.com' } }],
+      ['accepted-declined', { ...common, kind: 'accepted', workItem: null }],
+    ];
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-body', 'rgb(1, 2, 3)');
+    root.style.setProperty('--c-meta', 'rgb(4, 5, 6)');
+    root.style.setProperty('--c-meta-dim', 'rgb(7, 8, 9)');
+    document.body.appendChild(root);
+    fixture.componentRef.setInput('state', 'ready');
+    try {
+      await page.viewport(width, 900);
+      for (const [kind, closure] of closures) {
+        fixture.componentRef.setInput('vm', { ...base, closure });
+        await fixture.whenStable();
+        const section = root.querySelector<HTMLElement>(`[data-testid="gardening-proposal-closure-${kind}"]`)!;
+        const date = section.querySelector<HTMLElement>('fleet-when')!;
+        expect(date.textContent?.trim()).toBeTruthy();
+        expect(getComputedStyle(date).color).toBe('rgb(4, 5, 6)');
+        expect(getComputedStyle(section.querySelector('p')!).color).toBe(
+          kind === 'unlisted' ? 'rgb(7, 8, 9)' : 'rgb(1, 2, 3)',
+        );
+      }
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
   it('sits list beside detail on desktop and drills from list to detail on mobile', async () => {
     const pageErrors: string[] = [];
     const onError = (e: ErrorEvent) => pageErrors.push(e.message);

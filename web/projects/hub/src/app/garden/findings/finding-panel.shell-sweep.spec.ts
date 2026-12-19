@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 
 import { gardenFindingFact } from '../core/finding.builders';
 import { FleetFindingPanel, type FindingPanelVm } from './finding-panel';
@@ -59,6 +59,44 @@ async function render() {
 }
 
 describe('finding panel prose shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('renders dates as metadata without changing revision and body values at %ipx', async (width) => {
+    const style = document.createElement('style');
+    style.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+    document.head.appendChild(style);
+    const fixture = await render();
+    fixture.componentRef.setInput('vm', { ...VM, introducedAt: '2026-01-01T00:00:00Z' });
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-ref', 'rgb(23, 117, 211)');
+    document.body.appendChild(root);
+    try {
+      await page.viewport(width, 800);
+      await fixture.whenStable();
+      const probe = document.createElement('span');
+      root.appendChild(probe);
+      probe.style.color = 'var(--c-meta)';
+      const meta = getComputedStyle(probe).color;
+      probe.style.color = 'var(--c-body)';
+      const body = getComputedStyle(probe).color;
+      probe.style.color = 'var(--c-ref)';
+      const ref = getComputedStyle(probe).color;
+      expect(meta).not.toBe(body);
+      expect(ref).not.toBe(meta);
+      expect(ref).not.toBe(body);
+      const dates = root.querySelectorAll<HTMLElement>('.fp-facts fleet-when');
+      expect(dates.length).toBe(3);
+      for (const date of dates) expect(getComputedStyle(date).color).toBe(meta);
+      const observed = root.querySelector<HTMLElement>('[data-testid="fp-observed"]')!;
+      expect(observed.textContent).toBe('x3');
+      expect(getComputedStyle(observed).color).toBe(body);
+      const revision = root.querySelector<HTMLElement>('.fp-facts [fleetKitRef]')!;
+      expect(revision.textContent).toContain(VM.introducedRev);
+      expect(getComputedStyle(revision).color).toBe(ref);
+    } finally {
+      root.remove();
+      style.remove();
+      await page.viewport(1280, 800);
+    }
+  });
   it.each([1280, 390, 320])('renders Summary and Note as Markdown prose blocks at %ipx', async (width) => {
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;

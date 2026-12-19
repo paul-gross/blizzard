@@ -63,7 +63,7 @@
             <div class="baseline" data-testid="run-mode-baseline">
               <p>
                 Baseline <strong>{{ baseline.findingSetId }}</strong>, recorded
-                <fleet-when [iso]="baseline.recordedAt" />
+                <fleet-when class="baseline-date" [iso]="baseline.recordedAt" />
               </p>
               <ul>
                 @for (repo of baseline.repos; track repo.repo) {

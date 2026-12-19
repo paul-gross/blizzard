@@ -79,7 +79,7 @@
 
       <ng-template #momentsFact>
         @if (panel.nextMoment; as moment) {
-          <span data-testid="gardening-cadence-panel-moment"
+          <span class="cp-rel" data-testid="gardening-cadence-panel-moment"
             >{{ moment.text }} <fleet-when class="cp-rel" [iso]="moment.iso" [relative]="true"
           /></span>
         } @else {
@@ -227,7 +227,7 @@
                                   ><fleet-when [iso]="at" [relative]="true"
                                 /></a>
                               } @else {
-                                <fleet-when [iso]="at" [relative]="true" />
+                                <fleet-when class="cp-rel" [iso]="at" [relative]="true" />
                               }
                             } @else {
                               <span class="cp-dim">never</span>
@@ -235,7 +235,7 @@
                           </td>
                           <td>
                             @if (errand.dueAt; as due) {
-                              <fleet-when [iso]="due" [relative]="true" data-testid="gardening-cadence-errand-due" />
+                              <fleet-when class="cp-rel" [iso]="due" [relative]="true" data-testid="gardening-cadence-errand-due" />
                             } @else {
                               <span class="cp-dim">—</span>
                             }

@@ -13,7 +13,7 @@
   }}</span>
 </div>
 <fleet-kit-panel class="sec" label="Workspace" [count]="slotsLabel()" [bodyScroll]="false" data-testid="fleet-runner-workspace">
-  <fleet-kit-fact-list [rows]="detail().facts" />
+  <fleet-kit-fact-list [rows]="facts()" />
   @if (slotsLabel() !== null) {
     <fleet-kit-slot-bar
       class="slot-bar"
@@ -23,6 +23,8 @@
     />
   }
 </fleet-kit-panel>
+<ng-template #registered><span class="date">{{ factValue('registered') }}</span></ng-template>
+<ng-template #added><span class="date">{{ factValue('added') }}</span></ng-template>
 <!-- Only a runner reporting a subscription has usage to show; one on API credentials leaves the
      panel out entirely. -->
 @if (detail().row.subscriptionPaces.length > 0) {

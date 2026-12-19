@@ -39,6 +39,8 @@ export class HostDetail {
   readonly togglePause = output<RunnerRow>();
 
   private readonly lastReport = viewChild.required<TemplateRef<unknown>>('lastReport');
+  private readonly registered = viewChild.required<TemplateRef<unknown>>('registered');
+  private readonly added = viewChild.required<TemplateRef<unknown>>('added');
   private readonly url = viewChild.required<TemplateRef<unknown>>('url');
   private readonly token = viewChild.required<TemplateRef<unknown>>('token');
   private readonly agents = viewChild.required<TemplateRef<unknown>>('agents');
@@ -46,8 +48,15 @@ export class HostDetail {
   /** Connection's first column: the last report over the host's record. */
   protected readonly connectionRecord = computed<readonly KitFact[]>(() => [
     { label: 'Last report', template: this.lastReport(), testid: 'fleet-fact-last-report' },
-    ...this.detail().facts,
+    ...this.detail().facts.map((fact) => {
+      if (fact.dateRole === 'registered') return { label: fact.label, testid: fact.testid, template: this.registered() };
+      if (fact.dateRole === 'added') return { label: fact.label, testid: fact.testid, template: this.added() };
+      return fact;
+    }),
   ]);
+  protected factValue(role: 'registered' | 'added'): string | undefined {
+    return this.detail().facts.find((fact) => fact.dateRole === role)?.value;
+  }
 
   /** Connection's second column: how the host is reached, its token, and its agents. */
   protected readonly connectionLive = computed<readonly KitFact[]>(() => [

@@ -57,7 +57,7 @@
         @if (panel.introducedRev) {
           in <span fleetKitRef>{{ panel.introducedRev }}</span>
           @if (panel.introducedAt) {
-            (<fleet-when [iso]="panel.introducedAt" data-testid="fp-introduced-at" />)
+            (<fleet-when class="fp-date" [iso]="panel.introducedAt" data-testid="fp-introduced-at" />)
           } @else {
             <span
               class="fp-unresolved"
@@ -73,14 +73,14 @@
       </ng-template>
       <ng-template #firstObservedValue>
         @if (panel.firstObservedAt) {
-          <fleet-when [iso]="panel.firstObservedAt" />
+          <fleet-when class="fp-date" [iso]="panel.firstObservedAt" />
         } @else {
           —
         }
       </ng-template>
       <ng-template #lastSeenValue>
         @if (panel.lastSeenAt) {
-          <fleet-when [iso]="panel.lastSeenAt" />
+          <fleet-when class="fp-date" [iso]="panel.lastSeenAt" />
         } @else {
           —
         }

@@ -129,6 +129,30 @@ function panelBodyScrolls(root: HTMLElement): boolean {
 }
 
 describe('gardening routine panel layout shell sweep (web:shell-sweep, blizzard#397)', () => {
+  it.each([1280, 390])('renders the last-swept date in the metadata role at %ipx', async (width) => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-body', 'rgb(1, 2, 3)');
+    root.style.setProperty('--c-meta', 'rgb(4, 5, 6)');
+    document.body.appendChild(root);
+    try {
+      await page.viewport(width, 900);
+      const row = root.querySelector<HTMLElement>('[data-testid="gardening-routine-last-swept-blizzard"]')!;
+      const date = row.querySelector<HTMLElement>('fleet-when')!;
+      expect(date.textContent?.trim()).toBeTruthy();
+      expect(getComputedStyle(date).color).toBe('rgb(4, 5, 6)');
+      expect(getComputedStyle(row.querySelector('td')!).color).toBe('rgb(1, 2, 3)');
+      const kept = root.querySelector<HTMLElement>('[data-testid="gardening-routine-kept-by-evening-nightly"]')!;
+      const next = kept.querySelector<HTMLElement>('fleet-when')!;
+      expect(next.textContent?.trim()).toBeTruthy();
+      expect(getComputedStyle(next).color).toBe('rgb(4, 5, 6)');
+      expect(kept.querySelector('a')).not.toBeNull();
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
   it.each([1280, 390, 320])('stacks every block with no horizontal overflow at %ipx', async (width) => {
     const pageErrors: string[] = [];
     const onError = (e: ErrorEvent) => pageErrors.push(e.message);
