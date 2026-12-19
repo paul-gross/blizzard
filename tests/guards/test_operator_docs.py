@@ -524,7 +524,7 @@ def test_settings_inventory_matches_live_declarations() -> None:
 
 
 def test_inventory_reports_changed_omitted_node_retry_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    def changed_retry_default(raw: object) -> tuple[int | None, str | None]:
+    def changed_retry_default(raw: object, *, where: str) -> tuple[int | None, str | None]:
         return (7, None)
 
     monkeypatch.setattr(NodeDoc, "_retries", staticmethod(changed_retry_default))

@@ -1,4 +1,4 @@
-"""Graphs router ``reject_runner_principal`` guard (S5), component tier.
+"""Graphs router ``reject_runner_principal`` guard (S5) and mint refusals, component tier.
 
 ``src/blizzard/hub/api/graphs.py`` was the one operator router still missing
 ``dependencies=[Depends(reject_runner_principal)]``. This closes that gap: a runner's
@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests.support.graph_yaml import GRAPH_YAML
 from tests.support.scaffolding import build_hub
 
@@ -17,6 +19,17 @@ def test_anonymous_mint_still_succeeds(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     resp = hub.client.post("/api/graphs", json={"definition_yaml": GRAPH_YAML})
     assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.parametrize("value, shown", [("abc", "'abc'"), ("[1]", "[1]")])
+def test_minting_a_non_numeric_retries_max_is_a_422_naming_the_node_and_key(
+    tmp_path: Path, value: str, shown: str
+) -> None:
+    hub = build_hub(tmp_path)
+    definition = GRAPH_YAML.replace("max: 1", f"max: {value}")
+    resp = hub.client.post("/api/graphs", json={"definition_yaml": definition})
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["errors"] == [f"node 'build': `retries.max` must be a whole number, got {shown}"]
 
 
 def test_runner_bearer_token_is_rejected_on_mint_graph(tmp_path: Path) -> None:
