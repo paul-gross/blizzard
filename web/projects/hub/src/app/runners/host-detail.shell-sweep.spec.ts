@@ -270,7 +270,6 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
         expect(fact.textContent?.trim()).not.toBe('');
         expect(getComputedStyle(fact.querySelector<HTMLElement>('.date')!).color, id).toBe(getComputedStyle(probe).color);
       }
-      probe.style.color = 'var(--c-meta-dim)';
       expect(getComputedStyle(root.querySelector<HTMLElement>('[data-testid="fleet-fact-last-report"] .mut')!).color)
         .toBe(getComputedStyle(probe).color);
       probe.style.color = 'var(--c-body)';

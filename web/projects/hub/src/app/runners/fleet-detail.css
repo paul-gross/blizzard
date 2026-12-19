@@ -83,7 +83,7 @@
   margin: 0;
 }
 .mut {
-  color: var(--c-meta-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* A phone-width column: tighter insets, and the subscription paces one to a row. */
