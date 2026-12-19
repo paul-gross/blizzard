@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the one place the work-source wire is read and written.
-import { type EditBaseline, type RefusalMap } from 'fleet/forms';
+import { type DraftRequest, type EditBaseline, type RefusalMap } from 'fleet/forms';
 import {
   RecordKind,
   type WorkSourceCreateRequest,
@@ -77,11 +77,6 @@ export function toEditBaseline(source: WorkSource): EditBaseline<WorkSourceDraft
 const TEXT_FIELDS = ['slug', 'name', 'provider', 'locator'] as const;
 const CHOICE_FIELDS = ['forge', 'credential'] as const;
 
-/** A draft as a request, or the field errors that stop it from being one. */
-export type WorkSourceRequest<R> =
-  | { readonly ok: true; readonly request: R }
-  | { readonly ok: false; readonly fields: Partial<Record<keyof WorkSourceDraft, string>> };
-
 const HELD_FOR_REFUSED = { ok: false, fields: { heldForSeconds: HELD_FOR_MESSAGE } } as const;
 const TIMEOUT_REFUSED = { ok: false, fields: { timeoutSeconds: TIMEOUT_MESSAGE } } as const;
 
@@ -102,7 +97,7 @@ function timeout(draft: WorkSourceDraft): number | null | undefined {
 /** The create body a draft states: text trimmed, a blank name or credential left out (the name then takes the slug),
  * and `annotate` always sent. The hold and timeout go only when stated; the default choice sends nothing, and text
  * out of bounds answers a field error and no request. */
-export function toCreateRequest(draft: WorkSourceDraft): WorkSourceRequest<WorkSourceCreateRequest> {
+export function toCreateRequest(draft: WorkSourceDraft): DraftRequest<WorkSourceDraft, WorkSourceCreateRequest> {
   const held = heldFor(draft);
   if (held === undefined) return HELD_FOR_REFUSED;
   const seconds = timeout(draft);
@@ -128,7 +123,7 @@ export function toCreateRequest(draft: WorkSourceDraft): WorkSourceRequest<WorkS
 /** The edit body for `after` against the draft it started from: only fields whose trimmed value changed. A cleared
  * text field goes as `null`; a cleared choice goes as blank. The hold and timeout go when they changed by value — as
  * `null` for a newly chosen default — and text out of bounds answers a field error and no request. */
-export function toEditRequest(before: WorkSourceDraft, after: WorkSourceDraft): WorkSourceRequest<WorkSourcePatchRequest> {
+export function toEditRequest(before: WorkSourceDraft, after: WorkSourceDraft): DraftRequest<WorkSourceDraft, WorkSourcePatchRequest> {
   const held = heldFor(after);
   if (held === undefined) return HELD_FOR_REFUSED;
   const seconds = timeout(after);

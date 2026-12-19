@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the one place the forge wire is read and written.
-import type { EditBaseline, RefusalMap } from 'fleet/forms';
+import type { DraftRequest, EditBaseline, RefusalMap } from 'fleet/forms';
 import type { ForgeCreateRequest, ForgeDetail, ForgePatchRequest, ForgeSummary } from 'fleet/hub-api';
 
 import {
@@ -95,13 +95,8 @@ export const FORGE_REFUSALS: RefusalMap<ForgeDraft> = {
   },
 };
 
-/** A draft as a request, or the field errors that stop it from being one. */
-export type ForgeRequest<R> =
-  | { readonly ok: true; readonly request: R }
-  | { readonly ok: false; readonly fields: Partial<Record<keyof ForgeDraft, string>> };
-
 /** A draft's two reserves — `null` for a chosen default — or the field errors of the ones that are no percentage. */
-function reserves(draft: ForgeDraft): ForgeRequest<{ watching: number | null; sweeping: number | null }> {
+function reserves(draft: ForgeDraft): DraftRequest<ForgeDraft, { watching: number | null; sweeping: number | null }> {
   const watching = draftReservePct(draft.watchingReserveDefault, draft.watchingReservePct);
   const sweeping = draftReservePct(draft.sweepingReserveDefault, draft.sweepingReservePct);
   if (watching !== undefined && sweeping !== undefined) return { ok: true, request: { watching, sweeping } };
@@ -116,7 +111,7 @@ function reserves(draft: ForgeDraft): ForgeRequest<{ watching: number | null; sw
 
 /** The create request a draft states: text trimmed, a blank name, web base, attempt timeout or retry delays left out,
  * `none` as no retry delays, and a default reserve as `null`. */
-export function toForgeCreateRequest(draft: ForgeDraft): ForgeRequest<ForgeCreateRequest> {
+export function toForgeCreateRequest(draft: ForgeDraft): DraftRequest<ForgeDraft, ForgeCreateRequest> {
   const reserve = reserves(draft);
   if (!reserve.ok) return reserve;
   const name = draft.name.trim();
@@ -141,7 +136,7 @@ export function toForgeCreateRequest(draft: ForgeDraft): ForgeRequest<ForgeCreat
 
 /** The edit body for `after` against the draft it started from: only the fields that changed, text trimmed, a blank one
  * or a newly chosen default reserve as `null` and `none` as no retry delays. The kind is fixed at create and never sent. */
-export function toForgeEditRequest(before: ForgeDraft, after: ForgeDraft): ForgeRequest<ForgePatchRequest> {
+export function toForgeEditRequest(before: ForgeDraft, after: ForgeDraft): DraftRequest<ForgeDraft, ForgePatchRequest> {
   const reserve = reserves(after);
   if (!reserve.ok) return reserve;
   const changed = (key: 'slug' | 'name' | 'apiBase' | 'webBase'): string | null | undefined => {

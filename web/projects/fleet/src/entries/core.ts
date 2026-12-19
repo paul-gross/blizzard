@@ -28,6 +28,7 @@ export { errorMessage, problemType } from '../lib/core/error-message';
 export { flagGuard } from '../lib/core/flags/flag-guard';
 export { type FlagsRead, FlagStore, provideFlags } from '../lib/core/flags/flag-store';
 export { readRefusal } from '../lib/core/forms/refusal.translate';
+export { readSeconds } from '../lib/core/forms/seconds.domain';
 export { readWholeNumber } from '../lib/core/forms/whole-number.domain';
 export { harnessName } from '../lib/core/harness-name';
 export type {

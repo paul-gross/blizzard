@@ -1,5 +1,5 @@
 import { openUnknown, openWord } from 'fleet/core';
-import type { EditBaseline, RefusalMap } from 'fleet/forms';
+import type { DraftRequest, EditBaseline, RefusalMap } from 'fleet/forms';
 import type {
   hubApi,
   RepositoryCreateRequest,
@@ -94,11 +94,6 @@ export function toEditBaseline(repository: Repository): EditBaseline<RepositoryD
   return { id: repository.id, revision: repository.revision, draft: toDraft(repository) };
 }
 
-/** A draft as a request, or the field errors that stop it from being one. */
-export type RepositoryRequest<R> =
-  | { readonly ok: true; readonly request: R }
-  | { readonly ok: false; readonly fields: Partial<Record<keyof RepositoryDraft, string>> };
-
 const HOURS_REFUSED = { ok: false, fields: { parkTimeoutHours: PARK_TIMEOUT_MESSAGE } } as const;
 
 /** The park timeout a parking draft states: `null` for the explicit default, the hours, or `undefined` when the text
@@ -126,7 +121,7 @@ function policyName(key: string): hubApi.LandingPolicyName {
  * The park timeout goes only for `park`: `null` for the default choice, or the stated hours — text that is not whole
  * hours from 1 answers a field error and no request. The no-CI grace goes only when stated, as whole seconds in bounds;
  * the default choice sends nothing. */
-export function toCreateRequest(draft: RepositoryDraft): RepositoryRequest<RepositoryCreateRequest> {
+export function toCreateRequest(draft: RepositoryDraft): DraftRequest<RepositoryDraft, RepositoryCreateRequest> {
   const timeout = draftParks(draft) ? parkTimeout(draft) : null;
   if (timeout === undefined) return HOURS_REFUSED;
   const grace = noCiGrace(draft);
@@ -163,7 +158,7 @@ const TEXT_FIELDS = [
  * timeout is judged and sent only while `after` parks — `null` for a newly chosen default, the hours when they
  * changed by value — and stated hours that are not whole hours from 1 answer a field error and no request. The no-CI
  * grace is sent the same way under every policy, as `null` or whole seconds in bounds. */
-export function toEditRequest(before: RepositoryDraft, after: RepositoryDraft): RepositoryRequest<RepositoryPatchRequest> {
+export function toEditRequest(before: RepositoryDraft, after: RepositoryDraft): DraftRequest<RepositoryDraft, RepositoryPatchRequest> {
   const body: RepositoryPatchRequest = {};
   for (const [key, wire] of TEXT_FIELDS) {
     const text = after[key].trim();

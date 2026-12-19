@@ -8,6 +8,11 @@ export type SaveOutcome<D> =
       readonly form: string | null;
     };
 
+/** A draft as a request, or the field errors that stop it from being one. */
+export type DraftRequest<D, R> =
+  | { readonly ok: true; readonly request: R }
+  | { readonly ok: false; readonly fields: Partial<Record<keyof D, string>> };
+
 /**
  * The one line a refused save shows: the form-level message, else the first field message present in enumeration
  * order, else `fallback`. An empty string is a message, and is answered as it stands.
