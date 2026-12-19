@@ -306,6 +306,13 @@ describe('runner mobile board shell sweep (web:shell-sweep)', () => {
       const lastLane = root.querySelector('[data-testid="lane-done"]')!.getBoundingClientRect();
       expect(lastLane.bottom).toBeLessThanOrEqual(pane.bottom);
       expect(pane.bottom).toBeLessThanOrEqual(railTop);
+
+      const column = root.querySelector<HTMLElement>('.lpm-sections')!;
+      expect(getComputedStyle(column).overflowY).toBe('auto');
+      column.scrollTop = column.scrollHeight;
+      const rail = root.querySelector('app-board-rail')!.getBoundingClientRect();
+      expect(rail.top).toBeLessThan(railTop);
+      expect(rail.bottom).toBeLessThanOrEqual(column.getBoundingClientRect().bottom);
     } finally {
       root.remove();
       stub.restore();
