@@ -59,6 +59,19 @@ _log = get_logger("blizzard.hub.facts")
 # The chunk-scoped, fence-advancing kinds gated on intake: a fabricated one from a
 # non-holder must not advance the fence or open a decision. Runner-scoped kinds are never gated.
 _ROUTE_TOKEN_GATED_KINDS = frozenset({LEASE_MINTED, ESCALATION_RECORDED, QUESTION_ASKED})
+#: The payloads of the kinds above.
+FencedPayload = bodies.LeaseMinted | bodies.EscalationRecorded | bodies.QuestionAskedFactPayload
+
+type FactPayload = (
+    FencedPayload
+    | bodies.AnswerDelivered
+    | bodies.RequeueNoted
+    | bodies.PauseReported
+    | bodies.UsageRecorded
+    | bodies.EventRecorded
+    | bodies.UsageSampled
+    | bodies.UsageMissed
+)
 
 
 #: What a landing's ``write`` answers once admitted: a row id, the event it logged, or the escalation it wrote.
@@ -118,7 +131,7 @@ class PushedFact:
 
     seq: int
     kind: str
-    payload: bodies.FactPayload | None
+    payload: FactPayload | None
 
 
 @domain_model
@@ -319,7 +332,7 @@ class FactIngestService:
     def _route_ended(self, fact: PushedFact) -> bool:
         """Whether a rejected fact was refused because its chunk has no live route: a route-token-gated
         kind whose chunk's route is gone, whichever of the gate or the write fence refused it."""
-        if not isinstance(fact.payload, bodies.FencedPayload):
+        if not isinstance(fact.payload, FencedPayload):
             return False
         chunk_id = fact.payload.chunk_id
         return requires_route_token(fact.kind, chunk_id) is True and self._route.route_of(chunk_id) is None
@@ -393,7 +406,7 @@ class FactIngestService:
         self,
         runner_id: str,
         kind: str,
-        fact: bodies.FactPayload,
+        fact: FactPayload,
         *,
         route_token_mode: str,
         chunks: Mapping[str, Chunk],
@@ -402,7 +415,7 @@ class FactIngestService:
     ) -> _Landing | _LockedLanding | None:
         """The write that lands one fact — the route-token gate decided before its unit opens, on its own
         connection, the answer delivery decided inside its unit — or ``None`` on an unknown kind or a refusal."""
-        if isinstance(fact, bodies.FencedPayload):
+        if isinstance(fact, FencedPayload):
             if not self._route_token_ok(fact.chunk_id, runner_id, fact, mode=route_token_mode):
                 return None
             return self._chunk_locked_landing(runner_id, fact, now=now)
@@ -463,7 +476,7 @@ class FactIngestService:
     def _chunk_locked_landing(
         self,
         runner_id: str,
-        fact: bodies.FencedPayload,
+        fact: FencedPayload,
         *,
         now: datetime,
     ) -> _LockedLanding:
@@ -660,7 +673,7 @@ class FactIngestService:
 
         return _LockedLanding(locks=chunk_id, write=write)
 
-    def _route_token_ok(self, chunk_id: str, runner_id: str, fact: bodies.FencedPayload, *, mode: str) -> bool:
+    def _route_token_ok(self, chunk_id: str, runner_id: str, fact: FencedPayload, *, mode: str) -> bool:
         """Route-token authorization for a chunk-scoped, fence-advancing fact — the
         buffered-push counterpart of ``src/blizzard/hub/domain/execution/apply.py``'s own check. A chunk the
         hub has never minted (``load_facts`` returns ``None``, e.g. a malformed/stale
