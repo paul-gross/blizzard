@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 
-import type { RunnerDetailVm } from './fleet-page.model';
+import { type RunnerDetailVm, resolveSelection } from './fleet-page.model';
 import { HostlessRunnerDetail } from './hostless-runner-detail';
 import type { RunnerRow } from './runner-rows.model';
 
@@ -88,9 +88,9 @@ describe('HostlessRunnerDetail', () => {
     }).compileComponents();
   });
 
-  async function render(r: RunnerRow) {
+  async function render(r: RunnerRow, facts = detail(r).facts) {
     const fixture = TestBed.createComponent(HostlessRunnerDetail);
-    fixture.componentRef.setInput('detail', detail(r));
+    fixture.componentRef.setInput('detail', { ...detail(r), facts });
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -108,6 +108,22 @@ describe('HostlessRunnerDetail', () => {
     const el = await render(row('rn_ws'));
 
     expect(el.querySelector('[data-testid="fleet-fact-workspace"]')?.textContent).toContain('ws_a');
+  });
+
+  it('renders the distinct registered and added record values, including never registered', async () => {
+    const facts = [
+      { label: 'Registered', value: 'Jan 2 03:04', dateRole: 'registered' as const, testid: 'fleet-fact-registered' },
+      { label: 'Added', value: 'Jan 1 00:00 by paul', dateRole: 'added' as const, testid: 'fleet-fact-added' },
+    ];
+    const el = await render(row('rn_dates'), facts);
+    expect(el.querySelector('[data-testid="fleet-fact-registered"]')?.textContent?.trim()).toBe('Jan 2 03:04');
+    expect(el.querySelector('[data-testid="fleet-fact-added"]')?.textContent?.trim()).toBe('Jan 1 00:00 by paul');
+
+    const unregisteredRow = row('rn_unregistered', { registered_at: null });
+    const selection = resolveSelection({ cards: [], hostless: [unregisteredRow] }, unregisteredRow.runner_id);
+    if (selection?.kind !== 'runner') throw new Error('expected a hostless runner');
+    const unregistered = await render(unregisteredRow, selection.facts);
+    expect(unregistered.querySelector('[data-testid="fleet-fact-registered"]')?.textContent?.trim()).toBe('never');
   });
 
   it('omits the slot bar for a null capacity', async () => {

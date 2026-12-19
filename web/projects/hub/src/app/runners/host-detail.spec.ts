@@ -93,6 +93,20 @@ describe('HostDetail', () => {
     expect(text(el, 'fleet-detail-report')).toBe('[4s]');
   });
 
+  it('renders the distinct registered and added record values, including never registered', async () => {
+    const base = vm(card());
+    const facts = [
+      { label: 'Registered', value: 'Jan 2 03:04', dateRole: 'registered' as const, testid: 'fleet-fact-registered' },
+      { label: 'Added', value: 'Jan 1 00:00 by paul', dateRole: 'added' as const, testid: 'fleet-fact-added' },
+    ];
+    const el = await render({ ...base, facts });
+    expect(text(el, 'fleet-fact-registered')).toBe('Jan 2 03:04');
+    expect(text(el, 'fleet-fact-added')).toBe('Jan 1 00:00 by paul');
+
+    const unregistered = await render(vm(card({ registeredAt: null })));
+    expect(text(unregistered, 'fleet-fact-registered')).toBe('never');
+  });
+
   it('says never reported only for a never-connected host, and states no age it cannot read', async () => {
     const never = await render(vm(card({ online: false, connection: 'never_connected', reportedAgo: null })));
     expect(text(never, 'fleet-detail-state')).toBe('NEVER CONNECTED');
