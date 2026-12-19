@@ -37,8 +37,8 @@
   box-shadow: inset 2px 0 0 var(--c-selected);
 }
 /* The group header's two lines — `run-list.css`'s own three-tier scale, used here
- * for the top two tiers only: the name is the row's headline (`--fs-base`/`--text`),
- * the count/created-at/ref line steps down to the meta tier (`--fs-xs`/`--label`). */
+ * for the top two tiers only: the name is the row's headline (`--fs-base`/`--c-body`),
+ * the count/created-at/ref line steps down to the meta tier (`--fs-xs`/`--c-meta`). */
 .ge-group-body {
   display: flex;
   flex-direction: column;
@@ -94,7 +94,7 @@
   display: block;
 }
 /* A lineage row's two lines, stepped down one tier from the group header above it —
- * the id/badge line at the meta tier (`--fs-xs`/`--text`), the timestamp line at the
+ * the id/badge line at the meta tier (`--fs-xs`/`--c-body`), the timestamp line at the
  * bottom tier (`--fs-label`/`--c-meta-dim`), `run-list.css`'s own `.rl-meta`/`.rl-seen`
  * shape. */
 .ge-row-body {
