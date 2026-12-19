@@ -17,10 +17,13 @@ from blizzard.foundation.check_report import Report
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock, ManualMonotonicClock
 from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner import host_records_live
+from blizzard.runner.config import HostWorkspace, RunnerConfig
 from blizzard.runner.environments.checks import CheckTarget
 from blizzard.runner.environments.provider import WorktreeTarget
+from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.harness.adapter import WorkerHandle
+from blizzard.runner.host_records_live import build_workspaces
 from blizzard.runner.hub.check_plan import Candidate, Plan, PlanRequest
 from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
 from blizzard.runner.hub.client import CheckPlanRefused, HubClientError
@@ -38,7 +41,7 @@ from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.check_supervisor import CheckSupervisor
 from blizzard.runner.process.check_tail import CapturedExit
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from tests.support.child_launch import inspection
+from tests.support.child_launch import inspection, workspace_launch
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -240,11 +243,7 @@ def test_reassignment_pause_or_stop_cancels_active_command_and_remaining_launche
     plan = (_check("one", "touch started; sleep 20"), _check("two", "touch unexpected"))
     hub, provider = _Hub(Plan("project", plan, 600)), _Provider(tmp_path)
     ctx, lease = _attempt(tmp_path, hub, provider)
-    deadline = time.monotonic() + 5
-    while not (tmp_path / "started").exists() and time.monotonic() < deadline:
-        _advance(ctx, lease)
-        time.sleep(0.01)
-    assert (tmp_path / "started").exists()
+    _start(ctx, lease, tmp_path / "started")
     worker = ctx.shell_runs.active[lease.lease_id]
     current = hub.chunks["ch"]
     hub.chunks["ch"] = (
@@ -258,6 +257,69 @@ def test_reassignment_pause_or_stop_cancels_active_command_and_remaining_launche
     assert cancel_shell(ctx, lease)
     assert not (tmp_path / "unexpected").exists()
     assert provider.deadlines == [600] and not ctx.stores.outbound.pending_submission_lease_ids()
+
+
+def _start(ctx: LoopContext, lease: Lease, started: Path) -> None:
+    deadline = time.monotonic() + 5
+    while not started.exists() and time.monotonic() < deadline:
+        _advance(ctx, lease)
+        time.sleep(0.01)
+    assert started.exists()
+
+
+def test_a_prompt_edit_leaves_the_running_check_to_finish(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    plan = (_check("one", "touch started; while [ ! -e go ]; do sleep 0.01; done"), _check("two", "printf later"))
+    hub = _Hub(Plan("project", plan, 600))
+    built: list[_Provider] = []
+
+    def build(*args: object, **kwargs: object) -> _Provider:
+        built.append(_Provider(tmp_path))
+        return built[-1]
+
+    monkeypatch.setattr(host_records_live, "build_workspace_provider", build)
+    workspace, launch = HostWorkspace("ws1", root=str(tmp_path), prompt="before"), workspace_launch()
+    host = HostWorkspaces(build_workspaces([workspace], tmp_path, launch=launch, revisions={"ws1": 1}))
+    ctx, lease = _attempt(tmp_path, hub, _Provider(tmp_path))
+    ctx = replace(ctx, workspaces=host)
+    _start(ctx, lease, tmp_path / "started")
+
+    edited = replace(workspace, prompt="after")
+    current = host.current()
+    host.set(build_workspaces([edited], tmp_path, launch=launch, locks=host.locks, revisions={"ws1": 2}, keep=current))
+    assert host.prompt("ws1") == "after" and len(built) == 2
+    _advance(ctx, lease)
+    (tmp_path / "go").touch()
+
+    report = _report(ctx, lease)
+    assert report.outcome == "pass" and report.summary == "2/2 checks passed"
+    assert [provider.deadlines for provider in built] == [[600, 600], []]
+    assert ctx.stores.lease_record.attempt_count("ch", "node") == 1
+    assert ctx.stores.lease_record.closure_reason(lease.lease_id) is None
+
+
+@pytest.mark.parametrize("changed", ["route token", "binding"])
+def test_a_changed_route_token_or_binding_fails_the_running_check(tmp_path: Path, changed: str) -> None:
+    hub = _Hub(Plan("project", (_check("one", "touch started; sleep 20"),), 600))
+    ctx, lease = _attempt(tmp_path, hub, _Provider(tmp_path))
+    _start(ctx, lease, tmp_path / "started")
+    worker = ctx.shell_runs.active[lease.lease_id]
+    if changed == "route token":
+        ctx.stores.tokens.set_route_token("ch", token="another", at=ctx.clock.now())
+    else:
+        environments, now = ctx.stores.environments, ctx.clock.now()
+        environments.record_release(chunk_id="ch", environment_id="primary", released_at=now)
+        environments.record_binding(
+            chunk_id="ch",
+            environment_id="primary",
+            workdir=str(tmp_path / "moved"),
+            bound_at=now,
+            workspace_id="ws1",
+            project_id="project",
+        )
+    _drive(ctx, lease)
+    assert worker.cancel.is_set() and worker.done.is_set()
+    assert ctx.stores.escalations.open_escalation_for_chunk("ch") is not None
+    assert any("held binding changed" in fact.payload for fact in ctx.stores.outbound.pending_outbound())
 
 
 def test_command_permit_requires_ownership_after_tick_prime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

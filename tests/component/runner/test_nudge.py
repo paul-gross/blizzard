@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict, Unpack
 from unittest.mock import Mock
@@ -32,7 +32,7 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Pull
+from blizzard.runner.loop.steps import Advance, Pull, Reap
 from blizzard.runner.node_steps.envelope import ProducesSpec
 from blizzard.runner.node_steps.submissions import ApplyReply
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
@@ -239,6 +239,7 @@ def _seed_exited_lease(
     resolved_effort: str | None = None,
     resolved_compaction_window: str | None = None,
     nudges: int | None = None,
+    time_limit_seconds: int | None = None,
 ) -> None:
     store.record_mint(
         new_mint(
@@ -254,6 +255,7 @@ def _seed_exited_lease(
                 resolved_effort=resolved_effort,
                 resolved_compaction_window=resolved_compaction_window,
                 nudges=nudges,
+                time_limit_seconds=time_limit_seconds,
                 created_at=_NOW,
             )
         )
@@ -645,11 +647,19 @@ def test_an_attach_between_worker_exit_and_buffering_rides_the_completion_and_a_
 
 
 def _never_attaching(
-    store: SqlAlchemyRunnerStore, *, nudges: int | None, default_nudges: int = 1
+    store: SqlAlchemyRunnerStore, *, nudges: int | None, default_nudges: int = 1, time_limit_seconds: int | None = None
 ) -> tuple[FakeHub, FakeHarness, LoopContext]:
     """A lease whose worker never submits its `produces:` name, under a runner whose nudge setting is
     ``default_nudges``."""
-    _seed_exited_lease(store, lease_id="lease_r", chunk_id="ch_1", node_id="nd_review", epoch=1, nudges=nudges)
+    _seed_exited_lease(
+        store,
+        lease_id="lease_r",
+        chunk_id="ch_1",
+        node_id="nd_review",
+        epoch=1,
+        nudges=nudges,
+        time_limit_seconds=time_limit_seconds,
+    )
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope(
         "ch_1", "review", node_id="nd_review", choices=_CHOICES, produces=["review-findings"]
@@ -691,6 +701,21 @@ def test_a_still_unmet_exit_is_nudged_its_frozen_budget_then_judged(tmp_path: Pa
         "the shared assessment"
     ]
     assert runner_invariants(store.engine).run() == []
+
+
+@pytest.mark.parametrize(("elapsed", "resumes"), [(60, 1), (61, 0)], ids=["at-the-limit", "past-the-limit"])
+def test_an_unmet_exit_past_its_time_limit_is_judged_not_nudged(tmp_path: Path, elapsed: int, resumes: int) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    _, harness, ctx = _never_attaching(store, nudges=2, time_limit_seconds=60)
+    ctx = replace(ctx, clock=FixedClock(_NOW + timedelta(seconds=elapsed)))
+
+    Reap(ctx).run()
+    Advance(ctx).run()
+
+    assert len(harness.resumed) == resumes
+    assert len(harness.judged) == 1 - resumes
+    assert store.nudged_generations("lease_r", 1) == [1] * resumes
+    assert [lease.lease_id for lease in store.list_active_leases()] == ["lease_r"]
 
 
 def test_recovery_past_the_fact_judges_the_same_exit_without_spending_again(tmp_path: Path) -> None:

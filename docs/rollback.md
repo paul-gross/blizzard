@@ -88,6 +88,11 @@ bad release also corrupted state outside the store, restore from backup ([`docs/
 A rollback past the `chunk_deleted` migration resurrects every chunk deleted after it into the claimable queue — its
 `hub:` items stay withdrawn, so a runner picking it back up runs against dead pointers.
 
+A rollback past the `shell_start_ticks_bigint` migration is refused, changing nothing, on a runner store that recorded a
+shell check while its host had been up for more than about 249 days: the older schema cannot hold that start time.
+Rebooting does not clear it. Go back by restoring the store's backup from before the upgrade
+([`docs/backup.md`](./backup.md#the-runner-host)).
+
 A rollback past the `runner_minted_ids` migration keys every runner by its current name again, so a rename made since
 carries over, and a runner whose name another runner shares as a name or an id keeps its `rn_` id. A runner named `hub`
 is keyed `hub` again — the hub's own executor id — so its lease and transition rows can no longer be told apart from the

@@ -142,7 +142,8 @@ def advance_shell(ctx: ShellContext, lease: Lease, journal: ShellAttempt) -> Non
         ctx.shell_runs.active[lease.lease_id] = worker
         worker.start(ctx.hub)
         return
-    if worker.primary != primary or worker.request.route_token != token or worker.provider is not provider:
+    # A workspace edit replaces the provider; the check finishes on the one it launched with.
+    if worker.primary != primary or worker.request.route_token != token:
         _fail(ctx, lease, journal, f"{primary.binding.environment_id}: held binding changed")
         return
     done = worker.done.is_set()
