@@ -268,7 +268,9 @@ def _record_shell_disposition(w: RunnerWorld) -> None:
 
 def _record_shell_submitted(w: RunnerWorld) -> None:
     with w.stores.transactions.begin() as unit:
-        w.stores.lease_record.record_shell_submitted("lease_shell", at=_at(3), transaction=unit)
+        w.stores.lease_record.record_shell_submitted(
+            "lease_shell", at=_at(3), transaction=unit.lock_set(leases=["lease_shell"])
+        )
 
 
 def _answer_resume(w: RunnerWorld) -> int:

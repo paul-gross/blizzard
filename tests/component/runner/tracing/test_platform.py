@@ -88,6 +88,7 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, TelemetryReceiver
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support import claude_code_telemetry
 from tests.support.config_inputs import create_runner_app
+from tests.support.declaration_seeds import buffer_completion
 from tests.support.harness_sections import sections
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -881,7 +882,7 @@ def test_a_buffered_completion_posts_under_its_attempt_step_root(tmp_path: Path)
     submission = Completion(choice="pass", epoch=3, from_node_id="nd_build")
 
     def seed(ctx: LoopContext) -> None:
-        _buffer_closed(ctx, 3, lambda facts, lease: facts.completion(lease, submission, at=_NOW))
+        _buffer_closed(ctx, 3, lambda facts, lease: buffer_completion(ctx, lease, submission, at=_NOW))
 
     spans = _ticked(tmp_path, hub, seed)
     _assert_directly_under(_call(spans, "submit_completion"), step_root(StepKey.attempt("ch_1", 3)))

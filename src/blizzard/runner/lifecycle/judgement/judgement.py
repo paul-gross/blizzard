@@ -53,7 +53,7 @@ from blizzard.runner.node_steps.envelope import Envelope, ProducesSpec
 from blizzard.runner.node_steps.submissions import CheckVerdict, Completion, CompletionArtifact, GateSubmission
 from blizzard.runner.throttle.gate import StartKind
 from blizzard.runner.throttle.overload import classify_judge_overload, record_judge_overload, reset_if_streak_open
-from blizzard.runner.transactions import LockedRunnerTransaction, RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction
 
 _log = get_logger("blizzard.runner.loop")
 
@@ -751,18 +751,12 @@ class Judgement:
         self._capture(commits, decision)
         _log.info("runner-config gate: decision buffered", chunk_id=lease.chunk_id, node=lease.node_name)
 
-    def buffer_completion(self, choice: str, checks: list[ExecutedCheck], artifacts: list[CompletionArtifact]) -> None:
-        """One atomic, epoch-fenced write. The entry names the lease, so ADVANCE skips it
-        until the flush closes it."""
-        self._completion_facts(choice, checks, artifacts, None)
-        self._buffered(choice)
-
     def _completion_facts(
         self,
         choice: str,
         checks: list[ExecutedCheck],
         artifacts: list[CompletionArtifact],
-        transaction: RunnerTransaction | None,
+        transaction: LockedRunnerTransaction,
         assessment: str | None = None,
     ) -> int:
         lease = self.lease

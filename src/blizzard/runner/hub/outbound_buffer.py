@@ -21,7 +21,7 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.leases.asks import OpenAsk
 from blizzard.runner.leases.model import Lease
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
     "COMMAND_FAILED_STDERR_TAIL",
@@ -296,10 +296,10 @@ class IWriteOutboundRepository(IReadOutboundRepository, IWriteOutboundEnqueue, P
         ...
 
     def ack_shell_mint(
-        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
+        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: LockedRunnerTransaction
     ) -> bool:
-        """Mark a shell mint's fact delivered; answer whether this call moved its row. Given a ``transaction`` —
-        which locks ``lease_id`` — it joins it, so the caller records the attempt's disposition in the same unit only
+        """Mark a shell mint's fact delivered; answer whether this call moved its row, in ``transaction`` — which
+        locks ``lease_id`` — so the caller records the attempt's disposition in the same unit only
         when the ack moved a row."""
         ...
 

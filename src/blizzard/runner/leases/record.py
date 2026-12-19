@@ -158,13 +158,13 @@ class IWriteLeaseRecordRepository(IReadChunkLeaseRepository, Protocol):
         self, lease_id: str, *, supervisor_pid: int, boot_id: str, start_ticks: int, incarnation: str, at: datetime
     ) -> None: ...
 
-    def record_shell_submitted(self, lease_id: str, *, at: datetime, transaction: RunnerTransaction) -> None:
-        """Mark a waiting shell attempt submitted, in ``transaction`` beside its completion's outbound row. An attempt
-        that is not waiting is left as it is."""
+    def record_shell_submitted(self, lease_id: str, *, at: datetime, transaction: LockedRunnerTransaction) -> None:
+        """Mark a waiting shell attempt submitted, in ``transaction`` — which locks ``lease_id`` — beside its
+        completion's outbound row. An attempt that is not waiting is left as it is."""
         ...
 
     def record_shell_disposition(
-        self, lease_id: str, *, disposition: str, at: datetime, transaction: RunnerTransaction
+        self, lease_id: str, *, disposition: str, at: datetime, transaction: LockedRunnerTransaction
     ) -> None:
         """Record the hub's disposition of a shell attempt's mint, in ``transaction`` — which locks ``lease_id`` —
         beside the ack of its fact."""

@@ -8,8 +8,12 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import cast
 
+from blizzard.runner.hub.outbound import COMPLETION_KIND, CompletionFacts
+from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.node_steps.submissions import Completion
 from blizzard.runner.transactions import IRunnerTransactions, LockedRunnerTransaction
 
 
@@ -18,6 +22,15 @@ def lease_locked(transactions: IRunnerTransactions, lease_id: str) -> Generator[
     """One unit of work that locks ``lease_id``."""
     with transactions.begin() as unit:
         yield unit.lock_set(leases=[lease_id])
+
+
+def buffer_completion(ctx: LoopContext, lease: Lease, completion: Completion, *, at: datetime) -> int:
+    """Buffer ``lease``'s completion in a unit that locks the lease, announced once it commits."""
+    facts = CompletionFacts(ctx)
+    with lease_locked(ctx.stores.transactions, lease.lease_id) as transaction:
+        seq = facts.completion(lease, completion, at=at, transaction=transaction)
+    facts.published(seq, COMPLETION_KIND, lease.chunk_id, lease.lease_id)
+    return seq
 
 
 def _opener(store: object, transactions: IRunnerTransactions | None) -> IRunnerTransactions:

@@ -34,6 +34,7 @@ from blizzard.runner.transactions import (
     host_settings_lock,
     runner_lock,
 )
+from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import FakeHub, make_store, runner_store_errors
 from tests.support.scaffolding import capture_statements
 from tests.support.shell_fixture import mint
@@ -439,9 +440,11 @@ def test_the_shell_mint_writes_refuse_a_unit_that_does_not_lock_the_lease() -> N
     ctx, lease = mint(FakeHub())
     [fact] = [e for e in ctx.stores.outbound.pending_outbound() if e.kind == LEASE_MINTED]
     now = ctx.clock.now()
-    with pytest.raises(TransactionMisuse), ctx.stores.transactions.begin() as unit:
+    with pytest.raises(TransactionMisuse), lease_locked(ctx.stores.transactions, "lease_other") as unit:
         ctx.stores.outbound.ack_shell_mint(fact.seq, lease.lease_id, acked_at=now, transaction=unit)
-    with pytest.raises(TransactionMisuse), ctx.stores.transactions.begin() as unit:
+    with pytest.raises(TransactionMisuse), lease_locked(ctx.stores.transactions, "lease_other") as unit:
         ctx.stores.lease_record.record_shell_disposition(
             lease.lease_id, disposition="admitted", at=now, transaction=unit
         )
+    with pytest.raises(TransactionMisuse), lease_locked(ctx.stores.transactions, "lease_other") as unit:
+        ctx.stores.lease_record.record_shell_submitted(lease.lease_id, at=now, transaction=unit)

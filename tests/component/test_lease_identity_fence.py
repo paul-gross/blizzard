@@ -26,13 +26,14 @@ from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFile
 from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.lifecycle.judgement.judgement import Judgement
 from blizzard.runner.lifecycle.session import HarnessSelector
 from blizzard.runner.lifecycle.shell_runs import ShellRuns
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
+from blizzard.runner.node_steps.submissions import Completion
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import CHECKS
+from tests.support.declaration_seeds import buffer_completion
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -189,8 +190,14 @@ class _RealRunner:
         """Buffer the lease's completion the way its judgement does."""
         lease = self.store.active_lease_for_chunk(chunk_id)
         assert lease is not None
-        envelope = self.ctx.hub.get_envelope(chunk_id)
-        Judgement(self.ctx, lease, envelope, self.store.bindings_for_chunk(chunk_id)).buffer_completion("pass", [], [])
+        completion = Completion(
+            choice="pass",
+            epoch=lease.epoch,
+            from_node_id=lease.node_id,
+            route_token=self.ctx.stores.tokens.route_token(chunk_id),
+            lease_id=lease.lease_id,
+        )
+        buffer_completion(self.ctx, lease, completion, at=self.ctx.clock.now())
 
     def drain(self) -> list[int]:
         """Drain once; the seqs that were buffered going in."""

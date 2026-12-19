@@ -42,7 +42,7 @@ from blizzard.runner.leases.asks import OpenAsk
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.record import IWriteLeaseRecordRepository
 from blizzard.runner.node_steps.submissions import Completion, GateSubmission
-from blizzard.runner.transactions import IRunnerTransactions, RunnerTransaction
+from blizzard.runner.transactions import IRunnerTransactions, LockedRunnerTransaction, RunnerTransaction
 from blizzard.wire.completion import CompletionSubmission
 from blizzard.wire.decision import DecisionSubmission
 
@@ -214,21 +214,16 @@ class CompletionFacts(OutboundFacts):
     ctx: CompletionContext
 
     def completion(
-        self, lease: Lease, completion: Completion, *, at: datetime, transaction: RunnerTransaction | None = None
+        self, lease: Lease, completion: Completion, *, at: datetime, transaction: LockedRunnerTransaction
     ) -> int:
         """Buffered as the wire body the drain later submits, so a row written before a redeploy
-        drains unchanged after it. Given a ``transaction`` the row joins it and is not yet announced: the
-        caller announces it via :meth:`published` once that unit commits. Answers the row's seq."""
+        drains unchanged after it. The row joins ``transaction``, which locks the lease, and is not yet announced:
+        the caller announces it via :meth:`published` once that unit commits. Answers the row's seq."""
         payload = submission_payload(completion_submission(completion).model_dump(mode="json"))
-        if transaction is not None:
-            return self._completion_in(lease, payload, at, transaction)
-        with self.ctx.stores.transactions.begin() as unit:
-            seq = self._completion_in(lease, payload, at, unit)
-        self.published(seq, COMPLETION_KIND, lease.chunk_id, lease.lease_id)
-        return seq
+        return self._completion_in(lease, payload, at, transaction)
 
     def _completion_in(
-        self, lease: Lease, payload: Mapping[str, object], at: datetime, transaction: RunnerTransaction
+        self, lease: Lease, payload: Mapping[str, object], at: datetime, transaction: LockedRunnerTransaction
     ) -> int:
         """The completion's outbound row and its shell attempt's ``submitted`` marker, in one unit."""
         self.ctx.stores.lease_record.record_shell_submitted(lease.lease_id, at=at, transaction=transaction)

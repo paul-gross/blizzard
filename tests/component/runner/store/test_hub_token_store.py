@@ -12,8 +12,10 @@ from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from blizzard.foundation.secrets.sealing import SealedValue
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
+from blizzard.runner.transactions import runner_lock
 from tests.support.runner_fakes import make_store
 
 _AT = datetime(2026, 11, 18, tzinfo=UTC)
@@ -133,3 +135,15 @@ def test_key_ids_names_each_generation_the_hosts_rows_are_sealed_under(tmp_path:
     tokens.seal_if_absent("rn_a", _sealed(b"a"), at=_AT)
     tokens.seal_if_absent("rn_b", SealedValue(key_id="k2", ciphertext=b"c", nonce=b"n"), at=_AT)
     assert tokens.key_ids() == {"k1", "k2"}
+
+
+def test_a_seal_in_a_unit_that_does_not_lock_the_runner_is_refused(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
+    tokens = HostHubTokenStore(store.connections)
+    with pytest.raises(TransactionMisuse), store.begin() as unit:
+        tokens.seal_if_absent("rn_a", _sealed(b"a"), at=_AT, transaction=unit.lock_set(keys=[runner_lock("rn_b")]))
+    assert tokens.sealed("rn_a") is None
+    with store.begin() as unit:
+        assert tokens.seal_if_absent(
+            "rn_a", _sealed(b"a"), at=_AT, transaction=unit.lock_set(keys=[runner_lock("rn_a")])
+        )

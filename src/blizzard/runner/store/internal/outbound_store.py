@@ -17,7 +17,7 @@ from blizzard.runner.store.internal.base import insert_outbox_row
 from blizzard.runner.store.internal.transactions import connection_in, lease_write_in
 from blizzard.runner.store.schema import lease_closures, outbound_buffer, shell_attempt_events
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 #: The area whose tables this module writes, matched against each table's ``info["owner"]``.
 AREA = "outbound"
@@ -140,7 +140,7 @@ class OutboundStore:
             return insert_outbox_row(self._store, conn, outbound_buffer, **values)
 
     def ack_shell_mint(
-        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: RunnerTransaction | None = None
+        self, seq: int, lease_id: str, *, acked_at: datetime, transaction: LockedRunnerTransaction
     ) -> bool:
         stmt = (
             self._store.update(outbound_buffer)
