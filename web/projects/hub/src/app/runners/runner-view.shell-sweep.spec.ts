@@ -402,6 +402,13 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
           }
         }
         expect(root.querySelector('[data-host="unhosted"]'), 'every runner sits under its host').toBeNull();
+
+        const items = [...groups].map((group) => group.closest('li')!);
+        expect(getComputedStyle(items[0]).borderTopWidth, `${width}px: no hairline above the first host`).toBe('0px');
+        for (const item of items.slice(1)) {
+          expect(getComputedStyle(item).borderTopWidth, `${width}px: one hairline between hosts`).toBe('1px');
+          expect(getComputedStyle(item.querySelector('[data-testid="runner-host-group"]')!).borderTopWidth).toBe('0px');
+        }
       } finally {
         root.remove();
       }

@@ -1,26 +1,11 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
   color: var(--text);
   min-width: 0;
 }
-/* Each panel sizes to its own content instead of shrinking to share the host's
-   height. The host sits in a height-bounded, scrolling column
-   (`gardening-routines-page.css`'s `.gr-right`), and a default `flex: 0 1 auto`
-   would let every panel shrink to fit that bound at once — squeezing Activity
-   and Strategy into cramped scrollports of their own. `flex: none` stacks them
-   at natural height and leaves the column the one real scroller: a long panel
-   is reached by scrolling the column past the panels above it. The panels also
-   pass `bodyScroll` false, so no `.p-body` opens a second scrollport that would
-   take the drag from that column. */
-fleet-kit-panel,
-.rp-after-record {
-  flex: none;
-}
-/* With nothing projected, the slot takes no place in the column, so it adds no gap of its own. */
+/* With nothing projected, the slot takes no place in the stack, so it adds no gap of its own. */
 .rp-after-record:empty {
   display: none;
 }
@@ -74,25 +59,15 @@ fleet-kit-panel,
   margin-top: 1.33em;
 }
 /* Recent runs: the run's ref, what it swept, and when — the time pinned to the trailing edge. */
+/* The list sits inside `.rp-body`, already inset. */
 .rp-runs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  --kit-divided-list-inset-inline: 0;
   font-size: var(--fs-sm);
 }
-.rp-runs li {
+.rp-run-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-}
-.rp-dot {
-  margin: 0 8px;
-  color: var(--label);
-}
-.rp-run-what {
-  overflow-wrap: anywhere;
 }
 .rp-run-when {
   color: var(--label);

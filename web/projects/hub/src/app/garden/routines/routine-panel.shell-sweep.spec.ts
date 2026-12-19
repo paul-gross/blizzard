@@ -112,6 +112,22 @@ async function render(vm: RoutinePanelVm | null = VM, canEdit = false, state: 'l
   return fixture;
 }
 
+/** The vertical gaps between a stack's laid-out children, in order. */
+function stackGaps(stack: HTMLElement): number[] {
+  const boxes = [...stack.children]
+    .filter((c) => getComputedStyle(c).display !== 'none')
+    .map((c) => c.getBoundingClientRect());
+  return boxes.slice(1).map((box, i) => Math.round(box.top - boxes[i].bottom));
+}
+
+/** Whether any panel body opened a scrollport of its own, which would take the drag from the page column. */
+function panelBodyScrolls(root: HTMLElement): boolean {
+  return [...root.querySelectorAll<HTMLElement>('.p-body')].some((body) => {
+    const overflowY = getComputedStyle(body).overflowY;
+    return overflowY === 'auto' || overflowY === 'scroll';
+  });
+}
+
 describe('gardening routine panel layout shell sweep (web:shell-sweep, blizzard#397)', () => {
   it.each([1280, 390, 320])('stacks every block with no horizontal overflow at %ipx', async (width) => {
     const pageErrors: string[] = [];
@@ -413,6 +429,32 @@ describe('gardening routine panel project marker shell sweep (web:shell-sweep)',
       fixture.componentRef.setInput('projectMarker', null);
       await fixture.whenStable();
       expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});
+
+describe('gardening routine panel stack shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('spaces the panels one equal gap apart and leaves the page column the one scroller at %ipx', async (width) => {
+    await loadDesignTokens();
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 900);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const stack = root.querySelector<HTMLElement>('fleet-kit-panel-stack')!;
+      const gaps = stackGaps(stack);
+      expect(gaps.length, 'the routine, activity and strategy panels did not all stack').toBe(2);
+      expect(new Set(gaps).size, `panel gaps differ at ${width}px: ${gaps.join(', ')}`).toBe(1);
+      expect(gaps[0]).toBeGreaterThan(0);
+      expect(panelBodyScrolls(root), 'a panel body opened its own scrollport').toBe(false);
+      expect(root.scrollWidth, `the panels overflow at ${width}px`).toBeLessThanOrEqual(root.clientWidth);
     } finally {
       root.remove();
       await page.viewport(1280, 800);

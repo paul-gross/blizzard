@@ -99,28 +99,11 @@
   flex-direction: column;
   gap: 2px;
 }
-.rd-entry-head {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
 .rd-entry-class {
   font-weight: bold;
 }
 .rd-entry-locus {
   color: var(--label);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.rd-entry-head .rd-entry-class::before,
-.rd-entry-head .rd-entry-locus::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--label);
-  font-weight: normal;
 }
 .rd-entry-ref-none {
   color: var(--label);

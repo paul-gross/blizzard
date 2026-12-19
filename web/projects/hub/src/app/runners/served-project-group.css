@@ -39,6 +39,9 @@
   gap: 6px;
   min-width: 0;
 }
+.b-line {
+  min-width: 0;
+}
 .b-ws {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -47,10 +50,6 @@
   color: var(--label);
   font-size: var(--fs-xs);
 }
-/* A binding reads as one dotted line — project · workspace · how many are working. */
 .b-proj {
   color: var(--text);
-}
-.b-sep {
-  color: var(--label-dim);
 }

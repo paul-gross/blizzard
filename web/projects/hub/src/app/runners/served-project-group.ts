@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { KitBadge } from 'fleet/kit';
+import { KitBadge, KitDotJoin, KitJoinPart } from 'fleet/kit';
 import type { BindingLine } from './host-rows.model';
 import { RunnerSubscription } from './runner-subscription';
 
@@ -20,7 +20,7 @@ import { RunnerSubscription } from './runner-subscription';
 @Component({
   selector: 'app-served-project-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitBadge, RunnerSubscription],
+  imports: [KitBadge, KitDotJoin, KitJoinPart, RunnerSubscription],
   templateUrl: './served-project-group.html',
   styleUrl: './served-project-group.css',
 })

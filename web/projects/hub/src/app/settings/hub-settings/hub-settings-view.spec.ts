@@ -69,6 +69,30 @@ describe('HubSettingsView', () => {
     expect(heading.compareDocumentPosition(section.querySelector('h3')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("lists each group's fields as one labelled list, and keeps a field's input and focus while its draft changes", async () => {
+    const { fixture, el, q } = mount();
+    document.body.appendChild(el);
+    try {
+      const list = q('hub-settings-section-actions')!.querySelector('ul')!;
+      expect(list.getAttribute('aria-label')).toBe('Hub actions');
+      expect(list.textContent).toContain('action_pass_seconds');
+
+      const input = list.querySelector('input')!;
+      input.focus();
+      fixture.componentRef.setInput(
+        'groups',
+        groupsOf([row('produces_mode', 'warn'), row('action_pass_seconds', 300)], { action_pass_seconds: { text: '30', unit: 60, reset: false } }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(list.querySelector('input')).toBe(input);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      el.remove();
+    }
+  });
+
   it('shows a quiet save bar with nothing unsaved', () => {
     const { q } = mount();
     expect(q('hub-settings-unsaved')?.textContent).toContain('No unsaved changes');
