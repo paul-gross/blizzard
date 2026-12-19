@@ -219,9 +219,10 @@ class Judgement:
             # still fetches the full `attachments_for_lease` where content is genuinely needed.
             attached_names = self.ctx.stores.attachments.attachment_names_for_lease(lease.lease_id)
             missing = produces.missing(artifacts, attached_names)
-            # The nudge facts are loaded only when there is something to nudge about.
+            # The nudge facts are loaded only when there is something to nudge about. Past the time limit no
+            # nudge is left: REAP would kill the resumed worker, and the exit would never be judged.
             left, exited = 0, 0
-            if missing:
+            if missing and not lease.over_time_limit(self.ctx.clock.now()):
                 exited = self._current_generation()
                 nudged = self.ctx.stores.checks.nudged_generations(lease.lease_id, lease.epoch)
                 left = remaining_nudges(lease.nudges, exited, nudged)
