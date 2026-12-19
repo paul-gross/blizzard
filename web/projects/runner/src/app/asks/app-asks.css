@@ -3,7 +3,6 @@
 }
 .wrap {
   min-height: 40px;
-  --kit-async-state-pad: var(--panel-inset-block) var(--panel-inset-inline);
 }
 /* The panel's body runs edge to edge, so a notice takes the panel inset itself. */
 .unreachable {
