@@ -11,6 +11,7 @@ two outboxes count ``seq`` per runner, so their key is ``(runner_id, seq)``, dra
 from __future__ import annotations
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -41,7 +42,7 @@ shell_attempt_events = Table(
     Column("route_id", String),  # waiting: a retry may not cross into another route
     Column("supervisor_pid", Integer),
     Column("boot_id", String),
-    Column("start_ticks", Integer),
+    Column("start_ticks", BigInteger),
     Column("incarnation", String),
     PrimaryKeyConstraint("runner_id", "lease_id", "kind"),
     info={"scope": "runner", "owner": "leases"},

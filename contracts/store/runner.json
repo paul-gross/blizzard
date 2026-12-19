@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261214_1100_produces_nudges",
+  "head_revision": "20261219_1000_shell_start_ticks_bigint",
   "store": "runner",
   "tables": {
     "asks": {
@@ -3656,7 +3656,7 @@
           "deprecated": null,
           "nullable": true,
           "server_default": false,
-          "type": "Integer"
+          "type": "BigInteger"
         },
         "supervisor_pid": {
           "deprecated": null,
