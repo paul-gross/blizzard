@@ -650,7 +650,8 @@ Default: unset, which bounds each `git` call at `300.0` seconds in a basic works
 each `git` read that inspects an environment for its checks at `60.0` in both. Set a positive number of seconds, at most
 `2147483`, to bound all of them alike. Raise it for a large repository or a slow remote; lower it to fail a hung call
 sooner. A call that outlives it fails the acquisition or check that made it. The git steps that run before a claim stay
-at `60.0` seconds. A change reaches the workspace's next calls.
+at `60.0` seconds. A change reaches the workspace's next calls, except those of a shell check already running, which
+keeps the settings it started with.
 
 ### `workspace[].max_environments`
 
