@@ -434,7 +434,7 @@ describe('FleetProposalPanel', () => {
     const fixture = await mount({ canControl: false });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-proposal-actions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
   it('withholds Pass and Accept once a proposal is closed, even with chunk:control', async () => {
@@ -447,7 +447,7 @@ describe('FleetProposalPanel', () => {
     const fixture = await mount({ vm: { ...BASE_VM, closure }, canControl: true });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-proposal-actions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
   it('emits pass and accept', async () => {
