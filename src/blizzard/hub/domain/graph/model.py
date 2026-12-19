@@ -494,7 +494,7 @@ class NodeDoc(NodeShape):
             body = Parser({k: v for k, v in body.body.items() if k not in forbidden}, body.where)
         session = SessionRef.of(str(body.get("session", SessionMode.RESUME.value)))
         produces = [ProducesSpec.of(p, node=name) for p in body.items("produces")]
-        retries_max, retries_exhausted = cls._retries(body.get("retries"))
+        retries_max, retries_exhausted = cls._retries(body.get("retries"), where=body.where)
         bounce_cap = body.number("bounce_cap")
         poll_interval_seconds = body.number("poll_interval")
         poll_timeout_seconds = body.number("poll_timeout")
@@ -569,14 +569,18 @@ class NodeDoc(NodeShape):
         return args, tuple(sorted(malformed))
 
     @staticmethod
-    def _retries(raw: object) -> tuple[int | None, str | None]:
+    def _retries(raw: object, *, where: str) -> tuple[int | None, str | None]:
         if not _is_mapping(raw):
             return (None, None)
         mapping: dict[object, object] = raw
         raw_max = mapping.get("max")
         raw_exhausted = mapping.get("exhausted")
+        try:
+            retries_max = _retry_max(raw_max) if raw_max is not None else None
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise GraphParseError(f"{where}: `retries.max` must be a whole number, got {raw_max!r}") from exc
         return (
-            _retry_max(raw_max) if raw_max is not None else None,
+            retries_max,
             str(raw_exhausted) if raw_exhausted is not None else None,
         )
 

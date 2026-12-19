@@ -20,9 +20,10 @@ def test_retry_max_preserves_int_coercion(value: object, expected: int) -> None:
     assert NodeDoc.of("build", {"retries": {"max": value}}).retries_max == expected
 
 
-def test_retry_max_refuses_non_numeric_values() -> None:
-    with pytest.raises(TypeError):
-        NodeDoc.of("build", {"retries": {"max": []}})
+@pytest.mark.parametrize("value", ["abc", [], float("inf")])
+def test_retry_max_refuses_non_numeric_values(value: object) -> None:
+    with pytest.raises(GraphParseError, match=r"node 'build': `retries\.max` must be a whole number"):
+        NodeDoc.of("build", {"retries": {"max": value}})
 
 
 def test_action_arguments_record_malformed_lists() -> None:
