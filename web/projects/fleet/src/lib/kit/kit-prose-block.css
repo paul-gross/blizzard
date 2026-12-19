@@ -1,5 +1,6 @@
 :host {
   display: block;
+  max-width: var(--prose-measure);
 }
 /* The transcript turn's own gutter shape (`transcripts/transcript-viewer.css`'s
    `.turn`), lifted into the kit: a hairline rail running the full height of the

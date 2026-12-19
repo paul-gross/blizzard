@@ -137,9 +137,6 @@ fleet-kit-panel {
   vertical-align: baseline;
 }
 /* The edit dialogs ask for room for their forms; the kit still clamps to the viewport. */
-fleet-kit-dialog {
-  --kit-dialog-width: 640px;
-}
 
 /* The project's swatch, ahead of the record's name. */
 .project-swatch {

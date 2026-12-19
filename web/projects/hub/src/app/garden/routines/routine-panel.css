@@ -145,9 +145,6 @@ td:first-child {
   overflow-wrap: anywhere;
 }
 /* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
-fleet-kit-dialog {
-  --kit-dialog-width: 640px;
-}
 /* Long-form prose reads at the same measure as a run's delta sets
    (`runs/run-delta.css`'s `.rd-set`): the panels stay full width, and only their
    text is capped, left-aligned, so a long measurement or prompt keeps a readable line. */
@@ -155,7 +152,7 @@ fleet-kit-dialog {
 .rp-measurement,
 .rp-last-swept,
 .rp-strategy fleet-kit-prose-block {
-  max-width: 1200px;
+  max-width: var(--prose-measure);
 }
 
 /* The project's swatch, ahead of the record's name. */

@@ -62,7 +62,7 @@
 
       @if (editing()) {
         @let f = descriptionForm();
-        <fleet-kit-dialog
+        <fleet-kit-dialog width="form"
           [open]="true"
           [ariaLabel]="'Edit ' + panel.slug"
           testid="gardening-scope-edit-dialog"

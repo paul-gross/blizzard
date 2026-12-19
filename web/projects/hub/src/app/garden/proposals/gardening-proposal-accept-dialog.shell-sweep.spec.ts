@@ -52,6 +52,15 @@ const rect = (root: HTMLElement, testid: string) =>
   root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!.getBoundingClientRect();
 
 describe('GardeningProposalAcceptDialogView shell sweep (web:shell-sweep)', () => {
+  it('opens the real wide consumer at 1120px on a wide screen', async () => {
+    const { root, fixture } = await mount(1600);
+    try {
+      expect(rect(root, 'gardening-proposal-accept-dialog').width).toBeCloseTo(1120, 0);
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
   for (const width of [320, 390, 1024]) {
     it(`stacks the options, keeps the action row inside the panel, and the reason below the options at ${width}px`, async () => {
       const { root, fixture } = await mount(width);

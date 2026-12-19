@@ -16,7 +16,6 @@ import type { ProposalAcceptanceDraft } from './proposal-acceptance.domain';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormField, KitDialog, KitField, KitForm, KitOption, KitOptionGroup, KitSelect, KitTextInput],
   templateUrl: './proposal-accept-dialog-view.html',
-  styleUrl: './proposal-accept-dialog-view.css',
 })
 export class ProposalAcceptDialogView {
   readonly proposalTitle = input.required<string>();

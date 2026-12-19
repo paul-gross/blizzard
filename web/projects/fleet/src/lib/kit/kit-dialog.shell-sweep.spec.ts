@@ -1,12 +1,14 @@
 import { Component, provideZonelessChangeDetection, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form, FormField, submit } from '@angular/forms/signals';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 
 import { KitButton } from './kit-button';
 import { KitDialog } from './kit-dialog';
 import { KitField } from './kit-field';
 import { KitForm } from './kit-form';
+import { KitMarkdown } from './kit-markdown';
+import { KitProseBlock } from './kit-prose-block';
 import { KitTextInput } from './kit-text-input';
 
 /**
@@ -40,6 +42,75 @@ import { KitTextInput } from './kit-text-input';
 class SweepHost {
   closes = 0;
 }
+
+@Component({
+  imports: [KitDialog],
+  template: `
+    <fleet-kit-dialog [open]="true" ariaLabel="Default" testid="default-width">Default</fleet-kit-dialog>
+    <fleet-kit-dialog [open]="true" width="form" ariaLabel="Form" testid="form-width">Form</fleet-kit-dialog>
+    <fleet-kit-dialog [open]="true" width="wide" ariaLabel="Wide" testid="wide-width">Wide</fleet-kit-dialog>
+  `,
+})
+class WidthHost {}
+
+@Component({
+  imports: [KitMarkdown, KitProseBlock],
+  template: `
+    <fleet-kit-markdown [text]="text" />
+    <fleet-kit-prose-block [text]="text" />
+  `,
+})
+class ProseHost {
+  readonly text = 'A representative passage of prose that wraps naturally. '.repeat(100);
+}
+
+describe('Kit reading measures (web:shell-sweep)', () => {
+  it('renders each named width and clamps on a phone, ignoring the retired override', async () => {
+    await page.viewport(1600, 900);
+    await TestBed.configureTestingModule({ imports: [WidthHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(WidthHost);
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--kit-dialog-width', '200px');
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      for (const [id, width] of [['default-width', 560], ['form-width', 640], ['wide-width', 1120]] as const) {
+        expect(root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.getBoundingClientRect().width).toBeCloseTo(width, 0);
+      }
+      await page.viewport(375, 800);
+      for (const id of ['default-width', 'form-width', 'wide-width']) {
+        expect(root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.getBoundingClientRect().width).toBeCloseTo(327, 0);
+      }
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
+
+  it('caps each standalone prose part but fills a narrower container', async () => {
+    await page.viewport(1600, 900);
+    const style = document.createElement('style');
+    style.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+    document.head.appendChild(style);
+    await TestBed.configureTestingModule({ imports: [ProseHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(ProseHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      for (const [container, expected] of [[1500, 1200], [600, 600]] as const) {
+        root.style.width = `${container}px`;
+        for (const selector of ['fleet-kit-markdown', 'fleet-kit-prose-block']) {
+          expect(root.querySelector<HTMLElement>(selector)!.getBoundingClientRect().width, `${selector} at ${container}`).toBeCloseTo(expected, 0);
+        }
+      }
+    } finally {
+      fixture.destroy();
+      root.remove();
+      style.remove();
+    }
+  });
+});
 
 describe('KitDialog shell sweep (web:shell-sweep, blizzard#399 D6)', () => {
   it('covers the viewport, centres and self-scrolls the panel, and keeps focus inside', async () => {
