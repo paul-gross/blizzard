@@ -127,7 +127,7 @@ class IWriteAdmittedHubToken(Protocol):
     """A runner's first sealed hub token."""
 
     def seal_if_absent(
-        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: LockedRunnerTransaction | None = None
     ) -> bool:
         """Insert ``sealed`` as the runner's first row unless one is held, in ``transaction`` when given; whether it
         was inserted."""

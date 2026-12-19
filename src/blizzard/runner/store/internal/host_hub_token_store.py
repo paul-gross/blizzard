@@ -21,7 +21,7 @@ from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, IWriteHubTokenRepo
 from blizzard.runner.store.internal.transactions import connection_for, connection_in
 from blizzard.runner.store.schema import runner_hub_tokens
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerTransaction, runner_lock
 from blizzard.runner.transfer.rows import (
     IWriteCarriedHubTokenRepository,
 )
@@ -65,10 +65,12 @@ class HostHubTokenStore:
             )
 
     def seal_if_absent(
-        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: LockedRunnerTransaction | None = None
     ) -> bool:
         if transaction is not None:
-            inserted = _seal_in_unit(connection_for(self._store, transaction), runner_id, sealed, at=at)
+            inserted = _seal_in_unit(
+                connection_for(self._store, transaction, key=runner_lock(runner_id)), runner_id, sealed, at=at
+            )
         else:
             try:
                 with self._store.begin() as conn:

@@ -165,5 +165,5 @@ class IWriteCarriedHosting(IWriteRemovedHostingRepository, Protocol):
 
 class IWriteCarriedHubTokenRepository(IWriteRemovedHubTokenRepository, Protocol):
     def seal_if_absent(
-        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: RunnerTransaction | None = None
+        self, runner_id: str, sealed: SealedValue, *, at: datetime, transaction: LockedRunnerTransaction | None = None
     ) -> bool: ...

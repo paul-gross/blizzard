@@ -6,8 +6,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 
+from blizzard.foundation.store.unit_errors import TransactionMisuse
 from blizzard.runner.store.schema import transcript_outbound_buffer
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION
 from tests.support.pin_store import NOW
@@ -57,3 +59,16 @@ def test_the_backlog_size_reads_the_recorded_length_and_never_the_payload(tmp_pa
     [(text, _)] = statements
     assert "payload_bytes" in text
     assert "payload" not in text.replace("payload_bytes", "")
+
+
+def test_a_finalize_in_a_unit_that_does_not_lock_the_segments_lease_is_refused(tmp_path: Path) -> None:
+    with head_runner_store(tmp_path) as (_, store):
+        segment_id = open_segment(store, "lease_1", "ch_1")
+        with pytest.raises(TransactionMisuse), store.begin() as unit:
+            store.finalize_transcript_segment(
+                segment_id, finalized_at=NOW, transaction=unit.lock_set(leases=["lease_other"])
+            )
+        with store.begin() as unit:
+            assert store.finalize_transcript_segment(
+                segment_id, finalized_at=NOW, transaction=unit.lock_set(leases=["lease_1"])
+            )

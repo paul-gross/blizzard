@@ -13,7 +13,7 @@ from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.node_steps.submissions import Completion
 from blizzard.runner.store.schema import shell_attempt_events
-from tests.support.declaration_seeds import lease_locked
+from tests.support.declaration_seeds import buffer_completion, lease_locked
 from tests.support.runner_fakes import FakeHub, SqlAlchemyRunnerStore
 from tests.support.shell_fixture import mint
 
@@ -79,7 +79,7 @@ def test_a_disposition_that_raises_rolls_back_its_ack(monkeypatch: pytest.Monkey
 def test_a_completion_marks_a_waiting_attempt_submitted_beside_its_row() -> None:
     hub = FakeHub()
     ctx, lease = mint(hub)
-    CompletionFacts(ctx).completion(lease, _completion(lease), at=ctx.clock.now())
+    buffer_completion(ctx, lease, _completion(lease), at=ctx.clock.now())
     assert ctx.stores.outbound.submission_buffered(lease.lease_id)
     assert _journal(hub, lease.lease_id) == {"waiting", "submitted"}
 
@@ -91,7 +91,7 @@ def test_a_completion_marks_no_attempt_that_is_not_waiting() -> None:
     ctx.stores.lease_record.record_mint(NewMint(new, None, LEASE_MINTED, "{}"))
     lease = ctx.stores.lease_record.active_lease(new.lease_id)
     assert lease is not None
-    CompletionFacts(ctx).completion(lease, _completion(lease), at=ctx.clock.now())
+    buffer_completion(ctx, lease, _completion(lease), at=ctx.clock.now())
     assert ctx.stores.outbound.submission_buffered(lease.lease_id)
     assert _journal(hub, lease.lease_id) == set()
 

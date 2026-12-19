@@ -14,7 +14,7 @@ from typing import Literal, Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
     "CHUNK_BUDGET_EXCEEDED",
@@ -399,10 +399,11 @@ class IWriteTranscriptLedgerRepository(IReadTranscriptLedgerRepository, Protocol
         ...
 
     def finalize_transcript_segment(
-        self, segment_id: str, *, finalized_at: datetime, transaction: RunnerTransaction | None = None
+        self, segment_id: str, *, finalized_at: datetime, transaction: LockedRunnerTransaction | None = None
     ) -> bool:
         """Close one segment out, enqueuing its single final marker in the same transaction — on ``transaction``
-        when given, as a lease closure finalizes each of its open segments in the closure's unit. ``False``
+        when given, which must lock the segment's lease, as a lease closure finalizes each of its open segments in
+        the closure's unit. ``False``
         when it was already finalized."""
         ...
 

@@ -19,10 +19,10 @@ from blizzard.runner.store.internal.base import (
     insert_outbox_rows,
     lease_select,
 )
-from blizzard.runner.store.internal.transactions import connection_in, lease_write_in
+from blizzard.runner.store.internal.transactions import connection_for, connection_in, lease_write_in
 from blizzard.runner.store.schema import leases, transcript_outbound_buffer, transcript_segments
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
+from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, RunnerTransaction
 from blizzard.runner.transcripts.ledger import (
     BufferedTranscriptDelta,
     IWriteTranscriptLedgerRepository,
@@ -397,7 +397,7 @@ class TranscriptLedgerStore:
         return str(prior.cursor) if prior.cursor is not None else None
 
     def finalize_transcript_segment(
-        self, segment_id: str, *, finalized_at: datetime, transaction: RunnerTransaction | None = None
+        self, segment_id: str, *, finalized_at: datetime, transaction: LockedRunnerTransaction | None = None
     ) -> bool:
         with connection_in(self._store, transaction, "finalize_transcript_segment", write=True) as conn:
             # The open-only guard and the marker share this transaction, so a second call
@@ -409,6 +409,8 @@ class TranscriptLedgerStore:
             ).one_or_none()
             if segment is None:
                 return False
+            if transaction is not None:
+                connection_for(self._store, transaction, lease=str(segment.lease_id))
             conn.execute(
                 self._store.update(transcript_segments)
                 .where(transcript_segments.c.segment_id == segment_id)

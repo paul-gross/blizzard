@@ -6,12 +6,12 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
 from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.outbound import CompletionFacts
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.spawn import Environments, Spawner
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion
+from tests.support.declaration_seeds import buffer_completion
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -53,7 +53,8 @@ def test_sessionless_step_keeps_the_environment_and_agent_resume_target() -> Non
     OutboundDrain(ctx).run()
     assert len(hub.push_facts_calls) == 2
     assert store.shell_phase(visit.lease_id) == "admitted"
-    CompletionFacts(ctx).completion(
+    buffer_completion(
+        ctx,
         visit,
         Completion(
             choice="pass",
