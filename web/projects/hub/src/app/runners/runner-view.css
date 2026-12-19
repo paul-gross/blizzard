@@ -39,6 +39,12 @@
   padding: 6px var(--panel-inset-inline);
   border-bottom: 1px solid var(--line);
 }
+.runner-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 /* Held by either brake: the Fleet tab's faint amber hatching, as its yellow light says. */
 .runner.paused {
   background: var(--hatch-paused);
@@ -139,7 +145,8 @@
 }
 .runner-hit {
   position: absolute;
-  inset: 0;
+  inset: -6px calc(-1 * var(--panel-inset-inline)) 0;
+  z-index: 1;
 }
 .runner-hit:focus-visible {
   outline: 1px solid var(--c-focus);

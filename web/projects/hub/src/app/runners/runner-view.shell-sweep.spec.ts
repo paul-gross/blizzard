@@ -322,9 +322,17 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const nameBox = name.getBoundingClientRect();
       const destination = `/fleet/${ROW.runner_id}`;
 
+      await page.elementLocator(link).click();
+      await fixture.whenStable();
+      expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
+
+      await router.navigateByUrl('/');
+      await fixture.whenStable();
       await page.elementLocator(link).click({ position: { x: 2, y: 2 } });
       await fixture.whenStable();
       expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
 
       await router.navigateByUrl('/');
       await fixture.whenStable();
@@ -333,6 +341,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       });
       await fixture.whenStable();
       expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
 
       await router.navigateByUrl('/');
       await fixture.whenStable();
