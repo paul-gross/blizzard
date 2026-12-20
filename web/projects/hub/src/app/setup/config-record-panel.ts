@@ -18,6 +18,8 @@ import {
   KitButton,
   type KitFact,
   KitFactList,
+  KitJoinPart,
+  KitRecordHead,
 } from 'fleet/kit';
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
@@ -89,7 +91,7 @@ export interface ConfigLockedVm {
 @Component({
   selector: 'app-config-record-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigCliHints, ConfigRevisions, FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitFactList, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, LinkedRecordCard, NgTemplateOutlet],
+  imports: [ConfigCliHints, ConfigRevisions, FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitFactList, KitJoinPart, KitRecordHead, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, LinkedRecordCard, NgTemplateOutlet],
   templateUrl: './config-record-panel.html',
   styleUrl: './config-record-panel.css',
 })

@@ -1,24 +1,21 @@
-<div class="hd" data-testid="fleet-detail-title">
-  <app-status-light class="dot" [light]="light()" />
-  <h2 class="name" data-testid="fleet-detail-name" [title]="detail().card.hostName">{{ detail().card.hostName }}</h2>
-  <span class="sep" aria-hidden="true">·</span>
-  <span class="ref" data-testid="fleet-detail-ref" [title]="detail().card.hostId">{{ detail().ref }}</span>
-  <span class="sep" aria-hidden="true">·</span>
-  <fleet-kit-badge class="state" data-testid="fleet-detail-state" variant="text" [tone]="state().tone">{{
-    state().label
-  }}</fleet-kit-badge>
-  @if (reportText(); as text) {
-    <span class="sep" aria-hidden="true">·</span>
-    <span class="report" data-testid="fleet-detail-report" title="Last report">{{ text }}</span>
-  }
+<app-fleet-title-bar
+  data-testid="fleet-detail-title"
+  [light]="light()"
+  [name]="detail().card.hostName"
+  [nameTitle]="detail().card.hostName"
+  [ref]="detail().ref"
+  [refTitle]="detail().card.hostId"
+  [state]="state()"
+  [report]="reportText()"
+  reportTitle="Last report"
+>
   <app-host-verb-bar
-    class="verbs"
     [hostId]="detail().card.hostId"
     [hostName]="detail().card.hostName"
     [verbs]="verbs()"
     (verb)="hostVerb.emit($event)"
   />
-</div>
+</app-fleet-title-bar>
 <fleet-kit-panel class="sec" label="Connection" [bodyScroll]="false" data-testid="fleet-connection">
   <div class="conn">
     <fleet-kit-fact-list [rows]="connectionRecord()" />

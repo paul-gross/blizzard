@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild, type TemplateRef } from '@angular/core';
 import { FleetWhen } from 'fleet/core';
-import { type KitAsyncStateValue, KitButton, type KitFact, KitFactList, KitSwatch } from 'fleet/kit';
+import { type KitAsyncStateValue, KitButton, type KitFact, KitFactList, KitJoinPart, KitRecordHead, KitSwatch } from 'fleet/kit';
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
 import type { Project } from '../../core/project.domain';
@@ -31,7 +31,7 @@ export interface ProjectUnlinkEvent {
 @Component({
   selector: 'app-project-record-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigRevisions, FleetWhen, KitButton, KitFactList, KitSwatch, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, ProjectLinkPanel, ProjectOverviewCard],
+  imports: [ConfigRevisions, FleetWhen, KitButton, KitFactList, KitJoinPart, KitRecordHead, KitSwatch, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, ProjectLinkPanel, ProjectOverviewCard],
   templateUrl: './project-record-panel.html',
   styleUrl: './project-record-panel.css',
 })

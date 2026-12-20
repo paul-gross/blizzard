@@ -10,7 +10,7 @@ import { connectionState, hostLight } from './connection-status.model';
 import { HostVerbBar } from './host-verb-bar';
 import { type HostVerbEvent, type HostVerbsVm, NO_HOST_VERBS } from './host-verbs.model';
 import type { RunnerRow } from './runner-rows.model';
-import { StatusLight } from './status-light';
+import { FleetTitleBar } from './fleet-title-bar';
 
 /**
  * The Fleet tab's right pane for one host: the title bar (light, name, short ref, state,
@@ -23,7 +23,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-host-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetRunnerRow, HostOriginFact, HostVerbBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, StatusLight, SubscriptionPaceGroup, KitRef],
+  imports: [FleetRunnerRow, HostOriginFact, HostVerbBar, FleetTitleBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, SubscriptionPaceGroup, KitRef],
   templateUrl: './host-detail.html',
   styleUrls: ['./fleet-detail.css', './host-detail.css'],
 })

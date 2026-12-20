@@ -7,30 +7,12 @@
   flex-direction: column;
   min-width: 0;
 }
-.hdr {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  min-width: 0;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
 .body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
   padding-top: 8px;
-}
-.grow {
-  flex: 1;
-}
-.name {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .dim {
   color: var(--c-meta);
@@ -48,11 +30,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .stack {
   display: flex;

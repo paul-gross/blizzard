@@ -63,10 +63,11 @@ describe('ProjectRecordPanel', () => {
 
   it('sets the description off the name with a middle dot, and drops the dot with no description', async () => {
     const { fixture, el, set } = await mount();
-    expect(el.querySelector('.desc-sep')?.textContent).toBe('·');
+    expect(byTestid(el, 'admin-projects-description')?.textContent).toBe(PROJECT.description);
+    expect(el.querySelectorAll('fleet-kit-dot-join .sep').length).toBe(1);
     set('project', { ...PROJECT, description: '' });
     await fixture.whenStable();
-    expect(el.querySelector('.desc-sep')).toBeNull();
+    expect(el.querySelectorAll('fleet-kit-dot-join .sep').length).toBe(0);
     expect(byTestid(el, 'admin-projects-description')).toBeNull();
   });
 
