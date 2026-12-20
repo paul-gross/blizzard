@@ -175,6 +175,38 @@ async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobil
 }
 
 describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
+  it.each([390, 320])('keeps loading runner skeletons spaced and bounded at %ipx', async (width) => {
+    await loadDesignTokens();
+    const fixture = await render([], true, true);
+    fixture.componentRef.setInput('state', 'loading');
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 800);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const panel = root.querySelector<HTMLElement>('[data-testid="runner-panel"]')!;
+      const list = root.querySelector<HTMLElement>('.mobile-loading .runners')!;
+      const rows = [...list.querySelectorAll<HTMLElement>(':scope > .runner')];
+      expect(rows).toHaveLength(2);
+      const boxes = rows.map((row) => row.getBoundingClientRect());
+      const listBox = list.getBoundingClientRect();
+      expect(boxes[1].top - boxes[0].bottom).toBeCloseTo(4);
+      for (const [index, box] of boxes.entries()) {
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.left).toBeGreaterThanOrEqual(listBox.left - 1);
+        expect(box.right).toBeLessThanOrEqual(listBox.right + 1);
+        expect(rows[index].scrollWidth).toBeLessThanOrEqual(rows[index].clientWidth);
+      }
+      expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    } finally {
+      root.remove();
+    }
+  });
+
   it.each([390, 1280])('stacks each row\'s lines inside the rail with no horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
