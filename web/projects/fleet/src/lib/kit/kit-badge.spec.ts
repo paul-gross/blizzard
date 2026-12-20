@@ -37,8 +37,8 @@ describe('KitBadge', () => {
     const expected: Record<Tone, string> = {
       running: 'var(--amber)',
       needs: 'var(--red)',
-      waiting: 'var(--amber-hi)',
-      takeover: 'var(--amber-hi)',
+      waiting: 'var(--c-warn)',
+      takeover: 'var(--c-warn)',
       spawning: 'var(--cyan)',
       stale: 'var(--red)',
       done: 'var(--green)',

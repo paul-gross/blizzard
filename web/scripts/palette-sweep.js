@@ -10,8 +10,7 @@
  * from `tokens.css`, so a new shade of a family is refused with no edit here. The kit is swept for
  * gold alone: `--amber-hi`, used or redefined.
  *
- * A stylesheet not yet migrated is named in `PALETTE_EXEMPT_FILES`, which only shrinks: an entry
- * that no longer offends, or whose file is gone, fails as stale. Comments, strings, selectors, and
+ * Comments, strings, selectors, and
  * property names never count as literals. Inline `styles:` in `.ts` are not read.
  *
  * Run through `npm run structural-gate`; this module only exports.
@@ -32,19 +31,6 @@ const LITERAL_FUNCTIONS = '(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)';
 const HEX = '#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\\w-])';
 const LITERAL_SOURCE = `${HEX}|(?<![\\w-])${LITERAL_FUNCTIONS}\\(|(?<![\\w-])(?:black|white)(?![\\w-])`;
 const WHOLE_LITERAL = new RegExp(`^(?:${HEX}|${LITERAL_FUNCTIONS}\\([^()]*\\)|black|white)$`);
-
-/**
- * PALETTE_EXEMPT_FILES: stylesheets still naming hue tokens or colour literals, awaiting migration to the role
- * tokens. One path per line under `web/projects/`, sorted, so parallel migration slices remove separate lines.
- * @type {readonly string[]}
- */
-const PALETTE_EXEMPT_FILES = [
-  'fleet/src/lib/kit/kit-chip.css',
-  'fleet/src/lib/kit/kit-combobox.css',
-  'fleet/src/lib/kit/kit-menu-item-radio.css',
-  'fleet/src/lib/kit/kit-select.css',
-  'fleet/src/lib/kit/kit-tab.css',
-];
 
 /** Declarations of `source` — `{ property, value, line }` — outside rule preludes and at-rules.
  * @param {string} source
@@ -133,38 +119,24 @@ const REMEDY = 'name a role, surface, or overlay token from tokens.css instead';
 
 /**
  * @param {Iterable<readonly [string, string]>} files `[path under projects/, source]` pairs, `/`-separated
- * @param {readonly string[]} exempt
  */
-function paletteFindings(files, exempt) {
+function paletteFindings(files) {
   const pairs = [...files];
   const tokens = pairs.find(([file]) => file === TOKENS_FILE);
   const hues = tokens ? hueTokens(tokens[1]) : new Set();
   /** @type {string[]} */
   const violations = [];
-  /** @type {string[]} */
-  const stale = [];
   if (hues.size === 0) {
     violations.push(`  ${TOKENS_FILE}: yields no hue tokens, so the palette sweep would pass anything`);
-    return { violations, stale, listed: [] };
+    return { violations };
   }
-  /** @type {Set<string>} */
-  const seen = new Set();
-  /** @type {Set<string>} */
-  const offending = new Set();
   for (const [file, source] of pairs) {
-    seen.add(file);
     if (file.startsWith(DESIGN_DIR)) continue;
     const found = offences(source, hues, file.startsWith(KIT_DIR));
     if (found.length === 0) continue;
-    offending.add(file);
-    if (exempt.includes(file)) continue;
     for (const { line, token } of found) violations.push(`  ${file}:${line}: ${token} — ${REMEDY}`);
   }
-  for (const file of exempt) {
-    if (!seen.has(file)) stale.push(`  ${file}: the file is gone`);
-    else if (!offending.has(file)) stale.push(`  ${file}: no longer offends`);
-  }
-  return { violations, stale, listed: [...offending].sort() };
+  return { violations };
 }
 
 /** @returns {[string, string][]} */
@@ -179,8 +151,7 @@ function projectFiles() {
 }
 
 function sweepPalette() {
-  const { violations, stale } = paletteFindings(projectFiles(), PALETTE_EXEMPT_FILES);
-  return { violations, stale };
+  return paletteFindings(projectFiles());
 }
 
 /** Prove the detector can still fail before trusting it over a tree that holds no violation. */
@@ -192,7 +163,7 @@ function assertPaletteDetectorWorks() {
   const withTokens = (/** @type {[string, string][]} */ ...files) =>
     /** @type {[string, string][]} */ ([[TOKENS_FILE, tokens], ...files]);
   const rule = (/** @type {string} */ body) => `.a {\n  ${body}\n}`;
-  /** @type {{ name: string, files: [string, string][], exempt?: readonly string[], tokens?: string[], stale?: number,
+  /** @type {{ name: string, files: [string, string][], tokens?: string[],
    *   violations?: number }[]} */
   const cases = [
     {
@@ -327,27 +298,6 @@ function assertPaletteDetectorWorks() {
       tokens: [],
     },
     {
-      name: 'a listed offender',
-      files: withTokens([app, rule('color: #fff;')]),
-      exempt: [app],
-      tokens: [],
-      violations: 0,
-    },
-    {
-      name: 'a listed clean file',
-      files: withTokens([app, rule('color: var(--c-ref);')]),
-      exempt: [app],
-      tokens: [],
-      stale: 1,
-    },
-    {
-      name: 'a listed missing file',
-      files: withTokens([app, rule('color: var(--c-ref);')]),
-      exempt: ['hub/src/app/gone.css'],
-      tokens: [],
-      stale: 1,
-    },
-    {
       name: 'the token layer itself',
       files: withTokens([`${DESIGN_DIR}other.css`, rule('color: #fff;')]),
       tokens: [],
@@ -361,19 +311,19 @@ function assertPaletteDetectorWorks() {
       violations: 1,
     },
   ];
-  for (const { name, files, exempt = [], tokens: expected, stale = 0, violations } of cases) {
-    const found = paletteFindings(files, exempt);
+  for (const { name, files, tokens: expected, violations } of cases) {
+    const found = paletteFindings(files);
     const count = expected ? expected.length : (violations ?? 0);
     const refused = found.violations.map((line) => line.split(' — ')[0].replace(/^ {2}[^:]+:\d+: /, ''));
     const ok = expected ? JSON.stringify(refused) === JSON.stringify(expected) : found.violations.length === count;
-    if (!ok || found.stale.length !== stale) {
+    if (!ok) {
       throw new Error(
-        `structural-gate: the palette detector misread ${name}: refused ${JSON.stringify(refused)} with ` +
-          `${found.stale.length} stale, expected ${JSON.stringify(expected ?? count)} and ${stale}`,
+        `structural-gate: the palette detector misread ${name}: refused ${JSON.stringify(refused)}, ` +
+          `expected ${JSON.stringify(expected ?? count)}`,
       );
     }
   }
-  const lined = paletteFindings(withTokens([app, '/* a\n   b */\n.a {\n  margin: 0;\n  color: #fff;\n}']), []);
+  const lined = paletteFindings(withTokens([app, '/* a\n   b */\n.a {\n  margin: 0;\n  color: #fff;\n}']));
   if (lined.violations[0]?.split(' — ')[0] !== `  ${app}:5: #fff`) {
     throw new Error(`structural-gate: the palette detector misreported a line: ${lined.violations[0]}`);
   }

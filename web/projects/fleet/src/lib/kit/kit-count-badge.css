@@ -16,7 +16,7 @@
      `--panel`, so it carries across a tab strip the operator is not looking at,
      and the near-black numeral sits at ~10.7:1 inside it.
 
-     `--amber`, not `--amber-hi`: the brighter step is the palette's hover/emphasis
+     `--amber`, not the brighter amber step: the brighter step is the palette's hover/emphasis
      level (a selected chip, the active tab), and spending it at rest leaves
      nothing above it to raise to. Not `--red` either — `kit/tone.ts`
      fixes red as human-*blocked* and amber as human-*parked*, and a queue of

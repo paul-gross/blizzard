@@ -36,6 +36,8 @@ describe('KitSelect popup shell sweep', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(SelectHost);
     const root = fixture.nativeElement as HTMLElement;
+    const previousSelected = document.documentElement.style.getPropertyValue('--c-selected');
+    document.documentElement.style.setProperty('--c-selected', 'rgb(1, 123, 234)');
     document.body.appendChild(root);
     await fixture.whenStable();
 
@@ -47,6 +49,7 @@ describe('KitSelect popup shell sweep', () => {
       const popup = document.body.querySelector<HTMLElement>('[role="listbox"]')!;
       const options = [...popup.querySelectorAll<HTMLElement>('[role="option"]')];
       expect(options).toHaveLength(41);
+      expect(getComputedStyle(options[0]).color).toBe('rgb(1, 123, 234)');
       expect(popup.clientHeight).toBeLessThanOrEqual(320);
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
       const heights = options.map((option) => option.getBoundingClientRect().height);
@@ -61,6 +64,7 @@ describe('KitSelect popup shell sweep', () => {
       expect(popup.scrollTop).toBeGreaterThan(0);
       expect(options.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(popup.getBoundingClientRect().bottom);
     } finally {
+      document.documentElement.style.setProperty('--c-selected', previousSelected);
       fixture.destroy();
       root.remove();
       await page.viewport(1280, 800);

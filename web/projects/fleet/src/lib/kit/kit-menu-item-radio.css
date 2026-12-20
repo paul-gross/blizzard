@@ -14,7 +14,7 @@
   color: var(--cyan);
 }
 :host([aria-checked='true']) {
-  color: var(--amber-hi);
+  color: var(--c-selected);
 }
 .tick {
   width: 1ch;

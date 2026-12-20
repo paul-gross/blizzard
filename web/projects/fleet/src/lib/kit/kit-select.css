@@ -87,7 +87,7 @@
   outline: none;
 }
 .option[aria-selected='true'] {
-  color: var(--amber-hi);
+  color: var(--c-selected);
 }
 .option[aria-disabled='true'] {
   cursor: not-allowed;

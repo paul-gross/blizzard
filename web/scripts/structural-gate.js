@@ -24,8 +24,7 @@
  *
  * Also the palette sweep (`palette-sweep.js`): no `.css` under `projects/` outside `fleet/src/lib/core/design/` and
  * `fleet/src/lib/kit/` names a palette hue token or a colour literal, and a kit `.css` names no `--amber-hi`. Hue tokens
- * are read from `tokens.css`. A file not yet migrated is named in `PALETTE_EXEMPT_FILES`, which only shrinks: an
- * entry that no longer offends fails as stale.
+ * are read from `tokens.css`.
  *
  * Also the kit's stories sweep (`bzh:frontend-kit-stories`): every class the `fleet/kit` entry points
  * (`fleet/src/entries/kit.ts` and `entries/kit/*.ts`) export as a `@Component` or `@Directive` needs a `*.stories.ts` beside it whose default-exported meta
@@ -1465,7 +1464,6 @@ function main() {
     deepSelectors.violations.length > 0 ||
     deepSelectors.stale.length > 0 ||
     palette.violations.length > 0 ||
-    palette.stale.length > 0 ||
     kitStories.unstoried.length > 0 ||
     kitStories.stale.length > 0 ||
     boardControlViolations.length > 0 ||
@@ -1522,11 +1520,6 @@ function main() {
       console.error('structural-gate: palette hue tokens and colour literals in a board stylesheet:\n');
       for (const line of palette.violations) console.error(line);
       console.error('\nA board stylesheet names a role, surface, or overlay token, never a hue token or a colour literal.');
-    }
-    if (palette.stale.length > 0) {
-      console.error('structural-gate: stale PALETTE_EXEMPT_FILES entries:\n');
-      for (const line of palette.stale) console.error(line);
-      console.error('\nA listed file that no longer offends, or is gone, is deleted from the list.');
     }
     if (kitStories.unstoried.length > 0) {
       console.error('structural-gate: kit parts with no stories in fleet/lib/kit/:\n');

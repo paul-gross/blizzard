@@ -127,10 +127,10 @@ describe('LocalPauseControl', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     // `chunk-lanes.ts`'s `STATUS_TONE` maps every `paused` chunk to `waiting`
-    // (`var(--amber-hi)`), never `needs` (`var(--red)`) — this badge must not
+    // (`var(--c-warn)`), never `needs` (`var(--red)`) — this badge must not
     // disagree by reading as an alarm for the identical condition.
     const style = el.querySelector('[data-testid="hub-paused-badge"] .badge')?.getAttribute('style') ?? '';
-    expect(style).toContain('var(--amber-hi)');
+    expect(style).toContain('var(--c-warn)');
     expect(style).not.toContain('var(--red)');
   });
 
